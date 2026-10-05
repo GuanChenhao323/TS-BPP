@@ -53,6 +53,8 @@ class SoftAlignment:
     right_drop_posterior: Tensor     # [Nb]
     log_partition: Tensor            # scalar
     pair_scores: Tensor              # [Na,Nb]
+    left_transition_posterior: Tensor  # [Na-1,Nb,Nb], exact j<k joint posterior
+    right_transition_posterior: Tensor # [Nb-1,Na,Na], exact i<k joint posterior
 
     @property
     def left_match_mass(self):
@@ -250,7 +252,28 @@ class SoftMonotoneAligner(nn.Module):
             ]).sum()
             for j in range(m)
         ])
-        return SoftAlignment(match, left_drop, right_drop, log_z, scores)
+
+        # Exact joint posterior for two consecutive chunks on one axis both
+        # being matched, while any number of chunks on the other axis may be
+        # dropped between their matched endpoints.
+        left_transition = scores.new_zeros(max(n - 1, 0), m, m)
+        for i in range(n - 1):
+            for j in range(m - 1):
+                for k in range(j + 1, m):
+                    log_p = (alpha[i][j] + scores[i, j]
+                             + (k - j - 1) * drop + scores[i + 1, k]
+                             + beta[i + 2][k + 1] - log_z)
+                    left_transition[i, j, k] = log_p.exp()
+        right_transition = scores.new_zeros(max(m - 1, 0), n, n)
+        for j in range(m - 1):
+            for i in range(n - 1):
+                for k in range(i + 1, n):
+                    log_p = (alpha[i][j] + scores[i, j]
+                             + (k - i - 1) * drop + scores[k, j + 1]
+                             + beta[k + 1][j + 2] - log_z)
+                    right_transition[j, i, k] = log_p.exp()
+        return SoftAlignment(match, left_drop, right_drop, log_z, scores,
+                             left_transition, right_transition)
 
 
 def row_normalize(matrix: Tensor, eps=1e-8):
@@ -365,43 +388,69 @@ def pair_progress_loss(left: Tensor, right: Tensor, alignment: SoftAlignment, *,
     return total, parts
 
 
-def shared_transition_scores(alignment: SoftAlignment):
-    """Ordered support for adjacent source changes on both prompt axes.
+def _change_magnitude(sequence: Tensor, start: Tensor, stop: Tensor, eps=1e-8):
+    """Unit-bounded state-content displacement between indexed endpoints."""
+    normalized = F.normalize(sequence.float(), dim=-1, eps=eps)
+    delta = normalized[stop] - normalized[start]
+    return (delta.norm(dim=-1) / 2).clamp(0, 1)
 
-    A source transition i->i+1 can correspond across demonstrations even when
-    the other realization contains extra dropped chunks between its two matched
-    states. Requiring k->k+1 exactly would incorrectly punish speed/path
-    differences, so the second matched index only needs to be strictly later.
+
+def shared_transition_scores(alignment: SoftAlignment, left: Tensor, right: Tensor):
+    """Cross-realization shared-change salience for both prompt axes.
+
+    Mere monotone correspondence is NOT a boundary target.  For source
+    transition i->i+1, use the exact probability that both endpoints are
+    matched in one pair-HMM path, allow arbitrary dropped chunks in the other
+    realization, and weight each possible matched interval by geometric mean
+    state-content displacement.  Long mutually alignable but nearly unchanged
+    stretches therefore remain low-boundary evidence.
     """
-    posterior = alignment.match_posterior
-    n, m = posterior.shape
-    if n < 2 or m < 2:
-        return (posterior.new_zeros(max(n - 1, 0)),
-                posterior.new_zeros(max(m - 1, 0)))
-    later_right = (posterior[1:].flip(-1).cumsum(-1).flip(-1)
-                   - posterior[1:])
-    left = (posterior[:-1] * later_right).sum(-1)
-    later_left = (posterior[:, 1:].flip(0).cumsum(0).flip(0)
-                  - posterior[:, 1:])
-    right = (posterior[:, :-1] * later_left).sum(0)
-    return left.clamp(0, 1), right.clamp(0, 1)
+    n, m = alignment.match_posterior.shape
+    if (left.ndim != 2 or right.ndim != 2
+            or left.shape[0] != n or right.shape[0] != m
+            or left.shape[1] != right.shape[1]
+            or left.device != right.device):
+        raise ValueError("Shared transition scoring requires aligned [N,D]/[M,D] embeddings")
+    left_local = (_change_magnitude(
+        left, torch.arange(n - 1, device=left.device),
+        torch.arange(1, n, device=left.device)) if n > 1 else left.new_zeros(0))
+    right_local = (_change_magnitude(
+        right, torch.arange(m - 1, device=right.device),
+        torch.arange(1, m, device=right.device)) if m > 1 else right.new_zeros(0))
+
+    left_score = left.new_zeros(max(n - 1, 0), dtype=torch.float32)
+    for i in range(n - 1):
+        joint = alignment.left_transition_posterior[i]
+        jk = (joint > 0).nonzero(as_tuple=False)
+        if len(jk):
+            other = _change_magnitude(right, jk[:, 0], jk[:, 1])
+            left_score[i] = (joint[jk[:, 0], jk[:, 1]]
+                             * torch.sqrt(left_local[i] * other)).sum()
+    right_score = right.new_zeros(max(m - 1, 0), dtype=torch.float32)
+    for j in range(m - 1):
+        joint = alignment.right_transition_posterior[j]
+        ik = (joint > 0).nonzero(as_tuple=False)
+        if len(ik):
+            other = _change_magnitude(left, ik[:, 0], ik[:, 1])
+            right_score[j] = (joint[ik[:, 0], ik[:, 1]]
+                              * torch.sqrt(right_local[j] * other)).sum()
+    return left_score.clamp(0, 1), right_score.clamp(0, 1)
 
 
 def shared_transition_weights(alignment: SoftAlignment):
     """Confidence that both endpoints of a source transition are match-supported.
 
-    Low match mass means CRPA has no reliable correspondence. That is UNKNOWN
-    for W boundary supervision, not evidence for a negative boundary.
+    Exact joint endpoint-match mass is the observability/confidence weight;
+    salience above says whether a shared state change actually occurred.
     """
-    left_mass = alignment.left_match_mass.detach().clamp(0, 1)
-    right_mass = alignment.right_match_mass.detach().clamp(0, 1)
-    return (torch.minimum(left_mass[:-1], left_mass[1:]),
-            torch.minimum(right_mass[:-1], right_mass[1:]))
+    left = alignment.left_transition_posterior.sum(dim=(-1, -2)).detach().clamp(0, 1)
+    right = alignment.right_transition_posterior.sum(dim=(-1, -2)).detach().clamp(0, 1)
+    return left, right
 
 
-def shared_transition_score(alignment: SoftAlignment):
+def shared_transition_score(alignment: SoftAlignment, left: Tensor, right: Tensor):
     """Backward-compatible left-axis shorthand."""
-    return shared_transition_scores(alignment)[0]
+    return shared_transition_scores(alignment, left, right)[0]
 
 
 def normalized_entropy(distribution: Tensor, eps=1e-8):
