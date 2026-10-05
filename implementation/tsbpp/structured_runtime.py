@@ -1,15 +1,18 @@
 """Shared M10/M14 runtime for online decisions and differentiable short unrolls.
 
-Discrete decisions belong to the existing BeliefUpdater. This module retains a
-parallel live tensor belief, using the same accepted fusion/relocalization, so
-training never reconstructs its prior from the detached inference registry.
-Thresholds are mandatory BeliefConfig inputs, not calibrated defaults here.
+Discrete commitment decisions belong to BeliefUpdater. This module retains a
+parallel live tensor belief used for soft actor guidance. Locator/verifier
+disagreement can withhold a progress commit without vetoing every actor call.
+Thresholds are mandatory BeliefConfig inputs for commitment, not arbitrary
+fallbacks or universal scientific constants.
 
 History accepts features of ALREADY observed frames (including only executed
 actions if the caller projects actions). This module checks clocks/indices; it
 cannot audit the provenance of arbitrary feature tensors. Online quality,
-history sufficiency and rollback-condition checks must come from permitted
-observations, never task/stage/retry labels or simulator predicates.
+history sufficiency and recoverability checks must come from permitted
+observations, never task/stage/retry labels or simulator predicates. The legacy
+rollback-support field is retained only for API/provenance compatibility; a
+backward re-anchor is inferred from repeated qualified current-state evidence.
 
 Integration order is score -> step -> lookup(decision.actor_beta). Do not pass
 decision.belief as StructuredContext.prior_belief at the same inference point:
@@ -29,7 +32,7 @@ from .types import EffectEvidence, RuntimeState
 
 
 class ActionBlockedError(RuntimeError):
-    """No actor call was made for this uncertain/completed/stopped decision."""
+    """No actor call was made because usable guidance was unavailable or execution ended."""
 
 
 @dataclass(frozen=True)
@@ -340,21 +343,38 @@ class StructuredRuntime:
                 observation_index=prediction.observation_index, quality=prediction.quality,
                 history_sufficient=prediction.history_sufficient, valid_states=env.state_valid,
                 recoverable=prediction.recoverable)
-            belief = p if new.committed_state is not None else p * 0
+            # Even before a discrete state is committed, a usable locator may
+            # provide soft prompt-reading guidance. Hard input failures are
+            # filtered from actor permission below rather than replaced by GT.
+            belief = p
         else:
             new = self.registry.update(
                 env_id, registry_p, observation_index=prediction.observation_index,
                 quality=prediction.quality, history_sufficient=prediction.history_sufficient,
                 effect=effect, condition_check_supports_rollback=prediction.condition_check_supports_rollback,
                 recoverable=prediction.recoverable)
-            if new.status in ("uncertain", "stopped"):
+            if new.status == "stopped":
                 belief = env.belief
-            elif (old.committed_state is None or old.active_transition is None
-                  or new.committed_state < old.committed_state):
-                belief = p  # accepted initialization, terminal check, or rollback
+            elif (not self.registry._quality_ok(prediction.quality)
+                  or not prediction.history_sufficient or not prediction.recoverable):
+                belief = env.belief
+            elif old.committed_state is None or old.active_transition is None:
+                belief = p
+            elif (new.committed_state is not None
+                  and new.committed_state < old.committed_state):
+                belief = p
+            elif new.reason == "awaiting_reanchor_confirmation":
+                belief = p.clone()
+                belief[old.committed_state + 1:] = 0
+                mass = belief.sum()
+                belief = belief / mass if float(mass.detach()) > self.config.min_candidate_mass else env.belief
+            elif new.reason == "candidate_mass_too_small_hold_progress":
+                belief = env.belief
             else:
-                belief, _ = fuse_belief(env.belief, p, support, eligible)
-        # Guard drift if the upstream registry changes its discrete/fusion rules.
+                candidate, mass = fuse_belief(env.belief, p, support, eligible)
+                belief = (candidate if float(mass.detach()) > self.config.min_candidate_mass
+                          else env.belief)
+        # Guard drift between detached bookkeeping and differentiable guidance.
         expected = belief.new_tensor(new.belief)
         if not torch.allclose(belief.detach(), expected, rtol=2e-5, atol=2e-6):
             raise RuntimeError("Differentiable belief disagrees with BeliefUpdater")
@@ -365,9 +385,14 @@ class StructuredRuntime:
                                                 or new.active_attempt_id != old.active_attempt_id):
             env.reference = frame
         beta_mass = belief[:-1] * env.transition_valid.to(device=p.device, dtype=p.dtype)
-        active = (new.status == "active" and new.active_transition is not None
-                  and bool(env.transition_valid[new.active_transition])
-                  and float(beta_mass.sum().detach()) > 0)
+        input_usable = (self.registry._quality_ok(prediction.quality)
+                        and prediction.history_sufficient and prediction.recoverable)
+        # Soft guidance and discrete progress commitment are deliberately
+        # separated. A learned-head disagreement may keep progress uncommitted
+        # while still allowing the actor to retry/replan the unfinished
+        # requirement. Completed/stopped or unusable-input rows remain blocked.
+        active = (new.status not in ("completed", "stopped") and input_usable
+                  and float(beta_mass.sum().detach()) > self.config.min_candidate_mass)
         beta = beta_mass / (beta_mass.sum() + self.config.epsilon) if active else beta_mass * 0
         actor_beta = beta.detach() if self.stop_gradient_beta else beta
         consumed = (effect is not None
