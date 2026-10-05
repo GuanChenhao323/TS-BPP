@@ -1050,7 +1050,7 @@ D_{\mathrm{sym}}
 
 **State-content anti-collapse anchor**：对每个 progress chunk 的 position-free vision/proprio tokens (X_j^{state})，构造
 \[
-c_j=\operatorname{sg}\left(\operatorname{Norm}\left(\frac{1}{|X_j|}\sum_{x\in X_j}\operatorname{LN}(x)\right)\right),
+c_j=\operatorname{sg}\left(\operatorname{Norm}\left(\frac{1}{|X_j|}\sum_{x\in X_j}\operatorname{LN}_{\rm no\text{-}affine}(x)\right)\right),
 \]
 并用一个仅属于 CRPA 的小 decoder (R_\psi)：
 \[
@@ -1059,7 +1059,7 @@ c_j=\operatorname{sg}\left(\operatorname{Norm}\left(\frac{1}{|X_j|}\sum_{x\in X_
 \frac1N\sum_j
 \left(1-\cos(R_\psi(z_j),c_j)\right).
 \]
-它不是新的语义监督，不读取动作/时间/阶段；作用只是保证 progress code 必须保留足够的当前状态内容，从而让 exact constant-collapse 具有非零纠正梯度。该 decoder 不用于推理。
+它不是新的语义监督，不读取动作/时间/阶段；target 侧使用无可学习仿射参数的 functional LayerNorm 并整体 detach，因此不会通过 target 反向更新共享视觉或 ProgressStateEncoder。作用只是保证 progress code 必须保留足够的当前状态内容，从而让 exact constant-collapse 具有非零纠正梯度。该 decoder 不用于推理。
 
 此外由 alignment posterior产生跨 realization **shared-transition score**：
 \[
