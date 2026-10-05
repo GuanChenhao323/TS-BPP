@@ -642,16 +642,44 @@ MLP为 `Linear(3d,768)→GELU→Linear(768,256)→GELU→Linear(256,1)`，同一
 
 unknown不简单作为一个没有训练样本却自称已学好的类别。DEFAULT 使用有效证据不足、locator熵/最大分数、locator与核验冲突的校准拒识条件形成显式运行状态，并单独报告coverage。要新增learnedunknownhead需已存在标注或批准。
 
-### M8.3 监督与梯度
+### M8.3 W 监督：由 learned progress posterior 投影到预测 state
 
-可信跨示范节点对应给softtarget \(\bar p_t\) 和权重w：
+最终 W 不从 frozen CLIP/DTW sidecar 读取 stage label。给当前真实观测得到
 \[
-\mathcal L_{loc}=-\sum_t w_t\sum_i\bar p_t(i)\log p_t(i).
+z_t^{cur}=P_\rho(X_t^{cur}),
+\]
+与当前 behavior prompt 的 CRPA chunk embedding 比较：
+\[
+q_t^{chunk}(j)
+=
+\operatorname{softmax}_j
+\left(
+\frac{\langle z_t^{cur},z_j^D\rangle}{\tau_q}
+\right).
 \]
 
-梯度进入locator、当前readout、s生成器和共享特征。它学的是“当前相对于这条新prompt在哪”，不是固定grasp/place标签。
+再使用**模型自己预测的** `state_chunk_support = R_s` 投影到状态：
+\[
+\bar p_t
+=
+\operatorname{Normalize}\left(
+q_t^{chunk}R_s^\top
+\right).
+\]
 
-状态已经成立但窗口里无新变化时，Locator仍应定位到该状态；这和Verifier核验一次有向尝试的分工不同。
+`bar p_t` 在 Locator loss 中必须 detach：
+\[
+\mathcal L_{loc}^{W}
+=
+-\sum_t w_t^{prog}\sum_i
+\operatorname{sg}[\bar p_t(i)]\log p_t(i).
+\]
+
+权重 `w_prog` 由可见性、chunk→state support 和 posterior entropy 连续计算；没有足够 mass 时为0/unknown，不设置“正确stage”。Locator梯度更新 locator、`s_i` 和共享主干，但**不通过该 loss 更新 CRPA target**。
+
+在 P 诊断中仍可使用真实条件支持集合评价/监督 Locator，但必须报告为 P，不得与上述 W 混写。
+
+状态已经成立但窗口里无新变化时，Locator仍应定位到该状态；Verifier核验的是一次 reference→current 的有向 effect，两者语义不同。
 
 ---
 
@@ -671,21 +699,63 @@ effect_logit [B] → sigmoid → u_t,i
 
 图中的u是support score，不自动是已校准的真实概率。验证集进行温度/阈值校准，阈值固定后再测test。
 
-### M9.2 两个方向的训练对照
+### M9.2 W 的 effect target：progress crossing，不是“执行过动作=完成”
 
-**固定g：**同一要求对应左路成功、右路成功均1；抓空、仍在接近为0；wrongobject如果能确认则0；遮挡不可靠不标硬0。
-
-**固定e：**同一成功抓A证据对抓A要求1，对不兼容的抓B要求0。不能将所有跨task样本当负例；共享子交互必须判兼容或跳过。
-
-每个batch记录正负构成、source UID、匹配资格和置信度。DEFAULT 匹配batch以1:1正负平衡；负例一半同requirement未完成、一半明确不兼容requirement（实际可用不足时不伪造，报告coverage）。
-
-### M9.3 损失与joint训练
-
+训练时 comparison reference `r<t` 必须是真实已经发生的同一 query episode 观测。用 M8.3 的 CRPA 投影分别得到 stop-gradient 状态分布：
 \[
-\mathcal L_{match}=\frac{\sum_r w_r\,\mathrm{BCEWithLogits}(l_r,y_r)}{\sum_r w_r+\epsilon}.
+\bar p_r,\bar p_t\in\Delta^{J}.
 \]
 
-无需e_GT。梯度 `(sigmoid(l)-y)` 依次更新MLP、g-e attention、Cθ、g提示编码。人工重试点不能直接当每帧标签；标签生成协议见 M14/E3–E5。
+transition `g_i` 位于 `s_i→s_{i+1}`。定义 soft crossing target：
+\[
+\bar y_{r,t,i}^{W}
+=
+\left(\sum_{k\le i}\bar p_r(k)\right)
+\left(\sum_{k\ge i+1}\bar p_t(k)\right).
+\]
+
+直观上：reference 仍在 `g_i` 之前，而 current 已有证据位于其之后时，target 接近1；抓空、无效果、掉落后回到早期状态或仍停在当前 requirement 时，target 保持低。它不需要人工命名“grasp/open/pull”。
+
+为避免宽分布制造假完成，监督权重为：
+\[
+w_{r,t,i}^{W}
+=
+m_{r,t,i}\,
+(1-\hat H(\bar p_r))\,
+(1-\hat H(\bar p_t)),
+\]
+其中 `m` 是当前 transition 的真实 prompt support / visibility mass，`Hhat` 为归一化熵。没有足够观测或状态 posterior 高熵时保持 unknown。
+
+Recovery correction 数据提供关键反事实：
+
+```text
+same g_i
+failed attempt:    motion发生，但 p_t 仍在 i 或更早 → y≈0
+successful retry:  不同motion，p_t 跨到 i+1 之后 → y≈1
+```
+
+因此 Verifier 必须学习 effect evidence，而不能只数执行动作或 elapsed time。
+
+**固定 g 对照：**不同合法 realization 成功应为高 crossing，失败/未推进为低 crossing。  
+**固定 e 对照：**同一 evidence 对当前 `g_i` 与不兼容 requirement 应有不同分数；跨 task 不兼容负例只有在 requirement pairing 有明确证据时使用，不能把所有其它 task 当负例。
+
+### M9.3 损失、stop-gradient 与 P 诊断
+
+\[
+\mathcal L_{match}^{W}
+=
+\frac{\sum_{r,i}
+w_{r,i}^{W}
+\,\operatorname{BCEWithLogits}
+(l_{r,i},\operatorname{sg}[\bar y_{r,i}^{W}])}
+{\sum_{r,i}w_{r,i}^{W}+\epsilon}.
+\]
+
+梯度更新 Verifier、Change/Execution Evidence Encoder、`g_i` 与共享主干；target CRPA posterior在该 loss 中 stop-gradient。
+
+P-I/P-S 可以替换 `bar y^W` 为仿真谓词产生的 effect label做 privileged diagnostic，但必须独立命名为 `L_match^P`。P 与 W 不同时混成一个“更强标签自动兜底”的主实验。
+
+不需要人工 `e_GT`。人工重试点、source action index 和 collector failure type只是离线 provenance，不能直接当 effect target。
 
 ### M9.4 正确性边界
 
