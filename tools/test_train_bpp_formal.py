@@ -12,7 +12,10 @@ class FormalLauncherAuthorizationTests(unittest.TestCase):
     def arguments(self, output, world_size):
         return SimpleNamespace(out=output, world_size=world_size,
                                plan=Path("unused-plan.json"),
-                               sidecar=Path("unused-sidecar.json"), suite="chain")
+                               sidecar=Path("unused-sidecar.json"),
+                               eval_contract=Path("unused-eval-contract.json"),
+                               data_selection=None, data_selection_sha256=None,
+                               suite="chain")
 
     def test_invalid_world_sizes_fail_before_data_reads_or_publication(self):
         with tempfile.TemporaryDirectory(prefix="tsbpp-gpu-authorization-") as temporary:
