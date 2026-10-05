@@ -297,6 +297,54 @@ CRPA 后验生成 W soft target 时必须 `stop_gradient`。Locator/Verifier 不
 
 这提供的是**数据支持的 task-progress abstraction**，不是因果必要性的数学证明。最终“关键/冗余”主张仍由 same-task different-realization 的行为反事实和 selector ablation 验证。
 
+### M3.10 W-CRPA 两项实现语义修正（2026-10-05）
+
+这两项属于已批准 W-CRPA 方法的实现语义，不是额外的特权监督或新任务输入。
+
+**(1) Prompt / query / reference 统一 native state-token space。**
+
+ProgressStateEncoder 比较的三类状态必须来自同一个 BPP observation token space。Prompt progress 每个 chunk 只使用同一次视觉前向中的每相机 CLS token，以及 BPP 原生 low-dimensional projection；不使用 4×4 region token、TS-specific modality/camera embedding、结构专用 proprio MLP、action token、chunk ordinal 或 source time。Query 的 BPP current horizon=2 只取最新真实帧的 modality tokens作为 progress state；causal reference 本身是一帧。正常 structure 分支仍完整保留 spatial region、action 和 ordinal 信息。
+
+因此：
+
+```text
+normal prompt structure view = regions + proprio_TS + actions + chunk ordinal
+CRPA prompt state view       = native camera CLS + native lowdim projection
+CRPA current state view      = latest native camera CLS + native lowdim projection
+CRPA reference state view    = one causal native observation in the same space
+```
+
+否则 current→prompt progress posterior 可能主要反映两个编码域之间的差异，而不是 task progress。
+
+**(2) Boundary target 必须是 shared progress change，而不是 shared correspondence。**
+
+Pair-HMM 对左侧相邻 chunk `j -> j+1` 计算两个端点同时被匹配的精确联合后验，并允许右侧两个端点之间 drop 任意数量 realization-specific chunks：
+
+\[
+P^{ab}_{j,k,\ell}
+=
+P\!\left[(j,k)\in\pi,(j+1,\ell)\in\pi,\ell>k\mid D^a,D^b\right].
+\]
+
+这样不同速度不会被错误限定成 `k -> k+1`。但存在对应关系本身仍不是 boundary。令归一化 progress state 的变化幅度为
+
+\[
+d^a_j=\frac12\|\bar z^a_{j+1}-\bar z^a_j\|_2,
+\qquad
+d^b_{k,\ell}=\frac12\|\bar z^b_{\ell}-\bar z^b_k\|_2,
+\]
+
+则 boundary 的 soft shared-change target 为
+
+\[
+a_j^{ab}
+=
+\sum_{k<\ell}P^{ab}_{j,k,\ell}\sqrt{d^a_jd^b_{k,\ell}}.
+\]
+
+联合端点匹配概率 `sum_{k<l} P` 单独作为该 target 的 confidence/weight。这样一段轨迹即使能被完整顺序对齐，只要 progress state 几乎没有变化，就不会被监督成一串人工 boundary。只有“跨 realization 对应可信 + 两边均发生 state change”的区间才产生强 boundary evidence。该 soft target 对 boundary head stop-gradient。
+
+
 ---
 
 ## M4. 原生数据与张量契约
