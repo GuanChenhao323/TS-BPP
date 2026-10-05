@@ -42,7 +42,26 @@ The intended scientific mechanism is:
 
 Runtime bookkeeping should be as small as possible and must not become the paper's main algorithmic novelty.
 
-## 4. Current code audit: already established facts
+## 4. Novelty boundary from directly relevant 2025--2026 work
+
+The paper cannot claim task-progress awareness or failure recovery in general as new. Direct neighbors already cover important parts of that space:
+
+- **TaKSIE (WACV 2025)** uses a learned visual task-progress representation to adaptively generate manipulation subgoals.
+- **ProgressVLA (2026)** explicitly estimates task progress and uses it to guide diffusion-policy actions.
+- **VLAC (ICML 2026)** learns pair-wise progress differences together with action generation.
+- **See, Plan, Rewind / SPR (2026)** grounds language tasks into spatial milestones, monitors predicted progress and trains an explicit rewind behavior from automatically reversed successful trajectories; it reports LIBERO recovery gains.
+- **RACER (ICRA 2025)** and **EgoRecovery (2026)** demonstrate that recovery behavior and recovery data/intent are themselves substantial research directions.
+
+Therefore TS-BPP's defensible novelty must be narrower and tied to the behavior-prompt setting:
+
+1. a **single behavior demonstration itself** is the task descriptor, so it conflates requirements with a particular realization;
+2. TS-BPP aims to learn which prompt evidence is task-defining **across successful realizations**, rather than receiving language-defined subgoals or fixed spatial milestones;
+3. the same prompt-derived requirement representation is used for both action conditioning and effect verification;
+4. after a failure, the method should **re-anchor to an unsatisfied prompt requirement from observed effects**, rather than always rewind to an initial pose or invoke a separately specified recovery instruction.
+
+The experiments must directly isolate these differences. Merely adding progress heads, a failure detector, subgoal prediction, a retry gate, or extra recovery demonstrations is not a sufficient CVPR contribution.
+
+## 5. Current code audit: already established facts
 
 At the current repository main snapshot:
 
@@ -53,7 +72,7 @@ At the current repository main snapshot:
 - the previous runtime calibration accepted a degenerate effect operating point with Youden=0 and FPR=1. A review branch now contains a guard that refuses non-discriminative settings; this fixes an evaluation contract error, not effect learning.
 - BeliefUpdater contains uncertainty budgets, but the current LIBERO runner ends a trial whenever online inference returns no action row. Thus "uncertain" is currently converted into immediate rollout termination before the budget can collect new evidence. Correct recovery semantics require a separate method decision and cannot be repaired by changing a threshold.
 
-## 5. Required evidence for capability A: requirement--realization separation
+## 6. Required evidence for capability A: requirement--realization separation
 
 A publishable claim needs same-task, different-successful-realization evidence.
 
@@ -76,7 +95,7 @@ Required measurements:
 
 A gate sparsity score alone is not evidence of necessity.
 
-## 6. Required evidence for capability B: failure re-anchoring
+## 7. Required evidence for capability B: failure re-anchoring
 
 Normal successful demonstrations do not by themselves teach the actor what to do from arbitrary failure states. The study therefore needs explicit failure->correction trajectories or another approved source of executable corrections.
 
@@ -95,7 +114,7 @@ Required controls:
 
 This prevents "more recovery data" or "one extra classifier" from being mistaken for the structured-progress contribution.
 
-## 7. Runtime design boundary requiring user discussion
+## 8. Runtime design boundary requiring user discussion
 
 Do not silently modify the current runtime to make rollouts move.
 
@@ -105,7 +124,7 @@ Open question:
 
 A valid resolution may use a reviewed observation/hold control that consumes the native action budget, or a different non-hard-gating progress update. It must be tested in the actual LIBERO controller. Reusing the same frame, setting an arbitrary threshold, or interpreting "uncertain" as "completed" is forbidden.
 
-## 8. Immediate engineering work that does not require a method decision
+## 9. Immediate engineering work that does not require a method decision
 
 1. reject non-discriminative calibration rather than emitting a runtime threshold;
 2. save raw calibration logits/labels/weights and provenance, not only aggregate operating points;
@@ -114,7 +133,7 @@ A valid resolution may use a reviewed observation/hold control that consumes the
 5. audit all same-task prompt-pair/recovery data plumbing without activating unapproved labels;
 6. add tests proving labels change losses but never actor inputs or predicted structure directly.
 
-## 9. Handoff criterion before remote experiments
+## 10. Handoff criterion before remote experiments
 
 The code/research audit is ready for the SSH execution agent only when:
 
