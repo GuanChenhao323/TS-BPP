@@ -145,6 +145,16 @@ class LiberoJointRunnerTests(unittest.TestCase):
                 np.testing.assert_allclose(runner.to_policy_action(trace["actions/native7"][:]),
                                            trace["actions/policy10"][:], atol=1e-6)
                 self.assertEqual(set(trace["observations"]) - {"control_time", "availability_wall_time"}, set(RAW_KEYS))
+            events = [json.loads(line) for line in
+                      (Path(directory) / "run/trial/events.jsonl").read_text().splitlines()]
+            decision = next(event for event in events if event["kind"] == "decision")
+            for key in ("locator_probabilities", "effect_logits", "effect_probabilities",
+                        "effect_valid", "lookup_valid"):
+                self.assertIn(key, decision)
+            self.assertEqual(len(decision["locator_probabilities"]),
+                             len(trial.prompt.encoding.structure.states[0]))
+            self.assertEqual(len(decision["effect_probabilities"]),
+                             len(trial.prompt.encoding.structure.transition_tokens[0]))
             current, history = self.checker_calls[0]
             self.assertEqual(float(current["agentview_rgb"][0,-1,:,0].mean()), 1.)
             self.assertEqual(float(current["agentview_rgb"][0,-1,:,-1].mean()), 0.)
