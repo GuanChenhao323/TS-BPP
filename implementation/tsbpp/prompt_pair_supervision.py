@@ -452,14 +452,14 @@ def _equivalent_pair_weights(pair, batch, *, approved_pairs):
 
 
 def reviewed_pair_weights(pair, batch, encodings, *, approved_pairs, supervision_mode):
-    """Return invariant-prompt weights under one of two explicit contracts.
+    """Return invariant-prompt weights under an explicit pair contract.
 
-    ReviewedPromptPair supports fine window/process correspondence. The
-    EquivalentPromptPair contract is stage-agnostic and is used only for the
-    counterfactual statement that two successful prompts of the same exact task
-    should induce the same action distribution for the same query state.
+    W-CRPA accepts only episode-level EquivalentPromptPair provenance. Static
+    reviewed stage/window compatibility remains a separate W-static diagnostic.
     """
     if isinstance(pair, EquivalentPromptPair):
         return _equivalent_pair_weights(pair, batch, approved_pairs=approved_pairs)
+    if supervision_mode == "weak_progress":
+        raise ValueError("W-CRPA forbids fixed stage/window prompt-pair supervision")
     return _reviewed_window_pair_weights(pair, batch, encodings,
         approved_pairs=approved_pairs, supervision_mode=supervision_mode)
