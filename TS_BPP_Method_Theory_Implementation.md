@@ -421,6 +421,73 @@ global token 数 `N=sum Pj`，密集 attention二次复杂度。以 LIBERO57toke
 
 如果官方最长序列配置下无法执行，触发 A06。允许的方案应先比较分桶/重计算/分布式与有证据的局部token预算，不得自动截断末尾任务或把高分辨率绘图改成终点任务。
 
+### M5.6 CRPA 的 anti-shortcut 内容分支
+
+`LocalPromptTokenizer` 需额外暴露 `progress_chunks`，与正常 `chunks` 同源但用途不同：
+
+```text
+normal chunks:
+  vision/proprio/action + modality/camera + local action order + chunk ordinal
+  → 供 a′ structure / selector / actor
+
+progress_chunks:
+  vision/proprio content + modality/camera
+  → 不含 action token、不含 chunk ordinal、不含 source time
+  → 只供 CRPA progress encoder
+```
+
+视觉和本体值必须复用同一次 native backbone / MLP 计算，禁止为了 CRPA 再跑第二套视觉 backbone。`progress_chunks` 只删除会泄露 episode progress 的附加编码，不更改原图像增强、归一化或感知权重。
+
+`ProgressStateEncoder` DEFAULT：
+
+```text
+每个 progress chunk [Pi,d]
+  → LN
+  → learned query cross-attention pooling, 4 heads
+  → residual MLP d→d→Dp
+  → L2 normalize
+Dp = 256
+```
+
+同一个 projector 也读取 native current observation tokens 产生 `z_t^cur`。当前 horizon 内的位置编码可以保留，因为它只描述最近2帧的局部顺序；不得给它完整 episode 的 elapsed-time / normalized-progress。
+
+`SoftMonotoneAligner` 输入两个 `[Na,Dp]`、`[Nb,Dp]`，匹配分数为 cosine/temperature，另有显式 drop score。用 forward-backward 计算每个 match edge 的后验 `M_ab[i,j]`，而不是先 argmax 再把离散路径当标签。输出必须保存：
+
+```text
+match_posterior [Na,Nb]
+left_drop_posterior [Na]
+right_drop_posterior [Nb]
+log_partition
+row/column match mass
+```
+
+所有概率均是 learned alignment posterior，不是物理成功概率。
+
+### M5.7 从 CRPA 到 prompt requirement 的连接
+
+CRPA 不替代 a′ 的 selector / predicted boundary / s-g 结构，而是给它提供**跨 realization 的学习约束**。
+
+结构编码器必须记录每个预测 `s_i / g_i` 实际读取了哪些 source chunks，形成：
+
+```text
+state_chunk_support      [J+1,Np]
+transition_chunk_support [J,Np]
+```
+
+这两个矩阵来自模型自己的预测窗口与真实 token/chunk source map；不能由 W/P 标签直接指定。
+
+跨 demo progress posterior `M_ab` 可诱导：
+
+\[
+C_s^{ab}=R_s^a M^{ab}(R_s^b)^\top,
+\qquad
+C_g^{ab}=R_g^a M^{ab}(R_g^b)^\top.
+\]
+
+对高质量 mass 使用 stop-gradient `C_s/C_g` 约束两条 prompt 的 requirement 表示一致；没有稳定对应的 state/transition 保持 unknown，不强行一对一。
+
+这使“跨 realization 稳定”真正约束到最终供 Locator、Verifier 和 actor 使用的 `s/g`，而不只是一个旁路 progress head。
+
 ---
 
 ## M6. a′ 模块二：显式证据选择、边界与 s/g 聚合
