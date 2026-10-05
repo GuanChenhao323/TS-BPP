@@ -137,6 +137,8 @@ def first_satisfied_state(native, env, states, stage):
     first = int(positive[0])
     if any(values[:first]):
         raise ValueError("First requirement source truth is nonmonotone before its first event")
+    if not all(values[first:]):
+        raise ValueError("Source first-requirement predicate does not remain true after its first event")
     return first, np.asarray(values, dtype=bool)
 
 
@@ -210,6 +212,7 @@ def collect(native, env, recorder, actions, *, terminal_stage, event_action, pro
                    source_window=[start, event_action])
 
     recovered = False
+    recovered_source_index = None
     retry_source_stop = min(len(actions), event_action + 1 + protocol.retry_tail_steps)
     recovery_actions = 0
     for retry_pass in range(protocol.max_retry_passes):
@@ -219,6 +222,7 @@ def collect(native, env, recorder, actions, *, terminal_stage, event_action, pro
             recovery_actions += 1
             if stage_satisfied(env, terminal_stage):
                 recovered = True
+                recovered_source_index = source_index
                 recorder.event("retry_effect_observed", attempt=1, retry_pass=retry_pass,
                                source_action_index=source_index,
                                terminal_stage=terminal_stage)
@@ -238,7 +242,8 @@ def collect(native, env, recorder, actions, *, terminal_stage, event_action, pro
     # Continue only after the original source requirement endpoint.  We never
     # pretend the repeated source indices changed semantic time; they are hidden
     # provenance for an actually executed correction trajectory.
-    for source_index in range(event_action + 1, len(actions)):
+    suffix_start = max(event_action + 1, int(recovered_source_index) + 1)
+    for source_index in range(suffix_start, len(actions)):
         replay_step(recorder, actions[source_index], source_index=source_index,
                     phase="suffix", scale=1.0)
 
@@ -259,6 +264,8 @@ def collect(native, env, recorder, actions, *, terminal_stage, event_action, pro
         recovery_trigger="underact_requirement_unsatisfied",
         reset_during_episode=False,
         retry_source_window=[start, retry_source_stop - 1],
+        recovered_source_action_index=int(recovered_source_index),
+        suffix_source_start_index=suffix_start,
         event_source_action_index=event_action,
     )
 
