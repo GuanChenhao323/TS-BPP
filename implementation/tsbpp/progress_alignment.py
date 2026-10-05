@@ -134,7 +134,10 @@ class ProgressStateEncoder(nn.Module):
                     or not chunk.is_floating_point() or not torch.isfinite(chunk).all()
                     or len(chunk) < 1):
                 raise ValueError("Progress content target chunks must be finite [N,D]")
-            summary = self.token_norm(chunk).mean(0)
+            # Functional LN keeps the reconstruction target independent of the
+            # trainable pooling LayerNorm parameters; target-side gradients are
+            # stopped below, including to the shared visual backbone.
+            summary = F.layer_norm(chunk, (self.dim,)).mean(0)
             targets.append(F.normalize(summary, dim=-1, eps=1e-8))
         return torch.stack(targets).detach()
 
