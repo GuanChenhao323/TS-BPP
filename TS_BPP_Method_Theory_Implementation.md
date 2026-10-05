@@ -1360,6 +1360,27 @@ BPP LIBERO `create_dataset.py` 对episode末端的reward/done转换仍不能当W
 
 若训练数据无法可靠判断某个phase或effect：不造标签；该项loss对应mask=0。若某类任务大部分被mask而无法训练完整能力，必须汇报覆盖率并停止该正式实验，不能靠“模型应该会泛化”完成交付。
 
+### M13.6 Recovery 数据的职责边界（2026-10-05）
+
+当前已批准 recovery registration 发布的是 **correction-only query episode**，不是把整条失败轨迹重新当成普通成功示范训练。
+
+- 失败/under-act 动作在原 collector artifact 中完整保留用于物理审计；
+- 注册训练 HDF5 从 retry 前一个真实 predecessor row 开始，保证 R1 post-action 对齐；
+- predecessor action 只提供时序衔接，不作为 BC target；
+- 真正 supervised actor actions 全部是 retry_start 之后实际执行的 correction actions；
+- recovery episode 永远不进入 behavior prompt pool。
+
+因此它训练的是 **correction competence**：actor 学会从真实失败后状态如何继续执行。它当前**不直接把失败尝试作为 Verifier 的显式负标签**。W-CRPA / Effect Verifier 的 progress/effect 学习仍来自正常成功示范之间的跨 realization 对齐和 causal reference→current 关系，并在 recovery 测试中检验其对 failure state 的泛化。
+
+这一区分必须保留。若未来要让完整 failure→current 轨迹也参与 Verifier 训练，需要额外设计：
+
+1. 完整连续 recovery history 可读；
+2. failed attempt action 必须 BC-mask=0；
+3. BPP + same data baseline 也要获得等价的动作 mask / auxiliary stream；
+4. 不得把 simulator failure predicate 直接作为最终 W 输入。
+
+在上述公平 contract 未单独批准前，不得把 correction-only registration 偷换成 full-failure imitation dataset。
+
 ---
 
 ## M14. 一次训练与部署的可执行伪代码
