@@ -74,21 +74,23 @@ class BeliefTests(unittest.TestCase):
         self.assertEqual(state.status, "stopped")
         self.assertEqual(state.reason, "uncertainty_budget_exhausted")
 
-    def test_locator_verifier_conflict_is_rejected_and_consumed(self):
-        original = self.updater.state("a").belief
+    def test_locator_verifier_disagreement_withholds_commit_but_keeps_actor_guidance(self):
         state = self.update(1, [0.98, 0.01, 0.01], EffectEvidence(0, 0, 0, 1, 0.99, 1))
-        self.assertEqual(state.status, "uncertain")
-        self.assertEqual(state.belief, original)
+        self.assertEqual(state.status, "active")
+        self.assertEqual(state.reason, "effect_support_without_state_advance")
+        self.assertEqual(state.committed_state, 0)
+        self.assertEqual(state.pending_completion_count, 0)
         self.assertEqual(state.last_consumed_effect_window_end, 1)
+        self.assertGreater(float(next_transition_weights(state).sum()), .99)
 
-    def test_rollback_needs_two_observations_and_condition_support(self):
+    def test_reanchor_uses_two_fresh_qualified_locator_observations(self):
         self.complete_first()
-        no_condition = self.update(3, [0.98, 0.01, 0.01])
-        self.assertEqual(no_condition.committed_state, 1)
-        pending = self.update(4, [0.98, 0.01, 0.01], condition_check_supports_rollback=True)
-        self.assertEqual(pending.status, "uncertain")
+        pending = self.update(3, [0.98, 0.01, 0.01])
+        self.assertEqual(pending.status, "active")
+        self.assertEqual(pending.reason, "awaiting_reanchor_confirmation")
         self.assertEqual(pending.committed_state, 1)
-        recovered = self.update(5, [0.98, 0.01, 0.01], condition_check_supports_rollback=True)
+        self.assertGreater(float(next_transition_weights(pending)[0]), .98)
+        recovered = self.update(4, [0.98, 0.01, 0.01])
         self.assertEqual(recovered.status, "active")
         self.assertEqual(recovered.committed_state, 0)
         self.assertEqual(recovered.active_attempt_id, 2)
@@ -103,6 +105,17 @@ class BeliefTests(unittest.TestCase):
         self.assertEqual(complete.status, "completed")
         self.assertIsNone(complete.active_transition)
         self.assertTrue(torch.equal(next_transition_weights(complete), torch.zeros(2)))
+
+    def test_low_confidence_initial_locator_keeps_soft_guidance_without_commit(self):
+        state = self.updater.initialize("soft", "p", "v", [0.5, 0.5, 0.0],
+                                        observation_index=0, quality=1,
+                                        history_sufficient=True)
+        self.assertEqual(state.status, "active")
+        self.assertEqual(state.reason, "initial_progress_uncommitted")
+        self.assertIsNone(state.committed_state)
+        self.assertIsNone(state.active_transition)
+        beta = next_transition_weights(state)
+        torch.testing.assert_close(beta, torch.tensor([0.5, 0.5]), atol=2e-6, rtol=0)
 
     def test_middle_initialization_and_unknown_process_history(self):
         middle = self.updater.initialize("middle", "p", "v", [0.01, 0.98, 0.01],
