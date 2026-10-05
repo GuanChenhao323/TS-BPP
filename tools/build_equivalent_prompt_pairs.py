@@ -215,6 +215,14 @@ def build_pairs(selection, selection_path: Path, *, pairs_per_prompt: int, appro
             uid: sum(row["prompt_uids"][0] == uid for row in pairs)
             for uid in sorted({row["prompt_uids"][0] for row in pairs})
         },
+        triplet_capable_prompt_count=sum(
+            sum(row["prompt_uids"][0] == uid for row in pairs) >= 2
+            for uid in {row["prompt_uids"][0] for row in pairs}),
+        triplet_capable_task_count=len({
+            row["task_uid"] for uid in {item["prompt_uids"][0] for item in pairs}
+            if sum(item["prompt_uids"][0] == uid for item in pairs) >= 2
+            for row in pairs if row["prompt_uids"][0] == uid
+        }),
         realization_metric=(
             "64-sample normalized-elapsed-time RMS distance between start-relative "
             "observed EEF xyz paths; selection diagnostic only, never a semantic label"
