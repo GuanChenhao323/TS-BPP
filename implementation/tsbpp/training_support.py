@@ -65,10 +65,21 @@ def _layout_steps(policy, batch, encoding):
 
 
 def logical_support(policy, batch, encoding):
-    """Exact non-pair denominators; actual forward must agree before backward."""
-    totals = dict(selection=1., boundary=0., action=0., locator=0., match=0.)
+    """Source-layout denominators known before neural query forwards.
+
+    Learned W-CRPA locator/effect weights depend on current neural progress
+    posteriors and are therefore intentionally reported as dynamic zeros here;
+    logical_batch_gradients obtains their exact denominators from the real
+    microbatch forwards and combines numerators without approximation.
+    """
+    totals = dict(selection=1., boundary=0., progress=0.,
+                  requirement_consistency=0., action=0., locator=0., match=0.)
     with torch.no_grad():
-        for step in _layout_steps(policy, batch, encoding):
+        steps = _layout_steps(policy, batch, encoding)
+        for step in steps:
+            totals['action'] += float((step.action_valid & step.query_valid[:, None]).sum())
+            if policy.supervision_mode == 'weak_progress':
+                continue
             context, references, changed = training_reference_context(step, step.context)
             observed = context.history_valid.any(-1)
             offsets = context.history_offsets.masked_fill(~observed, torch.inf)
@@ -81,7 +92,6 @@ def logical_support(policy, batch, encoding):
             supervised = step.query_valid & usable
             transitions = encoding.diagnostics['transition_valid'].expand(len(usable), -1)
             effect_valid = transitions & usable[:, None] & changed[:, None]
-            totals['action'] += float((step.action_valid & step.query_valid[:, None]).sum())
             totals['locator'] += float((mapped.locator_weights * supervised).sum())
             totals['match'] += float((mapped.effect_weights * supervised[:, None]
                                      * effect_valid * mapped.transition_valid).sum())
