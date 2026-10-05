@@ -655,7 +655,7 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             third_encoding = batch.get('third_training_prompt_encoding')
             if third_encoding is None:
                 third_encoding = self.encode_training_prompt(batch['third_prompt'])
-            if (third_encoding in (encoding, paired_encoding)
+            if (third_encoding is encoding or third_encoding is paired_encoding
                     or 'per_prompt' in third_encoding.diagnostics):
                 raise ValueError('Third CRPA prompt requires its own fresh complete encoding')
             third_weights = reviewed_pair_weights(
