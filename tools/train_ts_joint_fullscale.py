@@ -156,6 +156,8 @@ def prepare(args):
                 sha256=sha(native_config)),
             causal_sidecar_sha256=selection['causal_sidecar_sha256'],
             official_config_tree_sha256=official.provenance['config_tree_sha256'],
+            final_eval_causal_sidecar_path=str(args.eval_contract.resolve()),
+            final_eval_causal_sidecar_sha256=sha(args.eval_contract),
             approval_id=APPROVAL_ID, approval_evidence_sha256=APPROVAL_SHA256,
             experiment_name=('TS-BPP(P-I) privileged recovery-augmented full-scale diagnostic'
                 if args.data_selection is not None else
