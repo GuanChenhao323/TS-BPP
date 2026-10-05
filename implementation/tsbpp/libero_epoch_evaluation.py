@@ -242,9 +242,27 @@ class LiberoEpochEvaluation:
             raise ValueError('Evaluate the actual epoch policy in eval mode')
         rank = self.accelerator.process_index if self.accelerator is not None else 0
         world = self.accelerator.num_processes if self.accelerator is not None else 1
-        self._calibrate(policy, epoch, rank, world)
+        calibration = self._calibrate(policy, epoch, rank, world)
+        # A detector that has no discriminative validation operating point is
+        # not silently replaced by stale/default thresholds.  Such a checkpoint
+        # is non-deployable under the committed-progress contract, so its
+        # planned closed-loop task score is conservatively zero rather than a
+        # rollout under an arbitrary fallback gate.  Training may continue and
+        # later epochs can become deployable.
+        if calibration['status'] != 'deployable':
+            log = {
+                'seen_train_mean_score': 0.0,
+                'seen_test_mean_score': 0.0,
+                'unseen_test_mean_score': 0.0,
+                'runtime_calibration_deployable': 0.0,
+            }
+            directory = self.output / 'evaluation' / f'epoch_{epoch:06d}'
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / f'metrics_rank{rank}.json').write_text(
+                json.dumps(log, indent=2, allow_nan=False) + '\n', encoding='ascii')
+            return log
         settings = OmegaConf.merge(self.cfg.task.env_runner, init_runner_kwargs or {})
-        log = {}
+        log = {'runtime_calibration_deployable': 1.0}
         for group in ('seen', 'unseen'):
             selected = self.paths[group] if max_tasks is None else self.paths[group][:max_tasks]
             selected = selected[rank::world]
