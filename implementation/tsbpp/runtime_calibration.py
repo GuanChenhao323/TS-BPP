@@ -1,14 +1,20 @@
-"""VAL-only selection of existing runtime thresholds; unknown is never negative.
+"""VAL-only calibration candidates with explicit deployment admissibility.
 
-Calibration is conditional on actual admitted native condition/effect targets.
-It does not certify micro-stage identification or unsupervised transitions.
-Empty and one-class inputs remain explicitly undefined, with no invented fit.
+Unknown targets are never converted to negatives.  A threshold search result is
+not automatically a deployable runtime contract: if the admitted validation
+scores do not have positive discrimination, this module returns no runtime
+settings rather than turning a degenerate operating point into a hard gate.
+
+This calibration is still conditional on the currently admitted P/W samples. It
+does not certify micro-stage identification, recovery competence, or
+generalization outside that admitted support.
 """
 import numpy as np
 
 
 PROBABILITY_GRID = (0., .1, .25, .5, .7, .85, .95, 1.)
 ENTROPY_GRID = (0., .25, .5, .75, .9, 1.)
+_DISCRIMINATION_EPS = 1e-12
 
 
 def _binary_rows(targets, weights):
@@ -24,12 +30,35 @@ def _binary_rows(targets, weights):
 
 def _operating_point(y, weight, accepted):
     positive, negative = float(weight[y].sum()), float(weight[~y].sum())
+    if positive <= 0 or negative <= 0:
+        raise ValueError('Operating points require positive support from both classes')
     true_positive = float(weight[y & accepted].sum())
     false_positive = float(weight[~y & accepted].sum())
     admitted = true_positive + false_positive
     return dict(youden=true_positive / positive - false_positive / negative,
         accepted_weight=admitted, precision=true_positive / admitted if admitted else None,
         positive_recall=true_positive / positive, false_positive_rate=false_positive / negative)
+
+
+def _finalize(result, candidates, setting_keys, *, undefined_status):
+    """Return the best diagnostic candidate, but only deploy a discriminative one.
+
+    A non-positive Youden score means the selected decision rule is no better
+    than an always-positive/always-negative endpoint on the admitted validation
+    support.  We retain the operating point for diagnosis and deliberately emit
+    no runtime settings.  This is a deployment-admissibility guard, not a new
+    completion threshold.
+    """
+    if not candidates:
+        return dict(result, status=undefined_status, operating_point=None, settings=None)
+    best = max(candidates, key=lambda row: (row['youden'], row['positive_recall'],
+                                            -row['false_positive_rate'],
+                                            -float('inf') if row['precision'] is None else row['precision']))
+    if best['youden'] <= _DISCRIMINATION_EPS:
+        return dict(result, status='non_discriminative_on_admitted_validation',
+                    operating_point=best, settings=None)
+    return dict(result, status='defined_discriminative', operating_point=best,
+                settings={key: best[key] for key in setting_keys})
 
 
 def fit_locator_thresholds(targets, confidence, entropy, weights):
@@ -45,18 +74,18 @@ def fit_locator_thresholds(targets, confidence, entropy, weights):
     result = dict(rows=len(y), compatible_rows=int(y.sum()), incompatible_rows=int((~y).sum()),
         semantics='known_native_condition_set_correctness_not_micro_stage_or_unknown_detection')
     if len(np.unique(y)) != 2:
-        return dict(result, status='undefined_without_both_correctness_classes', settings=None)
+        return dict(result, status='undefined_without_both_correctness_classes',
+                    operating_point=None, settings=None)
     candidates = []
     for minimum in PROBABILITY_GRID:
         for maximum in ENTROPY_GRID:
             point = _operating_point(y, weight, (confidence >= minimum) & (entropy <= maximum))
             if point['accepted_weight'] > 0:
-                candidates.append(dict(point, min_locator_probability=minimum, max_locator_entropy=maximum))
-    if not candidates:
-        return dict(result, status='undefined_without_supported_grid_point', settings=None)
-    best = max(candidates, key=lambda row: (row['youden'], row['positive_recall'], row['precision']))
-    return dict(result, status='defined', operating_point=best, settings={key: best[key]
-        for key in ('min_locator_probability', 'max_locator_entropy')})
+                candidates.append(dict(point, min_locator_probability=minimum,
+                                       max_locator_entropy=maximum))
+    return _finalize(result, candidates,
+        ('min_locator_probability', 'max_locator_entropy'),
+        undefined_status='undefined_without_supported_grid_point')
 
 
 def fit_effect_threshold(targets, probabilities, weights):
@@ -67,17 +96,25 @@ def fit_effect_threshold(targets, probabilities, weights):
     score = score[known]
     if not np.isfinite(score).all() or ((score < 0) | (score > 1)).any():
         raise ValueError('Invalid model effect probabilities')
-    result = dict(rows=len(y), positive_rows=int(y.sum()), negative_rows=int((~y).sum()))
+    result = dict(rows=len(y), positive_rows=int(y.sum()), negative_rows=int((~y).sum()),
+                  score_min=float(score.min()) if len(score) else None,
+                  score_max=float(score.max()) if len(score) else None,
+                  unique_score_count=int(len(np.unique(score))))
     if len(np.unique(y)) != 2:
-        return dict(result, status='undefined_without_both_effect_classes', settings=None)
+        return dict(result, status='undefined_without_both_effect_classes',
+                    operating_point=None, settings=None)
     candidates = []
-    for threshold in PROBABILITY_GRID:
+    # Include observed scores as candidate decision boundaries.  The fixed grid
+    # remains in the audit for backwards comparability, but a coarse grid can no
+    # longer hide real rank separation between adjacent probabilities.
+    thresholds = sorted(set(PROBABILITY_GRID) | set(float(value) for value in score))
+    for threshold in thresholds:
         point = _operating_point(y, weight, score >= threshold)
         if point['accepted_weight'] > 0:
-            candidates.append(dict(point, min_completion_support=threshold))
-    best = max(candidates, key=lambda row: (row['youden'], row['positive_recall'], row['precision']))
-    return dict(result, status='defined', operating_point=best,
-                settings=dict(min_completion_support=best['min_completion_support']))
+            candidates.append(dict(point, min_completion_support=float(threshold)))
+    result['candidate_threshold_count'] = len(thresholds)
+    return _finalize(result, candidates, ('min_completion_support',),
+                     undefined_status='undefined_without_supported_threshold')
 
 
 def fit_runtime_thresholds(reports):
@@ -92,18 +129,22 @@ def fit_runtime_thresholds(reports):
             requested['effect_mapped_pairs'] += data.get('effect_mapped_pairs', 0)
             if 'locator_calibration' in data:
                 rows = data['locator_calibration']
-                for destination, key in (('targets', 'condition_compatible'), ('confidence', 'max_probability'),
-                                         ('entropy', 'normalized_entropy'), ('weights', 'weights')):
+                for destination, key in (('targets', 'condition_compatible'),
+                                         ('confidence', 'max_probability'),
+                                         ('entropy', 'normalized_entropy'),
+                                         ('weights', 'weights')):
                     locator[destination].extend(rows[key])
             if 'admitted_effect_predictions' in data:
                 for key in effect:
                     effect[key].extend(data['admitted_effect_predictions'][key])
     located = fit_locator_thresholds(**locator)
     realized = fit_effect_threshold(**effect)
-    settings = {**(located['settings'] or {}), **(realized['settings'] or {})}
-    return dict(status='complete' if located['settings'] and realized['settings'] else 'partially_undefined',
+    deployable = located['settings'] is not None and realized['settings'] is not None
+    settings = ({**located['settings'], **realized['settings']} if deployable else None)
+    return dict(status='deployable' if deployable else 'not_deployable',
         locator=located, effect=realized, settings=settings, denominators=requested,
-        criterion='weighted_Youden_with_nonzero_coverage; tie_by_positive_recall_then_precision',
+        criterion=('weighted_Youden candidate search; deployment requires strictly positive '
+                   'discrimination for both locator admission and effect completion'),
         probability_grid=PROBABILITY_GRID, entropy_grid=ENTROPY_GRID,
         unknown_targets_are_negative=False, test_or_success_used=False,
-        undefined_settings='unchanged_explicit_runtime_settings_not_a_fabricated_calibration')
+        undefined_settings='no runtime thresholds emitted when calibration is undefined or non-discriminative')
