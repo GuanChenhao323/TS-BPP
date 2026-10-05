@@ -51,7 +51,7 @@ class PrivilegedObservationProvenance(WindowSupervisionProvenance):
     label_source: str = "privileged_offline"
 
 
-SUPERVISION_MODES = ("weak_obs", "privileged_diagnostic")
+SUPERVISION_MODES = ("weak_obs", "weak_progress", "privileged_diagnostic")
 
 
 @dataclass(frozen=True)
