@@ -107,7 +107,9 @@ class ProgressStateEncoder(nn.Module):
             key_padding_mask=padding_mask, need_weights=False)
         pooled = self.out_norm(query + value)[:, 0]
         encoded = self.progress_norm(self.mlp(pooled))
-        return F.normalize(encoded, dim=-1, eps=1e-8)
+        # Keep progress geometry and the global DP in fp32 under native bf16
+        # training. The cast remains differentiable to the shared encoder.
+        return F.normalize(encoded.float(), dim=-1, eps=1e-8)
 
     def encode_chunks(self, chunks: list[Tensor]) -> Tensor:
         if not chunks:
@@ -394,10 +396,10 @@ def project_current_to_states(current: Tensor, prompt_chunks: Tensor,
         raise ValueError("Current/prompt/support shapes are incompatible")
     if (state_chunk_support < 0).any() or not torch.isfinite(state_chunk_support).all():
         raise ValueError("State chunk support must be finite nonnegative")
-    q = F.normalize(current, dim=-1, eps=eps) @ F.normalize(
-        prompt_chunks, dim=-1, eps=eps).transpose(0, 1)
+    q = F.normalize(current.float(), dim=-1, eps=eps) @ F.normalize(
+        prompt_chunks.float(), dim=-1, eps=eps).transpose(0, 1)
     q = F.softmax(q / temperature, dim=-1)
-    state_mass = q @ state_chunk_support.transpose(0, 1)
+    state_mass = q @ state_chunk_support.float().transpose(0, 1)
     state = state_mass / state_mass.sum(-1, keepdim=True).clamp_min(eps)
     confidence = 1 - normalized_entropy(state, eps)
     valid = state_mass.sum(-1) > eps
@@ -436,7 +438,8 @@ def requirement_consistency_loss(states_a: Tensor, states_b: Tensor,
     posterior = alignment.match_posterior.detach()
 
     def weighted_cosine(left, right, support_left, support_right):
-        affinity = support_left @ posterior @ support_right.transpose(0, 1)
+        affinity = (support_left.float() @ posterior.float()
+                    @ support_right.float().transpose(0, 1))
         if left.ndim == 3:
             left = left.mean(1)
             right = right.mean(1)
