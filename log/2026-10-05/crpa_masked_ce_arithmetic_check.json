@@ -1,0 +1,18 @@
+{
+  "scope": "synthetic arithmetic reproduction, not TS-BPP module or robot execution",
+  "torch_version": "2.10.0+cpu",
+  "source_review_commit": "48cf6bef40ec2e1ba297b2be14f402b6726f4b7b",
+  "reviewed_function": "progress_alignment.py::weak_locator_effect_loss",
+  "logits": [[0.2, -0.1, 0.5]],
+  "valid": [[true, false, true]],
+  "target": [[0.7, 0.0, 0.3]],
+  "old_masked_cross_entropy_finite": false,
+  "safe_cross_entropy": 0.7643553018569946,
+  "safe_gradient_finite": true,
+  "safe_gradient": [[-0.27444252371788025, 0.0, 0.27444249391555786]],
+  "operation": "logp=log_softmax(logits.masked_fill(~valid,-inf)); old=-(target*logp).sum(); safe=-(target*logp.masked_fill(~valid,0)).sum()",
+  "source_function_modified": false,
+  "full_package_tests_run": false,
+  "no_robot_training_performed": true,
+  "limitation": "Demonstrates one masked-CE arithmetic defect only. Does not validate the complete proposed source fix or any previous training run."
+}
