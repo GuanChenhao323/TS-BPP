@@ -201,6 +201,8 @@ class CanonicalJointBatchAdapter:
             raise ValueError("Require a clock provider and explicit model version")
         if any(p is not None and not callable(p) for p in (quality_provider, supervision_provider, pair_provider)):
             raise ValueError("Optional providers must be callable")
+        if supervision_mode == "weak_progress" and supervision_provider is not None:
+            raise ValueError("Final W-CRPA forbids static/P supervision providers")
         if pair_provider is not None and any(not callable(getattr(pair_provider, name, None))
                                             for name in ('candidate_prompt_uids', 'choose_prompt_uid')):
             raise ValueError('Pair provider must declare reviewed candidate prompt identities for sampling')
@@ -435,7 +437,8 @@ class CanonicalJointBatchAdapter:
                 tuple(tuple(step['meta']['observation_index'].tolist()) for step in batch['steps']),
                 tuple(tuple(step['meta']['observation_time'].tolist()) for step in batch['steps']),
                 self.replay.causal_contract.sha256, {'train': 'train', 'val': 'validation'}[self.dataset.role],
-                'weak_obs' if self.supervision_mode == 'weak_obs' else 'privileged_offline')
+                ({'weak_obs': 'weak_obs', 'weak_progress': 'weak_progress',
+                  'privileged_diagnostic': 'privileged_offline'}[self.supervision_mode]))
             pair = self.pair_provider(request)
             if pair is not None:
                 if not isinstance(pair, (TrustedPromptPair, EquivalentPromptPair)):
@@ -523,6 +526,8 @@ class CanonicalJointBatchAdapter:
                 prompt_source_sha256=prompt_source["source_hash"],
                 query_source_sha256=tuple(source["source_hash"] for source in query_sources))
             value = None if self.supervision_provider is None else self.supervision_provider(request)
+            if self.supervision_mode == "weak_progress" and value is not None:
+                raise ValueError("W-CRPA cannot consume fixed window/privileged targets")
             if value is not None:
                 if not isinstance(value, (TrustedWindowSupervision, PredicateConditionEventSupervisionV2)):
                     raise ValueError("Supervision provider must return sourced supervision or None")
