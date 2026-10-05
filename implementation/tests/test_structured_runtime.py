@@ -133,26 +133,27 @@ class StructuredRuntimeTests(unittest.TestCase):
         self.assertTrue(first.evidence_consumed)
         self.assertEqual(result.new_effect_window("a", 2)["effect_window_start"], 1)
 
-    def test_conflicting_evidence_consumed_once_but_live_prior_is_preserved(self):
+    def test_conflicting_evidence_consumed_once_without_vetoing_actor(self):
         result = runtime(training=True)
         initial = result.step("a", point(0, training=True))
         conflict = result.step("a", point(1, support=.99, effect_window_start=0, training=True))
-        self.assertEqual(conflict.state.reason, "locator_verifier_conflict")
+        self.assertEqual(conflict.state.reason, "effect_support_without_state_advance")
         self.assertTrue(conflict.evidence_consumed)
-        self.assertIs(conflict.belief, initial.belief)
-        self.assertFalse(conflict.action_allowed)
-        self.assertEqual(conflict.beta.tolist(), [0, 0])
+        self.assertTrue(conflict.action_allowed)
+        self.assertGreater(float(conflict.beta.sum()), .99)
+        self.assertFalse(torch.equal(conflict.belief.detach(), initial.belief.detach()))
         with self.assertRaisesRegex(ValueError, "Duplicate/stale"):
             result.step("a", point(2, effect_window_start=0, effect_window_end=1))
         resumed = result.step("a", point(2, **result.new_effect_window("a", 2)))
         self.assertTrue(resumed.action_allowed)
 
-    def test_low_quality_submitted_window_cannot_be_recycled(self):
+    def test_low_quality_submitted_window_cannot_be_recycled_or_block_actor(self):
         result = runtime()
         result.step("a", point(0))
         rejected = result.step("a", point(1, effect_window_start=0, effect_quality=.1))
-        self.assertEqual(rejected.state.reason, "insufficient_effect_evidence")
-        self.assertFalse(rejected.evidence_consumed)
+        self.assertEqual(rejected.state.reason, "effect_evidence_not_qualified")
+        self.assertTrue(rejected.evidence_consumed)
+        self.assertTrue(rejected.action_allowed)
         with self.assertRaisesRegex(ValueError, "Duplicate/stale"):
             result.step("a", point(2, effect_window_start=0, effect_window_end=1))
         self.assertEqual(result.new_effect_window("a", 2)["effect_window_start"], 1)
@@ -168,27 +169,28 @@ class StructuredRuntimeTests(unittest.TestCase):
             result.step("a", point(3, effect_window_start=0))
         self.assertEqual(result.state("a"), before)
 
-    def test_failure_relocalization_needs_condition_and_two_checks(self):
+    def test_failure_relocalization_softly_reanchors_then_commits_after_two_checks(self):
         result = runtime(training=True)
         p0 = point(0, (.01, .98, .01), training=True)
-        initial = result.step("a", p0)
-        no_condition = result.step("a", point(1))
-        first = result.step("a", point(2, condition_check_supports_rollback=True))
-        p3 = point(3, condition_check_supports_rollback=True, training=True)
-        restored = result.step("a", p3)
-        self.assertFalse(no_condition.action_allowed)
-        self.assertFalse(first.action_allowed)
-        self.assertIs(first.belief, initial.belief)
+        result.step("a", p0)
+        p1 = point(1, training=True)
+        first = result.step("a", p1)
+        self.assertTrue(first.action_allowed)
+        self.assertEqual(first.state.reason, "awaiting_reanchor_confirmation")
+        self.assertEqual(first.state.committed_state, 1)
+        self.assertGreater(float(first.beta[0].detach()), .98)
+        p2 = point(2, training=True)
+        restored = result.step("a", p2)
         self.assertTrue(restored.action_allowed)
         self.assertEqual(restored.state.committed_state, 0)
         self.assertEqual(restored.state.active_attempt_id, 1)
         self.assertEqual(restored.state.retry_budget_remaining, 1)
         self.assertEqual(restored.state.completion_log, [])
         self.assertFalse(restored.evidence_consumed)
-        torch.testing.assert_close(restored.belief, p3.locator_probabilities)
+        torch.testing.assert_close(restored.belief, p2.locator_probabilities)
         restored.belief[0].backward()
-        self.assertIsNotNone(p3.locator_probabilities.grad)
-        self.assertIsNone(p0.locator_probabilities.grad)  # accepted rollback starts from current p
+        self.assertIsNotNone(p2.locator_probabilities.grad)
+        self.assertIsNone(p0.locator_probabilities.grad)
 
     def test_unknown_then_stopped_never_calls_actor_and_can_reinitialize(self):
         result = runtime()
@@ -207,6 +209,15 @@ class StructuredRuntimeTests(unittest.TestCase):
         append(result, "a", 0)
         active = result.step("a", point(0))
         self.assertEqual(active.call_actor(lambda x: x + 1, 3), 4)
+
+    def test_low_confidence_initial_progress_can_still_call_actor_with_soft_beta(self):
+        result = runtime()
+        soft = result.step("a", point(0, (.5, .5, 0.)))
+        self.assertEqual(soft.state.status, "active")
+        self.assertEqual(soft.state.reason, "initial_progress_uncommitted")
+        self.assertIsNone(soft.state.committed_state)
+        self.assertTrue(soft.action_allowed)
+        torch.testing.assert_close(soft.beta, torch.tensor([.5, .5]), atol=2e-6, rtol=0)
 
     def test_completed_and_invalid_transition_block_actor(self):
         result = runtime()
