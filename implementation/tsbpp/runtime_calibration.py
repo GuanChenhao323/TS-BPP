@@ -1,6 +1,6 @@
 """VAL-only calibration candidates with explicit deployment admissibility.
 
-Unknown targets are never converted to negatives.  A threshold search result is
+Unknown targets are never converted to negatives. A threshold search result is
 not automatically a deployable runtime contract: if the admitted validation
 scores do not have positive discrimination, this module returns no runtime
 settings rather than turning a degenerate operating point into a hard gate.
@@ -45,8 +45,8 @@ def _finalize(result, candidates, setting_keys, *, undefined_status):
 
     A non-positive Youden score means the selected decision rule is no better
     than an always-positive/always-negative endpoint on the admitted validation
-    support.  We retain the operating point for diagnosis and deliberately emit
-    no runtime settings.  This is a deployment-admissibility guard, not a new
+    support. We retain the operating point for diagnosis and deliberately emit
+    no runtime settings. This is a deployment-admissibility guard, not a new
     completion threshold.
     """
     if not candidates:
@@ -104,7 +104,7 @@ def fit_effect_threshold(targets, probabilities, weights):
         return dict(result, status='undefined_without_both_effect_classes',
                     operating_point=None, settings=None)
     candidates = []
-    # Include observed scores as candidate decision boundaries.  The fixed grid
+    # Include observed scores as candidate decision boundaries. The fixed grid
     # remains in the audit for backwards comparability, but a coarse grid can no
     # longer hide real rank separation between adjacent probabilities.
     thresholds = sorted(set(PROBABILITY_GRID) | set(float(value) for value in score))
@@ -117,7 +117,14 @@ def fit_effect_threshold(targets, probabilities, weights):
                      undefined_status='undefined_without_supported_threshold')
 
 
-def fit_runtime_thresholds(reports):
+def collect_runtime_calibration_rows(reports):
+    """Collect the exact admitted calibration rows before fitting thresholds.
+
+    This output is diagnostic provenance only. It deliberately preserves the
+    model scores, labels and weights used by the fitter so a later audit can
+    distinguish score collapse, coarse-grid artifacts and support filtering.
+    It never enters a model forward pass.
+    """
     locator = dict(targets=[], confidence=[], entropy=[], weights=[])
     effect = dict(targets=[], probabilities=[], weights=[])
     requested = dict(query_rows=0, effect_source_pairs=0, effect_mapped_pairs=0)
@@ -137,12 +144,17 @@ def fit_runtime_thresholds(reports):
             if 'admitted_effect_predictions' in data:
                 for key in effect:
                     effect[key].extend(data['admitted_effect_predictions'][key])
-    located = fit_locator_thresholds(**locator)
-    realized = fit_effect_threshold(**effect)
+    return dict(locator=locator, effect=effect, denominators=requested)
+
+
+def fit_runtime_thresholds(reports):
+    rows = collect_runtime_calibration_rows(reports)
+    located = fit_locator_thresholds(**rows['locator'])
+    realized = fit_effect_threshold(**rows['effect'])
     deployable = located['settings'] is not None and realized['settings'] is not None
     settings = ({**located['settings'], **realized['settings']} if deployable else None)
     return dict(status='deployable' if deployable else 'not_deployable',
-        locator=located, effect=realized, settings=settings, denominators=requested,
+        locator=located, effect=realized, settings=settings, denominators=rows['denominators'],
         criterion=('weighted_Youden candidate search; deployment requires strictly positive '
                    'discrimination for both locator admission and effect completion'),
         probability_grid=PROBABILITY_GRID, entropy_grid=ENTROPY_GRID,
