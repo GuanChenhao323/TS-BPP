@@ -72,8 +72,11 @@ class StageAwarePromptLookup(nn.Module):
     Callers retain the original current-observation positional embedding, passing
     it as `query_position`. This module returns only lookup tokens; the original
     current tokens must still be concatenated/flattened by the observation encoder.
-    Unknown/completed rows return zero tokens plus valid_rows=False; the policy
-    must suppress action execution for those rows, not treat zeros as a valid plan.
+    Rows explicitly marked inactive by the reviewed runtime (completed/stopped,
+    invalid observation/history, no legal transition payload, or exhausted
+    budget) return zero tokens plus valid_rows=False. Locator/Verifier
+    disagreement by itself is *not* an inactive row under the soft-progress
+    contract; it keeps acting on the uncommitted requirement distribution.
     """
 
     def __init__(self, decoder: nn.Module, num_heads: int, *, strength: float = 1.0,
