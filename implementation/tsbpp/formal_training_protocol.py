@@ -37,6 +37,8 @@ DATASET_ADAPTATION_KEYS = {
     "strict_distinct_episode", "time_protocol", "causal_sidecar_manifest",
     "causal_sidecar_sha256", "cache_dir", "use_cache", "overwrite_cache", "val_ratio",
     "dataset_name", "name_suffix", "include_file_filters",
+    "additional_manifest_paths", "additional_train_episode_uids",
+    "additional_val_episode_uids",
 }
 TRAINING_STATE_KEYS = {"protocol", "save_every", "save_final", "from_state", "stop_after_epoch", "keep_last", "storage_budget"}
 
