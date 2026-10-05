@@ -117,6 +117,17 @@ class ProgressAlignmentTests(unittest.TestCase):
         self.assertTrue(all(chunk.grad is not None for chunk in chunks))
 
 
+
+    def test_content_anchor_gives_nonzero_gradient_at_collapsed_progress(self):
+        encoder = ProgressStateEncoder(dim=12, progress_dim=5, heads=4, hidden_dim=16)
+        chunks = [torch.randn(4, 12), torch.randn(5, 12), torch.randn(3, 12)]
+        targets = encoder.content_targets(chunks)
+        collapsed = torch.nn.Parameter(torch.ones(3, 5))
+        loss = encoder.content_anchor_loss(collapsed, targets)
+        loss.backward()
+        self.assertTrue(torch.isfinite(loss))
+        self.assertGreater(float(collapsed.grad.abs().sum()), 0.)
+
     def test_requirement_consistency_uses_detached_alignment_affinity(self):
         a = torch.eye(3, 5, requires_grad=True)
         b = torch.eye(3, 5, requires_grad=True)
