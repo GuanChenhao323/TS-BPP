@@ -104,6 +104,8 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         if loss_supervision_provider is not None and (
                 supervision_mode != "privileged_diagnostic" or not callable(loss_supervision_provider)):
             raise ValueError("Dynamic loss-only labels require an explicit callable P diagnostic provider")
+        if supervision_mode == "weak_progress" and loss_supervision_provider is not None:
+            raise ValueError("W-CRPA cannot consume privileged/static target providers")
         self.loss_supervision_provider = loss_supervision_provider
         self.progress_alignment_config = ProgressAlignmentConfig(**(progress_alignment_config or {}))
         self.progress_aligner = SoftMonotoneAligner(
@@ -609,6 +611,23 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             if bool((pair_weights > 0).any()):
                 paired_runtime = (True if pointwise else self._training_runtime(batch['paired_prompt_uid'],
                     batch['model_version'], paired_encoding, len(uids)))
+
+        zero = encoding.structure.memory.reshape(-1)[:0].sum()
+        progress_pair = {
+            'progress': zero,
+            'requirement_consistency': zero,
+            'boundary': zero,
+        }
+        progress_pair_report = {
+            'progress': 0., 'requirement_consistency': 0., 'boundary': 0.,
+            'status': 'not_used',
+        }
+        if self.supervision_mode == 'weak_progress':
+            if paired_encoding is None:
+                raise ValueError('Final W-CRPA requires a reviewed distinct successful prompt pair')
+            progress_pair, progress_pair_report = self._progress_pair_objective(
+                encoding, paired_encoding)
+            progress_pair_report = {**progress_pair_report, 'status': 'active_pair'}
         losses, records = [], []
         for step_index, step in enumerate(steps):
             required = (self.obs_encoder.current_low_dim_keys if step.current_tokens is not None
@@ -698,20 +717,42 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             start_offset = observed_offsets.min(-1).values
             start_offset = torch.where(torch.isfinite(start_offset), start_offset, torch.zeros_like(start_offset))
             query_windows = torch.stack((step.observation_time + start_offset, step.observation_time), -1)
-            mapped, condition_events = self.map_training_supervision(
-                batch, encoding, step, query_windows, comparison_references, attempt_references)
-            objective = condition_event_losses if condition_events else auxiliary_supervision_losses
-            auxiliary = objective(scores["located"]["logits"], effect["logits"], encoding.diagnostics, mapped,
-                query_valid=step.query_valid & scores["evidence"]["usable"], effect_valid=effect["valid"])
+            if self.supervision_mode == 'weak_progress':
+                if step.supervision is not None:
+                    raise ValueError('W-CRPA forbids fixed W/P supervision sidecars')
+                weak_losses, weak_denominators, weak_diagnostics = self._weak_progress_auxiliary(
+                    step, encoding, scores, current_tokens)
+                auxiliary = {
+                    'locator': weak_losses['locator'],
+                    'match': weak_losses['match'],
+                    # Boundary is a prompt-level cross-realization interval loss,
+                    # accounted exactly once outside the per-query loop below.
+                    'boundary': zero,
+                    'selection': encoding.diagnostics['selection_loss'],
+                }
+                denominators = {
+                    'locator': weak_denominators['locator'],
+                    'match': weak_denominators['match'],
+                    'boundary': 0.,
+                    'invariance': invariance_denominator,
+                }
+                supervision_diagnostics = weak_diagnostics
+            else:
+                mapped, condition_events = self.map_training_supervision(
+                    batch, encoding, step, query_windows, comparison_references, attempt_references)
+                objective = condition_event_losses if condition_events else auxiliary_supervision_losses
+                auxiliary = objective(scores["located"]["logits"], effect["logits"], encoding.diagnostics, mapped,
+                    query_valid=step.query_valid & scores["evidence"]["usable"], effect_valid=effect["valid"])
+                supervised_queries = step.query_valid & scores["evidence"]["usable"]
+                denominators = {
+                    "locator": float((mapped.locator_weights * supervised_queries).sum()),
+                    "match": float((mapped.effect_weights * supervised_queries[:, None]
+                                    * effect["valid"] * mapped.transition_valid).sum()),
+                    "boundary": float(mapped.boundary_weights.sum()),
+                    'invariance': invariance_denominator,
+                }
+                supervision_diagnostics = mapped.diagnostics
             losses.append({"action": action_loss, 'invariance': invariance, **auxiliary})
-            supervised_queries = step.query_valid & scores["evidence"]["usable"]
-            denominators = {
-                "locator": float((mapped.locator_weights * supervised_queries).sum()),
-                "match": float((mapped.effect_weights * supervised_queries[:, None]
-                                * effect["valid"] * mapped.transition_valid).sum()),
-                "boundary": float(mapped.boundary_weights.sum()),
-                'invariance': invariance_denominator,
-            }
             records.append({"valid_action_steps": count, "declared_action_steps": int(mask.sum()),
                             'query_observation_indices': step.observation_index.detach().cpu().tolist(),
                             'query_observation_times': step.observation_time.detach().cpu().tolist(),
@@ -727,7 +768,7 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                             'paired_runtime_status': (None if paired_decisions is None else
                                 [None if d is None else d.state.status for d in paired_decisions]),
                             "supervision_weight_sums": denominators,
-                            "supervision": mapped.diagnostics})
+                            "supervision": supervision_diagnostics})
         total_actions = sum(r["valid_action_steps"] for r in records)
         actions_without_lookup = sum(r["action_steps_without_lookup"] for r in records)
         components = {"selection": torch.stack([item["selection"] for item in losses]).mean()}
@@ -735,6 +776,15 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             denominator = sum(r["supervision_weight_sums"][key] for r in records)
             components[key] = sum(item[key] * record["supervision_weight_sums"][key]
                                   for item, record in zip(losses, records)) / (denominator if denominator > 0 else 1)
+        if self.supervision_mode == 'weak_progress':
+            # The W boundary target is defined by cross-realization progress and
+            # belongs to the prompt, not repeated once per query row.
+            components['boundary'] = progress_pair['boundary']
+            components['progress'] = progress_pair['progress']
+            components['requirement_consistency'] = progress_pair['requirement_consistency']
+        else:
+            components['progress'] = zero
+            components['requirement_consistency'] = zero
         components["action"] = sum(item["action"] * record["valid_action_steps"]
                                    for item, record in zip(losses, records)) / max(total_actions, 1)
         total = components["action"] + sum(getattr(self.loss_weights, k) * v
@@ -742,8 +792,9 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         self._training_report = {"supervision_mode": self.supervision_mode,
                                  "actor_conditioning": "predicted_soft_stage_training",
                                  'training_organization': ('single_query_sparse_causal' if pointwise else 'sequence_diagnostic'),
-                                 "inference_conditioning": "runtime_confidence_gated",
+                                 "inference_conditioning": "soft_progress_guidance_with_calibrated_discrete_commit",
                                  "losses": {k: float(v.detach()) for k, v in components.items()},
+                                 "progress_alignment": progress_pair_report,
                                  "steps": records, "valid_action_steps": total_actions,
                                  "action_steps_without_lookup": actions_without_lookup,
                                  "action_fraction_without_lookup": (actions_without_lookup / total_actions
@@ -756,6 +807,12 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         if self._objective_receiver is not None:
             denominators = {key: sum(record['supervision_weight_sums'][key] for record in records)
                             for key in ('match', 'boundary', 'locator', 'invariance')}
+            if self.supervision_mode == 'weak_progress':
+                denominators['boundary'] = progress_pair_report['boundary']
+                denominators['progress'] = progress_pair_report['progress']
+                denominators['requirement_consistency'] = progress_pair_report['requirement_consistency']
+            else:
+                denominators.update(progress=0., requirement_consistency=0.)
             denominators.update(action=float(total_actions), selection=1.)
             weights = {'action': 1., **vars(self.loss_weights)}
             self._objective_receiver(JointObjective(components, denominators, weights))
