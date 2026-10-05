@@ -34,7 +34,7 @@ from .libero_joint_runner import (LiberoJointRunner, LiberoTrial, ReviewedPrompt
                                   create_native_environment, POLICY_KEYS)
 from .structured_obs_encoder import PromptCacheKey
 from .joint_task_batching import JointValidationDataset
-from .runtime_calibration import fit_runtime_thresholds
+from .runtime_calibration import fit_runtime_thresholds, collect_runtime_calibration_rows
 
 
 def ordered_task_paths(refs, splits, filters, limit=None):
@@ -216,6 +216,7 @@ class LiberoEpochEvaluation:
             gathered = [None] * world
             torch.distributed.all_gather_object(gathered, reports)
             reports = [report for part in gathered for report in part]
+        raw_calibration = collect_runtime_calibration_rows(reports)
         result = fit_runtime_thresholds(reports)
         result.update(epoch=epoch, evaluated_weights_sha256=policy_state_sha256(policy),
             weights='complete_model_EMA' if self.cfg.training.use_ema else 'raw',
