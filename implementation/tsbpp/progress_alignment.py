@@ -29,6 +29,7 @@ class ProgressAlignmentConfig:
     terminal_weight: float = .25
     cycle_weight: float = 1.0
     target_temperature: float = .1
+    score_mode: str = "dual_softmax"
 
     def __post_init__(self):
         positive = (self.temperature, self.contrastive_temperature,
@@ -38,7 +39,8 @@ class ProgressAlignmentConfig:
         if (any(not math.isfinite(v) or v <= 0 for v in positive)
                 or not math.isfinite(self.drop_score)
                 or not 0 <= self.min_match_mass <= 1
-                or any(not math.isfinite(v) or v < 0 for v in nonnegative)):
+                or any(not math.isfinite(v) or v < 0 for v in nonnegative)
+                or self.score_mode not in {"dual_softmax", "raw_cosine"}):
             raise ValueError("Invalid CRPA alignment configuration")
 
 
@@ -117,13 +119,15 @@ class ProgressStateEncoder(nn.Module):
 
 class SoftMonotoneAligner(nn.Module):
     """Differentiable pair-HMM over match/drop monotone paths."""
-    def __init__(self, temperature=.1, drop_score=-1.0):
+    def __init__(self, temperature=.1, drop_score=-1.0, score_mode="dual_softmax"):
         super().__init__()
         if (not math.isfinite(temperature) or temperature <= 0
-                or not math.isfinite(drop_score)):
-            raise ValueError("Require positive finite temperature and finite drop score")
+                or not math.isfinite(drop_score)
+                or score_mode not in {"dual_softmax", "raw_cosine"}):
+            raise ValueError("Require valid temperature, drop score and match-score mode")
         self.temperature = float(temperature)
         self.drop_score = float(drop_score)
+        self.score_mode = score_mode
 
     @staticmethod
     def _logsumexp(values):
@@ -137,9 +141,21 @@ class SoftMonotoneAligner(nn.Module):
             raise ValueError("Aligner needs nonempty floating [N,D]/[M,D] on one device")
         if not torch.isfinite(left).all() or not torch.isfinite(right).all():
             raise ValueError("Progress embeddings must be finite")
-        left_n = F.normalize(left, dim=-1, eps=1e-8)
-        right_n = F.normalize(right, dim=-1, eps=1e-8)
-        scores = left_n @ right_n.transpose(0, 1) / self.temperature
+        # CRPA alignment is a numerically sensitive global dynamic program.
+        # Keep it in fp32 even when the surrounding BPP run uses bf16. Casts
+        # remain differentiable back to the shared encoder.
+        left_n = F.normalize(left.float(), dim=-1, eps=1e-8)
+        right_n = F.normalize(right.float(), dim=-1, eps=1e-8)
+        similarity = left_n @ right_n.transpose(0, 1) / self.temperature
+        if self.score_mode == "dual_softmax":
+            # Raw cosine + a fixed drop penalty forces a near-diagonal match even
+            # for unrelated/constant sequences. Bidirectional distinctiveness
+            # instead rewards a match only when it is preferred from both axes.
+            scores = (F.log_softmax(similarity, dim=-1)
+                      + F.log_softmax(similarity, dim=-2))
+        else:
+            # Retained only as an explicit ablation / backward diagnostic.
+            scores = similarity
         n, m = scores.shape
         drop = scores.new_tensor(self.drop_score)
 
@@ -245,19 +261,54 @@ def _distribution_ce(pred: Tensor, target: Tensor, eps=1e-8):
     return (value * weight).sum() / weight.sum().clamp_min(1)
 
 
-def cycle_consistency_loss(ab: SoftAlignment, bc: SoftAlignment, ac: SoftAlignment, eps=1e-8):
-    """A->B->C should agree with direct A->C, with gradients to both routes."""
-    pab, _ = row_normalize(ab.match_posterior, eps)
-    pbc, _ = row_normalize(bc.match_posterior, eps)
-    pac, _ = row_normalize(ac.match_posterior, eps)
-    composed = pab @ pbc
-    # Symmetric stop-target construction avoids a single branch acting as a
-    # permanently privileged teacher while preventing both sides chasing each
-    # other within the same cross-entropy term.
+def _directional_alignment_distribution(alignment: SoftAlignment, reverse=False, eps=1e-8):
+    """Row-stochastic match + explicit DROP distribution for one direction."""
+    match = alignment.match_posterior.transpose(0, 1) if reverse else alignment.match_posterior
+    drop = alignment.right_drop_posterior if reverse else alignment.left_drop_posterior
+    total = match.sum(-1) + drop
+    if not torch.isfinite(total).all() or (total <= 0).any():
+        raise ValueError("Alignment posterior does not define a directional distribution")
+    match = match / total[:, None].clamp_min(eps)
+    drop = drop / total.clamp_min(eps)
+    return match, drop
+
+
+def _directional_cycle(first_match, first_drop, second_match, second_drop,
+                       direct_match, direct_drop, eps=1e-8):
+    if first_match.shape[1] != second_match.shape[0]:
+        raise ValueError("Cycle alignment axes do not compose")
+    composed_match = first_match @ second_match
+    composed_drop = first_drop + first_match @ second_drop
+    composed = torch.cat((composed_match, composed_drop[:, None]), dim=-1)
+    direct = torch.cat((direct_match, direct_drop[:, None]), dim=-1)
+    # Both are already row stochastic (up to fp error). Symmetric stop-target
+    # CE lets both paths learn without declaring either a permanent teacher.
     return .5 * (
-        _distribution_ce(composed, pac.detach(), eps)
-        + _distribution_ce(pac, composed.detach(), eps)
+        _distribution_ce(composed, direct.detach(), eps)
+        + _distribution_ce(direct, composed.detach(), eps)
     )
+
+
+def cycle_consistency_loss(ab: SoftAlignment, bc: SoftAlignment, ac: SoftAlignment, eps=1e-8):
+    """Drop-aware A/B/C transitivity in all three directions.
+
+    Row-normalizing only the match matrix makes a nearly-all-drop alignment look
+    confidently cyclic.  We preserve the explicit DROP outcome while composing:
+    A dropped in A->B stays dropped; A matched to a B that drops in B->C also
+    becomes dropped in A->C.
+    """
+    ab_f, ab_d = _directional_alignment_distribution(ab, False, eps)
+    ab_r, ba_d = _directional_alignment_distribution(ab, True, eps)
+    bc_f, bc_d = _directional_alignment_distribution(bc, False, eps)
+    bc_r, cb_d = _directional_alignment_distribution(bc, True, eps)
+    ac_f, ac_d = _directional_alignment_distribution(ac, False, eps)
+    ac_r, ca_d = _directional_alignment_distribution(ac, True, eps)
+    losses = (
+        _directional_cycle(ab_f, ab_d, bc_f, bc_d, ac_f, ac_d, eps),  # A->B->C vs A->C
+        _directional_cycle(ab_r, ba_d, ac_f, ac_d, bc_f, bc_d, eps),  # B->A->C vs B->C
+        _directional_cycle(ac_r, ca_d, ab_f, ab_d, bc_r, cb_d, eps),  # C->A->B vs C->B
+    )
+    return torch.stack(losses).mean()
 
 
 def pair_progress_loss(left: Tensor, right: Tensor, alignment: SoftAlignment, *,
@@ -415,15 +466,28 @@ def progress_boundary_loss(boundary_logits: Tensor, chunk_action_masks: Tensor,
 def weak_progress_targets(current_progress: Tensor, prompt_progress: Tensor,
                           state_chunk_support: Tensor, *, temperature=.1,
                           reference_progress: Tensor | None = None,
-                          reference_valid: Tensor | None = None, eps=1e-8):
+                          reference_valid: Tensor | None = None,
+                          state_support_weight: Tensor | None = None,
+                          transition_support_weight: Tensor | None = None,
+                          eps=1e-8):
     """Detached W state/effect targets plus continuous uncertainty weights."""
     current = project_current_to_states(
         current_progress, prompt_progress, state_chunk_support,
         temperature=temperature, eps=eps)
+    locator_weight = current["confidence"] * current["valid"].to(
+        current["confidence"].dtype)
+    if state_support_weight is not None:
+        if (state_support_weight.ndim != 1
+                or len(state_support_weight) != current["state_posterior"].shape[-1]
+                or not torch.isfinite(state_support_weight).all()
+                or (state_support_weight < 0).any()):
+            raise ValueError("State support weight must be finite nonnegative [J+1]")
+        support = state_support_weight.float().clamp(max=1)
+        locator_weight = locator_weight * (
+            current["state_posterior"].float() * support[None]).sum(-1)
     result = {
         "locator_target": current["state_posterior"].detach(),
-        "locator_weight": (current["confidence"] * current["valid"].to(
-            current["confidence"].dtype)).detach(),
+        "locator_weight": locator_weight.detach(),
         "current_chunk_posterior": current["chunk_posterior"].detach(),
     }
     if reference_progress is None:
@@ -437,11 +501,18 @@ def weak_progress_targets(current_progress: Tensor, prompt_progress: Tensor,
         reference["state_posterior"], current["state_posterior"])
     confidence = reference["confidence"] * current["confidence"]
     effect_valid = reference["valid"] & current["valid"] & reference_valid
+    effect_weight = confidence[:, None] * effect_valid[:, None].to(confidence.dtype)
+    if transition_support_weight is not None:
+        if (transition_support_weight.ndim != 1
+                or len(transition_support_weight) != crossing.shape[-1]
+                or not torch.isfinite(transition_support_weight).all()
+                or (transition_support_weight < 0).any()):
+            raise ValueError("Transition support weight must be finite nonnegative [J]")
+        effect_weight = effect_weight * transition_support_weight.float().clamp(max=1)[None]
     result.update(
         reference_state_posterior=reference["state_posterior"].detach(),
         effect_target=crossing.detach(),
-        effect_weight=(confidence[:, None] * effect_valid[:, None].to(
-            confidence.dtype)).detach())
+        effect_weight=effect_weight.detach())
     return result
 
 
