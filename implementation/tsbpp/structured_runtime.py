@@ -391,7 +391,11 @@ class StructuredRuntime:
         # separated. A learned-head disagreement may keep progress uncommitted
         # while still allowing the actor to retry/replan the unfinished
         # requirement. Completed/stopped or unusable-input rows remain blocked.
+        committed_route_ok = (new.committed_state is None or
+                              (new.active_transition is not None
+                               and bool(env.transition_valid[new.active_transition])))
         active = (new.status not in ("completed", "stopped") and input_usable
+                  and committed_route_ok
                   and float(beta_mass.sum().detach()) > self.config.min_candidate_mass)
         beta = beta_mass / (beta_mass.sum() + self.config.epsilon) if active else beta_mass * 0
         actor_beta = beta.detach() if self.stop_gradient_beta else beta
