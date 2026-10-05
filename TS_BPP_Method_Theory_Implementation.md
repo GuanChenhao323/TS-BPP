@@ -580,15 +580,31 @@ DEFAULT `tau=2/3, gamma=-0.1,zeta=1.1`，具体与实现单元测试一致。推
        → LN → Linear(768,256) → GELU → Linear(256,1)
     output boundary_logits [Tp]
 
-但最终 W 不再要求 frozen descriptor 给出一个“正确20Hz边界帧”。CRPA 对两条成功 realization 的相邻 progress chunk 产生 shared-transition support：
+但最终 W 不再要求 frozen descriptor 给出一个“正确20Hz边界帧”。CRPA 对两条成功 realization 的相邻 progress chunk 产生 shared-transition support。因为另一条 realization 可能在两个对应状态之间多出被 drop 的片段，不能只接受严格的 k→k+1；默认使用：
 
 \[
 a_j^{ab}
 =
-\sum_k M^{ab}_{j,k}M^{ab}_{j+1,k+1}.
+\sum_{k<\ell}
+M^{ab}_{j,k}M^{ab}_{j+1,\ell}.
 \]
 
-它只说明“在 prompt chunk j→j+1 的真实动作区间内存在跨 realization 稳定的 progress change”，不声称事件精确发生在某一帧。因此实现使用 interval noisy-OR：
+也就是当前 prompt 的 j→j+1 只要求在另一条 realization 中对应到**严格向前**的两个状态，中间允许存在额外 chunk。另一个方向对称计算。
+
+同时定义该 transition 的可监督权重：
+
+\[
+w_j^{bdry}
+=
+\min\left(
+\sum_kM_{j,k},
+\sum_kM_{j+1,k}
+\right).
+\]
+
+如果两端没有可靠 match mass，CRPA 只是“不知道是否对应”，**不是 boundary=0 的负证据**，因此该 interval 的 W boundary weight 为0。
+
+shared-transition 只说明“在 prompt chunk j→j+1 的真实动作区间内存在跨 realization 稳定的 progress change”，不声称事件精确发生在某一帧。因此实现使用 interval noisy-OR：
 
 \[
 P(B_j=1)
@@ -1087,9 +1103,9 @@ c_j=\operatorname{sg}\left(\operatorname{Norm}\left(\frac{1}{|X_j|}\sum_{x\in X_
 \[
 a_j^{ab}
 =
-\sum_k M^{ab}_{j,k}M^{ab}_{j+1,k+1}.
+\sum_{k<\ell} M^{ab}_{j,k}M^{ab}_{j+1,\ell}.
 \]
-与局部 observation-state change magnitude结合并在多 realization求一致，可得到 stop-gradient soft boundary target。只有跨 realization 都支持的变化才应强监督 boundary；单条 demonstration 的剧烈绕行动作不会因为幅度大自动成为 task boundary。
+严格 k<ell 而不是 k+1，允许另一条 realization 在同一 progress transition 中插入可drop片段。boundary loss 另外乘两端 match mass 的最小值；缺 correspondence 是 unknown，不作为“没有boundary”的负标签。多 realization的一致性、selector/structure充分性和后续真实闭环共同决定哪些 shared change 最终成为稳定 s/g 分割。单条 demonstration 的剧烈绕行动作不会因为幅度大自动成为 task boundary。
 
 ### M11.6 L_inv：requirement-replaceability 的 actor 约束
 
