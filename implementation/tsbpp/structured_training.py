@@ -25,15 +25,22 @@ from .condition_event_supervision import (PredicateConditionEventSupervisionV2,
     map_condition_events, condition_event_losses)
 from .instantaneous_condition_events import (InstantaneousConditionEventSupervision,
     map_instantaneous_events)
+from .progress_alignment import (
+    ProgressAlignmentConfig, SoftMonotoneAligner, pair_progress_loss,
+    requirement_consistency_loss, shared_transition_scores, progress_boundary_loss,
+    weak_progress_targets, weak_locator_effect_loss,
+)
 
 
 @dataclass(frozen=True)
 class JointLossWeights:
+    progress: float = 0.1
     match: float = 0.1
     boundary: float = 0.1
     locator: float = 0.1
     selection: float = 0.001
     invariance: float = 0.05
+    requirement_consistency: float = 0.05
 
     def __post_init__(self):
         if any(not math.isfinite(v) or v < 0 for v in vars(self).values()):
@@ -83,7 +90,7 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
     def __init__(self, *args, runtime_config, loss_weights=None,
                  approved_sidecars=None, approved_prompt_pairs=None,
                  supervision_mode="weak_obs", unroll_steps=4,
-                 loss_supervision_provider=None, **kwargs):
+                 loss_supervision_provider=None, progress_alignment_config=None, **kwargs):
         super().__init__(*args, **kwargs)
         if unroll_steps < 1:
             raise ValueError("unroll_steps must be positive")
@@ -98,6 +105,10 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                 supervision_mode != "privileged_diagnostic" or not callable(loss_supervision_provider)):
             raise ValueError("Dynamic loss-only labels require an explicit callable P diagnostic provider")
         self.loss_supervision_provider = loss_supervision_provider
+        self.progress_alignment_config = ProgressAlignmentConfig(**(progress_alignment_config or {}))
+        self.progress_aligner = SoftMonotoneAligner(
+            self.progress_alignment_config.temperature,
+            self.progress_alignment_config.drop_score)
         self.unroll_steps = unroll_steps
         # Register under obs_encoder: native optimizer grouping and EMA include
         # the new projection exactly once, without a second visual backbone.
