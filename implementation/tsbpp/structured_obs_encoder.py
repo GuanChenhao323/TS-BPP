@@ -20,6 +20,7 @@ from behavior_prompting.train_network.policy.diffusion_unet_policy import Diffus
 
 from .belief import fuse_belief
 from .prompt_structure import StructureEncoding, pad_structure_encodings
+from .progress_alignment import ProgressStateEncoder
 from .stage_lookup import StageAwarePromptLookup
 from .types import TokenType
 
@@ -98,8 +99,8 @@ class StructuredObsEncoder(BaseObsEncoder):
     """
 
     def __init__(self, native_pair_encoder, tokenizer, structure_encoder,
-                 evidence_encoder, locator, verifier, *, stage_strength=1.0,
-                 stop_gradient_beta=True, locator_source='history'):
+                 evidence_encoder, locator, verifier, *, progress_encoder=None,
+                 stage_strength=1.0, stop_gradient_beta=True, locator_source='history'):
         super().__init__()
         pair = native_pair_encoder
         native = pair.obs_encoder
@@ -133,6 +134,10 @@ class StructuredObsEncoder(BaseObsEncoder):
         self.evidence_encoder = evidence_encoder
         self.locator = locator
         self.verifier = verifier
+        self.progress_encoder = (ProgressStateEncoder(dim=self.n_emb)
+                                 if progress_encoder is None else progress_encoder)
+        if not isinstance(self.progress_encoder, ProgressStateEncoder):
+            raise TypeError("progress_encoder must implement the reviewed CRPA ProgressStateEncoder")
         if locator_source not in ('history', 'native_current'):
             raise ValueError('Choose an explicit locator evidence source')
         self.locator_source = locator_source
@@ -150,13 +155,30 @@ class StructuredObsEncoder(BaseObsEncoder):
         return (1, 2 * self.current_token_count * self.n_emb)
 
     def encode_prompt(self, normalized_inputs):
-        """One prompt's exact LocalPromptTokenizer keyword arguments.
+        """One prompt, with one shared visual pass for structure and CRPA.
 
-        Numeric observations/actions MUST already use the native prompt
-        normalizer, including terminal observations. RGB augmentation and vision
-        normalization remain inside the shared tokenizer/backbone.
+        The tokenizer exposes a second *view* of the already encoded prompt
+        observations (progress_chunks) before action/chunk-ordinal additions.
+        No second visual backbone forward is permitted here.
         """
-        return self.structure_encoder.forward_tokens(self.tokenizer(**normalized_inputs))
+        tokens = self.tokenizer(**normalized_inputs)
+        encoded = self.structure_encoder.forward_tokens(tokens)
+        if tokens.progress_chunks is None or len(tokens.progress_chunks) != len(tokens.chunks):
+            raise ValueError("CRPA requires state-only progress chunks for every prompt chunk")
+        progress = self.progress_encoder.encode_chunks(tokens.progress_chunks)
+        diagnostics = dict(encoded.diagnostics)
+        diagnostics["progress_embeddings"] = progress.unsqueeze(0)
+        diagnostics["progress_embedding_semantics"] = (
+            "observation/proprio content only; no prompt action/chunk ordinal/source time")
+        diagnostics["progress_source_chunk_indices"] = tokens.source_chunk_indices.detach().clone()
+        return StructureEncoding(encoded.structure, diagnostics)
+
+    def encode_current_progress(self, current_tokens):
+        """Map already encoded native current tokens into CRPA progress space."""
+        if (not isinstance(current_tokens, Tensor) or current_tokens.ndim != 3
+                or current_tokens.shape[-1] != self.n_emb):
+            raise ValueError("Current progress input must be native [B,N,D] tokens")
+        return self.progress_encoder.encode_current(current_tokens)
 
     def _encoding_for(self, context):
         if context.encoding is not None:
