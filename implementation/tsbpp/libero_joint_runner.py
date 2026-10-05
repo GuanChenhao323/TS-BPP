@@ -466,11 +466,17 @@ class LiberoJointRunner:
                                                                       device=tokens.device),
                         recoverable=torch.tensor([checks.recoverable], device=tokens.device), generator=generator)
                     decision = result["runtime_decisions"][0]
+                    model_meta = result["obs_encoder_metadata"]
                     decision_event = dict(kind="decision", **indices, checks=asdict(checks),
                         runtime_state=asdict(decision.state), action_allowed=decision.action_allowed,
                         diffusion_rows=int(len(result["row_indices"])),
                         belief=decision.belief.cpu().tolist(), actor_beta=decision.actor_beta.cpu().tolist(),
                         effect_eligible=decision.effect_eligible.cpu().tolist(),
+                        locator_probabilities=model_meta["locator_probabilities"][0].float().cpu().tolist(),
+                        effect_logits=model_meta["effect_logits"][0].float().cpu().tolist(),
+                        effect_probabilities=model_meta["effect_logits"][0].float().sigmoid().cpu().tolist(),
+                        effect_valid=model_meta["effect_valid"][0].cpu().tolist(),
+                        lookup_valid=bool(model_meta["valid_rows"][0]),
                         history_offsets=offsets.cpu().tolist(), history_token_valid=valid.cpu().tolist())
                     trace.event(**decision_event)
                     if not len(result["row_indices"]):
