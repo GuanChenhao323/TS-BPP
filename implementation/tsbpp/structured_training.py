@@ -28,7 +28,7 @@ from .instantaneous_condition_events import (InstantaneousConditionEventSupervis
 from .progress_alignment import (
     ProgressAlignmentConfig, SoftMonotoneAligner, pair_progress_loss,
     requirement_consistency_loss, shared_transition_scores, progress_boundary_loss,
-    weak_progress_targets, weak_locator_effect_loss,
+    weak_progress_targets, weak_locator_effect_loss, cycle_consistency_loss,
 )
 
 
@@ -336,6 +336,38 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             "terminal": float(parts["terminal"].detach()),
         }
 
+    def _progress_triplet_objective(self, primary, paired, third):
+        """Average all pair objectives and add transitive CRPA cycle consistency."""
+        pair_ab, report_ab = self._progress_pair_objective(primary, paired)
+        pair_ac, report_ac = self._progress_pair_objective(primary, third)
+        pair_bc, report_bc = self._progress_pair_objective(paired, third)
+        za = primary.diagnostics["progress_embeddings"][0]
+        zb = paired.diagnostics["progress_embeddings"][0]
+        zc = third.diagnostics["progress_embeddings"][0]
+        ab = self.progress_aligner(za, zb)
+        bc = self.progress_aligner(zb, zc)
+        ac = self.progress_aligner(za, zc)
+        cycle = cycle_consistency_loss(ab, bc, ac)
+        cfg = self.progress_alignment_config
+        return {
+            "progress": ((pair_ab["progress"] + pair_ac["progress"] + pair_bc["progress"]) / 3
+                         + cfg.cycle_weight * cycle),
+            "requirement_consistency": (
+                pair_ab["requirement_consistency"] + pair_ac["requirement_consistency"]
+                + pair_bc["requirement_consistency"]) / 3,
+            "boundary": (pair_ab["boundary"] + pair_ac["boundary"] + pair_bc["boundary"]) / 3,
+        }, {
+            "progress": 1.,
+            "requirement_consistency": (
+                report_ab["requirement_consistency"] + report_ac["requirement_consistency"]
+                + report_bc["requirement_consistency"]) / 3,
+            "boundary": (
+                report_ab["boundary"] + report_ac["boundary"] + report_bc["boundary"]) / 3,
+            "cycle": float(cycle.detach()),
+            "pair_reports": {"ab": report_ab, "ac": report_ac, "bc": report_bc},
+            "status": "active_triplet",
+        }
+
     def _weak_progress_auxiliary(self, step, encoding, scores, current_tokens):
         """Final-W locator/effect targets from detached learned progress posteriors."""
         prompt_progress = encoding.diagnostics.get("progress_embeddings")
@@ -595,9 +627,17 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         supplied = pair_keys.intersection(batch)
         if supplied and supplied != pair_keys:
             raise ValueError('Paired training requires both prompt identity and reviewed supervision')
+        third_keys = {'third_prompt_uid', 'third_pair_supervision'}
+        third_supplied = third_keys.intersection(batch)
+        if third_supplied and third_supplied != third_keys:
+            raise ValueError('CRPA triplet requires third prompt identity and reviewed pair supervision')
+        if third_supplied and not supplied:
+            raise ValueError('A third CRPA prompt requires the primary paired prompt')
         if supplied and not raw_steps and batch.get('paired_training_prompt_encoding') is None:
             raise ValueError('Preencoded paired steps require one explicit shared second prompt encoding')
-        paired_encoding, paired_runtime = None, None
+        if third_supplied and not raw_steps and batch.get('third_training_prompt_encoding') is None:
+            raise ValueError('Preencoded CRPA triplet requires one explicit shared third prompt encoding')
+        paired_encoding, paired_runtime, third_encoding = None, None, None
         pair_weights = steps[0].action.new_zeros(len(steps), len(uids))
         if supplied:
             paired_encoding = batch.get('paired_training_prompt_encoding')
@@ -611,6 +651,19 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             if bool((pair_weights > 0).any()):
                 paired_runtime = (True if pointwise else self._training_runtime(batch['paired_prompt_uid'],
                     batch['model_version'], paired_encoding, len(uids)))
+        if third_supplied:
+            third_encoding = batch.get('third_training_prompt_encoding')
+            if third_encoding is None:
+                third_encoding = self.encode_training_prompt(batch['third_prompt'])
+            if (third_encoding in (encoding, paired_encoding)
+                    or 'per_prompt' in third_encoding.diagnostics):
+                raise ValueError('Third CRPA prompt requires its own fresh complete encoding')
+            third_weights = reviewed_pair_weights(
+                batch['third_pair_supervision'], batch, (encoding, third_encoding),
+                approved_pairs=self.approved_prompt_pairs,
+                supervision_mode=self.supervision_mode)
+            if self.supervision_mode == 'weak_progress' and not bool((third_weights > 0).any()):
+                raise ValueError('Third CRPA prompt has no reviewed support for this batch')
 
         zero = encoding.structure.memory.reshape(-1)[:0].sum()
         progress_pair = {
@@ -625,9 +678,13 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         if self.supervision_mode == 'weak_progress':
             if paired_encoding is None:
                 raise ValueError('Final W-CRPA requires a reviewed distinct successful prompt pair')
-            progress_pair, progress_pair_report = self._progress_pair_objective(
-                encoding, paired_encoding)
-            progress_pair_report = {**progress_pair_report, 'status': 'active_pair'}
+            if third_encoding is None:
+                progress_pair, progress_pair_report = self._progress_pair_objective(
+                    encoding, paired_encoding)
+                progress_pair_report = {**progress_pair_report, 'status': 'active_pair'}
+            else:
+                progress_pair, progress_pair_report = self._progress_triplet_objective(
+                    encoding, paired_encoding, third_encoding)
         losses, records = [], []
         for step_index, step in enumerate(steps):
             required = (self.obs_encoder.current_low_dim_keys if step.current_tokens is not None
@@ -803,7 +860,8 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                                  "invariance_status": ('no_reviewed_pair_supplied' if not supplied else
                                      'reviewed_pair_active' if sum(r['supervision_weight_sums']['invariance'] for r in records) > 0
                                      else 'reviewed_pair_without_supported_query'),
-                                 'paired_prompt_uid': batch.get('paired_prompt_uid')}
+                                 'paired_prompt_uid': batch.get('paired_prompt_uid'),
+                                 'third_prompt_uid': batch.get('third_prompt_uid')}
         if self._objective_receiver is not None:
             denominators = {key: sum(record['supervision_weight_sums'][key] for record in records)
                             for key in ('match', 'boundary', 'locator', 'invariance')}
