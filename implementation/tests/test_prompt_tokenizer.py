@@ -159,8 +159,9 @@ class PromptTokenizerTests(unittest.TestCase):
         result = self.tokenizer(**inputs)
         self.assertIsNotNone(result.progress_chunks)
         self.assertEqual(len(result.progress_chunks), len(result.chunks))
-        # Two cameras x (CLS + 4x4 regions) plus three proprio tokens.
-        self.assertEqual([len(chunk) for chunk in result.progress_chunks], [37, 37, 37])
+        # CRPA state view is exactly one native token per camera/proprio modality:
+        # two camera CLS tokens plus three native low-dimensional projections.
+        self.assertEqual([len(chunk) for chunk in result.progress_chunks], [5, 5, 5])
         for progress, full, modes in zip(result.progress_chunks, result.chunks, result.modality_ids):
             self.assertTrue(torch.isfinite(progress).all())
             self.assertEqual(len(progress), int((modes != PromptModality.ACTION).sum()))
@@ -173,6 +174,26 @@ class PromptTokenizerTests(unittest.TestCase):
         other = self.tokenizer(**changed)
         for left, right in zip(result.progress_chunks, other.progress_chunks):
             torch.testing.assert_close(left, right, rtol=0, atol=0)
+
+    def test_progress_chunks_match_native_single_frame_token_space(self):
+        inputs = make_inputs(self.tokenizer, poison=False)
+        result = self.tokenizer(**inputs)
+        selected = torch.nonzero(inputs["chunk_valid"], as_tuple=False).flatten()
+        # Tokenizer calls the shared encoder through the prompt augmentation path.
+        # Reconstruct the same native per-modality state tokens from those source
+        # frames and verify CRPA has no TS-specific modality/camera/proprio remap.
+        for output_idx, source_idx in enumerate((*selected.tolist(), 3)):
+            state = []
+            for key in self.tokenizer.rgb_keys:
+                frame = (inputs["terminal_obs"][key] if source_idx == 3
+                         else inputs["chunk_obs"][key][source_idx]).unsqueeze(0)
+                state.append(self.tokenizer.encode_camera(key, frame)[:, 0])
+            for key in self.tokenizer.proprio_keys:
+                value = (inputs["terminal_obs"][key] if source_idx == 3
+                         else inputs["chunk_obs"][key][source_idx]).unsqueeze(0)
+                state.append(self.native.key_projection_map[key](value))
+            expected = torch.cat(state, dim=0)
+            torch.testing.assert_close(result.progress_chunks[output_idx], expected, rtol=0, atol=0)
 
     def test_preprocessing_reuses_native_prompt_train_and_eval_paths(self):
         key = self.tokenizer.rgb_keys[0]
