@@ -105,7 +105,7 @@ def prepare(args):
         cfg.training.sample_every = -1
         cfg.checkpoint.topk.monitor_key = 'val_loss'
         cfg.checkpoint.topk.mode = 'min'
-        cfg.checkpoint.topk.k = 1
+        cfg.checkpoint.topk.k = 0
         cfg.checkpoint.topk.format_str = 'epoch={epoch:04d}-val_loss={val_loss:.6f}.ckpt'
         cfg.checkpoint.save_train_loss_ckpt_every = None
         cfg.checkpoint.save_last_ckpt = False
@@ -165,9 +165,13 @@ def prepare(args):
         recovery_augmented=(args.data_selection is not None),
         author_policy_initialization=False,
         terminal_obs_in_native_prompt=False,
+        checkpoint_policy='fixed_final_epoch_ema',
+        epoch_selection_metric=None,
+        test_used_for_epoch_selection=False,
+        validation_recovery_used_for_epoch_selection=False,
         notes=['Native BPP architecture and full official epoch count; explicit R1 data/split/pairing protocol',
                'Generic pretrained vision only; no author LIBERO-Gen policy initialization',
-               'Checkpoint selection uses fixed validation split, never held-out test outcomes']))
+               'CVPR R1 publishes the final-epoch EMA latest.ckpt; validation metrics are reporting only and never select an epoch']))
     print(json.dumps(dict(status='prepared_not_started', out=str(args.out), source_root=str(frozen),
                          epochs=cfg.training.num_epochs, tasks=len(selected['task_uids'])), indent=2))
 
