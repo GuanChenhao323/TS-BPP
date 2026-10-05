@@ -18,6 +18,7 @@ from tsbpp.source_stratum_contract import EVIDENCE_TYPE, validate_protocol_bundl
 
 
 SCHEMA_VERSION = "tsbpp-causal-time-indices-1"
+COMPOSITE_EVIDENCE_TYPE = "composite_causal_replay_suite_v1"
 TIME_PROTOCOLS = {"r0_native", "r1_post_action"}
 
 
@@ -75,7 +76,8 @@ class CausalReplayContract:
         is_source_protocol = evidence_type == EVIDENCE_TYPE
         evidence_hashes = manifest.get("evidence_suite_sha256s", [manifest.get("evidence_suite_sha256")])
         if (manifest.get("status") != "complete" or manifest.get("schema_version") != SCHEMA_VERSION
-                or evidence_type not in {"rgb_action_replay_suite_v1", EVIDENCE_TYPE}
+                or evidence_type not in {"rgb_action_replay_suite_v1", EVIDENCE_TYPE,
+                                         COMPOSITE_EVIDENCE_TYPE}
                 or (not is_source_protocol and (
                     not isinstance(evidence_hashes, list) or not evidence_hashes
                     or any(not isinstance(value, str) or not re.fullmatch("[0-9a-f]{64}", value)
