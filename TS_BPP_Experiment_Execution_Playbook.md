@@ -717,6 +717,15 @@ unsupported
 
 只有collector yield和物理审计成立后才扩大数据量。不能为了达到预设样本数降低failure判据。
 
+### D4.6.1 Correction-only registration 的实验解释
+
+当前注册给BPP/TS-BPP共同训练的 recovery episode 是 correction-only query data。完整失败动作与 predicate/contact/state 保留在collector/postflight artifact，但不会作为普通BC序列送进actor。其科学含义是：
+
+- **训练**：给两种方法相同的“从失败后真实状态如何纠正”的动作能力；
+- **不声称**：这批数据已经直接教会 Effect Verifier 识别 failed attempt；
+- **测试**：full TS-BPP 是否能凭 normal-demo 学到的 effect-grounded progress 在真实failure上正确re-anchor，是一个真正的泛化问题。
+
+这是比把失败predicate直接喂给Verifier更严格的主实验。若结果表明Verifier对failure完全不泛化，可以把“完整连续failure history + BC mask”作为后续受控扩展，但必须同时实现公平BPP mask/control，且作为新实验协议单独批准，不能在主run中静默启用。
 ### D4.7 Recovery训练与评测必须拆成三层
 
 最终至少报告：
