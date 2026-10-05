@@ -292,7 +292,8 @@ class JointTrainPolicyWorkspace(TrainPolicyWorkspace):
             supervision_mode=accelerator.unwrap_model(self.model).supervision_mode,
             loss_denominators=record['denominators'], gradient_groups=record['gradient_groups'],
             effect_gradient_diagnostics=record.get('effect_gradient_diagnostics'),
-            actor_conditioning='predicted_soft_stage_training',\n            inference_conditioning='soft_progress_guidance_with_calibrated_discrete_commit',
+            actor_conditioning='predicted_soft_stage_training',
+            inference_conditioning='soft_progress_guidance_with_calibrated_discrete_commit',
             invariance_status=('reviewed_pair_active' if record['denominators']['invariance'] > 0 else
                 'reviewed_pair_without_supported_query' if 'pair_supervision' in batch else
                 'no_reviewed_pair_supplied'),
