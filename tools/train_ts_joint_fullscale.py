@@ -92,10 +92,18 @@ def prepare(args):
     selection_path = Path(source['selection_path'])
     if sha(selection_path) != source['selection_sha256']:
         raise ValueError('Label source selection changed')
-    selection = json.loads(selection_path.read_text())
-    selected = set(selection['train_episode_uids'] + selection['validation_episode_uids'])
-    if selection['suite'] != 'chain' or len(selection['task_uids']) != 311 or set(labels.source.records) != selected:
+    base_selection = json.loads(selection_path.read_text())
+    selected = set(base_selection['train_episode_uids'] + base_selection['validation_episode_uids'])
+    if (base_selection['suite'] != 'chain' or len(base_selection['task_uids']) != 311
+            or set(labels.source.records) != selected):
         raise ValueError('Require complete selected Chain supervision, with unknown support retained')
+    selection = base_selection
+    if args.data_selection is not None:
+        if args.data_selection_sha256 is None:
+            raise ValueError('Recovery-augmented data selection requires its exact SHA256')
+        from tsbpp.recovery_selection import load_recovery_augmented_selection
+        selection = load_recovery_augmented_selection(
+            args.data_selection, args.data_selection_sha256, base_selection=base_selection)
     EvalCausalReplayContract(args.eval_contract, expected_sha256=sha(args.eval_contract))
     official = load_official_protocol(args.bpp_root, 'chain')
     candidate = OmegaConf.load(args.method_config)
@@ -147,7 +155,11 @@ def prepare(args):
             causal_sidecar_sha256=selection['causal_sidecar_sha256'],
             official_config_tree_sha256=official.provenance['config_tree_sha256'],
             approval_id=APPROVAL_ID, approval_evidence_sha256=APPROVAL_SHA256,
-            experiment_name='TS-BPP(P-I) privileged normal-data full-scale diagnostic',
+            experiment_name=('TS-BPP(P-I) privileged recovery-augmented full-scale diagnostic'
+                if args.data_selection is not None else
+                'TS-BPP(P-I) privileged normal-data full-scale diagnostic'),
+            data_selection_sha256=(args.data_selection_sha256 if args.data_selection is not None
+                else source['selection_sha256']),
             equivalent_prompt_pair_sha256=(None if args.equivalent_pairs is None
                 else args.equivalent_pairs_sha256),
             equivalent_prompt_pair_approval_id=(None if args.equivalent_pairs is None
@@ -196,11 +208,15 @@ def prepare(args):
     save_json(args.output / 'selection.json', selection)
     save_json(args.output / 'preparation.json', dict(status='prepared_not_optimizer_started',
         source_root=str(frozen), bpp_root=str(args.bpp_root), config_sha256=sha(args.output / 'resolved_config.yaml'),
-        world_size=args.world_size, epochs=7, tasks=311, train_episodes=6220, validation_episodes=1555,
+        world_size=args.world_size, epochs=7, tasks=311,
+        train_episodes=len(selection['train_episode_uids']) + len(selection.get('additional_train_episode_uids', [])),
+        validation_episodes=len(selection['validation_episode_uids']) + len(selection.get('additional_val_episode_uids', [])),
         created_utc=datetime.now(timezone.utc).isoformat(), label_sha256=labels.sha256,
         libero_config_path=str(args.output / 'libero_config' / 'config.yaml'),
         libero_config_sha256=sha(native_config),
-        name='TS-BPP(P-I)', final_W_method=False, P_inference_inputs=False, recovery_trained=False,
+        name='TS-BPP(P-I)', final_W_method=False, P_inference_inputs=False,
+        recovery_trained=(args.data_selection is not None),
+        recovery_query_episodes=len(selection.get('additional_train_episode_uids', [])),
         requirement_realization_invariance=(args.equivalent_pairs is not None),
         calibrated_runtime='fit_existing_thresholds_on_exact_evaluated_EMA_VAL; undefined_stays_explicit',
         differences=dict(supervision='extra_offline_native_predicates', unroll=joint_data['unroll_steps'],
@@ -370,6 +386,9 @@ def main():
                         help='Approved same-task successful-prompt pair manifest for L_inv')
     parser.add_argument('--equivalent-pairs-sha256')
     parser.add_argument('--equivalent-pairs-approval-id')
+    parser.add_argument('--data-selection', type=Path,
+                        help='Optional hash-pinned recovery-augmented selection shared with BPP controls')
+    parser.add_argument('--data-selection-sha256')
     args = parser.parse_args()
     if args.mode == 'prepare' and any(value is None for value in
             (args.ontology, args.eval_contract, args.method_config, args.bpp_root, args.world_size, args.libero_config)):
