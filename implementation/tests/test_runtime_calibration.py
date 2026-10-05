@@ -4,7 +4,7 @@ import unittest
 import torch
 
 from tsbpp.runtime_calibration import (
-    fit_locator_thresholds, fit_effect_threshold, fit_runtime_thresholds,
+    fit_locator_thresholds, fit_effect_threshold, fit_runtime_thresholds, collect_runtime_calibration_rows,
 )
 from tsbpp.observation_checks import NativeObservationIntegrityChecks
 
@@ -74,6 +74,32 @@ class RuntimeCalibrationTests(unittest.TestCase):
         self.assertIsNone(result['settings'])
         self.assertIsNotNone(result['locator']['settings'])
         self.assertIsNone(result['effect']['settings'])
+
+
+    def test_raw_calibration_rows_are_preserved_before_fitting(self):
+        reports = [{'steps': [{
+            'valid_query_rows': 2,
+            'supervision': {
+                'effect_source_active_pairs': 3,
+                'effect_mapped_pairs': 2,
+                'locator_calibration': {
+                    'condition_compatible': [True, False],
+                    'max_probability': [.9, .2],
+                    'normalized_entropy': [.1, .9],
+                    'weights': [1., .5],
+                },
+                'admitted_effect_predictions': {
+                    'targets': [0, 1],
+                    'probabilities': [.42, .43],
+                    'weights': [.5, 1.],
+                },
+            },
+        }]}]
+        rows = collect_runtime_calibration_rows(reports)
+        self.assertEqual(rows['locator']['confidence'], [.9, .2])
+        self.assertEqual(rows['effect']['probabilities'], [.42, .43])
+        self.assertEqual(rows['denominators'], {
+            'query_rows': 2, 'effect_source_pairs': 3, 'effect_mapped_pairs': 2})
 
     def test_tolerated_entropy_overshoot_is_undefined_instead_of_an_empty_max(self):
         result = fit_locator_thresholds([True, False], [.5, .5], [1.0000005, 1.0000005], [1, 1])
