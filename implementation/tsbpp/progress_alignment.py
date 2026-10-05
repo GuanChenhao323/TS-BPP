@@ -19,6 +19,30 @@ import torch.nn.functional as F
 
 
 @dataclass(frozen=True)
+class ProgressAlignmentConfig:
+    temperature: float = .1
+    drop_score: float = -1.0
+    contrastive_temperature: float = .1
+    min_match_mass: float = .4
+    nce_weight: float = 1.0
+    mass_weight: float = 1.0
+    terminal_weight: float = .25
+    cycle_weight: float = 1.0
+    target_temperature: float = .1
+
+    def __post_init__(self):
+        positive = (self.temperature, self.contrastive_temperature,
+                    self.target_temperature)
+        nonnegative = (self.nce_weight, self.mass_weight,
+                       self.terminal_weight, self.cycle_weight)
+        if (any(not math.isfinite(v) or v <= 0 for v in positive)
+                or not math.isfinite(self.drop_score)
+                or not 0 <= self.min_match_mass <= 1
+                or any(not math.isfinite(v) or v < 0 for v in nonnegative)):
+            raise ValueError("Invalid CRPA alignment configuration")
+
+
+@dataclass(frozen=True)
 class SoftAlignment:
     match_posterior: Tensor          # [Na,Nb]
     left_drop_posterior: Tensor      # [Na]
