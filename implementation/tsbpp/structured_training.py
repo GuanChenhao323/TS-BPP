@@ -278,6 +278,102 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         weights = pair_weights.detach()[rows, None].expand_as(action_valid[rows])[mask[rows]]
         return ((pred_a[mask[rows]] - pred_b[mask[rows]]).square().mean(-1) * weights).sum() / weights.sum()
 
+    def _progress_pair_objective(self, primary, paired):
+        """CRPA + requirement/boundary consistency for two reviewed success prompts."""
+        za = primary.diagnostics.get("progress_embeddings")
+        zb = paired.diagnostics.get("progress_embeddings")
+        if (za is None or zb is None or za.shape[0] != 1 or zb.shape[0] != 1):
+            raise ValueError("CRPA requires one unpadded progress embedding sequence per prompt")
+        za, zb = za[0], zb[0]
+        alignment = self.progress_aligner(za, zb)
+        cfg = self.progress_alignment_config
+        progress, parts = pair_progress_loss(
+            za, zb, alignment,
+            contrastive_temperature=cfg.contrastive_temperature,
+            min_match_mass=cfg.min_match_mass,
+            nce_weight=cfg.nce_weight,
+            mass_weight=cfg.mass_weight,
+            terminal_weight=cfg.terminal_weight)
+
+        requirement, req_mass = requirement_consistency_loss(
+            primary.structure.states[0], paired.structure.states[0],
+            primary.structure.transition_tokens[0], paired.structure.transition_tokens[0],
+            primary.diagnostics["state_chunk_support"][0],
+            paired.diagnostics["state_chunk_support"][0],
+            primary.diagnostics["transition_chunk_support"][0],
+            paired.diagnostics["transition_chunk_support"][0],
+            alignment)
+
+        shared_a, shared_b = shared_transition_scores(alignment)
+        boundary_a, boundary_den_a = progress_boundary_loss(
+            primary.diagnostics["boundary_logits"],
+            primary.diagnostics["chunk_action_masks"],
+            shared_a)
+        boundary_b, boundary_den_b = progress_boundary_loss(
+            paired.diagnostics["boundary_logits"],
+            paired.diagnostics["chunk_action_masks"],
+            shared_b)
+        boundary_den = boundary_den_a + boundary_den_b
+        boundary = ((boundary_a * boundary_den_a + boundary_b * boundary_den_b)
+                    / boundary_den if boundary_den > 0 else
+                    boundary_a + boundary_b)
+        return {
+            "progress": progress,
+            "requirement_consistency": requirement,
+            "boundary": boundary,
+        }, {
+            "progress": 1.,
+            "requirement_consistency": req_mass["state_mass"] + req_mass["transition_mass"],
+            "boundary": boundary_den,
+            "left_match_mass_mean": float(alignment.left_match_mass.detach().mean()),
+            "right_match_mass_mean": float(alignment.right_match_mass.detach().mean()),
+            "left_drop_mean": float(alignment.left_drop_posterior.detach().mean()),
+            "right_drop_mean": float(alignment.right_drop_posterior.detach().mean()),
+            "nce": float(parts["nce"].detach()),
+            "mass": float(parts["mass"].detach()),
+            "terminal": float(parts["terminal"].detach()),
+        }
+
+    def _weak_progress_auxiliary(self, step, encoding, scores, current_tokens):
+        """Final-W locator/effect targets from detached learned progress posteriors."""
+        prompt_progress = encoding.diagnostics.get("progress_embeddings")
+        state_support = encoding.diagnostics.get("state_chunk_support")
+        if (prompt_progress is None or state_support is None
+                or prompt_progress.shape[0] != 1 or state_support.shape[0] != 1):
+            raise ValueError("W-CRPA requires prompt progress embeddings and predicted state support")
+        current_progress = self.obs_encoder.encode_current_progress(current_tokens)
+        reference_progress, reference_valid = None, None
+        if step.comparison_reference is not None:
+            reference = step.comparison_reference
+            reference_valid = torch.tensor(
+                [identity is not None for identity in reference.identities],
+                dtype=torch.bool, device=current_tokens.device)
+            # The sampled comparison reference is an actual observed history
+            # anchor. Action-only padding is masked; no source time/index enters
+            # the progress projector.
+            reference_progress = self.obs_encoder.encode_current_progress(
+                reference.tokens, valid_mask=reference.valid)
+        targets = weak_progress_targets(
+            current_progress, prompt_progress[0], state_support[0],
+            temperature=self.progress_alignment_config.target_temperature,
+            reference_progress=reference_progress,
+            reference_valid=reference_valid)
+        losses, denominators = weak_locator_effect_loss(
+            scores["located"]["logits"], scores["effect"]["logits"], targets,
+            locator_valid=scores["state_valid"],
+            effect_valid=scores["effect"]["valid"])
+        diagnostics = {
+            "source": "learned_cross_realization_progress",
+            "locator_weight_sum": denominators["locator"],
+            "effect_weight_sum": denominators["match"],
+            "mean_locator_confidence": float(targets["locator_weight"].mean().detach()),
+            "effect_target_mean": (None if "effect_target" not in targets else
+                                   float(targets["effect_target"].mean().detach())),
+            "target_stop_gradient": True,
+            "uses_simulator_predicate": False,
+        }
+        return losses, denominators, diagnostics
+
     def _validate_batch(self, batch):
         steps, uids = batch["steps"], tuple(batch["query_uids"])
         if len(steps) != self.unroll_steps or not all(isinstance(s, TrainingStep) for s in steps):
