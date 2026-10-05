@@ -1,0 +1,14 @@
+{
+  "revision": "ENG-20261005-BOUNDARY-FP32-06",
+  "base_commit": "449efbee39f63f424b41bc03debfbb9018b96304",
+  "cuda_tests": 4,
+  "cuda_skipped": 0,
+  "alignment_cpu_tests": 13,
+  "scope": "numerical interval objective only; no learned-effect or recovery claim",
+  "files": {
+    "implementation/tsbpp/progress_alignment.py": "b2a85fe50c682c53e2d9f6dc734a42a591fcba2c8d3d7bad8cfaf212201d3e10",
+    "implementation/tests/test_boundary_cuda_precision.py": "f4cbdbb676feed30c882aa98164b989f7681528bdd22ae220849664216243b39"
+  },
+  "cuda_log": "/data/guanchenhao/ts_bpp/audit/contract_fix_W_CRPA_20261005/boundary_fp32_cuda_regression.log",
+  "cpu_log": "/data/guanchenhao/ts_bpp/audit/contract_fix_W_CRPA_20261005/boundary_fp32_progress_regression.log"
+}

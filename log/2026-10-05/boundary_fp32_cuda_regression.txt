@@ -1,0 +1,9 @@
+test_empty_intervals_do_not_create_support (test_boundary_cuda_precision.BoundaryCudaPrecisionTests) ... ok
+test_extreme_logits_preserve_clamp_zero_gradients (test_boundary_cuda_precision.BoundaryCudaPrecisionTests) ... ok
+test_mixed_intervals_soft_targets_and_weight_clamp (test_boundary_cuda_precision.BoundaryCudaPrecisionTests) ... ok
+test_zero_weights_do_not_create_support (test_boundary_cuda_precision.BoundaryCudaPrecisionTests) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.809s
+
+OK

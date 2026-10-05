@@ -1,0 +1,956 @@
+{
+  "status": "real_W_train_backward_and_VAL_receipts_passed",
+  "optimizer_steps": 0,
+  "gpu": 0,
+  "gpu_inventory": "0, GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83, 0, 0\n1, GPU-de37938e-212a-cb7a-9ae0-348d05892b90, 0, 0\n2, GPU-0aca81d0-8550-40f7-2fee-1081b2d337e1, 0, 0\n3, GPU-15108d97-1b56-f2db-ca76-e58e71671522, 0, 0\n4, GPU-f7a9fdd3-25f1-0ecb-ac67-2fd73637353a, 0, 0\n5, GPU-422b3a06-7dcb-04af-6e95-f57be7dd1c83, 0, 0\n6, GPU-f43e0b73-b6f3-9d76-7fa2-35d320bc7b28, 0, 0\n7, GPU-c8e0d000-43f4-afa1-634f-6df65bf21b1f, 0, 0\n",
+  "compute_process_inventory": "",
+  "config_sha256": "4528978448bea20ad491a2d1a9b9c1667391d23fe9b6f120b1a99d42c9c64de3",
+  "normalizer_sha256": "b056d0b9a9fd4d4a00eea35b18da358b135ed860b17672a7551fbbaa4dd5890e",
+  "results": {
+    "train": {
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+      "paired_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+      "third_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_34",
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_18",
+      "query_start": 72,
+      "training_report": {
+        "supervision_mode": "weak_progress",
+        "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+        "query_uids": [
+          "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_18"
+        ],
+        "model_version": "ts_bpp_W_CRPA_contract_zero_20261005_boundaryfp32",
+        "actor_conditioning": "predicted_soft_stage_training",
+        "training_organization": "single_query_sparse_causal",
+        "inference_conditioning": "soft_progress_guidance_with_calibrated_discrete_commit",
+        "losses": {
+          "selection": 0.875,
+          "match": 0.7488643527030945,
+          "boundary": 13.397456169128418,
+          "locator": 2.941448211669922,
+          "invariance": 0.11176149547100067,
+          "progress": 2.168329954147339,
+          "requirement_consistency": 0.03989894315600395,
+          "action": 1.0729202032089233
+        },
+        "denominators": {
+          "match": 0.0003781100385822356,
+          "boundary": 0.13051748648285866,
+          "locator": 0.04757344722747803,
+          "invariance": 16.0,
+          "progress": 1.0,
+          "requirement_consistency": 10.108259518941244,
+          "action": 16.0,
+          "selection": 1.0
+        },
+        "progress_alignment": {
+          "progress": 1.0,
+          "requirement_consistency": 10.108259518941244,
+          "boundary": 0.13051748648285866,
+          "cycle": 0.3370587229728699,
+          "pair_reports": {
+            "ab": {
+              "progress": 1.0,
+              "requirement_consistency": 9.776763439178467,
+              "boundary": 0.10954124107956886,
+              "left_match_mass_mean": 0.09620074927806854,
+              "right_match_mass_mean": 0.06996418535709381,
+              "left_drop_mean": 0.9037995338439941,
+              "right_drop_mean": 0.9300361275672913,
+              "nce": 1.6612694263458252,
+              "mass": 0.10060881823301315,
+              "terminal": 0.06072574853897095,
+              "content_anchor": 0.9964944124221802
+            },
+            "ac": {
+              "progress": 1.0,
+              "requirement_consistency": 10.88878059387207,
+              "boundary": 0.1693492755293846,
+              "left_match_mass_mean": 0.11687499284744263,
+              "right_match_mass_mean": 0.10388887673616409,
+              "left_drop_mean": 0.8831242918968201,
+              "right_drop_mean": 0.8961105346679688,
+              "nce": 1.5332090854644775,
+              "mass": 0.08392079174518585,
+              "terminal": 0.06030076742172241,
+              "content_anchor": 0.9974645376205444
+            },
+            "bc": {
+              "progress": 1.0,
+              "requirement_consistency": 9.659234523773193,
+              "boundary": 0.1126619428396225,
+              "left_match_mass_mean": 0.07180634140968323,
+              "right_match_mass_mean": 0.08776330947875977,
+              "left_drop_mean": 0.9281937479972839,
+              "right_drop_mean": 0.912236750125885,
+              "nce": 1.6690006256103516,
+              "mass": 0.10260142385959625,
+              "terminal": 0.05421942472457886,
+              "content_anchor": 0.9999613761901855
+            }
+          },
+          "status": "active_triplet"
+        },
+        "steps": [
+          {
+            "valid_action_steps": 16,
+            "declared_action_steps": 16,
+            "query_observation_indices": [
+              72
+            ],
+            "query_observation_times": [
+              3.8999999999997974
+            ],
+            "action_steps_without_lookup": 0,
+            "runtime_blocked_rows": 0,
+            "lookup_unavailable_rows": 0,
+            "valid_query_rows": 1,
+            "runtime_status": [
+              null
+            ],
+            "effect_reference_policy": "sampled_observed_past_short_long",
+            "comparison_references": [
+              {
+                "observation_index": 5,
+                "observation_time": 0.5500000000000004
+              }
+            ],
+            "effect_changed_rows": 1,
+            "paired_runtime_status": [
+              null
+            ],
+            "supervision_weight_sums": {
+              "locator": 0.04757344722747803,
+              "match": 0.0003781100385822356,
+              "boundary": 0.0,
+              "invariance": 16.0
+            },
+            "supervision": {
+              "source": "learned_cross_realization_progress",
+              "locator_weight_sum": 0.04757344722747803,
+              "effect_weight_sum": 0.0003781100385822356,
+              "mean_locator_confidence": 0.04757344722747803,
+              "mean_state_support_weight": 1.0,
+              "mean_transition_support_weight": 1.0,
+              "effect_target_mean": 0.2278399020433426,
+              "target_stop_gradient": true,
+              "uses_simulator_predicate": false,
+              "locator_calibration": {
+                "condition_compatible": [
+                  false
+                ],
+                "max_probability": [
+                  0.05367305502295494
+                ],
+                "normalized_entropy": [
+                  0.9999779462814331
+                ],
+                "weights": [
+                  0.04757344722747803
+                ],
+                "target_semantics": "argmax_of_detached_CRPA_soft_state_target"
+              },
+              "admitted_effect_predictions": {
+                "targets": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "probabilities": [
+                  0.5520567893981934,
+                  0.5397111177444458,
+                  0.5498823523521423,
+                  0.555917501449585,
+                  0.5389832258224487,
+                  0.5457699298858643,
+                  0.5372841358184814,
+                  0.5498823523521423,
+                  0.5324251055717468,
+                  0.5547116994857788,
+                  0.5426208972930908,
+                  0.5522982478141785,
+                  0.5588085651397705,
+                  0.5498823523521423,
+                  0.5440747737884521,
+                  0.5595307350158691,
+                  0.5450435876846313,
+                  0.5358271598815918
+                ],
+                "weights": [
+                  1.8686161638470367e-05,
+                  1.6539137504878454e-05,
+                  1.4457598808803596e-05,
+                  1.2441549188224599e-05,
+                  1.0884812581934966e-05,
+                  9.442605005460791e-06,
+                  8.248591257142834e-06,
+                  7.2564375841466244e-06,
+                  6.7729715738096274e-06,
+                  6.598384970857296e-06,
+                  7.015852588665439e-06,
+                  7.782637112541124e-06,
+                  8.898740816221107e-06,
+                  1.0254314474877901e-05,
+                  1.1972976608376484e-05,
+                  1.4054727216716856e-05,
+                  1.609415267012082e-05,
+                  1.841128323576413e-05
+                ],
+                "target_semantics": "detached_CRPA_crossing>=0.5_weighted_by_distance_from_ambiguity"
+              }
+            }
+          }
+        ],
+        "valid_action_steps": 16,
+        "action_steps_without_lookup": 0,
+        "action_fraction_without_lookup": 0.0,
+        "action_loss_skipped": false,
+        "invariance_status": "reviewed_pair_active",
+        "paired_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+        "third_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_34"
+      },
+      "gradient_groups": {
+        "_dummy_variable": {
+          "trainable": 0,
+          "nonzero": 0,
+          "finite": true
+        },
+        "obs_encoder._dummy_variable": {
+          "trainable": 0,
+          "nonzero": 0,
+          "finite": true
+        },
+        "obs_encoder.query_position": {
+          "trainable": 1,
+          "nonzero": 1,
+          "finite": true
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "trainable": 1,
+          "nonzero": 1,
+          "finite": true
+        },
+        "obs_encoder.current_encoder": {
+          "trainable": 308,
+          "nonzero": 308,
+          "finite": true
+        },
+        "obs_encoder.tokenizer": {
+          "trainable": 18,
+          "nonzero": 18,
+          "finite": true
+        },
+        "obs_encoder.structure_encoder": {
+          "trainable": 165,
+          "nonzero": 165,
+          "finite": true
+        },
+        "obs_encoder.evidence_encoder": {
+          "trainable": 44,
+          "nonzero": 44,
+          "finite": true
+        },
+        "obs_encoder.locator": {
+          "trainable": 6,
+          "nonzero": 6,
+          "finite": true
+        },
+        "obs_encoder.verifier": {
+          "trainable": 40,
+          "nonzero": 40,
+          "finite": true
+        },
+        "obs_encoder.progress_encoder": {
+          "trainable": 19,
+          "nonzero": 19,
+          "finite": true
+        },
+        "obs_encoder.lookup": {
+          "trainable": 108,
+          "nonzero": 108,
+          "finite": true
+        },
+        "obs_encoder.history_features": {
+          "trainable": 9,
+          "nonzero": 9,
+          "finite": true
+        },
+        "model": {
+          "trainable": 148,
+          "nonzero": 148,
+          "finite": true
+        },
+        "normalizer": {
+          "trainable": 0,
+          "nonzero": 0,
+          "finite": true
+        }
+      },
+      "logical_objective": {
+        "loss": 3.006988093905151,
+        "losses": {
+          "selection": 0.875,
+          "boundary": 13.397456169128418,
+          "progress": 2.168329954147339,
+          "requirement_consistency": 0.03989894315600395,
+          "action": 1.0729202032089233,
+          "locator": 2.941448211669922,
+          "match": 0.7488643527030945,
+          "invariance": 0.11176149547100067
+        },
+        "denominators": {
+          "selection": 1.0,
+          "boundary": 0.13051748648285866,
+          "progress": 1.0,
+          "requirement_consistency": 10.108259518941244,
+          "action": 16.0,
+          "locator": 0.04757344722747803,
+          "match": 0.0003781100385822356,
+          "invariance": 16.0
+        },
+        "microbatches": 1,
+        "query_rows": 1,
+        "optimizer_steps_performed": 0,
+        "prompt_encoding_shared_within_each_pass": true,
+        "rng_replayed": false,
+        "full_model_support_prepass": false,
+        "query_forward_calls": 1,
+        "prompt_forward_calls": 3,
+        "prompt_backward_calls": 1,
+        "temporal_visual": {
+          "protocol": "episode-camera-view-temporally-consistent-v1",
+          "optimizer_step": 0,
+          "deduplicated": true,
+          "forward_frame_references": 62,
+          "unique_augmented_frames": 62,
+          "groups": [
+            {
+              "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_18",
+              "camera": "agentview_rgb",
+              "view": "query",
+              "parameter_sha256": "d9e41d7f1788a861b98d52531c0264b112a0fc3df133ac53648e64c1dd9f0a93",
+              "references": 3,
+              "unique_frames": 3
+            },
+            {
+              "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_18",
+              "camera": "eye_in_hand_rgb",
+              "view": "query",
+              "parameter_sha256": "2204d211de2024ee4e8c8f0e25e91718d65b233d88a4a0fbc406af4b6e7675fe",
+              "references": 3,
+              "unique_frames": 3
+            },
+            {
+              "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+              "camera": "agentview_rgb",
+              "view": "prompt",
+              "parameter_sha256": "0a9d84562cbe177a3c70b9984c16cd480da2a820f725aa37f5d7b06a67044864",
+              "references": 8,
+              "unique_frames": 8
+            },
+            {
+              "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+              "camera": "eye_in_hand_rgb",
+              "view": "prompt",
+              "parameter_sha256": "1de5daa096be49b21be9ccd14568d2813b8447e3308cc072598ffb184a9ed7ba",
+              "references": 8,
+              "unique_frames": 8
+            },
+            {
+              "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+              "camera": "agentview_rgb",
+              "view": "prompt",
+              "parameter_sha256": "99e9210eb294573d2ece5ec08a405979edda22bed720c05c7cab6eed4eac8527",
+              "references": 11,
+              "unique_frames": 11
+            },
+            {
+              "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+              "camera": "eye_in_hand_rgb",
+              "view": "prompt",
+              "parameter_sha256": "3ed634f3fe80777b39676c8341877c2ab92aa38ff51a77457fec2794b412db60",
+              "references": 11,
+              "unique_frames": 11
+            },
+            {
+              "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_34",
+              "camera": "agentview_rgb",
+              "view": "prompt",
+              "parameter_sha256": "2290a4230598de36534d1776cbecb7066453252e9b3d4440d5255c76dab6ceb7",
+              "references": 9,
+              "unique_frames": 9
+            },
+            {
+              "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_34",
+              "camera": "eye_in_hand_rgb",
+              "view": "prompt",
+              "parameter_sha256": "213201ff5f8eb3f01cd303d3c23d5b4b4459e43da50d8f3d141940b160b8fdb2",
+              "references": 9,
+              "unique_frames": 9
+            }
+          ],
+          "branches": {
+            "pool": {
+              "references": 6,
+              "unique_frames": 6
+            },
+            "prompt": {
+              "references": 16,
+              "unique_frames": 16
+            },
+            "paired_prompt": {
+              "references": 22,
+              "unique_frames": 22
+            },
+            "third_prompt": {
+              "references": 18,
+              "unique_frames": 18
+            }
+          },
+          "backbone_batches": [
+            {
+              "camera": "agentview_rgb",
+              "view": "query",
+              "images": 3,
+              "forward_calls": 1
+            },
+            {
+              "camera": "eye_in_hand_rgb",
+              "view": "query",
+              "images": 3,
+              "forward_calls": 1
+            },
+            {
+              "camera": "agentview_rgb",
+              "view": "prompt",
+              "images": 28,
+              "forward_calls": 1
+            },
+            {
+              "camera": "eye_in_hand_rgb",
+              "view": "prompt",
+              "images": 28,
+              "forward_calls": 1
+            }
+          ],
+          "deduplication_ratio": 1.0,
+          "cross_unroll": {
+            "scope": "current_and_history; union cameras by physical key",
+            "unique_per_row_step": 0,
+            "unique_per_row": 0,
+            "ratio": null
+          },
+          "cross_query_rows": {
+            "scope": "all_query_views_including_comparison_reference",
+            "unique_per_row": 6,
+            "unique_across_rows": 6,
+            "ratio": 1.0
+          }
+        }
+      },
+      "forward_backward_seconds": 6.202051416039467,
+      "peak_allocated_bytes": 8665933312
+    },
+    "val": {
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_15",
+      "paired_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_8",
+      "third_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_3",
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_35",
+      "query_start": 81,
+      "training_report": {
+        "supervision_mode": "weak_progress",
+        "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_15",
+        "query_uids": [
+          "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_35"
+        ],
+        "model_version": "ts_bpp_W_CRPA_contract_zero_20261005_boundaryfp32",
+        "actor_conditioning": "predicted_soft_stage_training",
+        "training_organization": "single_query_sparse_causal",
+        "inference_conditioning": "soft_progress_guidance_with_calibrated_discrete_commit",
+        "losses": {
+          "selection": 0.87109375,
+          "match": 0.7558769583702087,
+          "boundary": 13.12863540649414,
+          "locator": 2.991816997528076,
+          "invariance": 0.0005003743572160602,
+          "progress": 2.0402534008026123,
+          "requirement_consistency": 0.01982390321791172,
+          "action": 1.1307754516601562
+        },
+        "denominators": {
+          "match": 0.0009719879599288106,
+          "boundary": 0.22605191419521967,
+          "locator": 0.06456118822097778,
+          "invariance": 16.0,
+          "progress": 1.0,
+          "requirement_consistency": 11.982923984527588,
+          "action": 16.0,
+          "selection": 1.0
+        },
+        "progress_alignment": {
+          "progress": 1.0,
+          "requirement_consistency": 11.982923984527588,
+          "boundary": 0.22605191419521967,
+          "cycle": 0.4325144290924072,
+          "pair_reports": {
+            "ab": {
+              "progress": 1.0,
+              "requirement_consistency": 12.173365116119385,
+              "boundary": 0.2315346971154213,
+              "left_match_mass_mean": 0.13343775272369385,
+              "right_match_mass_mean": 0.13343775272369385,
+              "left_drop_mean": 0.8665621280670166,
+              "right_drop_mean": 0.866562008857727,
+              "nce": 1.4207146167755127,
+              "mass": 0.07105543464422226,
+              "terminal": 0.024854838848114014,
+              "content_anchor": 0.9932661652565002
+            },
+            "ac": {
+              "progress": 1.0,
+              "requirement_consistency": 12.578530311584473,
+              "boundary": 0.22375540435314178,
+              "left_match_mass_mean": 0.13106438517570496,
+              "right_match_mass_mean": 0.13106438517570496,
+              "left_drop_mean": 0.8689354062080383,
+              "right_drop_mean": 0.8689355850219727,
+              "nce": 1.4369819164276123,
+              "mass": 0.07232636958360672,
+              "terminal": 0.03890645503997803,
+              "content_anchor": 0.9906022548675537
+            },
+            "bc": {
+              "progress": 1.0,
+              "requirement_consistency": 11.196876525878906,
+              "boundary": 0.22286564111709595,
+              "left_match_mass_mean": 0.13190290331840515,
+              "right_match_mass_mean": 0.13190290331840515,
+              "left_drop_mean": 0.8680971264839172,
+              "right_drop_mean": 0.8680970668792725,
+              "nce": 1.4281375408172607,
+              "mass": 0.07187605649232864,
+              "terminal": 0.03510725498199463,
+              "content_anchor": 0.9902099967002869
+            }
+          },
+          "status": "active_triplet"
+        },
+        "steps": [
+          {
+            "valid_action_steps": 16,
+            "declared_action_steps": 16,
+            "query_observation_indices": [
+              81
+            ],
+            "query_observation_times": [
+              4.349999999999748
+            ],
+            "action_steps_without_lookup": 0,
+            "runtime_blocked_rows": 0,
+            "lookup_unavailable_rows": 0,
+            "valid_query_rows": 1,
+            "runtime_status": [
+              null
+            ],
+            "effect_reference_policy": "sampled_observed_past_short_long",
+            "comparison_references": [
+              {
+                "observation_index": 48,
+                "observation_time": 2.6999999999999296
+              }
+            ],
+            "effect_changed_rows": 1,
+            "paired_runtime_status": [
+              null
+            ],
+            "supervision_weight_sums": {
+              "locator": 0.06456118822097778,
+              "match": 0.0009719879599288106,
+              "boundary": 0.0,
+              "invariance": 16.0
+            },
+            "supervision": {
+              "source": "learned_cross_realization_progress",
+              "locator_weight_sum": 0.06456118822097778,
+              "effect_weight_sum": 0.0009719879599288106,
+              "mean_locator_confidence": 0.06456118822097778,
+              "mean_state_support_weight": 1.0,
+              "mean_transition_support_weight": 1.0,
+              "effect_target_mean": 0.23875266313552856,
+              "target_stop_gradient": true,
+              "uses_simulator_predicate": false,
+              "locator_calibration": {
+                "condition_compatible": [
+                  false
+                ],
+                "max_probability": [
+                  0.05070927366614342
+                ],
+                "normalized_entropy": [
+                  0.9999874234199524
+                ],
+                "weights": [
+                  0.06456118822097778
+                ],
+                "target_semantics": "argmax_of_detached_CRPA_soft_state_target",
+                "query_row_indices": [
+                  0
+                ],
+                "soft_targets": [
+                  [
+                    0.00771747063845396,
+                    0.011271701194345951,
+                    0.011271701194345951,
+                    0.011271701194345951,
+                    0.020284587517380714,
+                    0.020284587517380714,
+                    0.020284587517380714,
+                    0.04072340577840805,
+                    0.04072340577840805,
+                    0.06869129836559296,
+                    0.06869129836559296,
+                    0.08553563058376312,
+                    0.08553563058376312,
+                    0.08553563058376312,
+                    0.08024421334266663,
+                    0.08024421334266663,
+                    0.08024421334266663,
+                    0.06048157811164856,
+                    0.06048157811164856,
+                    0.06048157811164856
+                  ]
+                ]
+              },
+              "admitted_effect_predictions": {
+                "targets": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "probabilities": [
+                  0.555917501449585,
+                  0.5491570830345154,
+                  0.5506073832511902,
+                  0.5566405653953552,
+                  0.5474640727043152,
+                  0.5474640727043152,
+                  0.5481898188591003,
+                  0.5462540984153748,
+                  0.555194079875946,
+                  0.547947883605957,
+                  0.5571225881576538,
+                  0.553022563457489,
+                  0.5508489608764648,
+                  0.5631377100944519,
+                  0.5573635101318359,
+                  0.555194079875946,
+                  0.5664982199668884,
+                  0.5592900514602661,
+                  0.5532639026641846
+                ],
+                "weights": [
+                  4.637098390958272e-05,
+                  4.157214789302088e-05,
+                  3.688484139274806e-05,
+                  3.230905713280663e-05,
+                  2.7975016564596444e-05,
+                  2.3845639589126222e-05,
+                  1.9920924387406558e-05,
+                  1.6493844668730162e-05,
+                  1.3527203009289224e-05,
+                  1.2282442185096443e-05,
+                  1.1848555004689842e-05,
+                  1.3742876944888849e-05,
+                  1.6519326891284436e-05,
+                  2.0177905753371306e-05,
+                  2.4439967091893777e-05,
+                  2.9465325496857986e-05,
+                  3.5253971873316914e-05,
+                  3.996370651293546e-05,
+                  4.526479824562557e-05
+                ],
+                "target_semantics": "detached_CRPA_crossing>=0.5_weighted_by_distance_from_ambiguity",
+                "query_transition_indices": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    0,
+                    2
+                  ],
+                  [
+                    0,
+                    3
+                  ],
+                  [
+                    0,
+                    4
+                  ],
+                  [
+                    0,
+                    5
+                  ],
+                  [
+                    0,
+                    6
+                  ],
+                  [
+                    0,
+                    7
+                  ],
+                  [
+                    0,
+                    8
+                  ],
+                  [
+                    0,
+                    9
+                  ],
+                  [
+                    0,
+                    10
+                  ],
+                  [
+                    0,
+                    11
+                  ],
+                  [
+                    0,
+                    12
+                  ],
+                  [
+                    0,
+                    13
+                  ],
+                  [
+                    0,
+                    14
+                  ],
+                  [
+                    0,
+                    15
+                  ],
+                  [
+                    0,
+                    16
+                  ],
+                  [
+                    0,
+                    17
+                  ],
+                  [
+                    0,
+                    18
+                  ]
+                ],
+                "logits": [
+                  0.224609375,
+                  0.197265625,
+                  0.203125,
+                  0.2275390625,
+                  0.1904296875,
+                  0.1904296875,
+                  0.193359375,
+                  0.185546875,
+                  0.2216796875,
+                  0.1923828125,
+                  0.2294921875,
+                  0.212890625,
+                  0.2041015625,
+                  0.25390625,
+                  0.23046875,
+                  0.2216796875,
+                  0.267578125,
+                  0.23828125,
+                  0.2138671875
+                ],
+                "soft_targets": [
+                  0.04678003862500191,
+                  0.09368281811475754,
+                  0.13949556648731232,
+                  0.18421828746795654,
+                  0.2265782505273819,
+                  0.26693788170814514,
+                  0.30529719591140747,
+                  0.33879274129867554,
+                  0.36778804659843445,
+                  0.379954069852829,
+                  0.3841947913169861,
+                  0.36568009853363037,
+                  0.33854368329048157,
+                  0.3027855157852173,
+                  0.2611290514469147,
+                  0.21201230585575104,
+                  0.15543530881404877,
+                  0.10940340906381607,
+                  0.05759163945913315
+                ],
+                "loss_weights": [
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05,
+                  5.1157261623302475e-05
+                ]
+              }
+            }
+          }
+        ],
+        "valid_action_steps": 16,
+        "action_steps_without_lookup": 0,
+        "action_fraction_without_lookup": 0.0,
+        "action_loss_skipped": false,
+        "invariance_status": "reviewed_pair_active",
+        "paired_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_8",
+        "third_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_3"
+      },
+      "gradient_groups": null,
+      "logical_objective": {
+        "loss": 3.0243210356084163,
+        "losses": {
+          "match": 0.7558769583702087,
+          "boundary": 13.12863540649414,
+          "locator": 2.991816997528076,
+          "invariance": 0.0005003743572160602,
+          "progress": 2.0402534008026123,
+          "requirement_consistency": 0.01982390321791172,
+          "action": 1.1307754516601562,
+          "selection": 0.87109375
+        },
+        "denominators": {
+          "match": 0.0009719879599288106,
+          "boundary": 0.22605191419521967,
+          "locator": 0.06456118822097778,
+          "invariance": 16.0,
+          "progress": 1.0,
+          "requirement_consistency": 11.982923984527588,
+          "action": 16.0,
+          "selection": 1.0
+        },
+        "weights": {
+          "action": 1.0,
+          "progress": 0.1,
+          "match": 0.1,
+          "boundary": 0.1,
+          "locator": 0.1,
+          "selection": 0.001,
+          "invariance": 0.05,
+          "requirement_consistency": 0.05
+        },
+        "query_rows": 1,
+        "optimizer_steps_performed": 0
+      },
+      "forward_backward_seconds": 1.2362758631352335,
+      "peak_allocated_bytes": 3946394624
+    },
+    "calibration": {
+      "status": "not_deployable",
+      "locator": {
+        "rows": 1,
+        "compatible_rows": 0,
+        "incompatible_rows": 1,
+        "semantics": "known_native_condition_set_correctness_not_micro_stage_or_unknown_detection",
+        "status": "undefined_without_both_correctness_classes",
+        "operating_point": null,
+        "settings": null
+      },
+      "effect": {
+        "rows": 19,
+        "positive_rows": 0,
+        "negative_rows": 19,
+        "score_min": 0.5462540984153748,
+        "score_max": 0.5664982199668884,
+        "unique_score_count": 17,
+        "status": "undefined_without_both_effect_classes",
+        "operating_point": null,
+        "settings": null
+      },
+      "settings": null,
+      "denominators": {
+        "query_rows": 1,
+        "effect_source_pairs": 0,
+        "effect_mapped_pairs": 0
+      },
+      "criterion": "weighted_Youden candidate search; deployment requires strictly positive discrimination for both locator admission and effect completion",
+      "probability_grid": [
+        0.0,
+        0.1,
+        0.25,
+        0.5,
+        0.7,
+        0.85,
+        0.95,
+        1.0
+      ],
+      "entropy_grid": [
+        0.0,
+        0.25,
+        0.5,
+        0.75,
+        0.9,
+        1.0
+      ],
+      "unknown_targets_are_negative": false,
+      "test_or_success_used": false,
+      "undefined_settings": "no runtime thresholds emitted when calibration is undefined or non-discriminative",
+      "epoch": null,
+      "evaluated_weights_sha256": "28d3d9dd7155d995184d7827ebdea004d89019d43a1a613210ccc3bfed80c531",
+      "source_role": "val",
+      "calibration_target_source": "learned_CRPA_VAL_soft_targets_no_simulator_predicate",
+      "label_source_sha256": "e3c2e176b1952b402652b19399a77919fa5a477f14786480e7e02beb3c97c6fe",
+      "calibration_selection": "single_real_VAL_interface_batch_not_formal_calibration",
+      "weights": "initialized_zero_update_model_not_trained_EMA"
+    }
+  },
+  "scope": "data/graph/numerical/record contracts only; not effect truth or task success"
+}

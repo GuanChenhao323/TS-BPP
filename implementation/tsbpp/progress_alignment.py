@@ -576,27 +576,31 @@ def progress_boundary_loss(boundary_logits: Tensor, chunk_action_masks: Tensor,
                 or (target_weight < 0).any()):
             raise ValueError("Boundary target weights must be finite nonnegative [N-1]")
         target_weight = target_weight.detach().float().clamp(max=1)
-    predictions, observable = [], []
-    for index in range(len(target)):
-        logits = boundary_logits[chunk_action_masks[index]]
-        if not len(logits):
-            predictions.append(boundary_logits.new_zeros(()))
-            observable.append(False)
-            continue
-        # Stable noisy-OR in log space: p(any)=1-prod(1-sigmoid(l)).
-        log_none = F.logsigmoid(-logits).sum()
-        predictions.append((1 - log_none.exp()).clamp(eps, 1 - eps))
-        observable.append(True)
-    prediction = torch.stack(predictions)
-    observable = torch.tensor(observable, dtype=torch.bool, device=prediction.device)
-    weight = target_weight.to(prediction.device) * observable.to(target_weight.dtype)
-    if not bool((weight > 0).any()):
-        return boundary_logits[:0].sum(), 0.
-    per_interval = F.binary_cross_entropy(
-        prediction, target.to(prediction.device), reduction="none")
-    denominator = weight.sum()
-    loss = (per_interval * weight).sum() / denominator.clamp_min(eps)
-    return loss, float(denominator.detach())
+    # Probability BCE is unsafe in CUDA autocast. Keep the entire interval
+    # objective in FP32, including aggregation, without detaching the logits.
+    with torch.autocast(device_type=boundary_logits.device.type, enabled=False):
+        boundary_logits_fp32 = boundary_logits.float()
+        predictions, observable = [], []
+        for index in range(len(target)):
+            logits = boundary_logits_fp32[chunk_action_masks[index]]
+            if not len(logits):
+                predictions.append(boundary_logits_fp32.new_zeros(()))
+                observable.append(False)
+                continue
+            # Stable noisy-OR in log space: p(any)=1-prod(1-sigmoid(l)).
+            log_none = F.logsigmoid(-logits).sum()
+            predictions.append((1 - log_none.exp()).clamp(eps, 1 - eps))
+            observable.append(True)
+        prediction = torch.stack(predictions)
+        observable = torch.tensor(observable, dtype=torch.bool, device=prediction.device)
+        weight = target_weight.to(prediction.device) * observable.to(target_weight.dtype)
+        if not bool((weight > 0).any()):
+            return boundary_logits_fp32[:0].sum(), 0.
+        per_interval = F.binary_cross_entropy(
+            prediction, target.to(prediction.device), reduction="none")
+        denominator = weight.sum()
+        loss = (per_interval * weight).sum() / denominator.clamp_min(eps)
+        return loss, float(denominator.detach())
 
 
 def weak_progress_targets(current_progress: Tensor, prompt_progress: Tensor,

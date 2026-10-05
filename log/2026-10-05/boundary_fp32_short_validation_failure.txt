@@ -1,0 +1,31 @@
+{"index": 0, "total_seconds": 13.098965814802796, "loss": 3.2324413579776885, "logical_forward_backward_seconds": 9.027245846111327}
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/tools/profile_ts_joint_step.py", line 212, in <module>
+    main()
+  File "/home/guanchenhao/TS_BPP/tools/profile_ts_joint_step.py", line 151, in main
+    objective = logical_batch_gradients.backward_joint_logical_batch(policy, native, batch,
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005_boundaryfp32/implementation/tsbpp/logical_batch_gradients.py", line 313, in backward_joint_logical_batch
+    model(sliced)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1773, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1784, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/accelerate/utils/operations.py", line 818, in forward
+    return model_forward(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/accelerate/utils/operations.py", line 806, in __call__
+    return convert_to_fp32(self.model_forward(*args, **kwargs))
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/amp/autocast_mode.py", line 44, in decorate_autocast
+    return func(*args, **kwargs)
+  File "/home/guanchenhao/BPP/behavior_prompting/train_network/policy/diffusion_unet_policy.py", line 233, in forward
+    return self.compute_loss(batch)
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005_boundaryfp32/implementation/tsbpp/structured_training.py", line 860, in compute_loss
+    weak_losses, weak_denominators, weak_diagnostics = self._weak_progress_auxiliary(
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005_boundaryfp32/implementation/tsbpp/structured_training.py", line 405, in _weak_progress_auxiliary
+    reference_progress = self.obs_encoder.encode_current_progress(
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005_boundaryfp32/implementation/tsbpp/structured_obs_encoder.py", line 206, in encode_current_progress
+    return self.progress_encoder.encode_current(current_tokens, padding_mask=padding)
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005_boundaryfp32/implementation/tsbpp/progress_alignment.py", line 127, in encode_current
+    return self._pool(current_tokens, padding_mask=padding_mask)
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005_boundaryfp32/implementation/tsbpp/progress_alignment.py", line 105, in _pool
+    raise ValueError("Each progress row needs at least one real token")
+ValueError: Each progress row needs at least one real token

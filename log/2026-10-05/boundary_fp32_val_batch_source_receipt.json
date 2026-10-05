@@ -1,0 +1,74 @@
+{
+  "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_15",
+  "paired_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_8",
+  "third_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_3",
+  "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_35",
+  "query_start": 81,
+  "source_records": {
+    "formal_ready": false,
+    "quality_known": [
+      [
+        false
+      ]
+    ],
+    "quality_receipts": [],
+    "supervision_mode": "weak_progress",
+    "missing_supervision_steps": [
+      0
+    ],
+    "unknown_quality_semantics": "zero/false are conservative sentinels; inspect quality_known",
+    "readiness_scope": "Engineering batch only; W quality/calibration/workspace/endpoint comparison unverified",
+    "clock_receipts": {
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_15": "1e1c6077dedad4df186a1b33ca47019a44445fb4c5d64797dfa658f2680e2f9d",
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_35": "529eed1fe02fb973aa367c5bf03bd6db35536aed0bb79fc58b7392619148ea10"
+    },
+    "time_contract_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+    "role": "val",
+    "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5",
+    "prompt_raw_obs_indices": [
+      0,
+      20,
+      40,
+      60,
+      80,
+      100,
+      120
+    ],
+    "prompt_terminal_raw_obs_index": 139,
+    "endpoint_input_difference": "TS includes independent real terminal; shared BPP endpoint control remains required",
+    "visual_evidence": "causal_reference_native_current2",
+    "query_unique_physical_frames": 3,
+    "query_unique_camera_images": 6,
+    "prompt_source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+    "paired_prompt_source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+    "paired_prompt_visual_sources": {
+      "prompt_raw_obs_indices": [
+        0,
+        20,
+        40,
+        60,
+        80,
+        100,
+        120
+      ],
+      "prompt_terminal_raw_obs_index": 124
+    },
+    "query_source_sha256": [
+      "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba"
+    ],
+    "pair_manifest_sha256": "e3c2e176b1952b402652b19399a77919fa5a477f14786480e7e02beb3c97c6fe",
+    "third_prompt_source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+    "third_prompt_visual_sources": {
+      "prompt_raw_obs_indices": [
+        0,
+        20,
+        40,
+        60,
+        80,
+        100,
+        120
+      ],
+      "prompt_terminal_raw_obs_index": 130
+    }
+  }
+}

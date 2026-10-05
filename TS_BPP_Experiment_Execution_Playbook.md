@@ -583,4 +583,71 @@ and backward were not produced; optimizer updates remain zero. VAL raw-receipt
 validation and short training are pending. The 133 CPU regressions remain valid
 within their stated scope. A proposed FP32 numerical scope preserving the
 existing probability formula, target, masks, weights and denominator is recorded
-in `log/2026-10-05/real_W_boundary_autocast_issue.md`; it has not been applied.
+in `log/2026-10-05/real_W_boundary_autocast_issue.md`; it was subsequently approved and applied in ENG-20261005-BOUNDARY-FP32-06.
+
+
+## ENG-20261005-BOUNDARY-FP32-06: interval objective precision
+
+The user approved a local numerical repair of `progress_boundary_loss`.
+The original interval noisy-OR aggregation, eps/clamp, probability BCE,
+weighted reduction and normalization now run with autocast disabled. Boundary
+logits are converted to FP32 before aggregation, preserving their gradient.
+Targets and weights retain the existing detach and validity rules. Empty or
+zero-weight support returns a differentiable FP32 zero with zero denominator.
+The loss remains FP32; the rest of training retains BF16. No per-frame labels,
+BCEWithLogits replacement, threshold, topology or training protocol change.
+
+Actual server CUDA BF16 regression: four tests executed, zero skipped, passed.
+They verify aggregation/BCE FP32 types, disabled local autocast and outer scope
+restoration, compare loss and logits gradients to the original FP32 formula
+on identical input values, and cover mixed/empty intervals, zero weights,
+soft targets, weight clipping and saturated logits with original clamp gradients.
+The existing 13 progress-alignment tests also passed using full source imports.
+These results establish numerical execution only, not weak-target validity or
+learned boundary/recovery capability. The previous production failure is retained.
+
+The same real TRAIN three-prompt source selection is being rechecked through
+the frozen production source, followed by VAL raw calibration receipts and
+bounded short validation. Its results are recorded separately below.
+
+
+### Actual real TRAIN and VAL execution
+
+The frozen repaired source completed the same real TRAIN selection as the
+previous failed probe: A=demo_0, B=demo_31, C=demo_34, Q=demo_18, query_start=72,
+for `open_the_middle_drawer_of_the_cabinet_demo.hdf5` (firststep view).
+Production TRAIN forward/backward: 6.202 seconds, peak allocation 8,665,933,312
+bytes, joint loss 3.006988. All trainable gradient groups were finite and
+received nonzero gradients, including progress encoder, locator, verifier,
+lookup and actor. This does not isolate the contribution of boundary loss
+from other losses; saturated interval clamps may legitimately yield zero
+boundary gradients. The focused CUDA tests separately verify that an
+unsaturated supervised interval preserves its expected gradient.
+
+VAL execution: 1.236 seconds. Stored raw rows and complete source reports
+matched their producers. The initialized single-batch calibration remains
+`not_deployable`: locator has 0 compatible/1 incompatible rows, effect has
+0 positive/19 negative rows. No thresholds or rollout success are claimed.
+This is an expected undefined-class result, not a failed recording contract.
+Optimizer updates in this check: zero.
+
+The existing bounded profile is now running two complete batch100 updates
+with EMA on physical GPU 0. It retains its declared engineering optimizer
+world-size4 LR scaling on one physical device; it is not formal six-GPU
+DDP timing, final training, or a matched BPP performance comparison.
+
+
+### Bounded short validation stopped on a separate reference-row contract
+
+The existing engineering profile completed one batch100 optimizer/EMA update
+on GPU 0: 13.099 seconds including warmup/data assembly, 9.027 seconds logical
+forward/backward, peak allocated 19.108 GB. Update 2 failed before its optimizer
+step because reference progress encoding received an all-padding row. There
+is no steady-state timing or completed two-update acceptance. No final
+checkpoint, DDP or task-success claim. The legitimately absent-reference mask
+is currently applied only after an encoder requiring nonempty rows. Specific
+failed-row identity/mask provenance was not saved and remains to be checked.
+No reference-validity or method change has been made. Scope and a proposed
+valid-row-only correction are recorded in
+`log/2026-10-05/real_W_reference_empty_row_issue.md`; approval is pending.
+The completed FP32 numerical and real zero-update TRAIN/VAL checks remain valid.

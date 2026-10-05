@@ -1,0 +1,754 @@
+{
+  "status": "failed",
+  "pid": 869180,
+  "gpu_permit": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 0,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 869180,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-05T12:21:15.391215+00:00"
+  },
+  "started_utc": "2026-10-05T12:21:21.549392+00:00",
+  "steps": [
+    {
+      "index": 0,
+      "warmup": true,
+      "total_seconds": 13.098965814802796,
+      "data_assembly_fused_seconds": 3.919988086912781,
+      "h2d_seconds": 0.024023454869166017,
+      "logical_forward_backward_seconds": 9.027245846111327,
+      "accelerator_backward_seconds": 0.819802368991077,
+      "accelerator_backward_calls": 4,
+      "clip_optimizer_scheduler_zero_seconds": 0.09288090793415904,
+      "ema_seconds": 0.03428262984380126,
+      "loss": 3.2324413579776885,
+      "losses": {
+        "selection": 0.8671875,
+        "boundary": 13.48005485534668,
+        "progress": 2.367424249649048,
+        "requirement_consistency": 0.038544632494449615,
+        "action": 1.2192593812942505,
+        "locator": 3.4682669639587402,
+        "match": 0.7610325217247009,
+        "invariance": 0.05419396981596947
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.09594929590821266,
+        "progress": 1.0,
+        "requirement_consistency": 10.470969518025717,
+        "action": 1543.0,
+        "locator": 5.41880989074707,
+        "match": 2.7863516807556152,
+        "invariance": 1543.0
+      },
+      "module_events": [
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.16035430908203124
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01964236831665039
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.019587072372436523
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.019586048126220702
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015670271873474122
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.020288511276245116
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01960140800476074
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.019587072372436523
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01958502388000488
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014512127876281738
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.04687155151367187
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.6150082397460938
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.02211123275756836
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.47693618774414065
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.027390975952148438
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.9876541137695313
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.005405695915222168
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.00729702377319336
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.01598464012145996
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0016046080589294433
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.017489919662475584
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.04052070236206055
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.013579263687133789
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0013178880214691161
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.01682636833190918
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.022847488403320314
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.0951377944946289
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.040753150939941404
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013414400100708008
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.020184064865112306
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.020167680740356447
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01725542449951172
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01740492820739746
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.009729023933410644
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01721958351135254
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01723187255859375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017335296630859375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017328128814697266
+        }
+      ],
+      "peak_cuda_allocated_bytes": 19107530752,
+      "incomplete_module_events": 0,
+      "peak_cuda_reserved_bytes": 20405288960,
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_6",
+      "temporal_visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 0,
+        "deduplicated": true,
+        "forward_frame_references": 646,
+        "unique_augmented_frames": 646,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_1",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "e60aaa7d669bb6d41699b5140346c6c64b4593c8b23ccb6903906646f8ec139f",
+            "references": 16,
+            "unique_frames": 16
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_47",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "51d62c37258d8bb597a9394786a1df50124e504f8c82f5f2e73fb963f7e73a8f",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_14",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "860c2aef1fb192e0db11677f391c89cc1377a205028036eb93adbb75b9aeaf9d",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_36",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "02ace4c71262b5d37ebe5d7b14117212d2521fc7c385181ef1d48b9f0cdaba8e",
+            "references": 18,
+            "unique_frames": 18
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_49",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "73ab15a0d74eb66f4192051521e16df80f4bd25ebb59763b4a03f7aa73a66333",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_0",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0d2a0fb2129e769717c819fd99786e688082056c6ed1aa40aa5ab2008c8fdb13",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_22",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "1d87eec5436c1bf54671c30ab87847cec8f2c099185c7ca0876b1ad9df89df55",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_41",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "17baecbb7b410f41d8e38f5a797ad79ec775791a9e71331a44b4c8daad3cade3",
+            "references": 26,
+            "unique_frames": 26
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_18",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0f540bea9ab7e43fed4c173e3b1e869eb319f33ed25462f73ca441a8560f50cf",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_31",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "bddab02e4eb3acd56b52d5fa74b3615b00e77cf8f4ca41e196b7ba57c351ac17",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_37",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "75b2137af0aabb6b8f8121c3027b794b9b58e5c9ceeae455006c89061f8642f7",
+            "references": 13,
+            "unique_frames": 13
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_26",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "2403f503ff8e8f93d50f3bb29f9459d91bad426ba62a8f4c02c81b340c4b2db2",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_13",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "ff3aed5e8681d1cfb9fdf4da41c579a465fc6bbdb8f3e6339d04608834b924a8",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_4",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "ebb20f85e90e22d2d4fc9ca9b06acf15cb8aae49f1367b916cf31b2bdb2e1a54",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_30",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "cae8fd2d2b6d64e8e987e771d602f21dfdba35e93a60a9df677dc01c83783476",
+            "references": 3,
+            "unique_frames": 3
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_43",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "b3a7be23855698943a7bd27cf27de2852721e013a064824304f979aea5d433d1",
+            "references": 19,
+            "unique_frames": 19
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_5",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "cb4e590c5306da35116d2c8d8c0bf66052f450c74afe1b8fdc5faadec3504876",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_1",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "08b9c0f79c970efaff39b3f35603c40af2c2efa2cc1aad43520657e3f7ba3df3",
+            "references": 16,
+            "unique_frames": 16
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_47",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "9dc88808985c80dd490cab2cd7f5d8831b242a1077fcb29d9c84c2aec4ec16b3",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_14",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "ca4c1ffbf798c8002e52285b05ee6cd02e3fcb7e63de93561b764187594a206a",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_36",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "4279024472cd6d44a1a998d08aee85e86f6407809cf2a045d8a707c9f2f2094c",
+            "references": 18,
+            "unique_frames": 18
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_49",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "96eda1a2bcbbbe3f4d06404f810309b3d7853c6391a33452d6d4272a59572b2d",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_0",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "c03de61c486f0d9d696acfbea85ed5e004f4f08333a318e03de308c90fe1db0f",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_22",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "5d78e0c55f76c4d32a62fc744d749f8d1b50b2a1c772ab4c910d3980fbefeee7",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_41",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "61cd1e64a0726cb3a9bde54fe04c046e18409a470fa57a1fc0078d6a7b225692",
+            "references": 26,
+            "unique_frames": 26
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_18",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "25cb86fc7381f94cbb1a7804214e1e60ae25859b8122b5c5fa84bda64b5e31ea",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_31",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "78a00d5ce47e91e10549002d592a1e128768c05c488af970dfe1fc9c374f37c4",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_37",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "9d7f2bb93b4f593c159adc9422cbe94bb7a4eb4beeb123e223265591621b57fa",
+            "references": 13,
+            "unique_frames": 13
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_26",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "28c1d1e917f78e5f2e96da381e629151b44f1c8e2ce775f05c9fa3849e8f5fe9",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_13",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "47163479485ebe7b58ff81c4dd3824aec4186d2adfcf7fcd3b115144f1a2b2a7",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_4",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "2d032dbe72e8b12ddc19d84dc411e9ef97b50295d238690f1e1977d0e7a434b6",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_30",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "903d51cbd912c17dd994a469d07925653974ba0b96d343a0c537c6406a755913",
+            "references": 3,
+            "unique_frames": 3
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_43",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e3400c3326a218766e37520fffe85b20123afe8db3eb18e4ccd162dd153f6da1",
+            "references": 19,
+            "unique_frames": 19
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_5",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "de2e6b6edbca74b1e894626a277e66cacd947dc962c17f2a120d639371932707",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_6",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "d29ce89d232791ab22f7c1a25781f6df550a82bcb58b24792024aa69e25c2965",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_6",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "d8f135aa236d5b04159f7aa9970a1fd37db11749419925901799c85fdd2de4d0",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_19",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "10e1b27c83e7a93fe5286ba2ec8b3ee38d3c321e55fbd1feb5037fef51eeaf6d",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_19",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "29e9544cd6ba9609668b80917370c640535c46fa9f798c9952ac4917d3c377b9",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_38",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "646d2db92d9c020d9020b80072b8f825b5b427f0a5a6366059880b2e469625ee",
+            "references": 13,
+            "unique_frames": 13
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_38",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "6d0a196aa78ee4280edcdfe225fe3759621a8a0209182dd10fbcf695a7c3ccfd",
+            "references": 13,
+            "unique_frames": 13
+          }
+        ],
+        "branches": {
+          "pool": {
+            "references": 572,
+            "unique_frames": 572
+          },
+          "prompt": {
+            "references": 24,
+            "unique_frames": 24
+          },
+          "paired_prompt": {
+            "references": 24,
+            "unique_frames": 24
+          },
+          "third_prompt": {
+            "references": 26,
+            "unique_frames": 26
+          }
+        },
+        "backbone_batches": [
+          {
+            "camera": "agentview_rgb",
+            "view": "query",
+            "images": 286,
+            "forward_calls": 5
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "images": 286,
+            "forward_calls": 5
+          },
+          {
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "images": 37,
+            "forward_calls": 1
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "images": 37,
+            "forward_calls": 1
+          }
+        ],
+        "deduplication_ratio": 1.0,
+        "cross_unroll": {
+          "scope": "current_and_history; union cameras by physical key",
+          "unique_per_row_step": 0,
+          "unique_per_row": 0,
+          "ratio": null
+        },
+        "cross_query_rows": {
+          "scope": "all_query_views_including_comparison_reference",
+          "unique_per_row": 572,
+          "unique_across_rows": 572,
+          "ratio": 1.0
+        }
+      },
+      "utilization_samples": [
+        {
+          "wall_clock": 2063811.717899598,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2063812.319842556,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2063812.921454645,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2063813.521101649,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2063814.121910791,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2063814.720197777,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2063815.319559911,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2063815.921754421,
+          "utilization_percent": 19,
+          "memory_used_mib": 6837
+        },
+        {
+          "wall_clock": 2063816.521812863,
+          "utilization_percent": 83,
+          "memory_used_mib": 7581
+        },
+        {
+          "wall_clock": 2063817.122028806,
+          "utilization_percent": 12,
+          "memory_used_mib": 7637
+        },
+        {
+          "wall_clock": 2063818.10115462,
+          "utilization_percent": 14,
+          "memory_used_mib": 7829
+        },
+        {
+          "wall_clock": 2063818.702335864,
+          "utilization_percent": 16,
+          "memory_used_mib": 8321
+        },
+        {
+          "wall_clock": 2063819.305525792,
+          "utilization_percent": 17,
+          "memory_used_mib": 8393
+        },
+        {
+          "wall_clock": 2063819.910110841,
+          "utilization_percent": 15,
+          "memory_used_mib": 8397
+        },
+        {
+          "wall_clock": 2063820.512190975,
+          "utilization_percent": 19,
+          "memory_used_mib": 8397
+        },
+        {
+          "wall_clock": 2063821.114798228,
+          "utilization_percent": 32,
+          "memory_used_mib": 15951
+        },
+        {
+          "wall_clock": 2063821.714146061,
+          "utilization_percent": 63,
+          "memory_used_mib": 19999
+        },
+        {
+          "wall_clock": 2063822.316300992,
+          "utilization_percent": 14,
+          "memory_used_mib": 19999
+        },
+        {
+          "wall_clock": 2063822.915300296,
+          "utilization_percent": 15,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2063823.5143804,
+          "utilization_percent": 14,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2063824.116609776,
+          "utilization_percent": 40,
+          "memory_used_mib": 20001
+        }
+      ]
+    }
+  ],
+  "optimizer_updates": 1,
+  "configuration_sha256": "4528978448bea20ad491a2d1a9b9c1667391d23fe9b6f120b1a99d42c9c64de3",
+  "logical_source": "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005_boundaryfp32/implementation/tsbpp/logical_batch_gradients.py",
+  "logical_source_sha256": "3ad3abe938840b36ea0413f5131afe9dd860c9b0e987dfce07dd12ed1cd9d64a",
+  "physical_world_size": 1,
+  "optimizer_world_size": 4,
+  "distributed_communication_measured": false,
+  "temporal_unroll": 1,
+  "history_size": 8,
+  "query_rows": 100,
+  "microbatch_size": 100,
+  "scheduler_total_steps": 182868,
+  "scheduler_note": "Retain original unsharded loader horizon; this single-device engineering profile does not emulate process-scaled scheduler stepping.",
+  "error": "ValueError: Each progress row needs at least one real token"
+}
