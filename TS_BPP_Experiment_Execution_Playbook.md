@@ -832,6 +832,28 @@ Recovery correction episode始终是query-only，不进入这三个成功prompt�
 - **constant-embedding synthetic**：不仅要求InfoNCE为高loss，还必须验证**总 CRPA anti-collapse 路径产生非零梯度**。当前实现使用 position-free state-content reconstruction anchor；如果 exact constant progress code 的梯度仍为0，则不得开训；
 - **content-anchor leakage test**：anchor target只能由同一已编码 vision/proprio state content detach 得到，修改 action/time/index 不得改变 target；修改真实视觉/本体内容应改变 target。
 
+### E5.3.1 Native state-token parity 与 boundary 语义回归
+
+2026-10-05 静态审查发现并修正两个会让 W-CRPA 偏离方法定义的问题，SSH 实验前必须专门回归：
+
+1. **Prompt/current token-space parity**：prompt CRPA state 必须逐值对应 native camera CLS + native lowdim projection；不能混入 4×4 region、TS modality/camera embedding 或结构专用 proprio MLP。Current horizon=2 只取最后真实帧；reference是一帧。
+2. **Boundary = shared change，不是 shared matching**：pair-HMM 必须允许另一条 realization 在匹配端点之间有 drop；boundary target还必须乘两侧 state-content displacement。纯粹“连续可对齐但内容不变”的 synthetic sequence 应得到接近0的 boundary salience。
+
+需要保存以下测试输出：
+
+```text
+prompt_progress_token_count_per_chunk
+native_modalities_per_single_frame
+max_abs_prompt_progress_vs_native_token_error
+current_progress_uses_latest_frame_only
+pair_HMM_transition_joint_posterior_error_vs_bruteforce
+skipped_intermediate_chunk_transition_support
+unchanged_sequence_boundary_salience
+changed_aligned_sequence_boundary_salience
+```
+
+如果 prompt/current parity 不成立，或者 unchanged sequence 仍产生高 boundary target，禁止进入真实 W 训练。
+
 ### E5.4 SoftMonotoneAligner 数学验收
 
 对小矩阵穷举所有合法 match/drop monotone paths，与forward-backward实现比较：
@@ -993,6 +1015,7 @@ CRPA不允许把训练重新放大到十天级：
 2. **one-task real prompt triplet forward**
    - 从TRAIN exact task取3条独立成功demo；
    - 打印 UID、source fingerprint、chunk数、progress shape；
+   - 核对 prompt progress token 与同帧 native BPP state token 的数值/shape parity，current progress只读最新帧；
    - 验证 `len(progress_chunks)==len(chunks)`；
    - 保存 match/drop posterior、entropy、L_prog各子项，不做优化。
 3. **one logical optimizer update**
