@@ -1,0 +1,40 @@
+{
+  "schema": "recovery-failed-place-fix-sync-1",
+  "created_utc": "2026-10-01T10:50:14.775704+00:00",
+  "status": "preflight_failed",
+  "audit_directory": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/recovery_failed_place_fix_sync_20261001T105014Z",
+  "scope": "two main-directory source files only; no frozen code, data, prior output, GPU, simulator or training modification",
+  "previous_test_result": {
+    "tests": 16,
+    "failures": 0,
+    "elapsed_unittest_seconds": 0.387,
+    "original_saved_log_available": false,
+    "evidence": "previous tool stdout; fresh logged run follows"
+  },
+  "expected_previous_source_sha256": "237bf8ff7384083ab236e35768120c364e7c2f950ffd5f6b2c9af6d88699e60e",
+  "expected_previous_test_sha256": "44f5e613928dbd0d5d8fd213ecce11f0727f23c3158e91116b5740a0204f27c7",
+  "previous_test_sha_derivation": "Remove exactly the two newly added regression methods from current local test text; require exact remote equality before upload",
+  "source_files": [],
+  "fresh_local_tests": {
+    "command": [
+      "/home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/bin/python",
+      "-B",
+      "-m",
+      "unittest",
+      "test_collect_libero_recovery",
+      "-v"
+    ],
+    "cwd": "/home/suat_wxb/Desktop/umi",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "TS_BPP/tools",
+      "CUDA_VISIBLE_DEVICES": ""
+    },
+    "exit_code": 0,
+    "elapsed_wall_seconds": 0.49448798410594463,
+    "log": "local_tests.stdout.log",
+    "log_sha256": "c41b0dc4aee913887bbd1fe176167dab2466f0f8f1033aa7e18e6dbd50d3b339"
+  },
+  "error_type": "FileNotFoundError",
+  "safe_error_code": "connection_or_io_failure"
+}

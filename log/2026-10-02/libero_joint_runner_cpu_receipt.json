@@ -1,0 +1,113 @@
+{
+  "scope": "CPU random-weight engineering fixture only; no LIBERO task/calibration/benchmark claim",
+  "active": {
+    "role": "engineering",
+    "planned_trials": 1,
+    "recorded_trials": 1,
+    "native_successes": 1,
+    "native_success_rate_all_planned": 1.0,
+    "status_counts": {
+      "native_success": 1
+    },
+    "trials": [
+      {
+        "uid": "trial",
+        "task_name": "synthetic_control_protocol",
+        "family": "engineering",
+        "role": "engineering",
+        "init_state_index": 0,
+        "status": "native_success",
+        "reason": "native_reward_at_macro_boundary",
+        "native_success": true,
+        "native_max_reward": 1.0,
+        "commands_issued": 12,
+        "actions_acknowledged": 12,
+        "unacknowledged_command_index": null,
+        "settling_actions": 10,
+        "failure_phase": null,
+        "policy_actions": 2,
+        "total_budget": 14,
+        "prompt_encoding_sha256": "61b7c281438d428b72bac001cfb7e75e0ec25b83f1e8b5d5990fd7d63ae4ab6e"
+      }
+    ]
+  },
+  "blocked": {
+    "role": "engineering",
+    "planned_trials": 1,
+    "recorded_trials": 1,
+    "native_successes": 0,
+    "native_success_rate_all_planned": 0.0,
+    "status_counts": {
+      "blocked": 1
+    },
+    "trials": [
+      {
+        "uid": "blocked_trial",
+        "task_name": "synthetic_control_protocol",
+        "family": "engineering",
+        "role": "engineering",
+        "init_state_index": 0,
+        "status": "blocked",
+        "reason": "initial_state_unknown",
+        "native_success": false,
+        "native_max_reward": 0.0,
+        "commands_issued": 10,
+        "actions_acknowledged": 10,
+        "unacknowledged_command_index": null,
+        "settling_actions": 10,
+        "failure_phase": null,
+        "policy_actions": 0,
+        "total_budget": 14,
+        "prompt_encoding_sha256": "61b7c281438d428b72bac001cfb7e75e0ec25b83f1e8b5d5990fd7d63ae4ab6e"
+      }
+    ]
+  },
+  "cuda_available_to_process": false,
+  "hashes": {
+    "runner_source": {
+      "path": "/home/guanchenhao/TS_BPP/implementation/tsbpp/libero_joint_runner.py",
+      "bytes": 32544,
+      "sha256": "8960a0ddd477063a95d6e2931aeee32ee9832703bbebf30fdf195b9ad05fd68a"
+    },
+    "test_source": {
+      "path": "/home/guanchenhao/TS_BPP/implementation/tests/test_libero_joint_runner.py",
+      "bytes": 22995,
+      "sha256": "b19638eb535f41f62039de9689fea54f0683921db7f35dced7dab48e9fb53b61"
+    },
+    "trace_png": {
+      "path": "/data/guanchenhao/ts_bpp/audit/libero_joint_runner_cpu_20261002_v1/evidence_v2/libero_joint_runner_trace.png",
+      "bytes": 101365,
+      "sha256": "a0c66fa674f85e24998fbbf2b1dff8b58ef1b27b188cd3678f3bcdbbb8bd91fe"
+    },
+    "active_plan": {
+      "path": "/data/guanchenhao/ts_bpp/audit/libero_joint_runner_cpu_20261002_v1/evidence_v2/active/plan.json",
+      "bytes": 2423,
+      "sha256": "8f2e71c0a989adc61d9c58eb3e9e2deb8aa50683a053fb501f9e63bd1d4dffef"
+    },
+    "active_summary": {
+      "path": "/data/guanchenhao/ts_bpp/audit/libero_joint_runner_cpu_20261002_v1/evidence_v2/active/summary.json",
+      "bytes": 848,
+      "sha256": "311062c8848ca5cb6205a3a8113d9ea77affaa6d2a32e0984738811cf2c98bd0"
+    },
+    "active_trace": {
+      "path": "/data/guanchenhao/ts_bpp/audit/libero_joint_runner_cpu_20261002_v1/evidence_v2/active/trial/trace.hdf5",
+      "bytes": 53480,
+      "sha256": "f7a14f76d280ddaa8919c9d159c6758c1ace7e6e1c368cc3635e83f6d0c63c37"
+    },
+    "active_events": {
+      "path": "/data/guanchenhao/ts_bpp/audit/libero_joint_runner_cpu_20261002_v1/evidence_v2/active/trial/events.jsonl",
+      "bytes": 7916,
+      "sha256": "cd0f6ea9d494dd8ea97057cb42821183efab4a8a09225a00ce976baa2a2c46b2"
+    },
+    "blocked_summary": {
+      "path": "/data/guanchenhao/ts_bpp/audit/libero_joint_runner_cpu_20261002_v1/evidence_v2/blocked/summary.json",
+      "bytes": 833,
+      "sha256": "c35a185b7f5a9c37e53398a915bdeb26d14709b3c702112679680068c30e687c"
+    },
+    "blocked_trace": {
+      "path": "/data/guanchenhao/ts_bpp/audit/libero_joint_runner_cpu_20261002_v1/evidence_v2/blocked/blocked_trial/trace.hdf5",
+      "bytes": 52760,
+      "sha256": "d5d0b4aedf13061a517a442cc2f9e193b426a5e7278b65ea3e91fa6f26c39888"
+    }
+  }
+}

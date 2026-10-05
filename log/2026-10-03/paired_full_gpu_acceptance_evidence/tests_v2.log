@@ -1,0 +1,8 @@
+test_distinct_longest_keeps_task_and_train_role (test_check_joint_paired_memory.EngineeringPairTests) ... ok
+test_fixture_refuses_wrong_role_primary_alternate_and_supervision (test_check_joint_paired_memory.EngineeringPairTests) ... ok
+test_synthetic_fixture_exact_source_query_clock_receipt_binding (test_check_joint_paired_memory.EngineeringPairTests) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.007s
+
+OK

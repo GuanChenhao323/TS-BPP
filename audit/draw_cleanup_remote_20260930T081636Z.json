@@ -1,0 +1,46 @@
+{
+  "scope": "User explicitly requested removal of DrawAnything datasets and caches; LIBERO only",
+  "host": "gpu_remote",
+  "source_manifest": {
+    "source_checkpoint": "/data/guanchenhao/bpp_runs/draw_seed0_5gpu_20260918/checkpoints/latest.ckpt",
+    "source_eval_dataset": "/data/guanchenhao/bpp_datasets/draw/eval_handmade.zarr",
+    "policy_state": "/data/guanchenhao/bpp_review/draw_final_cases_20260921/inputs/draw_final_policy_state.pt",
+    "policy_state_bytes": 1723493485,
+    "eval_subset": "/data/guanchenhao/bpp_review/draw_final_cases_20260921/inputs/eval_three_tasks.zarr",
+    "task_episode_counts": {
+      "draw A": 5,
+      "draw long2_railroad": 5,
+      "draw long5_robot": 5
+    }
+  },
+  "retained_source_checkpoint": "/data/guanchenhao/bpp_runs/draw_seed0_5gpu_20260918/checkpoints/latest.ckpt",
+  "entries": [
+    {
+      "path": "/data/guanchenhao/bpp_review/draw_final_cases_20260921/inputs/draw_final_policy_state.pt",
+      "reason": "derived policy-state cache; original checkpoint retained",
+      "status": "deleted",
+      "logical_bytes": 1723493485
+    },
+    {
+      "path": "/data/guanchenhao/bpp_review/draw_final_cases_20260921/inputs/eval_three_tasks.zarr",
+      "reason": "DrawAnything evaluation data subset",
+      "status": "deleted",
+      "logical_bytes": 105882264
+    },
+    {
+      "path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/draw/__pycache__",
+      "reason": "Draw-only Python bytecode cache",
+      "status": "deleted",
+      "logical_bytes": 21168
+    },
+    {
+      "path": "/home/guanchenhao/BPP/behavior_prompting/train_network/scripts/draw/__pycache__",
+      "reason": "Draw-only Python bytecode cache",
+      "status": "deleted",
+      "logical_bytes": 13194
+    }
+  ],
+  "free_bytes_before": 244138377216,
+  "free_bytes_after": 245975871488,
+  "deleted_logical_bytes": 1829410111
+}

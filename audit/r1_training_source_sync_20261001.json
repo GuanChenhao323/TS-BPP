@@ -1,0 +1,138 @@
+{
+  "created_utc": "2026-10-01T05:30:23.427376+00:00",
+  "source_files": [
+    {
+      "relative_path": "implementation/tsbpp/__init__.py",
+      "sha256": "945f3480d4f69dec41a7c6cbfadf03f9c742e6b64b0e803281cea54eb189419f",
+      "bytes": 75,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "implementation/tsbpp/belief.py",
+      "sha256": "0cc90a4b8fa45011166846f8a581f34d5864fc3be6ac6551329c72f5057fbf62",
+      "bytes": 16384,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "implementation/tsbpp/canonical_libero_dataset.py",
+      "sha256": "7e6a3ae12b3b128c859f2da448d378c49a6f2948a48f163b6c16301390bcfcf8",
+      "bytes": 15397,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "implementation/tsbpp/canonical_libero_runner.py",
+      "sha256": "8cad608975b8e38e09a80240c5fd4c1909884432f7153f8d57fd0f3213c1da93",
+      "bytes": 3796,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "implementation/tsbpp/causal_replay.py",
+      "sha256": "a2d5bdf3573b0f7cdf62e9decdc46938b5a30f6ea745299f9694a781c3772c0b",
+      "bytes": 9019,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "implementation/tsbpp/cross_episode_batching.py",
+      "sha256": "ec6ba522a909bb03430b25721bc0179143ab339157d3ae3481eecb7f44c54f22",
+      "bytes": 11098,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "implementation/tsbpp/cross_episode_workspace.py",
+      "sha256": "f48cfa8db24819153a8c0a3ffc9c76e54d40a12c715fe7e947c7b8642a543f7e",
+      "bytes": 2348,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "implementation/tsbpp/evidence.py",
+      "sha256": "8abf4cf7e56faacf34467c15fd1b7d143aba44cbf7bcbb6ba6650ce8d8f22bde",
+      "bytes": 7029,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "implementation/tsbpp/hdf5_replay.py",
+      "sha256": "c2a74af2de1c7dbc675a74785abaa5a365303ed3187b7c50b4fcc57c501946c5",
+      "bytes": 20599,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "implementation/tsbpp/losses.py",
+      "sha256": "57649daaf9103228cd190afb784af688b7a60664739aae65c54e92b1d87686c0",
+      "bytes": 2846,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "implementation/tsbpp/prompt_structure.py",
+      "sha256": "1c26e001a7464768f5db00a191ff98957e5c41068f1f81612049c50efb0ba343",
+      "bytes": 18931,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "implementation/tsbpp/prompt_tokenizer.py",
+      "sha256": "eaa818a3110e6b7c2c2b2d9f6b584105aba619167f3322a7020b61d975e8e551",
+      "bytes": 16780,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "implementation/tsbpp/selection.py",
+      "sha256": "5b8dc021f0203561336f367ae10530bb9d8dcee5a294103d1aaf775e573ec407",
+      "bytes": 4881,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "implementation/tsbpp/stage_lookup.py",
+      "sha256": "656c88e43e8a98180b2175008f210acfdac13a983b7e27bc9307d845a2b9ba14",
+      "bytes": 8438,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "implementation/tsbpp/structured_obs_encoder.py",
+      "sha256": "a58cc30652a02facf7aa798bfee08cb7da821bb2ee3ce5481925b67350fd5a21",
+      "bytes": 21329,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "implementation/tsbpp/types.py",
+      "sha256": "f69d48ee8328005d89ef404f55c65652b66a97d6c4fb9caa5026926f629a5290",
+      "bytes": 2986,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "implementation/tsbpp/weak_alignment.py",
+      "sha256": "7e2f1ccc4e58b014d7a1b100868efb0f187668f938987cffce184f7634073965",
+      "bytes": 21060,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "tools/train_bpp_shared.py",
+      "sha256": "b6607bd2cf0f77e8ef0ad2762692bc96c3fe79c109cd5ef65b0c10004fe10469",
+      "bytes": 16727,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "tools/check_native_policy.py",
+      "sha256": "f1e49e7ae50d2962163be763f1f4b16a4483c62d8748722bd0847dd4a29e718c",
+      "bytes": 7127,
+      "changed_remote": false
+    },
+    {
+      "relative_path": "tools/evaluate_author_bpp.py",
+      "sha256": "ff0e54e47924b0d3ef4eed50c5dea23152e7cc933bdc4fbfecd2b8dd74eb368b",
+      "bytes": 14409,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "tools/launch_author_reference.py",
+      "sha256": "d35d2e2e877c4eb5488aa9a4536484bc2954ee52cde11e11ee97f89da93ac387",
+      "bytes": 6131,
+      "changed_remote": true
+    },
+    {
+      "relative_path": "tools/summarize_author_reference.py",
+      "sha256": "cb749c58e9cfd759e50db907eac936d6ec6f79460c3cb88b4019c0c4e43c245d",
+      "bytes": 6162,
+      "changed_remote": true
+    }
+  ],
+  "purpose": "R1 engineering training and official Chain reference readiness; no training launched by sync"
+}

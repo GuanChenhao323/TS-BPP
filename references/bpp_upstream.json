@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/real-stanford/behavior_prompting",
+  "local_reference_commit": "ec29e62dde999ac3423df7d99a773c1dd28b480e",
+  "local_reference_path": "D:/000/college/robot/idea/behavior_prompting",
+  "native_training_dependency_path": "/home/guanchenhao/BPP",
+  "dependency_is_external": true,
+  "note": "This records the original BPP reference checkout. Experiment source receipts and hashes remain authoritative for the actual GPU-server dependency."
+}

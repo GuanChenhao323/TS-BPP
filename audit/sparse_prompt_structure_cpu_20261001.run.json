@@ -1,0 +1,16 @@
+{
+  "started_utc": "2026-10-01T09:41:09.915072+00:00",
+  "command_file": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/sparse_prompt_structure_cpu_20261001.command.sh",
+  "command_sha256": "4bea7a78ac6a50aa69bf48091e2468d1771a673e451a9d6129f9fdc2873edbd3",
+  "script_sha256": "40f575ed9ebd3d3775353b1a35e43b89d8b62ab1897c2d995851ebe7bb488186",
+  "core_sync_receipt_sha256": "01b4ca3fdc7f55b15b227f6c15fc51984acbbe69e3bec558de0104cda74a566c",
+  "state_evidence_windows_sha256": "1677195fb340caabc2a9fc8d2c935bcc4f04f61ebc04784ef6a6a104454c9005",
+  "log": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/sparse_prompt_structure_cpu_20261001.stdout.log",
+  "remote_report": "/data/guanchenhao/ts_bpp/audit/sparse_prompt_structure_cpu_20261001.json",
+  "device": "cpu",
+  "threads": 4,
+  "gpu_processes_started": false,
+  "local_relay_pid": 964760,
+  "exit_code": 0,
+  "finished_utc": "2026-10-01T09:43:03.354929+00:00"
+}

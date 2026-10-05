@@ -1,0 +1,413 @@
+{
+  "kind": "read_only_retry_review",
+  "script_sha256": "2322f5df7d6b0e2a7f403024127995287cf48c8c3ecf83e93d90b47d4e3440b5",
+  "inputs": {
+    "/data/guanchenhao/ts_bpp/data/recovery/recovery_transport_drop_trial_20261001T110620Z/trial_004/trajectory.hdf5": {
+      "sha256": "0f8e866205c58ba305176d03aa64c33d72231416dc9a0830a31c47241ec352b4",
+      "bytes": 18000165
+    },
+    "/data/guanchenhao/ts_bpp/audit/recovery_transport_drop_trial_20261001T110620Z/trial_004/audit.hdf5": {
+      "sha256": "3bacc73ccbc3dd525d8eef74d49f0f731758efbfee7bb0f34214f4806700dd0a",
+      "bytes": 812193
+    },
+    "/data/guanchenhao/ts_bpp/data/recovery/recovery_first_trial_20261001T055447Z_protocol_v2/trial_003/trajectory.hdf5": {
+      "sha256": "f36a39a845c6a414aa4e862bbd2605453404b39087d8531623ba2e757730f1f0",
+      "bytes": 11258641
+    }
+  },
+  "native_call": {
+    "event": "native_call_end",
+    "action_index": 453,
+    "observation_index": 453,
+    "phase": "retry_grasp",
+    "method": "complete_stage",
+    "start_action_index": 279,
+    "arguments": [
+      null,
+      "Grasp cream_cheese_1"
+    ],
+    "keyword_arguments": {
+      "demo_idx": 0
+    },
+    "end_action_index": 453,
+    "returned": false
+  },
+  "frame_selection": "250/260/native retry start plus 9 evenly spaced real retry observations; no score or predicate filtering",
+  "weak_labels_generated": false,
+  "bc_validity_assigned": false,
+  "frames": [
+    {
+      "obs_index": 250,
+      "sim_time": 12.750000000000927,
+      "eef_xyz": [
+        0.036101813212653884,
+        -0.24606203700051987,
+        1.1835027559692177
+      ],
+      "object_pose": [
+        -0.006379467963611533,
+        -0.14186716103040034,
+        1.0863092639975702,
+        -0.0007585528164391094,
+        0.42739321262427626,
+        0.9040640975258972,
+        -0.0016043581300787494
+      ],
+      "raw_camera_sha256": [
+        "517abe7138b7b6a4b36e5d3b855d87e48f2f6176f30c42d3409c1d765254d291",
+        "3af427b981707404408e1498e880cb117d91c5f5ef1d7198f69e94d466d96609"
+      ]
+    },
+    {
+      "obs_index": 260,
+      "sim_time": 13.250000000001094,
+      "eef_xyz": [
+        0.037855859158097124,
+        -0.24765683350336973,
+        1.1851112953881011
+      ],
+      "object_pose": [
+        -0.006327026194834678,
+        -0.15663727479680564,
+        1.0730858425612073,
+        -3.418790917851259e-09,
+        -1.291730853884182e-08,
+        0.9999984220258217,
+        -0.0017764982032455925
+      ],
+      "raw_camera_sha256": [
+        "d0326e945ccdf41e36e26c04bb891b86c67e8ecdd5cefa65a5fccc17bcc5870b",
+        "529ed707a8b59fb55e142cc43f42672be9b50867407533fb393934321c894a3a"
+      ]
+    },
+    {
+      "obs_index": 279,
+      "sim_time": 14.200000000001411,
+      "eef_xyz": [
+        0.036584455916102585,
+        -0.2469716112449304,
+        1.215387831520846
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.15663768753673932,
+        1.073085842823826,
+        -3.4200172349687273e-09,
+        -1.1640606906950546e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "8937390c7b04e8d5e9f3ad1b81736110de31b0ab0464514ae981d3875ef25688",
+        "40282354a3240b5c0d8159e4ef62bd32def7739349294bb073745d713cb80a7a"
+      ]
+    },
+    {
+      "obs_index": 280,
+      "sim_time": 14.250000000001428,
+      "eef_xyz": [
+        0.03586508456432358,
+        -0.2457734012786949,
+        1.2135508359954537
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.1566376875367815,
+        1.073085842823826,
+        -3.4200172443911036e-09,
+        -1.1640606905455149e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "7f88b113ec7b0f297fb95a2d11b8cfa5a1b80f5afe47580e844af6d19c086352",
+        "59d18e97b252f4ff7833ab5bb299bf30b632f7dffe721e530e4fdc592cbfb669"
+      ]
+    },
+    {
+      "obs_index": 301,
+      "sim_time": 15.300000000001779,
+      "eef_xyz": [
+        0.013606569734127645,
+        -0.18452260605506962,
+        1.1560704866724099
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.15663768753681465,
+        1.073085842823826,
+        -3.4200172478373577e-09,
+        -1.164060690276111e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "ef90678a6d35fa264c522af0cdfe3160817c282f62fff3cdffb4adc8af6f2c9f",
+        "90cb57e1d3e9ad0670ca4118e0355f008c07d47ff22e95fda0ec3fa095ddcc69"
+      ]
+    },
+    {
+      "obs_index": 323,
+      "sim_time": 16.40000000000179,
+      "eef_xyz": [
+        0.0036466917681440753,
+        -0.17196177714791716,
+        1.1333396804578793
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.15663768753681465,
+        1.073085842823826,
+        -3.4200172440095045e-09,
+        -1.164060690267196e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "7da8b7ce70bf79a3ccaa7d0937907cff98263c02bf4555d063c3b417bcf30a63",
+        "3534a78b74bebe5de771e6102273c705ad17b8e3de2bee69006484696f46f02a"
+      ]
+    },
+    {
+      "obs_index": 344,
+      "sim_time": 17.450000000001207,
+      "eef_xyz": [
+        0.0037001504844590173,
+        -0.17195774779700596,
+        1.1333284457301027
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.15663768753681465,
+        1.073085842823826,
+        -3.420017247766206e-09,
+        -1.1640606902778558e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "a818ef38dcab3f2106e75b450eb5c1ccfa19fb179040ab0807e31c7eb5ee471a",
+        "1a9d3dd2e8cdd003755b31b8a814e701b215629ba89ff4fe1cd3924ee0225e9a"
+      ]
+    },
+    {
+      "obs_index": 366,
+      "sim_time": 18.550000000000598,
+      "eef_xyz": [
+        0.003734723107804996,
+        -0.17194950475812046,
+        1.1333244682741035
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.15663768753681465,
+        1.073085842823826,
+        -3.420017243476432e-09,
+        -1.1640606903041069e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "ce367ef811b6be5b66775f41ef24049a25ff7525b4a14af38fcec7030a57eea2",
+        "001a4ed2f4fbe8b51c73b4a14499c0544622214dda01078d9d2b0b1d92d52b22"
+      ]
+    },
+    {
+      "obs_index": 388,
+      "sim_time": 19.649999999999988,
+      "eef_xyz": [
+        0.003768844095475419,
+        -0.17194159594514388,
+        1.1333207120131925
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.15663768753681465,
+        1.073085842823826,
+        -3.4200172379746736e-09,
+        -1.1640606903179034e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "01b28b10edfbb40f0071e0aa00f7e3c36a9a52a343421b405e7cfbc7e4cafa08",
+        "471b4e3fa771950e39a9a0a0b7a9d16b6bcd2e9533433f10ce072f4b7c9f7fda"
+      ]
+    },
+    {
+      "obs_index": 409,
+      "sim_time": 20.699999999999406,
+      "eef_xyz": [
+        0.003801232558593375,
+        -0.17193406086615007,
+        1.133317366948787
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.15663768753681465,
+        1.073085842823826,
+        -3.4200172416462284e-09,
+        -1.1640606902539873e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "fcc2aa75449bada0a881c7701b68cf8d1a788117a3812648d335d4fba34551a4",
+        "43c1b0819730a66f0aaeff06a9e6052e6e2f65344a8c406a5c011aa6c110f987"
+      ]
+    },
+    {
+      "obs_index": 431,
+      "sim_time": 21.799999999998796,
+      "eef_xyz": [
+        0.0038349758661687075,
+        -0.1719261795484076,
+        1.13331409772156
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.15663768753681465,
+        1.073085842823826,
+        -3.4200172346728444e-09,
+        -1.1640606903245576e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "3ee54f511b7c13c6c9336d9d6ff189eb39f4268e13027be5d830fbe81bb19be4",
+        "fbe9e5c08efd3b21235822352b5de5da635875c5c7969e970c2d55088ffefb37"
+      ]
+    },
+    {
+      "obs_index": 453,
+      "sim_time": 22.899999999998187,
+      "eef_xyz": [
+        0.0038685300397817007,
+        -0.17191830896111848,
+        1.1333110530636752
+      ],
+      "object_pose": [
+        -0.006327026194889109,
+        -0.15663768753681465,
+        1.073085842823826,
+        -3.420017245563335e-09,
+        -1.1640606902744246e-08,
+        0.9999984220258217,
+        -0.0017764982031239027
+      ],
+      "raw_camera_sha256": [
+        "f3f45adff5ce72acfee09900230d0b02e1ab86c00c043437bc591a4491874da7",
+        "5ee2f80ee3304e8e4c19d121c17209b6e10d3c35f09c69daa7b74923d5b09aa1"
+      ]
+    }
+  ],
+  "retry": {
+    "action_start_inclusive": 279,
+    "action_end_exclusive": 453,
+    "real_action_count": 174,
+    "observations_inclusive": [
+      279,
+      453
+    ],
+    "gripper_commands_counts": {
+      "-1.0": 174
+    },
+    "first_closed_command_index": null,
+    "last_action": [
+      -0.07683812241104718,
+      0.0905189108092917,
+      -0.3138516639084461,
+      0.0055218174948163225,
+      0.004863265653137089,
+      0.013702362573158251,
+      -1.0
+    ],
+    "eef_start_xyz": [
+      0.036584455916102585,
+      -0.2469716112449304,
+      1.215387831520846
+    ],
+    "eef_end_xyz": [
+      0.0038685300397817007,
+      -0.17191830896111848,
+      1.1333110530636752
+    ],
+    "object_start_xyz": [
+      -0.006327026194889109,
+      -0.15663768753673932,
+      1.073085842823826
+    ],
+    "object_end_xyz": [
+      -0.006327026194889109,
+      -0.15663768753681465,
+      1.073085842823826
+    ],
+    "eef_xyz_min": [
+      0.003620895154202613,
+      -0.2469716112449304,
+      1.1333110530636752
+    ],
+    "eef_xyz_max": [
+      0.036584455916102585,
+      -0.1718758962745917,
+      1.215387831520846
+    ],
+    "object_motion_from_retry_start_max_m": 7.532863222081687e-14,
+    "eef_object_distance_start_m": 0.17392949449879413,
+    "eef_object_distance_end_m": 0.06296445589760365,
+    "true_observation_counts": {
+      "left_finger_contact": 0,
+      "right_finger_contact": 0,
+      "grasp_contact": 0,
+      "task_goal": 0,
+      "place_predicate": 0
+    },
+    "last_controller_goal_pos": [
+      2.522445031914733e-05,
+      -0.16739269210890068,
+      1.1176185931157678
+    ],
+    "last_controller_goal_ori": [
+      [
+        -0.09780822375018246,
+        0.9952001136735688,
+        0.0032070390632879084
+      ],
+      [
+        0.9911864461233781,
+        0.09770205817623975,
+        -0.08946360625688288
+      ],
+      [
+        -0.08934752538687252,
+        -0.005571502989702421,
+        -0.995984928632053
+      ]
+    ],
+    "limitation": "Top-level native Grasp returns False. Inner native controller target/return branch was not separately instrumented; geometry or timeout cause cannot be established solely from this summary."
+  },
+  "rgb_prefix_differences": {
+    "agentview_image": {
+      "observations_checked": 251,
+      "different_observation_count": 40,
+      "first_difference": 61,
+      "max_channel_absolute_error": 1,
+      "different_channel_values": 329,
+      "total_channel_values": 12337152,
+      "mean_channel_absolute_error": 2.666741886620186e-05,
+      "cause": "not established; raw pixels not bitwise equal despite equal physical states/actions in independent prefix report"
+    },
+    "robot0_eye_in_hand_image": {
+      "observations_checked": 251,
+      "different_observation_count": 7,
+      "first_difference": 0,
+      "max_channel_absolute_error": 1,
+      "different_channel_values": 37,
+      "total_channel_values": 12337152,
+      "mean_channel_absolute_error": 2.999071422642762e-06,
+      "cause": "not established; raw pixels not bitwise equal despite equal physical states/actions in independent prefix report"
+    }
+  },
+  "display_transform": "Read only native RGB, vertical flip each camera, nearest rendering; no original data writes.",
+  "output_png_sha256": "da04c71d57329c31f4507b651ce47d9c157e069691a2b472cd243462ae1ccd3b"
+}

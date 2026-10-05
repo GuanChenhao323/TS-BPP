@@ -1,0 +1,98 @@
+{
+  "schema_version": "tsbpp-weak-window-features-1",
+  "status": "complete",
+  "created_utc": "2026-10-01T05:56:07.158987+00:00",
+  "command": [
+    "/home/guanchenhao/TS_BPP/tools/extract_weak_window_features.py",
+    "--plan",
+    "/data/guanchenhao/ts_bpp/audit/weak_window_frontend_smoke_20261001.plan.json",
+    "--expected-plan-sha256",
+    "6618e2ac0e9e73836a2141b9d470bef1a237c94abd3bbe680a232d4887a69e53",
+    "--time-sidecar",
+    "/data/guanchenhao/ts_bpp/audit/alignment_extension_20261001/causal_indices_v1/manifest.json",
+    "--expected-time-sidecar-sha256",
+    "60e13380e1c8ebcc383b62d0998f4b327d0ae60e2374da958411a9e201e143a3",
+    "--out-dir",
+    "/data/guanchenhao/ts_bpp/audit/weak_window_frontend_smoke_20261001",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--window-radii",
+    "2",
+    "4",
+    "8",
+    "--stride",
+    "2",
+    "--batch-frames",
+    "8",
+    "--device",
+    "cuda"
+  ],
+  "python": "/data/guanchenhao/envs/bpp-cu128/bin/python",
+  "tool_sha256": "d8afcff1ae1d61c0e590034954d32097ee574d10d675a2302a74a3c36308f753",
+  "plan": "/data/guanchenhao/ts_bpp/audit/weak_window_frontend_smoke_20261001.plan.json",
+  "plan_sha256": "6618e2ac0e9e73836a2141b9d470bef1a237c94abd3bbe680a232d4887a69e53",
+  "time_sidecar": "/data/guanchenhao/ts_bpp/audit/alignment_extension_20261001/causal_indices_v1/manifest.json",
+  "time_sidecar_sha256": "60e13380e1c8ebcc383b62d0998f4b327d0ae60e2374da958411a9e201e143a3",
+  "episodes": 1,
+  "sequence_metadata": {
+    "episode_0b671c0a8aca5140cb94_r2.json": "55ad8711b0e4f1b0a730e80c16596f70efe19dc3c6b53c52dbf8a7ca4bceb42c",
+    "episode_0b671c0a8aca5140cb94_r4.json": "03e70525a52b3d0a702caa32d0cbba9843181e6e76c637d3588e5afda66f3326",
+    "episode_0b671c0a8aca5140cb94_r8.json": "949a4407962cb88900c85cfcbda4458ff65d3b16b65e33fc73bf0236d3c03b24"
+  },
+  "batch_frames": 8,
+  "max_frame_feature_bytes": 67108864,
+  "encoder": {
+    "kind": "generic_pretrained_vision_only",
+    "model_name": "vit_base_patch16_clip_224.openai",
+    "hub_repo": "timm/vit_base_patch16_clip_224.openai",
+    "cached_filename": "pytorch_model.bin",
+    "cached_path": "/data/guanchenhao/hf_cache/hub/models--timm--vit_base_patch16_clip_224.openai/snapshots/977e3dd0ec55ab8da155f2fbeb6b5f54948b6e3d/pytorch_model.bin",
+    "checkpoint_sha256": "53b401837e5baa82115d3b6db60c6fff43cfd1a6412e48ed0193d54a69d2f993",
+    "pretrained": true,
+    "frozen": true,
+    "eval": true,
+    "policy_checkpoint_loaded": false,
+    "camera_weights_shared": true,
+    "preprocessing": {
+      "source_files": {
+        "behavior_prompting/train_network/config/model/obs_encoder/pair_prompt_encoder.yaml": "180935fed5d782df94c7c736b316ca4dfb8383b0186d8b913fe16a13ed2673a8",
+        "behavior_prompting/train_network/config/task/libero_defaults.yaml": "99329eb92af32df5871a769b95c92fe88bde039a1a9969ba6d0f82944e7ef272",
+        "behavior_prompting/train_network/common/augmentation.py": "a7f4700267eb8c3f152352f328f52c2c6c2a0625a4be4ed061a2a972956354d1",
+        "behavior_prompting/train_network/dataset/libero_replay_image_dataset.py": "82903d4bb7426dbf827a0b0759ce8dd1158b3c5f3d163841f4371889a13fae9b",
+        "behavior_prompting/train_network/model/vision/transformer_obs_encoder.py": "cfb9b8a5677a3d505e21a0e9d930eab06659c7f83aa00b417cb1c34f31200268"
+      },
+      "raw_conversion": "native uint8 THWC /255, vertical flip, bilinear224 align_corners=False",
+      "eval_transforms": [
+        {
+          "type": "CenterCrop",
+          "ratio": 0.95
+        }
+      ],
+      "model_name": "vit_base_patch16_clip_224.openai",
+      "feature_aggregation": "cls",
+      "normalization": {
+        "mean": [
+          0.48145466,
+          0.4578275,
+          0.40821073
+        ],
+        "std": [
+          0.26862954,
+          0.26130258,
+          0.27577711
+        ]
+      },
+      "descriptor": "native model(img) CLS; per-frame L2, finite zero stays zero"
+    },
+    "preprocessing_sha256": "537d4cfd547488340ff9af2f96e0bd40b0fb6f26432d714778c9f3ad54d30038",
+    "software": {
+      "torch": "2.8.0+cu128",
+      "torchvision": "0.23.0+cu128",
+      "timm": "1.0.20"
+    },
+    "device": "cuda",
+    "dtype": "float32"
+  },
+  "completion_labels_generated": false,
+  "formal_training_quality_verified": false
+}

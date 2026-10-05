@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a0f92e-e1da-7032-a2c6-c34dff129450"}
+{"type":"turn.started"}
+2026-10-01T20:36:35.930466Z  WARN codex_mcp::rmcp_client: MCP server startup failed server_name="openai-api-key-local-confirmation" error=No such file or directory (os error 2)
+2026-10-01T20:36:37.108762Z  WARN codex_core::session_startup_prewarm: startup websocket prewarm setup failed: You've hit your usage limit. Visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at Oct 8th, 2026 2:39 PM.
+{"type":"error","message":"You've hit your usage limit. Visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at Oct 8th, 2026 2:39 PM."}
+{"type":"turn.failed","error":{"message":"You've hit your usage limit. Visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at Oct 8th, 2026 2:39 PM."}}
+2026-10-01T20:36:39.633617Z  WARN codex_mcp::rmcp_client: failed to initialize MCP client during shutdown: MCP startup failed: No such file or directory (os error 2)

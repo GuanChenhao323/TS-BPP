@@ -1,0 +1,23 @@
+{
+  "purpose": "Author LIBERO-Gen Combination checkpoint for native reference inference; not low-N initialization",
+  "transport": "official HTTPS -> RAM -> SSH SFTP",
+  "plan_sha256": "cbf0a977ec216a6d041ad43603a3e10af8207a65cba02b01c20a74f7f9dd90b5",
+  "started_utc": "2026-10-01T04:21:06.844477+00:00",
+  "files": [
+    {
+      "repo": "austinpatel/liberogen_spatial_combination",
+      "revision": "0e4c1fdf496592583acfbde51ce82880006aa0f3",
+      "url": "https://huggingface.co/austinpatel/liberogen_spatial_combination/resolve/0e4c1fdf496592583acfbde51ce82880006aa0f3/liberogen_spatial_combination_behavior_prompting.ckpt",
+      "local_relative": "liberogen_spatial_combination_behavior_prompting.ckpt",
+      "bytes": 6915257998,
+      "sha256": "74e0f841f3b86f1383adda23dab59fddee8806a4bcb5685ed7f826afb320c097",
+      "destination": "/data/guanchenhao/ts_bpp/models/author_libero_gen/liberogen_spatial_combination_behavior_prompting.ckpt",
+      "resumed_bytes": 0,
+      "remote_sha256_verified": true,
+      "http_attempts": 1,
+      "interruptions": [],
+      "elapsed_seconds": 774.5501519208774
+    }
+  ],
+  "completed_utc": "2026-10-01T04:34:02.811125+00:00"
+}

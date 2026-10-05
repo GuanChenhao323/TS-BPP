@@ -1,0 +1,298 @@
+{
+  "schema": "tsbpp-p-interface-and-attempt-routing-audit-1",
+  "created_utc": "2026-10-02T09:27:00Z",
+  "executor": "Codex /root",
+  "scope": "LIBERO only; engineering regression and causal synthetic routing probe; no formal TS training",
+  "supervision_authorization": {
+    "id": "A03-user-20261002-P-diagnostic",
+    "receipt": "1524_A03_P_diagnostic_authorization.json",
+    "P_role": "separate diagnostic only",
+    "W_preserved": true
+  },
+  "source_files": [
+    {
+      "relative": "implementation/tsbpp/structured_supervision.py",
+      "bytes": 26865,
+      "sha256": "d4425d7b03166194f35e58c5b20316551946596536f4778b9aebf48a5b87ef4c"
+    },
+    {
+      "relative": "implementation/tsbpp/structured_training.py",
+      "bytes": 27318,
+      "sha256": "8add917c5bc8a3057a6b431480110c88a665e3ef10e4b409e7d49ae360ea7fde"
+    },
+    {
+      "relative": "implementation/tests/test_structured_supervision.py",
+      "bytes": 27372,
+      "sha256": "8ccb830805fe07b7e0e5acaf3a6bc6d876adc3a3430eaefcf151f419f6fb11a5"
+    },
+    {
+      "relative": "implementation/tests/test_structured_training.py",
+      "bytes": 26675,
+      "sha256": "c320f843ab3d142f33edee23ee9a7c85dc816e583bd60f4971e70ea5773bae6b"
+    },
+    {
+      "relative": "tools/audit_attempt_reference_visibility.py",
+      "bytes": 6940,
+      "sha256": "fab9fe6dadf71a6601e32db36262c15dfea0f36e732e74a6b5fc31fb3445e4a7"
+    }
+  ],
+  "local_source_validation": [
+    {
+      "relative": "implementation/tsbpp/structured_supervision.py",
+      "remote_sha256": "d4425d7b03166194f35e58c5b20316551946596536f4778b9aebf48a5b87ef4c",
+      "local_sha256": "d4425d7b03166194f35e58c5b20316551946596536f4778b9aebf48a5b87ef4c",
+      "ascii": true,
+      "has_bom": false,
+      "has_crlf": false
+    },
+    {
+      "relative": "implementation/tsbpp/structured_training.py",
+      "remote_sha256": "8add917c5bc8a3057a6b431480110c88a665e3ef10e4b409e7d49ae360ea7fde",
+      "local_sha256": "8add917c5bc8a3057a6b431480110c88a665e3ef10e4b409e7d49ae360ea7fde",
+      "ascii": true,
+      "has_bom": false,
+      "has_crlf": false
+    },
+    {
+      "relative": "implementation/tests/test_structured_supervision.py",
+      "remote_sha256": "8ccb830805fe07b7e0e5acaf3a6bc6d876adc3a3430eaefcf151f419f6fb11a5",
+      "local_sha256": "8ccb830805fe07b7e0e5acaf3a6bc6d876adc3a3430eaefcf151f419f6fb11a5",
+      "ascii": true,
+      "has_bom": false,
+      "has_crlf": false
+    },
+    {
+      "relative": "implementation/tests/test_structured_training.py",
+      "remote_sha256": "c320f843ab3d142f33edee23ee9a7c85dc816e583bd60f4971e70ea5773bae6b",
+      "local_sha256": "c320f843ab3d142f33edee23ee9a7c85dc816e583bd60f4971e70ea5773bae6b",
+      "ascii": true,
+      "has_bom": false,
+      "has_crlf": false
+    },
+    {
+      "relative": "tools/audit_attempt_reference_visibility.py",
+      "remote_sha256": "fab9fe6dadf71a6601e32db36262c15dfea0f36e732e74a6b5fc31fb3445e4a7",
+      "local_sha256": "fab9fe6dadf71a6601e32db36262c15dfea0f36e732e74a6b5fc31fb3445e4a7",
+      "ascii": true,
+      "has_bom": false,
+      "has_crlf": false
+    }
+  ],
+  "tests": {
+    "focused": {
+      "command": "CUDA_VISIBLE_DEVICES='' PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=/home/guanchenhao/TS_BPP/implementation:/home/guanchenhao/TS_BPP/implementation/tests:/home/guanchenhao/BPP /data/guanchenhao/envs/bpp-cu128/bin/python -B -m unittest -v test_structured_supervision test_structured_training",
+      "count": 35,
+      "seconds": 4.531,
+      "exit_code": 0,
+      "scope": "synthetic fixtures and native small model interfaces"
+    },
+    "full": {
+      "command": "CUDA_VISIBLE_DEVICES='' PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=/home/guanchenhao/TS_BPP/implementation:/home/guanchenhao/TS_BPP/implementation/tests:/home/guanchenhao/BPP /data/guanchenhao/envs/bpp-cu128/bin/python -B -m unittest discover -v -s /home/guanchenhao/TS_BPP/implementation/tests",
+      "count": 273,
+      "seconds": 41.434,
+      "exit_code": 0,
+      "scope": "implementation/tests discovery; CPU, no epochs, offline dependencies",
+      "captured_output_truncated": true,
+      "completion_tail": "e_valid (test_weak_alignment.WeakAlignmentTests) ... ok\ntest_zero_visibility_never_matches_at_zero_threshold_but_positive_low_confidence_can (test_weak_alignment.WeakAlignmentTests) ... ok\ntest_zero_visual_endpoint_is_explicit_missing_not_zero_change (test_weak_alignment.WeakAlignmentTests) ... ok\n\n----------------------------------------------------------------------\nRan 273 tests in 41.434s\n\nOK\n"
+    }
+  },
+  "probe": {
+    "command": "CUDA_VISIBLE_DEVICES='' PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 MPLCONFIGDIR=/data/guanchenhao/ts_bpp/tmp/mpl_attempt_visibility_20261002 PYTHONPATH=/home/guanchenhao/TS_BPP/implementation:/home/guanchenhao/BPP /data/guanchenhao/envs/bpp-cu128/bin/python -B /home/guanchenhao/TS_BPP/tools/audit_attempt_reference_visibility.py --output-dir /data/guanchenhao/ts_bpp/audit/attempt_reference_visibility_20261002_v2",
+    "exit_code": 0,
+    "report": {
+      "schema": "attempt-reference-input-collision-2",
+      "created_utc": "2026-10-02T09:25:32.832206+00:00",
+      "scope": "synthetic routing counterexample, not measured robot failure",
+      "construction": "chronological observation append and prediction at the current index",
+      "torch_version": "2.8.0+cu128",
+      "seed": 51,
+      "cpu_threads": 2,
+      "case_a": {
+        "attempt_start_observation_index": 0,
+        "reference_mask": [
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "observed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "effect_window": {
+          "effect_window_start": 0,
+          "effect_window_end": 4,
+          "effect_attempt_id": 0
+        }
+      },
+      "case_b": {
+        "attempt_start_observation_index": 2,
+        "reference_mask": [
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "observed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "effect_window": {
+          "effect_window_start": 2,
+          "effect_window_end": 4,
+          "effect_attempt_id": 0
+        }
+      },
+      "input_equality": {
+        "history_tokens": true,
+        "history_offsets": true,
+        "history_valid": true
+      },
+      "evidence_equal": true,
+      "effect_logits_equal": true,
+      "effect_logits_max_abs_difference": 0,
+      "source_hashes": {
+        "/home/guanchenhao/TS_BPP/tools/audit_attempt_reference_visibility.py": "fab9fe6dadf71a6601e32db36262c15dfea0f36e732e74a6b5fc31fb3445e4a7",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/evidence.py": "b008cb19e977d4efa2732aebd8f7370e6028fbd4c51d4baf7dd19b8942c5a6c9",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_runtime.py": "47e29dc9ae352e5664c0a3bb4cb1f2a915a1f8bd60c2a18a7835c4b44676c020",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_training.py": "8add917c5bc8a3057a6b431480110c88a665e3ef10e4b409e7d49ae360ea7fde",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_obs_encoder.py": "7c0486b7582543767ae259dccf86978f61e98604633a0f60ade254ef3617018a",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/belief.py": "0cc90a4b8fa45011166846f8a581f34d5864fc3be6ac6551329c72f5057fbf62",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/types.py": "f69d48ee8328005d89ef404f55c65652b66a97d6c4fb9caa5026926f629a5290"
+      },
+      "formal_training_started": false,
+      "new_controller_actions": 0,
+      "architecture_changed": false,
+      "attempt_marker_lost_when_reference_already_recent": true,
+      "plot_sha256": "6d602c777c511bb5c84f73bf69ceb6cbf51bdc0bf2765157744b8fb9248469eb"
+    },
+    "local_directory": "D:\\000\\college\\robot\\idea\\TS_BPP\\audit\\attempt_reference_visibility_20261002_v2",
+    "remote_directory": "/data/guanchenhao/ts_bpp/audit/attempt_reference_visibility_20261002_v2"
+  },
+  "superseded_probe": {
+    "report": {
+      "schema": "attempt-reference-input-collision-1",
+      "created_utc": "2026-10-02T09:15:47.421447+00:00",
+      "scope": "synthetic routing counterexample, not measured robot failure",
+      "case_a": {
+        "attempt_start_observation_index": 0,
+        "reference_mask": [
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "observed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "effect_window": {
+          "effect_window_start": 0,
+          "effect_window_end": 4,
+          "effect_attempt_id": 0
+        }
+      },
+      "case_b": {
+        "attempt_start_observation_index": 2,
+        "reference_mask": [
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "observed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "effect_window": {
+          "effect_window_start": 2,
+          "effect_window_end": 4,
+          "effect_attempt_id": 0
+        }
+      },
+      "input_equality": {
+        "history_tokens": true,
+        "history_offsets": true,
+        "history_valid": true
+      },
+      "evidence_equal": true,
+      "effect_logits_equal": true,
+      "effect_logits_max_abs_difference": 0,
+      "source_hashes": {
+        "/home/guanchenhao/TS_BPP/tools/audit_attempt_reference_visibility.py": "b193afe64d86d7a9938424d04aaffb41e344550611edaa5ea694a3110fa4d5e0",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/evidence.py": "b008cb19e977d4efa2732aebd8f7370e6028fbd4c51d4baf7dd19b8942c5a6c9",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_runtime.py": "47e29dc9ae352e5664c0a3bb4cb1f2a915a1f8bd60c2a18a7835c4b44676c020",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_training.py": "8add917c5bc8a3057a6b431480110c88a665e3ef10e4b409e7d49ae360ea7fde",
+        "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_obs_encoder.py": "7c0486b7582543767ae259dccf86978f61e98604633a0f60ade254ef3617018a"
+      },
+      "formal_training_started": false,
+      "new_controller_actions": 0,
+      "architecture_changed": false,
+      "attempt_marker_lost_when_reference_already_recent": true,
+      "plot_sha256": "6d602c777c511bb5c84f73bf69ceb6cbf51bdc0bf2765157744b8fb9248469eb"
+    },
+    "files": [
+      {
+        "path": "/data/guanchenhao/ts_bpp/audit/attempt_reference_visibility_20261002_v1/attempt_reference_collision.png",
+        "bytes": 35906,
+        "sha256": "6d602c777c511bb5c84f73bf69ceb6cbf51bdc0bf2765157744b8fb9248469eb"
+      },
+      {
+        "path": "/data/guanchenhao/ts_bpp/audit/attempt_reference_visibility_20261002_v1/report.json",
+        "bytes": 2078,
+        "sha256": "7ba2e3a4cf3bc473bdaccf08bc52c245025018a7bf583e55e1621e0a16c68e04"
+      }
+    ],
+    "status": "not authoritative causal proof; initialized historical predictions after appending later frames; corrected v2 initializes chronologically"
+  },
+  "review": {
+    "agent": "/root/pilot_code_review",
+    "status": "approved corrected chronological probe",
+    "prior_finding": "initialize runtime at current observed index; record Torch/seed and belief/types hashes",
+    "limitations": "no paired physical semantic targets, no measured robot failure, no architectural remedy proven"
+  },
+  "scientific_status": {
+    "formal_TS_training_started": false,
+    "TS_success_rate": null,
+    "new_rollouts": 0,
+    "new_controller_actions": 0,
+    "architecture_changed": false,
+    "real_P_batch_registered": false,
+    "attempt_reference_repair": "pending user discussion",
+    "current_condition_module": "missing",
+    "invariance_pairs_in_joint_batch": "not supplied"
+  },
+  "cleanup_candidates": {
+    "cache": [
+      {
+        "path": "/data/guanchenhao/ts_bpp/tmp/mpl_attempt_visibility_20261002/fontlist-v390.json",
+        "bytes": 26596,
+        "sha256": "79fc4cce25dc22e2bc0c925df0a848fb6fe2d6f86127a0ad8b3182d64fe43011"
+      }
+    ],
+    "superseded_duplicate_plot": [
+      {
+        "path": "/data/guanchenhao/ts_bpp/audit/attempt_reference_visibility_20261002_v1/attempt_reference_collision.png",
+        "bytes": 35906,
+        "sha256": "6d602c777c511bb5c84f73bf69ceb6cbf51bdc0bf2765157744b8fb9248469eb"
+      }
+    ]
+  }
+}
+

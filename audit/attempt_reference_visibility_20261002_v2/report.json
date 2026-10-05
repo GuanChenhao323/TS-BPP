@@ -1,0 +1,75 @@
+{
+  "schema": "attempt-reference-input-collision-2",
+  "created_utc": "2026-10-02T09:25:32.832206+00:00",
+  "scope": "synthetic routing counterexample, not measured robot failure",
+  "construction": "chronological observation append and prediction at the current index",
+  "torch_version": "2.8.0+cu128",
+  "seed": 51,
+  "cpu_threads": 2,
+  "case_a": {
+    "attempt_start_observation_index": 0,
+    "reference_mask": [
+      true,
+      false,
+      false,
+      false,
+      false
+    ],
+    "observed_indices": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "effect_window": {
+      "effect_window_start": 0,
+      "effect_window_end": 4,
+      "effect_attempt_id": 0
+    }
+  },
+  "case_b": {
+    "attempt_start_observation_index": 2,
+    "reference_mask": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ],
+    "observed_indices": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "effect_window": {
+      "effect_window_start": 2,
+      "effect_window_end": 4,
+      "effect_attempt_id": 0
+    }
+  },
+  "input_equality": {
+    "history_tokens": true,
+    "history_offsets": true,
+    "history_valid": true
+  },
+  "evidence_equal": true,
+  "effect_logits_equal": true,
+  "effect_logits_max_abs_difference": 0.0,
+  "source_hashes": {
+    "/home/guanchenhao/TS_BPP/tools/audit_attempt_reference_visibility.py": "fab9fe6dadf71a6601e32db36262c15dfea0f36e732e74a6b5fc31fb3445e4a7",
+    "/home/guanchenhao/TS_BPP/implementation/tsbpp/evidence.py": "b008cb19e977d4efa2732aebd8f7370e6028fbd4c51d4baf7dd19b8942c5a6c9",
+    "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_runtime.py": "47e29dc9ae352e5664c0a3bb4cb1f2a915a1f8bd60c2a18a7835c4b44676c020",
+    "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_training.py": "8add917c5bc8a3057a6b431480110c88a665e3ef10e4b409e7d49ae360ea7fde",
+    "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_obs_encoder.py": "7c0486b7582543767ae259dccf86978f61e98604633a0f60ade254ef3617018a",
+    "/home/guanchenhao/TS_BPP/implementation/tsbpp/belief.py": "0cc90a4b8fa45011166846f8a581f34d5864fc3be6ac6551329c72f5057fbf62",
+    "/home/guanchenhao/TS_BPP/implementation/tsbpp/types.py": "f69d48ee8328005d89ef404f55c65652b66a97d6c4fb9caa5026926f629a5290"
+  },
+  "formal_training_started": false,
+  "new_controller_actions": 0,
+  "architecture_changed": false,
+  "attempt_marker_lost_when_reference_already_recent": true,
+  "plot_sha256": "6d602c777c511bb5c84f73bf69ceb6cbf51bdc0bf2765157744b8fb9248469eb"
+}

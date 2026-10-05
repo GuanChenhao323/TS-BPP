@@ -1,0 +1,142 @@
+{
+  "scope": "TS-BPP attempt-reference repair and real P structure/localization diagnostic",
+  "local_root": "D:\\000\\college\\robot\\idea\\TS_BPP",
+  "remote_code_root": "/home/guanchenhao/TS_BPP",
+  "remote_log_root": "/home/guanchenhao/log",
+  "all_files_matched": true,
+  "files": [
+    {
+      "path": "implementation/tsbpp/evidence.py",
+      "sha256": "d477625b0de8c09fed6e00e8d92e961c8b0ad162fa4604c136ac49970b560da4",
+      "bytes": 8201,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "implementation/tsbpp/structured_obs_encoder.py",
+      "sha256": "41f02ac70ba33aca3976a02f4d2ab8c82903b70fcc7c95cebf143d9b94ac6b7c",
+      "bytes": 24339,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "implementation/tsbpp/structured_training.py",
+      "sha256": "93fa9adc5e719139c366e32f58eb5649bad0650949837892d430c6e50cf6a1d7",
+      "bytes": 30454,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "implementation/tests/test_evidence.py",
+      "sha256": "6682d07e9886cfc32bcc3c4c3370a2b3ad76c549c1dd33dd79d013201a1c7627",
+      "bytes": 8803,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "implementation/tests/test_structured_obs_encoder.py",
+      "sha256": "560ad37c3e65b37447da58bc34f60344c8f560042b3746d53551c2b67ee9ab30",
+      "bytes": 28057,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "implementation/tests/test_structured_training.py",
+      "sha256": "0e87e78e97f582aeb8fbec729e40af9e993facaf44ac86a5b5fee1cbae1d392f",
+      "bytes": 32241,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "tools/audit_attempt_reference_visibility.py",
+      "sha256": "88eb929b41d01964abf8985982c68f1fb5e61983c8ec7569060dc41ba49aa89c",
+      "bytes": 7148,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "implementation/tsbpp/structured_runtime.py",
+      "sha256": "2c9b7b2cee4eef3e2dde1a77e276ec935281d6389d48c4cce37c51c8e6ff86e0",
+      "bytes": 21298,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "implementation/tsbpp/canonical_joint_batch.py",
+      "sha256": "bcd4dd6d6cf96dc28c36060b3807973a16b894389fe8dc9f3def769ac72fb544",
+      "bytes": 22116,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "implementation/tests/test_canonical_joint_batch.py",
+      "sha256": "c9d69cf3d3e029b7b0bd48b5c7a42fa1fccd68966deffae121edc29f1e5abc75",
+      "bytes": 17637,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "implementation/tests/test_ts_structure_pilot.py",
+      "sha256": "a6567647641595be44cf5fe4111d2a22a0c30dc62b9f721caa2839d4ff4192ad",
+      "bytes": 3243,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "tools/train_ts_structure_pilot.py",
+      "sha256": "61446f1a851225442935837a45e2215caf416c7999069234ce912b25538695fd",
+      "bytes": 22068,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "README.md",
+      "sha256": "9ffbe3e18d0c8df71cc55812f3fc14f0a1909a54d98dc0ad10e664d76555f631",
+      "bytes": 22086,
+      "ascii": false,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "log/README.md",
+      "sha256": "512f7c00dfd064e4461cbf31c5275bbf067653c5650b3d86946e6f55f895603d",
+      "bytes": 3503,
+      "ascii": false,
+      "cr": false,
+      "bom": false
+    },
+    {
+      "path": "log/2026-10-02/1834_TS_structure_training_start.md",
+      "sha256": "a155a11b34bc66a43122f60f6cbfdd93c0f83a71c2014a953b80a72964e59528",
+      "bytes": 12398,
+      "ascii": true,
+      "cr": false,
+      "bom": false
+    }
+  ],
+  "code_ascii_lf_no_bom": true,
+  "run": "/data/guanchenhao/ts_bpp/runs/ts_p_structure_localization_seed0_20261002_v4",
+  "optimizer_steps": 100,
+  "locator_supervised_updates": 45,
+  "tests": {
+    "count": 282,
+    "seconds": 43.653,
+    "status": "passed"
+  },
+  "checkpoint_downloaded": false,
+  "full_benchmark_training_started": false,
+  "source_snapshot": "/home/guanchenhao/TS_BPP/run_sources/ts_p_structure_localization_seed0_20261002_v4",
+  "user_resource_authorization": "Background execution and all idle GPUs; supersedes historical max-six-card rule"
+}

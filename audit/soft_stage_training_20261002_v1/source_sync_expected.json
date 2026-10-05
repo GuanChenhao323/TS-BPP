@@ -1,0 +1,18 @@
+[
+  {
+    "relative_path": "implementation/tsbpp/structured_training.py",
+    "sha256": "62b923e6c648679b90e219b1c086dc02f0116d3a6e63ba0958d4e94eb64c81a3"
+  },
+  {
+    "relative_path": "implementation/tsbpp/structured_obs_encoder.py",
+    "sha256": "6e7f30f0d4cb762ba57f269e152de07417041c38b0e6bd4a028be286cec41c88"
+  },
+  {
+    "relative_path": "implementation/tests/test_structured_training.py",
+    "sha256": "d0d02941ab95f99943d9ca307f38d214a366db0143b7cba09a2b3bd7da1c52b4"
+  },
+  {
+    "relative_path": "tools/train_ts_structure_pilot.py",
+    "sha256": "84fdff44e42a99a260aec92056a908d63bbf39c52c2bd0de04e1d6069b82cc6e"
+  }
+]

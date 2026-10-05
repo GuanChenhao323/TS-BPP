@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/tools/audit_combination_readiness.py", line 322, in <module>
+    main()
+  File "/home/guanchenhao/TS_BPP/tools/audit_combination_readiness.py", line 263, in main
+    require(set(tasks) == expected,"Official Combination task definitions and source plan differ")
+  File "/home/guanchenhao/TS_BPP/tools/audit_combination_readiness.py", line 35, in require
+    raise ValueError(message)
+ValueError: Official Combination task definitions and source plan differ

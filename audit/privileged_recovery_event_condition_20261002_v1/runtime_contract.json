@@ -1,0 +1,220 @@
+{
+  "kind": "synthetic_runtime_contract_diagnostic_not_model_or_rollout",
+  "thresholds": "explicit uncalibrated unit diagnostic settings",
+  "result": "Accurate locator alone cannot enable rollback; condition support is required. Past completion log remains after accepted rollback.",
+  "states": {
+    "False": [
+      {
+        "prompt_uid": "prompt",
+        "model_version": "model",
+        "belief": [
+          2.563318757476795e-09,
+          0.999999867976142,
+          1.2946053916613698e-07
+        ],
+        "status": "uncertain",
+        "active_attempt_id": 1,
+        "active_transition": 1,
+        "committed_state": 1,
+        "attempt_start_observation_index": 4,
+        "reference_evidence": [],
+        "last_consumed_effect_window_end": 4,
+        "completion_log": [
+          {
+            "observation_index": 4,
+            "transition_id": 0,
+            "attempt_id": 0,
+            "support": 0.99,
+            "evidence_window_end": 4
+          }
+        ],
+        "recent_locator_window": [
+          [
+            0.005,
+            0.99,
+            0.005
+          ],
+          [
+            0.99,
+            0.005,
+            0.005
+          ]
+        ],
+        "retry_budget_remaining": 1,
+        "elapsed_budget_remaining": 94,
+        "current_observation_index": 6,
+        "pending_completion_transition": null,
+        "pending_completion_count": 0,
+        "pending_rollback_state": null,
+        "pending_rollback_count": 0,
+        "uncertain_updates": 1,
+        "attempt_updates": 1,
+        "reason": "rollback_condition_not_supported",
+        "valid_states": [
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "prompt_uid": "prompt",
+        "model_version": "model",
+        "belief": [
+          2.563318757476795e-09,
+          0.999999867976142,
+          1.2946053916613698e-07
+        ],
+        "status": "uncertain",
+        "active_attempt_id": 1,
+        "active_transition": 1,
+        "committed_state": 1,
+        "attempt_start_observation_index": 4,
+        "reference_evidence": [],
+        "last_consumed_effect_window_end": 4,
+        "completion_log": [
+          {
+            "observation_index": 4,
+            "transition_id": 0,
+            "attempt_id": 0,
+            "support": 0.99,
+            "evidence_window_end": 4
+          }
+        ],
+        "recent_locator_window": [
+          [
+            0.99,
+            0.005,
+            0.005
+          ],
+          [
+            0.99,
+            0.005,
+            0.005
+          ]
+        ],
+        "retry_budget_remaining": 1,
+        "elapsed_budget_remaining": 92,
+        "current_observation_index": 8,
+        "pending_completion_transition": null,
+        "pending_completion_count": 0,
+        "pending_rollback_state": null,
+        "pending_rollback_count": 0,
+        "uncertain_updates": 2,
+        "attempt_updates": 2,
+        "reason": "rollback_condition_not_supported",
+        "valid_states": [
+          true,
+          true,
+          true
+        ]
+      }
+    ],
+    "True": [
+      {
+        "prompt_uid": "prompt",
+        "model_version": "model",
+        "belief": [
+          2.563318757476795e-09,
+          0.999999867976142,
+          1.2946053916613698e-07
+        ],
+        "status": "uncertain",
+        "active_attempt_id": 1,
+        "active_transition": 1,
+        "committed_state": 1,
+        "attempt_start_observation_index": 4,
+        "reference_evidence": [],
+        "last_consumed_effect_window_end": 4,
+        "completion_log": [
+          {
+            "observation_index": 4,
+            "transition_id": 0,
+            "attempt_id": 0,
+            "support": 0.99,
+            "evidence_window_end": 4
+          }
+        ],
+        "recent_locator_window": [
+          [
+            0.005,
+            0.99,
+            0.005
+          ],
+          [
+            0.99,
+            0.005,
+            0.005
+          ]
+        ],
+        "retry_budget_remaining": 1,
+        "elapsed_budget_remaining": 94,
+        "current_observation_index": 6,
+        "pending_completion_transition": null,
+        "pending_completion_count": 0,
+        "pending_rollback_state": 0,
+        "pending_rollback_count": 1,
+        "uncertain_updates": 1,
+        "attempt_updates": 1,
+        "reason": "awaiting_rollback_confirmation",
+        "valid_states": [
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "prompt_uid": "prompt",
+        "model_version": "model",
+        "belief": [
+          0.99,
+          0.005,
+          0.005
+        ],
+        "status": "active",
+        "active_attempt_id": 2,
+        "active_transition": 0,
+        "committed_state": 0,
+        "attempt_start_observation_index": 8,
+        "reference_evidence": [],
+        "last_consumed_effect_window_end": 8,
+        "completion_log": [
+          {
+            "observation_index": 4,
+            "transition_id": 0,
+            "attempt_id": 0,
+            "support": 0.99,
+            "evidence_window_end": 4
+          }
+        ],
+        "recent_locator_window": [
+          [
+            0.99,
+            0.005,
+            0.005
+          ],
+          [
+            0.99,
+            0.005,
+            0.005
+          ]
+        ],
+        "retry_budget_remaining": 0,
+        "elapsed_budget_remaining": 92,
+        "current_observation_index": 8,
+        "pending_completion_transition": null,
+        "pending_completion_count": 0,
+        "pending_rollback_state": null,
+        "pending_rollback_count": 0,
+        "uncertain_updates": 0,
+        "attempt_updates": 0,
+        "reason": null,
+        "valid_states": [
+          true,
+          true,
+          true
+        ]
+      }
+    ]
+  },
+  "belief_source_sha256": "0cc90a4b8fa45011166846f8a581f34d5864fc3be6ac6551329c72f5057fbf62"
+}

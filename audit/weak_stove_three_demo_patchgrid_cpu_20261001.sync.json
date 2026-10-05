@@ -1,0 +1,50 @@
+{
+  "observed_utc": "2026-10-01T11:11:30.199882+00:00",
+  "status": "verified",
+  "files": [
+    {
+      "local": "TS_BPP/audit/weak_stove_three_demo_patchgrid_cpu_20261001/README.md",
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_patchgrid_cpu_20261001/README.md",
+      "bytes": 1841,
+      "sha256": "000ca36d93dc3e870a5e32e19b202e4486d584e73135d347b8ff9a46dfe47738"
+    },
+    {
+      "local": "TS_BPP/audit/weak_stove_three_demo_patchgrid_cpu_20261001/consumer_validation.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_patchgrid_cpu_20261001/consumer_validation.json",
+      "bytes": 13009,
+      "sha256": "0bfed4c7abff8597af5b80e14370f31e5a8f44f4db7d2d5fdd8cab2c6fd91de1"
+    },
+    {
+      "local": "TS_BPP/audit/weak_stove_three_demo_patchgrid_cpu_20261001/download_receipt.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_patchgrid_cpu_20261001/download_receipt.json",
+      "bytes": 3633,
+      "sha256": "46c8694e4ef28cee04ae0064ee3c5c95c412a598fdf5945a606e4ac45bfc8b7a"
+    },
+    {
+      "local": "TS_BPP/audit/weak_stove_three_demo_patchgrid_cpu_20261001.preflight.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_patchgrid_cpu_20261001.preflight.json",
+      "bytes": 3627,
+      "sha256": "7600ac00caec6347e648b18870d532d7613c8ff0ef174704fc801cfdf2b2ab34"
+    },
+    {
+      "local": "TS_BPP/audit/weak_stove_three_demo_patchgrid_cpu_20261001.code_sync.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_patchgrid_cpu_20261001.code_sync.json",
+      "bytes": 884,
+      "sha256": "9bf23e12fa4f9cbaeb52a7fb8b67352198b44c095cf81b265c60dc6ee9033a8a"
+    },
+    {
+      "local": "TS_BPP/audit/weak_stove_three_demo_patchgrid_cpu_20261001.local_run.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_patchgrid_cpu_20261001.local_run.json",
+      "bytes": 445,
+      "sha256": "17a4cfa40c737cca0ada2f60143d408b40d3dabdb1741b49ebb88c6926981e80"
+    },
+    {
+      "local": "TS_BPP/audit/weak_stove_three_demo_patchgrid_cpu_20261001.stdout.log",
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_patchgrid_cpu_20261001.stdout.log",
+      "bytes": 836,
+      "sha256": "c3069b1fd79c3b4688fda8451848c1fc612999ef92a31cbc49d1cb9a998eef96"
+    }
+  ],
+  "feature_payload_bytes": 32070884,
+  "local_bundle_with_audit_bytes": 32094248
+}

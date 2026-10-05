@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="765" viewBox="0 0 1080 765">
+<rect width="1080" height="765" fill="#ffffff"/>
+<style>text{font-family:Arial,sans-serif;fill:#17283b}.minor{font-size:14px;fill:#526477}.label{font-size:17px}.value{font-size:16px;fill:#174979}</style>
+<text x="36" y="40" class="label" font-size="27px" font-weight="bold">Native BPP: actual optimizer-step profile</text>
+<text x="36" y="70" class="minor" >One warmup + three measured updates | batch 100 | shared prompt 1 | bf16 | native current horizon 2</text>
+<text x="36" y="105" class="label" >Mean step: 0.621 s   |   measured: 0.662 / 0.605 / 0.595 s   |   max allocated: 37.47 GiB</text>
+<text x="36" y="137" class="label" font-weight="bold">Host wall time per phase (explicit CUDA synchronization)</text>
+<text x="36" y="187" class="label" >Data wait (prefetched)</text>
+<rect x="335" y="170" width="0.500" height="24" rx="3" fill="#286ea6"/>
+<text x="960" y="187" class="value" >0.000198 s</text>
+<text x="36" y="226" class="label" >Host to GPU</text>
+<rect x="335" y="209" width="23.272" height="24" rx="3" fill="#286ea6"/>
+<text x="960" y="226" class="value" >0.012248 s</text>
+<text x="36" y="265" class="label" >Full forward</text>
+<rect x="335" y="248" width="475.145" height="24" rx="3" fill="#286ea6"/>
+<text x="960" y="265" class="value" >0.250076 s</text>
+<text x="36" y="304" class="label" >Backward</text>
+<rect x="335" y="287" width="564.859" height="24" rx="3" fill="#286ea6"/>
+<text x="960" y="304" class="value" >0.297294 s</text>
+<text x="36" y="343" class="label" >Clip / optimizer / scheduler</text>
+<rect x="335" y="326" width="70.393" height="24" rx="3" fill="#286ea6"/>
+<text x="960" y="343" class="value" >0.037049 s</text>
+<text x="36" y="382" class="label" >EMA</text>
+<rect x="335" y="365" width="44.280" height="24" rx="3" fill="#286ea6"/>
+<text x="960" y="382" class="value" >0.023305 s</text>
+<text x="36" y="425" class="label" font-weight="bold">Inclusive CUDA module events inside forward (nested; do not add to wall phases)</text>
+<text x="36" y="462" class="label" >Prompt vision</text>
+<rect x="335" y="445" width="75.203" height="24" rx="3" fill="#218a83"/>
+<text x="960" y="462" class="value" >0.039580 s</text>
+<text x="36" y="501" class="label" >Current vision</text>
+<rect x="335" y="484" width="319.719" height="24" rx="3" fill="#218a83"/>
+<text x="960" y="501" class="value" >0.168273 s</text>
+<text x="36" y="540" class="label" >Prompt lookup</text>
+<rect x="335" y="523" width="38.123" height="24" rx="3" fill="#218a83"/>
+<text x="960" y="540" class="value" >0.020065 s</text>
+<text x="36" y="579" class="label" >Full conditioning (includes above)</text>
+<rect x="335" y="562" width="437.286" height="24" rx="3" fill="#7c98a9"/>
+<text x="960" y="579" class="value" >0.230150 s</text>
+<text x="36" y="618" class="label" >One diffusion noise predictor</text>
+<rect x="335" y="601" width="32.949" height="24" rx="3" fill="#218a83"/>
+<text x="960" y="618" class="value" >0.017342 s</text>
+<text x="36" y="680" class="minor" >Data wait fuses worker I/O / decompression / preprocessing / sampling / collation. Only three prefetched batches.</text>
+<text x="36" y="705" class="minor" >Single device: no DDP communication. GPU utilization has only one NVML sample per measured step (21 / 89 / 90%).</text>
+<text x="36" y="730" class="minor" >Source: full 311-task R1 Chain TRAIN selection, frozen native adapters. No rollout or task-success conclusion.</text>
+</svg>

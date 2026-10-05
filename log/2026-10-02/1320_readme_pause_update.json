@@ -1,0 +1,16 @@
+{
+  "utc": "2026-10-02T05:18:52.479470+00:00",
+  "scope": "Prepend pause/latest-log notice; preserve each README historical body, including local/remote differences.",
+  "files": [
+    {
+      "path": "/home/suat_wxb/Desktop/umi/TS_BPP/README.md",
+      "before_sha256": "d4d64cb386ce0bfd919b5c7b3df0a8c897757a88b92666abbd8ff7f70741277e",
+      "after_sha256": "803b093edf1b64aa9d8afcf6565379c0109b84fa354a6a6abd01cdf9f7336729"
+    },
+    {
+      "path": "/home/guanchenhao/TS_BPP/README.md",
+      "before_sha256": "39acdd61c0a1c608cfa0812710ec9868941038f369e7a8338dc3e96c87bb9c0d",
+      "after_sha256": "8ea1fd991ee9cf5068f803337cb400802ddeb98a76de878e15df2ed43675a61a"
+    }
+  ]
+}

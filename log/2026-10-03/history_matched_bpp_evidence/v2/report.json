@@ -1,0 +1,27 @@
+{
+  "schema": "history-control-cpu-result-1",
+  "status": "passed",
+  "tests": 11,
+  "failures": 0,
+  "errors": 0,
+  "elapsed_seconds": 13.701105329906568,
+  "changed_sources": [],
+  "owned_files_sha256": {
+    "implementation/bpp_controls/libero_runner.py": "3a505bac246c8500d6697b9a69b4e340a4851074708c3115c813afbc7c60532d",
+    "implementation/bpp_controls/factory.py": "b5685a86112759d375e99b53bbdf8b08d1078e913958f32d69e263bf0c5b7507",
+    "implementation/bpp_controls/configuration.py": "8c9c78079f0038fb7750aac1f1d087ae74c6b3ef2ca95f6aea3e041c4faf71a3",
+    "implementation/bpp_controls/__init__.py": "8d599217fd27b828e5d0cf7c4eaa87fbd1eebabfe014ead9ceeb29e200cb52ab",
+    "implementation/bpp_controls/history_policy.py": "bd40d95b7df9c6a35bd80f43d45d68802739102c960fa350523ec13343361112",
+    "implementation/bpp_controls/logical_batch.py": "9b66af64ad2730b234d0ac731404e2c33c278a6787b4de592fa2ac58e877ab2b",
+    "implementation/tests/test_history_matched_bpp.py": "e06f47f4b51ca5eb36f09e00b0fcdb0a6d00514ac60bce4756abac8b24bcb3d7",
+    "implementation/bpp_controls/workspace.py": "9de15466cf5f94ace61b801260fa532f88dd43af0f3021a3cc5ef6c2adf3f878",
+    "implementation/bpp_controls/history_encoder.py": "5fc2fa693b12e25e7d3bce0951929ab18a3959145a5029153824bcabd2713e8f"
+  },
+  "source_receipt_sha256": "0acd66d85a9be186f4f7f957960be0e94cfaaef32de7a3f3f88ec3185b04fb49",
+  "native_workspaces_executed": false,
+  "real_rollouts_executed": false,
+  "checkpoints_saved": false,
+  "gpu_used": false,
+  "formal_ready": false,
+  "retained_reference_input_equivalence_verified": false
+}

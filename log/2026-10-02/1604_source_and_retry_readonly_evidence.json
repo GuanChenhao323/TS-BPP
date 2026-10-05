@@ -1,0 +1,142 @@
+{
+  "original_demo_metadata": {
+    "path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5",
+    "demo": "demo_44",
+    "fields": {
+      "abs_actions": {
+        "shape": [
+          213,
+          7
+        ],
+        "dtype": "float64"
+      },
+      "actions": {
+        "shape": [
+          213,
+          7
+        ],
+        "dtype": "float64"
+      },
+      "dones": {
+        "shape": [
+          213
+        ],
+        "dtype": "uint8"
+      },
+      "obs/agentview_rgb": {
+        "shape": [
+          213,
+          128,
+          128,
+          3
+        ],
+        "dtype": "uint8"
+      },
+      "obs/ee_ori": {
+        "shape": [
+          213,
+          3
+        ],
+        "dtype": "float64"
+      },
+      "obs/ee_pos": {
+        "shape": [
+          213,
+          3
+        ],
+        "dtype": "float64"
+      },
+      "obs/ee_states": {
+        "shape": [
+          213,
+          6
+        ],
+        "dtype": "float64"
+      },
+      "obs/eye_in_hand_rgb": {
+        "shape": [
+          213,
+          128,
+          128,
+          3
+        ],
+        "dtype": "uint8"
+      },
+      "obs/gripper_states": {
+        "shape": [
+          213,
+          2
+        ],
+        "dtype": "float64"
+      },
+      "obs/joint_states": {
+        "shape": [
+          213,
+          7
+        ],
+        "dtype": "float64"
+      },
+      "rewards": {
+        "shape": [
+          213
+        ],
+        "dtype": "uint8"
+      },
+      "robot_states": {
+        "shape": [
+          213,
+          9
+        ],
+        "dtype": "float64"
+      },
+      "states": {
+        "shape": [
+          213,
+          79
+        ],
+        "dtype": "float64"
+      }
+    },
+    "model_xml_present": true,
+    "attribute_keys": [
+      "init_state",
+      "model_file",
+      "num_samples",
+      "seed"
+    ],
+    "array_payloads_read": false
+  },
+  "retry_inverse_control_conditional": {
+    "conditional_inference": "Assumes native kp_pos=6 and unsaturated commands, not measured high-level call arguments",
+    "action_count": 174,
+    "unclipped_count": 170,
+    "last_preaction_pos": [
+      0.0038670089159722563,
+      -0.1719186665112814,
+      1.1333111868040202
+    ],
+    "last_delta": [
+      -0.07683812241104718,
+      0.0905189108092917,
+      -0.3138516639084461
+    ],
+    "last_inferred_error_m": 0.05592669736356684,
+    "last_inferred_target": [
+      -0.008939344819202274,
+      -0.15683218137639945,
+      1.0810025761526125
+    ],
+    "last30_target_range_m": [
+      3.469446951953614e-18,
+      0,
+      0
+    ],
+    "last30_inferred_position_error_range_m": [
+      0.05592318498601926,
+      0.05592669736356684
+    ],
+    "closure_commands": 0
+  },
+  "code_or_control_changes": false,
+  "new_rollouts": 0
+}

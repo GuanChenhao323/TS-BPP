@@ -1,0 +1,24 @@
+{
+  "schema": "tsbpp-interrupted-source-redundancy-proof-1",
+  "status": "receipted_sources_redundant",
+  "old_root": "/data/guanchenhao/ts_bpp/labels_privileged_diagnostic/native_chain_fullscale_P_I_20261003_v1",
+  "replacement_root": "/data/guanchenhao/ts_bpp/labels_privileged_diagnostic/native_chain_fullscale_P_I_20261003_v2",
+  "replacement_manifest_sha256": "2bee1cf150e4610b63a51177da71319efdb44d2d29510673f958df6bc5a17cab",
+  "old_manifest_sha256": "9d90ffcfcd6c37170fabecbd9e3fe7fbb699754cdf6f92964b3bcfd6cf63435e",
+  "old_source_status": "interrupted_for_execution_scaling",
+  "old_receipted_episodes": 610,
+  "old_physical_rows": 83102,
+  "identical_npz_bytes": 610,
+  "identical_arrays_despite_container_difference": 0,
+  "unreceipted_npz_files": [],
+  "unreceipted_output_semantics": "Never published or registered as a complete training source",
+  "old_total_bytes": 9793022,
+  "replacement_episodes": 7775,
+  "replacement_compiler_status": {
+    "supported": 6306,
+    "unsupported_nonmonotone_P": 1469
+  },
+  "deletion_executed": false,
+  "new_executed_actions": 0,
+  "created_utc": "2026-10-03T08:33:55.453743+00:00"
+}

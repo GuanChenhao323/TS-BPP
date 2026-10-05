@@ -1,0 +1,31 @@
+{
+  "recorded_utc": "2026-10-02 07:38:48 UTC",
+  "local_root": "D:\\000\\college\\robot\\idea\\TS_BPP",
+  "remote_root": "/home/guanchenhao/TS_BPP",
+  "remote_output": "/data/guanchenhao/ts_bpp/labels_privileged_diagnostic/recovery_event_condition_pilot_20261002_v1",
+  "source_sha256": {
+    "collect_libero_recovery.py": "b5fe4e94cb8837b408d4f2da969882004365d395d7a6363cd19ab994038663dd",
+    "prepare_privileged_recovery_pilot.py": "7b0da03b0d1f2eb360c27094a9b29c696aa1b3c2daacdd2081c775058bee56cc",
+    "privileged_recovery_supervision.py": "bbda65c69802303e7104e843db9363e9f31b3a4b96a063a929026a1a7c8cbd77",
+    "test_prepare_privileged_recovery_pilot.py": "16f378dc50e668dbf4c3f925bbabc8495d83d8885ecf0958cbb4d8c6781e2876",
+    "test_privileged_recovery_supervision.py": "7c8091edd24f91d49264a0c9dbf094c79af423f72f385805f3d9f56ab61b467d"
+  },
+  "artifact_sha256": {
+    "event_condition_reference.png": "1e3874a4cccb5cd92bc2782d105c480b314effaa2510fd66678bab875e3c0971",
+    "references.npz": "1a8d0be7d7bdb6d4f1ac00ea1386c16ae20e1ea16508064e1be8af591d99b45a",
+    "report.json": "bd0a9fe8676a5a83e331a3bb5a30d02bdffeff5e273dac07dd34cc0259e37a61",
+    "runtime_contract.json": "cd623f66865785904498199abe9bda4238a79c14e9f6ddf5d73eb42cce1b24a6"
+  },
+  "additional_local_review_plot_sha256": "da04c71d57329c31f4507b651ce47d9c157e069691a2b472cd243462ae1ccd3b",
+  "source_format": {
+    "ascii": true,
+    "no_bom": true,
+    "lf_only": true,
+    "scope": "the four new tool source files"
+  },
+  "source_and_outputs_match": true,
+  "source_cache_files": [],
+  "original_BPP_head": "ec29e62dde999ac3423df7d99a773c1dd28b480e",
+  "original_BPP_working_tree_clean": true,
+  "formal_training_ready": false
+}

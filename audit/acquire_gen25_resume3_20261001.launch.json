@@ -1,0 +1,36 @@
+{
+  "run_id": "acquire_gen25_resume3_20261001",
+  "prepared_utc": "2026-10-01T07:53:50.540338+00:00",
+  "recovery_of": "acquire_gen25_resume2_20261001",
+  "command": [
+    "/usr/bin/python",
+    "-u",
+    "-B",
+    "TS_BPP/tools/acquire_libero.py",
+    "--plan",
+    "TS_BPP/audit/libero_formal_data_plan_200gb_20260930.json",
+    "--run-id",
+    "acquire_gen25_resume3_20261001",
+    "--probe-plan",
+    "TS_BPP/audit/libero_probe_download_plan_20260930.json",
+    "--storage-allocation",
+    "TS_BPP/audit/storage_allocation_acquisition_20261001.json"
+  ],
+  "cwd": "/home/suat_wxb/Desktop/umi",
+  "log": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/acquire_gen25_resume3_20261001.log",
+  "remote_progress": "/data/guanchenhao/ts_bpp/audit/acquire_gen25_resume3_20261001.json",
+  "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "execution_lifetime": "Foreground tool session; this continuation must stay active until acquisition exits. Do not report durable detached recovery.",
+  "scope": "Unchanged 495-task plan, 20/5 splits and all test demos, 150/5/45 GB quotas; canonical SHA revalidation, no GPU or training changes",
+  "code_sha256": {
+    "tools/acquire_libero.py": "0bd17103589e33d31855908579dc4c79aca1f48c32780c5975c52d899b2281f0",
+    "tools/download_probe_files.py": "3e7d91ca338e8f36efc7faa474e068d0403180be993f0042c419d0d892d7c072",
+    "tools/remote_exec.py": "eb1a2df5e54aea6b9436792e76318a1347e9dd08bd804d86fd3572a5e4cb0dd9"
+  },
+  "session_id": 10678,
+  "observed_started_utc": "2026-10-01T07:53:51.145574+00:00",
+  "first_status_observed_utc": "2026-10-01T07:54:29.770882+00:00",
+  "exit_code": 0,
+  "exit_observed_utc": "2026-10-01T09:26:57.964264+00:00",
+  "completed_files": 495
+}

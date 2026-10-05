@@ -1,0 +1,13 @@
+{
+  "created_utc": "2026-10-02T07:35:11.693040+00:00",
+  "removed": [
+    {
+      "path": "/data/guanchenhao/ts_bpp/tmp/mpl_P_recovery_20261002/fontlist-v390.json",
+      "sha256": "26f6b0bcc71a9f7f2f361d0b0d0d58fce8ed2c1fd3338c8da59d01a2ee488044",
+      "bytes": 26596,
+      "reason": "isolated matplotlib font cache for completed P diagnostic"
+    }
+  ],
+  "cache_directory_absent": true,
+  "source_data_and_diagnostic_outputs_preserved": true
+}

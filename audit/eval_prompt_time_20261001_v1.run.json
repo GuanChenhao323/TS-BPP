@@ -1,0 +1,38 @@
+{
+  "started_utc": "2026-10-01T10:00:11.586731+00:00",
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-B",
+    "-u",
+    "/home/guanchenhao/TS_BPP/tools/audit_eval_prompt_time.py",
+    "--plan",
+    "/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json",
+    "--plan-sha256",
+    "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+    "--canonical-root",
+    "/data/guanchenhao/ts_bpp/data/canonical",
+    "--out",
+    "/data/guanchenhao/ts_bpp/audit/eval_prompt_time_20261001_v1"
+  ],
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "remote_output": "/data/guanchenhao/ts_bpp/audit/eval_prompt_time_20261001_v1",
+  "log": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/eval_prompt_time_20261001_v1.stdout.log",
+  "code_files": {
+    "tools/promote_causal_time_sidecar.py": "5e54df8dc38cc46a93334281ccfa30a81a86dccdfe78cb2e51bf8cbd9f9121c2",
+    "tools/audit_canonical_train_joint_time.py": "ec7c00d1e8fd46d62e4ba7d5c45b1f4635d9535f615db8e12561ed43b4c24a0e",
+    "tools/libero_joint_time_audit.py": "43bd1de0b8f572b82b415087a6db114f340a107cb72725515373e1d9fea345f0",
+    "tools/causal_time_sidecar.py": "627832a4ee1ea0cd732a64198ed2f4824db7a232434b7d4b4684b6e54f202f17",
+    "implementation/tsbpp/source_stratum_contract.py": "8afb13354197a320c8149f44befcea16168b87df1c37160e2d31285ac6f95f4b",
+    "tools/audit_eval_prompt_time.py": "881ee3667cd826236931626ede829687eae48e98e6ec3117aa9b38ee0150c470"
+  },
+  "gpu_jobs_started": 0,
+  "preflight_note": "Initial read-only preflight found promote tool absent in main tools; no job had started; missing reviewed dependencies are uploaded without replacing existing files.",
+  "exit_code": 0,
+  "finished_utc": "2026-10-01T10:00:26.956859+00:00"
+}

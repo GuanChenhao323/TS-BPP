@@ -1,0 +1,21 @@
+{
+  "status": "process_exited_requires_report_review",
+  "started_utc": "2026-10-01T10:30:14.850305+00:00",
+  "local_supervisor_pid": 994192,
+  "command": [
+    "python3",
+    "TS_BPP/tools/remote_exec.py"
+  ],
+  "stdin_script": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/eval_time_replay_20261001_v1.command.sh",
+  "stdin_sha256": "a3a024b2c107849d916ee1dc71b20dd37c85f343224cd79413ac08fc9ed2d47a",
+  "remote_out": "/data/guanchenhao/ts_bpp/audit/eval_time_replay_20261001_v1",
+  "physical_gpu_requested": 1,
+  "previous_failure": "Missing remote inspect_formal_training.py before GPU/data work; synchronized exact local helper and checked six dependency hashes",
+  "policy_training": false,
+  "policy_evaluation": false,
+  "labels_generated": false,
+  "local_relay_pid": 994194,
+  "exit_code": 0,
+  "finished_utc": "2026-10-01T10:39:14.070426+00:00",
+  "wall_seconds": 539.2199899740517
+}

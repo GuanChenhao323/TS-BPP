@@ -1,0 +1,49 @@
+{
+  "started_utc": "2026-10-01T11:15:01.991760+00:00",
+  "argv": [
+    "TS_BPP/audit/weak_stove_patchgrid_descriptor_diagnostic_20261001/analyze.py"
+  ],
+  "python": "3.10.20 | packaged by conda-forge | (main, Jun 11 2026, 03:31:56) [GCC 14.3.0]",
+  "numpy": "1.26.4",
+  "pid": 1019843,
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "2",
+    "MKL_NUM_THREADS": "2",
+    "OPENBLAS_NUM_THREADS": "2",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "TS_BPP/implementation"
+  },
+  "old_inputs": {
+    "/home/suat_wxb/Desktop/umi/TS_BPP/audit/weak_stove_descriptor_diagnostic_20261001/analyze.py": "75874fddc0a381fc8411cecd5db2916f9e0262cc0f8ebc4e18ace70522100561",
+    "/home/suat_wxb/Desktop/umi/TS_BPP/audit/weak_stove_descriptor_diagnostic_20261001/result.json": "f5900dff196905a16ca22d41a27aebecb814503a726f73e60837803777e49e11",
+    "/home/suat_wxb/Desktop/umi/TS_BPP/audit/weak_stove_descriptor_diagnostic_20261001/all_channel_costs.npz": "d105aa9731fc1c30ccfb32468a13b8d7ef042ea1b179ecc6512313c0f009d6ef"
+  },
+  "feature_manifest": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/weak_stove_three_demo_patchgrid_cpu_20261001/manifest.json",
+  "feature_manifest_sha256": "e951a27157effcc3aa202b2f651671aae049ff88f3f3809968a4c706343b7a52",
+  "wrapper_sha256": "ed67386a469aef7e16d2423acfcd12db5de3f05f0a440f5678438bcf90e0de0d",
+  "network_used": false,
+  "gpu_used": false,
+  "model_run": false,
+  "labels_generated": false,
+  "thresholds_fitted": false,
+  "status": "complete",
+  "finished_utc": "2026-10-01T11:15:02.442648+00:00",
+  "elapsed_seconds": 0.4509025348816067,
+  "peak_rss_bytes": 165855232,
+  "old_artifacts_unchanged": true,
+  "outputs": {
+    "all_channel_costs.npz": {
+      "bytes": 513934,
+      "sha256": "9726b66d65b1b26a1d4a89b07077139ce7825d03aac86f337120701951a202a6"
+    },
+    "result.json": {
+      "bytes": 92458,
+      "sha256": "095b44c44bf617d9afd220d4670a00f3026c765c9e3c2c35f9b0aac090eb526b"
+    },
+    "comparison.json": {
+      "bytes": 222859,
+      "sha256": "92cbb252316191592954937a5bc92fa7fe1014112636ccf905a2af51c18b688d"
+    }
+  }
+}

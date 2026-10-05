@@ -1,0 +1,6 @@
+test_paired_backward_matches_all_parameters_with_unequal_and_missing_support (test_prompt_pair_training.PromptPairTrainingTests) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.625s
+
+OK

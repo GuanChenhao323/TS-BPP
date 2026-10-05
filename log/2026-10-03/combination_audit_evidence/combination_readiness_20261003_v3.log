@@ -1,0 +1,29 @@
+{"files_inspected": 20, "errors": 0}
+{"files_inspected": 40, "errors": 0}
+{"files_inspected": 60, "errors": 0}
+{"files_inspected": 80, "errors": 0}
+{"files_inspected": 100, "errors": 0}
+{"files_inspected": 120, "errors": 0}
+{"files_inspected": 140, "errors": 0}
+{"files_inspected": 160, "errors": 0}
+{
+  "out": "/data/guanchenhao/ts_bpp/audit/combination_readiness_20261003_v3",
+  "errors": [],
+  "coverage": {
+    "train": {
+      "episodes": 3280,
+      "raw_frames": 595310,
+      "causal_queries": 592030
+    },
+    "val": {
+      "episodes": 820,
+      "raw_frames": 149273,
+      "causal_queries": 148453
+    },
+    "test": {
+      "episodes": 500,
+      "raw_frames": 98715,
+      "causal_queries": 98215
+    }
+  }
+}

@@ -1,0 +1,424 @@
+{
+  "observed_utc": "2026-10-01T10:30:57.719977+00:00",
+  "records": {
+    "eval_time_replay_20261001_v1.run.json": {
+      "mtime_ns": 1790850560756211614,
+      "sha256": "6380b7c0f3b280b1006d4db1b6e77a100e7c02f752cf025017bd87be84f07db3",
+      "content": {
+        "status": "process_exited_requires_report_review",
+        "started_utc": "2026-10-01T10:29:19.594098+00:00",
+        "local_supervisor_pid": 993339,
+        "command": [
+          "python3",
+          "TS_BPP/tools/remote_exec.py"
+        ],
+        "stdin_script": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/eval_time_replay_20261001_v1.command.sh",
+        "stdin_sha256": "a3a024b2c107849d916ee1dc71b20dd37c85f343224cd79413ac08fc9ed2d47a",
+        "remote_out": "/data/guanchenhao/ts_bpp/audit/eval_time_replay_20261001_v1",
+        "physical_gpu_requested": 1,
+        "policy_training": false,
+        "policy_evaluation": false,
+        "labels_generated": false,
+        "local_relay_pid": 993341,
+        "exit_code": 1,
+        "finished_utc": "2026-10-01T10:29:20.757107+00:00",
+        "wall_seconds": 1.1628892719745636
+      }
+    },
+    "eval_time_replay_20261001_v1.dependency_sync.json": {
+      "mtime_ns": 1790850595389255136,
+      "sha256": "430edea09115de0d0f4cc9a86c9b1a07231206f632a9a1906728cc82c9e411cf",
+      "content": [
+        {
+          "remote": "/home/guanchenhao/TS_BPP/tools/inspect_formal_training.py",
+          "sha256": "4f40ca3394ea045c0674873a651722762343bb9c6ef6f256c40d1e95ebc4dc48",
+          "before_sha256": null,
+          "verified": true
+        },
+        {
+          "remote": "/home/guanchenhao/TS_BPP/tools/check_native_policy.py",
+          "sha256": "f1e49e7ae50d2962163be763f1f4b16a4483c62d8748722bd0847dd4a29e718c",
+          "before_sha256": "f1e49e7ae50d2962163be763f1f4b16a4483c62d8748722bd0847dd4a29e718c",
+          "verified": true
+        },
+        {
+          "remote": "/home/guanchenhao/TS_BPP/tools/evaluate_author_bpp.py",
+          "sha256": "ff0e54e47924b0d3ef4eed50c5dea23152e7cc933bdc4fbfecd2b8dd74eb368b",
+          "before_sha256": "ff0e54e47924b0d3ef4eed50c5dea23152e7cc933bdc4fbfecd2b8dd74eb368b",
+          "verified": true
+        },
+        {
+          "remote": "/home/guanchenhao/TS_BPP/tools/run_eval_time_replay.py",
+          "sha256": "7a3e183d8e254388e909a2e89fd6826abb36f40e38fc09b9cd5a0faac73290fe",
+          "before_sha256": "7a3e183d8e254388e909a2e89fd6826abb36f40e38fc09b9cd5a0faac73290fe",
+          "verified": true
+        },
+        {
+          "remote": "/home/guanchenhao/TS_BPP/tools/run_libero_alignment_suite.py",
+          "sha256": "b52cf53caa7f8b6855bc0a4e2cf8662202d045d815a1b7d3d5c2fbc7590aefff",
+          "before_sha256": "b52cf53caa7f8b6855bc0a4e2cf8662202d045d815a1b7d3d5c2fbc7590aefff",
+          "verified": true
+        },
+        {
+          "remote": "/home/guanchenhao/TS_BPP/tools/libero_alignment_probe.py",
+          "sha256": "f95e5837c785fc4fd430fce910dfc2778b2c0980fa63a5ccb87bced329911418",
+          "before_sha256": "f95e5837c785fc4fd430fce910dfc2778b2c0980fa63a5ccb87bced329911418",
+          "verified": true
+        }
+      ]
+    },
+    "libero_acquisition_watch.json": {
+      "mtime_ns": 1790850538978556088,
+      "sha256": "5c6de9577a982a695ac154c3535d5b88497f690c7d602b335614cc7bfb3ccd48",
+      "content": {
+        "launched_events": [
+          "acquire_gen25_resume1_20260930:error",
+          "acquire_gen25_resume2_20261001:process_missing",
+          "acquire_gen25_resume3_20261001:complete",
+          "training:bpp_r1_combination164_13epochs_seed0_20261001:complete"
+        ],
+        "status": "watching",
+        "pid": 863379,
+        "thread_id": "01a0f145-ca89-7241-8676-989ae840a870",
+        "interval_seconds": 600,
+        "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+        "started_utc": "2026-10-01T07:17:32.977548+00:00",
+        "stop_file": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/libero_acquisition_watch.stop",
+        "consecutive_errors": 0,
+        "snapshot": {
+          "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+          "report": "/data/guanchenhao/ts_bpp/audit/acquire_gen25_resume3_20261001.json",
+          "run_id": "acquire_gen25_resume3_20261001",
+          "status": "completed_this_invocation",
+          "phase": "finished",
+          "completed_files": 495,
+          "planned_files": 495,
+          "current_task": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+          "error": null,
+          "report_mtime_ns": 1790846802112904583,
+          "staging_signature": [],
+          "lock_present": false,
+          "completion_validated": true,
+          "verification_scope": "All task identities, manifest success, episode roles and current file sizes; acquisition already hashed each file, watcher does not rehash the entire dataset.",
+          "acquisition_process_alive": false
+        },
+        "checked_utc": "2026-10-01T10:28:40.700823+00:00",
+        "progress_signature": "{\"report_mtime_ns\": 1790846802112904583, \"run_id\": \"acquire_gen25_resume3_20261001\", \"staging_signature\": []}",
+        "progress_at": 1790846891.1925752,
+        "next_check_epoch": 1790851138.9797778,
+        "stopped_utc": "2026-10-01T07:17:32.897605+00:00",
+        "handled_events": [
+          "acquire_gen25_resume3_20261001:complete"
+        ],
+        "event_attempts": {
+          "acquire_gen25_resume1_20260930:error": {
+            "status": "failed",
+            "attempts": 1,
+            "retry_after_epoch": 1790841461.6922903,
+            "exit_code": 0
+          },
+          "acquire_gen25_resume2_20261001:process_missing": {
+            "status": "failed",
+            "attempts": 1,
+            "retry_after_epoch": 1790848094.795164,
+            "exit_code": 0
+          },
+          "acquire_gen25_resume3_20261001:complete": {
+            "status": "handled",
+            "attempts": 1
+          },
+          "training:bpp_r1_combination164_13epochs_seed0_20261001:complete": {
+            "status": "running",
+            "attempts": 1
+          }
+        },
+        "training_progress": {
+          "bpp_r1_combination164_13epochs_seed0_20261001": {
+            "progress_signature": "27d729ef8b75fd301481c75a095446384e7840338840212a28415d9dcc9cea30",
+            "progress_at": 1790850518.365325
+          },
+          "bpp_r1_chain311_7epochs_seed0_20261001": {
+            "progress_signature": "ca019210303ca326921c3078ec383e841452c0ae7b75576f1bd30db3df5f5e85",
+            "progress_at": 1790849307.4113822
+          }
+        },
+        "training_snapshots": {
+          "bpp_r1_chain311_7epochs_seed0_20261001": {
+            "run_id": "bpp_r1_chain311_7epochs_seed0_20261001",
+            "out": "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001",
+            "status": "prepared",
+            "world_size": 6,
+            "expected_epochs": 7,
+            "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+            "progress": [],
+            "launcher_alive": false,
+            "workers_alive": false,
+            "worker_processes": [],
+            "completion_validated": false,
+            "verification_fingerprint": null,
+            "progress_signature": "ca019210303ca326921c3078ec383e841452c0ae7b75576f1bd30db3df5f5e85"
+          },
+          "bpp_r1_combination164_13epochs_seed0_20261001": {
+            "run_id": "bpp_r1_combination164_13epochs_seed0_20261001",
+            "out": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001",
+            "status": "complete",
+            "world_size": 6,
+            "expected_epochs": 13,
+            "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+            "progress": [
+              {
+                "status": "complete",
+                "started_utc": "2026-10-01T06:47:27.447049+00:00",
+                "pid": 638725,
+                "rank": 0,
+                "world_size": 6,
+                "formal_epochs": 13,
+                "completed_epochs": 13,
+                "max_train_steps": null,
+                "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+                "command": [
+                  "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+                  "--worker",
+                  "--out",
+                  "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+                ],
+                "python": "3.10.20",
+                "torch": "2.8.0+cu128",
+                "updated_utc": "2026-10-01T10:26:46.573566+00:00",
+                "gradient_steps": 19188,
+                "global_step": 19187,
+                "observed_loss": 0.011994952335953712,
+                "peak_cuda_allocated_bytes": 42168731648,
+                "peak_cuda_reserved_bytes": 43213914112,
+                "finished_utc": "2026-10-01T10:28:16.655498+00:00"
+              },
+              {
+                "status": "complete",
+                "started_utc": "2026-10-01T06:47:27.362616+00:00",
+                "pid": 638726,
+                "rank": 1,
+                "world_size": 6,
+                "formal_epochs": 13,
+                "completed_epochs": 13,
+                "max_train_steps": null,
+                "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+                "command": [
+                  "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+                  "--worker",
+                  "--out",
+                  "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+                ],
+                "python": "3.10.20",
+                "torch": "2.8.0+cu128",
+                "updated_utc": "2026-10-01T10:26:45.015160+00:00",
+                "gradient_steps": 19188,
+                "global_step": 19187,
+                "observed_loss": 0.012406236492097378,
+                "peak_cuda_allocated_bytes": 42187783168,
+                "peak_cuda_reserved_bytes": 43140513792,
+                "finished_utc": "2026-10-01T10:28:16.560994+00:00"
+              },
+              {
+                "status": "complete",
+                "started_utc": "2026-10-01T06:47:27.276610+00:00",
+                "pid": 638727,
+                "rank": 2,
+                "world_size": 6,
+                "formal_epochs": 13,
+                "completed_epochs": 13,
+                "max_train_steps": null,
+                "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+                "command": [
+                  "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+                  "--worker",
+                  "--out",
+                  "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+                ],
+                "python": "3.10.20",
+                "torch": "2.8.0+cu128",
+                "updated_utc": "2026-10-01T10:26:45.731727+00:00",
+                "gradient_steps": 19188,
+                "global_step": 19187,
+                "observed_loss": 0.015315363183617592,
+                "peak_cuda_allocated_bytes": 42163977728,
+                "peak_cuda_reserved_bytes": 43056627712,
+                "finished_utc": "2026-10-01T10:28:16.323576+00:00"
+              },
+              {
+                "status": "complete",
+                "started_utc": "2026-10-01T06:47:27.530375+00:00",
+                "pid": 638728,
+                "rank": 3,
+                "world_size": 6,
+                "formal_epochs": 13,
+                "completed_epochs": 13,
+                "max_train_steps": null,
+                "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+                "command": [
+                  "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+                  "--worker",
+                  "--out",
+                  "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+                ],
+                "python": "3.10.20",
+                "torch": "2.8.0+cu128",
+                "updated_utc": "2026-10-01T10:26:46.113631+00:00",
+                "gradient_steps": 19188,
+                "global_step": 19187,
+                "observed_loss": 0.016271766275167465,
+                "peak_cuda_allocated_bytes": 42162123264,
+                "peak_cuda_reserved_bytes": 43171971072,
+                "finished_utc": "2026-10-01T10:28:16.261544+00:00"
+              },
+              {
+                "status": "complete",
+                "started_utc": "2026-10-01T06:47:27.314065+00:00",
+                "pid": 638729,
+                "rank": 4,
+                "world_size": 6,
+                "formal_epochs": 13,
+                "completed_epochs": 13,
+                "max_train_steps": null,
+                "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+                "command": [
+                  "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+                  "--worker",
+                  "--out",
+                  "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+                ],
+                "python": "3.10.20",
+                "torch": "2.8.0+cu128",
+                "updated_utc": "2026-10-01T10:26:46.088938+00:00",
+                "gradient_steps": 19188,
+                "global_step": 19187,
+                "observed_loss": 0.01382496953010559,
+                "peak_cuda_allocated_bytes": 42182330880,
+                "peak_cuda_reserved_bytes": 43316674560,
+                "finished_utc": "2026-10-01T10:28:16.692215+00:00"
+              },
+              {
+                "status": "complete",
+                "started_utc": "2026-10-01T06:47:27.448166+00:00",
+                "pid": 638730,
+                "rank": 5,
+                "world_size": 6,
+                "formal_epochs": 13,
+                "completed_epochs": 13,
+                "max_train_steps": null,
+                "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+                "command": [
+                  "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+                  "--worker",
+                  "--out",
+                  "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+                ],
+                "python": "3.10.20",
+                "torch": "2.8.0+cu128",
+                "updated_utc": "2026-10-01T10:26:46.044529+00:00",
+                "gradient_steps": 19188,
+                "global_step": 19187,
+                "observed_loss": 0.012669322080910206,
+                "peak_cuda_allocated_bytes": 42163902464,
+                "peak_cuda_reserved_bytes": 43184553984,
+                "finished_utc": "2026-10-01T10:28:16.183481+00:00"
+              }
+            ],
+            "launcher_alive": false,
+            "workers_alive": false,
+            "worker_processes": [
+              {
+                "pid": 638725,
+                "alive": false,
+                "state": "missing",
+                "rank": 0
+              },
+              {
+                "pid": 638726,
+                "alive": false,
+                "state": "missing",
+                "rank": 1
+              },
+              {
+                "pid": 638727,
+                "alive": false,
+                "state": "missing",
+                "rank": 2
+              },
+              {
+                "pid": 638728,
+                "alive": false,
+                "state": "missing",
+                "rank": 3
+              },
+              {
+                "pid": 638729,
+                "alive": false,
+                "state": "missing",
+                "rank": 4
+              },
+              {
+                "pid": 638730,
+                "alive": false,
+                "state": "missing",
+                "rank": 5
+              }
+            ],
+            "completion_validated": true,
+            "verification_fingerprint": "4433662b2925cf1ff21641502139c205d18c727dce5c1ef8f0031422d97f7419",
+            "launcher_process": {
+              "pid": 638714,
+              "alive": false,
+              "state": "missing"
+            },
+            "progress_signature": "27d729ef8b75fd301481c75a095446384e7840338840212a28415d9dcc9cea30",
+            "verification_cache_hit": false,
+            "final_state": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/training_state/epoch_000013",
+            "latest_checkpoint": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/checkpoints/latest.ckpt",
+            "inference_sha256": "768fd2702d68bde9365d7afc33801c2c66b97296599a67891071f3ac0953b540"
+          }
+        },
+        "training_consecutive_errors": 0,
+        "training_checked_utc": "2026-10-01T10:28:58.977650+00:00",
+        "pending_events": [
+          "training:bpp_r1_combination164_13epochs_seed0_20261001:complete"
+        ],
+        "worker_status": "running",
+        "worker_event": "training:bpp_r1_combination164_13epochs_seed0_20261001:complete",
+        "worker_job": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/automatic_continuation_20261001T102858_978664Z.job.json",
+        "worker_receipt": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/automatic_continuation_20261001T102858_978664Z.exit.json",
+        "worker_command": [
+          "/home/suat_wxb/.vscode/extensions/openai.chatgpt-26.908.40401-linux-x64/bin/linux-x86_64/codex",
+          "exec",
+          "--skip-git-repo-check",
+          "--sandbox",
+          "workspace-write",
+          "-c",
+          "sandbox_workspace_write.network_access=true",
+          "-c",
+          "approval_policy=\"never\"",
+          "--json",
+          "--output-last-message",
+          "/home/suat_wxb/Desktop/umi/TS_BPP/audit/automatic_continuation_20261001T102858_978664Z.result.md",
+          "-"
+        ],
+        "worker_log": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/automatic_continuation_20261001T102858_978664Z.jsonl",
+        "worker_prompt": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/automatic_continuation_20261001T102858_978664Z.prompt.txt",
+        "worker_result": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/automatic_continuation_20261001T102858_978664Z.result.md",
+        "worker_pid": 992845,
+        "worker_started_utc": "2026-10-01T10:28:58.979505+00:00",
+        "worker_exit_code": 0,
+        "worker_finished_utc": "2026-10-01T09:45:23.752660+00:00",
+        "continuation_status": "handled",
+        "worker_identity": {
+          "pid": 992845,
+          "start_ticks": "122343682",
+          "command": [
+            "/usr/bin/python",
+            "/home/suat_wxb/Desktop/umi/TS_BPP/tools/continuation_supervisor.py",
+            "/home/suat_wxb/Desktop/umi/TS_BPP/audit/automatic_continuation_20261001T102858_978664Z.job.json"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "downloaded_files": 83,
+  "read_complete_files": 83,
+  "unread_files": 0,
+  "complete_lines": 16189,
+  "unread_paths": [],
+  "snapshot_source_bytes": 599832,
+  "manifest_sha256": "34dd4b89e429dc6d341fc6bd101b0541c8c1c62dc5e43435fb86b30de0f273a8",
+  "selector_observed_sha256": "5b8dc021f0203561336f367ae10530bb9d8dcee5a294103d1aaf775e573ec407",
+  "selector_observed_init_values": "omitted -> None -> Identity",
+  "vendor6_match_official_fixed_commit": true,
+  "manifest_record_count": 111,
+  "excluded_media_count": 88,
+  "manifest_semantics": "Append-only history. Resolve latest record by (repo,commit,path); 83 first-pass entries followed by 28 completion entries. Initial false entries are preserved.",
+  "previous_manifest_sha256": "1cf9969cffe398a3dd4466f1fc2a228cf7b1a1222a2d005ee43e692e0e170f35",
+  "followup_started_utc": "2026-10-01T09:15:29.422739+00:00",
+  "followup_recorded_complete_utc": "2026-10-01T09:18:43.575501+00:00",
+  "external_dependency_source_reviewed": false,
+  "selector_followup_observed_sha256": "09ce48de90f7a460ec36ad62d9a19f5e87f9e5bbe118785b68a2e41512dfb3d6",
+  "selector_followup_observed_utc": "2026-10-01T09:23:43.550978+00:00",
+  "selector_followup_init_values": 0.01,
+  "selector_followup_scope": "Read-only block constructor check; model changed and tested by root, not this audit."
+}

@@ -1,0 +1,24 @@
+{
+  "started_utc": "2026-10-01T05:20:27.136731+00:00",
+  "pid": 798420,
+  "command": [
+    "/usr/bin/python",
+    "-u",
+    "/home/suat_wxb/Desktop/umi/TS_BPP/tools/download_probe_files.py",
+    "--plan",
+    "/home/suat_wxb/Desktop/umi/TS_BPP/audit/official_chain_checkpoint_plan_20261001.json",
+    "--out",
+    "/home/suat_wxb/Desktop/umi/TS_BPP/audit/official_chain_checkpoint_20261001.json"
+  ],
+  "log": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/official_chain_checkpoint_20261001.log",
+  "budget_before": {
+    "audit": 48008723,
+    "staging": 2154589731,
+    "models": 6915257998,
+    "data": 115776499474,
+    "tmp": 1232032
+  },
+  "reserved_download_bytes": 6915881550,
+  "reserved_training_checkpoint_bytes": 8000000000,
+  "model_is_reference_only": true
+}

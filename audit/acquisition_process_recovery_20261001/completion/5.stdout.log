@@ -1,0 +1,46 @@
+{
+  "status": "success",
+  "command": [
+    "/home/guanchenhao/TS_BPP/tools/check_canonical_replay.py",
+    "--manifest",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5.manifest.json",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--data-root",
+    "/data/guanchenhao/ts_bpp",
+    "--report",
+    "/data/guanchenhao/ts_bpp/audit/acquisition_process_recovery_20261001/completion/cpu_reader_task2.json"
+  ],
+  "python": "3.10.20",
+  "torch": "2.8.0+cu128",
+  "device": "cpu",
+  "task_uids": [
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5"
+  ],
+  "train_episodes": 20,
+  "val_episodes": 5,
+  "train_tasks": {
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5": 20
+  },
+  "action_shape": [
+    2,
+    16,
+    10
+  ],
+  "image_shape": [
+    2,
+    2,
+    3,
+    224,
+    224
+  ],
+  "prompt_present": true,
+  "cache_created": false,
+  "normalizer_ee_pos_max": [
+    0.17632050812244415,
+    0.055864568799734116,
+    1.2558139562606812
+  ],
+  "time_alignment": "native_unchanged",
+  "rollout_tested": false
+}

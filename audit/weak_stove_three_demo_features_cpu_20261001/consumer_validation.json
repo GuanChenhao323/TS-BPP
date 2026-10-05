@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "loader": "extract_weak_window_features.load_window_sequence",
+  "episodes": 3,
+  "pairing_or_labeling_run": false
+}

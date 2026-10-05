@@ -1,0 +1,7 @@
+{"phase": "guard_and_frozen_identity", "utc": "2026-10-01T10:39:08.897833+00:00", "pid": 1457178}
+{"phase": "strict_selected_model_and_normalizer_restore", "utc": "2026-10-01T10:39:23.093835+00:00", "pid": 1457178}
+Traceback (most recent call last):
+  File "<stdin>", line 124, in <module>
+  File "<stdin>", line 44, in strict_restore
+  File "<stdin>", line 33, in tensor_comparison
+ValueError: State tensor key sets differ

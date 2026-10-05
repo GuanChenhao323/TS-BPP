@@ -1,0 +1,37 @@
+{
+  "total_canonical_bytes": 40284012810,
+  "source_demo_counts": {
+    "50": 174
+  },
+  "attribute_presence": {
+    "seed_present": 4236,
+    "model_xml_present": 4600,
+    "init_state_present": 4600
+  },
+  "abs_missing_tasks": [
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5"
+  ],
+  "states_dimensions": {
+    "92": 4600
+  },
+  "robot_dimensions": {
+    "9": 4600
+  },
+  "environment_values": [
+    {
+      "camera_heights": 128,
+      "camera_widths": 128,
+      "control_delta": true,
+      "control_freq": 20
+    }
+  ]
+}

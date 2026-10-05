@@ -1,0 +1,375 @@
+{
+  "schema": "tsbpp-weak-stove-tail-review-1",
+  "status": "review_material_ready_unreviewed",
+  "command": [
+    "/home/guanchenhao/TS_BPP/tools/prepare_weak_stove_tail_review.py",
+    "--pilot-dir",
+    "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_pilot_20261001",
+    "--expected-pilot-report-sha256",
+    "3e45e95c960897e12877205c13ae8b1745c639efc6548a683ac47bf62e205007",
+    "--bpp-root",
+    "/home/guanchenhao/BPP"
+  ],
+  "python": "/data/guanchenhao/envs/bpp-cu128/bin/python",
+  "started_utc": "2026-10-01T10:12:06.128944+00:00",
+  "tool_sha256": "a74efb60d3b8698fca063aacf1cfb5dbb7fd82bf36294b6115f2e82dc13dad13",
+  "parent_report_sha256": "3e45e95c960897e12877205c13ae8b1745c639efc6548a683ac47bf62e205007",
+  "selection_rule": "Every one of the last 16 raw observations; no content/score/predicate selection",
+  "gpu_used": false,
+  "network_features_extracted": false,
+  "labels_generated": false,
+  "visibility_status": "unreviewed",
+  "success_evidence": null,
+  "episodes": [
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_33",
+      "role": "train",
+      "raw_length": 79,
+      "source_stat_before": {
+        "size_bytes": 97813610,
+        "mtime_ns": 1790770721846721069
+      },
+      "source_stat_after": {
+        "size_bytes": 97813610,
+        "mtime_ns": 1790770721846721069
+      },
+      "source_manifest_sha256": "11b900202997ce3967473c009f9c83b1179fda6a349ff41cecd91e3e25fa8ff7",
+      "canonical_sha256_recorded_not_freshly_rehashed": "1c8bc2dcadcf2cccf9dd57a2d0c6c74e3f4386d08d284ee313704d83e98be6d1",
+      "timing_evidence_scope": "source_stratum_protocol_v1 plus prior per-UID RGB replay",
+      "time_binding": "time-bundle-sha256:c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd:dfb64afb40709a276d865bbbabd86ae35d1abb19a0c6872442c9211112a0b376",
+      "clock_column_sha256": "16d8a4983ac42be2e1627c199d9e99376ae408c4571165af9aee6805fbc776cc",
+      "clock_formula": "obs[i<T-1] -> states[i+1,0]; terminal obs[T-1] -> states[T-1,0]+0.05",
+      "native_sensor_timestamp": false,
+      "selected_obs_indices": [
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78
+      ],
+      "selected_derived_macro_times": [
+        3.4499999999998416,
+        3.499999999999836,
+        3.5499999999998306,
+        3.599999999999825,
+        3.6499999999998196,
+        3.699999999999814,
+        3.7499999999998086,
+        3.799999999999803,
+        3.8499999999997976,
+        3.899999999999792,
+        3.9499999999997866,
+        3.999999999999781,
+        4.049999999999776,
+        4.0999999999997705,
+        4.149999999999765,
+        4.199999999999765
+      ],
+      "selected_raw_rgb_frame_sha256": [
+        "179a40d6aaa2eae67a6f6920ea0e58f822bb2852c10b51206ad697d5101913bd",
+        "a1bf0fab883de9a1a9c8494cf4d22e9c0aa7af2f1256e4858df9d3a1f8190a2b",
+        "bb5cd7b9343c0bfe174315b71c70e3dd73b5b32eb69c65edbd155114fbd8b072",
+        "53bbd3001f927839594450990f987d795876f9eec962ef3c74e5ca6f7fcbe3c2",
+        "b825294466aa96452daac92ed2777d68327f463f2e4e45be8a579359c4ac3c10",
+        "18b4bf23761141fc56f7c39fd51e108d40742820114ec2d9ca31b4e8982b422f",
+        "7d3aa18baf1f8f4b15d3c280810d7882229011f9e4be0120e070805165c8e5f1",
+        "3aa3a821ff8b28b3c882c6b7bbac178b8a841bef7b6a655f82d2c630a9fb7808",
+        "42372860d2b88a0a62e54a1a5762122584c2c1947cb6f4a90760604a9dad0987",
+        "10f8437bd279d47bf43f1f121d3fbc6ac5492f5001e746845734b9fed7cf8890",
+        "19b91329b2d9000e042d07fd6c72fc4c199f87f91764158b11df6571f244f945",
+        "e551af8ee8ac75b7d4f55372744cc3cb4410ce1a3aec12018e59c5719365d3a0",
+        "f93dfacefd24990bd27a5756d4b44bf9c3af87bdc4f123d8bf404733cc45301a",
+        "d7233ca0c1d565cc9e04b2bdd50639b327104c2a4da2370fa3d9ca2b117b9dae",
+        "fa19bcee9ee6ce66f8fca8230087ba914c0de54886a9e01a674a0cfe067ff21d",
+        "2bef22c33f4c78392220ebb443ce84136f1c816db1d185bdfb038e9cad7b08c3"
+      ],
+      "observation_array_receipt": {
+        "dataset": "/data/demo_33/obs/agentview_rgb",
+        "shape": [
+          79,
+          128,
+          128,
+          3
+        ],
+        "dtype": "uint8",
+        "read_scope": "all rows, streamed; only selected RGB frames retained in RAM",
+        "sha256": "7107435e5d1156447d2f518e17cb2f8c34a786acc8853f1847bb3f2c1626519c",
+        "matches_published_array_sha256": true
+      },
+      "window_grid_check": {
+        "scope": "actual window_descriptors function evaluated for index geometry only; no new feature extraction",
+        "radius": 4,
+        "stride": 2,
+        "count": 36,
+        "last_interval": [
+          70,
+          77
+        ],
+        "last_before": [
+          70,
+          73
+        ],
+        "last_after": [
+          74,
+          77
+        ],
+        "terminal_obs_index": 78,
+        "terminal_covered": false
+      },
+      "sheet": {
+        "path": "demo_33_agentview_last16.png",
+        "sha256": "d90ee000b812c35d1a814ac96a9928e9257a584926f0b8f5887ed9f1c23ffc02",
+        "bytes": 394118
+      },
+      "visibility_status": "unreviewed",
+      "success_evidence": null
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_14",
+      "role": "train",
+      "raw_length": 89,
+      "source_stat_before": {
+        "size_bytes": 97813610,
+        "mtime_ns": 1790770721846721069
+      },
+      "source_stat_after": {
+        "size_bytes": 97813610,
+        "mtime_ns": 1790770721846721069
+      },
+      "source_manifest_sha256": "11b900202997ce3967473c009f9c83b1179fda6a349ff41cecd91e3e25fa8ff7",
+      "canonical_sha256_recorded_not_freshly_rehashed": "1c8bc2dcadcf2cccf9dd57a2d0c6c74e3f4386d08d284ee313704d83e98be6d1",
+      "timing_evidence_scope": "source_stratum_protocol_v1 plus prior per-UID RGB replay",
+      "time_binding": "time-bundle-sha256:c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd:067cffa6f99ba2a9c2b83f5c1ca8157e96a02643c567965f3aef95205843a266",
+      "clock_column_sha256": "61e245fad3e233a3f4bf66b01a32d04f1ac8d7fb182ff333a36376236eb68828",
+      "clock_formula": "obs[i<T-1] -> states[i+1,0]; terminal obs[T-1] -> states[T-1,0]+0.05",
+      "native_sensor_timestamp": false,
+      "selected_obs_indices": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88
+      ],
+      "selected_derived_macro_times": [
+        3.9499999999997866,
+        3.999999999999781,
+        4.049999999999776,
+        4.0999999999997705,
+        4.149999999999765,
+        4.1999999999997595,
+        4.249999999999754,
+        4.2999999999997485,
+        4.349999999999743,
+        4.3999999999997375,
+        4.449999999999732,
+        4.499999999999726,
+        4.549999999999721,
+        4.599999999999715,
+        4.64999999999971,
+        4.69999999999971
+      ],
+      "selected_raw_rgb_frame_sha256": [
+        "9ca0fb5725d7db8d18bb5992e92b1ed4b37a518a886f24f960faf825fcaa3fee",
+        "2f3631299e3eb0d1228cf18f7026c6b0f45789ee284d3d22cbb97aafd5b35cc6",
+        "dcc6da258afa7e71721d7a691d89d2277ae685a60a70418a1526eae8d9caf464",
+        "da344853e90ab0068259552d5de0594294ef6b9976485aae24aa95524c91dfb0",
+        "35f63a9c9a5b5b469d2e63bc90c98189f7b9dbb97da145c918e0ed27f1fbc86c",
+        "b4deca56340ec219376d361468367018d1a74cfcf54d56c99d0bd3a1906b674a",
+        "9e5afc1bd1ae5b14a8869abf5e22fb3a79d3ba3959d1ab9710a4540f955ee63f",
+        "0ccf184f48387a5384dbd79a227fde60e3a3c4d516d4226cbb60422deccb9841",
+        "cf2624335aa345a7e789b6fc899527f57ece847a0f8fe27afb6fff028a9bc04e",
+        "f23b40a6c7fb64b2f53207b23180d0a0b2e3eedb93a3cf443986e3c6bfea52f5",
+        "37f7375a9a3da080fece2a0439c58bf54755fb2e94958ac7ffb517ba776b5a1f",
+        "5b73b2b6ea0052f4b291ac5a5ac3f1b1acf310830e849b82e0b3e2a57fa27e89",
+        "2b18de86f242006cd614d8d02e4371abb30cfb6caa3ff0e4d5389abf2ce7446a",
+        "304dcca6172c80c41b3a7437e44e5cb59022ad0c058c1f96996707aa8d829381",
+        "c410c239c82acb9666812ce2adbea5c2466477fa6f4a3620c3cd3d0bc7322217",
+        "936381a4a4192829887c8ad2947112424c546dbce5aa7fc59fa5998e56a1d491"
+      ],
+      "observation_array_receipt": {
+        "dataset": "/data/demo_14/obs/agentview_rgb",
+        "shape": [
+          89,
+          128,
+          128,
+          3
+        ],
+        "dtype": "uint8",
+        "read_scope": "all rows, streamed; only selected RGB frames retained in RAM",
+        "sha256": "cd1ab0f2c6c1a138da79cfe5956061f1163d0dbb34afc26b4f87f0407ff468e0",
+        "matches_published_array_sha256": true
+      },
+      "window_grid_check": {
+        "scope": "actual window_descriptors function evaluated for index geometry only; no new feature extraction",
+        "radius": 4,
+        "stride": 2,
+        "count": 41,
+        "last_interval": [
+          80,
+          87
+        ],
+        "last_before": [
+          80,
+          83
+        ],
+        "last_after": [
+          84,
+          87
+        ],
+        "terminal_obs_index": 88,
+        "terminal_covered": false
+      },
+      "sheet": {
+        "path": "demo_14_agentview_last16.png",
+        "sha256": "1443b706a2b6e41b76988aa33ecd732d3df55ddde17a10eed2296fc4e85ddea3",
+        "bytes": 393843
+      },
+      "visibility_status": "unreviewed",
+      "success_evidence": null
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_35",
+      "role": "train",
+      "raw_length": 86,
+      "source_stat_before": {
+        "size_bytes": 97813610,
+        "mtime_ns": 1790770721846721069
+      },
+      "source_stat_after": {
+        "size_bytes": 97813610,
+        "mtime_ns": 1790770721846721069
+      },
+      "source_manifest_sha256": "11b900202997ce3967473c009f9c83b1179fda6a349ff41cecd91e3e25fa8ff7",
+      "canonical_sha256_recorded_not_freshly_rehashed": "1c8bc2dcadcf2cccf9dd57a2d0c6c74e3f4386d08d284ee313704d83e98be6d1",
+      "timing_evidence_scope": "source_stratum_protocol_v1; no per-UID RGB replay",
+      "time_binding": "time-bundle-sha256:c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd:a2f23f290316f5b47190a9b5ae1c6a4c18571302e9f9ec3ba08c1cca331b5782",
+      "clock_column_sha256": "eebc07a3be18a788dd19d869774aaf32e223d76aa98e6310f0ec2301e8fba1fc",
+      "clock_formula": "obs[i<T-1] -> states[i+1,0]; terminal obs[T-1] -> states[T-1,0]+0.05",
+      "native_sensor_timestamp": false,
+      "selected_obs_indices": [
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85
+      ],
+      "selected_derived_macro_times": [
+        3.799999999999803,
+        3.8499999999997976,
+        3.899999999999792,
+        3.9499999999997866,
+        3.999999999999781,
+        4.049999999999776,
+        4.0999999999997705,
+        4.149999999999765,
+        4.1999999999997595,
+        4.249999999999754,
+        4.2999999999997485,
+        4.349999999999743,
+        4.3999999999997375,
+        4.449999999999732,
+        4.499999999999726,
+        4.549999999999726
+      ],
+      "selected_raw_rgb_frame_sha256": [
+        "19a9e56be7ae0bce2fcc6644c6a48a35033f8da6b5c5cb0101bb8233cc2c1b83",
+        "9bed4cbe3ac2c0c1107c235943984c9ae800e036baf8e7dc43c7e34c57fc9641",
+        "9e0184ef98c05efae80288034eea03ce6ffebbba194e749c93edf65ee60ac688",
+        "56e737936e48a9ed40351902ee27f0bca2f45877fe087b345aad0d1d782e0b1e",
+        "52df979b8faf8a6987009da95a0adad0c06c17e57da77a0c9b4ea2dc08227e32",
+        "06f78028bc9c2f750b2cbd9fc6cbaf9a591dccf913c5c1b9a3fe88eae691ea43",
+        "ac983d335567e02be6de6fe0c754ed2c0d3fc30d307a5a4dc1c176ee868d57e4",
+        "4d35343408891e138cc71191b3cff70401a7242110bb0cdf0de76d19cd4c9471",
+        "44e02e4d75438d8499e31703c51a94f2914ef90869f43676dba6dcb112eb8592",
+        "fddb48c6d55d1320f20ae697914d50cb78f19d6b6cdbcd0fa5f45759ed443253",
+        "7b2ec7479acf89e1215e5e9d9b4cecbbf97fc61cb7d04c363a3ea56c6f1a4b8c",
+        "488bb27a03e2a3303d9aab9bffd62b91ce2d94a5bcba492e2ffe7f404ab8d657",
+        "0608c1727f9f085f62b5ee2bca52a7f13b79f3cf55c5e10b7116ce2e5fd42ff3",
+        "9522a2f14226438ccbff581694922bd2cddfe3ba031005e390eb4652317ac1f3",
+        "4a9f9e325201e4079622936ffacd27bfed437df36a3b326d7035ba3d1e05c919",
+        "e4808de0f011de09a0788030bde25e8336e308508d562171ff99ef8a4329899e"
+      ],
+      "observation_array_receipt": {
+        "dataset": "/data/demo_35/obs/agentview_rgb",
+        "shape": [
+          86,
+          128,
+          128,
+          3
+        ],
+        "dtype": "uint8",
+        "read_scope": "all rows, streamed; only selected RGB frames retained in RAM",
+        "sha256": "eb0454fc56ddff0b35e754b38b44e7d3bd6ed2408e5b7a57e168c170c91b3dd4",
+        "matches_published_array_sha256": true
+      },
+      "window_grid_check": {
+        "scope": "actual window_descriptors function evaluated for index geometry only; no new feature extraction",
+        "radius": 4,
+        "stride": 2,
+        "count": 40,
+        "last_interval": [
+          78,
+          85
+        ],
+        "last_before": [
+          78,
+          81
+        ],
+        "last_after": [
+          82,
+          85
+        ],
+        "terminal_obs_index": 85,
+        "terminal_covered": true
+      },
+      "sheet": {
+        "path": "demo_35_agentview_last16.png",
+        "sha256": "ddec1f7680d1a1d893ee9abc75286c19fe3cdc648b966317605d7c4834f07df9",
+        "bytes": 385699
+      },
+      "visibility_status": "unreviewed",
+      "success_evidence": null
+    }
+  ],
+  "source_code_sha256": {
+    "prepare_weak_stove_review.py": "7191ad963a8b6741ad6dd8322281ddc6a4e65df966ee2f931ce9042838a08557",
+    "extract_weak_window_features.py": "d8afcff1ae1d61c0e590034954d32097ee574d10d675a2302a74a3c36308f753",
+    "native_libero_replay_image_dataset.py": "82903d4bb7426dbf827a0b0759ce8dd1158b3c5f3d163841f4371889a13fae9b"
+  },
+  "cuda_initialized_at_end": false,
+  "elapsed_seconds": 10.064168973825872,
+  "finished_utc": "2026-10-01T10:12:16.193108+00:00"
+}

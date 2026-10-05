@@ -1,0 +1,19 @@
+{
+  "verified_utc": "2026-10-01T09:23:43.550978+00:00",
+  "commit": "a288dd0f14786c93483e45524328726ab7b1b4ce",
+  "all_83_source_blob_and_sha256_verified": true,
+  "all_111_records_schema_and_ranges_valid": true,
+  "latest_read_complete_files": 83,
+  "latest_unread_files": 0,
+  "complete_lines": 16189,
+  "zero_byte_files": 4,
+  "excluded_media_files": 88,
+  "external_dependency_source_reviewed": false,
+  "prior_83_records_preserved_byte_for_byte": true,
+  "previous_manifest_sha256": "1cf9969cffe398a3dd4466f1fc2a228cf7b1a1222a2d005ee43e692e0e170f35",
+  "vendor6_equal_fixed_official_source_and_SOURCE_receipt": true,
+  "manifest_sha256": "34dd4b89e429dc6d341fc6bd101b0541c8c1c62dc5e43435fb86b30de0f273a8",
+  "report_sha256": "bd99bcc1ae134e198c4726f028c8de75c29897affb9b865c6009445a273f9a23",
+  "selector_followup_observed_sha256": "09ce48de90f7a460ec36ad62d9a19f5e87f9e5bbe118785b68a2e41512dfb3d6",
+  "verification_type": "File-integrity and reading-record consistency only; no neural-model import, execution or training test"
+}

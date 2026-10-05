@@ -1,0 +1,32 @@
+{
+  "status": "background_full_training_process_launched_not_update_proof",
+  "pid": 4041436,
+  "started_utc": "2026-10-03T12:59:45.079159+00:00",
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-u",
+    "-m",
+    "torch.distributed.run",
+    "--standalone",
+    "--nproc_per_node=4",
+    "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v6/tools/train_ts_joint_fullscale.py",
+    "worker",
+    "--output",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v6"
+  ],
+  "gpu_indices": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "world_size": 4,
+  "epochs": 7,
+  "seed": 0,
+  "log": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v6/training.log",
+  "augmentation_approval_sha256": "6f267985c250ddcd8d181039276dff606d317b0e217d23627939b7aeecb49e65",
+  "execution_microbatch": 100,
+  "visual_chunk": 64,
+  "loader_workers_per_rank": 2,
+  "prefetch_factor": 1
+}

@@ -1,0 +1,3357 @@
+{
+  "status": "complete",
+  "pid": 3946720,
+  "gpu_permit": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 0,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 3946720,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-03T12:34:34.879154+00:00"
+  },
+  "started_utc": "2026-10-03T12:34:41.426414+00:00",
+  "steps": [
+    {
+      "index": 0,
+      "warmup": true,
+      "total_seconds": 50.23942705290392,
+      "data_assembly_fused_seconds": 32.14040552498773,
+      "h2d_seconds": 0.33637171518057585,
+      "logical_forward_backward_seconds": 17.577428098069504,
+      "accelerator_backward_seconds": 3.969908354105428,
+      "accelerator_backward_calls": 1,
+      "clip_optimizer_scheduler_zero_seconds": 0.1291656419634819,
+      "ema_seconds": 0.03475399990566075,
+      "loss": 1.361231182694435,
+      "losses": {
+        "selection": 0.87109375,
+        "boundary": 0.6399542689323425,
+        "action": 1.1724600791931152,
+        "locator": 0.4648754298686981,
+        "match": 0.7741703987121582,
+        "invariance": 0.0
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 4.0,
+        "action": 5642.0,
+        "locator": 311.0,
+        "match": 305.0,
+        "invariance": 0.0
+      },
+      "module_events": [
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.18474290466308593
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015347711563110352
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015797247886657716
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01677824020385742
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.02151628875732422
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01677107238769531
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01623859214782715
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016874496459960937
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016769023895263673
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014426112174987793
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016889856338500975
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01677926445007324
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015144960403442383
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016773120880126953
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017269760131835937
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01678335952758789
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01677824020385742
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015340543746948243
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016792575836181642
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015557632446289063
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016781312942504883
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01677824020385742
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014927871704101562
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681817626953125
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015396863937377929
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680281639099121
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0168222713470459
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015256575584411621
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01678950309753418
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016118783950805664
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680076789855957
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01539891242980957
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01678643226623535
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015863807678222656
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679667282104492
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015654911994934084
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01678335952758789
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015727616310119628
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680281639099121
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015265791893005372
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680998420715332
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01599078369140625
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017504255294799806
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014268416404724121
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014898176193237305
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680998420715332
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015260671615600586
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679155158996582
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01785139274597168
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016899072647094726
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01683148765563965
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014575615882873535
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679667282104492
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679462432861328
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01428377628326416
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680691146850586
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015419391632080079
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679974365234375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681100845336914
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014341119766235352
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679052734375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01458073616027832
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679974365234375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679871940612793
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016126976013183594
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681203269958496
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014449664115905762
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680281639099121
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016918527603149415
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01448857593536377
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680076789855957
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01464627170562744
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679667282104492
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015416319847106934
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679462432861328
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014989312171936036
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681407928466797
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014642175674438476
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680179214477539
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014799872398376464
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681920051574707
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014231552124023437
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0168089599609375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014955519676208496
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.06531072235107421
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 1.127951416015625
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.006502399921417237
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.013913087844848633
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.00951910400390625
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.009182208061218262
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.01025331211090088
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.667386962890625
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0016762880086898804
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.010971136093139648
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.04294451141357422
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.10732236480712891
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.6204639282226563
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.001415168046951294
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.07732121276855469
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.04496691131591797
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.06382694244384765
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.6272129516601562
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0008960000276565552
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.024231935501098634
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.02557542419433594
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.06777241516113282
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.5640155029296875
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0009164800047874451
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.01728102493286133
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.019478527069091797
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.05702143859863281
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01568563175201416
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.02018611145019531
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0036372480392456055
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017507328033447265
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.004298751831054688
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01738444709777832
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.009863167762756348
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017228799819946287
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.00687718391418457
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017498111724853514
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01620070457458496
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01724006462097168
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015071231842041016
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017313791275024415
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0069324798583984375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01744588851928711
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017262592315673828
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01042841625213623
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017258495330810548
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.007709695816040039
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017504255294799806
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01728102493286133
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011288576126098633
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01740492820739746
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.004262911796569824
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01740083122253418
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017276927947998046
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015972352027893065
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017327104568481445
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.007983104228973388
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017526784896850587
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017278976440429687
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.005950463771820068
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01742848014831543
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01742438316345215
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011597824096679688
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01725132751464844
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0018903039693832398
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01740083122253418
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01428172779083252
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.008551424026489257
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01741619110107422
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011033599853515624
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017261568069458007
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0037898240089416506
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017434623718261717
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.004295680046081543
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01741926383972168
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.009868288040161132
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017261568069458007
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0069212160110473635
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017504255294799806
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015882240295410157
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017282047271728516
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015080448150634765
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017353727340698243
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.004321280002593994
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.018067455291748045
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017254400253295898
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.010248191833496094
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017327104568481445
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.004260863780975342
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017406976699829102
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01725132751464844
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011321344375610352
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017358848571777344
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.00430079984664917
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017528831481933595
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017270784378051757
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015887359619140624
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017300479888916014
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.007463935852050781
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017509376525878906
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01726464080810547
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.005485568046569824
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01742131233215332
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017265663146972657
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011601920127868653
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017254400253295898
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0019148800373077392
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01741823959350586
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01439948844909668
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.00899891185760498
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017515520095825195
+        }
+      ],
+      "peak_cuda_allocated_bytes": 33493064704,
+      "incomplete_module_events": 0,
+      "peak_cuda_reserved_bytes": 37228642304,
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_11",
+      "temporal_visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 0,
+        "deduplicated": true,
+        "forward_frame_references": 7506,
+        "unique_augmented_frames": 3962,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_33",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "1216061e4dffd7e0cd8c7923554e044cc477c3cba093b6d3788c84685c3e8f0c",
+            "references": 123,
+            "unique_frames": 79
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_19",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "ec5ce370757e4dc2df8807f6d97ee9082ee5100d6b3210423007f020554100f6",
+            "references": 123,
+            "unique_frames": 48
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_8",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "2169cdecfc7b3eb03890b8003bee7d13d775d7280557d9a00bb7e96b113eb209",
+            "references": 97,
+            "unique_frames": 65
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_35",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "d289d933eb6070c61845e07ea0f81daa7e511629aa9c7cd3c57bbd40845b97f3",
+            "references": 175,
+            "unique_frames": 104
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_42",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "da70c5a17428bd242baff217b75e46687dc6e52e791fd3d7c0b957cc23a4f69a",
+            "references": 257,
+            "unique_frames": 143
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_3",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "5d57442e5de5cd548d1adc8c09c64d66ed06a2b06dd27978d344fe6868a46b96",
+            "references": 309,
+            "unique_frames": 136
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_10",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "f6ae90e5bcea67412c2fa5e0013fedef5de765bdb14c714666b84f83e70b1027",
+            "references": 325,
+            "unique_frames": 121
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_12",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "4974420794028c6cda53e72cbd57b9fe1bc6e856366ac042e5f8f2d5ff56b03d",
+            "references": 257,
+            "unique_frames": 138
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_45",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c215fb2fbb8d39d900f558bc4901651208c1b464244f6cce24683f23abf24a3c",
+            "references": 197,
+            "unique_frames": 102
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_25",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "d50c15816628a38612df6eb851ae1f0da496f35f3569a02dd3df6f6c682a4d8f",
+            "references": 246,
+            "unique_frames": 138
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_24",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "7c8033cc1c56841b965e8094328eb23a223a220ff838bf9c1419e9568815e19a",
+            "references": 165,
+            "unique_frames": 96
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_44",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "3799cc8f27406fe06da35ba4976a1c81378411b143ac12eb51b927acf7bdee77",
+            "references": 287,
+            "unique_frames": 134
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_37",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c83f1b37b3bb4400addc5cea83f362fcfaa1ee111a9117727b2102ef68bc0032",
+            "references": 257,
+            "unique_frames": 116
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_13",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "e3039e43678861affbfc2df9f4c17a68bbde85519122f59d2d3c62be63c318af",
+            "references": 205,
+            "unique_frames": 121
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_36",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "98afca48ff2a0a3b14a23fadf26dfb2d851d9fedfb1bfe14e5780e5698a5b3d9",
+            "references": 164,
+            "unique_frames": 87
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_9",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "6614bce4c61a590f7697e2ccc1a382282cabd662afe3c2668f2608ebef068ebd",
+            "references": 171,
+            "unique_frames": 95
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_20",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "78c3cad8ad6179ca24d9941855d339b0a7a411821155f096f5ea0c54d49d7750",
+            "references": 123,
+            "unique_frames": 75
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_32",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "019c1ba33b61c1acbcc1a1c6ba82c42a62a0726dde79ccdbece261c6ac3829ff",
+            "references": 103,
+            "unique_frames": 71
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_34",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "366223d7cd898fca9c9c06c5f1009ca2716cb10f4d9eabc0f1da5b273509e110",
+            "references": 158,
+            "unique_frames": 101
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_33",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "66ea083c153adc65249e0a50123c188f98646a816d85c45ce7ae6cbef0a21e29",
+            "references": 123,
+            "unique_frames": 79
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_19",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e129c5da1c251488598827082881c58d77bf19f8f4f195866fe05be3318912d7",
+            "references": 123,
+            "unique_frames": 48
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_8",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "5433f4f8ce109fa2597bb45cfcaefd280ec9c60e4ae9c6e873c3eb807e5b1543",
+            "references": 97,
+            "unique_frames": 65
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_35",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "f241e3f430e37ee917ff69aa6792442b084ca391fe3ceed9d2b65b8c2b90f526",
+            "references": 175,
+            "unique_frames": 104
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_42",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "aff228afc122c25e263d069496a852a831024c88fefaae37a2cf741bff8e8785",
+            "references": 257,
+            "unique_frames": 143
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_3",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a67ec9ad0774005597b88e85b9ae6b61f2b273ac2e701d4f9455d5f3ba6e873d",
+            "references": 309,
+            "unique_frames": 136
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_10",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "f2650513849e08d014980241f24f5b9cab6dbbf91353047d652e6582e4b2ba9c",
+            "references": 325,
+            "unique_frames": 121
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_12",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "2975a663369b19f546637d559104afe0b076d8c62dd51349291bb8ad2ed94214",
+            "references": 257,
+            "unique_frames": 138
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_45",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "b94bf44014940198d4a63b7d1854d2b55885aacff61390e668d7f95c0ca0277f",
+            "references": 197,
+            "unique_frames": 102
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_25",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "63a92e67440b819102e7edde6d0f0c93c0e82f406477e3a84f7a841ba7c653d5",
+            "references": 246,
+            "unique_frames": 138
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_24",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "4df605932062abcd1c549801993b51c5afced12e8e3058905ffac32db1010231",
+            "references": 165,
+            "unique_frames": 96
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_44",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "d837d0b447e503cf73ac67213c03552afcac77a4196d33c881f55068930ff29b",
+            "references": 287,
+            "unique_frames": 134
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_37",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e63abd1f7bbf54a70dde066f706e6f9541ed5adcf67220e0bd878d9154a338ac",
+            "references": 257,
+            "unique_frames": 116
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_13",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "429573f447501a106a6acd09d97892d7c980457bcfb7d0f05aa66e3501c6be13",
+            "references": 205,
+            "unique_frames": 121
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_36",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "61da0624c2a3c30a2ef653b63e0ceff6b14a41261a5758703ee12c116593c396",
+            "references": 164,
+            "unique_frames": 87
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_9",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "525fd1611ed4ba44caed0ce547a29786740a5643c22d12c4b6d0f05a44f15c89",
+            "references": 171,
+            "unique_frames": 95
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_20",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a80e51879dd5a5945584e7fd91d5bc711df03f15d6727e92c6382710a31c41a7",
+            "references": 123,
+            "unique_frames": 75
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_32",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "0a7a8daaf1cf32dbbf979b8e6d14052783212b84a78f6bcc807bcf0235682319",
+            "references": 103,
+            "unique_frames": 71
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_34",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "278f52019dced3077250191384a1a4a7e3786c0cbb7e4ffcc3a753cc42762848",
+            "references": 158,
+            "unique_frames": 101
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_11",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "604e9c7c29b38a08deb620539d7fa481abff9e9fd0980bc443d86c0664eb3c0f",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_11",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "4a791c9615a3a536bb3b37d0dd11b47ceba6bbcde6334ccbf14e1d7731ea2b36",
+            "references": 11,
+            "unique_frames": 11
+          }
+        ],
+        "branches": {
+          "current": {
+            "references": 1468,
+            "unique_frames": 1380
+          },
+          "history": {
+            "references": 5818,
+            "unique_frames": 3444
+          },
+          "reference": {
+            "references": 198,
+            "unique_frames": 194
+          },
+          "prompt": {
+            "references": 22,
+            "unique_frames": 22
+          }
+        },
+        "deduplication_ratio": 1.89449772841999
+      },
+      "utilization_samples": [
+        {
+          "wall_clock": 1891830.933197955,
+          "utilization_percent": 3,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891831.534540451,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891832.136652008,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891832.737551796,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891833.339258703,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891833.938760003,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891834.540371714,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891835.140571539,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891835.738377836,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891836.336610259,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891836.936390313,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891837.536338414,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891838.136573633,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891838.737658868,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891839.340075697,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891839.944188748,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891840.545687484,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891841.176295405,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891842.074038397,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891842.67841541,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891843.280070555,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891843.882264054,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891844.484610629,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891845.104719942,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891845.703831316,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891846.308571678,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891846.908370381,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891847.509110495,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891848.110759123,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891848.712216178,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891849.313239973,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891849.911581815,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891850.608838504,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891851.221699664,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891851.823832968,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891852.427461799,
+          "utilization_percent": 0,
+          "memory_used_mib": 5585
+        },
+        {
+          "wall_clock": 1891853.03041167,
+          "utilization_percent": 0,
+          "memory_used_mib": 5587
+        },
+        {
+          "wall_clock": 1891853.707454722,
+          "utilization_percent": 0,
+          "memory_used_mib": 5587
+        },
+        {
+          "wall_clock": 1891854.313876964,
+          "utilization_percent": 0,
+          "memory_used_mib": 5589
+        },
+        {
+          "wall_clock": 1891854.914158285,
+          "utilization_percent": 0,
+          "memory_used_mib": 5589
+        },
+        {
+          "wall_clock": 1891855.516392127,
+          "utilization_percent": 2,
+          "memory_used_mib": 5591
+        },
+        {
+          "wall_clock": 1891856.119663343,
+          "utilization_percent": 0,
+          "memory_used_mib": 5591
+        },
+        {
+          "wall_clock": 1891856.721376615,
+          "utilization_percent": 0,
+          "memory_used_mib": 5593
+        },
+        {
+          "wall_clock": 1891857.322056012,
+          "utilization_percent": 0,
+          "memory_used_mib": 5593
+        },
+        {
+          "wall_clock": 1891857.925934894,
+          "utilization_percent": 2,
+          "memory_used_mib": 5595
+        },
+        {
+          "wall_clock": 1891858.526985078,
+          "utilization_percent": 0,
+          "memory_used_mib": 5595
+        },
+        {
+          "wall_clock": 1891859.140066206,
+          "utilization_percent": 2,
+          "memory_used_mib": 5599
+        },
+        {
+          "wall_clock": 1891859.740161867,
+          "utilization_percent": 0,
+          "memory_used_mib": 5599
+        },
+        {
+          "wall_clock": 1891860.36319329,
+          "utilization_percent": 0,
+          "memory_used_mib": 5601
+        },
+        {
+          "wall_clock": 1891860.960054976,
+          "utilization_percent": 0,
+          "memory_used_mib": 5601
+        },
+        {
+          "wall_clock": 1891861.559825841,
+          "utilization_percent": 0,
+          "memory_used_mib": 5603
+        },
+        {
+          "wall_clock": 1891862.159326498,
+          "utilization_percent": 0,
+          "memory_used_mib": 5603
+        },
+        {
+          "wall_clock": 1891862.758793755,
+          "utilization_percent": 0,
+          "memory_used_mib": 5603
+        },
+        {
+          "wall_clock": 1891863.362973714,
+          "utilization_percent": 90,
+          "memory_used_mib": 14145
+        },
+        {
+          "wall_clock": 1891863.96691428,
+          "utilization_percent": 5,
+          "memory_used_mib": 15645
+        },
+        {
+          "wall_clock": 1891864.571223134,
+          "utilization_percent": 84,
+          "memory_used_mib": 16317
+        },
+        {
+          "wall_clock": 1891865.177159616,
+          "utilization_percent": 73,
+          "memory_used_mib": 17107
+        },
+        {
+          "wall_clock": 1891865.781282963,
+          "utilization_percent": 78,
+          "memory_used_mib": 17779
+        },
+        {
+          "wall_clock": 1891866.742846546,
+          "utilization_percent": 22,
+          "memory_used_mib": 18125
+        },
+        {
+          "wall_clock": 1891867.348675641,
+          "utilization_percent": 9,
+          "memory_used_mib": 21597
+        },
+        {
+          "wall_clock": 1891867.958223054,
+          "utilization_percent": 13,
+          "memory_used_mib": 22041
+        },
+        {
+          "wall_clock": 1891868.561923895,
+          "utilization_percent": 11,
+          "memory_used_mib": 22343
+        },
+        {
+          "wall_clock": 1891869.168660236,
+          "utilization_percent": 11,
+          "memory_used_mib": 22959
+        },
+        {
+          "wall_clock": 1891869.903294523,
+          "utilization_percent": 11,
+          "memory_used_mib": 25347
+        },
+        {
+          "wall_clock": 1891870.508827079,
+          "utilization_percent": 11,
+          "memory_used_mib": 26653
+        },
+        {
+          "wall_clock": 1891871.110483517,
+          "utilization_percent": 12,
+          "memory_used_mib": 29469
+        },
+        {
+          "wall_clock": 1891871.712984281,
+          "utilization_percent": 11,
+          "memory_used_mib": 30137
+        },
+        {
+          "wall_clock": 1891872.316272595,
+          "utilization_percent": 4,
+          "memory_used_mib": 32607
+        },
+        {
+          "wall_clock": 1891872.919071983,
+          "utilization_percent": 21,
+          "memory_used_mib": 33415
+        },
+        {
+          "wall_clock": 1891873.522371451,
+          "utilization_percent": 36,
+          "memory_used_mib": 34251
+        },
+        {
+          "wall_clock": 1891874.13340613,
+          "utilization_percent": 22,
+          "memory_used_mib": 34251
+        },
+        {
+          "wall_clock": 1891874.73305753,
+          "utilization_percent": 22,
+          "memory_used_mib": 35123
+        },
+        {
+          "wall_clock": 1891875.33452436,
+          "utilization_percent": 39,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891875.936492301,
+          "utilization_percent": 21,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891876.536605243,
+          "utilization_percent": 18,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891877.14973712,
+          "utilization_percent": 86,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891877.757661232,
+          "utilization_percent": 92,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891878.364615859,
+          "utilization_percent": 88,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891878.969025832,
+          "utilization_percent": 90,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891879.573927376,
+          "utilization_percent": 97,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891880.175423134,
+          "utilization_percent": 92,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891880.778843558,
+          "utilization_percent": 88,
+          "memory_used_mib": 36061
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "warmup": false,
+      "total_seconds": 35.7843211540021,
+      "data_assembly_fused_seconds": 19.88942245603539,
+      "h2d_seconds": 0.33899175003170967,
+      "logical_forward_backward_seconds": 15.461824643891305,
+      "accelerator_backward_seconds": 3.8068854298908263,
+      "accelerator_backward_calls": 1,
+      "clip_optimizer_scheduler_zero_seconds": 0.05716750491410494,
+      "ema_seconds": 0.03319859504699707,
+      "loss": 1.3305555628538133,
+      "losses": {
+        "selection": 0.87109375,
+        "boundary": 0.6501671671867371,
+        "action": 1.1518112421035767,
+        "locator": 0.36289557814598083,
+        "match": 0.7656695246696472,
+        "invariance": 0.0
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 4.0,
+        "action": 5669.0,
+        "locator": 367.0,
+        "match": 366.0,
+        "invariance": 0.0
+      },
+      "module_events": [
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017531904220581054
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680384063720703
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015574015617370606
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679462432861328
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017725439071655275
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016780288696289062
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015837183952331545
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679871940612793
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016120832443237306
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01677926445007324
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015589376449584962
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016792575836181642
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016088064193725587
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680384063720703
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016788480758666992
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017896448135375977
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016865280151367186
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014268416404724121
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016792575836181642
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015960063934326172
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0176312313079834
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013973504066467286
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680384063720703
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015241215705871582
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680588722229004
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015269887924194337
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679052734375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016408575057983397
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016825344085693358
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013826047897338867
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680691146850586
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015619071960449218
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679667282104492
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013616127967834473
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680588722229004
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015370240211486816
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015457280158996582
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01741107177734375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014036992073059081
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014673919677734374
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681100845336914
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01661030387878418
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681100845336914
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01520844841003418
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680384063720703
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013709312438964843
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01680588722229004
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014078975677490235
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679871940612793
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014044159889221192
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01682022476196289
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0167956485748291
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016902143478393555
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016910335540771485
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014817279815673828
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016916479110717773
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01408409595489502
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681407928466797
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01436569595336914
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681203269958496
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0136878080368042
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01820569610595703
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014467071533203125
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01681715202331543
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015342592239379883
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016793600082397463
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01408614444732666
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679155158996582
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013527039527893067
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016909311294555664
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013854720115661622
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679769515991211
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01355059242248535
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014055423736572266
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.019771392822265626
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.3179468688964844
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.006044672012329101
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.009788415908813476
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.00921497631072998
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.009142271995544434
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.009060352325439454
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.550927734375
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.001210368037223816
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.01023692798614502
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.019998720169067383
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.024251392364501953
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 1.03370458984375
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0012605439424514771
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.010964991569519043
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.016735231399536133
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.05867520141601563
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.5209749145507813
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.001026047945022583
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.010810367584228516
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.01580339241027832
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.05421158218383789
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.4947958068847656
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0012892160415649413
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.010530816078186036
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.022684671401977538
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.0786534423828125
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679667282104492
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01569279956817627
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.018176000595092775
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.004037631988525391
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01761996841430664
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.005788671970367432
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01765990447998047
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011408384323120118
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01743667221069336
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016004095077514647
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017282047271728516
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011791359901428223
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01725542449951172
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.008797183990478515
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017497087478637697
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01221939182281494
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01724313545227051
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.012109824180603027
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01724415969848633
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015293439865112305
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01724723243713379
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01725132751464844
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017238016128540038
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017286144256591796
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.010910719871520995
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017348608016967772
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01407692813873291
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017258495330810548
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.010637311935424805
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01736396789550781
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01527295970916748
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017361919403076173
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017153024673461914
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017349632263183593
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.012708864212036132
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.012722175598144531
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017253376007080077
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.00943616008758545
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014210047721862793
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017458175659179686
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0039372799396514896
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01740492820739746
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.005666816234588623
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017467391967773437
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011215871810913085
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017260543823242186
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015755264282226563
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017250303268432618
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011871232032775878
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017258495330810548
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.008796159744262694
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017510400772094727
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011950079917907714
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017265663146972657
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.011949055671691895
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01726464080810547
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013073408126831054
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01735577583312988
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017297407150268555
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01747148895263672
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017364992141723632
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.010921983718872071
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017359872817993165
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01399295997619629
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017364992141723632
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.010460160255432128
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017358848571777344
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015263744354248047
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017366016387939453
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017318912506103516
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017361919403076173
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.012718079566955566
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016083967208862304
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017434623718261717
+        }
+      ],
+      "peak_cuda_allocated_bytes": 39532601856,
+      "incomplete_module_events": 0,
+      "peak_cuda_reserved_bytes": 43700453376,
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_36",
+      "temporal_visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 1,
+        "deduplicated": true,
+        "forward_frame_references": 7546,
+        "unique_augmented_frames": 3750,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_42",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "5d3d110d7da55d71ab445e6648cbde1d3a3b77224e6d6c73c0b4d6a423341e29",
+            "references": 201,
+            "unique_frames": 93
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_27",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0e84aa8b5e693265a15c2a71b96f7b2eac9fc1aa20ac27b48b8c4859464887b1",
+            "references": 82,
+            "unique_frames": 46
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_10",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "e5a9b45f58af1c778adcf5f8db9f7bf00317c4cae4c8725de502263efd766d56",
+            "references": 324,
+            "unique_frames": 127
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_39",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c086681164a3f58a6d0e93b3033b2a3b89a452fec208250dfe020e5dbb9f8bc2",
+            "references": 257,
+            "unique_frames": 117
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_16",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c17330d645ef7bcbf6940de0eed084535c3a08a52f31d3191eb2bed2db14393d",
+            "references": 205,
+            "unique_frames": 98
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_46",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "6967f8f4768e9a3370498993de7e80f1840e59779890dbcde8ff4622ca272665",
+            "references": 248,
+            "unique_frames": 111
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_9",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "51b73b313d2736a7b4e370ea8090346e54357a2085e1c280f00f5b273910abfd",
+            "references": 186,
+            "unique_frames": 100
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_21",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "2edf72a32845a91959eb2d2aed0203ad8c31d2e52b4915e633b09b2413a255c8",
+            "references": 246,
+            "unique_frames": 128
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_13",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "800de6fee0c2b6f771b95a8ae86f77bdf73a1a0ae933bb9cecf18029d9566483",
+            "references": 370,
+            "unique_frames": 168
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_15",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "72125ac44b7d06d4dea963a75a692d97b765ff0e7596f3de4d1deb99d335ff08",
+            "references": 164,
+            "unique_frames": 106
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_5",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0403a747e9fa4c00b3ddc29cafa6434a698a62e80f85ea9fa1413ca7b513d146",
+            "references": 175,
+            "unique_frames": 106
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_0",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "9ca92daf9500f6e3124bf2766f8b66d23108b4f4b798f6da0a94cb69422e7ac2",
+            "references": 164,
+            "unique_frames": 89
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_30",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "1933a6d17c633b5e4e22979f0f072e0b2c5fbc9ebecfde6bef96e90f901d8c8d",
+            "references": 257,
+            "unique_frames": 105
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_12",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "74b52392de8bb0b08de8207a6f5ac99a5f4f6980f95cacfca8589b5091de8a6c",
+            "references": 226,
+            "unique_frames": 120
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_43",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "65dcbf2b7c3ca0b82ca55d9553dd50f692a7f05611404ab7ddca674a76e429fd",
+            "references": 246,
+            "unique_frames": 102
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_8",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "bc163394e2aae294d7a1168d10ccd7d34b6876527aadb5f891073ad2595884a9",
+            "references": 154,
+            "unique_frames": 80
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_3",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "a66757651f5aad943f6a8b1065e6ff8b769c52ae869d520ba02d7562607b2e5c",
+            "references": 123,
+            "unique_frames": 72
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_47",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "ae5372ddcc477667a6cd85347de0c6a983e483699a87621685d391dd287c540e",
+            "references": 93,
+            "unique_frames": 68
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_26",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "98fe5bc848a0f916b9185e2445cf06768bb51053d4af61c39cb4f81d5b8408ff",
+            "references": 41,
+            "unique_frames": 28
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_42",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "465a634e6424dec4adc973157ee82cdf4df76a29d58c7893126a998d66a61970",
+            "references": 201,
+            "unique_frames": 93
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_27",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "94f13d70601b9f57b8a27417dffc46cd65416db1788a77ebe815dbe16534cb68",
+            "references": 82,
+            "unique_frames": 46
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_10",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "24a805903b190943245c159a42a6e11e172671db1db23ada9c7efd2835aa807d",
+            "references": 324,
+            "unique_frames": 127
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_39",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "d31f5cb2b95483eb404d06a51f835a035948c4a3127a82d078af84c96d293c14",
+            "references": 257,
+            "unique_frames": 117
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_16",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "3769091206fda89422084cd2ef7f024e00fa3198243db284abe2a3dd8a324edd",
+            "references": 205,
+            "unique_frames": 98
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_46",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "910484a8464a30d541b87e4180af33c411c7768dc3ab8b309721f7dbe06bd414",
+            "references": 248,
+            "unique_frames": 111
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_9",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "c67561b873c984fd192da9536b7e276f9a75882316bf9491e1949428405e1a33",
+            "references": 186,
+            "unique_frames": 100
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_21",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "f78e4f0aed7daa119c18dc28a5c05abe0ed854f1453e4c9c67b68987a7b74187",
+            "references": 246,
+            "unique_frames": 128
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_13",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "26cbba0864904528350061becfb7d5116be278989306d6339843d7272d53eeee",
+            "references": 370,
+            "unique_frames": 168
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_15",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "9d865dea9e336c3032376b277b2b114f98602605326fe437609df347e264106c",
+            "references": 164,
+            "unique_frames": 106
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_5",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "f7cfffe695eebaac597856c4682557d0a2a434e17b15f0a792bd39bfc4aecaed",
+            "references": 175,
+            "unique_frames": 106
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_0",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "00e067c5f19392dd36d67109712cc732154971d13b5d472088dbb1b0c33a4e26",
+            "references": 164,
+            "unique_frames": 89
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_30",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "70cf05ea84263c6a424c688d7a9c3396c6a96aaf2888fcae059fcfc24ead0052",
+            "references": 257,
+            "unique_frames": 105
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_12",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "8dd7d624f2e8335dba5c3713ed93e57ba015b3a43dfc27ff34ef9fbacb6e7cf1",
+            "references": 226,
+            "unique_frames": 120
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_43",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e7c6d052e11d2fbaa162f0f048a565d81d8b02969ee261a6bd2acc0501448206",
+            "references": 246,
+            "unique_frames": 102
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_8",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "b967085120ecb38f996b40ddbdef8e620e9e1bca12d972cdaf1d040bf433bec1",
+            "references": 154,
+            "unique_frames": 80
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_3",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "c58da039249c5ea9b491cd6d02bd3e4252f249a8879bafa0827f4abd11901474",
+            "references": 123,
+            "unique_frames": 72
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_47",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a978df01459bda67a4e504052e299e2b39cfbe45a06636381d5fd0d990002c73",
+            "references": 93,
+            "unique_frames": 68
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_26",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "f973e2d632ac9cacd7ebc30c6b0c2ed0de6a206e9da26bbc3800ee7ec8aa3558",
+            "references": 41,
+            "unique_frames": 28
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_36",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "8cb783ae154381f17b13199bf6621e7ef02d78757f383161a66877bf946fd572",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5::demo_36",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "7a40cd027caa068d099eda187c1f05628ac48c45911a5bebd11c62dd7b2ec526",
+            "references": 11,
+            "unique_frames": 11
+          }
+        ],
+        "branches": {
+          "current": {
+            "references": 1468,
+            "unique_frames": 1372
+          },
+          "history": {
+            "references": 5856,
+            "unique_frames": 3296
+          },
+          "reference": {
+            "references": 200,
+            "unique_frames": 198
+          },
+          "prompt": {
+            "references": 22,
+            "unique_frames": 22
+          }
+        },
+        "deduplication_ratio": 2.0122666666666666
+      },
+      "utilization_samples": [
+        {
+          "wall_clock": 1891881.385634665,
+          "utilization_percent": 6,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891881.9868173,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891882.588161993,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891883.192592247,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891883.794273926,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891884.395751697,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891885.000637584,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891885.599597427,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891886.201881542,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891886.804446199,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891887.40819907,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891888.010604435,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891888.615411849,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891889.216322661,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891889.816401937,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891890.427125508,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891891.031825914,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891891.63240496,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891892.236515931,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891892.839082107,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891893.438432979,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891894.041424459,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891894.647411073,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891895.248984681,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891895.853175991,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891896.456230175,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891897.059228274,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891897.665092946,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891898.266170649,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891898.86821963,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891899.471517085,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891900.074255301,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891900.677092485,
+          "utilization_percent": 0,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891901.280582559,
+          "utilization_percent": 92,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891901.88841132,
+          "utilization_percent": 87,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891902.495340097,
+          "utilization_percent": 70,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891903.100190982,
+          "utilization_percent": 90,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891903.709558134,
+          "utilization_percent": 11,
+          "memory_used_mib": 36061
+        },
+        {
+          "wall_clock": 1891904.313294519,
+          "utilization_percent": 11,
+          "memory_used_mib": 37901
+        },
+        {
+          "wall_clock": 1891904.915497379,
+          "utilization_percent": 10,
+          "memory_used_mib": 37901
+        },
+        {
+          "wall_clock": 1891906.026139387,
+          "utilization_percent": 13,
+          "memory_used_mib": 37901
+        },
+        {
+          "wall_clock": 1891906.631601722,
+          "utilization_percent": 15,
+          "memory_used_mib": 37901
+        },
+        {
+          "wall_clock": 1891907.238536694,
+          "utilization_percent": 12,
+          "memory_used_mib": 37901
+        },
+        {
+          "wall_clock": 1891907.839806053,
+          "utilization_percent": 16,
+          "memory_used_mib": 37901
+        },
+        {
+          "wall_clock": 1891908.450464382,
+          "utilization_percent": 16,
+          "memory_used_mib": 38353
+        },
+        {
+          "wall_clock": 1891909.056766897,
+          "utilization_percent": 37,
+          "memory_used_mib": 39283
+        },
+        {
+          "wall_clock": 1891909.662866607,
+          "utilization_percent": 37,
+          "memory_used_mib": 40229
+        },
+        {
+          "wall_clock": 1891910.268230534,
+          "utilization_percent": 22,
+          "memory_used_mib": 40229
+        },
+        {
+          "wall_clock": 1891910.871219218,
+          "utilization_percent": 21,
+          "memory_used_mib": 41185
+        },
+        {
+          "wall_clock": 1891911.477200973,
+          "utilization_percent": 46,
+          "memory_used_mib": 42235
+        },
+        {
+          "wall_clock": 1891912.080996033,
+          "utilization_percent": 18,
+          "memory_used_mib": 42235
+        },
+        {
+          "wall_clock": 1891912.686453007,
+          "utilization_percent": 19,
+          "memory_used_mib": 42235
+        },
+        {
+          "wall_clock": 1891913.341186323,
+          "utilization_percent": 87,
+          "memory_used_mib": 42235
+        },
+        {
+          "wall_clock": 1891913.94578457,
+          "utilization_percent": 97,
+          "memory_used_mib": 42235
+        },
+        {
+          "wall_clock": 1891914.549875748,
+          "utilization_percent": 97,
+          "memory_used_mib": 42235
+        },
+        {
+          "wall_clock": 1891915.154346173,
+          "utilization_percent": 85,
+          "memory_used_mib": 42235
+        },
+        {
+          "wall_clock": 1891915.764413008,
+          "utilization_percent": 97,
+          "memory_used_mib": 42235
+        },
+        {
+          "wall_clock": 1891916.370317358,
+          "utilization_percent": 97,
+          "memory_used_mib": 42235
+        }
+      ]
+    }
+  ],
+  "optimizer_updates": 2,
+  "configuration_sha256": "1d79252555184eba6db8dbeb351e2d92aaad3bef0eb7e4af590621db740c81b2",
+  "logical_source": "/home/guanchenhao/TS_BPP/implementation/tsbpp/logical_batch_gradients.py",
+  "logical_source_sha256": "294d034c9546f00b66c8e970c0c902bf80c89efed626a3dcf01a12e0098b23d2",
+  "physical_world_size": 1,
+  "optimizer_world_size": 4,
+  "distributed_communication_measured": false,
+  "temporal_unroll": 4,
+  "history_size": 8,
+  "query_rows": 100,
+  "microbatch_size": 100,
+  "scheduler_total_steps": 182868,
+  "scheduler_note": "Retain original unsharded loader horizon; this single-device engineering profile does not emulate process-scaled scheduler stepping.",
+  "finished_utc": "2026-10-03T12:38:02.659632+00:00",
+  "limitation": "One warmup and one measured real task batch; inclusive CUDA events overlap and cannot be summed. No distributed communication, rollout or success evidence. Backward callback excludes deferred direct representation VJP. Model-level backbone hooks cover query calls and checkpoint recomputation; prompt uses direct forward_features/head and is excluded from those hooks.",
+  "optimizer_state_step_counts": [
+    2
+  ]
+}

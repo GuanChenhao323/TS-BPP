@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "resolved_config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+  "native_workspace_matches_frozen_protocol": true,
+  "epoch_resume_matches_frozen_protocol": true,
+  "base_policy_source_matches_local": true,
+  "unique_parameter_elements": 518846118,
+  "exported_state_tensor_count": 967,
+  "ema_parameter_count": 658,
+  "note": "State dict repeats shared-module aliases; 967 exported tensors are not 967 independent Parameter objects."
+}

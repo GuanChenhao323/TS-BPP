@@ -1,0 +1,54 @@
+{"command": [".conda/envs/bpp-cu128/bin/python", "-m", "unittest", "test_causal_replay", "test_hdf5_replay", "test_canonical_libero_hooks", "test_cross_episode_batching", "-v"], "environment": {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": "BPP:TS_BPP/implementation:TS_BPP/implementation/tests", "OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "CUDA_VISIBLE_DEVICES": ""}}
+/home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/lib/python3.10/site-packages/open3d/__init__.py:80: ImportWarning: Open3D was built with CUDA support, but no suitable CUDA devices found. If your system has CUDA devices, check your CUDA drivers and runtime.
+  warnings.warn(
+test_default_r0_unchanged_and_reuse_cannot_cross_time_protocols (test_causal_replay.CausalDatasetTests) ... ok
+test_native_minibatch_normalizer_and_val_use_the_same_virtual_contract (test_causal_replay.CausalDatasetTests) ... ok
+test_native_prompt_chunker_shifts_actions_once_and_retains_terminal_separately (test_causal_replay.CausalDatasetTests) ... ok
+test_r1_shared_batch_keeps_one_prompt_and_distinct_episodes (test_causal_replay.CausalDatasetTests) ... ok
+test_train_only_evidence_cannot_silently_enable_val_and_unselected_files_unread (test_causal_replay.CausalDatasetTests) ... ok
+test_native_query_sampler_no_cross_episode_future_and_padding_parity (test_causal_replay.CausalReplayTests) ... ok
+test_physical_length_preserved_and_every_virtual_key_has_correct_offset (test_causal_replay.CausalReplayTests) ... ok
+test_rehashed_but_wrong_npz_indices_are_still_rejected (test_causal_replay.CausalReplayTests) ... ok
+test_rgb_fancy_indices_pickle_and_terminal_never_enter_query_axis (test_causal_replay.CausalReplayTests) ... ok
+test_tampering_unknown_uid_test_and_length_one_rejected_before_hdf5_open (test_causal_replay.CausalReplayTests) ... ok
+test_converter_manifest_schema_and_explicit_path_override (test_hdf5_replay.Hdf5ReplayTests) ... ok
+test_fork_and_spawn_workers_open_independent_bounded_handles (test_hdf5_replay.Hdf5ReplayTests) ... ok
+test_lru_and_pickle_do_not_keep_open_handles (test_hdf5_replay.Hdf5ReplayTests) ... ok
+test_native_numeric_parity_all_keys_and_episode_boundaries (test_hdf5_replay.Hdf5ReplayTests) ... ok
+test_native_pair_prompts_and_prompt_only_match_eager_buffer (test_hdf5_replay.Hdf5ReplayTests) ... ok
+test_native_sampler_matches_eager_buffer_and_keeps_task_uid_groups (test_hdf5_replay.Hdf5ReplayTests) ... ok
+test_readonly_and_invalid_metadata_fail_explicitly (test_hdf5_replay.Hdf5ReplayTests) ... ok
+test_rgb_fancy_indices_restore_duplicates_order_and_cross_file_boundaries (test_hdf5_replay.Hdf5ReplayTests) ... ok
+test_roles_filtered_before_any_file_open_and_training_mask_is_fixed (test_hdf5_replay.Hdf5ReplayTests) ... ok
+test_default_pairing_remains_native_including_epoch_shuffle (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+test_explicit_train_subset_and_reused_prompt_buffer (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+test_fixed_validation_and_normalizer_exclude_other_tasks_and_test (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+test_language_tokenizer_receives_source_text_and_parent_getitem_is_inherited (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+test_native_minibatch_matches_and_no_cache_is_created (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+test_runner_constructor_selects_exact_task_role_and_does_not_override_run (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+test_strict_missing_candidates_and_shared_prompt_bypass_are_rejected (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+test_strict_pair_seed_reproducibility_and_epoch_refresh (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+test_strict_pairing_keeps_mask_and_non_ec_prompt_constraints (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+test_strict_pairs_are_task_role_and_episode_uid_scoped (test_canonical_libero_hooks.CanonicalHookTests) ... ok
+/home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/lib/python3.10/site-packages/gym/envs/registration.py:250: DeprecationWarning: SelectableGroups dict interface is deprecated. Use select.
+  for plugin in metadata.entry_points().get(entry_point, []):
+/home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/lib/python3.10/site-packages/skimage/util/dtype.py:27: DeprecationWarning: `np.bool8` is a deprecated alias for `np.bool_`.  (Deprecated NumPy 1.24)
+  np.bool8: (False, True),
+test_action_mse_and_validation_keep_strict_individual_pairs (test_cross_episode_batching.CrossEpisodeBatchingTests) ... ok
+test_balanced_and_unbalanced_lengths_match_native_task_mapping (test_cross_episode_batching.CrossEpisodeBatchingTests) ... ok
+test_insufficient_queries_or_mismatched_views_fail_before_sampling (test_cross_episode_batching.CrossEpisodeBatchingTests) ... ok
+test_native_r0_entry_and_random_outputs_are_unmodified (test_cross_episode_batching.CrossEpisodeBatchingTests) ... ok
+test_prompt_is_selected_before_any_query_load (test_cross_episode_batching.CrossEpisodeBatchingTests) ... ok
+test_query_and_prompt_masks_and_ec_rules_are_preserved (test_cross_episode_batching.CrossEpisodeBatchingTests) ... ok
+test_seed_reproducibility_and_pickle_preserves_plan_references (test_cross_episode_batching.CrossEpisodeBatchingTests) ... ok
+test_shared_prompt_dimension_one_and_every_query_has_different_uid (test_cross_episode_batching.CrossEpisodeBatchingTests) ... ok
+test_workspace_run_scope_restores_symbols_on_success_error_and_nested_attempt (test_cross_episode_batching.CrossEpisodeBatchingTests) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 4.752s
+
+OK
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+
+EXIT_CODE=0

@@ -1,0 +1,23 @@
+{
+  "scope": "frozen CPU engineering tests of window-reference candidate",
+  "native_revision": "ec29e62dde999ac3423df7d99a773c1dd28b480e",
+  "tests": [
+    "test_training_reference",
+    "test_structured_training",
+    "test_ts_structure_pilot",
+    "test_canonical_joint_batch",
+    "test_joint_configuration",
+    "test_joint_workspace",
+    "test_history_matched_bpp"
+  ],
+  "exit_code": 0,
+  "elapsed_seconds": 149.02546136686578,
+  "frozen_source_changes": [],
+  "source_receipt_sha256": "bfd4ae3427589384839e7859374da2397de5b76d3d8b1c3c1df51d7323aa33d4",
+  "tests_log_sha256": "507f574e52aa0c565449662bd2671a149119d9b2f08485a6aa538ce8ad2c232f",
+  "cuda_used": false,
+  "formal_training_started": false,
+  "real_effect_labels_admitted": false,
+  "benchmark_success_measured": false,
+  "final_history_design_selected": false
+}

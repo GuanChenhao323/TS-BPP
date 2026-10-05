@@ -1,0 +1,50 @@
+# Local credentials and authentication material
+password.txt
+**/password*.txt
+**/*credentials*.json
+**/.env
+**/.env.*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Runtime caches, environments and transient files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.conda/
+wandb/
+*.lock
+*.tmp
+*.part
+*.swp
+
+# Model/optimizer state and data arrays stay on the GPU server
+*.ckpt
+*.pt
+*.pth
+*.pkl
+*.pickle
+*.bin
+*.safetensors
+*.npz
+*.npy
+*.hdf5
+*.h5
+*.zarr/
+datasets/
+checkpoints/
+training_state/
+
+# Transport archives and operating-system metadata
+*.zip
+*.tar
+*.tar.gz
+*.7z
+.DS_Store
+Thumbs.db

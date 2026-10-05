@@ -1,0 +1,23 @@
+{
+  "purpose": "Author LIBERO-Gen Chain reference inference only; not low-N initialization",
+  "transport": "official HTTPS -> RAM -> SSH SFTP",
+  "plan_sha256": "f54bcf31468cf03ea53f8ca38b98bb287a774a6567d8ca707fd03496e5873b11",
+  "started_utc": "2026-10-01T05:20:27.173426+00:00",
+  "files": [
+    {
+      "repo": "austinpatel/liberogen_goal_chain",
+      "revision": "ab2ce394ad4a30b83356083ebdd32cb528be87f2",
+      "url": "https://huggingface.co/austinpatel/liberogen_goal_chain/resolve/ab2ce394ad4a30b83356083ebdd32cb528be87f2/liberogen_goal_chain_behavior_prompting.ckpt",
+      "local_relative": "liberogen_goal_chain_behavior_prompting.ckpt",
+      "bytes": 6915881550,
+      "sha256": "f37e769c9460810be5f59b0ed77e1503c9dbbf2ed9780da85fe2760aac0ef7b4",
+      "destination": "/data/guanchenhao/ts_bpp/models/author_libero_gen/liberogen_goal_chain_behavior_prompting.ckpt",
+      "resumed_bytes": 0,
+      "remote_sha256_verified": true,
+      "http_attempts": 1,
+      "interruptions": [],
+      "elapsed_seconds": 850.5345852090977
+    }
+  ],
+  "completed_utc": "2026-10-01T05:34:38.445963+00:00"
+}

@@ -1,0 +1,25 @@
+{
+  "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_33",
+  "source_manifest_sha256": "11b900202997ce3967473c009f9c83b1179fda6a349ff41cecd91e3e25fa8ff7",
+  "time_contract_sha256": "c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd",
+  "evidence_type": "source_stratum_protocol_v1",
+  "clock_column_sha256": "16d8a4983ac42be2e1627c199d9e99376ae408c4571165af9aee6805fbc776cc",
+  "raw_length": 79,
+  "command_first_last": [
+    0.25000000000000017,
+    4.149999999999765
+  ],
+  "dt_min_max": [
+    0.04999999999999449,
+    0.050000000000000044
+  ],
+  "observation_availability": "obs[i] at command[i+1]; terminal at command[-1]+0.05",
+  "action_completion": "command[i]+0.05; derived macro-control clock, not sensor timestamp",
+  "execution_mask_basis": "All archived source commands are recorded executed under reviewed source protocol; not physical correctness audit",
+  "imitation_mask_basis": "Preserve published R1 BC target inclusion: action_has_stored_pre_obs; no new completion/quality certification",
+  "manual_reset_basis": "Reviewed contiguous single archived episode/source protocol and 20Hz clock; no intra-episode reset assumed, not a per-frame hidden-state proof",
+  "execution_valid_count": 79,
+  "imitation_valid_count": 78,
+  "manual_reset_count": 0,
+  "privilege_use": "Only states[:,0] for time; no other sim state used"
+}

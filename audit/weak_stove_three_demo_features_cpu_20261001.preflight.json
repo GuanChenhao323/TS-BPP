@@ -1,0 +1,48 @@
+{
+  "observed_utc": "2026-10-01T10:19:45.683749+00:00",
+  "cpu_count": 112,
+  "affinity_count": 112,
+  "loadavg": [
+    22.7294921875,
+    25.59716796875,
+    26.74365234375
+  ],
+  "cpu_busy_fraction_500ms": 0.18264595607927156,
+  "mem_available": "930020424 kB",
+  "files": [
+    {
+      "path": "/home/guanchenhao/TS_BPP/tools/extract_weak_window_features.py",
+      "expected_sha256": "d8afcff1ae1d61c0e590034954d32097ee574d10d675a2302a74a3c36308f753",
+      "actual_sha256": "d8afcff1ae1d61c0e590034954d32097ee574d10d675a2302a74a3c36308f753",
+      "match": true,
+      "bytes": 25775
+    },
+    {
+      "path": "/home/guanchenhao/TS_BPP/tools/audit_canonical_duplicates.py",
+      "expected_sha256": "446d5a3badf2472f545de70b05a5a30d8129ce5a7842417cfd83e39929bd7952",
+      "actual_sha256": "446d5a3badf2472f545de70b05a5a30d8129ce5a7842417cfd83e39929bd7952",
+      "match": true,
+      "bytes": 19599
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1/manifest.json",
+      "expected_sha256": "c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd",
+      "actual_sha256": "c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd",
+      "match": true,
+      "bytes": 2643
+    },
+    {
+      "path": "/data/guanchenhao/hf_cache/hub/models--timm--vit_base_patch16_clip_224.openai/snapshots/977e3dd0ec55ab8da155f2fbeb6b5f54948b6e3d/pytorch_model.bin",
+      "expected_sha256": "53b401837e5baa82115d3b6db60c6fff43cfd1a6412e48ed0193d54a69d2f993",
+      "actual_sha256": "53b401837e5baa82115d3b6db60c6fff43cfd1a6412e48ed0193d54a69d2f993",
+      "match": true,
+      "bytes": 598594981
+    }
+  ],
+  "all_required_hashes_match": true,
+  "selection_existing": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_pilot_20261001/selection.json",
+  "selection_sha256": "d48e70e61c50ce5393a0346298b194fb34999f146be659c6d62609dbd1f234c3",
+  "output_exists": false,
+  "local_selection_path": "TS_BPP/audit/weak_stove_three_demo_pilot_20261001/selection.json",
+  "local_selection_sha256": "d48e70e61c50ce5393a0346298b194fb34999f146be659c6d62609dbd1f234c3"
+}

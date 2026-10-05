@@ -1,0 +1,171 @@
+{
+  "started_utc": "2026-10-01T11:19:53.308575+00:00",
+  "pid": 1590382,
+  "plan_sha256": "cf0ebd37dee9d6c6d0f5364d29c9530ac6929400bba53c0cf99dc23c17d8bdd3",
+  "gpu_before": {
+    "checked_utc": "2026-10-01T11:19:53.308519+00:00",
+    "physical_gpu": 2,
+    "uuid": "GPU-0aca81d0-8550-40f7-2fee-1081b2d337e1",
+    "gpu_query": "2, GPU-0aca81d0-8550-40f7-2fee-1081b2d337e1, 4, 0",
+    "compute_processes": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83, 296983, /home/ningjiahong/nanochat/.venv/bin/python, 418\nGPU-de37938e-212a-cb7a-9ae0-348d05892b90, 1505884, /data/guanchenhao/envs/bpp-cu128/bin/python, 5036\n",
+    "graphics_and_compute_pmon": "# gpu         pid   type     sm    mem    enc    dec    jpg    ofa    command \n# Idx           #    C/G      %      %      %      %      %      %    name \n    2          -     -      -      -      -      -      -      -    -              \n"
+  },
+  "budget_before": {
+    "audit": 309669125,
+    "models": 9679699583,
+    "data": 131297326365,
+    "tmp": 1258628,
+    "runs": 19393659073
+  },
+  "private_config_sha256": "82048c5b43b92388481414c45c4ba93e48bfba3f8b268588d5c25d8e32789450",
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-B",
+    "/home/guanchenhao/TS_BPP/tools/collect_libero_recovery.py",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--source-manifest",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5.manifest.json",
+    "--source-manifest-sha256",
+    "34002b684b55e4f7c1dd8e5f95a0cf2904726d3b9cb0e043e00db5090cc31142",
+    "--demo",
+    "demo_44",
+    "--bddl",
+    "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10.bddl",
+    "--output-dir",
+    "/data/guanchenhao/ts_bpp/data/recovery/recovery_transport_drop_trial_20261001T110620Z/trial_004",
+    "--audit-dir",
+    "/data/guanchenhao/ts_bpp/audit/recovery_transport_drop_trial_20261001T110620Z/trial_004",
+    "--seed",
+    "7",
+    "--offset-x",
+    "0.02",
+    "--offset-y",
+    "0.0",
+    "--close-steps",
+    "8",
+    "--offset-tolerance-m",
+    "0.003",
+    "--recovery-protocol",
+    "transport-drop-retry-v1",
+    "--transport-drop-separation-m",
+    "0.02",
+    "--max-steps",
+    "1500"
+  ],
+  "environment": {
+    "LIBERO_CONFIG_PATH": "/data/guanchenhao/libero_config",
+    "CUDA_VISIBLE_DEVICES": "2",
+    "MUJOCO_EGL_DEVICE_ID": "2",
+    "MUJOCO_GL": "egl",
+    "PYOPENGL_PLATFORM": "egl",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "PYNPUT_BACKEND": "dummy"
+  },
+  "runs": [],
+  "collector_pid": 1590402,
+  "exit_code": 0,
+  "elapsed_seconds": 48.436465872917324,
+  "finished_utc": "2026-10-01T11:20:41.746040+00:00",
+  "new_bytes": 18909387,
+  "gpu_after": {
+    "checked_utc": "2026-10-01T11:20:42.097880+00:00",
+    "physical_gpu": 2,
+    "uuid": "GPU-0aca81d0-8550-40f7-2fee-1081b2d337e1",
+    "gpu_query": "2, GPU-0aca81d0-8550-40f7-2fee-1081b2d337e1, 4, 0",
+    "compute_processes": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83, 296983, /home/ningjiahong/nanochat/.venv/bin/python, 418\nGPU-de37938e-212a-cb7a-9ae0-348d05892b90, 1505884, /data/guanchenhao/envs/bpp-cu128/bin/python, 5036\n",
+    "graphics_and_compute_pmon": "# gpu         pid   type     sm    mem    enc    dec    jpg    ofa    command \n# Idx           #    C/G      %      %      %      %      %      %    name \n    2          -     -      -      -      -      -      -      -    -              \n"
+  },
+  "collector_manifest": "/data/guanchenhao/ts_bpp/audit/recovery_transport_drop_trial_20261001T110620Z/trial_004/manifest.json",
+  "result": {
+    "intervention_executed": true,
+    "missed_grasp_observed": false,
+    "recovery_attempted": true,
+    "stable_goal_audit": false,
+    "recovery_protocol": "transport-drop-retry-v1",
+    "recovery_attempt_count": 1,
+    "transport_drop_observed": true,
+    "recovery_trigger": "transport_drop_audit",
+    "reset_during_episode": false,
+    "thresholds_status": "engineering_protocol_pending_physical_validation",
+    "offset_execution": {
+      "actual_world_xy_m": [
+        0.017208514991855828,
+        0.000524823583237799
+      ],
+      "actual_world_xyz_m": [
+        0.017208514991855828,
+        0.000524823583237799,
+        -0.0006739058227708261
+      ],
+      "actual_xy_norm_m": 0.017216516140568315,
+      "actual_3d_norm_m": 0.017229700434900595,
+      "target_error_m": 0.002919242607626279,
+      "controller_reported_arrived": true,
+      "movement_steps": 30,
+      "closure_duration_excludes_offset_motion_and_lift": true
+    },
+    "intervention_audit": {
+      "classification": "stable_grasp_audit",
+      "evidence": {
+        "min_eef_lift_m": 0.030834503233996502,
+        "max_object_motion_m": 0.030988414641673335,
+        "min_object_lift_m": 0.03080062219214119,
+        "max_relative_drift_m": 0.001181817247945429,
+        "contact_frames": 10,
+        "window_frames": 10,
+        "contact_frames_during_entire_attempt": 31
+      }
+    },
+    "initial_place_audit": {
+      "native_place_start_action_index": 147,
+      "native_place_end_action_index": 250,
+      "controller_reported_success": false,
+      "stable_goal_audit": false,
+      "goal_audit_status": "not_run_controller_failed",
+      "goal_window_object_motion_m": null,
+      "goal_window_steps": 0
+    },
+    "transport_drop_audit": {
+      "classification": "transport_drop_audit",
+      "evidence": {
+        "window_frames": 10,
+        "required_window_frames": 10,
+        "separation_threshold_m": 0.02,
+        "threshold_status": "engineering_parameter_pending_physical_validation",
+        "reference_object_minus_eef_m": [
+          -0.01353817054501872,
+          -0.0011471433348905907,
+          -0.011145782935287674
+        ],
+        "relative_separation_m": [
+          0.13377737841200182,
+          0.13498461403238016,
+          0.1360749621179006,
+          0.13703284692888448,
+          0.13784211356146342,
+          0.13848562825552224,
+          0.13894512136779388,
+          0.13920246592036628,
+          0.13924321735508444,
+          0.13906420428951424
+        ],
+        "min_relative_separation_m": 0.13377737841200182,
+        "contact_frames": {
+          "left_finger_contact": 0,
+          "right_finger_contact": 0,
+          "grasp_contact": 0
+        },
+        "task_goal_frames": 0,
+        "place_predicate_frames": 0,
+        "reference_observation_index": 147,
+        "window_first_observation_index": 241,
+        "window_last_observation_index": 250
+      }
+    },
+    "outcome": "retry_grasp_controller_failed"
+  }
+}

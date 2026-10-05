@@ -1,0 +1,32 @@
+{
+  "scope": "User requested deletion of DrawAnything data and caches; unique checkpoints and historical outputs retained",
+  "entries": [
+    {
+      "path": "/home/suat_wxb/Desktop/umi/bpp_artifacts/experiments/draw_smoke_20260918/raw",
+      "reason": "DrawAnything generated smoke dataset",
+      "status": "deleted",
+      "logical_bytes": 73796653
+    },
+    {
+      "path": "/home/suat_wxb/Desktop/umi/bpp_artifacts/experiments/draw_smoke_20260918/raw.zarr.zip",
+      "reason": "DrawAnything intermediate archive",
+      "status": "deleted",
+      "logical_bytes": 995553
+    },
+    {
+      "path": "/home/suat_wxb/Desktop/umi/bpp_artifacts/experiments/draw_smoke_20260918/datasets/raw.zarr",
+      "reason": "DrawAnything extracted training dataset",
+      "status": "deleted",
+      "logical_bytes": 974707
+    },
+    {
+      "path": "/home/suat_wxb/Desktop/umi/bpp_artifacts/models/drawanything_sim/.cache",
+      "reason": "DrawAnything dedicated download metadata cache",
+      "status": "deleted",
+      "logical_bytes": 126
+    }
+  ],
+  "free_bytes_before": 471538053120,
+  "free_bytes_after": 471614730240,
+  "deleted_logical_bytes": 75767039
+}

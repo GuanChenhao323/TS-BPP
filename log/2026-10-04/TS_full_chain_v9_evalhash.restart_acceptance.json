@@ -1,0 +1,55 @@
+{
+  "status": "verified_background_real_optimizer_updates",
+  "checked_utc": "2026-10-03T23:46:49.870551+00:00",
+  "run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v9_evalhash",
+  "launcher_pid": 2199283,
+  "fresh_restart": true,
+  "lost_v8_parameters_recovered": false,
+  "progress": [
+    {
+      "status": "optimizer_training",
+      "pid": 2199323,
+      "rank": 0,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 6,
+      "global_step": 5,
+      "observed_loss": 1.250313639640808
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 2199324,
+      "rank": 1,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 6,
+      "global_step": 5,
+      "observed_loss": 1.2543795108795166
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 2199325,
+      "rank": 2,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 6,
+      "global_step": 5,
+      "observed_loss": 1.2830681800842285
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 2199326,
+      "rank": 3,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 6,
+      "global_step": 5,
+      "observed_loss": 1.2657002210617065
+    }
+  ],
+  "scope": "all ranks updated; full epoch evaluation and checkpoint publication still pending"
+}

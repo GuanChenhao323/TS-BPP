@@ -1,0 +1,15 @@
+test_equal_distance_cut_uses_earlier_window_and_reports_tied_ranks (test_audit_observation_feasibility.ChangeDiagnosticTests) ... ok
+test_future_window_is_only_an_offline_reference_diagnostic (test_audit_observation_feasibility.ChangeDiagnosticTests) ... ok
+test_invalid_measurements_and_unrepresented_onset_are_rejected (test_audit_observation_feasibility.ChangeDiagnosticTests) ... ok
+test_reference_selects_window_without_looking_at_change_scores (test_audit_observation_feasibility.ChangeDiagnosticTests) ... ok
+test_different_valid_episode_image_cannot_be_rebound (test_audit_observation_feasibility.ReferenceBindingTests) ... ok
+test_empty_reversed_and_unreviewed_ranges_do_not_pass (test_audit_observation_feasibility.ReferenceBindingTests) ... ok
+test_physical_or_training_promotion_is_rejected (test_audit_observation_feasibility.ReferenceBindingTests) ... ok
+test_rehashed_reference_cannot_hide_a_modified_report (test_audit_observation_feasibility.ReferenceBindingTests) ... ok
+test_report_array_receipt_and_clock_are_not_caller_owned (test_audit_observation_feasibility.ReferenceBindingTests) ... ok
+test_valid_reference_is_diagnostic_only (test_audit_observation_feasibility.ReferenceBindingTests) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.015s
+
+OK

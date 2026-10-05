@@ -1,0 +1,21 @@
+{
+  "exit_code": 1,
+  "seconds": 15.20220632199198,
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "/home/guanchenhao/TS_BPP/tools/check_history_control_configuration.py",
+    "--project-root",
+    "/home/guanchenhao/TS_BPP",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--data-root",
+    "/data/guanchenhao/ts_bpp",
+    "--output",
+    "/data/guanchenhao/ts_bpp/audit/history_control_full_constructor_20261003_v1",
+    "--native-reference-audit",
+    "/data/guanchenhao/ts_bpp/audit/joint_configuration_20261003_v2"
+  ],
+  "executed_tool_sha256": "00f3a1f9be2979c631146cc63de4fe1571dd966452fdd135bf395cf19e5a7a49",
+  "stdout_sha256": "84748f61d33741d1e554e3e82d5cd983914943c1da5fc68a2f7361717f30a516",
+  "cpu_only_constructor_proof": true
+}

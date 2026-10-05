@@ -1,0 +1,495 @@
+{
+  "schema_version": "tsbpp-causal-eval-source-review-1",
+  "status": "reviewed",
+  "source_snapshot_sha256": "3c15877a1a24f5255d97fc19ee74df6f1971b5eb0dfebedc0d4d3af39b231465",
+  "audit_summary_sha256": "143a48de4564e7296deacf0a5cd1efef8be2fb217ae2521da94c45a3c7f81439",
+  "replay_suite_sha256": "e600952832613aef652684c8bc1815051b5f659f886ae5f925444323e07c6f2f",
+  "replay_plan_sha256": "070c12228eb79149710dfc4cf7d9f1ad55b2b6e310072b16e7071dfc80b896ef",
+  "review_method": "Root written source and fixed-replay review, independently cross-checked; no automatic approval from pixel MAE ranks or exit codes",
+  "reviewed_utc": "2026-10-01T10:44:27.935050+00:00",
+  "protocol_assumption": "Use reviewed TEST-source macro post-action ordering only for held-out evaluation prompts with matching complete source signatures and exact per-UID joint +1 and state-clock checks. This is a protocol assumption, not per-UID RGB timestamp verification or a success/completion label.",
+  "per_uid_rgb_verified": false,
+  "semantic_labels_generated": false,
+  "metadata_strata": [
+    {
+      "group_index": 0,
+      "source_signature": {
+        "source_directory": "libero_goal_chain_selected_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          true,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "signature": {
+        "source_directory": "libero_goal_chain_selected_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "seed_and_abs_actions_present": [
+          [
+            true,
+            true
+          ]
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20,
+        "initial_state_clocks": [
+          0.5
+        ]
+      },
+      "reviewed_task_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5"
+      ],
+      "reviewed_task_scope": "Full group metadata and per-UID lowdim audit; physical RGB/action replay only for the listed two fixed UIDs",
+      "replayed_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_11",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5::demo_11"
+      ],
+      "macro_post_action_supported": true,
+      "review_conclusion": "Group 0: current step-then-store source path, exact per-UID joint +1 / 20Hz clock evidence, and two preselected replays support the macro post-action premise. Both cameras at independently restored nonzero anchors prefer previous obs in all 10/10 comparisons. Retain all after/second-step disagreements; no historical commit proof, no per-UID RGB or semantic claim.",
+      "evidence_files": [
+        {
+          "file": "source_review.md",
+          "sha256": "9d8a42ef3e47c74baf6ca6b1c779ecbf85e2384ac77c3b51eb40f51687e0d0d9",
+          "original_project_document": "research/libero_test_macro_time_review_20261001.md"
+        },
+        {
+          "file": "root_descriptive_statistics.json",
+          "sha256": "bae0586c1f03cdca34a13f4040493d23ea2483a65f9440a5150448c5d1e52cc7",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/root_descriptive_statistics.json"
+        },
+        {
+          "file": "independent_review_summary.json",
+          "sha256": "89bfea2300125c780af3e30407bc6ff8f4e073eab1f4432e98c67af2603674b8",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/independent_review_summary.json"
+        }
+      ]
+    },
+    {
+      "group_index": 1,
+      "source_signature": {
+        "source_directory": "libero_goal_chain_selected_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          false,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "signature": {
+        "source_directory": "libero_goal_chain_selected_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            true
+          ]
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20,
+        "initial_state_clocks": [
+          0.5
+        ]
+      },
+      "reviewed_task_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5"
+      ],
+      "reviewed_task_scope": "Full group metadata and per-UID lowdim audit; physical RGB/action replay only for the listed two fixed UIDs",
+      "replayed_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5::demo_45",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_45"
+      ],
+      "macro_post_action_supported": true,
+      "review_conclusion": "Group 1: current step-then-store source path, exact per-UID joint +1 / 20Hz clock evidence, and two preselected replays support the macro post-action premise. Both cameras at independently restored nonzero anchors prefer previous obs in all 10/10 comparisons. Retain all after/second-step disagreements; no historical commit proof, no per-UID RGB or semantic claim.",
+      "evidence_files": [
+        {
+          "file": "source_review.md",
+          "sha256": "9d8a42ef3e47c74baf6ca6b1c779ecbf85e2384ac77c3b51eb40f51687e0d0d9",
+          "original_project_document": "research/libero_test_macro_time_review_20261001.md"
+        },
+        {
+          "file": "root_descriptive_statistics.json",
+          "sha256": "bae0586c1f03cdca34a13f4040493d23ea2483a65f9440a5150448c5d1e52cc7",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/root_descriptive_statistics.json"
+        },
+        {
+          "file": "independent_review_summary.json",
+          "sha256": "89bfea2300125c780af3e30407bc6ff8f4e073eab1f4432e98c67af2603674b8",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/independent_review_summary.json"
+        }
+      ]
+    },
+    {
+      "group_index": 2,
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          true,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "seed_and_abs_actions_present": [
+          [
+            true,
+            true
+          ]
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20,
+        "initial_state_clocks": [
+          0.5
+        ]
+      },
+      "reviewed_task_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5"
+      ],
+      "reviewed_task_scope": "Full group metadata and per-UID lowdim audit; physical RGB/action replay only for the listed two fixed UIDs",
+      "replayed_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5::demo_38",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5::demo_21"
+      ],
+      "macro_post_action_supported": true,
+      "review_conclusion": "Group 2: current step-then-store source path, exact per-UID joint +1 / 20Hz clock evidence, and two preselected replays support the macro post-action premise. Both cameras at independently restored nonzero anchors prefer previous obs in all 10/10 comparisons. Retain all after/second-step disagreements; no historical commit proof, no per-UID RGB or semantic claim.",
+      "evidence_files": [
+        {
+          "file": "source_review.md",
+          "sha256": "9d8a42ef3e47c74baf6ca6b1c779ecbf85e2384ac77c3b51eb40f51687e0d0d9",
+          "original_project_document": "research/libero_test_macro_time_review_20261001.md"
+        },
+        {
+          "file": "root_descriptive_statistics.json",
+          "sha256": "bae0586c1f03cdca34a13f4040493d23ea2483a65f9440a5150448c5d1e52cc7",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/root_descriptive_statistics.json"
+        },
+        {
+          "file": "independent_review_summary.json",
+          "sha256": "89bfea2300125c780af3e30407bc6ff8f4e073eab1f4432e98c67af2603674b8",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/independent_review_summary.json"
+        }
+      ]
+    },
+    {
+      "group_index": 3,
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          false,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            true
+          ]
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20,
+        "initial_state_clocks": [
+          0.5
+        ]
+      },
+      "reviewed_task_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5"
+      ],
+      "reviewed_task_scope": "Full group metadata and per-UID lowdim audit; physical RGB/action replay only for the listed two fixed UIDs",
+      "replayed_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5::demo_45",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5::demo_45"
+      ],
+      "macro_post_action_supported": true,
+      "review_conclusion": "Group 3: current step-then-store source path, exact per-UID joint +1 / 20Hz clock evidence, and two preselected replays support the macro post-action premise. Both cameras at independently restored nonzero anchors prefer previous obs in all 10/10 comparisons. Retain all after/second-step disagreements; no historical commit proof, no per-UID RGB or semantic claim.",
+      "evidence_files": [
+        {
+          "file": "source_review.md",
+          "sha256": "9d8a42ef3e47c74baf6ca6b1c779ecbf85e2384ac77c3b51eb40f51687e0d0d9",
+          "original_project_document": "research/libero_test_macro_time_review_20261001.md"
+        },
+        {
+          "file": "root_descriptive_statistics.json",
+          "sha256": "bae0586c1f03cdca34a13f4040493d23ea2483a65f9440a5150448c5d1e52cc7",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/root_descriptive_statistics.json"
+        },
+        {
+          "file": "independent_review_summary.json",
+          "sha256": "89bfea2300125c780af3e30407bc6ff8f4e073eab1f4432e98c67af2603674b8",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/independent_review_summary.json"
+        }
+      ]
+    },
+    {
+      "group_index": 4,
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "libero/libero/bddl_files/libero_spatial",
+        "env_bddl_parent": "chiliocosm/bddl_files/libero_spatial",
+        "initial_state_clock": 0.25,
+        "seed_and_abs_actions_present": [
+          false,
+          false
+        ],
+        "libero_xml_asset_prefixes": [
+          "/Users/yifengz/workspace/libero-dev/chiliocosm/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "libero/libero/bddl_files/libero_spatial",
+        "env_bddl_parent": "chiliocosm/bddl_files/libero_spatial",
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            false
+          ]
+        ],
+        "libero_xml_asset_prefixes": [
+          "/Users/yifengz/workspace/libero-dev/chiliocosm/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20,
+        "initial_state_clocks": [
+          0.25
+        ]
+      },
+      "reviewed_task_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5"
+      ],
+      "reviewed_task_scope": "Full group metadata and per-UID lowdim audit; physical RGB/action replay only for the listed two fixed UIDs",
+      "replayed_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5::demo_41",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5::demo_2"
+      ],
+      "macro_post_action_supported": true,
+      "review_conclusion": "Group 4: current step-then-store source path, exact per-UID joint +1 / 20Hz clock evidence, and two preselected replays support the macro post-action premise. Both cameras at independently restored nonzero anchors prefer previous obs in all 10/10 comparisons. Retain all after/second-step disagreements; no historical commit proof, no per-UID RGB or semantic claim.",
+      "evidence_files": [
+        {
+          "file": "source_review.md",
+          "sha256": "9d8a42ef3e47c74baf6ca6b1c779ecbf85e2384ac77c3b51eb40f51687e0d0d9",
+          "original_project_document": "research/libero_test_macro_time_review_20261001.md"
+        },
+        {
+          "file": "root_descriptive_statistics.json",
+          "sha256": "bae0586c1f03cdca34a13f4040493d23ea2483a65f9440a5150448c5d1e52cc7",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/root_descriptive_statistics.json"
+        },
+        {
+          "file": "independent_review_summary.json",
+          "sha256": "89bfea2300125c780af3e30407bc6ff8f4e073eab1f4432e98c67af2603674b8",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/independent_review_summary.json"
+        }
+      ]
+    },
+    {
+      "group_index": 5,
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.25,
+        "seed_and_abs_actions_present": [
+          true,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "seed_and_abs_actions_present": [
+          [
+            true,
+            true
+          ]
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20,
+        "initial_state_clocks": [
+          0.25
+        ]
+      },
+      "reviewed_task_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo.hdf5"
+      ],
+      "reviewed_task_scope": "Full group metadata and per-UID lowdim audit; physical RGB/action replay only for the listed two fixed UIDs",
+      "replayed_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5::demo_28",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5::demo_41"
+      ],
+      "macro_post_action_supported": true,
+      "review_conclusion": "Group 5: current step-then-store source path, exact per-UID joint +1 / 20Hz clock evidence, and two preselected replays support the macro post-action premise. Both cameras at independently restored nonzero anchors prefer previous obs in all 10/10 comparisons. Retain all after/second-step disagreements; no historical commit proof, no per-UID RGB or semantic claim.",
+      "evidence_files": [
+        {
+          "file": "source_review.md",
+          "sha256": "9d8a42ef3e47c74baf6ca6b1c779ecbf85e2384ac77c3b51eb40f51687e0d0d9",
+          "original_project_document": "research/libero_test_macro_time_review_20261001.md"
+        },
+        {
+          "file": "root_descriptive_statistics.json",
+          "sha256": "bae0586c1f03cdca34a13f4040493d23ea2483a65f9440a5150448c5d1e52cc7",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/root_descriptive_statistics.json"
+        },
+        {
+          "file": "independent_review_summary.json",
+          "sha256": "89bfea2300125c780af3e30407bc6ff8f4e073eab1f4432e98c67af2603674b8",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/independent_review_summary.json"
+        }
+      ]
+    },
+    {
+      "group_index": 6,
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.25,
+        "seed_and_abs_actions_present": [
+          false,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            true
+          ]
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20,
+        "initial_state_clocks": [
+          0.25
+        ]
+      },
+      "reviewed_task_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo.hdf5"
+      ],
+      "reviewed_task_scope": "Full group metadata and per-UID lowdim audit; physical RGB/action replay only for the listed two fixed UIDs",
+      "replayed_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5::demo_45",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5::demo_45"
+      ],
+      "macro_post_action_supported": true,
+      "review_conclusion": "Group 6: current step-then-store source path, exact per-UID joint +1 / 20Hz clock evidence, and two preselected replays support the macro post-action premise. Both cameras at independently restored nonzero anchors prefer previous obs in all 10/10 comparisons. Retain all after/second-step disagreements; no historical commit proof, no per-UID RGB or semantic claim.",
+      "evidence_files": [
+        {
+          "file": "source_review.md",
+          "sha256": "9d8a42ef3e47c74baf6ca6b1c779ecbf85e2384ac77c3b51eb40f51687e0d0d9",
+          "original_project_document": "research/libero_test_macro_time_review_20261001.md"
+        },
+        {
+          "file": "root_descriptive_statistics.json",
+          "sha256": "bae0586c1f03cdca34a13f4040493d23ea2483a65f9440a5150448c5d1e52cc7",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/root_descriptive_statistics.json"
+        },
+        {
+          "file": "independent_review_summary.json",
+          "sha256": "89bfea2300125c780af3e30407bc6ff8f4e073eab1f4432e98c67af2603674b8",
+          "original_project_document": "audit/eval_time_replay_20261001_v1/independent_review_summary.json"
+        }
+      ]
+    }
+  ]
+}

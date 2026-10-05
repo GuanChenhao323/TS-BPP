@@ -1,0 +1,47 @@
+{
+  "remote_complete_bundle": "/data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1",
+  "local_metadata_only": true,
+  "npz_mirrored": false,
+  "files": [
+    {
+      "name": "manifest.json",
+      "bytes": 2643,
+      "sha256": "c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd"
+    },
+    {
+      "name": "snapshot.json",
+      "bytes": 6969578,
+      "sha256": "bc8baba01e7f8eedf780ff5a62b9e338c259e2f7f4559a77c58a56a82e202a8f"
+    },
+    {
+      "name": "reviewed_strata.json",
+      "bytes": 97034,
+      "sha256": "499a47163d655611db7ae36ed1e2393373fbcca114679714355239b4e13c246c"
+    },
+    {
+      "name": "audit_summary.json",
+      "bytes": 82881,
+      "sha256": "46db2822c5a23ddb2e6109132dda00d419fc2802e7903f290cb50ecb8f8f960d"
+    },
+    {
+      "name": "episodes.jsonl",
+      "bytes": 20067667,
+      "sha256": "d27488d0fb86fd875c6d6663cb00691f43846b7dbb1fe9899cb14f6f85d3edcc"
+    },
+    {
+      "name": "time_evidence.jsonl",
+      "bytes": 23777439,
+      "sha256": "df67dcb6a10d32b1ee1e8d01ad2ec9e0272875f610e270281b9ade0a56bcedbd"
+    },
+    {
+      "name": "rejected_evidence.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "validation.json",
+      "bytes": 2411,
+      "sha256": "2e928d3bfbbc1fb123435eaf8204118d63734a0e773189ed20507029a7f5d083"
+    }
+  ]
+}

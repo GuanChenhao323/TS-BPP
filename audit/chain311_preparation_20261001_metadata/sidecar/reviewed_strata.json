@@ -1,0 +1,2267 @@
+{
+  "created_utc": "2026-10-01T05:52:02.470009+00:00",
+  "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "metadata_snapshot_sha256": "512954e99ddb1de170a7612708b13b38a0b2e51424335d4bd827c0b7fa8ceb1c",
+  "metadata_inventory_sha256": "b7b58758c573220251f3717a8977cab495f9a27d0962f1bb415d2f6b78d87a8c",
+  "planned_train_tasks": 475,
+  "published_train_tasks_at_fixed_snapshot": 436,
+  "unpublished_train_tasks_at_snapshot": 39,
+  "metadata_strata": [
+    {
+      "group_index": 0,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clocks": [
+          0.25
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_goal_chain_secondstep_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra"
+      },
+      "published_task_count": 55,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_top_drawer_demo.hdf5::demo_45",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task0_demo_45.json",
+          "report_sha256": "29387622c5fa07e6cfa5357c196559b98b01c5f2f125e11793a500ddd00b5422",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_top_drawer_demo.hdf5::demo_27",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task0_demo_27.json",
+          "report_sha256": "9c395e4d6c06422eaddd58a6c9c81f65d17b24586422c7df322f715e94f82a04",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_top_drawer_demo.hdf5::demo_27",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_top_drawer_demo.hdf5::demo_45"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute",
+        "explicit_fallback_unknown_original_seed"
+      ]
+    },
+    {
+      "group_index": 1,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clocks": [
+          0.25
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_goal_chain_secondstep_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra"
+      },
+      "published_task_count": 91,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_44",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task2_demo_44.json",
+          "report_sha256": "0d626786ba1641d4ee33a629257f00d4e0057b9c729627020f4f1def04426316",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_8",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task2_demo_8.json",
+          "report_sha256": "1f0ba0f2e35e9f366d09f8bd1f7028368015b602609f433bc622d0b981dab03a",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_44",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_8"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute"
+      ]
+    },
+    {
+      "group_index": 2,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clocks": [
+          0.5
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_goal_chain_firststep_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra"
+      },
+      "published_task_count": 9,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_45",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task1_demo_45.json",
+          "report_sha256": "6f8c305fe0ddc765d2183ae25f5368bf21c8c1d7ffc9515bd3bd68b31217b631",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_44",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task1_demo_44.json",
+          "report_sha256": "3990eb6e1bb6ff43c80eee26a02556b935aa02ec25da2d8568f74206eb8fe10b",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_44",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_45"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute",
+        "explicit_fallback_unknown_original_seed"
+      ]
+    },
+    {
+      "group_index": 3,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clocks": [
+          0.5
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_goal_chain_selected_inverse_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra"
+      },
+      "published_task_count": 45,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_10",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task3_demo_10.json",
+          "report_sha256": "101b1e1a944e8baaf408c578c45a8c23bd18a93e18ae97124b01efc0ff14e6c4",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_8",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task3_demo_8.json",
+          "report_sha256": "277f6389318d28d4224149f2a4220fc18cc89e2a9297351c8043aa3bd55a695a",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5::demo_45",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task2_demo_45.json",
+          "report_sha256": "9af3fa420365234ccf2e9d5c01999259b77ea04f3970f395ade0498b51f15473",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5::demo_30",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task2_demo_30.json",
+          "report_sha256": "982cc586ae50051dfe93e8d8131d053b76d6ad463eaf07b6b45c305761898677",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_10",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_8",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5::demo_30",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5::demo_45"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute",
+        "explicit_fallback_unknown_original_seed"
+      ]
+    },
+    {
+      "group_index": 4,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clocks": [
+          0.5
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_goal_chain_firststep_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra"
+      },
+      "published_task_count": 3,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5::demo_35",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task3_demo_35.json",
+          "report_sha256": "2b64fe6c484574d4d1d105d6670bab08da0cf777e5b1ebbf8f5674dc695d1334",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5::demo_43",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task3_demo_43.json",
+          "report_sha256": "5b8448af41c5294dd0a424081d08caae83ab1816fefa74106a9cf3b5081d9e53",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5::demo_35",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5::demo_43"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute"
+      ]
+    },
+    {
+      "group_index": 5,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clocks": [
+          0.5
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_goal_chain_selected_inverse_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra"
+      },
+      "published_task_count": 59,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_24",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task4_demo_24.json",
+          "report_sha256": "e8195e5b6cbd7666fbcc3401a5a7b86e1994cae8586e4828ac1063766bfee1ae",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_25",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task4_demo_25.json",
+          "report_sha256": "1a6b775f10f8e8f271107f764a2b47d1d2f58ba72b5be0e48fe32c9272c8c05f",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_24",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_25"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute"
+      ]
+    },
+    {
+      "group_index": 6,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clocks": [
+          0.25
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_spatial_selected_combinations_inverse_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra"
+      },
+      "published_task_count": 34,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin_demo.hdf5::demo_45",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task5_demo_45.json",
+          "report_sha256": "46d1fb61f648b237c0b1d29751f340fee8d271f13c479497c02784f3771e73b7",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin_demo.hdf5::demo_9",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task5_demo_9.json",
+          "report_sha256": "2d23b73eb6ad41965e54572d49ac7cb85fd0e14713dc9b895175667d059143e5",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin_demo.hdf5::demo_45",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin_demo.hdf5::demo_9"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute",
+        "explicit_fallback_unknown_original_seed"
+      ]
+    },
+    {
+      "group_index": 7,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clocks": [
+          0.25
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_spatial_selected_combinations_inverse_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra"
+      },
+      "published_task_count": 59,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5::demo_48",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task6_demo_48.json",
+          "report_sha256": "1b02cdfdd8ff2105d7e8a393685a0902f8806f2c7eedc4d706d9142c663d05cf",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5::demo_8",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task6_demo_8.json",
+          "report_sha256": "e4fbe38de6da09ea69fa6dbf67978ab32e7d42ea83bb9aad5c8014c2266c129d",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5::demo_48",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5::demo_8"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute"
+      ]
+    },
+    {
+      "group_index": 8,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clocks": [
+          0.5
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_spatial_selected_combinations_inverse_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra"
+      },
+      "published_task_count": 27,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_0",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task4_demo_0.json",
+          "report_sha256": "76e4dab43986d2cc1854dfac7681f49939a28aeff358b1c5f3a208e351ae173c",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_7",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task4_demo_7.json",
+          "report_sha256": "851e19cbfba7552c0ba21f3519a9e5c220c7f8e78c91e0d00627e89b80d22b63",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_45",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task7_demo_45.json",
+          "report_sha256": "7bda58903281cdd15f183b7318404be1b6eb2fea00d019bb788e8e1cd53ed22b",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_0",
+          "suite_sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch0/task7_demo_0.json",
+          "report_sha256": "cc1fc8b9527f97c0e3775ae4361a422e25ccab9d2a2f7bc372096dab7a5b8962",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_0",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_45",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_7"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute",
+        "explicit_fallback_unknown_original_seed"
+      ]
+    },
+    {
+      "group_index": 9,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clocks": [
+          0.5
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            true,
+            true
+          ]
+        ],
+        "source_directory": "libero_spatial_selected_combinations_inverse_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra"
+      },
+      "published_task_count": 35,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5::demo_23",
+          "suite_sha256": "fb7ad7af1740f4e5b91de30c8317e1496b7b8b39be5e3af1b2b864dfbb718c14",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch1/task0_demo_23.json",
+          "report_sha256": "ba1515dd402b42ce82f7be52423e2345f86072bc268d6f4a1de752460e146c90",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5::demo_43",
+          "suite_sha256": "fb7ad7af1740f4e5b91de30c8317e1496b7b8b39be5e3af1b2b864dfbb718c14",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch1/task0_demo_43.json",
+          "report_sha256": "e52485a5aa88df2e45c7682ad80908b95e5ec11b39f926a9df05a1f2741657ef",
+          "seed_source": "demo_attribute",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5::demo_23",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5::demo_43"
+      ],
+      "seed_sources_observed": [
+        "demo_attribute"
+      ]
+    },
+    {
+      "group_index": 10,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "chiliocosm/bddl_files/libero_goal",
+        "initial_state_clocks": [
+          0.25
+        ],
+        "libero_xml_asset_prefixes": [
+          "/Users/yifengz/workspace/libero-dev/chiliocosm/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            false
+          ]
+        ],
+        "source_directory": "libero_goal_chain_firststep_view",
+        "stored_bddl_parent": "libero/libero/bddl_files/libero_goal"
+      },
+      "published_task_count": 9,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_33",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task0_demo_33.json",
+          "report_sha256": "25502ae5b6ce04e02e170a24ea4b731a60c4e09b10b93b344603772bd913f265",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_14",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task0_demo_14.json",
+          "report_sha256": "9db4d2c1783b900c31b034322c080cd0fc58f68bc6dd1a8d8f7c43d6129194a1",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5::demo_42",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task1_demo_42.json",
+          "report_sha256": "1869ba5b664010be5eb8eff298e383415ca317ea199956749e231600267d3be3",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5::demo_26",
+          "suite_sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+          "report": "TS_BPP/audit/alignment_extension_20261001/task1_demo_26.json",
+          "report_sha256": "305359fa6ce1395a0356034424debdfcb6251369d9809990731ea065d0ae7758",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5::demo_26",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5::demo_42",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_14",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_33"
+      ],
+      "seed_sources_observed": [
+        "explicit_fallback_unknown_original_seed"
+      ]
+    },
+    {
+      "group_index": 11,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "chiliocosm/bddl_files/libero_goal",
+        "initial_state_clocks": [
+          0.25
+        ],
+        "libero_xml_asset_prefixes": [
+          "/Users/yifengz/workspace/libero-dev/chiliocosm/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            false
+          ]
+        ],
+        "source_directory": "libero_goal_chain_selected_inverse_view",
+        "stored_bddl_parent": "libero/libero/bddl_files/libero_goal"
+      },
+      "published_task_count": 1,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5::demo_46",
+          "suite_sha256": "fb7ad7af1740f4e5b91de30c8317e1496b7b8b39be5e3af1b2b864dfbb718c14",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch1/task1_demo_46.json",
+          "report_sha256": "a3ab3e825808974c8966e9d1692876783abe6d9c0ab751afdb17f5fec4af170f",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5::demo_40",
+          "suite_sha256": "fb7ad7af1740f4e5b91de30c8317e1496b7b8b39be5e3af1b2b864dfbb718c14",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch1/task1_demo_40.json",
+          "report_sha256": "c5116e687792d81b8d48077ddb0a29ae431f4c8e81234ce094e4dab32e884012",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5::demo_40",
+        "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5::demo_46"
+      ],
+      "seed_sources_observed": [
+        "explicit_fallback_unknown_original_seed"
+      ]
+    },
+    {
+      "group_index": 12,
+      "signature": {
+        "control_hz": 20,
+        "env_bddl_parent": "chiliocosm/bddl_files/libero_spatial",
+        "initial_state_clocks": [
+          0.25
+        ],
+        "libero_xml_asset_prefixes": [
+          "/Users/yifengz/workspace/libero-dev/chiliocosm/assets/"
+        ],
+        "seed_and_abs_actions_present": [
+          [
+            false,
+            false
+          ]
+        ],
+        "source_directory": "libero_spatial_selected_combinations_inverse_view",
+        "stored_bddl_parent": "libero/libero/bddl_files/libero_spatial"
+      },
+      "published_task_count": 9,
+      "evidence": [
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate_demo.hdf5::demo_40",
+          "suite_sha256": "fb7ad7af1740f4e5b91de30c8317e1496b7b8b39be5e3af1b2b864dfbb718c14",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch1/task2_demo_40.json",
+          "report_sha256": "05ac55dac1ae6f3b4cb8a440f7f6170a7c790f06b7670f22b2e33c541916f33b",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        },
+        {
+          "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate_demo.hdf5::demo_46",
+          "suite_sha256": "fb7ad7af1740f4e5b91de30c8317e1496b7b8b39be5e3af1b2b864dfbb718c14",
+          "report": "TS_BPP/audit/alignment_save_source_20261001_batch1/task2_demo_46.json",
+          "report_sha256": "35043746398a071cc046bc52342a16b901c1a247186cb9ee5913558eba3ea89e",
+          "seed_source": "explicit_fallback_unknown_original_seed",
+          "before_rgb_unique_best": {
+            "agentview_rgb": 5,
+            "eye_in_hand_rgb": 5
+          }
+        }
+      ],
+      "unique_episode_uids": [
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate_demo.hdf5::demo_40",
+        "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate_demo.hdf5::demo_46"
+      ],
+      "seed_sources_observed": [
+        "explicit_fallback_unknown_original_seed"
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "suite": "TS_BPP/audit/alignment_extension_20261001/suite.json",
+      "sha256": "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+      "started_utc": "2026-10-01T04:23:26.983032+00:00",
+      "finished_utc": "2026-10-01T04:29:09.095068+00:00",
+      "physical_gpu": 1,
+      "demos": 10
+    },
+    {
+      "suite": "TS_BPP/audit/alignment_save_source_20261001_batch0/suite.json",
+      "sha256": "0cd4f27aa8c434f5cd1e7baba2d5668b2928d34e7c4e765fe51534f77cdcb8c2",
+      "started_utc": "2026-10-01T05:39:27.435240+00:00",
+      "finished_utc": "2026-10-01T05:48:59.831587+00:00",
+      "physical_gpu": 1,
+      "demos": 16
+    },
+    {
+      "suite": "TS_BPP/audit/alignment_save_source_20261001_batch1/suite.json",
+      "sha256": "fb7ad7af1740f4e5b91de30c8317e1496b7b8b39be5e3af1b2b864dfbb718c14",
+      "started_utc": "2026-10-01T05:39:27.433415+00:00",
+      "finished_utc": "2026-10-01T05:43:10.695397+00:00",
+      "physical_gpu": 5,
+      "demos": 6
+    }
+  ],
+  "total_train_replay_runs_including_original": 32,
+  "unique_train_uids_including_original": 31,
+  "duplicate_uid_replay_runs": 1,
+  "new_demos": 22,
+  "new_counts": {
+    "restored_anchors": 132,
+    "replayed_steps_including_overlapping_windows": 242,
+    "after_vs_source/agentview_rgb/comparisons": 132,
+    "after_vs_source/agentview_rgb/expected_unique_best": 125,
+    "after_vs_source/agentview_rgb/moving_comparisons": 119,
+    "after_vs_source/agentview_rgb/moving_expected_unique_best": 115,
+    "after_vs_source/eye_in_hand_rgb/comparisons": 132,
+    "after_vs_source/eye_in_hand_rgb/expected_unique_best": 112,
+    "after_vs_source/eye_in_hand_rgb/moving_comparisons": 119,
+    "after_vs_source/eye_in_hand_rgb/moving_expected_unique_best": 112,
+    "before_vs_source/agentview_rgb/comparisons": 110,
+    "before_vs_source/agentview_rgb/expected_unique_best": 110,
+    "before_vs_source/agentview_rgb/moving_comparisons": 97,
+    "before_vs_source/agentview_rgb/moving_expected_unique_best": 97,
+    "before_vs_source/eye_in_hand_rgb/comparisons": 110,
+    "before_vs_source/eye_in_hand_rgb/expected_unique_best": 110,
+    "before_vs_source/eye_in_hand_rgb/moving_comparisons": 97,
+    "before_vs_source/eye_in_hand_rgb/moving_expected_unique_best": 97,
+    "before_vs_source/agentview_rgb/terminal_comparisons": 22,
+    "before_vs_source/agentview_rgb/terminal_expected_unique_best": 22,
+    "before_vs_source/eye_in_hand_rgb/terminal_comparisons": 22,
+    "before_vs_source/eye_in_hand_rgb/terminal_expected_unique_best": 22,
+    "after_vs_source/agentview_rgb/terminal_comparisons": 22,
+    "after_vs_source/agentview_rgb/terminal_expected_unique_best": 17,
+    "after_vs_source/eye_in_hand_rgb/terminal_comparisons": 22,
+    "after_vs_source/eye_in_hand_rgb/terminal_expected_unique_best": 4
+  },
+  "new_rgb_disagreement_anchors": [
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_top_drawer_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_top_drawer_demo.hdf5::demo_45",
+      "anchor": 215,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 3.178983540522157e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 3.568954563947773e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.3823649088541667,
+              "0": 1.4163818359375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.03401692708333326,
+            "expected_to_best_alternative_margin": 0.03401692708333326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 0.5833333333333334,
+              "0": 0.5940755208333334
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.0107421875,
+            "expected_to_best_alternative_margin": 0.0107421875
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.43389892578125,
+              "0": 1.4282023111979167
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.005696614583333259,
+            "expected_to_best_alternative_margin": 0.005696614583333259
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.0162556966145835,
+              "0": 2.0208536783854165
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.004597981770833037,
+            "expected_to_best_alternative_margin": -0.004597981770833037
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_top_drawer_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_top_drawer_demo.hdf5::demo_27",
+      "anchor": 198,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 3.1608289118329754e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 3.71728229618278e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.4572550455729167,
+              "0": 1.4860636393229167
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.02880859375,
+            "expected_to_best_alternative_margin": 0.02880859375
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 0.6184895833333334,
+              "0": 0.64105224609375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.02256266276041663,
+            "expected_to_best_alternative_margin": 0.02256266276041663
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5475667317708333,
+              "0": 1.5380452473958333
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.009521484375,
+            "expected_to_best_alternative_margin": 0.009521484375
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.10723876953125,
+              "0": 2.1163736979166665
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.009134928385416519,
+            "expected_to_best_alternative_margin": -0.009134928385416519
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_cream_cheese_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_45",
+      "anchor": 139,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 2.543780859802784e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 4.0742445546462474e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.3818359375,
+              "0": 1.3990275065104167
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.01719156901041674,
+            "expected_to_best_alternative_margin": 0.01719156901041674
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.2065226236979167,
+              "0": 1.249755859375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.04323323567708326,
+            "expected_to_best_alternative_margin": 0.04323323567708326
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.45263671875,
+              "0": 1.4421183268229167
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.01051839192708326,
+            "expected_to_best_alternative_margin": 0.01051839192708326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.27801513671875,
+              "0": 3.2836100260416665
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.005594889322916519,
+            "expected_to_best_alternative_margin": -0.005594889322916519
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_cream_cheese_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_44",
+      "anchor": 154,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 3.186863364156639e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 3.995262489151137e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.4800821940104167,
+              "0": 1.50732421875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.02724202473958326,
+            "expected_to_best_alternative_margin": 0.02724202473958326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.4691365559895833,
+              "0": 1.5128580729166667
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.04372151692708348,
+            "expected_to_best_alternative_margin": 0.04372151692708348
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5780843098958333,
+              "0": 1.5688273111979167
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.009256998697916519,
+            "expected_to_best_alternative_margin": 0.009256998697916519
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.2907511393229165,
+              "0": 3.2996826171875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.008931477864583481,
+            "expected_to_best_alternative_margin": -0.008931477864583481
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5::demo_45",
+      "anchor": 318,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 2.8944795480862556e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 4.072383761224676e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.39697265625,
+              "0": 1.4263712565104167
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.02939860026041674,
+            "expected_to_best_alternative_margin": 0.02939860026041674
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 0.8580118815104166,
+              "0": 0.896240234375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.03822835286458337,
+            "expected_to_best_alternative_margin": 0.03822835286458337
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.4782511393229167,
+              "0": 1.4738362630208333
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.004414876302083481,
+            "expected_to_best_alternative_margin": 0.004414876302083481
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.05615234375,
+              "0": 2.07989501953125
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.02374267578125,
+            "expected_to_best_alternative_margin": -0.02374267578125
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5::demo_30",
+      "anchor": 360,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 2.0155087188319884e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 2.8337878272439936e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.390869140625,
+              "0": 1.43780517578125
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.04693603515625,
+            "expected_to_best_alternative_margin": 0.04693603515625
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.0663248697916667,
+              "0": 1.140625
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.07430013020833326,
+            "expected_to_best_alternative_margin": 0.07430013020833326
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.4783528645833333,
+              "0": 1.4645792643229167
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.013773600260416519,
+            "expected_to_best_alternative_margin": 0.013773600260416519
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.0932413736979165,
+              "0": 2.12420654296875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.03096516927083348,
+            "expected_to_best_alternative_margin": -0.03096516927083348
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5::demo_35",
+      "anchor": 189,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 1.919984475398496e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 2.6427619153916318e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.57354736328125,
+              "0": 1.5826212565104167
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.00907389322916674,
+            "expected_to_best_alternative_margin": 0.00907389322916674
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 0.8214518229166666,
+              "0": 0.85430908203125
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.03285725911458337,
+            "expected_to_best_alternative_margin": 0.03285725911458337
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.6431477864583333,
+              "0": 1.6402994791666667
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.0028483072916665186,
+            "expected_to_best_alternative_margin": 0.0028483072916665186
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5409138997395833,
+              "0": 1.5496826171875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.00876871744791674,
+            "expected_to_best_alternative_margin": -0.00876871744791674
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5::demo_43",
+      "anchor": 185,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 3.596382911684725e-06,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 5.961365027761808e-06,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5363362630208333,
+              "0": 1.54364013671875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.007303873697916741,
+            "expected_to_best_alternative_margin": 0.007303873697916741
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 0.6351318359375,
+              "0": 0.648193359375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.0130615234375,
+            "expected_to_best_alternative_margin": 0.0130615234375
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5774332682291667,
+              "0": 1.5784708658854167
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.00103759765625,
+            "expected_to_best_alternative_margin": -0.00103759765625
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.3824259440104167,
+              "0": 1.38348388671875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.0010579427083332593,
+            "expected_to_best_alternative_margin": -0.0010579427083332593
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_24",
+      "anchor": 254,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 3.131584880718824e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 4.0710561384054424e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.43408203125,
+              "0": 1.4575398763020833
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.02345784505208326,
+            "expected_to_best_alternative_margin": 0.02345784505208326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.2716471354166667,
+              "0": 1.3043416341145833
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.03269449869791652,
+            "expected_to_best_alternative_margin": 0.03269449869791652
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5147298177083333,
+              "0": 1.50616455078125
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.00856526692708326,
+            "expected_to_best_alternative_margin": 0.00856526692708326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.1453653971354165,
+              "0": 3.1546630859375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.009297688802083481,
+            "expected_to_best_alternative_margin": -0.009297688802083481
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5::demo_25",
+      "anchor": 250,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 2.919469233334005e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 3.8025295698857716e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.4226277669270833,
+              "0": 1.44677734375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.02414957682291674,
+            "expected_to_best_alternative_margin": 0.02414957682291674
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.31317138671875,
+              "0": 1.3682454427083333
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.05507405598958326,
+            "expected_to_best_alternative_margin": 0.05507405598958326
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5143229166666667,
+              "0": 1.5029500325520833
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.011372884114583481,
+            "expected_to_best_alternative_margin": 0.011372884114583481
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.24066162109375,
+              "0": 3.25
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.00933837890625,
+            "expected_to_best_alternative_margin": -0.00933837890625
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin_demo.hdf5::demo_45",
+      "anchor": 153,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 0.0006047148516207103,
+      "motion_threshold_rad": 0.0001,
+      "moving": true,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 0.0006679452667499982,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.6281941731770833,
+              "0": 1.7374064127604167
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.10921223958333348,
+            "expected_to_best_alternative_margin": 0.10921223958333348
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.0741170247395835,
+              "0": 2.56561279296875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.4914957682291665,
+            "expected_to_best_alternative_margin": 0.4914957682291665
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.7221883138020833,
+              "0": 1.7485148111979167
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.02632649739583348,
+            "expected_to_best_alternative_margin": -0.02632649739583348
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.7204793294270835,
+              "0": 3.8950398763020835
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.174560546875,
+            "expected_to_best_alternative_margin": -0.174560546875
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin_demo.hdf5::demo_9",
+      "anchor": 149,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 0.0024372131681740634,
+      "motion_threshold_rad": 0.0001,
+      "moving": true,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 0.00030451364965335516,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.6385904947916667,
+              "0": 1.7091064453125
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.07051595052083326,
+            "expected_to_best_alternative_margin": 0.07051595052083326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.1214599609375,
+              "0": 2.22210693359375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.10064697265625,
+            "expected_to_best_alternative_margin": 0.10064697265625
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.74578857421875,
+              "0": 1.67803955078125
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.0677490234375,
+            "expected_to_best_alternative_margin": 0.0677490234375
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.5123494466145835,
+              "0": 3.5600179036458335
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.04766845703125,
+            "expected_to_best_alternative_margin": -0.04766845703125
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5::demo_48",
+      "anchor": 94,
+      "terminal_anchor": false,
+      "source_joint_change_rms": 0.00026520233413324204,
+      "motion_threshold_rad": 0.0001,
+      "moving": true,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 9.063478793142613e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.57171630859375,
+              "0": 1.62896728515625,
+              "1": 1.7460123697916667
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.0572509765625,
+            "expected_to_best_alternative_margin": 0.0572509765625
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.5155436197916665,
+              "0": 3.1044514973958335,
+              "1": 3.9683837890625
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.588907877604167,
+            "expected_to_best_alternative_margin": 0.588907877604167
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.7685953776041667,
+              "0": 1.6746419270833333,
+              "1": 1.63616943359375
+            },
+            "best_offsets": [
+              1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.03847249348958326,
+            "expected_to_best_alternative_margin": -0.03847249348958326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 4.419453938802083,
+              "0": 3.68096923828125,
+              "1": 2.8178914388020835
+            },
+            "best_offsets": [
+              1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.8630777994791665,
+            "expected_to_best_alternative_margin": -0.8630777994791665
+          }
+        }
+      },
+      "next_state_mixed_units_l2_excluding_time": 0.5243315394563903
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5::demo_48",
+      "anchor": 188,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 0.00016102517019108442,
+      "motion_threshold_rad": 0.0001,
+      "moving": true,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 0.00015074159777666177,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5938924153645833,
+              "0": 1.6115926106770833
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.0177001953125,
+            "expected_to_best_alternative_margin": 0.0177001953125
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.2761433919270835,
+              "0": 2.4206136067708335
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.14447021484375,
+            "expected_to_best_alternative_margin": 0.14447021484375
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.6681111653645833,
+              "0": 1.68060302734375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.01249186197916674,
+            "expected_to_best_alternative_margin": -0.01249186197916674
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.7388509114583335,
+              "0": 3.8524373372395835
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.11358642578125,
+            "expected_to_best_alternative_margin": -0.11358642578125
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5::demo_8",
+      "anchor": 88,
+      "terminal_anchor": false,
+      "source_joint_change_rms": 0.00037254048116816893,
+      "motion_threshold_rad": 0.0001,
+      "moving": true,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 0.00013707660857221026,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5068766276041667,
+              "0": 1.6339314778645833,
+              "1": 1.6795450846354167
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.12705485026041652,
+            "expected_to_best_alternative_margin": 0.12705485026041652
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.3519490559895833,
+              "0": 1.6136271158854167,
+              "1": 2.2493693033854165
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.2616780598958335,
+            "expected_to_best_alternative_margin": 0.2616780598958335
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.7007649739583333,
+              "0": 1.57696533203125,
+              "1": 1.56329345703125
+            },
+            "best_offsets": [
+              1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.013671875,
+            "expected_to_best_alternative_margin": -0.013671875
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.1480509440104165,
+              "0": 2.90509033203125,
+              "1": 2.4502156575520835
+            },
+            "best_offsets": [
+              1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.4548746744791665,
+            "expected_to_best_alternative_margin": -0.4548746744791665
+          }
+        }
+      },
+      "next_state_mixed_units_l2_excluding_time": 0.2084797571109441
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3_demo.hdf5::demo_8",
+      "anchor": 175,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 2.374502963294805e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 3.1301682525256016e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5381266276041667,
+              "0": 1.55975341796875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.02162679036458326,
+            "expected_to_best_alternative_margin": 0.02162679036458326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.4105021158854165,
+              "0": 2.5459187825520835
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.13541666666666696,
+            "expected_to_best_alternative_margin": 0.13541666666666696
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.60577392578125,
+              "0": 1.6033528645833333
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.0024210611979167407,
+            "expected_to_best_alternative_margin": 0.0024210611979167407
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 4.151285807291667,
+              "0": 4.246663411458333
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.09537760416666607,
+            "expected_to_best_alternative_margin": -0.09537760416666607
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_45",
+      "anchor": 183,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 2.67088445934556e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 5.7735328223038336e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.4748331705729167,
+              "0": 1.48504638671875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.01021321614583326,
+            "expected_to_best_alternative_margin": 0.01021321614583326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.7920735677083333,
+              "0": 1.9231160481770833
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.13104248046875,
+            "expected_to_best_alternative_margin": 0.13104248046875
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5483601888020833,
+              "0": 1.56011962890625
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.01175944010416674,
+            "expected_to_best_alternative_margin": -0.01175944010416674
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.8191121419270835,
+              "0": 2.9341227213541665
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.11501057942708304,
+            "expected_to_best_alternative_margin": -0.11501057942708304
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_0",
+      "anchor": 186,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 3.0176677323072212e-05,
+      "motion_threshold_rad": 0.0001,
+      "moving": false,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 6.436284259111323e-05,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.5645548502604167,
+              "0": 1.586669921875
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.02211507161458326,
+            "expected_to_best_alternative_margin": 0.02211507161458326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.05682373046875,
+              "0": 2.1949666341145835
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.13814290364583348,
+            "expected_to_best_alternative_margin": 0.13814290364583348
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.6450602213541667,
+              "0": 1.65374755859375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.00868733723958326,
+            "expected_to_best_alternative_margin": -0.00868733723958326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.23980712890625,
+              "0": 3.3703409830729165
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.13053385416666652,
+            "expected_to_best_alternative_margin": -0.13053385416666652
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5::demo_23",
+      "anchor": 123,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 0.0002606093576005967,
+      "motion_threshold_rad": 0.0001,
+      "moving": true,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 0.00016796836620064292,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.6146036783854167,
+              "0": 1.65179443359375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.03719075520833326,
+            "expected_to_best_alternative_margin": 0.03719075520833326
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 2.3957926432291665,
+              "0": 2.56695556640625
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.17116292317708348,
+            "expected_to_best_alternative_margin": 0.17116292317708348
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.7204793294270833,
+              "0": 1.7126668294270833
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.0078125,
+            "expected_to_best_alternative_margin": 0.0078125
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.9938151041666665,
+              "0": 4.083475748697917
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.08966064453125044,
+            "expected_to_best_alternative_margin": -0.08966064453125044
+          }
+        }
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5::demo_43",
+      "anchor": 127,
+      "terminal_anchor": true,
+      "source_joint_change_rms": 0.00015629785527061413,
+      "motion_threshold_rad": 0.0001,
+      "moving": true,
+      "before_joint_l2_vs_previous": 0.0,
+      "after_joint_l2_vs_current": 0.00015150735431477988,
+      "rgb": {
+        "before_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.6038614908854167,
+              "0": 1.6257731119791667
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.02191162109375,
+            "expected_to_best_alternative_margin": 0.02191162109375
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 1.63360595703125,
+              "0": 1.83343505859375
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": -1,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.1998291015625,
+            "expected_to_best_alternative_margin": 0.1998291015625
+          }
+        },
+        "after_vs_source": {
+          "agentview_rgb": {
+            "mae_by_offset": {
+              "-1": 1.6824137369791667,
+              "0": 1.6818644205729167
+            },
+            "best_offsets": [
+              0
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": true,
+            "best_to_runner_up_margin": 0.00054931640625,
+            "expected_to_best_alternative_margin": 0.00054931640625
+          },
+          "eye_in_hand_rgb": {
+            "mae_by_offset": {
+              "-1": 3.02825927734375,
+              "0": 3.1657511393229165
+            },
+            "best_offsets": [
+              -1
+            ],
+            "expected_offset": 0,
+            "expected_is_unique_best": false,
+            "best_to_runner_up_margin": 0.13749186197916652,
+            "expected_to_best_alternative_margin": -0.13749186197916652
+          }
+        }
+      }
+    }
+  ],
+  "new_moving_disagreement_anchor_count": 7,
+  "new_joint_pairs": 4144,
+  "all_new_joint_pairs_exact_plus_one": true,
+  "new_before_joint_max_l2": 0.0,
+  "new_after_joint_median_l2": 0.0006177850863636935,
+  "new_after_joint_max_l2": 0.002455002659372861,
+  "claims": {
+    "macro_post_action_support_for_replayed_uids": true,
+    "all_475_files_rgb_verified": false,
+    "producer_commit_known": false,
+    "sidecar_allowlist_extended": false,
+    "weak_labels_generated": false,
+    "test_or_val_arrays_used_in_source_extension": false
+  },
+  "limitations": [
+    "One repeated UID occurs in the original and new suites; replay runs are not independent trials.",
+    "Metadata strata are observed provenance/clock/seed classes, not proof of producer code versions.",
+    "Unpublished files were excluded by the fixed start snapshot.",
+    "After-step nearest-neighbor disagreements are retained; no perfect physical or pixel replay claim.",
+    "Validation-role evidence belongs only to the separate fixed35UID engineering bundle and is not used here."
+  ]
+}

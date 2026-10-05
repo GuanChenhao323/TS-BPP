@@ -1,0 +1,19 @@
+FROZEN 446 TRAIN files; 20 train + 5 val each
+AUDITED 25/446; accepted=25, rejected=0
+AUDITED 50/446; accepted=50, rejected=0
+AUDITED 75/446; accepted=75, rejected=0
+AUDITED 100/446; accepted=100, rejected=0
+AUDITED 125/446; accepted=125, rejected=0
+AUDITED 150/446; accepted=150, rejected=0
+AUDITED 175/446; accepted=175, rejected=0
+AUDITED 200/446; accepted=200, rejected=0
+AUDITED 225/446; accepted=225, rejected=0
+AUDITED 250/446; accepted=250, rejected=0
+AUDITED 275/446; accepted=275, rejected=0
+AUDITED 300/446; accepted=300, rejected=0
+AUDITED 325/446; accepted=325, rejected=0
+AUDITED 350/446; accepted=350, rejected=0
+AUDITED 375/446; accepted=375, rejected=0
+AUDITED 400/446; accepted=400, rejected=0
+AUDITED 425/446; accepted=425, rejected=0
+{"manifest": "/data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1/manifest.json", "sha256": "c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd", "tasks": 446, "roles": {"train": 8920, "val": 2230}, "queries": 2310150}

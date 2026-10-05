@@ -1,0 +1,24 @@
+{
+  "utc": "2026-10-02T05:00:14.326401+00:00",
+  "reason": "Concurrent current-user main session detected; stop parallel implementation and isolate new unvalidated files outside import/test paths. No existing source changed.",
+  "files": [
+    {
+      "original_draft_path": "TS_BPP/implementation/tsbpp/joint_batch_dataset.py",
+      "isolated_path": "TS_BPP/audit/chain_training_complete_handoff_20261002/unvalidated_drafts/joint_batch_dataset.py",
+      "bytes": 4186,
+      "sha256": "35246739e66fe419db723611806c62743164196a17c9399331af99c27917344e",
+      "tested": false,
+      "installed": false,
+      "remote_synced": false
+    },
+    {
+      "original_draft_path": "TS_BPP/implementation/tests/test_joint_batch_dataset.py",
+      "isolated_path": "TS_BPP/audit/chain_training_complete_handoff_20261002/unvalidated_drafts/test_joint_batch_dataset.py",
+      "bytes": 10431,
+      "sha256": "54789639b97b043bc81645e96d3af5fb8aaf6125c12200bae222334fcc39e457",
+      "tested": false,
+      "installed": false,
+      "remote_synced": false
+    }
+  ]
+}

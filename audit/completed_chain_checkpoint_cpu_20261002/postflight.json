@@ -1,0 +1,6 @@
+{
+  "audit_pid": 749358,
+  "process_exists": false,
+  "gpu_used": false,
+  "command": "/data/guanchenhao/envs/bpp-cu128/bin/python - <<'AUDIT_POSTFLIGHT'\nfrom pathlib import Path\nimport json\np=Path('/proc/749358')\nprint(json.dumps({'audit_pid':749358,'process_exists':p.exists(),'gpu_used':False}))\nAUDIT_POSTFLIGHT\n"
+}

@@ -1,0 +1,9 @@
+{
+  "started_utc": "2026-10-01T10:21:35.950815+00:00",
+  "command": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001.command.sh",
+  "log": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001.stdout.log",
+  "relay_pid": 988243,
+  "exit_code": 0,
+  "finished_utc": "2026-10-01T10:23:45.617213+00:00",
+  "elapsed_seconds": 129.66641405620612
+}

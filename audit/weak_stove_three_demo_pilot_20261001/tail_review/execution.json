@@ -1,0 +1,34 @@
+{
+  "status": "completed",
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-B",
+    "/home/guanchenhao/TS_BPP/tools/prepare_weak_stove_tail_review.py",
+    "--pilot-dir",
+    "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_pilot_20261001",
+    "--expected-pilot-report-sha256",
+    "3e45e95c960897e12877205c13ae8b1745c639efc6548a683ac47bf62e205007",
+    "--bpp-root",
+    "/home/guanchenhao/BPP"
+  ],
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HF_HOME": "/data/guanchenhao/hf_cache",
+    "XDG_CACHE_HOME": "/data/guanchenhao/xdg_cache",
+    "TORCH_HOME": "/data/guanchenhao/torch_cache",
+    "LIBERO_CONFIG_PATH": "/data/guanchenhao/libero_config",
+    "PYTHONPATH": "/home/guanchenhao/TS_BPP/tools:/home/guanchenhao/TS_BPP/implementation:/home/guanchenhao/BPP",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "OMP_NUM_THREADS": "2",
+    "MKL_NUM_THREADS": "2",
+    "MPLBACKEND": "Agg"
+  },
+  "remote_shell_script": "set -euo pipefail\nexport CUDA_VISIBLE_DEVICES=''\nexport HF_HOME=/data/guanchenhao/hf_cache\nexport XDG_CACHE_HOME=/data/guanchenhao/xdg_cache\nexport TORCH_HOME=/data/guanchenhao/torch_cache\nexport LIBERO_CONFIG_PATH=/data/guanchenhao/libero_config\nexport PYTHONPATH=/home/guanchenhao/TS_BPP/tools:/home/guanchenhao/TS_BPP/implementation:/home/guanchenhao/BPP\nexport PYTHONDONTWRITEBYTECODE=1\nexport HF_HUB_OFFLINE=1\nexport TRANSFORMERS_OFFLINE=1\nexport OMP_NUM_THREADS=2\nexport MKL_NUM_THREADS=2\nexport MPLBACKEND=Agg\n/data/guanchenhao/envs/bpp-cu128/bin/python -B /home/guanchenhao/TS_BPP/tools/prepare_weak_stove_tail_review.py --pilot-dir /data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_pilot_20261001 --expected-pilot-report-sha256 3e45e95c960897e12877205c13ae8b1745c639efc6548a683ac47bf62e205007 --bpp-root /home/guanchenhao/BPP\n",
+  "tool_sha256": "a74efb60d3b8698fca063aacf1cfb5dbb7fd82bf36294b6115f2e82dc13dad13",
+  "stdout": "{\"demo\": \"demo_33\", \"tail_start\": 63, \"tail_end\": 78, \"last_window\": [70, 77]}\n{\"demo\": \"demo_14\", \"tail_start\": 73, \"tail_end\": 88, \"last_window\": [80, 87]}\n{\"demo\": \"demo_35\", \"tail_start\": 70, \"tail_end\": 85, \"last_window\": [78, 85]}\n{\"status\": \"review_material_ready_unreviewed\", \"report\": \"/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_pilot_20261001/tail_review/report.json\", \"elapsed_seconds\": 10.064168973825872}\n",
+  "stderr": "",
+  "exit_code": 0,
+  "wall_seconds": 12.041658187052235
+}

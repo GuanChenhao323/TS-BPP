@@ -1,0 +1,178 @@
+{
+  "schema": "tsbpp-recovery-trial-numeric-audit-1",
+  "status": "passed_numeric_contracts_visual_review_pending",
+  "actions": 260,
+  "observations": 261,
+  "terminal_index": 260,
+  "dt_min": 0.04999999999999449,
+  "dt_max": 0.0500000000000167,
+  "action_times_equal_preobs_times": true,
+  "sim_time_equal_obs_times": true,
+  "abs_command_bitwise_native_goal_match": true,
+  "abs_max_error": 0.0,
+  "offset_command_native_formula_max_error": 0.0,
+  "no_reset_recorded": true,
+  "actual_offset_xyz_m": [
+    0.017208514991855828,
+    0.000524823583237799,
+    -0.0006739058227708261
+  ],
+  "actual_offset_xy_m": 0.017216516140568315,
+  "actual_offset_3d_m": 0.017229700434900595,
+  "offset_target_error_m": 0.002919242607626279,
+  "offset_rotation_error_rad": 0.0014602969571613745,
+  "independent_stable_grasp_check": {
+    "bilateral_contact_all_10_frames": true,
+    "min_eef_lift_m": 0.030834503233996502,
+    "min_object_lift_m": 0.03080062219214119,
+    "max_relative_drift_m": 0.001181817247945429,
+    "result": true
+  },
+  "independent_stable_goal_check": {
+    "goal_frames_last10": 0,
+    "place_predicate_frames_last10": 0,
+    "grasp_contact_frames_last10": 0,
+    "object_motion_m": 0.018163936446900633,
+    "result": false
+  },
+  "native_done_count": 0,
+  "native_reward_sum": 0.0,
+  "contact_transitions": [
+    {
+      "obs_index": 117,
+      "grasp_contact": true,
+      "eef_xyz": [
+        -0.041004317704184744,
+        0.1244713991877448,
+        0.9199115110797846
+      ],
+      "object_xyz": [
+        -0.05490485619270787,
+        0.12445438765862865,
+        0.9089550736852731
+      ],
+      "left_contact": true,
+      "right_contact": true,
+      "robot_contact_count": 6
+    },
+    {
+      "obs_index": 202,
+      "grasp_contact": false,
+      "eef_xyz": [
+        -0.01745570137693469,
+        -0.04388609030185319,
+        1.2294319310068647
+      ],
+      "object_xyz": [
+        -0.030526005300276497,
+        -0.045399387465462786,
+        1.2176443578698593
+      ],
+      "left_contact": false,
+      "right_contact": true,
+      "robot_contact_count": 6
+    },
+    {
+      "obs_index": 203,
+      "grasp_contact": true,
+      "eef_xyz": [
+        -0.016826194759460386,
+        -0.04581024900859837,
+        1.2326186599458444
+      ],
+      "object_xyz": [
+        -0.029760283444027424,
+        -0.048748217587776775,
+        1.2208850706946515
+      ],
+      "left_contact": true,
+      "right_contact": true,
+      "robot_contact_count": 7
+    },
+    {
+      "obs_index": 207,
+      "grasp_contact": false,
+      "eef_xyz": [
+        -0.011880190053789048,
+        -0.06188246913804244,
+        1.233767106850826
+      ],
+      "object_xyz": [
+        -0.024763452607964986,
+        -0.06555647353902541,
+        1.2219033863946616
+      ],
+      "left_contact": false,
+      "right_contact": true,
+      "robot_contact_count": 6
+    }
+  ],
+  "place_start_index": 147,
+  "native_place_return_index": 250,
+  "native_place_action_count": 103,
+  "native_place_last_command": [
+    0.010486250773934003,
+    -0.05685869625082668,
+    -0.021932851321751823,
+    -0.0027313194342742683,
+    -0.007593676956378374,
+    0.0015302275374261894,
+    1.0
+  ],
+  "contact_at_native_place_return": false,
+  "both_fingers_at_native_place_return": [
+    false,
+    false
+  ],
+  "goal_at_native_place_return": false,
+  "all_results_preserved": true,
+  "result": {
+    "intervention_executed": true,
+    "missed_grasp_observed": false,
+    "recovery_attempted": false,
+    "stable_goal_audit": false,
+    "reset_during_episode": false,
+    "thresholds_status": "engineering_protocol_pending_physical_validation",
+    "offset_execution": {
+      "actual_world_xy_m": [
+        0.017208514991855828,
+        0.000524823583237799
+      ],
+      "actual_world_xyz_m": [
+        0.017208514991855828,
+        0.000524823583237799,
+        -0.0006739058227708261
+      ],
+      "actual_xy_norm_m": 0.017216516140568315,
+      "actual_3d_norm_m": 0.017229700434900595,
+      "target_error_m": 0.002919242607626279,
+      "controller_reported_arrived": true,
+      "movement_steps": 30,
+      "closure_duration_excludes_offset_motion_and_lift": true
+    },
+    "intervention_audit": {
+      "classification": "stable_grasp_audit",
+      "evidence": {
+        "min_eef_lift_m": 0.030834503233996502,
+        "max_object_motion_m": 0.030988414641673335,
+        "min_object_lift_m": 0.03080062219214119,
+        "max_relative_drift_m": 0.001181817247945429,
+        "contact_frames": 10,
+        "window_frames": 10,
+        "contact_frames_during_entire_attempt": 31
+      }
+    },
+    "controller_reported_success": false,
+    "goal_window_object_motion_m": 0.018163936446900633,
+    "goal_window_steps": 10,
+    "outcome": "no_miss_place_failed"
+  },
+  "source_manifest_sha256": "34002b684b55e4f7c1dd8e5f95a0cf2904726d3b9cb0e043e00db5090cc31142",
+  "protocol_revision": "offset-arrival-v2-3mm",
+  "visual_review_pending": true,
+  "camera_unique_frames": {
+    "agentview_image": 261,
+    "robot0_eye_in_hand_image": 261
+  },
+  "display_transform": "Review video/sheet only: vertically reverse original OpenGL pixels, 2x nearest enlarge, overlay audit text. Original HDF5 untouched."
+}

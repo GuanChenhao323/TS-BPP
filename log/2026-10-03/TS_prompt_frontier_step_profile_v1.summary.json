@@ -1,0 +1,9 @@
+{
+  "status": "complete",
+  "optimizer_updates": 2,
+  "same_task": true,
+  "same_prompt": true,
+  "old_measured_seconds": 134.32533313683234,
+  "new_measured_seconds": 58.72037172992714,
+  "limitation": "Single GPU, one measured step after one warmup. No DDP, rollout or vision dedup. No full-training ETA inferred."
+}

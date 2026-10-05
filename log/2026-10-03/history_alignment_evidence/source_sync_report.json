@@ -1,0 +1,16 @@
+{
+  "sources": {
+    "test_libero_alignment_probe.py": "94837231544334fd0f86680e4ab04ca7617c2f47f58bfa3630d04646ea6a546d",
+    "libero_alignment_probe.py": "f95e5837c785fc4fd430fce910dfc2778b2c0980fa63a5ccb87bced329911418",
+    "test_watch_libero_acquisition.py": "3564e8af1f494859380481efae88eed4725ceeb771fd31b98eec5046823816bb",
+    "watch_libero_acquisition.py": "e7ce5fa547b2d014a7249470cc0c7ccad5f9d70aaece7c5eed34f4c022247905",
+    "continuation_supervisor.py": "d3d59ded00e9dee7a1b29fcdb61346dfd67a66a5262d160cf523526027d38dad",
+    "audit_ts_pilot_checkpoint.py": "13ad47994d8c8f4d759d8f402db4aa91178918685e0d869287ca20ee289d5aa9"
+  },
+  "test_exit_code": 0,
+  "import_exit_code": 0,
+  "frozen_source_changes": [],
+  "automation_started": false,
+  "formal_training_started": false,
+  "historical_checkpoint_loaded": false
+}

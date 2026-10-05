@@ -1,0 +1,27 @@
+{
+  "utc": "2026-10-01T10:51:26.858775+00:00",
+  "retrieved": [
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/eval_time_contract_20261001_v1/manifest.json",
+      "sha256": "c456b9788077fdcc98966ee502a1fb78e5d4fd6afd9de7393e1878f0405734b0",
+      "bytes": 2434
+    },
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/eval_time_contract_20261001_v1/validation.json",
+      "sha256": "4f963a5ca08c30836b5de2bac4918d74b13470218838af28d7a701867988df86",
+      "bytes": 399
+    }
+  ],
+  "fix": {
+    "file": "TS_BPP/tools/evaluate_formal_bpp.py",
+    "remote": "/home/guanchenhao/TS_BPP/tools/evaluate_formal_bpp.py",
+    "before_sha256": "65e9b83c046f517d047a54eaf1466277e982822b4615a886674a39205bd43174",
+    "after_sha256": "722ceb60b523850a9234fa934cf6f6b271b2c166d05315e23fb73cf3493967b3",
+    "change": "Private LIBERO datasets uses verified demonstration_data root before LIBERO imports",
+    "test_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=TS_BPP/tools:TS_BPP/implementation .conda/envs/bpp-cu128/bin/python -B -m unittest test_evaluate_formal_bpp -v",
+    "tests": 6,
+    "result": "passed",
+    "elapsed_seconds": 0.009,
+    "full_raw_log_saved": false
+  }
+}

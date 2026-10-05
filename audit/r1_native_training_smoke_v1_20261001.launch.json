@@ -1,0 +1,53 @@
+{
+  "started_utc": "2026-10-01T05:36:21.902624+00:00",
+  "pid": 396408,
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "/home/guanchenhao/TS_BPP/tools/train_bpp_shared.py",
+    "--selection",
+    "/data/guanchenhao/ts_bpp/audit/r1_native_training_smoke_v1_20261001.selection.json",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--out",
+    "/data/guanchenhao/ts_bpp/runs/r1_native_training_smoke_v1_20261001",
+    "--gpu",
+    "0",
+    "--steps",
+    "20",
+    "--batch-size",
+    "8",
+    "--seed",
+    "0"
+  ],
+  "log": "/data/guanchenhao/ts_bpp/audit/r1_native_training_smoke_v1_20261001.stdout.log",
+  "output": "/data/guanchenhao/ts_bpp/runs/r1_native_training_smoke_v1_20261001",
+  "gpu_before_launch": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 4,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 396402,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-01T05:36:21.901121+00:00"
+  },
+  "budget_before": {
+    "audit": 59090757,
+    "staging": 2257217115,
+    "models": 13831139548,
+    "data": 117043224129,
+    "tmp": 1232032
+  },
+  "reserved_checkpoint_bytes": 8000000000,
+  "environment": {
+    "PYTHONPATH": "/home/guanchenhao/BPP:/home/guanchenhao/TS_BPP/implementation",
+    "HF_HOME": "/data/guanchenhao/hf_cache",
+    "XDG_CACHE_HOME": "/data/guanchenhao/xdg_cache",
+    "TORCH_HOME": "/data/guanchenhao/torch_cache",
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "WANDB_MODE": "disabled"
+  },
+  "tool_sha256": "b6607bd2cf0f77e8ef0ad2762692bc96c3fe79c109cd5ef65b0c10004fe10469",
+  "selection_sha256": "bea14faba2694c9c9827d731ce44e3dadcc999c1ecb292b852143810382a1bc2"
+}

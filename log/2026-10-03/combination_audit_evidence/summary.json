@@ -1,0 +1,595 @@
+{
+  "created_utc": "2026-10-02T18:21:28.469969+00:00",
+  "scope": "Combination only; metadata and non-RGB numeric arrays",
+  "tool_sha256": "b1d35ef59f65bafd20a2416ca7369759ce6ac17921da69333b735010a3bb3fed",
+  "plan_path": "/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json",
+  "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "bpp_commit": "ec29e62dde999ac3423df7d99a773c1dd28b480e",
+  "clock_bundles": {
+    "train": {
+      "path": "/data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1/manifest.json",
+      "sha256": "c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd",
+      "combination_episodes": 4100,
+      "evidence_type": "source_stratum_protocol_v1",
+      "per_uid_rgb_verified": false,
+      "semantic_labels_generated": false,
+      "protocol_assumption": "Generalize macro post-action ordering from reviewed saved-source strata to matching TRAIN-file train/val episodes with exact full-sequence joint +1 and state-clock checks. This is a protocol assumption, not per-UID RGB timestamp verification or a success/completion label."
+    },
+    "test": {
+      "path": "/data/guanchenhao/ts_bpp/audit/eval_time_contract_20261001_v1/manifest.json",
+      "sha256": "c456b9788077fdcc98966ee502a1fb78e5d4fd6afd9de7393e1878f0405734b0",
+      "combination_episodes": 500,
+      "evidence_type": "reviewed_test_source_protocol_v1",
+      "per_uid_rgb_verified": false,
+      "semantic_labels_generated": false,
+      "protocol_assumption": "Use reviewed TEST-source macro post-action ordering only for held-out evaluation prompts with matching complete source signatures and exact per-UID joint +1 and state-clock checks. This is a protocol assumption, not per-UID RGB timestamp verification or a success/completion label."
+    }
+  },
+  "errors": [],
+  "published_inventory": {
+    "path": "/data/guanchenhao/ts_bpp/audit/combination_hf_inventory_20261003_v1/inventory.json",
+    "sha256": "0584240bcb62efff32c894e425b9f3e156cf9855c39caac048c0069ddc1b2873",
+    "api": "https://huggingface.co/api/datasets/austinpatel/libero_gen_spatial_combination_hdf5/revision/34503f3b51883acf175247b94dd55b2bdc2e1d96?blobs=true",
+    "revision": "34503f3b51883acf175247b94dd55b2bdc2e1d96"
+  },
+  "official_task_metadata": {
+    "train": {
+      "path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_inverse_view/task_metadata.yaml",
+      "sha256": "564c6cf94fc9f20218a9e42d7798ef8b3cee831d7801d8e8476b24b180cd6a0d",
+      "tasks": 183,
+      "planned_tasks": 164,
+      "upstream_published_tasks": 164,
+      "native_defined_outside_plan": [
+        "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_table_center",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_next_to_the_plate_3",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_cookie_box_2",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_next_to_the_cookie_box_2",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_table_center",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_table_center_2",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_table_center_3",
+        "pick_up_the_black_bowl_on_the_ramekin_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_on_the_stove_and_place_it_in_the_black_bowl_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate_2",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_cookie_box_2",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_cookie_box_3",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_cookie_box",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center"
+      ],
+      "native_defined_not_published": [
+        "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_table_center",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_next_to_the_plate_3",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_cookie_box_2",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_next_to_the_cookie_box_2",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_table_center",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_table_center_2",
+        "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_table_center_3",
+        "pick_up_the_black_bowl_on_the_ramekin_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_on_the_stove_and_place_it_in_the_black_bowl_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate_2",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_cookie_box",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_cookie_box_2",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_cookie_box_3",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_cookie_box",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center"
+      ],
+      "published_outside_plan": [],
+      "execution_step_counts": {
+        "2": 164
+      }
+    },
+    "test": {
+      "path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/task_metadata.yaml",
+      "sha256": "70c22d32ac28507532a7471ca5dd28567170812cf15e05dbff2562c1b06a6891",
+      "tasks": 10,
+      "planned_tasks": 10,
+      "upstream_published_tasks": 10,
+      "native_defined_outside_plan": [],
+      "native_defined_not_published": [],
+      "published_outside_plan": [],
+      "execution_step_counts": {
+        "2": 10
+      }
+    }
+  },
+  "native_test_initial_states": [
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box.bddl",
+      "bddl_sha256": "9151fef89ad6fe11105ee6d0a0c393aec4e52c0d5e80617060ed5a7227dc36e9",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box.pruned_init",
+      "init_sha256": "7a956b2f40d7075cf540b18d2882556526be7ddefcd9ca17348a661a8d64b50d",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate.bddl",
+      "bddl_sha256": "4371189e11d9fd29bb548ab9a8adcd741bb0ce41bb66c612672d0e8cb29a52a9",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate.pruned_init",
+      "init_sha256": "deef3df529e0bb57658b973bbb3baf02b02922db065c025a73ebfcd11eb54d46",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin.bddl",
+      "bddl_sha256": "b0235d184b6e0710e26714cad7f86ab61500413ef6e812d1165b784037bfc9a8",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin.pruned_init",
+      "init_sha256": "513059af55034de8b05cbf781e09e7ebfce1b6a8e323721fe154940523b74d87",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove.bddl",
+      "bddl_sha256": "b647116bcd03d036a6724b64940b2d141b2057867d1b6be21f2b1cf904798216",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove.pruned_init",
+      "init_sha256": "ada04e2cb0e572895426aa8ade998443e75e039d735e47f597aa92adf8f9653d",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet.bddl",
+      "bddl_sha256": "0bbe69c5c577b6479820671cab20cf1308da2d654cdd4f79f731ed290f31ad59",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet.pruned_init",
+      "init_sha256": "d64ba63bf3418b75d2a7362a60d9d61b12b0a9e0214076324a7575312fc036fc",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet.bddl",
+      "bddl_sha256": "3638367f80085d0bae84e53e116dbd77742198cf1e44c1b66616941cd6eccb4e",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet.pruned_init",
+      "init_sha256": "9c7dc2d2e454a2d2194748aa0a3d7a0715c76ea0ae45c0b52c20fa4b55c28df5",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center.bddl",
+      "bddl_sha256": "fb2e682cb2ecbc3e9c1c17b0f9e2767bb5438bfd6edec92ddf48941ff16badad",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center.pruned_init",
+      "init_sha256": "57157b50906f61a5c08bb1adc81f14c9820296a4a282eecdcf3300d59a11f74d",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center.bddl",
+      "bddl_sha256": "5beda8b5c1b61ae06f004b7941ea3ff9f7eb7a44d121367d3b7df45f1c85b2e4",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center.pruned_init",
+      "init_sha256": "65a8613458593083edfbf182a490ccd77ddd2d87fba115991e7fa69d0a49411c",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin.bddl",
+      "bddl_sha256": "5a9fb9a93d565943b14f6651dc351bf99aed59795d1d17d7bc8b2bbfc72a80bf",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin.pruned_init",
+      "init_sha256": "f88c262f17308150caea3456134392c83e68dc50912fecd7f077edf869a10485",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo.hdf5",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin.bddl",
+      "bddl_sha256": "9592b44766142e341ade9ad40ed3625f76bfe64edd1c7df631c6990621b52ea9",
+      "init_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin.pruned_init",
+      "init_sha256": "a1421355f2d65e05c5c17d351e61a116ff0baa659a4b2fda1f971faeeabee179",
+      "initial_state_shape": [
+        50,
+        92
+      ]
+    }
+  ],
+  "official_config_sha256": {
+    "/home/guanchenhao/BPP/behavior_prompting/train_network/config/task/liberogen_spatial_combination.yaml": "5e15459eafc16810535aad160cba98fcc369570599e1d0f43920b3e231834919",
+    "/home/guanchenhao/BPP/behavior_prompting/train_network/config/task/libero_defaults.yaml": "99329eb92af32df5871a769b95c92fe88bde039a1a9969ba6d0f82944e7ef272",
+    "/home/guanchenhao/BPP/behavior_prompting/train_network/config/modifiers/libero/liberogen_spatial_combination.yaml": "6a0c606b5ff5f63c81425e64efe885ac8c792ea9d4ddbc86ed16b81d594f0283"
+  },
+  "coverage": {
+    "train": {
+      "episodes": 3280,
+      "raw_frames": 595310,
+      "causal_queries": 592030
+    },
+    "val": {
+      "episodes": 820,
+      "raw_frames": 149273,
+      "causal_queries": 148453
+    },
+    "test": {
+      "episodes": 500,
+      "raw_frames": 98715,
+      "causal_queries": 98215
+    }
+  },
+  "planned_tasks": {
+    "test": 10,
+    "train": 164
+  },
+  "verified_tasks": {
+    "test": 10,
+    "train": 164
+  },
+  "source_original_files_currently_present": 0,
+  "absolute_action_field": {
+    "train": {
+      "present": 3100,
+      "absent": 180
+    },
+    "val": {
+      "present": 775,
+      "absent": 45
+    },
+    "test": {
+      "present": 450,
+      "absent": 50
+    }
+  },
+  "baseline": {
+    "run": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001",
+    "selection_path": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/selection.json",
+    "selection_sha256": "6d1b92001a8f64744233e3efef7a90d1cf930b464bfe14a6bde3f43f001c8f3a",
+    "resolved_config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+    "rank_progress": [
+      {
+        "status": "complete",
+        "formal_epochs": 13,
+        "completed_epochs": 13,
+        "world_size": 6
+      },
+      {
+        "status": "complete",
+        "formal_epochs": 13,
+        "completed_epochs": 13,
+        "world_size": 6
+      },
+      {
+        "status": "complete",
+        "formal_epochs": 13,
+        "completed_epochs": 13,
+        "world_size": 6
+      },
+      {
+        "status": "complete",
+        "formal_epochs": 13,
+        "completed_epochs": 13,
+        "world_size": 6
+      },
+      {
+        "status": "complete",
+        "formal_epochs": 13,
+        "completed_epochs": 13,
+        "world_size": 6
+      },
+      {
+        "status": "complete",
+        "formal_epochs": 13,
+        "completed_epochs": 13,
+        "world_size": 6
+      }
+    ],
+    "normalizer": {
+      "path": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/normalizer.pkl",
+      "bytes": 27295,
+      "sha256": "4f305c8554dac2762c73accc4fc94f8451c0b25ebdb17b06000518f11b8b5c92",
+      "state_sha256": "01ff7ed7bafec33f4024e6a9cb2f15be7cee544b361327423b5b9e402a7ec669",
+      "state_shapes": {
+        "params_dict.action.offset": [
+          10
+        ],
+        "params_dict.action.scale": [
+          10
+        ],
+        "params_dict.action.input_stats.max": [
+          10
+        ],
+        "params_dict.action.input_stats.mean": [
+          10
+        ],
+        "params_dict.action.input_stats.min": [
+          10
+        ],
+        "params_dict.action.input_stats.std": [
+          10
+        ],
+        "params_dict.ee_pos.offset": [
+          3
+        ],
+        "params_dict.ee_pos.scale": [
+          3
+        ],
+        "params_dict.ee_pos.input_stats.max": [
+          3
+        ],
+        "params_dict.ee_pos.input_stats.mean": [
+          3
+        ],
+        "params_dict.ee_pos.input_stats.min": [
+          3
+        ],
+        "params_dict.ee_pos.input_stats.std": [
+          3
+        ],
+        "params_dict.ee_ori.offset": [
+          6
+        ],
+        "params_dict.ee_ori.scale": [
+          6
+        ],
+        "params_dict.ee_ori.input_stats.max": [
+          6
+        ],
+        "params_dict.ee_ori.input_stats.mean": [
+          6
+        ],
+        "params_dict.ee_ori.input_stats.min": [
+          6
+        ],
+        "params_dict.ee_ori.input_stats.std": [
+          6
+        ],
+        "params_dict.gripper_states.offset": [
+          2
+        ],
+        "params_dict.gripper_states.scale": [
+          2
+        ],
+        "params_dict.gripper_states.input_stats.max": [
+          2
+        ],
+        "params_dict.gripper_states.input_stats.mean": [
+          2
+        ],
+        "params_dict.gripper_states.input_stats.min": [
+          2
+        ],
+        "params_dict.gripper_states.input_stats.std": [
+          2
+        ],
+        "params_dict.agentview_rgb.offset": [
+          1
+        ],
+        "params_dict.agentview_rgb.scale": [
+          1
+        ],
+        "params_dict.agentview_rgb.input_stats.max": [
+          1
+        ],
+        "params_dict.agentview_rgb.input_stats.mean": [
+          1
+        ],
+        "params_dict.agentview_rgb.input_stats.min": [
+          1
+        ],
+        "params_dict.agentview_rgb.input_stats.std": [
+          1
+        ],
+        "params_dict.eye_in_hand_rgb.offset": [
+          1
+        ],
+        "params_dict.eye_in_hand_rgb.scale": [
+          1
+        ],
+        "params_dict.eye_in_hand_rgb.input_stats.max": [
+          1
+        ],
+        "params_dict.eye_in_hand_rgb.input_stats.mean": [
+          1
+        ],
+        "params_dict.eye_in_hand_rgb.input_stats.min": [
+          1
+        ],
+        "params_dict.eye_in_hand_rgb.input_stats.std": [
+          1
+        ],
+        "prompt_normalizer.params_dict.action.offset": [
+          10
+        ],
+        "prompt_normalizer.params_dict.action.scale": [
+          10
+        ],
+        "prompt_normalizer.params_dict.action.input_stats.max": [
+          10
+        ],
+        "prompt_normalizer.params_dict.action.input_stats.mean": [
+          10
+        ],
+        "prompt_normalizer.params_dict.action.input_stats.min": [
+          10
+        ],
+        "prompt_normalizer.params_dict.action.input_stats.std": [
+          10
+        ],
+        "prompt_normalizer.params_dict.ee_pos.offset": [
+          3
+        ],
+        "prompt_normalizer.params_dict.ee_pos.scale": [
+          3
+        ],
+        "prompt_normalizer.params_dict.ee_pos.input_stats.max": [
+          3
+        ],
+        "prompt_normalizer.params_dict.ee_pos.input_stats.mean": [
+          3
+        ],
+        "prompt_normalizer.params_dict.ee_pos.input_stats.min": [
+          3
+        ],
+        "prompt_normalizer.params_dict.ee_pos.input_stats.std": [
+          3
+        ],
+        "prompt_normalizer.params_dict.ee_ori.offset": [
+          6
+        ],
+        "prompt_normalizer.params_dict.ee_ori.scale": [
+          6
+        ],
+        "prompt_normalizer.params_dict.ee_ori.input_stats.max": [
+          6
+        ],
+        "prompt_normalizer.params_dict.ee_ori.input_stats.mean": [
+          6
+        ],
+        "prompt_normalizer.params_dict.ee_ori.input_stats.min": [
+          6
+        ],
+        "prompt_normalizer.params_dict.ee_ori.input_stats.std": [
+          6
+        ],
+        "prompt_normalizer.params_dict.gripper_states.offset": [
+          2
+        ],
+        "prompt_normalizer.params_dict.gripper_states.scale": [
+          2
+        ],
+        "prompt_normalizer.params_dict.gripper_states.input_stats.max": [
+          2
+        ],
+        "prompt_normalizer.params_dict.gripper_states.input_stats.mean": [
+          2
+        ],
+        "prompt_normalizer.params_dict.gripper_states.input_stats.min": [
+          2
+        ],
+        "prompt_normalizer.params_dict.gripper_states.input_stats.std": [
+          2
+        ],
+        "prompt_normalizer.params_dict.agentview_rgb.offset": [
+          1
+        ],
+        "prompt_normalizer.params_dict.agentview_rgb.scale": [
+          1
+        ],
+        "prompt_normalizer.params_dict.agentview_rgb.input_stats.max": [
+          1
+        ],
+        "prompt_normalizer.params_dict.agentview_rgb.input_stats.mean": [
+          1
+        ],
+        "prompt_normalizer.params_dict.agentview_rgb.input_stats.min": [
+          1
+        ],
+        "prompt_normalizer.params_dict.agentview_rgb.input_stats.std": [
+          1
+        ],
+        "prompt_normalizer.params_dict.eye_in_hand_rgb.offset": [
+          1
+        ],
+        "prompt_normalizer.params_dict.eye_in_hand_rgb.scale": [
+          1
+        ],
+        "prompt_normalizer.params_dict.eye_in_hand_rgb.input_stats.max": [
+          1
+        ],
+        "prompt_normalizer.params_dict.eye_in_hand_rgb.input_stats.mean": [
+          1
+        ],
+        "prompt_normalizer.params_dict.eye_in_hand_rgb.input_stats.min": [
+          1
+        ],
+        "prompt_normalizer.params_dict.eye_in_hand_rgb.input_stats.std": [
+          1
+        ]
+      },
+      "train_only_provenance": "CanonicalLiberoDataset.get_normalizer + frozen exact R1 UID selection"
+    },
+    "frozen_source_file_checks": {
+      "implementation/tsbpp/__init__.py": true,
+      "implementation/tsbpp/belief.py": true,
+      "implementation/tsbpp/canonical_libero_dataset.py": true,
+      "implementation/tsbpp/canonical_libero_runner.py": true,
+      "implementation/tsbpp/causal_replay.py": true,
+      "implementation/tsbpp/cross_episode_batching.py": true,
+      "implementation/tsbpp/cross_episode_workspace.py": true,
+      "implementation/tsbpp/epoch_resume.py": true,
+      "implementation/tsbpp/evidence.py": true,
+      "implementation/tsbpp/formal_training_protocol.py": true,
+      "implementation/tsbpp/hdf5_replay.py": true,
+      "implementation/tsbpp/losses.py": true,
+      "implementation/tsbpp/prompt_structure.py": true,
+      "implementation/tsbpp/prompt_tokenizer.py": true,
+      "implementation/tsbpp/resumable_workspace.py": true,
+      "implementation/tsbpp/selection.py": true,
+      "implementation/tsbpp/source_stratum_contract.py": true,
+      "implementation/tsbpp/stage_lookup.py": true,
+      "implementation/tsbpp/structured_obs_encoder.py": true,
+      "implementation/tsbpp/types.py": true,
+      "implementation/tsbpp/vendor/vggt_layers/__init__.py": true,
+      "implementation/tsbpp/vendor/vggt_layers/attention.py": true,
+      "implementation/tsbpp/vendor/vggt_layers/block.py": true,
+      "implementation/tsbpp/vendor/vggt_layers/drop_path.py": true,
+      "implementation/tsbpp/vendor/vggt_layers/layer_scale.py": true,
+      "implementation/tsbpp/vendor/vggt_layers/mlp.py": true,
+      "implementation/tsbpp/weak_alignment.py": true,
+      "tools/train_bpp_formal.py": true
+    },
+    "checkpoint_path": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/checkpoints/epoch=0012-val_loss=0.014686.ckpt",
+    "checkpoint_current_exists": true,
+    "checkpoint_current_bytes": 2078991579,
+    "checkpoint_sha256_historical": "768fd2702d68bde9365d7afc33801c2c66b97296599a67891071f3ac0953b540",
+    "fresh_checkpoint_read": false,
+    "R1": {
+      "receipt": "/data/guanchenhao/ts_bpp/audit/formal_combination_eval_20261001_v1/result.json",
+      "sha256": "2f5bc96ed73ee1b84581d5825581fe8308a37a6dad7ca7d1d9fcf93ce2dc6dd0",
+      "status": "completed_evaluation",
+      "successes_recounted": 303,
+      "episodes_recounted": 500,
+      "selected_epoch": 12,
+      "seed": 0,
+      "runner_settings": {
+        "n_test": 50,
+        "n_envs": 10,
+        "n_train": 0,
+        "n_test_vis": 1,
+        "max_steps": 550,
+        "exec_action_horizon": 12,
+        "native_environment_seed": 7,
+        "native_prompt_sampler_seed": 0
+      }
+    },
+    "R0": {
+      "receipt": "/data/guanchenhao/ts_bpp/audit/author_combination_reference_seed2_v1_20261001/summary.json",
+      "sha256": "a794957deb8b13ba19160dc11e632136f281817ee0e784a4be7647204d95a6f2",
+      "status": "success",
+      "successes_recorded": 392,
+      "episodes_recorded": 500
+    }
+  },
+  "baseline_same_train_validation_uids_verified": true,
+  "status": "completed_readonly_audit",
+  "completed_utc": "2026-10-02T18:22:13.100440+00:00",
+  "audit_path": "/data/guanchenhao/ts_bpp/audit/combination_readiness_20261003_v3/audit.json",
+  "audit_sha256": "0d07a69ec392429e3d51b29f47b6bca23742073942c259fdc7c0575e13bdefbb"
+}

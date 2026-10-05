@@ -1,0 +1,24 @@
+{
+  "started_utc": "2026-10-01T09:08:51.320390+00:00",
+  "finished_utc": "2026-10-01T09:08:58.234626+00:00",
+  "command": "CUDA_VISIBLE_DEVICES='' PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=TS_BPP/implementation:TS_BPP/implementation/tests:BPP:BPP/deps/LIBERO:BPP/deps/robomimic /home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/bin/python -B -m unittest test_structured_training test_structured_obs_encoder test_structured_runtime test_structured_supervision test_causal_history test_structured_batching test_structured_inference test_belief test_evidence test_loss_contracts test_stage_bias test_prompt_structure test_prompt_tokenizer",
+  "device": "cpu",
+  "input": "synthetic CPU model/HDF5 fixtures; no real W labels, pretrained policy, epochs, or rollouts",
+  "output_log": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/method_alignment_fixes_validation_20261001.log",
+  "exit_code": 0,
+  "wall_seconds": 6.914245357969776,
+  "tests_run": 153,
+  "success": true,
+  "gpu_jobs_started": 0,
+  "epochs_run": 0,
+  "files": {
+    "TS_BPP/implementation/tsbpp/structured_training.py": "12ac93a5e7881a287a97fd64ed3e3d10f1b018255c9d8f5a38ac2f8b143e5147",
+    "TS_BPP/implementation/tsbpp/prompt_structure.py": "078184bda646698d380413ab0a683522199ff6505cf4fd115be68ae740b3efc9",
+    "TS_BPP/implementation/tests/test_structured_training.py": "de519e97e1b9f3042efc74d2f63906711172cb63ee634ec3db0df0cb5b2f9623",
+    "TS_BPP/implementation/tests/test_prompt_structure.py": "130aad57ce7a0e7d472c494a29bda8d77739c6fc09812cbfe3d4f70e5314498a"
+  },
+  "changes": [
+    "M11.1 legal offline imitation targets no longer filtered by predicted online runtime status; lookup/online execution gates unchanged; count targets without lookup",
+    "M10.6 learned s/g type embeddings and unbounded sinusoidal predicted-node order added only to valid lookup memory"
+  ]
+}

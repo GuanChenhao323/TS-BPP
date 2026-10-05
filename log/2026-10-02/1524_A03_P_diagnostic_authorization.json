@@ -1,0 +1,15 @@
+{
+  "approval_id": "A03-user-20261002-P-diagnostic",
+  "recorded_utc": "2026-10-02T07:22:51.439369+00:00",
+  "authorization": "User explicitly allowed separate P diagnostic training while preserving W.",
+  "user_reply": "Allow separate P diagnostic training; preserve W route.",
+  "scope": [
+    "Offline simulator-state, contact and task-predicate supervision",
+    "No privileged inference inputs",
+    "Same correction data available to BPP controls",
+    "Keep W route separate"
+  ],
+  "evidence": "Direct user reply in this thread to the A03 question on 2026-10-02",
+  "formal_training_ready": false,
+  "timestamp_note": "This timestamp records the authorization receipt, not the original user-message arrival time."
+}

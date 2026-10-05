@@ -1,0 +1,33 @@
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+Started training. Run dir: /data/guanchenhao/ts_bpp/runs/r1_native_training_smoke_v1_20261001
+Initializing dataset...
+Time taken to initialize dataset: 0.19883370399475098 seconds
+Loading prompt dataset...
+Time taken to load prompt dataset: 0.15550994873046875 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 0.25785017013549805 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 1916 train dataloader length: 425
+val dataset length: 4970 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 0.005978584289550781 seconds
+Training epoch 0:   0%|          | 0/425 [00:00<?, ?it/s]Training epoch 0:   0%|          | 1/425 [00:02<14:15,  2.02s/it, loss=1.11]Training epoch 0:   1%|          | 4/425 [00:03<05:16,  1.33it/s, loss=0.995]Training epoch 0:   1%|▏         | 6/425 [00:04<04:31,  1.54it/s, loss=1]    Training epoch 0:   2%|▏         | 9/425 [00:05<03:49,  1.81it/s, loss=1.02]Training epoch 0:   3%|▎         | 12/425 [00:07<03:27,  1.99it/s, loss=0.977]Training epoch 0:   4%|▎         | 15/425 [00:08<03:16,  2.08it/s, loss=1.01] Training epoch 0:   4%|▍         | 18/425 [00:09<03:03,  2.21it/s, loss=1.05]                                                                             Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]Validation epoch 0:  50%|█████     | 1/2 [00:03<00:03,  3.58s/it]                                                                 Saved latest checkpoint (final epoch): /data/guanchenhao/ts_bpp/runs/r1_native_training_smoke_v1_20261001/checkpoints/latest.ckpt
+Finished training. Run dir: /data/guanchenhao/ts_bpp/runs/r1_native_training_smoke_v1_20261001
+Finished training. Run dir: /data/guanchenhao/ts_bpp/runs/r1_native_training_smoke_v1_20261001
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+Loading prompts...
+Finished loading prompts!
+Eval (chunk 1/1) "turn on the stove":   0%|          | 0/60 [00:00<?, ?it/s]                                                                            {
+  "status": "success",
+  "training_steps": 20,
+  "validation_batches": 2,
+  "training_seconds": 42.951140658929944,
+  "training_peak_allocated_bytes": 14821990400,
+  "checkpoint": "/data/guanchenhao/ts_bpp/runs/r1_native_training_smoke_v1_20261001/checkpoints/latest.ckpt",
+  "error": null
+}

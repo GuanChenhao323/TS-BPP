@@ -1,0 +1,13 @@
+test_actual_two_rank_joint_replay_synchronizes_gradients_parameters_and_ema (test_check_joint_ddp_acceptance.DDPPreflightTests) ... [Gloo] Rank 1 is connected to 1 peer ranks. Expected number of connected peer ranks is : 1
+[Gloo] Rank 0 is connected to 1 peer ranks. Expected number of connected peer ranks is : 1
+[rank0]:[W1002 17:50:24.676518776 reducer.cpp:1457] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank1]:[W1002 17:50:24.690540682 reducer.cpp:1457] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+ok
+test_complete_tensor_receipt_handles_bf16_none_and_finite_checks (test_check_joint_ddp_acceptance.DDPPreflightTests) ... ok
+test_gpu_binding_refuses_duplicates_and_unapproved_cards (test_check_joint_ddp_acceptance.DDPPreflightTests) ... ok
+test_rank_agreement_refuses_any_value_or_unused_mask_difference (test_check_joint_ddp_acceptance.DDPPreflightTests) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 11.505s
+
+OK

@@ -1,0 +1,34 @@
+{
+  "status": "passed_real_trials_and_complete_checkpoint_reload",
+  "checked_utc": "2026-10-04T05:30:56.274588+00:00",
+  "optimizer_updates": 0,
+  "fresh_untrained_model": true,
+  "production_task_scores": false,
+  "initial_state_per_task": 1,
+  "trial_scope": "one task from every selected seen/unseen split, native stepbudget",
+  "native_catalogue_tasks": 321,
+  "scores": {
+    "unseen/mean_score/test/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_": 0.0,
+    "seen/mean_score/test/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_10_": 0.0,
+    "seen/mean_score/test/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_": 0.0,
+    "seen/mean_score/test/libero_goal_chain_selected_inverse_view/open_the_middle_drawer_of_the_cabinet_and_put_the_cream_cheese_inside_": 0.0
+  },
+  "complete_policy_sha256": "6f2baa470a6e47509948958dbfb39331846b6331c54cb4d6f39c0aa167178f39",
+  "checkpoint": "/data/guanchenhao/ts_bpp/diagnostics/chain_full_lifecycle_20261004_v1/real_policy_v2/checkpoints/epoch=0000-unseen_test_mean_score=0.000.ckpt",
+  "native_selection_metrics": {
+    "epoch": 0,
+    "unseen_test_mean_score": 0.0
+  },
+  "reloaded_hash_matches": true,
+  "runtime_config_matches": true,
+  "gpu_permit": {
+    "physical_gpu": 6,
+    "uuid": "GPU-f43e0b73-b6f3-9d76-7fa2-35d320bc7b28",
+    "memory_used_mib": 0,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 3425279,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-04T05:27:58.978925+00:00"
+  }
+}

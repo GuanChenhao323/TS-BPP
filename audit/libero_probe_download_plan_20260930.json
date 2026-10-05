@@ -1,0 +1,36 @@
+{
+  "purpose": "three training-file engineering probes only, not formal training set",
+  "approval": "User explicitly approved 3-file audit in this session",
+  "total_bytes": 2186564520,
+  "total_storage_cap_bytes": 4000000000,
+  "remote_root": "/data/guanchenhao/ts_bpp/data",
+  "files": [
+    {
+      "repo": "austinpatel/libero_gen_spatial_combination_hdf5",
+      "revision": "34503f3b51883acf175247b94dd55b2bdc2e1d96",
+      "path": "demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+      "bytes": 768162726,
+      "sha256": "887bb958112d42042cd0f2c6515c9fb96fa5a53038b4d6c8f53a79ecf2090fe2",
+      "url": "https://huggingface.co/datasets/austinpatel/libero_gen_spatial_combination_hdf5/resolve/34503f3b51883acf175247b94dd55b2bdc2e1d96/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+      "local_relative": "libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5"
+    },
+    {
+      "repo": "austinpatel/libero_gen_goal_chain_hdf5",
+      "revision": "5127777ed156e68c0301cf6b08a9fd24c6d14479",
+      "path": "demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5",
+      "bytes": 400515452,
+      "sha256": "1bb805496e2069df1174bc22a7db1b88481abf7da861a7a09f4f85d354895988",
+      "url": "https://huggingface.co/datasets/austinpatel/libero_gen_goal_chain_hdf5/resolve/5127777ed156e68c0301cf6b08a9fd24c6d14479/demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5",
+      "local_relative": "libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5"
+    },
+    {
+      "repo": "austinpatel/libero_gen_goal_chain_hdf5",
+      "revision": "5127777ed156e68c0301cf6b08a9fd24c6d14479",
+      "path": "demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5",
+      "bytes": 1017886342,
+      "sha256": "1b50d99a053a7e4547c9ae9ccd2e3cd762543d27be78f240f13440d7ae487ae8",
+      "url": "https://huggingface.co/datasets/austinpatel/libero_gen_goal_chain_hdf5/resolve/5127777ed156e68c0301cf6b08a9fd24c6d14479/demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5",
+      "local_relative": "libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5"
+    }
+  ]
+}

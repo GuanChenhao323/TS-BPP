@@ -1,0 +1,10 @@
+{
+  "episodes": 25,
+  "qualified_prompt_traces": 25,
+  "effect_positive": 50,
+  "effect_negative": 2888,
+  "effect_unknown": 225,
+  "reference_protocol": "Actual known index9 only for this coverage diagnostic; no training sampling modification",
+  "policy_gradient_tested": false,
+  "formal_training_started": false
+}

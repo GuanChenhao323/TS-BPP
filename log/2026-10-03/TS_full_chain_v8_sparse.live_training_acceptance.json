@@ -1,0 +1,407 @@
+{
+  "utc": "2026-10-03T15:43:41.277960+00:00",
+  "run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v8_sparse",
+  "gpu_indices": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "scope": "actual background full training updates; no completed epoch or task success",
+  "progress": [
+    {
+      "status": "optimizer_training",
+      "pid": 423209,
+      "rank": 0,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 143,
+      "global_step": 142,
+      "observed_loss": 0.5898544788360596
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 423210,
+      "rank": 1,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 143,
+      "global_step": 142,
+      "observed_loss": 0.5000731348991394
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 423211,
+      "rank": 2,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 143,
+      "global_step": 142,
+      "observed_loss": 0.49388885498046875
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 423212,
+      "rank": 3,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 143,
+      "global_step": 142,
+      "observed_loss": 0.4731976091861725
+    }
+  ],
+  "rank_summaries": [
+    {
+      "file": "joint_updates_rank0.jsonl",
+      "updates": 143,
+      "median_native_metric_seconds_after10": 2.853980541229248,
+      "latest_loss": 0.5898544788360596,
+      "max_action_fraction_without_lookup": 0.0,
+      "support_sums": {
+        "selection": 143.0,
+        "boundary": 167.0,
+        "action": 220438.0,
+        "locator": 10225.0,
+        "match": 9942.0,
+        "invariance": 0.0
+      },
+      "gradient_groups": {
+        "_dummy_variable": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 40
+        },
+        "obs_encoder.lookup": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 9
+        },
+        "model": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 148
+        },
+        "normalizer": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        }
+      }
+    },
+    {
+      "file": "joint_updates_rank1.jsonl",
+      "updates": 143,
+      "median_native_metric_seconds_after10": 2.8472909927368164,
+      "latest_loss": 0.5000731348991394,
+      "max_action_fraction_without_lookup": 0.0,
+      "support_sums": {
+        "selection": 143.0,
+        "boundary": 159.0,
+        "action": 220389.0,
+        "locator": 10289.0,
+        "match": 10018.0,
+        "invariance": 0.0
+      },
+      "gradient_groups": {
+        "_dummy_variable": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 40
+        },
+        "obs_encoder.lookup": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 9
+        },
+        "model": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 148
+        },
+        "normalizer": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        }
+      }
+    },
+    {
+      "file": "joint_updates_rank2.jsonl",
+      "updates": 143,
+      "median_native_metric_seconds_after10": 2.845574378967285,
+      "latest_loss": 0.49388885498046875,
+      "max_action_fraction_without_lookup": 0.0,
+      "support_sums": {
+        "selection": 143.0,
+        "boundary": 156.0,
+        "action": 220667.0,
+        "locator": 9919.0,
+        "match": 9632.0,
+        "invariance": 0.0
+      },
+      "gradient_groups": {
+        "_dummy_variable": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 40
+        },
+        "obs_encoder.lookup": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 9
+        },
+        "model": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 148
+        },
+        "normalizer": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        }
+      }
+    },
+    {
+      "file": "joint_updates_rank3.jsonl",
+      "updates": 143,
+      "median_native_metric_seconds_after10": 2.845669984817505,
+      "latest_loss": 0.4731976091861725,
+      "max_action_fraction_without_lookup": 0.0,
+      "support_sums": {
+        "selection": 143.0,
+        "boundary": 165.0,
+        "action": 220059.0,
+        "locator": 10353.0,
+        "match": 10073.0,
+        "invariance": 0.0
+      },
+      "gradient_groups": {
+        "_dummy_variable": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 40
+        },
+        "obs_encoder.lookup": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 9
+        },
+        "model": {
+          "updates_with_nonzero_gradients": 143,
+          "all_finite": true,
+          "maximum_nonzero": 148
+        },
+        "normalizer": {
+          "updates_with_nonzero_gradients": 0,
+          "all_finite": true,
+          "maximum_nonzero": 0
+        }
+      }
+    }
+  ]
+}

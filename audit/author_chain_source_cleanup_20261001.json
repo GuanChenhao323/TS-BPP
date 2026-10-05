@@ -1,0 +1,11 @@
+{
+  "utc": "2026-10-01T06:43:05.667609+00:00",
+  "source": "/data/guanchenhao/ts_bpp/models/author_libero_gen/liberogen_goal_chain_behavior_prompting.ckpt",
+  "source_sha256": "f37e769c9460810be5f59b0ed77e1503c9dbbf2ed9780da85fe2760aac0ef7b4",
+  "retained": "/data/guanchenhao/ts_bpp/models/author_libero_gen/liberogen_goal_chain_behavior_prompting.inference_only.ckpt",
+  "retained_sha256": "d237fe2a893d53a9f46f7548eaec156bd379fe44d4317ca8cc00512211f92dd7",
+  "source_bytes_removed": 6915881550,
+  "removed_content": "Downloaded author optimizer wrapper; verified exact model/cfg/pickles preserved in inference-only derivative",
+  "verification_report": "/data/guanchenhao/ts_bpp/audit/author_chain_compact_20261001.json",
+  "status": "duplicate_source_removed"
+}

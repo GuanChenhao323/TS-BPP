@@ -1,0 +1,171 @@
+{
+  "recorded_utc": "2026-10-03T09:40:26.119800+00:00",
+  "v3_interruption": {
+    "status": "interrupted_for_explicit_execution_grouping_change",
+    "verified_terminal_pids": [
+      3127297,
+      3127324,
+      3127325,
+      3127326,
+      3127327
+    ],
+    "actual_process_group_ids": [
+      3127297,
+      3127324,
+      3127325,
+      3127326,
+      3127327
+    ],
+    "actual_last_rank_progress": [
+      {
+        "status": "optimizer_training",
+        "pid": 3127324,
+        "rank": 0,
+        "world_size": 4,
+        "epochs": 7,
+        "completed_epochs": 0,
+        "optimizer_steps": 4,
+        "global_step": 3,
+        "observed_loss": 1.2556345462799072
+      },
+      {
+        "status": "optimizer_training",
+        "pid": 3127325,
+        "rank": 1,
+        "world_size": 4,
+        "epochs": 7,
+        "completed_epochs": 0,
+        "optimizer_steps": 4,
+        "global_step": 3,
+        "observed_loss": 1.1628472805023193
+      },
+      {
+        "status": "optimizer_training",
+        "pid": 3127326,
+        "rank": 2,
+        "world_size": 4,
+        "epochs": 7,
+        "completed_epochs": 0,
+        "optimizer_steps": 4,
+        "global_step": 3,
+        "observed_loss": 1.0743153095245361
+      },
+      {
+        "status": "optimizer_training",
+        "pid": 3127327,
+        "rank": 3,
+        "world_size": 4,
+        "epochs": 7,
+        "completed_epochs": 0,
+        "optimizer_steps": 4,
+        "global_step": 3,
+        "observed_loss": 1.285502314567566
+      }
+    ],
+    "replacement_run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v4",
+    "restart": "fresh_seed0_not_resume",
+    "reason": "microbatch1 caused100 shared-prompt graph backward passes per native100query logical batch; native logical batch/epochs/optimizer/objectives retained atmicrobatch8",
+    "created_utc": "2026-10-03T09:22:40.689525+00:00"
+  },
+  "v4_failed_progress": {
+    "progress.rank0.json": {
+      "status": "initializing_full_training",
+      "pid": 3240777,
+      "rank": 0,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 0,
+      "started_utc": "2026-10-03T09:23:37.564371+00:00"
+    },
+    "progress.rank1.json": {
+      "status": "failed",
+      "pid": 3240778,
+      "rank": 1,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 0,
+      "started_utc": "2026-10-03T09:23:37.570892+00:00",
+      "error_type": "OutOfMemoryError",
+      "error": "CUDA out of memory. Tried to allocate 24.00 MiB. GPU 1 has a total capacity of 79.25 GiB of which 16.88 MiB is free. Including non-PyTorch memory, this process has 79.21 GiB memory in use. Of the allocated memory 76.46 GiB is allocated by PyTorch, and 1.64 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)"
+    },
+    "progress.rank2.json": {
+      "status": "failed",
+      "pid": 3240779,
+      "rank": 2,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 0,
+      "started_utc": "2026-10-03T09:23:37.618553+00:00",
+      "error_type": "OutOfMemoryError",
+      "error": "CUDA out of memory. Tried to allocate 74.00 MiB. GPU 2 has a total capacity of 79.25 GiB of which 70.88 MiB is free. Including non-PyTorch memory, this process has 79.15 GiB memory in use. Of the allocated memory 76.65 GiB is allocated by PyTorch, and 1.39 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)"
+    },
+    "progress.rank3.json": {
+      "status": "failed",
+      "pid": 3240780,
+      "rank": 3,
+      "world_size": 4,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 0,
+      "started_utc": "2026-10-03T09:23:37.496397+00:00",
+      "error_type": "OutOfMemoryError",
+      "error": "CUDA out of memory. Tried to allocate 56.00 MiB. GPU 3 has a total capacity of 79.25 GiB of which 24.88 MiB is free. Including non-PyTorch memory, this process has 79.20 GiB memory in use. Of the allocated memory 76.72 GiB is allocated by PyTorch, and 1.37 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)"
+    }
+  },
+  "v4_log": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v4/training.log",
+  "v5_launch": {
+    "interface_acceptance": {
+      "passed_receipt": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v2/single_interface.json",
+      "optimizer_steps": 0,
+      "actual_interface_config_sha256": "dec37b427e84733553a0f97f7a75527b9706003a806482b5644b7b511136cc3f",
+      "current_config_sha256": "1d79252555184eba6db8dbeb351e2d92aaad3bef0eb7e4af590621db740c81b2",
+      "changed_paths": [
+        "exp_name",
+        "joint_data.model_version",
+        "joint_training.microbatch_size",
+        "logging.name",
+        "multi_run.run_dir",
+        "multi_run.wandb_name_base",
+        "task.dataset.cache_dir",
+        "training_state.protocol.executed_ts_package.files.joint_task_batching.py",
+        "training_state.protocol.executed_ts_package.files.joint_workspace.py",
+        "training_state.protocol.implementation_files.implementation/tsbpp/joint_task_batching.py",
+        "training_state.protocol.implementation_files.implementation/tsbpp/joint_workspace.py",
+        "training_state.protocol.implementation_files.tools/train_ts_joint_fullscale.py"
+      ],
+      "reason": "reviewed native VAL Subset integration, explicit execution microbatch1-to4, and run identity only; same model/loss/data/native optimizer cadence; fresh seed0 restart, not bitwise replay of interrupted run"
+    },
+    "status": "background_full_training_process_launched_not_update_proof",
+    "pid": 3299927,
+    "started_utc": "2026-10-03T09:39:41.192984+00:00",
+    "command": [
+      "/data/guanchenhao/envs/bpp-cu128/bin/python",
+      "-u",
+      "-m",
+      "torch.distributed.run",
+      "--standalone",
+      "--nproc_per_node=4",
+      "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v5/tools/train_ts_joint_fullscale.py",
+      "worker",
+      "--output",
+      "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v5"
+    ],
+    "gpu_indices": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "world_size": 4,
+    "epochs": 7,
+    "seed": 0,
+    "log": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v5/training.log"
+  },
+  "scientific_settings_changed": false,
+  "execution_microbatch": 4,
+  "logical_query_batch_per_rank": 100,
+  "restart_is_fresh_seed0": true
+}

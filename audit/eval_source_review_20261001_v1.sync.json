@@ -1,0 +1,34 @@
+{
+  "utc": "2026-10-01T10:49:33.042155+00:00",
+  "files": [
+    {
+      "file": "independent_review_summary.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/eval_source_review_20261001_v1/independent_review_summary.json",
+      "sha256": "89bfea2300125c780af3e30407bc6ff8f4e073eab1f4432e98c67af2603674b8",
+      "bytes": 88827,
+      "unchanged_existing": false
+    },
+    {
+      "file": "reviewed_sources.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/eval_source_review_20261001_v1/reviewed_sources.json",
+      "sha256": "dac6eb46a06676761b5419564a3e4af2c0fd0a170877e885b36af93e357fbede",
+      "bytes": 33828,
+      "unchanged_existing": false
+    },
+    {
+      "file": "root_descriptive_statistics.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/eval_source_review_20261001_v1/root_descriptive_statistics.json",
+      "sha256": "bae0586c1f03cdca34a13f4040493d23ea2483a65f9440a5150448c5d1e52cc7",
+      "bytes": 12793,
+      "unchanged_existing": false
+    },
+    {
+      "file": "source_review.md",
+      "remote": "/data/guanchenhao/ts_bpp/audit/eval_source_review_20261001_v1/source_review.md",
+      "sha256": "9d8a42ef3e47c74baf6ca6b1c779ecbf85e2384ac77c3b51eb40f51687e0d0d9",
+      "bytes": 5529,
+      "unchanged_existing": false
+    }
+  ],
+  "publisher_sha256": "e2ee124b71aa994eedd6bc00b7b1718f467d476b7cedd97cecfdba4734e0154a"
+}

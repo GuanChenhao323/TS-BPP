@@ -1,0 +1,148 @@
+{
+  "status": "success",
+  "created_utc": "2026-10-01T05:47:52.455607+00:00",
+  "launch": "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/launch.json",
+  "launch_sha256": "c52194548b6089711540d6f6378b593e38eeade991f603748a6db4892cfe217b",
+  "workers": [
+    {
+      "rank": 0,
+      "report": "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank0/result.json",
+      "report_sha256": "9f1c2634d29926b0e806608990acbdb0637003b0bb3af2926f491df8ec1771d1",
+      "peak_allocated_bytes": 4293181440,
+      "peak_reserved_bytes": 5221908480
+    },
+    {
+      "rank": 1,
+      "report": "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank1/result.json",
+      "report_sha256": "835c2461c67fcff6bb0f82acdab6eaf725c8423a94df11c2eebf1d01783245c9",
+      "peak_allocated_bytes": 4400222208,
+      "peak_reserved_bytes": 6404702208
+    },
+    {
+      "rank": 2,
+      "report": "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank2/result.json",
+      "report_sha256": "57eb10efb75582c8612dabee999c9882c5c129164c101ccb9abde928a15d5bdc",
+      "peak_allocated_bytes": 4400222208,
+      "peak_reserved_bytes": 6404702208
+    }
+  ],
+  "tasks": [
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+      "successes": 46,
+      "trials": 50,
+      "success_fraction": 0.92,
+      "elapsed_seconds": 140.9906824931968,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank0/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/media/test_open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo_0_yj4xckek.mp4"
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+      "successes": 46,
+      "trials": 50,
+      "success_fraction": 0.92,
+      "elapsed_seconds": 162.13644885504618,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank1/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/media/test_open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo_0_5gsui8tr.mp4"
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+      "successes": 30,
+      "trials": 50,
+      "success_fraction": 0.6,
+      "elapsed_seconds": 171.59936469909735,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank2/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/media/test_push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo_0_cdzp1a33.mp4"
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5",
+      "successes": 42,
+      "trials": 50,
+      "success_fraction": 0.84,
+      "elapsed_seconds": 165.87730465922505,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank0/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/media/test_put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo_0_pv8vv9w0.mp4"
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5",
+      "successes": 47,
+      "trials": 50,
+      "success_fraction": 0.94,
+      "elapsed_seconds": 142.45733569399454,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank1/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo/media/test_put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo_0_5ns9r1zv.mp4"
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+      "successes": 41,
+      "trials": 50,
+      "success_fraction": 0.82,
+      "elapsed_seconds": 164.66725423908792,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank2/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo/media/test_put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo_0_0mr02z1i.mp4"
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+      "successes": 44,
+      "trials": 50,
+      "success_fraction": 0.88,
+      "elapsed_seconds": 157.24157091695815,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank0/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo/media/test_put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo_0_wyyqaxyc.mp4"
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+      "successes": 47,
+      "trials": 50,
+      "success_fraction": 0.94,
+      "elapsed_seconds": 140.80371222598478,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank1/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo/media/test_put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo_0_itsl9hpn.mp4"
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+      "successes": 41,
+      "trials": 50,
+      "success_fraction": 0.82,
+      "elapsed_seconds": 163.36489870701917,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank2/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo/media/test_put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo_0_vgpoveli.mp4"
+      ]
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+      "successes": 50,
+      "trials": 50,
+      "success_fraction": 1.0,
+      "elapsed_seconds": 90.11240189196542,
+      "media": [
+        "/data/guanchenhao/ts_bpp/audit/author_chain_reference_v1_20261001/rank0/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo/media/test_turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo_0_cefm23gt.mp4"
+      ]
+    }
+  ],
+  "trials": 500,
+  "successes": 434,
+  "success_fraction": 0.868,
+  "macro_task_success_fraction": 0.868,
+  "reference_protocol": {
+    "seed": 2,
+    "checkpoint_task": "liberogen_goal_chain",
+    "checkpoint_sha256": "f37e769c9460810be5f59b0ed77e1503c9dbbf2ed9780da85fe2760aac0ef7b4",
+    "max_steps": 550,
+    "n_inits": 50,
+    "n_envs": 10
+  },
+  "interpretation": "Single published seed-2 author checkpoint reference; not multi-training-seed paper reproduction or TS-BPP results",
+  "prompting": "Native numeric demo order; first ten prompts reused across five chunks of initial states",
+  "reporting_correction": null,
+  "attention_evidence": "BPP/behavior_prompting/train_network/model/common/transformer_decoder_with_attention.py:142",
+  "summary_tool_sha256": "cb749c58e9cfd759e50db907eac936d6ec6f79460c3cb88b4019c0c4e43c245d"
+}

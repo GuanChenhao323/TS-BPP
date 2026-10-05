@@ -1,0 +1,17 @@
+{
+  "checked_utc": "2026-10-01T04:49:44.810807+00:00",
+  "python": "/data/guanchenhao/envs/bpp-cu128/bin/python",
+  "numpy": "1.26.4",
+  "CUDA_VISIBLE_DEVICES": "",
+  "status": "passed",
+  "episode_count": 10,
+  "query_count": 1916,
+  "manifest_sha256": "60e13380e1c8ebcc383b62d0998f4b327d0ae60e2374da958411a9e201e143a3",
+  "all_npz_sha256_verified": true,
+  "allow_pickle": false,
+  "all_source_manifest_sha256_unchanged": true,
+  "all_source_size_mtime_unchanged_since_replay": true,
+  "hdf5_payloads_read": false,
+  "simulations_run": 0,
+  "new_semantic_labels": false
+}

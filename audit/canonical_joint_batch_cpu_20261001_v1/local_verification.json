@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "scope": "Downloaded small report/clock receipts and consistency checks; no additional HDF5 read/model forward",
+  "source_sha256": {
+    "TS_BPP/implementation/tsbpp/canonical_joint_batch.py": "8eebe666fddd542834320f9672d5c93fb625f772799b1236a4f6c87f9b26e6ae",
+    "TS_BPP/implementation/tests/test_canonical_joint_batch.py": "c42d014cf9f47262e2dbdb87d592f61756cf323a1f8a06fb0b773084c67ec0d2"
+  },
+  "artifact_sha256": {
+    "command.sh": "b543965126088629a8f1ad35ecfb7c50c2dc58beb6bf9a51616c2b0430ecec97",
+    "demo_14.clock_receipt.json": "04247c78a13ae735aa2b7d08a222b8bdd76343fd5ba47af165ac68779c527465",
+    "demo_33.clock_receipt.json": "d2d7d30f6acd67020da7b31553eb64e4dd40e5508739ca7ce582bf1729b97bc2",
+    "demo_35.clock_receipt.json": "4de09d4b93d568cbadc6bfcbf858b75ba8590d2b2d3c48cccfa7d39ae1dcaccb",
+    "report.json": "cc7629afaa2692f6e0b85985022c8b716d238eb290677fb9e557d5c08345a75b",
+    "run.py": "484e8c444a2bd517f5d752fa88a1ff0f0e4c14cd80a6f6003038b36fbf0b3caf",
+    "stdout.log": "bd1ae90ae07ffbe9f6724f74131f3ed6b4856490e6a4cff7493d06927cf8a1d9"
+  },
+  "source_clock_receipts_hash_match": true,
+  "valid_BC_steps": 128,
+  "formal_ready": false
+}

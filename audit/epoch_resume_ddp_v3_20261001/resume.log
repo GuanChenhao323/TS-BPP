@@ -1,0 +1,39 @@
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+
+Hello from the pygame community. https://www.pygame.org/contribute.htmlHello from the pygame community. https://www.pygame.org/contribute.html
+
+[Gloo] Rank [Gloo] Rank 10 is connected to  is connected to 11 peer ranks.  peer ranks. Expected number of connected peer ranks is : Expected number of connected peer ranks is : 11
+
+Started training. Run dir: /home/suat_wxb/Desktop/umi/TS_BPP/audit/epoch_resume_ddp_v3_20261001/split
+Initializing dataset...
+Initializing dataset...
+Time taken to initialize dataset: 0.00021576881408691406 seconds
+Time taken to initialize dataset: 0.00025081634521484375 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 2.3365020751953125e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 2
+val dataset length: 4 val dataloader length: 1 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 1.0967254638671875e-05 seconds
+Restored complete training state; next epoch: 1
+
+Epoch 1. Recreated dataloaders
+train dataset length: 8 train dataloader length: 2
+val dataset length: 4 val dataloader length: 1 
+
+Training epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]Training epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                                                                              Validation epoch 1:   0%|          | 0/1 [00:00<?, ?it/s]Validation epoch 1:   0%|          | 0/1 [00:00<?, ?it/s]                                                                                                                  Saved latest checkpoint (save_last_ckpt is True): /home/suat_wxb/Desktop/umi/TS_BPP/audit/epoch_resume_ddp_v3_20261001/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /home/suat_wxb/Desktop/umi/TS_BPP/audit/epoch_resume_ddp_v3_20261001/split/checkpoints/epoch=0001-val=1.3405.ckpt
+Saved complete epoch training state: /home/suat_wxb/Desktop/umi/TS_BPP/audit/epoch_resume_ddp_v3_20261001/split/training_state/epoch_000002
+
+Epoch 2. Recreated dataloaders
+train dataset length: 8 train dataloader length: 2
+val dataset length: 4 val dataloader length: 1 
+
+Training epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]Training epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                                                                              Validation epoch 2:   0%|          | 0/1 [00:00<?, ?it/s]Validation epoch 2:   0%|          | 0/1 [00:00<?, ?it/s]                                                                                                                  Saved latest checkpoint (save_last_ckpt is True): /home/suat_wxb/Desktop/umi/TS_BPP/audit/epoch_resume_ddp_v3_20261001/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /home/suat_wxb/Desktop/umi/TS_BPP/audit/epoch_resume_ddp_v3_20261001/split/checkpoints/epoch=0002-val=1.1604.ckpt
+Saved complete epoch training state: /home/suat_wxb/Desktop/umi/TS_BPP/audit/epoch_resume_ddp_v3_20261001/split/training_state/epoch_000003
+Finished training. Run dir: /home/suat_wxb/Desktop/umi/TS_BPP/audit/epoch_resume_ddp_v3_20261001/split
+Finished training. Run dir: /home/suat_wxb/Desktop/umi/TS_BPP/audit/epoch_resume_ddp_v3_20261001/split

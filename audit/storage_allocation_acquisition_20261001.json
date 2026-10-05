@@ -1,0 +1,31 @@
+{
+  "schema": "tsbpp-storage-allocation-1",
+  "created_utc": "2026-10-01T07:31:49.918148+00:00",
+  "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "storage_budget_bytes": {
+    "data_and_required_cache": 150000000000,
+    "staging": 5000000000,
+    "checkpoints_logs_diagnostics": 45000000000,
+    "total": 200000000000
+  },
+  "previous_storage_budget_bytes": {
+    "data_and_required_cache": 165000000000,
+    "staging": 5000000000,
+    "checkpoints_logs_diagnostics": 30000000000,
+    "total": 200000000000
+  },
+  "reason": "Concurrent complete training-state publication temporarily retains old and new 8.307 GB states. Original acquisition checkpoint quota stopped at 35.480 GB while total was below 200 GB. Explicitly reallocate unused data allowance within the user-authorized total; no checkpoint deletion or frozen training change.",
+  "evidence_path": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/acquisition_budget_recovery_20261001.before.json",
+  "evidence_sha256": "67b553c190089e8f47a23e7131000f4184b96effed60fcba0b86488b7d448271",
+  "observed_usage_bytes": {
+    "data_and_required_cache": 127025751283,
+    "staging": 1699323595,
+    "checkpoints_logs_diagnostics": 27173435334,
+    "total": 155898510212,
+    "filesystem_free": 486957428736
+  },
+  "remaining_source_bytes": 19014381568,
+  "data_planning_bytes": 146040132851,
+  "planning_limitations": "Remaining raw bytes inform planning, not a proven upper bound on HDF5 re-encoding. Actual acquisition checks and RLIMIT remain mandatory. No atomic cross-job reservation is claimed.",
+  "preserved": "495 task identities, pinned revisions and sources, 20 train + 5 val, all test demos, canonical hashes, frozen training configuration, all unique checkpoints, existing monitor"
+}

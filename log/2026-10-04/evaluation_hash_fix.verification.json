@@ -1,0 +1,23 @@
+{
+  "status": "passed_real_full_model_one_VAL_batch",
+  "checked_utc": "2026-10-03T23:41:55.847591+00:00",
+  "optimizer_updates": 0,
+  "fresh_untrained_model": true,
+  "lost_formal_parameters_recovered": false,
+  "full_native_training_split_metadata_entries": 7775,
+  "calibration_batches_executed": 1,
+  "formal_calibration_batches": 64,
+  "state_sha256": "6f2baa470a6e47509948958dbfb39331846b6331c54cb4d6f39c0aa167178f39",
+  "seconds": 136.9768981479574,
+  "gpu_permit": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 0,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 2185104,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-03T23:39:25.456176+00:00"
+  },
+  "scope": "real calibration path and complete state hash; no task-success claim"
+}

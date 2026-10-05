@@ -1,0 +1,22 @@
+[
+  {
+    "relative_path": "implementation/tsbpp/structured_supervision.py",
+    "sha256": "bb514e12904b74a2b393a508e011edb29167cd6faf55f47130447e5b063b613a"
+  },
+  {
+    "relative_path": "implementation/tests/test_structured_supervision.py",
+    "sha256": "67a82e71395efb09cd22dbc3b7ef91ae57e2a3b6b0dca3ede6c8b0ce481448ce"
+  },
+  {
+    "relative_path": "implementation/tests/test_structured_training.py",
+    "sha256": "11be90bb16361c6c5e22f5e96dcd2a2f1284ee9d1c6dc98f18caae04b6e5a44a"
+  },
+  {
+    "relative_path": "implementation/tests/test_canonical_joint_batch.py",
+    "sha256": "5547f7db275e30dbf4a578c7df72db5ef279137a85ab99799fe69ab1d45f46b5"
+  },
+  {
+    "relative_path": "tools/train_ts_structure_pilot.py",
+    "sha256": "19ed44ff5c1ff7886adfb7b547e34c8f7ee421b9c5f682e6c2e84ea3af1eb4ca"
+  }
+]

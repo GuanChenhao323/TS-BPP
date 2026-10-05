@@ -1,0 +1,29 @@
+{
+  "run_id": "acquire_gen25_full_20260930",
+  "started_utc": "2026-09-30T09:14:01.051006+00:00",
+  "command": [
+    "/usr/bin/python",
+    "-u",
+    "TS_BPP/tools/acquire_libero.py",
+    "--plan",
+    "TS_BPP/audit/libero_formal_data_plan_200gb_20260930.json",
+    "--run-id",
+    "acquire_gen25_full_20260930",
+    "--probe-plan",
+    "TS_BPP/audit/libero_probe_download_plan_20260930.json"
+  ],
+  "cwd": "/home/suat_wxb/Desktop/umi",
+  "log": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/acquire_gen25_full_20260930.log",
+  "remote_progress": "/data/guanchenhao/ts_bpp/audit/acquire_gen25_full_20260930.json",
+  "remote_python": "/data/guanchenhao/envs/bpp-cu128/bin/python",
+  "environment": "Existing workstation Python for HTTPS/SSH; existing remote bpp-cu128 for CPU conversion; no GPU jobs",
+  "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "code_sha256": {
+    "tools/acquire_libero.py": "da272e03aeb7e4a520016b670300f11458848945925ad1bff5b5fc14f6359713",
+    "tools/download_probe_files.py": "999d26e75e9eb7138550b8b65943ffae557cf0bb68ab10712f544a5a49ba4dd3",
+    "tools/remote_exec.py": "6e27037405365482c0136514eb062b1395eb9a891b2444054247f23d313fab21",
+    "tools/test_acquire_libero.py": "d0b7fe3ecc335df42bd4962a84f1d1a6bc6746414ae9be7db0e3dc13630e3780"
+  },
+  "scope": "Acquire at most planned 495 task HDF5s within 200 GB peak project storage; no model training; stop on validation/budget/network error.",
+  "local_pid": 228139
+}

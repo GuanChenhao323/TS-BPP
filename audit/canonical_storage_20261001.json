@@ -1,0 +1,14 @@
+{
+  "started_utc": "2026-10-01T02:10:15.493044+00:00",
+  "scope": "live per-file stat snapshot while acquisition runs; no payload read",
+  "root": "/data/guanchenhao/ts_bpp",
+  "bytes": {
+    "data_and_required_cache": 96135009972,
+    "staging": 1681923218,
+    "checkpoints_logs_diagnostics": 6793992,
+    "total": 97823727182
+  },
+  "disappeared_during_scan": [],
+  "filesystem_free": 549782966272,
+  "completed_utc": "2026-10-01T02:10:15.580116+00:00"
+}

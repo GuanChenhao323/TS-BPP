@@ -1,0 +1,47 @@
+{
+  "run_id": "acquire_gen25_pilot_recheck_20260930",
+  "started_utc": "2026-09-30T09:11:34.053473+00:00",
+  "status": "completed_this_invocation",
+  "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "limits_bytes": {
+    "data_and_required_cache": 165000000000,
+    "staging": 5000000000,
+    "checkpoints_logs_diagnostics": 30000000000,
+    "total": 200000000000
+  },
+  "planned_this_invocation": 3,
+  "completed": [
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+      "manifest": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5.manifest.json",
+      "reused": true,
+      "removed_staging": [],
+      "output_bytes": 187339099
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5",
+      "manifest": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5.manifest.json",
+      "reused": true,
+      "removed_staging": [],
+      "output_bytes": 90216242
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5",
+      "manifest": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5.manifest.json",
+      "reused": true,
+      "removed_staging": [],
+      "output_bytes": 229691092
+    }
+  ],
+  "scope": "data acquisition only; no model training",
+  "current_task": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5",
+  "phase": "finished",
+  "usage_bytes": {
+    "data_and_required_cache": 2694482355,
+    "staging": 1232032,
+    "checkpoints_logs_diagnostics": 6233925,
+    "total": 2701948312,
+    "filesystem_free": 645132382208
+  },
+  "finished_utc": "2026-09-30T09:11:44.173377+00:00"
+}

@@ -1,0 +1,9 @@
+{"event": "approach_start", "action_index": 0, "observation_index": 0}
+{"event": "intervention_reference", "action_index": 81, "observation_index": 81, "reference_observation_index": 81, "reference_audit_state_index": 81}
+{"event": "offset_start", "action_index": 81, "observation_index": 81, "world_xy_m": [0.02, 0.0]}
+{"event": "offset_end", "action_index": 111, "observation_index": 111, "actual_world_xy_m": [0.017208514991855828, 0.000524823583237799], "actual_world_xyz_m": [0.017208514991855828, 0.000524823583237799, -0.0006739058227708261], "actual_xy_norm_m": 0.017216516140568315, "actual_3d_norm_m": 0.017229700434900595, "target_error_m": 0.002919242607626279, "controller_reported_arrived": true, "movement_steps": 30, "closure_duration_excludes_offset_motion_and_lift": true}
+{"event": "attempt_start", "action_index": 111, "observation_index": 111, "attempt": 0, "closure_steps": 8, "closure_seconds": 0.4}
+{"event": "attempt_audit", "action_index": 147, "observation_index": 147, "attempt": 0, "classification": "stable_grasp_audit", "lift_controller_reported_success": true, "evidence": {"min_eef_lift_m": 0.030834503233996502, "max_object_motion_m": 0.030988414641673335, "min_object_lift_m": 0.03080062219214119, "max_relative_drift_m": 0.001181817247945429, "contact_frames": 10, "window_frames": 10, "contact_frames_during_entire_attempt": 31}}
+{"event": "place_start", "action_index": 147, "observation_index": 147}
+{"event": "place_audit", "action_index": 260, "observation_index": 260, "controller_reported_success": false, "stable_goal_audit": false, "goal_window_object_motion_m": 0.018163936446900633, "goal_window_steps": 10}
+{"event": "trial_end", "action_index": 260, "observation_index": 260, "status": "completed", "outcome": "no_miss_place_failed"}

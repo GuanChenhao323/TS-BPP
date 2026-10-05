@@ -1,0 +1,49 @@
+{
+  "scope": "CPU real small joint model, synthetic reviewed receipts/random weights; no robotics result",
+  "paired_loss": 1.252147912979126,
+  "components": {
+    "selection": 0.795905351638794,
+    "match": 0.0,
+    "boundary": 0.0,
+    "locator": 0.0,
+    "invariance": 1.1325677462536987e-07,
+    "action": 1.2513519525527954
+  },
+  "denominators": {
+    "match": 0.0,
+    "boundary": 0.0,
+    "locator": 0.0,
+    "invariance": 40.0,
+    "action": 64.0,
+    "selection": 1.0
+  },
+  "primary_prompt_memory_gradient_norm": 4.156564443746902e-07,
+  "alternate_prompt_memory_gradient_norm": 4.154436794578942e-07,
+  "same_actions_noise_perturbation_timestep": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "per_step_noise_prediction_mse": [
+    8.038441734470325e-08,
+    1.2418178130246815e-07,
+    1.8142755209282768e-07,
+    6.366850868744223e-08
+  ],
+  "per_step_pair_support": [
+    10.0,
+    10.0,
+    10.0,
+    10.0
+  ],
+  "unknown_pair": {
+    "invariance_loss": 0.0,
+    "diffusion_calls": 4,
+    "action_targets": 64
+  },
+  "cuda_used": false,
+  "optimizer_updates": 0,
+  "benchmark_success_claim": false,
+  "executed_test_source_sha256": "055fd083c6d27b504e4de3123f0edb55455af10bbc27f83f5970524a806fd8b6"
+}

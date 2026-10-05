@@ -1,0 +1,17 @@
+{
+  "utc": "2026-10-02T05:06:54.147640+00:00",
+  "files": [
+    {
+      "path": "/home/guanchenhao/TS_BPP/implementation/tsbpp/evidence.py",
+      "before": "8abf4cf7e56faacf34467c15fd1b7d143aba44cbf7bcbb6ba6650ce8d8f22bde",
+      "after": "b008cb19e977d4efa2732aebd8f7370e6028fbd4c51d4baf7dd19b8942c5a6c9"
+    },
+    {
+      "path": "/home/guanchenhao/TS_BPP/implementation/tests/test_evidence.py",
+      "before": "39b77e20b7f7b42eee8a9cc19cff22de76aa9c30908a1099a2f5bba9c0d2e7d1",
+      "after": "aa68c636cae2d13a37b329d43466e00d4d3ae2c2b82b2c26196ae7906413e98e"
+    }
+  ],
+  "checks": "54 CPU tests passed; real CUDA rerun pending",
+  "frozen_sources_changed": false
+}

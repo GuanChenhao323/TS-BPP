@@ -1,0 +1,12 @@
+{
+  "command": "env PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 XDG_CACHE_HOME=/data/guanchenhao/xdg_cache /data/guanchenhao/envs/bpp-cu128/bin/python -B /home/guanchenhao/TS_BPP/tools/validate_libero_recovery_trial.py --plan /data/guanchenhao/ts_bpp/audit/recovery_transport_drop_trial_20261001T110620Z/fixed_plan.json --plan-sha256 cf0ebd37dee9d6c6d0f5364d29c9530ac6929400bba53c0cf99dc23c17d8bdd3 --out /data/guanchenhao/ts_bpp/audit/recovery_transport_drop_trial_20261001T110620Z/postflight_independent_20261001T112608Z --previous-trajectory /data/guanchenhao/ts_bpp/data/recovery/recovery_first_trial_20261001T055447Z_protocol_v2/trial_003/trajectory.hdf5 --previous-audit /data/guanchenhao/ts_bpp/audit/recovery_first_trial_20261001T055447Z_protocol_v2/trial_003/audit.hdf5 --previous-manifest /data/guanchenhao/ts_bpp/audit/recovery_first_trial_20261001T055447Z_protocol_v2/trial_003/manifest.json",
+  "validator_sha256": "39a0974d8aff535036a1683d0b132f816f28ae4f4a5576fab41c50fd0f6f0aa9",
+  "local_cpu_tests": 4,
+  "plan_sha256": "cf0ebd37dee9d6c6d0f5364d29c9530ac6929400bba53c0cf99dc23c17d8bdd3",
+  "remote_output": "/data/guanchenhao/ts_bpp/audit/recovery_transport_drop_trial_20261001T110620Z/postflight_independent_20261001T112608Z",
+  "gpu_used": false,
+  "exit_code": 0,
+  "elapsed_seconds": 4.5398107948713005,
+  "stdout": "{\"status\": \"passed_recording_and_audit_contracts\", \"report\": \"/data/guanchenhao/ts_bpp/audit/recovery_transport_drop_trial_20261001T110620Z/postflight_independent_20261001T112608Z/validation.json\"}\n",
+  "stderr": ""
+}

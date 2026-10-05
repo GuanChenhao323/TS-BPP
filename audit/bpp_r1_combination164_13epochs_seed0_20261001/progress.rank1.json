@@ -1,0 +1,26 @@
+{
+  "status": "complete",
+  "started_utc": "2026-10-01T06:47:27.362616+00:00",
+  "pid": 638726,
+  "rank": 1,
+  "world_size": 6,
+  "formal_epochs": 13,
+  "completed_epochs": 13,
+  "max_train_steps": null,
+  "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+  "command": [
+    "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+    "--worker",
+    "--out",
+    "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+  ],
+  "python": "3.10.20",
+  "torch": "2.8.0+cu128",
+  "updated_utc": "2026-10-01T10:26:45.015160+00:00",
+  "gradient_steps": 19188,
+  "global_step": 19187,
+  "observed_loss": 0.012406236492097378,
+  "peak_cuda_allocated_bytes": 42187783168,
+  "peak_cuda_reserved_bytes": 43140513792,
+  "finished_utc": "2026-10-01T10:28:16.560994+00:00"
+}

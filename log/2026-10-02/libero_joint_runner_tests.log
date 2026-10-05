@@ -1,0 +1,30 @@
+test_action_budget_and_macro_interior_observations_are_complete (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_blocked_checker_does_not_sample_or_execute_synthetic_hold (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_confirmed_execution_survives_later_trace_persistence_failure (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_execution_error_and_close_error_keep_all_trial_denominators (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_failed_pre_issue_logging_never_claims_an_unissued_action (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_formal_test_role_refuses_fixture_environment_before_controls (test_libero_joint_runner.LiberoJointRunnerTests) ... /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/gym/envs/registration.py:250: DeprecationWarning: SelectableGroups dict interface is deprecated. Use select.
+  for plugin in metadata.entry_points().get(entry_point, []):
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/__init__.py:7: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+  ROBOSUITE_DEFAULT_LOGGER.warn("No private macro file found!")
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/__init__.py:8: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+  ROBOSUITE_DEFAULT_LOGGER.warn("It is recommended to use a private macro file")
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/__init__.py:9: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+  ROBOSUITE_DEFAULT_LOGGER.warn("To setup, run: python {}/scripts/setup_macros.py".format(robosuite.__path__[0]))
+[robosuite WARNING] To setup, run: python /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+ok
+test_missing_checker_refuses_before_factory_and_shape_mismatch_refuses (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_model_completed_is_not_native_success_and_has_no_actor_action (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_native_absolute_settling_and_rotation_conversion (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_native_raw_done_truncates_prefix_without_padding (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_online_history_has_no_unexecuted_future_or_fabricated_first_pair (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_real_policy_full_prompt_and_native_macro_success_history (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_same_environment_uid_across_runs_has_fresh_runtime (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_trial_and_prompt_roles_paths_and_provenance_are_explicit (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 5.477s
+
+OK

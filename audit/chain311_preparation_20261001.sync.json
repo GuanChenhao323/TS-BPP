@@ -1,0 +1,53 @@
+{
+  "created_utc": "2026-10-01T10:07:14.610716+00:00",
+  "files": [
+    {
+      "local": "TS_BPP/audit/chain311_preparation_20261001.command.sh",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/command.sh",
+      "sha256": "964b44bd4030094da1f2c4890b51e9c6d95373e55dddee326a1cf1d2a4651228",
+      "bytes": 1729
+    },
+    {
+      "local": "TS_BPP/audit/chain311_preparation_20261001.local_run.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/local_run.json",
+      "sha256": "b8ca1e9e131f3da57685dda7b05e9d37d8f2393dcc327cb61143464e642f1e2a",
+      "bytes": 369
+    },
+    {
+      "local": "TS_BPP/audit/chain311_preparation_20261001.stdout.log",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/stdout.log",
+      "sha256": "b3580d311909d4e3fe132bd21e076217c15a7c20ad9851e37e6789f35d391564",
+      "bytes": 2213
+    },
+    {
+      "local": "TS_BPP/audit/chain311_prepare_preflight_20261001.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/preflight.json",
+      "sha256": "e4b632a0cabca9db4e52aa0a3bccfd35e3ece3e340a8355e8785b1e7559b990a",
+      "bytes": 2348
+    },
+    {
+      "local": "TS_BPP/audit/chain311_preparation_20261001_metadata/summary.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/summary.json",
+      "sha256": "f13d2e791ca901b7ef9b3e8dfd3f04cac0f2e1ea31e7ac18e5818a8a69fbe026",
+      "bytes": 1843
+    },
+    {
+      "local": "TS_BPP/research/chain311_time_contract_preparation_20261001.md",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/report.md",
+      "sha256": "84e8f0f95e27ee2c1335a95043eef6d57ec397b158e3074e91100753e10e0cc2",
+      "bytes": 6193
+    },
+    {
+      "local": "TS_BPP/audit/runtime_status_chain_prepare_20261001.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/runtime_status_chain_prepare_20261001.json",
+      "sha256": "34d7222a6acbb765d66da05d263e66652ed99e03125051f02f909365b66467a0",
+      "bytes": 9665
+    },
+    {
+      "local": "TS_BPP/audit/runtime_status_chain_prepared_20261001.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/runtime_status_chain_prepared_20261001.json",
+      "sha256": "f7f25bbd4167b3a7a0633c07baf66e0a3c307d14f49f5c2844bc99d2eed7da36",
+      "bytes": 10407
+    }
+  ]
+}

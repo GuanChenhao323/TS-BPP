@@ -1,0 +1,74 @@
+{"files_inspected": 20, "errors": 2}
+{"files_inspected": 40, "errors": 3}
+{"files_inspected": 60, "errors": 4}
+{"files_inspected": 80, "errors": 5}
+{"files_inspected": 100, "errors": 6}
+{"files_inspected": 120, "errors": 7}
+{"files_inspected": 140, "errors": 8}
+{"files_inspected": 160, "errors": 9}
+{
+  "out": "/data/guanchenhao/ts_bpp/audit/combination_readiness_20261003_v2",
+  "errors": [
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5",
+      "error": "KeyError: \"Unable to synchronously open object (object 'abs_actions' doesn't exist)\""
+    },
+    {
+      "scope": "baseline_UID_binding",
+      "error": "Canonical/sidecar TRAIN/VAL set differs from baseline"
+    }
+  ],
+  "coverage": {
+    "train": {
+      "episodes": 3100,
+      "raw_frames": 573229,
+      "causal_queries": 570129
+    },
+    "val": {
+      "episodes": 775,
+      "raw_frames": 143908,
+      "causal_queries": 143133
+    },
+    "test": {
+      "episodes": 450,
+      "raw_frames": 91236,
+      "causal_queries": 90786
+    }
+  }
+}

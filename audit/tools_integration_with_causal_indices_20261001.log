@@ -1,0 +1,32 @@
+....................error: /tmp/ts_bpp_compact_test_iys6c4jj/canonical.json
+.error: /tmp/ts_bpp_compact_test_q3vtafqr/canonical.json
+error: /tmp/ts_bpp_compact_test_q3vtafqr/canonical.json
+.error: /tmp/ts_bpp_compact_test_zumrtv41/external.json
+error: /tmp/ts_bpp_compact_test_zumrtv41/soft.json
+error: /tmp/ts_bpp_compact_test_zumrtv41/reference.json
+error: /tmp/ts_bpp_compact_test_zumrtv41/vds.json
+.error: /tmp/ts_bpp_compact_test_qj6j38qx/canonical.json
+error: /tmp/ts_bpp_compact_test_qj6j38qx/bad_hash.json
+.error: /tmp/ts_bpp_compact_test_p1bateg5/canonical.json
+..success: /tmp/ts_bpp_compact_test_vubqix8y/canonical.json
+.success: /tmp/ts_bpp_compact_test_ulept2v7/canonical.json
+.error: /tmp/ts_bpp_compact_test_vh3__yd2/canonical.json
+.error: /tmp/tsbpp_audit_test_rgi0ry0y/missing.zarr
+Report: /tmp/tsbpp_audit_test_rgi0ry0y/errors.json
+.ok: /tmp/tsbpp_audit_test_czwjjeh3/synthetic_demo.hdf5
+Report: /tmp/tsbpp_audit_test_czwjjeh3/report.json
+.....Verified remote SHA-256: /staging/source.hdf5
+..Verified remote SHA-256: /staging/source.hdf5
+Verified remote SHA-256: /staging/source.hdf5
+...Incomplete HTTP transfer: 1/10 bytes; attempt 1/2
+Incomplete HTTP transfer: 2/10 bytes; attempt 2/2
+.Incomplete HTTP transfer: 3/10 bytes; attempt 1/4
+Verified remote SHA-256: /staging/source.hdf5
+.Verified remote SHA-256: /staging/source.hdf5
+.......error: /tmp/tsbpp_alignment_test_ewlhcehf/report.json
+..........error: /tmp/tsbpp_alignment_test_2dvo8bor/report.json
+..........
+----------------------------------------------------------------------
+Ran 69 tests in 0.456s
+
+OK

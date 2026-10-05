@@ -1,0 +1,88 @@
+{
+  "status": "two_real_engineering_updates_per_profile",
+  "profiles": [
+    {
+      "name": "TS_frozen_v5_step_profile_v1.report.json",
+      "total": 134.32533313683234,
+      "data": 67.39206282794476,
+      "model": 66.47086725011468,
+      "peak_gib": 66.82777118682861,
+      "visual": null
+    },
+    {
+      "name": "TS_prompt_frontier_step_profile_v1.report.json",
+      "total": 58.72037172992714,
+      "data": 21.327856231946498,
+      "model": 36.95129186520353,
+      "peak_gib": 45.37489461898804,
+      "visual": null
+    },
+    {
+      "name": "TS_temporal_visual_step_profile_v1.report.json",
+      "total": 54.60524697997607,
+      "data": 18.752400247147307,
+      "model": 35.41123255318962,
+      "peak_gib": 24.619460105895996,
+      "visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 1,
+        "deduplicated": true,
+        "forward_frame_references": 7546,
+        "unique_augmented_frames": 3750,
+        "branches": {
+          "current": {
+            "references": 1468,
+            "unique_frames": 1372
+          },
+          "history": {
+            "references": 5856,
+            "unique_frames": 3296
+          },
+          "reference": {
+            "references": 200,
+            "unique_frames": 198
+          },
+          "prompt": {
+            "references": 22,
+            "unique_frames": 22
+          }
+        },
+        "deduplication_ratio": 2.0122666666666666
+      }
+    },
+    {
+      "name": "TS_temporal_visual_step_profile_v2.report.json",
+      "total": 35.7843211540021,
+      "data": 19.88942245603539,
+      "model": 15.461824643891305,
+      "peak_gib": 36.817604541778564,
+      "visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 1,
+        "deduplicated": true,
+        "forward_frame_references": 7546,
+        "unique_augmented_frames": 3750,
+        "branches": {
+          "current": {
+            "references": 1468,
+            "unique_frames": 1372
+          },
+          "history": {
+            "references": 5856,
+            "unique_frames": 3296
+          },
+          "reference": {
+            "references": 200,
+            "unique_frames": 198
+          },
+          "prompt": {
+            "references": 22,
+            "unique_frames": 22
+          }
+        },
+        "deduplication_ratio": 2.0122666666666666
+      }
+    }
+  ],
+  "limitations": "One warmup and one measured step; no DDP throughput or task success; worker prefetch is not measured."
+}

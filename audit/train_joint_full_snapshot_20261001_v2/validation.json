@@ -1,0 +1,41 @@
+{
+  "validated_utc": "2026-10-01T05:58:04.689591+00:00",
+  "snapshot_sha256": "13563d1b90e8989d67f95125cdeac0514aeba684229bc4846a01f8a63e8b0fa6",
+  "summary_sha256": "0317c6e6b09ff95dbb46d75fc5c824412d3151cc9634df95c957e2c8c2b2e093",
+  "demonstrations_jsonl_sha256": "ecbe20b7bc40b181f1c902f33a10c1d14a99b163f60f93e9d937ca1edbf1afeb",
+  "inventory_sha256": "6ef87bb419fbdfa5e8ce2a97fe29bc98c4fb810cb8646abb194dede8f78bdb10",
+  "train_tasks": 442,
+  "train_uids": 8840,
+  "exact_uid_set_match": true,
+  "source_manifest_hashes_and_stats_unchanged": true,
+  "all_expected_dt_seconds": 0.05,
+  "prior_joint_snapshot_added_tasks": [
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_region_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_in_front_of_the_stove_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5"
+  ],
+  "prior_metadata_snapshot_added_tasks": [
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5"
+  ],
+  "strata": 13,
+  "new_strata": 0,
+  "unknown_unpublished_train_tasks": 33,
+  "sidecar_allowlist_changed": false,
+  "test_or_val_arrays_used": false,
+  "rgb_arrays_copied": false
+}

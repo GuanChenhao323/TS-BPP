@@ -1,0 +1,41 @@
+{
+  "scope": "Same-TRAIN gradient coverage, not loss-specific whole-model attribution or robot success",
+  "runs": [
+    "ts_p_structure_localization_seed0_20261002_v4",
+    "ts_p_soft_stage_prompt_action_seed0_20261002_v1"
+  ],
+  "losses_sha256": [
+    "3a63c1f445df067e9a16a042bb8bf07c9a65b6f6589dccc30b8329c371a1145c",
+    "2b835729dd473394e6b8c43b2dd60aa66288e26123c9bf7db2963576e9975c45"
+  ],
+  "gradient_groups": [
+    "obs_encoder.lookup",
+    "obs_encoder.query_position",
+    "obs_encoder.attention_sink_tokens"
+  ],
+  "nonzero_gradient_updates": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      100,
+      100,
+      100
+    ]
+  ],
+  "lookup_fraction_ranges": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      1.0,
+      1.0
+    ]
+  ],
+  "matched_source_budget_and_query_starts": true,
+  "source_sha256": "1c9565ed3bc8c062df847f87cf3cbf31686e5e4e7378e766bbc9b3c00a2443ab",
+  "plot_sha256": "28da823954db184db87c79ff4abb026ef7e069aff5a2e78d0553322a11e6b1ca"
+}

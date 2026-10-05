@@ -1,0 +1,87 @@
+{
+  "completed_utc": "2026-10-02T04:54:01.077936+00:00",
+  "remote_root": "/home/guanchenhao/log",
+  "local_mirror": "/home/suat_wxb/Desktop/umi/TS_BPP/log",
+  "files": [
+    {
+      "relative_path": "2026-10-01/work_log.md",
+      "remote_path": "/home/guanchenhao/log/2026-10-01/work_log.md",
+      "sha256": "1f66181cca13b6aedb4eab984bcfdfb7de13cc8ecf8f8cf6d5d335cc3230e6a2",
+      "bytes": 3792,
+      "verified": true
+    },
+    {
+      "relative_path": "2026-10-02/automation_status.json",
+      "remote_path": "/home/guanchenhao/log/2026-10-02/automation_status.json",
+      "sha256": "1a8ae25eaf15e374204173f5d026604ddcfc0023a70b0a86faf9c7992fd573da",
+      "bytes": 993,
+      "verified": true
+    },
+    {
+      "relative_path": "2026-10-02/chain_eval_cpu_check.sh",
+      "remote_path": "/home/guanchenhao/log/2026-10-02/chain_eval_cpu_check.sh",
+      "sha256": "ab869e2c553bcb9c7cfa20ad65d5c2daa04c4cf922bce5a81383f5bdfb87c419",
+      "bytes": 1428,
+      "verified": true
+    },
+    {
+      "relative_path": "2026-10-02/collect_status.py",
+      "remote_path": "/home/guanchenhao/log/2026-10-02/collect_status.py",
+      "sha256": "ec882c58b8a766861d80098eff0809c981574a7233f8c505b9af13ee597aa208",
+      "bytes": 2654,
+      "verified": true
+    },
+    {
+      "relative_path": "2026-10-02/evidence_index.json",
+      "remote_path": "/home/guanchenhao/log/2026-10-02/evidence_index.json",
+      "sha256": "e99c3672c9d9081eb32a3d64cf209c727f138a14efba44ce01417d1977872f38",
+      "bytes": 8218,
+      "verified": true
+    },
+    {
+      "relative_path": "2026-10-02/handoff.md",
+      "remote_path": "/home/guanchenhao/log/2026-10-02/handoff.md",
+      "sha256": "c5d18071477da4a27da667638e47b5b041b0f9ef5936fdaeeb2aa0528894d870",
+      "bytes": 6674,
+      "verified": true
+    },
+    {
+      "relative_path": "2026-10-02/status.json",
+      "remote_path": "/home/guanchenhao/log/2026-10-02/status.json",
+      "sha256": "1434385904c7ed2b690b46d406da263369c7b74727808674e825b83f69f6318e",
+      "bytes": 21738,
+      "verified": true
+    },
+    {
+      "relative_path": "2026-10-02/status.stderr.log",
+      "remote_path": "/home/guanchenhao/log/2026-10-02/status.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "verified": true
+    },
+    {
+      "relative_path": "README.md",
+      "remote_path": "/home/guanchenhao/log/README.md",
+      "sha256": "bc0491617769418412cd681d245e9619fb35dc1cfa80f84c86d7a65a8821e1ec",
+      "bytes": 2503,
+      "verified": true
+    },
+    {
+      "relative_path": "references/TS_BPP_Experiment_Execution_Playbook.md",
+      "remote_path": "/home/guanchenhao/log/references/TS_BPP_Experiment_Execution_Playbook.md",
+      "sha256": "d0ccaaaaee1ae68bb3a2fcd82a69954bac31302d2f45f7f6efc853fe9081e98a",
+      "bytes": 92473,
+      "verified": true
+    },
+    {
+      "relative_path": "references/TS_BPP_Method_Theory_Implementation.md",
+      "remote_path": "/home/guanchenhao/log/references/TS_BPP_Method_Theory_Implementation.md",
+      "sha256": "06555de12c15c361c3baa1342dd31713d6771fc437ac5bd52f72994a836115ce",
+      "bytes": 88880,
+      "verified": true
+    }
+  ],
+  "total_bytes": 229353,
+  "no_training_or_evaluation_launched": true,
+  "no_existing_files_overwritten": true
+}

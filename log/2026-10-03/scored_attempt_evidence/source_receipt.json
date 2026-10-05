@@ -1,0 +1,315 @@
+{
+  "schema": "tsbpp-scored-attempt-source-1",
+  "source_files": {
+    "implementation/tsbpp/__init__.py": {
+      "sha256": "945f3480d4f69dec41a7c6cbfadf03f9c742e6b64b0e803281cea54eb189419f",
+      "bytes": 75
+    },
+    "implementation/tsbpp/belief.py": {
+      "sha256": "0cc90a4b8fa45011166846f8a581f34d5864fc3be6ac6551329c72f5057fbf62",
+      "bytes": 16384
+    },
+    "implementation/tsbpp/canonical_clock_registry.py": {
+      "sha256": "a488a574102d9d8c5c046da1d1bca016fcacd29667cf85da4d7d8aa9d10afc6d",
+      "bytes": 6685
+    },
+    "implementation/tsbpp/canonical_joint_batch.py": {
+      "sha256": "fc1abb108b7af491bf7ff05c9753772edf28b77c4ac9ffca2509bd2c402d3934",
+      "bytes": 27692
+    },
+    "implementation/tsbpp/canonical_libero_dataset.py": {
+      "sha256": "7e6a3ae12b3b128c859f2da448d378c49a6f2948a48f163b6c16301390bcfcf8",
+      "bytes": 15397
+    },
+    "implementation/tsbpp/canonical_libero_runner.py": {
+      "sha256": "b09c71ad6266a378c11df082183966c4f29069c2d1d8cf7ff2106ba8b5709dbb",
+      "bytes": 5122
+    },
+    "implementation/tsbpp/causal_eval_replay.py": {
+      "sha256": "2930e9541e88f3695dbea4a88af7b59317fb7322c38f5371a3cd518629951443",
+      "bytes": 17546
+    },
+    "implementation/tsbpp/causal_history.py": {
+      "sha256": "759af46bf668c96e650c97e06f3a673356b262ddee27d6af4e9017d7965e87ae",
+      "bytes": 14792
+    },
+    "implementation/tsbpp/causal_replay.py": {
+      "sha256": "993df22f3c291aedac84b95db480d4e87b59f09732ca2789ae52e7ab1cba20bb",
+      "bytes": 9950
+    },
+    "implementation/tsbpp/cross_episode_batching.py": {
+      "sha256": "ec6ba522a909bb03430b25721bc0179143ab339157d3ae3481eecb7f44c54f22",
+      "bytes": 11098
+    },
+    "implementation/tsbpp/cross_episode_workspace.py": {
+      "sha256": "f48cfa8db24819153a8c0a3ffc9c76e54d40a12c715fe7e947c7b8642a543f7e",
+      "bytes": 2348
+    },
+    "implementation/tsbpp/epoch_resume.py": {
+      "sha256": "82a47b4dd0eedc23ca6df2e742313e9a08d188d64e19b42f91c8a629c2b7e79a",
+      "bytes": 15719
+    },
+    "implementation/tsbpp/evidence.py": {
+      "sha256": "d477625b0de8c09fed6e00e8d92e961c8b0ad162fa4604c136ac49970b560da4",
+      "bytes": 8201
+    },
+    "implementation/tsbpp/formal_training_protocol.py": {
+      "sha256": "16e00e701e746d4a0a37d65eb8d0a52efc362bb4f1477a659ab4a8766083ea6e",
+      "bytes": 13567
+    },
+    "implementation/tsbpp/hdf5_replay.py": {
+      "sha256": "c2a74af2de1c7dbc675a74785abaa5a365303ed3187b7c50b4fcc57c501946c5",
+      "bytes": 20599
+    },
+    "implementation/tsbpp/history_features.py": {
+      "sha256": "7e4109c4f397259847dcbd51281b4c4dd03fbb482a3376f9dc84668881b30c39",
+      "bytes": 5417
+    },
+    "implementation/tsbpp/joint_task_batching.py": {
+      "sha256": "d7780c4b307d434a1eeb1ea6b2aba631047cac218e86f9f39168742e0b01bad2",
+      "bytes": 10898
+    },
+    "implementation/tsbpp/joint_workspace.py": {
+      "sha256": "4c2874a08bc936e4ee4415c41b3338a3b80ed2af1a66208b8f556ccb96a77dfc",
+      "bytes": 13547
+    },
+    "implementation/tsbpp/libero_joint_runner.py": {
+      "sha256": "8960a0ddd477063a95d6e2931aeee32ee9832703bbebf30fdf195b9ad05fd68a",
+      "bytes": 32544
+    },
+    "implementation/tsbpp/logical_batch_gradients.py": {
+      "sha256": "7e82f220cd11eafc5d9b87723de17c0bc0198684fe8d906d2cdab2d57ff6de06",
+      "bytes": 11979
+    },
+    "implementation/tsbpp/losses.py": {
+      "sha256": "57649daaf9103228cd190afb784af688b7a60664739aae65c54e92b1d87686c0",
+      "bytes": 2846
+    },
+    "implementation/tsbpp/native_training_workspace.py": {
+      "sha256": "c3c6dc1fddebc42010fde2eadc7d8ba4c648e2b1cade08c45367c37882ba6ca7",
+      "bytes": 39881
+    },
+    "implementation/tsbpp/prompt_pair_supervision.py": {
+      "sha256": "30f6cbe1d46d54bab6c78823f587a3b0bf3b5d87e190d2f1d8479620f6004610",
+      "bytes": 15384
+    },
+    "implementation/tsbpp/prompt_structure.py": {
+      "sha256": "0caa547cdf4e09fbecf884627f5ccf3cba2608ee2356a336b1e53c83a467d343",
+      "bytes": 24383
+    },
+    "implementation/tsbpp/prompt_tokenizer.py": {
+      "sha256": "a2309aa146a5afdb25c2f9d6cdddffe49bb2e0afeb9fd89a595102722f898fce",
+      "bytes": 17440
+    },
+    "implementation/tsbpp/resumable_workspace.py": {
+      "sha256": "6ddf8a94aa99aedd4a4d5f4b565c9ef5946caf80cbceb1ccffbb16a7d7fe800a",
+      "bytes": 304
+    },
+    "implementation/tsbpp/selection.py": {
+      "sha256": "09ce48de90f7a460ec36ad62d9a19f5e87f9e5bbe118785b68a2e41512dfb3d6",
+      "bytes": 5084
+    },
+    "implementation/tsbpp/source_stratum_contract.py": {
+      "sha256": "8afb13354197a320c8149f44befcea16168b87df1c37160e2d31285ac6f95f4b",
+      "bytes": 7088
+    },
+    "implementation/tsbpp/stage_lookup.py": {
+      "sha256": "656c88e43e8a98180b2175008f210acfdac13a983b7e27bc9307d845a2b9ba14",
+      "bytes": 8438
+    },
+    "implementation/tsbpp/state_evidence_windows.py": {
+      "sha256": "1677195fb340caabc2a9fc8d2c935bcc4f04f61ebc04784ef6a6a104454c9005",
+      "bytes": 9025
+    },
+    "implementation/tsbpp/structured_batching.py": {
+      "sha256": "b3332e8a6665eb88ead7468298a539ef5488513007c145728998b9f2cd6f4f71",
+      "bytes": 15789
+    },
+    "implementation/tsbpp/structured_factory.py": {
+      "sha256": "ea8f02b9b3124aab9a4c8c86350eef969a8dc0de73966f7d86e2ba83899fef14",
+      "bytes": 1490
+    },
+    "implementation/tsbpp/structured_inference.py": {
+      "sha256": "53543c999b45fa0579d42021a980db90c3f28b9f9a385dbfa608d7456793a4b9",
+      "bytes": 13290
+    },
+    "implementation/tsbpp/structured_obs_encoder.py": {
+      "sha256": "75d4dc5a69babda1e1f5c60ffd405c38ba505db98b8ab4adf6c9ae245fb304b8",
+      "bytes": 25643
+    },
+    "implementation/tsbpp/structured_runtime.py": {
+      "sha256": "2c9b7b2cee4eef3e2dde1a77e276ec935281d6389d48c4cce37c51c8e6ff86e0",
+      "bytes": 21298
+    },
+    "implementation/tsbpp/structured_supervision.py": {
+      "sha256": "bb514e12904b74a2b393a508e011edb29167cd6faf55f47130447e5b063b613a",
+      "bytes": 29003
+    },
+    "implementation/tsbpp/structured_training.py": {
+      "sha256": "3d8e2f4600bb31cf22e492e2fce95799dd2ed55267f15014b024ccb5ca9137ee",
+      "bytes": 37856
+    },
+    "implementation/tsbpp/types.py": {
+      "sha256": "f69d48ee8328005d89ef404f55c65652b66a97d6c4fb9caa5026926f629a5290",
+      "bytes": 2986
+    },
+    "implementation/tsbpp/vendor/vggt_layers/__init__.py": {
+      "sha256": "1866908b871ba54666ae28b1124e85687abf601d214512bd8f50a6922a0019b1",
+      "bytes": 70
+    },
+    "implementation/tsbpp/vendor/vggt_layers/attention.py": {
+      "sha256": "883b82b8fd1d833e4b7060a97cff44aa677288e2f91415763d0deac48d111469",
+      "bytes": 3067
+    },
+    "implementation/tsbpp/vendor/vggt_layers/block.py": {
+      "sha256": "4f2303fb83b63655d17aac7d4937772093dcc5b27c73b6ea2f727a4068131b51",
+      "bytes": 9379
+    },
+    "implementation/tsbpp/vendor/vggt_layers/drop_path.py": {
+      "sha256": "b9f8236e86054b9d9a71275efcad2a9ecaa1f86b529d4b8d6109ddb5e806f67a",
+      "bytes": 1157
+    },
+    "implementation/tsbpp/vendor/vggt_layers/layer_scale.py": {
+      "sha256": "83586eaa81ef11828b1001f3dd85747ba362df23ddb57c8454b2eba279f5a558",
+      "bytes": 781
+    },
+    "implementation/tsbpp/vendor/vggt_layers/mlp.py": {
+      "sha256": "255825c73b60a916dd00eb1e38aacbcdbf316e40d6a005efb46e245b7edb43aa",
+      "bytes": 1269
+    },
+    "implementation/tsbpp/weak_alignment.py": {
+      "sha256": "b7acce2ca5cea9f642eb94a46a7450bf7ba4b9aff202bdead01fe0df542716b8",
+      "bytes": 21637
+    },
+    "implementation/tests/test_belief.py": {
+      "sha256": "1889c459511a2eb8ad7944f89a048c70091f2c5db12bb8efebe4bab025544e5f",
+      "bytes": 9185
+    },
+    "implementation/tests/test_canonical_joint_batch.py": {
+      "sha256": "96ce5e175f4370f19765c0447a68fa988ae38b7a6923fbeb335bd8b329ee6cea",
+      "bytes": 34342
+    },
+    "implementation/tests/test_canonical_libero_hooks.py": {
+      "sha256": "9e8234d82f02ece3053390369f9bed11a4b52f35772bee001f57b3589ab2fda4",
+      "bytes": 19909
+    },
+    "implementation/tests/test_causal_eval_replay.py": {
+      "sha256": "f1c97c1a34118764da518a537836b9dec3999e10fb75192b8320b836d24a4644",
+      "bytes": 18835
+    },
+    "implementation/tests/test_causal_history.py": {
+      "sha256": "f257bd8b1f7af252fde4b8cbd94b3b7ae25a00b7f41da1f2c601e43b810f94b0",
+      "bytes": 12223
+    },
+    "implementation/tests/test_causal_replay.py": {
+      "sha256": "500db8cb76551a038567e3cf450b046147c6cb95740c0cb88e67d034d98c750a",
+      "bytes": 16909
+    },
+    "implementation/tests/test_cross_episode_batching.py": {
+      "sha256": "bfe539bb9569c41f6ba356b7e7bdf1ad269528aab2816a0e8224567211195696",
+      "bytes": 14079
+    },
+    "implementation/tests/test_epoch_resume.py": {
+      "sha256": "515e23440b9ac86458558cbdd671318e8488b73d7c5c9cc3fe6b4c34fe5b61dd",
+      "bytes": 16271
+    },
+    "implementation/tests/test_evidence.py": {
+      "sha256": "6682d07e9886cfc32bcc3c4c3370a2b3ad76c549c1dd33dd79d013201a1c7627",
+      "bytes": 8803
+    },
+    "implementation/tests/test_formal_training_protocol.py": {
+      "sha256": "86fdeb7eea7ad7cc8a462d836c0947cf2bc8631210b7f2d09bb1e89d6d5ae9e4",
+      "bytes": 11519
+    },
+    "implementation/tests/test_hdf5_replay.py": {
+      "sha256": "be289beaec693eb336a33b6df1b7106018d46c62b86d979885bad987f34f1909",
+      "bytes": 15345
+    },
+    "implementation/tests/test_joint_validation_shards.py": {
+      "sha256": "18188422c0e0598ba963c8f93021225ae91fc868d73a3b21785ba75b21f8ef1d",
+      "bytes": 3854
+    },
+    "implementation/tests/test_joint_workspace.py": {
+      "sha256": "f2719d5661ea6c13e3fd847b66222d3908e25f191316e639503a04e0fd46d4e6",
+      "bytes": 11138
+    },
+    "implementation/tests/test_libero_joint_runner.py": {
+      "sha256": "b19638eb535f41f62039de9689fea54f0683921db7f35dced7dab48e9fb53b61",
+      "bytes": 22995
+    },
+    "implementation/tests/test_loss_contracts.py": {
+      "sha256": "501cc79dfeed9abd9054abb2fc61471d0c969a79edb66ba237d571d4b0ee9844",
+      "bytes": 5466
+    },
+    "implementation/tests/test_prompt_pair_training.py": {
+      "sha256": "055fd083c6d27b504e4de3123f0edb55455af10bbc27f83f5970524a806fd8b6",
+      "bytes": 20803
+    },
+    "implementation/tests/test_prompt_structure.py": {
+      "sha256": "551abf639e6c542580f4797b44b60156a7f7a346f07b0169e85599f4cec1027c",
+      "bytes": 18622
+    },
+    "implementation/tests/test_prompt_tokenizer.py": {
+      "sha256": "e5150cc60d934db60f439225aa2b385e8c389cedebb14d4b03cf39f38c024415",
+      "bytes": 18515
+    },
+    "implementation/tests/test_stage_bias.py": {
+      "sha256": "b3b5875d294f70d40ad9b84e98ba617d208855d51552e917a66a37ab52501db2",
+      "bytes": 6845
+    },
+    "implementation/tests/test_state_evidence_windows.py": {
+      "sha256": "49391165411c670a460093aef6a77ef8c06f5f801b4917a98ef7fc6ff7bb5ec5",
+      "bytes": 8377
+    },
+    "implementation/tests/test_structured_batching.py": {
+      "sha256": "735dde9a710f65be16fcb33f4402b2ef3a4aa16f9a9eb8cda23bc539125be816",
+      "bytes": 13004
+    },
+    "implementation/tests/test_structured_inference.py": {
+      "sha256": "8ffb30c8bba12092281c6f79e14df6a533d086e87bb414a68668320569d93bcc",
+      "bytes": 15181
+    },
+    "implementation/tests/test_structured_obs_encoder.py": {
+      "sha256": "560ad37c3e65b37447da58bc34f60344c8f560042b3746d53551c2b67ee9ab30",
+      "bytes": 28057
+    },
+    "implementation/tests/test_structured_runtime.py": {
+      "sha256": "ba3627586cb1b84ce28ab5181fa29e28b86b2c5f8dfb56293375f39968a65e80",
+      "bytes": 18177
+    },
+    "implementation/tests/test_structured_supervision.py": {
+      "sha256": "67a82e71395efb09cd22dbc3b7ef91ae57e2a3b6b0dca3ede6c8b0ce481448ce",
+      "bytes": 31215
+    },
+    "implementation/tests/test_structured_training.py": {
+      "sha256": "39329e3fdd088ff3851aab944db36d6ab0d71bd81527f78019b88339c64e7d29",
+      "bytes": 47929
+    },
+    "implementation/tests/test_ts_structure_pilot.py": {
+      "sha256": "5c0e78eeaaa7861ae9cb6e944c854ec8fcfcff4e658fffafc22ce087f5f5c80f",
+      "bytes": 3367
+    },
+    "implementation/tests/test_vggt_encoder.py": {
+      "sha256": "9b5ee09dc84dce6c6a3aa19cca6dfdf8295f7a33940676dfbf9ec45c2699fe88",
+      "bytes": 3246
+    },
+    "implementation/tests/test_weak_alignment.py": {
+      "sha256": "2f2e1341d71af37066e4067fce4b0ae7b2ddb06598e99029b4db34d795c65b1e",
+      "bytes": 15706
+    },
+    "tools/train_ts_structure_pilot.py": {
+      "sha256": "84fdff44e42a99a260aec92056a908d63bbf39c52c2bd0de04e1d6069b82cc6e",
+      "bytes": 22692
+    },
+    "tools/check_native_policy.py": {
+      "sha256": "f1e49e7ae50d2962163be763f1f4b16a4483c62d8748722bd0847dd4a29e718c",
+      "bytes": 7127
+    },
+    "tools/causal_time_sidecar.py": {
+      "sha256": "627832a4ee1ea0cd732a64198ed2f4824db7a232434b7d4b4684b6e54f202f17",
+      "bytes": 10375
+    }
+  },
+  "native_bpp_commit": "ec29e62dde999ac3423df7d99a773c1dd28b480e",
+  "scope": "CPU focused tests, complete fixture tool dependencies and scored-attempt trace"
+}

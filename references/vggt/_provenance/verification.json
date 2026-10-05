@@ -1,0 +1,10 @@
+{
+  "all_83_source_blob_and_sha256_verified": true,
+  "all_83_read_records_schema_and_ranges_valid": true,
+  "read_complete_files": 55,
+  "unread_files": 28,
+  "vendor6_equal_fixed_official_source_and_SOURCE_receipt": true,
+  "manifest_sha256": "1cf9969cffe398a3dd4466f1fc2a228cf7b1a1222a2d005ee43e692e0e170f35",
+  "report_sha256": "1e61b8a82702c0df294c9d806902b8a3d5bac60a2b46fb699f5d06d5162f0d83",
+  "verification_type": "file-integrity and reading-record consistency; no neural-model or training test"
+}

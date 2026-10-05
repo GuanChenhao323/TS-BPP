@@ -1,0 +1,16 @@
+{
+  "actor_forward": false,
+  "checkpoint_written": false,
+  "cpu_only": true,
+  "dataset_instantiated": false,
+  "formal_ready": false,
+  "online_download_permitted": false,
+  "optimizer_or_ema_updated": false,
+  "production_validation_cap_changed": false,
+  "retained_TS_attempt_frame_equivalence_verified": false,
+  "schema": "bpp-history-full-constructor-1",
+  "suites": {},
+  "training_started": false,
+  "validation_performed": false,
+  "workspace_run_called": false
+}

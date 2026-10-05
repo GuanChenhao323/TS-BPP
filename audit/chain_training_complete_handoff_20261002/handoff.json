@@ -1,0 +1,107 @@
+{
+  "schema": "tsbpp-automatic-continuation-active-owner-handoff-1",
+  "recorded_utc": "2026-10-02T05:02:00.930092+00:00",
+  "event": "training:bpp_r1_chain311_7epochs_seed0_20261001:complete",
+  "status": "deferred_to_active_current_user_session",
+  "reason": "User explicitly requires no parallel duplicate when a current user session is progressing the same stage. Main-session launcher and live evaluation verified.",
+  "acquisition_verified": {
+    "files": 495,
+    "coverage": {
+      "combination/train": 164,
+      "combination/test": 10,
+      "chain/train": 311,
+      "chain/test": 10
+    },
+    "episode_roles": {
+      "train": 9500,
+      "val": 2375,
+      "test": 1000
+    },
+    "unchanged_canonical_files": 495,
+    "cross_role_exact_duplicate_groups": {
+      "all_stored_arrays": 0,
+      "dynamics_core": 0,
+      "actions_robot_proprio": 0,
+      "actions_states": 0,
+      "actions_only_candidate": 0
+    },
+    "reader_evidence": {
+      "path": "/data/guanchenhao/ts_bpp/audit/acquisition_process_recovery_20261001/completion/result.json",
+      "finished_utc": "2026-10-01T09:27:55.600453+00:00",
+      "tasks": 5,
+      "reused_after_manifest_sha_and_file_stat_revalidation": true,
+      "limitations": "Manifest/stat validation plus acquisition SHA checks; sampled CPU RGB/action reads, native unchanged time alignment. Not a full physical time audit, trainable TS-BPP policy, or success-rate evaluation."
+    }
+  },
+  "training": {
+    "bpp_r1_chain311_7epochs_seed0_20261001": {
+      "status": "complete",
+      "completion_validated": true,
+      "expected_epochs": 7,
+      "world_size": 6,
+      "inference_sha256": "3dbc17d0b86b9b496ddb981a125ee21281c1e66b0b8b34f482ea80362cad31b7",
+      "final_state": "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/training_state/epoch_000007",
+      "verification_cache_hit": false
+    },
+    "bpp_r1_combination164_13epochs_seed0_20261001": {
+      "status": "complete",
+      "completion_validated": true,
+      "expected_epochs": 13,
+      "world_size": 6,
+      "inference_sha256": "768fd2702d68bde9365d7afc33801c2c66b97296599a67891071f3ac0953b540",
+      "final_state": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/training_state/epoch_000013",
+      "verification_cache_hit": false
+    }
+  },
+  "selection": {
+    "checkpoint": "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/checkpoints/epoch=0005-val_loss=0.013544.ckpt",
+    "checkpoint_sha256": "70eb084dcb7f9fb400260a9c6750d40b6f91baff3a589a05184461518800ec9e",
+    "selected_epoch_zero_based": 5,
+    "selection_validation_loss": 0.013543513603508472,
+    "normalizer_sha256": "5469f2e58e674fec4c911f3a2ac833ad850935d206f188f8bbcdadff48bfe5f7",
+    "strict_loading": {
+      "missing": [],
+      "unexpected": []
+    }
+  },
+  "independent_ema_audit": "../completed_chain_checkpoint_cpu_20261002/result.json",
+  "ema_final_tensors_exact": 967,
+  "usage_bytes": {
+    "checkpoints_logs_diagnostics": 41867195249,
+    "data_and_required_cache": 131315326530,
+    "staging": 1258628,
+    "total": 173183780407
+  },
+  "active_evaluation": {
+    "owner": "current TS-BPP root research session",
+    "launcher_record": "TS_BPP/log/2026-10-02/1257_chain_eval.launch_result.json",
+    "launcher_record_sha256": "e02640cc52b919c917a6d00b92f7ade63ae958ba810070320bfc8e3f4bb3c0f3",
+    "launcher_pid": 749304,
+    "worker_pid": 749305,
+    "physical_gpu": 1,
+    "output": "/data/guanchenhao/ts_bpp/audit/formal_chain_eval_20261002_v1",
+    "planned_trials": 500,
+    "observed_status": "starting",
+    "checked_utc": "2026-10-02T05:00:15.176698+00:00",
+    "success_rate_available": false
+  },
+  "duplicate_attempts": {
+    "cpu": "Fresh-output no-clobber guard rejected attempted duplicate before Python launch; reused completed main-session CPU result.",
+    "evaluation": "Live-worker preflight and fresh-log no-clobber guard rejected duplicate; existing main-session worker retained."
+  },
+  "actions_not_taken": [
+    "no new timer",
+    "no original-session message",
+    "no training restart",
+    "no checkpoint or canonical overwrite",
+    "no GPU job started by this continuation",
+    "no package installation or global config change",
+    "no watcher-state mutation"
+  ],
+  "implementation": "New draft files moved out of source/test trees into unvalidated_drafts; no tests run, no remote source sync, not a trainable TS policy.",
+  "remaining": [
+    "Main session owns completion and validation of all 500 Chain rollouts.",
+    "TS joint workspace and online runtime wiring, trusted W/quality audit, endpoint-matched baseline and full-model engineering checks remain unaccepted.",
+    "All future formal runs retain 13/7 complete epochs, max_train_steps=null, recognizable preparation/progress/fullstate and <=6 idle physical GPUs."
+  ]
+}

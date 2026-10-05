@@ -1,0 +1,5 @@
+Reading additional input from stdin...
+{"type":"thread.started","thread_id":"01a0f1c2-e275-7fa2-89bf-5677e2c43f33"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"TS_BPP_AUTOMATION_READY"}}
+{"type":"turn.completed","usage":{"input_tokens":14685,"cached_input_tokens":12160,"cache_write_input_tokens":0,"output_tokens":11,"reasoning_output_tokens":0}}

@@ -1,0 +1,51 @@
+{
+  "schema": "tsbpp-recovery-pilot-summary-1",
+  "created_utc": "2026-10-01T06:20:25.220740+00:00",
+  "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5",
+  "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_44",
+  "source_manifest_sha256": "34002b684b55e4f7c1dd8e5f95a0cf2904726d3b9cb0e043e00db5090cc31142",
+  "protocol_changes_vs_previous": {
+    "offset_tolerance_m": [
+      0.002,
+      0.003
+    ]
+  },
+  "same_sample_seed_and_offset": true,
+  "trial_outcomes": {
+    "trial_000": "No physics actions: headless keyboard import error, retained",
+    "trial_001": "181 actions, offset arrival failed at 2.26665 mm >2mm; RGB invalid due GL lifetime bug, retained",
+    "trial_002": "GL lifetime fixed; same 181 actions and lowdim states bitwise, same negative outcome, RGB keyframes recognizable",
+    "trial_003": "Explicit 3mm arrival gate; 260 actions, actual 17.2297mm offset; stable grasp occurred, then holding lost during transport, placement failed"
+  },
+  "recovery_success_demonstration_obtained": false,
+  "automatic_parameter_search_performed": false,
+  "datasets_registered_or_trained": false,
+  "raw_policy_input_excludes_hidden_states_contact_predicates": true,
+  "weak_completion_labels_generated": false,
+  "sampled_rgb_visual_review": "trial_003 raw camera panels at 0,81,111,147,250,260 depict expected scenes/robot/object in both cameras; no noise/black stripes. Review display vertically flips raw OpenGL pixels only. Not an exhaustive per-pixel semantic proof.",
+  "physical_sequence": {
+    "stable_grasp_window": "both finger pads 10/10 frames; object lift >=30.8006mm; EEF lift >=30.8345mm; relative drift<=1.1818mm",
+    "transport_contact_loss": "left pad loses at202, briefly returns203, lost from207; both pads absent from219",
+    "native_place_return_false": 250,
+    "audit_open_hold_starts_after": 250,
+    "all_goal_predicates": false,
+    "cause_limit": "No robot\u2194cabinet contacts in 12 reconstructed states; object\u2194cabinet contacts occur in sampled frames230+. Holding loss precedes these samples and final open hold; exact friction/control cause not identified."
+  },
+  "validation": "validation/validation.json",
+  "contact_geometry": "validation/restored_contact_geometry.json",
+  "video": "validation/upright_review.mp4",
+  "frames": "validation/upright_review_sheet.png",
+  "physical_curves": "validation/physical_audit_curves.png",
+  "postflight": "postflight.json",
+  "local_code": "../../tools/collect_libero_recovery.py",
+  "test_count": 14,
+  "artifact_sha256": {
+    "validation/validation.json": "bf364300a4ab18f7fe5fe952a06e9a98901e607798cdaa7f8214eb083fac7652",
+    "validation/restored_contact_geometry.json": "28c724234b39cc8ead2aefc4fe3ab64cb8d6d9502d23a881b1c1a71a94b641b1",
+    "validation/upright_review.mp4": "154683b1948f496b5846bf60fb965e19a9f3c62bb078c7b4ddb2f87b1fefd610",
+    "validation/upright_review_sheet.png": "9adea9749da94938b53711d99f1b42d272414f9145711f3e221bcc5647c50d07",
+    "validation/physical_audit_curves.png": "09e8d0f7da629f37687ff84a7fe81f31bb2b7b2317211653dd1e580fcb36e1f8",
+    "postflight.json": "2d995bcce3e5f3a1fdad3e6f58200c747dec06971a4d28c7b9edc865340c6111",
+    "collector_as_run.py": "237bf8ff7384083ab236e35768120c364e7c2f950ffd5f6b2c9af6d88699e60e"
+  }
+}

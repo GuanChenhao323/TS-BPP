@@ -1,0 +1,35 @@
+{
+  "status": "completed_pending_source_review",
+  "command": [
+    "/home/guanchenhao/TS_BPP/tools/audit_eval_prompt_time.py",
+    "--plan",
+    "/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json",
+    "--plan-sha256",
+    "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+    "--canonical-root",
+    "/data/guanchenhao/ts_bpp/data/canonical",
+    "--out",
+    "/data/guanchenhao/ts_bpp/audit/eval_prompt_time_20261001_v1"
+  ],
+  "completed_utc": "2026-10-01T10:00:26.810274+00:00",
+  "task_count": 20,
+  "episode_count": 1000,
+  "counts": {
+    "joint_pairs": 256840,
+    "exact_joint_pairs": 256840,
+    "passed": 1000
+  },
+  "rejected_uids": [],
+  "source_group_count": 7,
+  "usable_causal_contract": false,
+  "snapshot_sha256": "3c15877a1a24f5255d97fc19ee74df6f1971b5eb0dfebedc0d4d3af39b231465",
+  "time_evidence_sha256": "bfc7e704d88b7a7d62875412267e9f64df0c6d15656d27b4df1a48e99f66a731",
+  "source_groups_sha256": "d227effcc59fe128f706220368c692b7794aef7eb957da7f8c006f253ad0bc42",
+  "tool_sha256": "881ee3667cd826236931626ede829687eae48e98e6ec3117aa9b38ee0150c470",
+  "source_validation": "Manifest SHA and source size/mtime, recorded canonical SHA; no fresh full-file hash",
+  "evidence_scope": "Full TEST prompt-pool lowdim/time audit only; no generator/replay approval inferred",
+  "rgb_action_payload_read": false,
+  "gpu_used": false,
+  "training_or_normalizer_fitting": false,
+  "semantic_labels_generated": false
+}

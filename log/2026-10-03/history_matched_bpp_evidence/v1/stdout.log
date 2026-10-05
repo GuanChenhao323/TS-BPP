@@ -1,0 +1,48 @@
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+test_clock_access_and_causal_action_refusal (test_history_matched_bpp.HistoryControlTests) ... ok
+test_environment_close_failure_keeps_planned_trial_record (test_history_matched_bpp.HistoryControlTests) ... ok
+test_full_vs_microbatch_exact_support_and_all_gradients (test_history_matched_bpp.HistoryControlTests) ... ok
+test_future_target_padding_and_all_failed_BC_are_not_admitted (test_history_matched_bpp.HistoryControlTests) ... ok
+test_label_target_quality_pair_isolation_and_invalid_history_padding (test_history_matched_bpp.HistoryControlTests) ... ok
+test_masked_bc_real_native_backward_optimizer_and_EMA (test_history_matched_bpp.HistoryControlTests) ... Parameter count mismatch: optimizer has 196 parameters, but model has 213 parameters.
+Missing parameters in optimizer:
+  - _dummy_variable
+  - obs_encoder._dummy_variable
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.latent
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.q.weight
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.q.bias
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.kv.weight
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.kv.bias
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.proj.weight
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.proj.bias
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.mlp.fc1.weight
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.mlp.fc1.bias
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.mlp.fc2.weight
+  - obs_encoder.native_pair.obs_encoder.prompt_attention_pool.mlp.fc2.bias
+  - obs_encoder.native_pair.obs_encoder.action_proj.fc1.weight
+  - obs_encoder.native_pair.obs_encoder.action_proj.fc1.bias
+  - obs_encoder.native_pair.obs_encoder.action_proj.fc2.weight
+  - obs_encoder.native_pair.obs_encoder.action_proj.fc2.bias
+ERROR
+test_one_empty_microbatch_preserves_full_loss_and_all_gradients (test_history_matched_bpp.HistoryControlTests) ... ok
+test_online_history_same_clock_slots_and_dispatch_denominators (test_history_matched_bpp.HistoryControlTests) ... ok
+test_prompt_version_reset_and_mode_invalidate_cache (test_history_matched_bpp.HistoryControlTests) ... ok
+test_returned_success_retained_after_clock_or_trace_failure (test_history_matched_bpp.HistoryControlTests) ... ok
+test_terminal_actionless_native_lookup_width_and_padding_invariance (test_history_matched_bpp.HistoryControlTests) ... ok
+
+======================================================================
+ERROR: test_masked_bc_real_native_backward_optimizer_and_EMA (test_history_matched_bpp.HistoryControlTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/implementation/tests/test_history_matched_bpp.py", line 167, in test_masked_bc_real_native_backward_optimizer_and_EMA
+    validate_optimizer_parameters(optimizer, self.policy)
+  File "/home/guanchenhao/BPP/behavior_prompting/train_network/utils/training_utils.py", line 39, in validate_optimizer_parameters
+    raise ValueError(
+ValueError: Parameter count mismatch: optimizer has 196 parameters, but model has 213 parameters. This indicates some model parameters are not being optimized.
+
+----------------------------------------------------------------------
+Ran 11 tests in 3.604s
+
+FAILED (errors=1)

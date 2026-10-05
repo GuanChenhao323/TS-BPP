@@ -1,0 +1,864 @@
+{
+  "schema": "tsbpp-chain-training-complete-readonly-handoff-1",
+  "status": "verified",
+  "observed_utc": "2026-10-02T04:56:30.945088+00:00",
+  "environment": {
+    "python": "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "version": "3.10.20 | packaged by conda-forge | (main, Jun 11 2026, 03:31:56) [GCC 14.3.0]",
+    "CUDA_VISIBLE_DEVICES": ""
+  },
+  "plan_path": "/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json",
+  "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "acquisition": {
+    "path": "/data/guanchenhao/ts_bpp/audit/acquire_gen25_resume3_20261001.json",
+    "run_id": "acquire_gen25_resume3_20261001",
+    "status": "completed_this_invocation",
+    "completed": 495,
+    "error": null,
+    "lock_present": false
+  },
+  "coverage": {
+    "combination/train": 164,
+    "combination/test": 10,
+    "chain/train": 311,
+    "chain/test": 10
+  },
+  "episode_roles": {
+    "train": 9500,
+    "val": 2375,
+    "test": 1000
+  },
+  "unique_episode_uids": 12875,
+  "unchanged_files_since_completion_validation": 495,
+  "changed_files": [],
+  "cross_role_exact_duplicate_groups": {
+    "all_stored_arrays": 0,
+    "dynamics_core": 0,
+    "actions_robot_proprio": 0,
+    "actions_states": 0,
+    "actions_only_candidate": 0
+  },
+  "duplicate_evidence": "/data/guanchenhao/ts_bpp/audit/acquisition_process_recovery_20261001/completion/duplicates.json",
+  "cpu_reader_evidence": {
+    "path": "/data/guanchenhao/ts_bpp/audit/acquisition_process_recovery_20261001/completion/result.json",
+    "finished_utc": "2026-10-01T09:27:55.600453+00:00",
+    "tasks": 5,
+    "reused_after_manifest_sha_and_file_stat_revalidation": true,
+    "limitations": "Manifest/stat validation plus acquisition SHA checks; sampled CPU RGB/action reads, native unchanged time alignment. Not a full physical time audit, trainable TS-BPP policy, or success-rate evaluation."
+  },
+  "training": {
+    "bpp_r1_chain311_7epochs_seed0_20261001": {
+      "run_id": "bpp_r1_chain311_7epochs_seed0_20261001",
+      "out": "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001",
+      "status": "complete",
+      "world_size": 6,
+      "expected_epochs": 7,
+      "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+      "progress": [
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T11:25:30.353128+00:00",
+          "pid": 1606997,
+          "rank": 0,
+          "world_size": 6,
+          "formal_epochs": 7,
+          "completed_epochs": 7,
+          "max_train_steps": null,
+          "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_chain311_7epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T17:01:06.098074+00:00",
+          "gradient_steps": 30478,
+          "global_step": 30465,
+          "observed_loss": 0.012502296827733517,
+          "peak_cuda_allocated_bytes": 42984546304,
+          "peak_cuda_reserved_bytes": 44107300864,
+          "finished_utc": "2026-10-01T17:02:43.560066+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T11:25:30.582282+00:00",
+          "pid": 1606998,
+          "rank": 1,
+          "world_size": 6,
+          "formal_epochs": 7,
+          "completed_epochs": 7,
+          "max_train_steps": null,
+          "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_chain311_7epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T17:01:05.480940+00:00",
+          "gradient_steps": 30478,
+          "global_step": 30464,
+          "observed_loss": 0.010528486222028732,
+          "peak_cuda_allocated_bytes": 42963060736,
+          "peak_cuda_reserved_bytes": 44277170176,
+          "finished_utc": "2026-10-01T17:02:43.234993+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T11:25:30.496247+00:00",
+          "pid": 1606999,
+          "rank": 2,
+          "world_size": 6,
+          "formal_epochs": 7,
+          "completed_epochs": 7,
+          "max_train_steps": null,
+          "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_chain311_7epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T17:01:06.099743+00:00",
+          "gradient_steps": 30478,
+          "global_step": 30465,
+          "observed_loss": 0.011075136251747608,
+          "peak_cuda_allocated_bytes": 42988335616,
+          "peak_cuda_reserved_bytes": 44103106560,
+          "finished_utc": "2026-10-01T17:02:43.014761+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T11:25:30.603742+00:00",
+          "pid": 1607000,
+          "rank": 3,
+          "world_size": 6,
+          "formal_epochs": 7,
+          "completed_epochs": 7,
+          "max_train_steps": null,
+          "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_chain311_7epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T17:01:06.107459+00:00",
+          "gradient_steps": 30478,
+          "global_step": 30465,
+          "observed_loss": 0.014387126080691814,
+          "peak_cuda_allocated_bytes": 42983843328,
+          "peak_cuda_reserved_bytes": 44304433152,
+          "finished_utc": "2026-10-01T17:02:43.290853+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T11:25:30.396920+00:00",
+          "pid": 1607001,
+          "rank": 4,
+          "world_size": 6,
+          "formal_epochs": 7,
+          "completed_epochs": 7,
+          "max_train_steps": null,
+          "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_chain311_7epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T17:01:06.111785+00:00",
+          "gradient_steps": 30478,
+          "global_step": 30465,
+          "observed_loss": 0.014117414131760597,
+          "peak_cuda_allocated_bytes": 42963053568,
+          "peak_cuda_reserved_bytes": 44086329344,
+          "finished_utc": "2026-10-01T17:02:43.533519+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T11:25:30.614685+00:00",
+          "pid": 1607002,
+          "rank": 5,
+          "world_size": 6,
+          "formal_epochs": 7,
+          "completed_epochs": 7,
+          "max_train_steps": null,
+          "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_chain311_7epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T17:01:06.098020+00:00",
+          "gradient_steps": 30478,
+          "global_step": 30465,
+          "observed_loss": 0.017137795686721802,
+          "peak_cuda_allocated_bytes": 42964346880,
+          "peak_cuda_reserved_bytes": 44000346112,
+          "finished_utc": "2026-10-01T17:02:43.160800+00:00"
+        }
+      ],
+      "launcher_alive": false,
+      "workers_alive": false,
+      "worker_processes": [
+        {
+          "pid": 1606997,
+          "alive": false,
+          "state": "missing",
+          "rank": 0
+        },
+        {
+          "pid": 1606998,
+          "alive": false,
+          "state": "missing",
+          "rank": 1
+        },
+        {
+          "pid": 1606999,
+          "alive": false,
+          "state": "missing",
+          "rank": 2
+        },
+        {
+          "pid": 1607000,
+          "alive": false,
+          "state": "missing",
+          "rank": 3
+        },
+        {
+          "pid": 1607001,
+          "alive": false,
+          "state": "missing",
+          "rank": 4
+        },
+        {
+          "pid": 1607002,
+          "alive": false,
+          "state": "missing",
+          "rank": 5
+        }
+      ],
+      "completion_validated": true,
+      "verification_fingerprint": "966249396746ecb381d80356145c0c00b9b52a8d9e3558ebc03a4b0c28ced03f",
+      "launcher_process": {
+        "pid": 1606937,
+        "alive": false,
+        "state": "missing"
+      },
+      "progress_signature": "5cb436f1c9517c5d77491550cad51cb82068f5573f1ed923f5e65046dc900ffe",
+      "verification_cache_hit": false,
+      "final_state": "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/training_state/epoch_000007",
+      "latest_checkpoint": "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/checkpoints/latest.ckpt",
+      "inference_sha256": "3dbc17d0b86b9b496ddb981a125ee21281c1e66b0b8b34f482ea80362cad31b7"
+    },
+    "bpp_r1_combination164_13epochs_seed0_20261001": {
+      "run_id": "bpp_r1_combination164_13epochs_seed0_20261001",
+      "out": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001",
+      "status": "complete",
+      "world_size": 6,
+      "expected_epochs": 13,
+      "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+      "progress": [
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T06:47:27.447049+00:00",
+          "pid": 638725,
+          "rank": 0,
+          "world_size": 6,
+          "formal_epochs": 13,
+          "completed_epochs": 13,
+          "max_train_steps": null,
+          "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T10:26:46.573566+00:00",
+          "gradient_steps": 19188,
+          "global_step": 19187,
+          "observed_loss": 0.011994952335953712,
+          "peak_cuda_allocated_bytes": 42168731648,
+          "peak_cuda_reserved_bytes": 43213914112,
+          "finished_utc": "2026-10-01T10:28:16.655498+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T06:47:27.362616+00:00",
+          "pid": 638726,
+          "rank": 1,
+          "world_size": 6,
+          "formal_epochs": 13,
+          "completed_epochs": 13,
+          "max_train_steps": null,
+          "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T10:26:45.015160+00:00",
+          "gradient_steps": 19188,
+          "global_step": 19187,
+          "observed_loss": 0.012406236492097378,
+          "peak_cuda_allocated_bytes": 42187783168,
+          "peak_cuda_reserved_bytes": 43140513792,
+          "finished_utc": "2026-10-01T10:28:16.560994+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T06:47:27.276610+00:00",
+          "pid": 638727,
+          "rank": 2,
+          "world_size": 6,
+          "formal_epochs": 13,
+          "completed_epochs": 13,
+          "max_train_steps": null,
+          "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T10:26:45.731727+00:00",
+          "gradient_steps": 19188,
+          "global_step": 19187,
+          "observed_loss": 0.015315363183617592,
+          "peak_cuda_allocated_bytes": 42163977728,
+          "peak_cuda_reserved_bytes": 43056627712,
+          "finished_utc": "2026-10-01T10:28:16.323576+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T06:47:27.530375+00:00",
+          "pid": 638728,
+          "rank": 3,
+          "world_size": 6,
+          "formal_epochs": 13,
+          "completed_epochs": 13,
+          "max_train_steps": null,
+          "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T10:26:46.113631+00:00",
+          "gradient_steps": 19188,
+          "global_step": 19187,
+          "observed_loss": 0.016271766275167465,
+          "peak_cuda_allocated_bytes": 42162123264,
+          "peak_cuda_reserved_bytes": 43171971072,
+          "finished_utc": "2026-10-01T10:28:16.261544+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T06:47:27.314065+00:00",
+          "pid": 638729,
+          "rank": 4,
+          "world_size": 6,
+          "formal_epochs": 13,
+          "completed_epochs": 13,
+          "max_train_steps": null,
+          "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T10:26:46.088938+00:00",
+          "gradient_steps": 19188,
+          "global_step": 19187,
+          "observed_loss": 0.01382496953010559,
+          "peak_cuda_allocated_bytes": 42182330880,
+          "peak_cuda_reserved_bytes": 43316674560,
+          "finished_utc": "2026-10-01T10:28:16.692215+00:00"
+        },
+        {
+          "status": "complete",
+          "started_utc": "2026-10-01T06:47:27.448166+00:00",
+          "pid": 638730,
+          "rank": 5,
+          "world_size": 6,
+          "formal_epochs": 13,
+          "completed_epochs": 13,
+          "max_train_steps": null,
+          "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+          "command": [
+            "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+            "--worker",
+            "--out",
+            "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+          ],
+          "python": "3.10.20",
+          "torch": "2.8.0+cu128",
+          "updated_utc": "2026-10-01T10:26:46.044529+00:00",
+          "gradient_steps": 19188,
+          "global_step": 19187,
+          "observed_loss": 0.012669322080910206,
+          "peak_cuda_allocated_bytes": 42163902464,
+          "peak_cuda_reserved_bytes": 43184553984,
+          "finished_utc": "2026-10-01T10:28:16.183481+00:00"
+        }
+      ],
+      "launcher_alive": false,
+      "workers_alive": false,
+      "worker_processes": [
+        {
+          "pid": 638725,
+          "alive": false,
+          "state": "missing",
+          "rank": 0
+        },
+        {
+          "pid": 638726,
+          "alive": false,
+          "state": "missing",
+          "rank": 1
+        },
+        {
+          "pid": 638727,
+          "alive": false,
+          "state": "missing",
+          "rank": 2
+        },
+        {
+          "pid": 638728,
+          "alive": false,
+          "state": "missing",
+          "rank": 3
+        },
+        {
+          "pid": 638729,
+          "alive": false,
+          "state": "missing",
+          "rank": 4
+        },
+        {
+          "pid": 638730,
+          "alive": false,
+          "state": "missing",
+          "rank": 5
+        }
+      ],
+      "completion_validated": true,
+      "verification_fingerprint": "4433662b2925cf1ff21641502139c205d18c727dce5c1ef8f0031422d97f7419",
+      "launcher_process": {
+        "pid": 638714,
+        "alive": false,
+        "state": "missing"
+      },
+      "progress_signature": "27d729ef8b75fd301481c75a095446384e7840338840212a28415d9dcc9cea30",
+      "verification_cache_hit": false,
+      "final_state": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/training_state/epoch_000013",
+      "latest_checkpoint": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/checkpoints/latest.ckpt",
+      "inference_sha256": "768fd2702d68bde9365d7afc33801c2c66b97296599a67891071f3ac0953b540"
+    }
+  },
+  "latest_published_training_states": {
+    "bpp_r1_chain311_7epochs_seed0_20261001": {
+      "path": "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/training_state/epoch_000007/complete.json",
+      "next_epoch": 7,
+      "identity": "30dffce3a1fe99f9de28c32ac157eed7394c05e3bd76983b12957fa6aec17c63",
+      "complete_json_sha256": "a506b317a97362d940568ffd5abe112ae61d101ff761d47b54a100294704b3f7",
+      "member_count": 18,
+      "member_bytes": 8309297641,
+      "verification": "Published complete marker, frozen configuration identity and member sizes; live state payloads not rehashed."
+    },
+    "bpp_r1_combination164_13epochs_seed0_20261001": {
+      "path": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/training_state/epoch_000013/complete.json",
+      "next_epoch": 13,
+      "identity": "0c491faf1bb16ceac448fe90de6dd8c0c45102c79ae3a089af1b73dc9fbf92a4",
+      "complete_json_sha256": "3f94fe4af4bc7eefd81cfba3ace4c7c3efe481af0b33d3147d170588063f4978",
+      "member_count": 18,
+      "member_bytes": 8307090279,
+      "verification": "Published complete marker, frozen configuration identity and member sizes; live state payloads not rehashed."
+    }
+  },
+  "run_artifacts": {
+    "bpp_r1_chain311_7epochs_seed0_20261001": {
+      "preparation.json": {
+        "status": "prepared_not_started",
+        "created_utc": "2026-10-01T10:02:56.740500+00:00",
+        "world_size": 6,
+        "suite": "chain",
+        "bpp_root": "/home/guanchenhao/BPP",
+        "source_root": "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_chain311_7epochs_seed0_20261001",
+        "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+        "command": [
+          "/home/guanchenhao/TS_BPP/tools/train_bpp_formal.py",
+          "--suite",
+          "chain",
+          "--world-size",
+          "6",
+          "--bpp-root",
+          "/home/guanchenhao/BPP",
+          "--plan",
+          "/data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/scope_plan.json",
+          "--sidecar",
+          "/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json",
+          "--out",
+          "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"
+        ],
+        "formal_epochs": 7,
+        "max_train_steps": null,
+        "task_count": 311,
+        "train_demos": 6220,
+        "val_demos": 1555,
+        "author_policy_initialization": false,
+        "terminal_obs_in_native_prompt": false,
+        "notes": [
+          "Native BPP architecture and full official epoch count; explicit R1 data/split/pairing protocol",
+          "Generic pretrained vision only; no author LIBERO-Gen policy initialization",
+          "Checkpoint selection uses fixed validation split, never held-out test outcomes"
+        ]
+      },
+      "launch.json": {
+        "status": "launched_initializing",
+        "utc": "2026-10-01T11:25:23.022088+00:00",
+        "physical_gpus": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "gpu_checks": [
+          {
+            "physical_gpu": 1,
+            "uuid": "GPU-de37938e-212a-cb7a-9ae0-348d05892b90",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 1606864,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T11:25:21.890624+00:00"
+          },
+          {
+            "physical_gpu": 2,
+            "uuid": "GPU-0aca81d0-8550-40f7-2fee-1081b2d337e1",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 1606864,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T11:25:22.119115+00:00"
+          },
+          {
+            "physical_gpu": 3,
+            "uuid": "GPU-15108d97-1b56-f2db-ca76-e58e71671522",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 1606864,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T11:25:22.345518+00:00"
+          },
+          {
+            "physical_gpu": 4,
+            "uuid": "GPU-f7a9fdd3-25f1-0ecb-ac67-2fd73637353a",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 1606864,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T11:25:22.571005+00:00"
+          },
+          {
+            "physical_gpu": 5,
+            "uuid": "GPU-422b3a06-7dcb-04af-6e95-f57be7dd1c83",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 1606864,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T11:25:22.796195+00:00"
+          },
+          {
+            "physical_gpu": 6,
+            "uuid": "GPU-f43e0b73-b6f3-9d76-7fa2-35d320bc7b28",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 1606864,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T11:25:23.022017+00:00"
+          }
+        ],
+        "command": [
+          "/data/guanchenhao/envs/bpp-cu128/bin/python",
+          "-m",
+          "torch.distributed.run",
+          "--standalone",
+          "--nnodes=1",
+          "--nproc_per_node=6",
+          "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_chain311_7epochs_seed0_20261001/tools/train_bpp_formal.py",
+          "--worker",
+          "--out",
+          "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"
+        ],
+        "environment": {
+          "CUDA_VISIBLE_DEVICES": "1,2,3,4,5,6",
+          "PYTHONPATH": "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_chain311_7epochs_seed0_20261001/implementation:/home/guanchenhao/BPP:/home/guanchenhao/BPP/deps/LIBERO:/home/guanchenhao/BPP/deps/robomimic",
+          "HF_HOME": "/data/guanchenhao/hf_cache",
+          "XDG_CACHE_HOME": "/data/guanchenhao/xdg_cache",
+          "TORCH_HOME": "/data/guanchenhao/torch_cache",
+          "HF_HUB_OFFLINE": "1",
+          "TRANSFORMERS_OFFLINE": "1",
+          "WANDB_MODE": "disabled",
+          "MUJOCO_GL": "egl",
+          "PYNPUT_BACKEND": "dummy",
+          "LIBERO_CONFIG_PATH": "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/libero_config",
+          "OMP_NUM_THREADS": "4",
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "4",
+          "PYTHONDONTWRITEBYTECODE": "1"
+        },
+        "config_sha256": "4f04f023ad2bf0ea5cc3286357ef3e29f5117f60c7c2ac1a9258f2625698ae2b",
+        "formal_epochs": 7,
+        "max_train_steps": null,
+        "project_bytes_before": 160700675090,
+        "estimated_new_checkpoint_peak_bytes": 24851161101,
+        "combination_evaluation_sha256": "2f5bc96ed73ee1b84581d5825581fe8308a37a6dad7ca7d1d9fcf93ce2dc6dd0",
+        "launcher_source_sha256": "581838425af1e8fc7df0533c7e7b398535fd6ff1cfaf6d59874ba3cdeb8c37d0",
+        "launcher_pid": 1606937
+      }
+    },
+    "bpp_r1_combination164_13epochs_seed0_20261001": {
+      "preparation.json": {
+        "status": "prepared_not_started",
+        "created_utc": "2026-10-01T06:46:32.596481+00:00",
+        "world_size": 6,
+        "suite": "combination",
+        "bpp_root": "/home/guanchenhao/BPP",
+        "source_root": "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001",
+        "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+        "command": [
+          "tools/train_bpp_formal.py",
+          "--suite",
+          "combination",
+          "--world-size",
+          "6",
+          "--bpp-root",
+          "/home/guanchenhao/BPP",
+          "--plan",
+          "/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json",
+          "--sidecar",
+          "/data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1/manifest.json",
+          "--out",
+          "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+        ],
+        "formal_epochs": 13,
+        "max_train_steps": null,
+        "task_count": 164,
+        "train_demos": 3280,
+        "val_demos": 820,
+        "author_policy_initialization": false,
+        "terminal_obs_in_native_prompt": false,
+        "notes": [
+          "Native BPP architecture and full official epoch count; explicit R1 data/split/pairing protocol",
+          "Generic pretrained vision only; no author LIBERO-Gen policy initialization",
+          "Checkpoint selection uses fixed validation split, never held-out test outcomes"
+        ]
+      },
+      "launch.json": {
+        "status": "launched_initializing",
+        "utc": "2026-10-01T06:47:20.909145+00:00",
+        "launcher_pid": 638714,
+        "physical_gpus": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "gpu_checks": [
+          {
+            "physical_gpu": 1,
+            "uuid": "GPU-de37938e-212a-cb7a-9ae0-348d05892b90",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 638695,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T06:47:19.772591+00:00"
+          },
+          {
+            "physical_gpu": 2,
+            "uuid": "GPU-0aca81d0-8550-40f7-2fee-1081b2d337e1",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 638695,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T06:47:20.001406+00:00"
+          },
+          {
+            "physical_gpu": 3,
+            "uuid": "GPU-15108d97-1b56-f2db-ca76-e58e71671522",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 638695,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T06:47:20.229091+00:00"
+          },
+          {
+            "physical_gpu": 4,
+            "uuid": "GPU-f7a9fdd3-25f1-0ecb-ac67-2fd73637353a",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 638695,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T06:47:20.454996+00:00"
+          },
+          {
+            "physical_gpu": 5,
+            "uuid": "GPU-422b3a06-7dcb-04af-6e95-f57be7dd1c83",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 638695,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T06:47:20.682119+00:00"
+          },
+          {
+            "physical_gpu": 6,
+            "uuid": "GPU-f43e0b73-b6f3-9d76-7fa2-35d320bc7b28",
+            "memory_used_mib": 4,
+            "utilization_percent": 0,
+            "pids": [],
+            "self_pid": 638695,
+            "max_idle_driver_memory_mib": 8,
+            "checked_utc": "2026-10-01T06:47:20.907445+00:00"
+          }
+        ],
+        "command": [
+          "/data/guanchenhao/envs/bpp-cu128/bin/python",
+          "-m",
+          "torch.distributed.run",
+          "--standalone",
+          "--nnodes=1",
+          "--nproc_per_node=6",
+          "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/tools/train_bpp_formal.py",
+          "--worker",
+          "--out",
+          "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+        ],
+        "environment": {
+          "CUDA_VISIBLE_DEVICES": "1,2,3,4,5,6",
+          "PYTHONPATH": "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001/implementation:/home/guanchenhao/BPP:/home/guanchenhao/BPP/deps/LIBERO:/home/guanchenhao/BPP/deps/robomimic",
+          "HF_HOME": "/data/guanchenhao/hf_cache",
+          "XDG_CACHE_HOME": "/data/guanchenhao/xdg_cache",
+          "TORCH_HOME": "/data/guanchenhao/torch_cache",
+          "HF_HUB_OFFLINE": "1",
+          "TRANSFORMERS_OFFLINE": "1",
+          "WANDB_MODE": "disabled",
+          "MUJOCO_GL": "egl",
+          "PYNPUT_BACKEND": "dummy",
+          "LIBERO_CONFIG_PATH": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/libero_config",
+          "OMP_NUM_THREADS": "4",
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "4"
+        }
+      }
+    }
+  },
+  "other_project_processes": [
+    {
+      "pid": 742097,
+      "ppid": 742096,
+      "state": "R",
+      "start_ticks": "177775796",
+      "argv": [
+        "/data/guanchenhao/envs/bpp-cu128/bin/python",
+        "-B",
+        "/home/guanchenhao/TS_BPP/tools/evaluate_formal_bpp.py",
+        "--run",
+        "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001",
+        "--plan",
+        "/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json",
+        "--plan-sha256",
+        "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+        "--canonical-root",
+        "/data/guanchenhao/ts_bpp/data/canonical",
+        "--eval-time-bundle",
+        "/data/guanchenhao/ts_bpp/audit/eval_time_contract_20261001_v1/manifest.json",
+        "--eval-time-bundle-sha256",
+        "c456b9788077fdcc98966ee502a1fb78e5d4fd6afd9de7393e1878f0405734b0",
+        "--out",
+        "/data/guanchenhao/ts_bpp/audit/formal_chain_eval_cpu_20261002_v1",
+        "--check-only"
+      ]
+    }
+  ],
+  "sparse_candidate_report": {
+    "path": "/data/guanchenhao/ts_bpp/audit/sparse_prompt_structure_cpu_20261001.json",
+    "exists": true,
+    "bytes": 533178,
+    "mtime_ns": 1790847781398386977
+  },
+  "gpu": [
+    {
+      "command": [
+        "nvidia-smi",
+        "--query-gpu=index,uuid,memory.used,utilization.gpu",
+        "--format=csv,noheader"
+      ],
+      "stdout": "0, GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83, 0 MiB, 0 %\n1, GPU-de37938e-212a-cb7a-9ae0-348d05892b90, 0 MiB, 0 %\n2, GPU-0aca81d0-8550-40f7-2fee-1081b2d337e1, 0 MiB, 0 %\n3, GPU-15108d97-1b56-f2db-ca76-e58e71671522, 0 MiB, 0 %\n4, GPU-f7a9fdd3-25f1-0ecb-ac67-2fd73637353a, 0 MiB, 0 %\n5, GPU-422b3a06-7dcb-04af-6e95-f57be7dd1c83, 0 MiB, 0 %\n6, GPU-f43e0b73-b6f3-9d76-7fa2-35d320bc7b28, 0 MiB, 0 %\n7, GPU-c8e0d000-43f4-afa1-634f-6df65bf21b1f, 0 MiB, 0 %\n"
+    },
+    {
+      "command": [
+        "nvidia-smi",
+        "--query-compute-apps=gpu_uuid,pid,process_name,used_memory",
+        "--format=csv,noheader"
+      ],
+      "stdout": ""
+    }
+  ],
+  "usage_bytes": {
+    "checkpoints_logs_diagnostics": 41867195249,
+    "data_and_required_cache": 131315326530,
+    "staging": 1258628,
+    "total": 173183780407
+  },
+  "limits": [
+    "No GPU work started; nvidia-smi is observation only.",
+    "No test array payloads, model updates, package installations, timers or remote output writes.",
+    "All 495 manifest hashes and canonical sizes/mtimes matched the completed audit; canonical payloads not rehashed again.",
+    "Disk usage is a live point-in-time file-size snapshot, not a historical peak measurement.",
+    "Data readiness does not establish trusted weak supervision or a trainable TS-BPP policy."
+  ]
+}

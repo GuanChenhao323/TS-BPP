@@ -1,0 +1,9 @@
+test_independent_complete_drop_retry_contract (test_validate_libero_recovery_trial.PostflightTests) ... ok
+test_native_call_target_tampering_detected (test_validate_libero_recovery_trial.PostflightTests) ... ok
+test_noncausal_clock_and_incorrect_abs_command_detected (test_validate_libero_recovery_trial.PostflightTests) ... ok
+test_prefix_is_bitwise_not_numerical_and_reports_short_input (test_validate_libero_recovery_trial.PostflightTests) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.590s
+
+OK

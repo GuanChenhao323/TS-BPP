@@ -1,0 +1,76 @@
+{
+  "observed_utc": "2026-10-03T13:18:30.095506+00:00",
+  "status": "background_full_training_continues",
+  "run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v7",
+  "ranks": [
+    {
+      "rank": 0,
+      "updates": 13,
+      "last_loss": 1.2738208770751953,
+      "recent_iteration_seconds": [
+        19.513636827468872,
+        24.158018827438354,
+        21.0306978225708,
+        21.094658851623535,
+        19.419282913208008,
+        19.632785081863403,
+        20.22058391571045,
+        19.42908525466919
+      ],
+      "median_excluding_first_two": 20.22058391571045,
+      "finite_gradient_groups": true
+    },
+    {
+      "rank": 1,
+      "updates": 13,
+      "last_loss": 1.253029227256775,
+      "recent_iteration_seconds": [
+        19.48081374168396,
+        24.24966812133789,
+        21.119845628738403,
+        20.999460458755493,
+        19.50547432899475,
+        19.580864429473877,
+        20.293776273727417,
+        19.426610231399536
+      ],
+      "median_excluding_first_two": 20.293776273727417,
+      "finite_gradient_groups": true
+    },
+    {
+      "rank": 2,
+      "updates": 13,
+      "last_loss": 1.254439353942871,
+      "recent_iteration_seconds": [
+        19.37879967689514,
+        25.40900707244873,
+        19.954015254974365,
+        21.053807973861694,
+        19.394226789474487,
+        19.644954681396484,
+        20.23102378845215,
+        19.51347303390503
+      ],
+      "median_excluding_first_two": 19.954015254974365,
+      "finite_gradient_groups": true
+    },
+    {
+      "rank": 3,
+      "updates": 13,
+      "last_loss": 1.1969611644744873,
+      "recent_iteration_seconds": [
+        19.38808512687683,
+        24.276761054992676,
+        21.04633927345276,
+        21.018678188323975,
+        19.458443880081177,
+        19.611581325531006,
+        20.322160720825195,
+        19.375804662704468
+      ],
+      "median_excluding_first_two": 20.322160720825195,
+      "finite_gradient_groups": true
+    }
+  ],
+  "limitation": "Early full-training observations, not an epoch completion or success result; no guaranteed completion ETA."
+}

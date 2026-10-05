@@ -1,0 +1,278 @@
+{
+  "schema": "tsbpp-formal-readiness-local-audit-1",
+  "created_utc": "2026-10-02T11:24:02.172378+00:00",
+  "scope": "Recorded 100-update P diagnostic and current local source. No new model execution or live server observation.",
+  "losses_sha256": "3a63c1f445df067e9a16a042bb8bf07c9a65b6f6589dccc30b8329c371a1145c",
+  "optimizer_updates": 100,
+  "every_action_update_without_lookup": true,
+  "effect_supervised_updates": 0,
+  "gradient_groups": {
+    "_dummy_variable": {
+      "updates_with_nonzero_gradient": 0,
+      "trainable_parameter_tensors": 0,
+      "maximum_nonzero_parameter_tensors": 0
+    },
+    "obs_encoder._dummy_variable": {
+      "updates_with_nonzero_gradient": 0,
+      "trainable_parameter_tensors": 0,
+      "maximum_nonzero_parameter_tensors": 0
+    },
+    "obs_encoder.query_position": {
+      "updates_with_nonzero_gradient": 0,
+      "trainable_parameter_tensors": 1,
+      "maximum_nonzero_parameter_tensors": 0
+    },
+    "obs_encoder.attention_sink_tokens": {
+      "updates_with_nonzero_gradient": 0,
+      "trainable_parameter_tensors": 1,
+      "maximum_nonzero_parameter_tensors": 0
+    },
+    "obs_encoder.current_encoder": {
+      "updates_with_nonzero_gradient": 100,
+      "trainable_parameter_tensors": 308,
+      "maximum_nonzero_parameter_tensors": 308
+    },
+    "obs_encoder.tokenizer": {
+      "updates_with_nonzero_gradient": 100,
+      "trainable_parameter_tensors": 18,
+      "maximum_nonzero_parameter_tensors": 18
+    },
+    "obs_encoder.structure_encoder": {
+      "updates_with_nonzero_gradient": 100,
+      "trainable_parameter_tensors": 165,
+      "maximum_nonzero_parameter_tensors": 139
+    },
+    "obs_encoder.evidence_encoder": {
+      "updates_with_nonzero_gradient": 45,
+      "trainable_parameter_tensors": 44,
+      "maximum_nonzero_parameter_tensors": 43
+    },
+    "obs_encoder.locator": {
+      "updates_with_nonzero_gradient": 45,
+      "trainable_parameter_tensors": 6,
+      "maximum_nonzero_parameter_tensors": 6
+    },
+    "obs_encoder.verifier": {
+      "updates_with_nonzero_gradient": 0,
+      "trainable_parameter_tensors": 40,
+      "maximum_nonzero_parameter_tensors": 0
+    },
+    "obs_encoder.lookup": {
+      "updates_with_nonzero_gradient": 0,
+      "trainable_parameter_tensors": 108,
+      "maximum_nonzero_parameter_tensors": 0
+    },
+    "obs_encoder.history_features": {
+      "updates_with_nonzero_gradient": 45,
+      "trainable_parameter_tensors": 9,
+      "maximum_nonzero_parameter_tensors": 9
+    },
+    "model": {
+      "updates_with_nonzero_gradient": 100,
+      "trainable_parameter_tensors": 148,
+      "maximum_nonzero_parameter_tensors": 148
+    },
+    "normalizer": {
+      "updates_with_nonzero_gradient": 0,
+      "trainable_parameter_tensors": 0,
+      "maximum_nonzero_parameter_tensors": 0
+    }
+  },
+  "source_comparisons": [
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\__init__.py",
+      "expected_training_source_sha256": "945f3480d4f69dec41a7c6cbfadf03f9c742e6b64b0e803281cea54eb189419f",
+      "actual_sha256": "945f3480d4f69dec41a7c6cbfadf03f9c742e6b64b0e803281cea54eb189419f",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\belief.py",
+      "expected_training_source_sha256": "0cc90a4b8fa45011166846f8a581f34d5864fc3be6ac6551329c72f5057fbf62",
+      "actual_sha256": "0cc90a4b8fa45011166846f8a581f34d5864fc3be6ac6551329c72f5057fbf62",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\canonical_joint_batch.py",
+      "expected_training_source_sha256": "bcd4dd6d6cf96dc28c36060b3807973a16b894389fe8dc9f3def769ac72fb544",
+      "actual_sha256": "bcd4dd6d6cf96dc28c36060b3807973a16b894389fe8dc9f3def769ac72fb544",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\canonical_libero_dataset.py",
+      "expected_training_source_sha256": "7e6a3ae12b3b128c859f2da448d378c49a6f2948a48f163b6c16301390bcfcf8",
+      "actual_sha256": "7e6a3ae12b3b128c859f2da448d378c49a6f2948a48f163b6c16301390bcfcf8",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\canonical_libero_runner.py",
+      "expected_training_source_sha256": "b09c71ad6266a378c11df082183966c4f29069c2d1d8cf7ff2106ba8b5709dbb",
+      "actual_sha256": "b09c71ad6266a378c11df082183966c4f29069c2d1d8cf7ff2106ba8b5709dbb",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\causal_eval_replay.py",
+      "expected_training_source_sha256": "2930e9541e88f3695dbea4a88af7b59317fb7322c38f5371a3cd518629951443",
+      "actual_sha256": "2930e9541e88f3695dbea4a88af7b59317fb7322c38f5371a3cd518629951443",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\causal_history.py",
+      "expected_training_source_sha256": "759af46bf668c96e650c97e06f3a673356b262ddee27d6af4e9017d7965e87ae",
+      "actual_sha256": "759af46bf668c96e650c97e06f3a673356b262ddee27d6af4e9017d7965e87ae",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\causal_replay.py",
+      "expected_training_source_sha256": "993df22f3c291aedac84b95db480d4e87b59f09732ca2789ae52e7ab1cba20bb",
+      "actual_sha256": "993df22f3c291aedac84b95db480d4e87b59f09732ca2789ae52e7ab1cba20bb",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\cross_episode_batching.py",
+      "expected_training_source_sha256": "ec6ba522a909bb03430b25721bc0179143ab339157d3ae3481eecb7f44c54f22",
+      "actual_sha256": "ec6ba522a909bb03430b25721bc0179143ab339157d3ae3481eecb7f44c54f22",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\cross_episode_workspace.py",
+      "expected_training_source_sha256": "f48cfa8db24819153a8c0a3ffc9c76e54d40a12c715fe7e947c7b8642a543f7e",
+      "actual_sha256": "f48cfa8db24819153a8c0a3ffc9c76e54d40a12c715fe7e947c7b8642a543f7e",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\epoch_resume.py",
+      "expected_training_source_sha256": "286a6499158403caa82eb8a7880125d79c4b5c65df1c49516748338e2e4d67a1",
+      "actual_sha256": "286a6499158403caa82eb8a7880125d79c4b5c65df1c49516748338e2e4d67a1",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\evidence.py",
+      "expected_training_source_sha256": "d477625b0de8c09fed6e00e8d92e961c8b0ad162fa4604c136ac49970b560da4",
+      "actual_sha256": "d477625b0de8c09fed6e00e8d92e961c8b0ad162fa4604c136ac49970b560da4",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\formal_training_protocol.py",
+      "expected_training_source_sha256": "c4ff847fad9d1eb18f519f9fe1d34ca3ca45c2e271004a1d9c729dfaf663d998",
+      "actual_sha256": "c4ff847fad9d1eb18f519f9fe1d34ca3ca45c2e271004a1d9c729dfaf663d998",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\hdf5_replay.py",
+      "expected_training_source_sha256": "c2a74af2de1c7dbc675a74785abaa5a365303ed3187b7c50b4fcc57c501946c5",
+      "actual_sha256": "c2a74af2de1c7dbc675a74785abaa5a365303ed3187b7c50b4fcc57c501946c5",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\history_features.py",
+      "expected_training_source_sha256": "7e4109c4f397259847dcbd51281b4c4dd03fbb482a3376f9dc84668881b30c39",
+      "actual_sha256": "7e4109c4f397259847dcbd51281b4c4dd03fbb482a3376f9dc84668881b30c39",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\losses.py",
+      "expected_training_source_sha256": "57649daaf9103228cd190afb784af688b7a60664739aae65c54e92b1d87686c0",
+      "actual_sha256": "57649daaf9103228cd190afb784af688b7a60664739aae65c54e92b1d87686c0",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\prompt_structure.py",
+      "expected_training_source_sha256": "0caa547cdf4e09fbecf884627f5ccf3cba2608ee2356a336b1e53c83a467d343",
+      "actual_sha256": "0caa547cdf4e09fbecf884627f5ccf3cba2608ee2356a336b1e53c83a467d343",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\prompt_tokenizer.py",
+      "expected_training_source_sha256": "a2309aa146a5afdb25c2f9d6cdddffe49bb2e0afeb9fd89a595102722f898fce",
+      "actual_sha256": "a2309aa146a5afdb25c2f9d6cdddffe49bb2e0afeb9fd89a595102722f898fce",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\resumable_workspace.py",
+      "expected_training_source_sha256": "6ddf8a94aa99aedd4a4d5f4b565c9ef5946caf80cbceb1ccffbb16a7d7fe800a",
+      "actual_sha256": "6ddf8a94aa99aedd4a4d5f4b565c9ef5946caf80cbceb1ccffbb16a7d7fe800a",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\selection.py",
+      "expected_training_source_sha256": "09ce48de90f7a460ec36ad62d9a19f5e87f9e5bbe118785b68a2e41512dfb3d6",
+      "actual_sha256": "09ce48de90f7a460ec36ad62d9a19f5e87f9e5bbe118785b68a2e41512dfb3d6",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\source_stratum_contract.py",
+      "expected_training_source_sha256": "8afb13354197a320c8149f44befcea16168b87df1c37160e2d31285ac6f95f4b",
+      "actual_sha256": "8afb13354197a320c8149f44befcea16168b87df1c37160e2d31285ac6f95f4b",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\stage_lookup.py",
+      "expected_training_source_sha256": "656c88e43e8a98180b2175008f210acfdac13a983b7e27bc9307d845a2b9ba14",
+      "actual_sha256": "656c88e43e8a98180b2175008f210acfdac13a983b7e27bc9307d845a2b9ba14",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\state_evidence_windows.py",
+      "expected_training_source_sha256": "1677195fb340caabc2a9fc8d2c935bcc4f04f61ebc04784ef6a6a104454c9005",
+      "actual_sha256": "1677195fb340caabc2a9fc8d2c935bcc4f04f61ebc04784ef6a6a104454c9005",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\structured_batching.py",
+      "expected_training_source_sha256": "b3332e8a6665eb88ead7468298a539ef5488513007c145728998b9f2cd6f4f71",
+      "actual_sha256": "b3332e8a6665eb88ead7468298a539ef5488513007c145728998b9f2cd6f4f71",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\structured_factory.py",
+      "expected_training_source_sha256": "ea8f02b9b3124aab9a4c8c86350eef969a8dc0de73966f7d86e2ba83899fef14",
+      "actual_sha256": "ea8f02b9b3124aab9a4c8c86350eef969a8dc0de73966f7d86e2ba83899fef14",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\structured_inference.py",
+      "expected_training_source_sha256": "53543c999b45fa0579d42021a980db90c3f28b9f9a385dbfa608d7456793a4b9",
+      "actual_sha256": "53543c999b45fa0579d42021a980db90c3f28b9f9a385dbfa608d7456793a4b9",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\structured_obs_encoder.py",
+      "expected_training_source_sha256": "41f02ac70ba33aca3976a02f4d2ab8c82903b70fcc7c95cebf143d9b94ac6b7c",
+      "actual_sha256": "41f02ac70ba33aca3976a02f4d2ab8c82903b70fcc7c95cebf143d9b94ac6b7c",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\structured_runtime.py",
+      "expected_training_source_sha256": "2c9b7b2cee4eef3e2dde1a77e276ec935281d6389d48c4cce37c51c8e6ff86e0",
+      "actual_sha256": "2c9b7b2cee4eef3e2dde1a77e276ec935281d6389d48c4cce37c51c8e6ff86e0",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\structured_supervision.py",
+      "expected_training_source_sha256": "d4425d7b03166194f35e58c5b20316551946596536f4778b9aebf48a5b87ef4c",
+      "actual_sha256": "d4425d7b03166194f35e58c5b20316551946596536f4778b9aebf48a5b87ef4c",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\structured_training.py",
+      "expected_training_source_sha256": "93fa9adc5e719139c366e32f58eb5649bad0650949837892d430c6e50cf6a1d7",
+      "actual_sha256": "93fa9adc5e719139c366e32f58eb5649bad0650949837892d430c6e50cf6a1d7",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\types.py",
+      "expected_training_source_sha256": "f69d48ee8328005d89ef404f55c65652b66a97d6c4fb9caa5026926f629a5290",
+      "actual_sha256": "f69d48ee8328005d89ef404f55c65652b66a97d6c4fb9caa5026926f629a5290",
+      "match": true
+    },
+    {
+      "local_path": "D:\\000\\college\\robot\\idea\\TS_BPP\\implementation\\tsbpp\\weak_alignment.py",
+      "expected_training_source_sha256": "b7acce2ca5cea9f642eb94a46a7450bf7ba4b9aff202bdead01fe0df542716b8",
+      "actual_sha256": "b7acce2ca5cea9f642eb94a46a7450bf7ba4b9aff202bdead01fe0df542716b8",
+      "match": true
+    }
+  ],
+  "active_TS_yaml_inventory": [],
+  "formal_ready": false,
+  "server_synchronization": false
+}

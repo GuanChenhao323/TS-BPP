@@ -1,0 +1,388 @@
+{
+  "checked_utc": "2026-10-05T01:33:10.033119+00:00",
+  "run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu",
+  "progress": [
+    {
+      "status": "optimizer_training",
+      "pid": 3435362,
+      "rank": 0,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 5,
+      "optimizer_steps": 26124,
+      "global_step": 26123,
+      "observed_loss": 0.08536475151777267
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435363,
+      "rank": 1,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 5,
+      "optimizer_steps": 26124,
+      "global_step": 26123,
+      "observed_loss": 0.015917237848043442
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435364,
+      "rank": 2,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 5,
+      "optimizer_steps": 26124,
+      "global_step": 26123,
+      "observed_loss": 0.08580192178487778
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435365,
+      "rank": 3,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 5,
+      "optimizer_steps": 26124,
+      "global_step": 26123,
+      "observed_loss": 0.01888539269566536
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435366,
+      "rank": 4,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 5,
+      "optimizer_steps": 26124,
+      "global_step": 26123,
+      "observed_loss": 0.08831369131803513
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435367,
+      "rank": 5,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 5,
+      "optimizer_steps": 26124,
+      "global_step": 26123,
+      "observed_loss": 0.08049975335597992
+    }
+  ],
+  "epochs": [
+    {
+      "epoch_index": 0,
+      "human_epoch": 1,
+      "finished": true,
+      "metrics": {
+        "seen_train_mean_score": 0.04,
+        "seen_test_mean_score": 0.05,
+        "unseen_test_mean_score": 0.0
+      },
+      "recorded_trials": 300,
+      "native_successes": 9,
+      "failure_reasons": {
+        "locator_verifier_conflict": 74,
+        "insufficient_or_unrecoverable_state_evidence": 203,
+        "total_native_budget": 4,
+        "native_reward_at_macro_boundary": 9,
+        "initial_state_unknown": 10
+      },
+      "calibration": {
+        "status": "partially_undefined",
+        "settings": {
+          "min_locator_probability": 0.0,
+          "max_locator_entropy": 0.5
+        },
+        "denominators": {
+          "query_rows": 982,
+          "effect_source_pairs": 664,
+          "effect_mapped_pairs": 0
+        },
+        "runtime_settings": {
+          "min_quality": 1,
+          "min_locator_probability": 0.0,
+          "max_locator_entropy": 0.5,
+          "min_completion_support": 1,
+          "min_candidate_mass": 1e-06,
+          "max_uncertain_steps": 10,
+          "max_attempt_steps": 100,
+          "max_elapsed_observations": 1000,
+          "retry_budget": 0,
+          "confirmation_steps": 2,
+          "epsilon": 1e-06
+        }
+      },
+      "effect_operating_point": null
+    },
+    {
+      "epoch_index": 1,
+      "human_epoch": 2,
+      "finished": true,
+      "metrics": {
+        "seen_train_mean_score": 0.0,
+        "seen_test_mean_score": 0.0,
+        "unseen_test_mean_score": 0.0
+      },
+      "recorded_trials": 300,
+      "native_successes": 0,
+      "failure_reasons": {
+        "locator_verifier_conflict": 266,
+        "insufficient_or_unrecoverable_state_evidence": 11,
+        "initial_state_unknown": 23
+      },
+      "calibration": {
+        "status": "partially_undefined",
+        "settings": {
+          "min_completion_support": 0.0
+        },
+        "denominators": {
+          "query_rows": 982,
+          "effect_source_pairs": 664,
+          "effect_mapped_pairs": 20
+        },
+        "runtime_settings": {
+          "min_quality": 1,
+          "min_locator_probability": 0.0,
+          "max_locator_entropy": 0.5,
+          "min_completion_support": 0.0,
+          "min_candidate_mass": 1e-06,
+          "max_uncertain_steps": 10,
+          "max_attempt_steps": 100,
+          "max_elapsed_observations": 1000,
+          "retry_budget": 0,
+          "confirmation_steps": 2,
+          "epsilon": 1e-06
+        }
+      },
+      "effect_operating_point": {
+        "youden": 0.0,
+        "accepted_weight": 20.0,
+        "precision": 0.25,
+        "positive_recall": 1.0,
+        "false_positive_rate": 1.0,
+        "min_completion_support": 0.0
+      }
+    },
+    {
+      "epoch_index": 2,
+      "human_epoch": 3,
+      "finished": true,
+      "metrics": {
+        "seen_train_mean_score": 0.0,
+        "seen_test_mean_score": 0.0,
+        "unseen_test_mean_score": 0.0
+      },
+      "recorded_trials": 300,
+      "native_successes": 0,
+      "failure_reasons": {
+        "insufficient_or_unrecoverable_state_evidence": 40,
+        "locator_verifier_conflict": 181,
+        "initial_state_unknown": 79
+      },
+      "calibration": {
+        "status": "complete",
+        "settings": {
+          "min_locator_probability": 0.0,
+          "max_locator_entropy": 0.5,
+          "min_completion_support": 0.0
+        },
+        "denominators": {
+          "query_rows": 982,
+          "effect_source_pairs": 664,
+          "effect_mapped_pairs": 161
+        },
+        "runtime_settings": {
+          "min_quality": 1,
+          "min_locator_probability": 0.0,
+          "max_locator_entropy": 0.5,
+          "min_completion_support": 0.0,
+          "min_candidate_mass": 1e-06,
+          "max_uncertain_steps": 10,
+          "max_attempt_steps": 100,
+          "max_elapsed_observations": 1000,
+          "retry_budget": 0,
+          "confirmation_steps": 2,
+          "epsilon": 1e-06
+        }
+      },
+      "effect_operating_point": {
+        "youden": 0.0,
+        "accepted_weight": 161.0,
+        "precision": 0.37888198757763975,
+        "positive_recall": 1.0,
+        "false_positive_rate": 1.0,
+        "min_completion_support": 0.0
+      }
+    },
+    {
+      "epoch_index": 3,
+      "human_epoch": 4,
+      "finished": true,
+      "metrics": {
+        "seen_train_mean_score": 0.0,
+        "seen_test_mean_score": 0.0,
+        "unseen_test_mean_score": 0.0
+      },
+      "recorded_trials": 300,
+      "native_successes": 0,
+      "failure_reasons": {
+        "locator_verifier_conflict": 291,
+        "initial_state_unknown": 5,
+        "insufficient_or_unrecoverable_state_evidence": 3,
+        "rollback_condition_not_supported": 1
+      },
+      "calibration": {
+        "status": "complete",
+        "settings": {
+          "min_locator_probability": 0.5,
+          "max_locator_entropy": 0.75,
+          "min_completion_support": 0.0
+        },
+        "denominators": {
+          "query_rows": 982,
+          "effect_source_pairs": 664,
+          "effect_mapped_pairs": 50
+        },
+        "runtime_settings": {
+          "min_quality": 1,
+          "min_locator_probability": 0.5,
+          "max_locator_entropy": 0.75,
+          "min_completion_support": 0.0,
+          "min_candidate_mass": 1e-06,
+          "max_uncertain_steps": 10,
+          "max_attempt_steps": 100,
+          "max_elapsed_observations": 1000,
+          "retry_budget": 0,
+          "confirmation_steps": 2,
+          "epsilon": 1e-06
+        }
+      },
+      "effect_operating_point": {
+        "youden": 0.0,
+        "accepted_weight": 50.0,
+        "precision": 0.28,
+        "positive_recall": 1.0,
+        "false_positive_rate": 1.0,
+        "min_completion_support": 0.0
+      }
+    },
+    {
+      "epoch_index": 4,
+      "human_epoch": 5,
+      "finished": true,
+      "metrics": {
+        "seen_train_mean_score": 0.0,
+        "seen_test_mean_score": 0.0,
+        "unseen_test_mean_score": 0.0
+      },
+      "recorded_trials": 300,
+      "native_successes": 0,
+      "failure_reasons": {
+        "locator_verifier_conflict": 274,
+        "insufficient_or_unrecoverable_state_evidence": 11,
+        "initial_state_unknown": 14,
+        "rollback_condition_not_supported": 1
+      },
+      "calibration": {
+        "status": "partially_undefined",
+        "settings": {
+          "min_completion_support": 0.0
+        },
+        "denominators": {
+          "query_rows": 982,
+          "effect_source_pairs": 664,
+          "effect_mapped_pairs": 50
+        },
+        "runtime_settings": {
+          "min_quality": 1,
+          "min_locator_probability": 0.5,
+          "max_locator_entropy": 0.75,
+          "min_completion_support": 0.0,
+          "min_candidate_mass": 1e-06,
+          "max_uncertain_steps": 10,
+          "max_attempt_steps": 100,
+          "max_elapsed_observations": 1000,
+          "retry_budget": 0,
+          "confirmation_steps": 2,
+          "epsilon": 1e-06
+        }
+      },
+      "effect_operating_point": {
+        "youden": 0.0,
+        "accepted_weight": 50.0,
+        "precision": 0.28,
+        "positive_recall": 1.0,
+        "false_positive_rate": 1.0,
+        "min_completion_support": 0.0
+      }
+    },
+    {
+      "epoch_index": 5,
+      "human_epoch": 6,
+      "finished": false,
+      "recorded_trials": 180,
+      "native_successes": 0,
+      "failure_reasons": {
+        "locator_verifier_conflict": 152,
+        "initial_state_unknown": 16,
+        "insufficient_or_unrecoverable_state_evidence": 12
+      },
+      "calibration": {
+        "status": "complete",
+        "settings": {
+          "min_locator_probability": 0.5,
+          "max_locator_entropy": 0.75,
+          "min_completion_support": 0.0
+        },
+        "denominators": {
+          "query_rows": 982,
+          "effect_source_pairs": 664,
+          "effect_mapped_pairs": 114
+        },
+        "runtime_settings": {
+          "min_quality": 1,
+          "min_locator_probability": 0.5,
+          "max_locator_entropy": 0.75,
+          "min_completion_support": 0.0,
+          "min_candidate_mass": 1e-06,
+          "max_uncertain_steps": 10,
+          "max_attempt_steps": 100,
+          "max_elapsed_observations": 1000,
+          "retry_budget": 0,
+          "confirmation_steps": 2,
+          "epsilon": 1e-06
+        }
+      },
+      "effect_operating_point": {
+        "youden": 0.0,
+        "accepted_weight": 114.0,
+        "precision": 0.45614035087719296,
+        "positive_recall": 1.0,
+        "false_positive_rate": 1.0,
+        "min_completion_support": 0.0
+      }
+    }
+  ],
+  "physical_gpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "gpu": "0, 26942, 0\n1, 30656, 17\n2, 34996, 100\n3, 30006, 100\n4, 30624, 100\n5, 30404, 100\n6, 1, 0\n7, 1, 0\n",
+  "current_phase": "epoch_index_5_simulation_evaluation",
+  "training_completed_epochs": 6,
+  "evaluation_completed_epochs": 5,
+  "observed_optimization_steps": 26124,
+  "latest_pending_checkpoint": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/training_state/epoch_000005_evaluation_pending",
+  "pending_checkpoint_published": true,
+  "recent_50_training_steps_seconds": 2.47,
+  "result_assessment": "Runtime alive; all completed unseen scores zero; later seen/unseen trials predominantly blocked. No scientific-success claim.",
+  "effect_threshold_issue": "Epochs 1-4 selected min_completion_support=0 with Youden=0; every eligible nonnegative effect probability meets completion criterion, conflicting with a locator still in current state.",
+  "code_changed": false,
+  "training_restarted": false,
+  "training_stopped": false
+}

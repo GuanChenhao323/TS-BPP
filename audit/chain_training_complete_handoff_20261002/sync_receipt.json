@@ -1,0 +1,88 @@
+{
+  "utc": "2026-10-02T05:02:34.246994+00:00",
+  "files": [
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/README.md",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/README.md",
+      "sha256": "d3d235d98272e064ebfc1da27a00b487431cbd982e3d5da9075e42bfb3ca1adb",
+      "bytes": 3096
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/active_evaluation_snapshot.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/active_evaluation_snapshot.json",
+      "sha256": "733378630aad10d10d636c391dc9603850c34757ea47c74f0716402186994fd3",
+      "bytes": 2722
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/check_only.command.sh",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/check_only.command.sh",
+      "sha256": "851d2b1a3a7916af9a74cee203d013603692d596dfab21d3352020fd22ae8190",
+      "bytes": 1256
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/check_only.result.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/check_only.result.json",
+      "sha256": "46aa7e6833e0255b1f04536683f8576e7f0e9dea8faeb1800ebb2da8d445afe6",
+      "bytes": 116895
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/check_only.transport.log",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/check_only.transport.log",
+      "sha256": "b3381d7ccb14e2c604449df348a1fc95415874ec5263eafd8d2d5cb290eaf80b",
+      "bytes": 123
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/drafts.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/drafts.json",
+      "sha256": "3a36cdfd5ccc4fba17142d8a1240abe46bdd7593c0aec13e0d979185c4653f30",
+      "bytes": 1058
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/evaluate.command.sh",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/evaluate.command.sh",
+      "sha256": "353d8846a943d89faf604171fd8d1ab7ecde2e7416ed619ac923c1ca86c7213e",
+      "bytes": 1243
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/evaluate.transport.log",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/evaluate.transport.log",
+      "sha256": "148247eee6f2dc4ed7a57c961032de3bfe0d02eae8e3def6f7c2def5f18e67cb",
+      "bytes": 119
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/files.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/files.json",
+      "sha256": "de7d4bb3a2ce1da0ce2cda77d0d11d222493f3be8a464e965539bbba828315db",
+      "bytes": 3060
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/handoff.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/handoff.json",
+      "sha256": "87385f22a4caf72ec289c77026dab7aaf2fbf2d2d78469572fb1cb3881451ed8",
+      "bytes": 4854
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/inspect_remote.sh",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/inspect_remote.sh",
+      "sha256": "0f2484cfe8d1d90cf72d8a3751423f6f3da697bfb9a4d4bfb633f24061584abb",
+      "bytes": 9445
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/preparation.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/preparation.json",
+      "sha256": "bcfbf3f7c834d80307f96d4b741926ff2cdf2185795c111d8c2976225fba6978",
+      "bytes": 412
+    },
+    {
+      "local": "TS_BPP/audit/chain_training_complete_handoff_20261002/remote_snapshot.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/chain_training_complete_handoff_20261002/remote_snapshot.json",
+      "sha256": "5bf9292228d8f50b20188f3aaf39c1f3661a15048c2a900bd1c24e8ab99e4bc3",
+      "bytes": 34032
+    }
+  ],
+  "remote_verified": true,
+  "excluded": [
+    "unvalidated_drafts remains local only"
+  ],
+  "no_existing_remote_files_overwritten": true
+}

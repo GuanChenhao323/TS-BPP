@@ -1,0 +1,414 @@
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+....................[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+...........................pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+[Warning]: datasets path /data/guanchenhao/bpp_datasets/libero does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+.[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+............[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+....../data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:335: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-dcm7yvev/full/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:343: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-joint-workspace-dcm7yvev/full/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+[Warning]: assets path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+Started training. Run dir: /tmp/tsbpp-joint-workspace-dcm7yvev/full
+Initializing dataset...
+Time taken to initialize dataset: 0.0006511211395263672 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 6.413459777832031e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 3 train dataloader length: 3
+val dataset length: 2 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 0.0014369487762451172 seconds
+Training epoch 0:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-dcm7yvev/full/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-dcm7yvev/full/checkpoints/epoch=0000-val=1.0140.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-dcm7yvev/full/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-dcm7yvev/full/checkpoints/epoch=0000-val=1.0140.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-dcm7yvev/full/training_state/epoch_000001
+
+Epoch 1. Recreated dataloaders
+train dataset length: 3 train dataloader length: 3
+val dataset length: 2 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-dcm7yvev/full/checkpoints/epoch=0001-val=0.9834.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-dcm7yvev/full/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-dcm7yvev/full/checkpoints/epoch=0001-val=0.9834.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-dcm7yvev/full/training_state/epoch_000002
+
+Epoch 2. Recreated dataloaders
+train dataset length: 3 train dataloader length: 3
+val dataset length: 2 val dataloader length: 2 
+
+Training epoch 2:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:335: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-dcm7yvev/split/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:343: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-joint-workspace-dcm7yvev/split/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-dcm7yvev/full/checkpoints/latest.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-dcm7yvev/full/training_state/epoch_000003
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-dcm7yvev/full
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-dcm7yvev/full
+Started training. Run dir: /tmp/tsbpp-joint-workspace-dcm7yvev/split
+Initializing dataset...
+Time taken to initialize dataset: 0.0005586147308349609 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 6.246566772460938e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 3 train dataloader length: 3
+val dataset length: 2 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 0.0012543201446533203 seconds
+Training epoch 0:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-dcm7yvev/split/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-dcm7yvev/split/checkpoints/epoch=0000-val=1.0140.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-dcm7yvev/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-dcm7yvev/split/checkpoints/epoch=0000-val=1.0140.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-dcm7yvev/split/training_state/epoch_000001
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-dcm7yvev/split
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-dcm7yvev/split
+Started training. Run dir: /tmp/tsbpp-joint-workspace-dcm7yvev/split
+Initializing dataset...
+Time taken to initialize dataset: 0.000568389892578125 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 6.29425048828125e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 3 train dataloader length: 3
+val dataset length: 2 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 0.0013141632080078125 seconds
+Restored complete training state; next epoch: 1
+
+Epoch 1. Recreated dataloaders
+train dataset length: 3 train dataloader length: 3
+val dataset length: 2 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-dcm7yvev/split/checkpoints/epoch=0001-val=0.9834.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-dcm7yvev/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-dcm7yvev/split/checkpoints/epoch=0001-val=0.9834.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-dcm7yvev/split/training_state/epoch_000002
+
+Epoch 2. Recreated dataloaders
+train dataset length: 3 train dataloader length: 3
+val dataset length: 2 val dataloader length: 2 
+
+Training epoch 2:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                         ../home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:274: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-i87_638i/native/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:282: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-joint-workspace-i87_638i/native/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-dcm7yvev/split/checkpoints/latest.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-dcm7yvev/split/training_state/epoch_000003
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-dcm7yvev/split
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-dcm7yvev/split
+Started training. Run dir: /tmp/tsbpp-joint-workspace-i87_638i/native
+Initializing dataset...
+Time taken to initialize dataset: 0.0005440711975097656 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 5.8650970458984375e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.8371810913085938e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-i87_638i/native/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-i87_638i/native/checkpoints/epoch=0000-val=1.0217.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-i87_638i/native/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-i87_638i/native/checkpoints/epoch=0000-val=1.0217.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-i87_638i/native/training_state/epoch_000001
+
+Epoch 1. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-i87_638i/native/checkpoints/epoch=0001-val=0.9059.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:335: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-i87_638i/hooked/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:343: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-joint-workspace-i87_638i/hooked/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-i87_638i/native/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-i87_638i/native/checkpoints/epoch=0001-val=0.9059.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-i87_638i/native/training_state/epoch_000002
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-i87_638i/native
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-i87_638i/native
+Started training. Run dir: /tmp/tsbpp-joint-workspace-i87_638i/hooked
+Initializing dataset...
+Time taken to initialize dataset: 0.0005385875701904297 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 5.745887756347656e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.5510787963867188e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-i87_638i/hooked/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-i87_638i/hooked/checkpoints/epoch=0000-val=1.0217.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-i87_638i/hooked/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-i87_638i/hooked/checkpoints/epoch=0000-val=1.0217.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-i87_638i/hooked/training_state/epoch_000001
+
+Epoch 1. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-i87_638i/hooked/checkpoints/epoch=0001-val=0.9059.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:335: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-vd3r958f/frequencies/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:343: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-joint-workspace-vd3r958f/frequencies/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-i87_638i/hooked/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-i87_638i/hooked/checkpoints/epoch=0001-val=0.9059.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-i87_638i/hooked/training_state/epoch_000002
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-i87_638i/hooked
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-i87_638i/hooked
+Started training. Run dir: /tmp/tsbpp-joint-workspace-vd3r958f/frequencies
+Initializing dataset...
+Time taken to initialize dataset: 0.0005900859832763672 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 6.365776062011719e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 3 train dataloader length: 3
+val dataset length: 2 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 0.0013134479522705078 seconds
+Training epoch 0:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-vd3r958f/frequencies/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-vd3r958f/frequencies/checkpoints/epoch=0000-val=1.0231.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.../data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:335: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/data/guanchenhao/ts_bpp/audit/window_reference_20261003_v2/executed_sources/implementation/tsbpp/native_training_workspace.py:343: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-vd3r958f/frequencies/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-vd3r958f/frequencies/checkpoints/epoch=0000-val=1.0231.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-vd3r958f/frequencies/training_state/epoch_000001
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-vd3r958f/frequencies
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-vd3r958f/frequencies
+Started training. Run dir: /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint
+Initializing dataset...
+Time taken to initialize dataset: 0.00052642822265625 seconds
+Starting to load env runners
+Time taken to load env runners: 7.176399230957031e-05 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 4.9114227294921875e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.574920654296875e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/checkpoints/epoch=0000-unseen_test_mean_score=0.200.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Time taken to rollout policy: 0.0005447864532470703 seconds
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/checkpoints/latest.ckpt
+Saved unseen_test_mean_score top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/checkpoints/epoch=0000-unseen_test_mean_score=0.200.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/training_state/epoch_000001
+
+Epoch 1. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/checkpoints/epoch=0001-unseen_test_mean_score=0.700.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Time taken to rollout policy: 0.0005097389221191406 seconds
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/checkpoints/latest.ckpt
+Saved unseen_test_mean_score top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/checkpoints/epoch=0001-unseen_test_mean_score=0.700.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/training_state/epoch_000002
+
+Epoch 2. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 2:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                         .............
+----------------------------------------------------------------------
+Ran 85 tests in 133.408s
+
+OK
+Time taken to rollout policy: 0.0005128383636474609 seconds
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/checkpoints/latest.ckpt
+Saved complete epoch training state: /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint/training_state/epoch_000003
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint
+Finished training. Run dir: /tmp/tsbpp-joint-workspace-0h7z39r9/synthetic-unseen-checkpoint

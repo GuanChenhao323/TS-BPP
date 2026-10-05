@@ -1,0 +1,728 @@
+{
+  "schema": "tsbpp-eval-time-replay-plan-1",
+  "status": "prepared_not_executed",
+  "split": "test",
+  "selection_rule": "Per exact source group, lowest two (SHA256(episode_uid UTF-8), episode_uid), before replay",
+  "group_count": 7,
+  "episode_count": 14,
+  "anchors": "0,1,5,6,mid,last",
+  "steps": 2,
+  "settle_steps": 0,
+  "rgb": true,
+  "action_rep": "delta",
+  "fallback_seed": 0,
+  "control_hz": 20,
+  "selected": [
+    {
+      "group_index": 0,
+      "selection_rank": 0,
+      "uid_selection_sha256": "006870ec08296af09935c42b05ec1f20b3e0950dc56a521117cf346a1efb871b",
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_11",
+      "role": "test",
+      "demo_key": "demo_11",
+      "raw_length": 404,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5.manifest.json",
+      "manifest_sha256": "5d4a68d4b33412987d50c0edf1c54ec9dae764758106dbc249783308f5ab3176",
+      "canonical_sha256_recorded": "80c463a2d6557a128bc2b9455669747e6437e975fcb599c24df4fb16459cd2b5",
+      "source_stat": {
+        "bytes": 923601677,
+        "mtime_ns": 1790765798937917565
+      },
+      "time_evidence_sha256": "99a463f28afd133c052625430682a8a1e158c3cad1fbc0ca1b41b9bbf70e0d7e",
+      "model_xml_sha256": "78dd7e4d31532479ee491c275af688eef306098155c4bd96d29016359c5a4040",
+      "source_signature": {
+        "source_directory": "libero_goal_chain_selected_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          true,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet.bddl",
+      "bddl_sha256": "bda01c87a10acc9faaede8dd2383071470f30df9849de63c9b92c845d078ade8",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        202,
+        403
+      ]
+    },
+    {
+      "group_index": 0,
+      "selection_rank": 1,
+      "uid_selection_sha256": "009131ae1050c611c8e74d907628d91bcd0172e521036211a7b8c34a5c398202",
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5::demo_11",
+      "role": "test",
+      "demo_key": "demo_11",
+      "raw_length": 302,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5.manifest.json",
+      "manifest_sha256": "eadb17f2b83f54cdec12393807b5760cdb0251b2b7042c6e40ceb5e3046a17a2",
+      "canonical_sha256_recorded": "930e434554c4c24be55e4ad5a5b3889c3e658805c0907bf0ea7ef38957ebfb2b",
+      "source_stat": {
+        "bytes": 667767017,
+        "mtime_ns": 1790766154537379293
+      },
+      "time_evidence_sha256": "5487cf05956708192e8b3fbf39fd723d053f93ea47fe3458934af281f17f8de6",
+      "model_xml_sha256": "abca4b1fa6e97a3068e06f3efda86f6ab9f5998130198775ec1bc67ba3de925e",
+      "source_signature": {
+        "source_directory": "libero_goal_chain_selected_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          true,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove.bddl",
+      "bddl_sha256": "2d5aa4cc0f44c37ccbcd5be278d2b90bd85aaeb2c3115cb4954a9a36c2b0272a",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        151,
+        301
+      ]
+    },
+    {
+      "group_index": 1,
+      "selection_rank": 0,
+      "uid_selection_sha256": "3bfb5f9728ffe2308cfcaee545745b2bb3569ee83d543c7f2113b83a7bc79113",
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5::demo_45",
+      "role": "test",
+      "demo_key": "demo_45",
+      "raw_length": 401,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5.manifest.json",
+      "manifest_sha256": "c3467f4238c31682c87a83da1f2bfcc484e1f6f1c547127502080e8bf8e6d719",
+      "canonical_sha256_recorded": "eff6a58fd4292429d2d237500ba203bff2abf30282a23e02669c081ab7fe5b81",
+      "source_stat": {
+        "bytes": 845266087,
+        "mtime_ns": 1790764948962478125
+      },
+      "time_evidence_sha256": "558bd3fd625481b31241d87d2edbca33a107b1cd5da99feba08a16867611cd2b",
+      "model_xml_sha256": "42df1302159d5dd9a440f427b1dc4e1fca3e62d4f401ce39e15713c38e8f5ee2",
+      "source_signature": {
+        "source_directory": "libero_goal_chain_selected_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          false,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl.bddl",
+      "bddl_sha256": "a3a4f1caccb80854a4b836d76bef8ab99165618bac74d32c77b220a076430098",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        200,
+        400
+      ]
+    },
+    {
+      "group_index": 1,
+      "selection_rank": 1,
+      "uid_selection_sha256": "4062ef91e09b27f57897cd4f110d82f3b73f3081f29ee6e9a0b640ff77afb5a1",
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_45",
+      "role": "test",
+      "demo_key": "demo_45",
+      "raw_length": 374,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5.manifest.json",
+      "manifest_sha256": "5d4a68d4b33412987d50c0edf1c54ec9dae764758106dbc249783308f5ab3176",
+      "canonical_sha256_recorded": "80c463a2d6557a128bc2b9455669747e6437e975fcb599c24df4fb16459cd2b5",
+      "source_stat": {
+        "bytes": 923601677,
+        "mtime_ns": 1790765798937917565
+      },
+      "time_evidence_sha256": "042b302258168e73fa044bedb8a9a8ac712f4fe125e0158083ddb5a7cfa6e9c6",
+      "model_xml_sha256": "8403af1184335ecac2821aae7fd78269438c48b66124068f9a11da5610723c28",
+      "source_signature": {
+        "source_directory": "libero_goal_chain_selected_view",
+        "stored_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "env_bddl_parent": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          false,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/bp_proj/behavior_prompting/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet.bddl",
+      "bddl_sha256": "bda01c87a10acc9faaede8dd2383071470f30df9849de63c9b92c845d078ade8",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        187,
+        373
+      ]
+    },
+    {
+      "group_index": 2,
+      "selection_rank": 0,
+      "uid_selection_sha256": "008486efa2777d1b38c945aee79c792caad6c16f6e327a1dba8bb2e6dce27bb1",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5::demo_38",
+      "role": "test",
+      "demo_key": "demo_38",
+      "raw_length": 137,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5.manifest.json",
+      "manifest_sha256": "ea767e753273fccc2525885300b05be9fc5b725f564abcda2f7684333a2d3ca8",
+      "canonical_sha256_recorded": "006da910144a51e41f4b759bf3df50cf384103857284459d3db9915755d3c6a9",
+      "source_stat": {
+        "bytes": 337558101,
+        "mtime_ns": 1790759769809366955
+      },
+      "time_evidence_sha256": "cbfded77105a3b76ca605691fb2eb7dfa859c00f272fb78761ae1aef85d4f164",
+      "model_xml_sha256": "a62907c95e54a8d60291e8d5533f19626295240174357983b29ddd8fc83344fd",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          true,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box.bddl",
+      "bddl_sha256": "9151fef89ad6fe11105ee6d0a0c393aec4e52c0d5e80617060ed5a7227dc36e9",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        68,
+        136
+      ]
+    },
+    {
+      "group_index": 2,
+      "selection_rank": 1,
+      "uid_selection_sha256": "00ac38afa245d8ea752796a0b8764c48d2c88b6fc4e7d997977fd703a88c62e1",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5::demo_21",
+      "role": "test",
+      "demo_key": "demo_21",
+      "raw_length": 136,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5.manifest.json",
+      "manifest_sha256": "ea767e753273fccc2525885300b05be9fc5b725f564abcda2f7684333a2d3ca8",
+      "canonical_sha256_recorded": "006da910144a51e41f4b759bf3df50cf384103857284459d3db9915755d3c6a9",
+      "source_stat": {
+        "bytes": 337558101,
+        "mtime_ns": 1790759769809366955
+      },
+      "time_evidence_sha256": "b859f6ffeb7fffc76314870c74ed0d3fdb5b59df4a944518ce835877e0d007da",
+      "model_xml_sha256": "2294f4dabb0e9ae14f0c7cf627e1afdd42205aa96f0e278f8630de45282c19c1",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          true,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box.bddl",
+      "bddl_sha256": "9151fef89ad6fe11105ee6d0a0c393aec4e52c0d5e80617060ed5a7227dc36e9",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        68,
+        135
+      ]
+    },
+    {
+      "group_index": 3,
+      "selection_rank": 0,
+      "uid_selection_sha256": "5b7e46f6bac6654f896d40c2c71735d05188d1ca6370a23525f30463c510617e",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5::demo_45",
+      "role": "test",
+      "demo_key": "demo_45",
+      "raw_length": 189,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5.manifest.json",
+      "manifest_sha256": "8e6b3785af8c9dcc7642bd3c2efeb71d2a04cb084c3980d73cdd8c7c3f81347c",
+      "canonical_sha256_recorded": "20a19919c427e4785293e9cc6ebc44bdb22f297d3babd4ac1b7aee2b44cd3969",
+      "source_stat": {
+        "bytes": 470893554,
+        "mtime_ns": 1790763648823954576
+      },
+      "time_evidence_sha256": "98f9a73ce4c1dc0f691f82195e8f26f8d3a62acdd9913a5ebe6e7cd281cccaee",
+      "model_xml_sha256": "2a339468814eaa34cab27b680671925c6b871460eac9e69bbe87e0144d805cab",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          false,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet.bddl",
+      "bddl_sha256": "0bbe69c5c577b6479820671cab20cf1308da2d654cdd4f79f731ed290f31ad59",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        94,
+        188
+      ]
+    },
+    {
+      "group_index": 3,
+      "selection_rank": 1,
+      "uid_selection_sha256": "a001cb5619069b41853f7f9fc50a73ffa859072c3a57c4445f42174863374a9d",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5::demo_45",
+      "role": "test",
+      "demo_key": "demo_45",
+      "raw_length": 140,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5.manifest.json",
+      "manifest_sha256": "ea767e753273fccc2525885300b05be9fc5b725f564abcda2f7684333a2d3ca8",
+      "canonical_sha256_recorded": "006da910144a51e41f4b759bf3df50cf384103857284459d3db9915755d3c6a9",
+      "source_stat": {
+        "bytes": 337558101,
+        "mtime_ns": 1790759769809366955
+      },
+      "time_evidence_sha256": "efcabb545b0da26b7464916d52ef54524f12778b7ecc13af46a133712a9165c4",
+      "model_xml_sha256": "e7ff20e4df47cd99e3b6d9fd2a4402b821f700cadba03790400a2928b075c127",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.5,
+        "seed_and_abs_actions_present": [
+          false,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box.bddl",
+      "bddl_sha256": "9151fef89ad6fe11105ee6d0a0c393aec4e52c0d5e80617060ed5a7227dc36e9",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        70,
+        139
+      ]
+    },
+    {
+      "group_index": 4,
+      "selection_rank": 0,
+      "uid_selection_sha256": "00afaa098762cb62b7d35e2158498a7eb275649953732bd3eee8e2c0e983bef5",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5::demo_41",
+      "role": "test",
+      "demo_key": "demo_41",
+      "raw_length": 134,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5.manifest.json",
+      "manifest_sha256": "acf82841c0953d84c9604c471bd66e50fc80dc6c677bec9a0e7734916d539797",
+      "canonical_sha256_recorded": "5fe62c3252012de6797744705c57430817c99e345530d74e11e60f832a323468",
+      "source_stat": {
+        "bytes": 349827613,
+        "mtime_ns": 1790762268152147421
+      },
+      "time_evidence_sha256": "e0865280ba6276de51dee627d104765590e4dffa68030ec122dbd141feab1ccf",
+      "model_xml_sha256": "4ff790629efb01967b7f6ed1e5bc3a538e035797fe4bd5125da1e08c50879817",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "libero/libero/bddl_files/libero_spatial",
+        "env_bddl_parent": "chiliocosm/bddl_files/libero_spatial",
+        "initial_state_clock": 0.25,
+        "seed_and_abs_actions_present": [
+          false,
+          false
+        ],
+        "libero_xml_asset_prefixes": [
+          "/Users/yifengz/workspace/libero-dev/chiliocosm/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate.bddl",
+      "bddl_sha256": "4371189e11d9fd29bb548ab9a8adcd741bb0ce41bb66c612672d0e8cb29a52a9",
+      "libero_asset_markers": [
+        "/chiliocosm/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        67,
+        133
+      ]
+    },
+    {
+      "group_index": 4,
+      "selection_rank": 1,
+      "uid_selection_sha256": "05a447cb4d3c9b3149a396d886a9956981151a8daeeb2f72cd58641bb59b05b8",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5::demo_2",
+      "role": "test",
+      "demo_key": "demo_2",
+      "raw_length": 158,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5.manifest.json",
+      "manifest_sha256": "acf82841c0953d84c9604c471bd66e50fc80dc6c677bec9a0e7734916d539797",
+      "canonical_sha256_recorded": "5fe62c3252012de6797744705c57430817c99e345530d74e11e60f832a323468",
+      "source_stat": {
+        "bytes": 349827613,
+        "mtime_ns": 1790762268152147421
+      },
+      "time_evidence_sha256": "5bf026cd9cd391f829ebca4119c3b24a743b7ff8076f1f0dfc09fb68c65a7247",
+      "model_xml_sha256": "68530cbc388b58639c4771eca2dd6f712d2aa387e65e6baac9e3217f7b6e3d1c",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "libero/libero/bddl_files/libero_spatial",
+        "env_bddl_parent": "chiliocosm/bddl_files/libero_spatial",
+        "initial_state_clock": 0.25,
+        "seed_and_abs_actions_present": [
+          false,
+          false
+        ],
+        "libero_xml_asset_prefixes": [
+          "/Users/yifengz/workspace/libero-dev/chiliocosm/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate.bddl",
+      "bddl_sha256": "4371189e11d9fd29bb548ab9a8adcd741bb0ce41bb66c612672d0e8cb29a52a9",
+      "libero_asset_markers": [
+        "/chiliocosm/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        79,
+        157
+      ]
+    },
+    {
+      "group_index": 5,
+      "selection_rank": 0,
+      "uid_selection_sha256": "0029e299e66668ebea97d986a42d74247136e15b79b49669078926c8faf50cd9",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5::demo_28",
+      "role": "test",
+      "demo_key": "demo_28",
+      "raw_length": 246,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5.manifest.json",
+      "manifest_sha256": "d8c16e18b54663a7aef3c3bcfa463141815392c8713800f5bfba62f7c95afa2f",
+      "canonical_sha256_recorded": "7499e37eec3c072d6f31d860225fa53190aa253fa45277b4e5f25525f88f2f90",
+      "source_stat": {
+        "bytes": 580548989,
+        "mtime_ns": 1790762821068195068
+      },
+      "time_evidence_sha256": "23aa2744f2624f17312605740211489ea5925fc4672dee827cc377618e8a99ec",
+      "model_xml_sha256": "831e83a8b3190214ae10e789d0d75f50174d76d97e6c09492a700c6a6d34ab11",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.25,
+        "seed_and_abs_actions_present": [
+          true,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin.bddl",
+      "bddl_sha256": "b0235d184b6e0710e26714cad7f86ab61500413ef6e812d1165b784037bfc9a8",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        123,
+        245
+      ]
+    },
+    {
+      "group_index": 5,
+      "selection_rank": 1,
+      "uid_selection_sha256": "0097530a9e6e7c20be59cea129a4c3b936aeba18e244fd33433449e9b3d12c42",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5::demo_41",
+      "role": "test",
+      "demo_key": "demo_41",
+      "raw_length": 169,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5.manifest.json",
+      "manifest_sha256": "b6b3e2fbe33accc3595b7500de121060c88461dd6101779487588221b0faabbe",
+      "canonical_sha256_recorded": "d243251ee446719288a888ea4a0c21089b4d76864e2e0f346b10dcaee64df64f",
+      "source_stat": {
+        "bytes": 429284768,
+        "mtime_ns": 1790765168811817880
+      },
+      "time_evidence_sha256": "9df7dcf68c0daaa4d9a86d3772a78b434faed30b25f2d489199a22140579c588",
+      "model_xml_sha256": "a36a34c9cdb3bc263fa1c82120d5db91ca68953405f8efb9532a6f01d81ea001",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.25,
+        "seed_and_abs_actions_present": [
+          true,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center.bddl",
+      "bddl_sha256": "5beda8b5c1b61ae06f004b7941ea3ff9f7eb7a44d121367d3b7df45f1c85b2e4",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        84,
+        168
+      ]
+    },
+    {
+      "group_index": 6,
+      "selection_rank": 0,
+      "uid_selection_sha256": "29cee81a5ffcce1b6b61e33189bdd22b1be3c791c72d19b6b4d149be6f95456b",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5::demo_45",
+      "role": "test",
+      "demo_key": "demo_45",
+      "raw_length": 269,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5.manifest.json",
+      "manifest_sha256": "4ea8c00786bc6dedb5382c19dc77f92d6871084716f2bbaaad7eea218430bebe",
+      "canonical_sha256_recorded": "30e8510c480483b99c2dd04fddab9ac4bece04940782f75697e2054acbb4e75b",
+      "source_stat": {
+        "bytes": 574104351,
+        "mtime_ns": 1790763305452564335
+      },
+      "time_evidence_sha256": "5a5a09e216d4deea5ac1eacd414b3cc3943295cfd10c6e67e1000f65a6bd8b0a",
+      "model_xml_sha256": "d7a568ff3a68a507aa5315ec6774971976ca5062886c15579bf74cfba13b5a1b",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.25,
+        "seed_and_abs_actions_present": [
+          false,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove.bddl",
+      "bddl_sha256": "b647116bcd03d036a6724b64940b2d141b2057867d1b6be21f2b1cf904798216",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        134,
+        268
+      ]
+    },
+    {
+      "group_index": 6,
+      "selection_rank": 1,
+      "uid_selection_sha256": "47ea58f1defec3aa9e5ee60b1e060c633a520cfdfda2c457a31d05ad2b6c5c5d",
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5",
+      "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5::demo_45",
+      "role": "test",
+      "demo_key": "demo_45",
+      "raw_length": 188,
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5.manifest.json",
+      "manifest_sha256": "91a4578d4a8e968ae5503c85c3696f0cc1c4ffb94e552272f9c1557eeeb9a1aa",
+      "canonical_sha256_recorded": "e5c217fa9bd26bbca399173d283f183013344e33b9ec75649db225dd5d403e54",
+      "source_stat": {
+        "bytes": 468775031,
+        "mtime_ns": 1790765558487278814
+      },
+      "time_evidence_sha256": "3bd7b8e348e6cc98a067227aac5e9a8b6ad5b8943c1c53d569805779a9dbffe9",
+      "model_xml_sha256": "cd8182981b764f5aa1d03305c19cb184a9f763ead3ff62968680f2cbcaadf80c",
+      "source_signature": {
+        "source_directory": "libero_spatial_selected_combinations_view",
+        "stored_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "env_bddl_parent": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra",
+        "initial_state_clock": 0.25,
+        "seed_and_abs_actions_present": [
+          false,
+          true
+        ],
+        "libero_xml_asset_prefixes": [
+          "/home/auspatel/umi_day_proj/umi_day/deps/LIBERO/libero/libero/assets/"
+        ],
+        "unclassified_asset_paths": [],
+        "control_hz": 20
+      },
+      "bddl_relative_path": "behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin.bddl",
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin.bddl",
+      "bddl_sha256": "5a9fb9a93d565943b14f6651dc351bf99aed59795d1d17d7bc8b2bbfc72a80bf",
+      "libero_asset_markers": [
+        "/libero/libero/assets/"
+      ],
+      "anchors": [
+        0,
+        1,
+        5,
+        6,
+        94,
+        187
+      ]
+    }
+  ],
+  "metadata_dir": "/data/guanchenhao/ts_bpp/audit/eval_prompt_time_20261001_v1",
+  "audit_summary_sha256": "143a48de4564e7296deacf0a5cd1efef8be2fb217ae2521da94c45a3c7f81439",
+  "metadata_sha256": {
+    "snapshot.json": "3c15877a1a24f5255d97fc19ee74df6f1971b5eb0dfebedc0d4d3af39b231465",
+    "time_evidence.jsonl": "bfc7e704d88b7a7d62875412267e9f64df0c6d15656d27b4df1a48e99f66a731",
+    "source_groups.json": "d227effcc59fe128f706220368c692b7794aef7eb957da7f8c006f253ad0bc42"
+  },
+  "parent_plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "bpp_root": "/home/guanchenhao/BPP",
+  "bpp_source_sha256": {
+    "behavior_prompting/train_network/env/libero/env_wrapper.py": "4909e634110923d787ce92cd99002ec6ef9928689225f865058be9923778216c",
+    "deps/LIBERO/libero/libero/utils/utils.py": "30e78e4f05a9ef25d6ccf55e3d7ab5739b39f58c098a9ab91b78fb57919ea6ba"
+  },
+  "tool_sha256": "7a3e183d8e254388e909a2e89fd6826abb36f40e38fc09b9cd5a0faac73290fe",
+  "probe_sha256": "f95e5837c785fc4fd430fce910dfc2778b2c0980fa63a5ccb87bced329911418",
+  "gpu_check_module_sha256": "b52cf53caa7f8b6855bc0a4e2cf8662202d045d815a1b7d3d5c2fbc7590aefff",
+  "usable_causal_contract": false,
+  "semantic_labels_generated": false,
+  "training_or_normalizer_fitting": false,
+  "preparation_scope": "Metadata and small code/BDDL hashes only; remote canonical checks deferred to execute",
+  "limitations": [
+    "Fourteen fixed UIDs sample seven source groups, not per-UID RGB verification of all 1000 prompts.",
+    "Restored simulator state omits controller history; preserve all offset disagreements and ties.",
+    "No automatic review approval, contract publication, success label or sample replacement."
+  ]
+}

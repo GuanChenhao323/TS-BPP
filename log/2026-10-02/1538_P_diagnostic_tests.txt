@@ -1,0 +1,18 @@
+test_achieved_event_and_current_hold_diverge_after_drop (test_privileged_recovery_supervision.PrivilegedRecoveryTests) ... ok
+test_contact_loss_without_relative_separation_is_not_drop (test_privileged_recovery_supervision.PrivilegedRecoveryTests) ... ok
+test_event_keeps_original_evidence_and_drop_keeps_fixed_ten_frames (test_privileged_recovery_supervision.PrivilegedRecoveryTests) ... ok
+test_future_audit_frames_cannot_change_earlier_targets (test_privileged_recovery_supervision.PrivilegedRecoveryTests) ... ok
+test_goal_requires_stable_predicates_release_and_motion (test_privileged_recovery_supervision.PrivilegedRecoveryTests) ... ok
+test_no_successful_grasp_does_not_fabricate_event_or_negative_hold (test_privileged_recovery_supervision.PrivilegedRecoveryTests) ... ok
+test_source_dims_types_finiteness_and_reference_are_strict (test_privileged_recovery_supervision.PrivilegedRecoveryTests) ... ok
+test_transient_contact_loss_and_single_finger_contact_are_unknown (test_privileged_recovery_supervision.PrivilegedRecoveryTests) ... ok
+test_nontrain_source_failed_validation_and_ambiguous_reference_are_rejected (test_prepare_privileged_recovery_pilot.SourceBindingTests) ... ok
+test_postaction_clock_and_parent_uid_are_rejected_even_if_rehashed (test_prepare_privileged_recovery_pilot.SourceBindingTests) ... ok
+test_preclosure_reference_is_after_offset_not_intervention_reference (test_prepare_privileged_recovery_pilot.SourceBindingTests) ... ok
+test_source_modification_is_rejected_without_new_receipts (test_prepare_privileged_recovery_pilot.SourceBindingTests) ... ok
+test_validation_binding_cannot_be_replaced_by_another_manifest (test_prepare_privileged_recovery_pilot.SourceBindingTests) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.229s
+
+OK

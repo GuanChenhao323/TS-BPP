@@ -1,0 +1,38 @@
+[
+  {
+    "source": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/block.py",
+    "bytes": 9379,
+    "sha256": "4f2303fb83b63655d17aac7d4937772093dcc5b27c73b6ea2f727a4068131b51",
+    "local_path": "block.py"
+  },
+  {
+    "source": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/attention.py",
+    "bytes": 3067,
+    "sha256": "883b82b8fd1d833e4b7060a97cff44aa677288e2f91415763d0deac48d111469",
+    "local_path": "attention.py"
+  },
+  {
+    "source": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/drop_path.py",
+    "bytes": 1157,
+    "sha256": "b9f8236e86054b9d9a71275efcad2a9ecaa1f86b529d4b8d6109ddb5e806f67a",
+    "local_path": "drop_path.py"
+  },
+  {
+    "source": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/layer_scale.py",
+    "bytes": 781,
+    "sha256": "83586eaa81ef11828b1001f3dd85747ba362df23ddb57c8454b2eba279f5a558",
+    "local_path": "layer_scale.py"
+  },
+  {
+    "source": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/mlp.py",
+    "bytes": 1269,
+    "sha256": "255825c73b60a916dd00eb1e38aacbcdbf316e40d6a005efb46e245b7edb43aa",
+    "local_path": "mlp.py"
+  },
+  {
+    "source": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/LICENSE.txt",
+    "bytes": 10722,
+    "sha256": "b94e46746792d1adfa0ebdbccada5d4576d244ae230be9de8a46b5868fff001b",
+    "local_path": "LICENSE.txt"
+  }
+]

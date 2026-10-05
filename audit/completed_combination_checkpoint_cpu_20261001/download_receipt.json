@@ -1,0 +1,17 @@
+{
+  "files": [
+    {
+      "local": "TS_BPP/audit/completed_combination_checkpoint_cpu_20261001/attempt2/result.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/completed_combination_checkpoint_cpu_20261001/attempt2/result.json",
+      "sha256": "8664909a4ebe9cf0b2ebdf921c984ed638ae686ddf9f01d226ae4b0c6737c7db",
+      "bytes": 209461
+    },
+    {
+      "local": "TS_BPP/audit/completed_combination_checkpoint_cpu_20261001/attempt2/tensor_comparison.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/completed_combination_checkpoint_cpu_20261001/attempt2/tensor_comparison.json",
+      "sha256": "3cd7d72a25f784d96ad1c3697a0ca7149bb04d868c20fcec9383824fbba22616",
+      "bytes": 229062
+    }
+  ],
+  "model_files_downloaded": false
+}

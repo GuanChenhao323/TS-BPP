@@ -1,0 +1,2800 @@
+{
+  "schema": "tsbpp-effect-history-support-audit-1",
+  "episodes": [
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_44",
+      "demo_key": "demo_44",
+      "physical_rows": 212,
+      "native_query_rows": 212,
+      "reviewed_preclosure_reference_index": 74,
+      "close_reference_is_model_attempt": false,
+      "candidates": [
+        {
+          "first_query": 164,
+          "query_indices": [
+            164,
+            176,
+            188,
+            200
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.499999999999726,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 165,
+          "query_indices": [
+            165,
+            177,
+            189,
+            201
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.549999999999743,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 166,
+          "query_indices": [
+            166,
+            178,
+            190,
+            202
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.59999999999976,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 167,
+          "query_indices": [
+            167,
+            179,
+            191,
+            203
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.6499999999997765,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 168,
+          "query_indices": [
+            168,
+            180,
+            192,
+            204
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.699999999999793,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 169,
+          "query_indices": [
+            169,
+            181,
+            193,
+            205
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.74999999999981,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 170,
+          "query_indices": [
+            170,
+            182,
+            194,
+            206
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.799999999999827,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 171,
+          "query_indices": [
+            171,
+            183,
+            195,
+            207
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.849999999999843,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 172,
+          "query_indices": [
+            172,
+            184,
+            196,
+            208
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.89999999999986,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 173,
+          "query_indices": [
+            173,
+            185,
+            197,
+            209
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.949999999999877,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 174,
+          "query_indices": [
+            174,
+            186,
+            198,
+            210
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.999999999999893,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 175,
+          "query_indices": [
+            175,
+            187,
+            199,
+            211
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.04999999999991,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 176,
+          "query_indices": [
+            176,
+            188,
+            200
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.099999999999927,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 177,
+          "query_indices": [
+            177,
+            189,
+            201
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.1499999999999435,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 178,
+          "query_indices": [
+            178,
+            190,
+            202
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.19999999999996,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 179,
+          "query_indices": [
+            179,
+            191,
+            203
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.249999999999977,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 180,
+          "query_indices": [
+            180,
+            192,
+            204
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.299999999999994,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 181,
+          "query_indices": [
+            181,
+            193,
+            205
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.35000000000001,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 182,
+          "query_indices": [
+            182,
+            194,
+            206
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.400000000000027,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 183,
+          "query_indices": [
+            183,
+            195,
+            207
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.450000000000044,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 184,
+          "query_indices": [
+            184,
+            196,
+            208
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.50000000000006,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 185,
+          "query_indices": [
+            185,
+            197,
+            209
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.550000000000077,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 186,
+          "query_indices": [
+            186,
+            198,
+            210
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.600000000000094,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 187,
+          "query_indices": [
+            187,
+            199,
+            211
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.6500000000001105,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 188,
+          "query_indices": [
+            188,
+            200
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.700000000000127,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        }
+      ]
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_23",
+      "demo_key": "demo_23",
+      "physical_rows": 258,
+      "native_query_rows": 258,
+      "reviewed_preclosure_reference_index": 87,
+      "close_reference_is_model_attempt": false,
+      "candidates": [
+        {
+          "first_query": 210,
+          "query_indices": [
+            210,
+            222,
+            234,
+            246
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.150000000000566,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 211,
+          "query_indices": [
+            211,
+            223,
+            235,
+            247
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.200000000000583,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 212,
+          "query_indices": [
+            212,
+            224,
+            236,
+            248
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.2500000000005995,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 213,
+          "query_indices": [
+            213,
+            225,
+            237,
+            249
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.300000000000616,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 214,
+          "query_indices": [
+            214,
+            226,
+            238,
+            250
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.350000000000633,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 215,
+          "query_indices": [
+            215,
+            227,
+            239,
+            251
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.40000000000065,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 216,
+          "query_indices": [
+            216,
+            228,
+            240,
+            252
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.450000000000666,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 217,
+          "query_indices": [
+            217,
+            229,
+            241,
+            253
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.500000000000683,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 218,
+          "query_indices": [
+            218,
+            230,
+            242,
+            254
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.5500000000007,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 219,
+          "query_indices": [
+            219,
+            231,
+            243,
+            255
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.600000000000716,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 220,
+          "query_indices": [
+            220,
+            232,
+            244,
+            256
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.650000000000733,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 221,
+          "query_indices": [
+            221,
+            233,
+            245,
+            257
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.70000000000075,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 222,
+          "query_indices": [
+            222,
+            234,
+            246
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.7500000000007665,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 223,
+          "query_indices": [
+            223,
+            235,
+            247
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.800000000000783,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 224,
+          "query_indices": [
+            224,
+            236,
+            248
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.8500000000008,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 225,
+          "query_indices": [
+            225,
+            237,
+            249
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.900000000000817,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 226,
+          "query_indices": [
+            226,
+            238,
+            250
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.950000000000833,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 227,
+          "query_indices": [
+            227,
+            239,
+            251
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 7.00000000000085,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 228,
+          "query_indices": [
+            228,
+            240,
+            252
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 7.050000000000867,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 229,
+          "query_indices": [
+            229,
+            241,
+            253
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 7.100000000000883,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 230,
+          "query_indices": [
+            230,
+            242,
+            254
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 7.1500000000009,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 231,
+          "query_indices": [
+            231,
+            243,
+            255
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 7.200000000000917,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 232,
+          "query_indices": [
+            232,
+            244,
+            256
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 7.2500000000009335,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 233,
+          "query_indices": [
+            233,
+            245,
+            257
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 7.30000000000095,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 234,
+          "query_indices": [
+            234,
+            246
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 7.350000000000967,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        }
+      ]
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_12",
+      "demo_key": "demo_12",
+      "physical_rows": 241,
+      "native_query_rows": 241,
+      "reviewed_preclosure_reference_index": 97,
+      "close_reference_is_model_attempt": false,
+      "candidates": [
+        {
+          "first_query": 193,
+          "query_indices": [
+            193,
+            205,
+            217,
+            229
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.800000000000337,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 194,
+          "query_indices": [
+            194,
+            206,
+            218,
+            230
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.850000000000354,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 195,
+          "query_indices": [
+            195,
+            207,
+            219,
+            231
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.900000000000371,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 196,
+          "query_indices": [
+            196,
+            208,
+            220,
+            232
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.950000000000387,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 197,
+          "query_indices": [
+            197,
+            209,
+            221,
+            233
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.000000000000404,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 198,
+          "query_indices": [
+            198,
+            210,
+            222,
+            234
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.050000000000421,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 199,
+          "query_indices": [
+            199,
+            211,
+            223,
+            235
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.1000000000004375,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 200,
+          "query_indices": [
+            200,
+            212,
+            224,
+            236
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.150000000000454,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 201,
+          "query_indices": [
+            201,
+            213,
+            225,
+            237
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.200000000000471,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 202,
+          "query_indices": [
+            202,
+            214,
+            226,
+            238
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.250000000000488,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 203,
+          "query_indices": [
+            203,
+            215,
+            227,
+            239
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.300000000000504,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 204,
+          "query_indices": [
+            204,
+            216,
+            228,
+            240
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.350000000000521,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 205,
+          "query_indices": [
+            205,
+            217,
+            229
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.400000000000538,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 206,
+          "query_indices": [
+            206,
+            218,
+            230
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.450000000000554,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 207,
+          "query_indices": [
+            207,
+            219,
+            231
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.500000000000571,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 208,
+          "query_indices": [
+            208,
+            220,
+            232
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.550000000000588,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 209,
+          "query_indices": [
+            209,
+            221,
+            233
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.6000000000006045,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 210,
+          "query_indices": [
+            210,
+            222,
+            234
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.650000000000621,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 211,
+          "query_indices": [
+            211,
+            223,
+            235
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.700000000000638,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 212,
+          "query_indices": [
+            212,
+            224,
+            236
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.750000000000655,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 213,
+          "query_indices": [
+            213,
+            225,
+            237
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.800000000000671,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 214,
+          "query_indices": [
+            214,
+            226,
+            238
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.850000000000688,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 215,
+          "query_indices": [
+            215,
+            227,
+            239
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.900000000000705,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 216,
+          "query_indices": [
+            216,
+            228,
+            240
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.950000000000721,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 217,
+          "query_indices": [
+            217,
+            229
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.000000000000738,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        }
+      ]
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_19",
+      "demo_key": "demo_19",
+      "physical_rows": 236,
+      "native_query_rows": 236,
+      "reviewed_preclosure_reference_index": 74,
+      "close_reference_is_model_attempt": false,
+      "candidates": [
+        {
+          "first_query": 188,
+          "query_indices": [
+            188,
+            200,
+            212,
+            224
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.700000000000127,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 189,
+          "query_indices": [
+            189,
+            201,
+            213,
+            225
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.750000000000144,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 190,
+          "query_indices": [
+            190,
+            202,
+            214,
+            226
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.800000000000161,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 191,
+          "query_indices": [
+            191,
+            203,
+            215,
+            227
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.850000000000177,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 192,
+          "query_indices": [
+            192,
+            204,
+            216,
+            228
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.900000000000194,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 193,
+          "query_indices": [
+            193,
+            205,
+            217,
+            229
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.950000000000211,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 194,
+          "query_indices": [
+            194,
+            206,
+            218,
+            230
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.000000000000227,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 195,
+          "query_indices": [
+            195,
+            207,
+            219,
+            231
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.050000000000244,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 196,
+          "query_indices": [
+            196,
+            208,
+            220,
+            232
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.100000000000261,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 197,
+          "query_indices": [
+            197,
+            209,
+            221,
+            233
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.1500000000002775,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 198,
+          "query_indices": [
+            198,
+            210,
+            222,
+            234
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.200000000000294,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 199,
+          "query_indices": [
+            199,
+            211,
+            223,
+            235
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.250000000000311,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 200,
+          "query_indices": [
+            200,
+            212,
+            224
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.300000000000328,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 201,
+          "query_indices": [
+            201,
+            213,
+            225
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.350000000000344,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 202,
+          "query_indices": [
+            202,
+            214,
+            226
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.400000000000361,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 203,
+          "query_indices": [
+            203,
+            215,
+            227
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.450000000000378,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 204,
+          "query_indices": [
+            204,
+            216,
+            228
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.500000000000394,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 205,
+          "query_indices": [
+            205,
+            217,
+            229
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.550000000000411,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 206,
+          "query_indices": [
+            206,
+            218,
+            230
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.600000000000428,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 207,
+          "query_indices": [
+            207,
+            219,
+            231
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.6500000000004444,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 208,
+          "query_indices": [
+            208,
+            220,
+            232
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.700000000000461,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 209,
+          "query_indices": [
+            209,
+            221,
+            233
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.750000000000478,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 210,
+          "query_indices": [
+            210,
+            222,
+            234
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.8000000000004945,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 211,
+          "query_indices": [
+            211,
+            223,
+            235
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.850000000000511,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 212,
+          "query_indices": [
+            212,
+            224
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.900000000000528,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        }
+      ]
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_33",
+      "demo_key": "demo_33",
+      "physical_rows": 227,
+      "native_query_rows": 227,
+      "reviewed_preclosure_reference_index": 92,
+      "close_reference_is_model_attempt": false,
+      "candidates": [
+        {
+          "first_query": 179,
+          "query_indices": [
+            179,
+            191,
+            203,
+            215
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.350000000000076,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 180,
+          "query_indices": [
+            180,
+            192,
+            204,
+            216
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.400000000000093,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 181,
+          "query_indices": [
+            181,
+            193,
+            205,
+            217
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.450000000000109,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 182,
+          "query_indices": [
+            182,
+            194,
+            206,
+            218
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.500000000000126,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 183,
+          "query_indices": [
+            183,
+            195,
+            207,
+            219
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.550000000000143,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 184,
+          "query_indices": [
+            184,
+            196,
+            208,
+            220
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.6000000000001595,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 185,
+          "query_indices": [
+            185,
+            197,
+            209,
+            221
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.650000000000176,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 186,
+          "query_indices": [
+            186,
+            198,
+            210,
+            222
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.700000000000193,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 187,
+          "query_indices": [
+            187,
+            199,
+            211,
+            223
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.75000000000021,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 188,
+          "query_indices": [
+            188,
+            200,
+            212,
+            224
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.800000000000226,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 189,
+          "query_indices": [
+            189,
+            201,
+            213,
+            225
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.850000000000243,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 190,
+          "query_indices": [
+            190,
+            202,
+            214,
+            226
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.90000000000026,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 191,
+          "query_indices": [
+            191,
+            203,
+            215
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.950000000000276,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 192,
+          "query_indices": [
+            192,
+            204,
+            216
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.000000000000293,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 193,
+          "query_indices": [
+            193,
+            205,
+            217
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.05000000000031,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 194,
+          "query_indices": [
+            194,
+            206,
+            218
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.1000000000003265,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 195,
+          "query_indices": [
+            195,
+            207,
+            219
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.150000000000343,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 196,
+          "query_indices": [
+            196,
+            208,
+            220
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.20000000000036,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 197,
+          "query_indices": [
+            197,
+            209,
+            221
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.250000000000377,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 198,
+          "query_indices": [
+            198,
+            210,
+            222
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.300000000000393,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 199,
+          "query_indices": [
+            199,
+            211,
+            223
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.35000000000041,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 200,
+          "query_indices": [
+            200,
+            212,
+            224
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.400000000000427,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 201,
+          "query_indices": [
+            201,
+            213,
+            225
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.450000000000443,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 202,
+          "query_indices": [
+            202,
+            214,
+            226
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.50000000000046,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 203,
+          "query_indices": [
+            203,
+            215
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.550000000000477,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        }
+      ]
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_18",
+      "demo_key": "demo_18",
+      "physical_rows": 222,
+      "native_query_rows": 222,
+      "reviewed_preclosure_reference_index": 73,
+      "close_reference_is_model_attempt": false,
+      "candidates": [
+        {
+          "first_query": 174,
+          "query_indices": [
+            174,
+            186,
+            198,
+            210
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.049999999999889,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 175,
+          "query_indices": [
+            175,
+            187,
+            199,
+            211
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.0999999999999055,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 176,
+          "query_indices": [
+            176,
+            188,
+            200,
+            212
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.149999999999922,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 177,
+          "query_indices": [
+            177,
+            189,
+            201,
+            213
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.199999999999939,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 178,
+          "query_indices": [
+            178,
+            190,
+            202,
+            214
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.249999999999956,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 179,
+          "query_indices": [
+            179,
+            191,
+            203,
+            215
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.299999999999972,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 180,
+          "query_indices": [
+            180,
+            192,
+            204,
+            216
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.349999999999989,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 181,
+          "query_indices": [
+            181,
+            193,
+            205,
+            217
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.400000000000006,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 182,
+          "query_indices": [
+            182,
+            194,
+            206,
+            218
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.450000000000022,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 183,
+          "query_indices": [
+            183,
+            195,
+            207,
+            219
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.500000000000039,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 184,
+          "query_indices": [
+            184,
+            196,
+            208,
+            220
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.550000000000056,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 185,
+          "query_indices": [
+            185,
+            197,
+            209,
+            221
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.6000000000000725,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 186,
+          "query_indices": [
+            186,
+            198,
+            210
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.650000000000089,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 187,
+          "query_indices": [
+            187,
+            199,
+            211
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.700000000000106,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 188,
+          "query_indices": [
+            188,
+            200,
+            212
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.750000000000123,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 189,
+          "query_indices": [
+            189,
+            201,
+            213
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.800000000000139,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 190,
+          "query_indices": [
+            190,
+            202,
+            214
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.850000000000156,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 191,
+          "query_indices": [
+            191,
+            203,
+            215
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.900000000000173,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 192,
+          "query_indices": [
+            192,
+            204,
+            216
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.950000000000189,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 193,
+          "query_indices": [
+            193,
+            205,
+            217
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.000000000000206,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 194,
+          "query_indices": [
+            194,
+            206,
+            218
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.050000000000223,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 195,
+          "query_indices": [
+            195,
+            207,
+            219
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.1000000000002395,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 196,
+          "query_indices": [
+            196,
+            208,
+            220
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.150000000000256,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 197,
+          "query_indices": [
+            197,
+            209,
+            221
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.200000000000273,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 198,
+          "query_indices": [
+            198,
+            210
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.2500000000002895,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        }
+      ]
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_15",
+      "demo_key": "demo_15",
+      "physical_rows": 216,
+      "native_query_rows": 216,
+      "reviewed_preclosure_reference_index": 85,
+      "close_reference_is_model_attempt": false,
+      "candidates": [
+        {
+          "first_query": 168,
+          "query_indices": [
+            168,
+            180,
+            192,
+            204
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.149999999999854,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 169,
+          "query_indices": [
+            169,
+            181,
+            193,
+            205
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.1999999999998705,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 170,
+          "query_indices": [
+            170,
+            182,
+            194,
+            206
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.249999999999887,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 171,
+          "query_indices": [
+            171,
+            183,
+            195,
+            207
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.299999999999904,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 172,
+          "query_indices": [
+            172,
+            184,
+            196,
+            208
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.349999999999921,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 173,
+          "query_indices": [
+            173,
+            185,
+            197,
+            209
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.399999999999937,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 174,
+          "query_indices": [
+            174,
+            186,
+            198,
+            210
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.449999999999954,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 175,
+          "query_indices": [
+            175,
+            187,
+            199,
+            211
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.499999999999971,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 176,
+          "query_indices": [
+            176,
+            188,
+            200,
+            212
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.549999999999987,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 177,
+          "query_indices": [
+            177,
+            189,
+            201,
+            213
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.600000000000004,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 178,
+          "query_indices": [
+            178,
+            190,
+            202,
+            214
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.650000000000021,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 179,
+          "query_indices": [
+            179,
+            191,
+            203,
+            215
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.7000000000000375,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 180,
+          "query_indices": [
+            180,
+            192,
+            204
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.750000000000054,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 181,
+          "query_indices": [
+            181,
+            193,
+            205
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.800000000000071,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 182,
+          "query_indices": [
+            182,
+            194,
+            206
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.850000000000088,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 183,
+          "query_indices": [
+            183,
+            195,
+            207
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.900000000000104,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 184,
+          "query_indices": [
+            184,
+            196,
+            208
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 4.950000000000121,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 185,
+          "query_indices": [
+            185,
+            197,
+            209
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.000000000000138,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 186,
+          "query_indices": [
+            186,
+            198,
+            210
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.050000000000154,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 187,
+          "query_indices": [
+            187,
+            199,
+            211
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.100000000000171,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 188,
+          "query_indices": [
+            188,
+            200,
+            212
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.150000000000188,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 189,
+          "query_indices": [
+            189,
+            201,
+            213
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.2000000000002045,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 190,
+          "query_indices": [
+            190,
+            202,
+            214
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.250000000000221,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 191,
+          "query_indices": [
+            191,
+            203,
+            215
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.300000000000238,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 192,
+          "query_indices": [
+            192,
+            204
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.3500000000002546,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        }
+      ]
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_7",
+      "demo_key": "demo_7",
+      "physical_rows": 236,
+      "native_query_rows": 236,
+      "reviewed_preclosure_reference_index": 78,
+      "close_reference_is_model_attempt": false,
+      "candidates": [
+        {
+          "first_query": 188,
+          "query_indices": [
+            188,
+            200,
+            212,
+            224
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.500000000000149,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 189,
+          "query_indices": [
+            189,
+            201,
+            213,
+            225
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.550000000000166,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 190,
+          "query_indices": [
+            190,
+            202,
+            214,
+            226
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.600000000000183,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 191,
+          "query_indices": [
+            191,
+            203,
+            215,
+            227
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.650000000000199,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 192,
+          "query_indices": [
+            192,
+            204,
+            216,
+            228
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.700000000000216,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 193,
+          "query_indices": [
+            193,
+            205,
+            217,
+            229
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.750000000000233,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 194,
+          "query_indices": [
+            194,
+            206,
+            218,
+            230
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.800000000000249,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 195,
+          "query_indices": [
+            195,
+            207,
+            219,
+            231
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.850000000000266,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 196,
+          "query_indices": [
+            196,
+            208,
+            220,
+            232
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.900000000000283,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 197,
+          "query_indices": [
+            197,
+            209,
+            221,
+            233
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 5.9500000000002995,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 198,
+          "query_indices": [
+            198,
+            210,
+            222,
+            234
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.000000000000316,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 199,
+          "query_indices": [
+            199,
+            211,
+            223,
+            235
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.050000000000333,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 200,
+          "query_indices": [
+            200,
+            212,
+            224
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.10000000000035,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 201,
+          "query_indices": [
+            201,
+            213,
+            225
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.150000000000366,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 202,
+          "query_indices": [
+            202,
+            214,
+            226
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.200000000000383,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 203,
+          "query_indices": [
+            203,
+            215,
+            227
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.2500000000004,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 204,
+          "query_indices": [
+            204,
+            216,
+            228
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.300000000000416,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 205,
+          "query_indices": [
+            205,
+            217,
+            229
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.350000000000433,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 206,
+          "query_indices": [
+            206,
+            218,
+            230
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.40000000000045,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 207,
+          "query_indices": [
+            207,
+            219,
+            231
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.4500000000004665,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 208,
+          "query_indices": [
+            208,
+            220,
+            232
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.500000000000483,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 209,
+          "query_indices": [
+            209,
+            221,
+            233
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.5500000000005,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 210,
+          "query_indices": [
+            210,
+            222,
+            234
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.600000000000517,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 211,
+          "query_indices": [
+            211,
+            223,
+            235
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.650000000000533,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        },
+        {
+          "first_query": 212,
+          "query_indices": [
+            212,
+            224
+          ],
+          "native_eligible": true,
+          "first_query_already_known_holding": true,
+          "first_query_seconds_after_preclosure_reference": 6.70000000000055,
+          "reviewed_close_reference_in_first_recent_history": false,
+          "reviewed_close_reference_in_any_pair_member": false
+        }
+      ]
+    }
+  ],
+  "unroll_steps": 4,
+  "query_stride": 12,
+  "history_size": 8,
+  "history_seconds": 2.0,
+  "candidate_window_count": 200,
+  "native_eligible_window_count": 200,
+  "candidate_starts_already_holding": 200,
+  "recent_histories_containing_preclosure_reference": 0,
+  "candidate_windows_are_independent_trials": false,
+  "real_effect_labels_admitted": false,
+  "supervised_nodes_assigned": false,
+  "model_attempts_inferred": false,
+  "rgb_payloads_read": false,
+  "new_executed_actions": 0,
+  "formal_training_started": false,
+  "bundle_sha256": "a1b02f3c281418f9b2518efc5866e75959e7ccaeef1d787ec52030015af0e402",
+  "config_sha256": "8456b3c55070858e71f6ece156add4739ee3c7403d1bcf74de1c3f876094482b",
+  "source_manifest_sha256": "34002b684b55e4f7c1dd8e5f95a0cf2904726d3b9cb0e043e00db5090cc31142",
+  "source_sha256": "fc7fb76244fa57fd9a9f7a90254afccc3e30f31644bf125ae72bfa30e4a5ef94",
+  "producer_sources": {
+    "producer_sha256": "a678414d550ff4b74443149e5165c86bcf143a0c5c52191c7808e84bb3bcd227",
+    "classifier_sha256": "b5fe4e94cb8837b408d4f2da969882004365d395d7a6363cd19ab994038663dd",
+    "loader_sha256": "f95e5837c785fc4fd430fce910dfc2778b2c0980fa63a5ccb87bced329911418",
+    "label_module_sha256": "bbda65c69802303e7104e843db9363e9f31b3a4b96a063a929026a1a7c8cbd77"
+  },
+  "audit_source_sha256": "115475b3f48d7629f9fd16b80269bd5e52b0863945635a4c5dbaf733aac13f03",
+  "visual_sha256": "1977551a1963dc899eab39c58f6cdd03f06320db884b8427d1508790a6e6b7ac"
+}

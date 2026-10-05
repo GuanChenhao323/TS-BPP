@@ -1,0 +1,16 @@
+Observed full constructor proposal terminal output, process session 29601:
+Exit code: 1
+Traceback (most recent call last):
+  File "<stdin>", line 24, in <module>
+AssertionError: Full model differs from accepted architecture
+
+Proposal changed only training.max_val_steps=64 to None; unapproved review draft.
+No workspace.run, validation execution, training step or checkpoint save occurred.
+Module-count explanation has not been measured.
+
+Final remote request:
+Exit code: 1
+FATAL ERROR: Remote side unexpectedly closed network connection
+
+The proposed v3 directory was checked absent before this failed request.
+All subsequent remote operations stopped. No cause inferred.

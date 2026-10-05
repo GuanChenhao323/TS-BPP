@@ -1,0 +1,4 @@
+{
+  "first_upload": "failed before GPU use",
+  "reason": "Paramiko x mode creates an empty file without a write flag; corrected to wx for exclusive new files. Only our known empty first upload is filled using r+."
+}

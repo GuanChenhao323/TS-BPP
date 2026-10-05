@@ -1,0 +1,31 @@
+{
+  "scope": "DrawAnything dedicated Python bytecode caches; no source or shared cache removal",
+  "entries": [
+    {
+      "path": "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/env/draw/__pycache__",
+      "logical_bytes": 21186,
+      "status": "deleted"
+    },
+    {
+      "path": "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/scripts/draw/__pycache__",
+      "logical_bytes": 73922,
+      "status": "deleted"
+    },
+    {
+      "path": "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/dataset/__pycache__/draw_image_dataset.cpython-310.pyc",
+      "logical_bytes": 9361,
+      "status": "deleted"
+    },
+    {
+      "path": "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/env_runner/__pycache__/draw_runner.cpython-310.pyc",
+      "logical_bytes": 17780,
+      "status": "deleted"
+    },
+    {
+      "path": "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/utils/__pycache__/draw_util.cpython-310.pyc",
+      "logical_bytes": 7247,
+      "status": "deleted"
+    }
+  ],
+  "deleted_logical_bytes": 129496
+}

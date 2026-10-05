@@ -1,0 +1,10 @@
+{
+  "schema": "derived-debug-visual-1",
+  "input": "results/combined_report.json",
+  "input_sha256": "2915ba49338cbef02829d4d85f2fb1d673639612a6dbb1ce4a9e2ca1e03eea7b",
+  "renderer": "render_visual_v2.py",
+  "renderer_sha256": "3b2e82ef9d261e0927ffaa5071e5f36b9e750ed24f084ee41a17e8bac7731cf3",
+  "output": "ddp_acceptance_v2.png",
+  "output_sha256": "1c344ebd77008d3e70b867c6e4ba491352c10f49afc81d0deccd925b6cf54d25",
+  "scope": "CPU-only posthoc render of terminal one-update two-rank engineering report; no model update"
+}

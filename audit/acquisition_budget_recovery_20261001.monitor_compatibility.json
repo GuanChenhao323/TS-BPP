@@ -1,0 +1,35 @@
+{
+  "checked_utc": "2026-10-01T07:35:02.492532+00:00",
+  "method": "Existing watcher REMOTE_INSPECTION executed read-only, without creating or modifying a monitor",
+  "snapshot": {
+    "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+    "report": "/data/guanchenhao/ts_bpp/audit/acquire_gen25_resume2_20261001.json",
+    "run_id": "acquire_gen25_resume2_20261001",
+    "status": "running",
+    "phase": "checking_existing_artifacts",
+    "completed_files": 14,
+    "planned_files": 495,
+    "current_task": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+    "error": null,
+    "report_mtime_ns": 1790840097400541526,
+    "staging_signature": [
+      [
+        "454be2e149caff779d3e1df78a9d87d217d327fa666ed3b9f25b8951a1546793.compact.hdf5",
+        321128400,
+        1790839324036907971
+      ],
+      [
+        "454be2e149caff779d3e1df78a9d87d217d327fa666ed3b9f25b8951a1546793.compact.hdf5.manifest.json",
+        231167,
+        1790839332846043459
+      ],
+      [
+        "454be2e149caff779d3e1df78a9d87d217d327fa666ed3b9f25b8951a1546793.hdf5",
+        1376705400,
+        1790839292644427653
+      ]
+    ],
+    "lock_present": true,
+    "completion_validated": false
+  }
+}

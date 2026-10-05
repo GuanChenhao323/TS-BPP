@@ -1,0 +1,3359 @@
+{
+  "method": "AST-only inventory, not evidence of manual full reading",
+  "entries": [
+    {
+      "path": "demo_colmap.py",
+      "line": 7,
+      "imports": [
+        "random"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 8,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 9,
+      "imports": [
+        "glob"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 10,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 11,
+      "imports": [
+        "copy"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 12,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 13,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 20,
+      "imports": [
+        "argparse"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 21,
+      "from": "pathlib",
+      "imports": [
+        "Path"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 22,
+      "imports": [
+        "trimesh"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 23,
+      "imports": [
+        "pycolmap"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 26,
+      "from": "vggt.models.vggt",
+      "imports": [
+        "VGGT"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 27,
+      "from": "vggt.utils.load_fn",
+      "imports": [
+        "load_and_preprocess_images_square"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 28,
+      "from": "vggt.utils.pose_enc",
+      "imports": [
+        "pose_encoding_to_extri_intri"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 29,
+      "from": "vggt.utils.geometry",
+      "imports": [
+        "unproject_depth_map_to_point_map"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 30,
+      "from": "vggt.utils.helper",
+      "imports": [
+        "create_pixel_coordinate_grid",
+        "randomly_limit_trues"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 31,
+      "from": "vggt.dependency.track_predict",
+      "imports": [
+        "predict_tracks"
+      ]
+    },
+    {
+      "path": "demo_colmap.py",
+      "line": 32,
+      "from": "vggt.dependency.np_to_pycolmap",
+      "imports": [
+        "batch_np_matrix_to_pycolmap",
+        "batch_np_matrix_to_pycolmap_wo_track"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 7,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 8,
+      "imports": [
+        "cv2"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 9,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 10,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 11,
+      "imports": [
+        "gradio"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 12,
+      "imports": [
+        "sys"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 13,
+      "imports": [
+        "shutil"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 14,
+      "from": "datetime",
+      "imports": [
+        "datetime"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 15,
+      "imports": [
+        "glob"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 16,
+      "imports": [
+        "gc"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 17,
+      "imports": [
+        "time"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 21,
+      "from": "visual_util",
+      "imports": [
+        "predictions_to_glb"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 22,
+      "from": "vggt.models.vggt",
+      "imports": [
+        "VGGT"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 23,
+      "from": "vggt.utils.load_fn",
+      "imports": [
+        "load_and_preprocess_images"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 24,
+      "from": "vggt.utils.pose_enc",
+      "imports": [
+        "pose_encoding_to_extri_intri"
+      ]
+    },
+    {
+      "path": "demo_gradio.py",
+      "line": 25,
+      "from": "vggt.utils.geometry",
+      "imports": [
+        "unproject_depth_map_to_point_map"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 7,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 8,
+      "imports": [
+        "glob"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 9,
+      "imports": [
+        "time"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 10,
+      "imports": [
+        "threading"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 11,
+      "imports": [
+        "argparse"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 12,
+      "from": "typing",
+      "imports": [
+        "List",
+        "Optional"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 14,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 15,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 16,
+      "from": "tqdm.auto",
+      "imports": [
+        "tqdm"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 17,
+      "imports": [
+        "viser"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 18,
+      "imports": [
+        "viser.transforms"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 19,
+      "imports": [
+        "cv2"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 27,
+      "from": "visual_util",
+      "imports": [
+        "segment_sky",
+        "download_file_from_url"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 28,
+      "from": "vggt.models.vggt",
+      "imports": [
+        "VGGT"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 29,
+      "from": "vggt.utils.load_fn",
+      "imports": [
+        "load_and_preprocess_images"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 30,
+      "from": "vggt.utils.geometry",
+      "imports": [
+        "closed_form_inverse_se3",
+        "unproject_depth_map_to_point_map"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 31,
+      "from": "vggt.utils.pose_enc",
+      "imports": [
+        "pose_encoding_to_extri_intri"
+      ]
+    },
+    {
+      "path": "demo_viser.py",
+      "line": 23,
+      "imports": [
+        "onnxruntime"
+      ]
+    },
+    {
+      "path": "training/data/augmentation.py",
+      "line": 7,
+      "from": "typing",
+      "imports": [
+        "Optional",
+        "Dict"
+      ]
+    },
+    {
+      "path": "training/data/augmentation.py",
+      "line": 8,
+      "from": "torchvision",
+      "imports": [
+        "transforms"
+      ]
+    },
+    {
+      "path": "training/data/base_dataset.py",
+      "line": 7,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "training/data/base_dataset.py",
+      "line": 8,
+      "from": "PIL",
+      "imports": [
+        "Image",
+        "ImageFile"
+      ]
+    },
+    {
+      "path": "training/data/base_dataset.py",
+      "line": 10,
+      "from": "torch.utils.data",
+      "imports": [
+        "Dataset"
+      ]
+    },
+    {
+      "path": "training/data/base_dataset.py",
+      "line": 11,
+      "from": ".dataset_util",
+      "imports": [
+        "*"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 7,
+      "from": "abc",
+      "imports": [
+        "ABC"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 9,
+      "from": "hydra.utils",
+      "imports": [
+        "instantiate"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 10,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 11,
+      "imports": [
+        "random"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 12,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 13,
+      "from": "torch.utils.data",
+      "imports": [
+        "Dataset"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 14,
+      "from": "torch.utils.data",
+      "imports": [
+        "ConcatDataset"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 15,
+      "imports": [
+        "bisect"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 16,
+      "from": ".dataset_util",
+      "imports": [
+        "*"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 17,
+      "from": ".track_util",
+      "imports": [
+        "*"
+      ]
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "line": 18,
+      "from": ".augmentation",
+      "imports": [
+        "get_image_augmentation"
+      ]
+    },
+    {
+      "path": "training/data/dataset_util.py",
+      "line": 7,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/data/dataset_util.py",
+      "line": 9,
+      "imports": [
+        "cv2"
+      ]
+    },
+    {
+      "path": "training/data/dataset_util.py",
+      "line": 10,
+      "imports": [
+        "math"
+      ]
+    },
+    {
+      "path": "training/data/dataset_util.py",
+      "line": 11,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "training/data/dataset_util.py",
+      "line": 12,
+      "from": "PIL",
+      "imports": [
+        "Image"
+      ]
+    },
+    {
+      "path": "training/data/dataset_util.py",
+      "line": 13,
+      "imports": [
+        "PIL"
+      ]
+    },
+    {
+      "path": "training/data/dataset_util.py",
+      "line": 21,
+      "from": "vggt.utils.geometry",
+      "imports": [
+        "closed_form_inverse_se3"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 7,
+      "imports": [
+        "gzip"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 8,
+      "imports": [
+        "json"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 9,
+      "imports": [
+        "os.path"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 10,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 11,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 13,
+      "imports": [
+        "cv2"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 14,
+      "imports": [
+        "random"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 15,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 18,
+      "from": "data.dataset_util",
+      "imports": [
+        "*"
+      ]
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "line": 19,
+      "from": "data.base_dataset",
+      "imports": [
+        "BaseDataset"
+      ]
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "line": 7,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "line": 8,
+      "imports": [
+        "os.path"
+      ]
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "line": 9,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "line": 10,
+      "imports": [
+        "random"
+      ]
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "line": 11,
+      "imports": [
+        "glob"
+      ]
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "line": 13,
+      "imports": [
+        "cv2"
+      ]
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "line": 14,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "line": 16,
+      "from": "data.dataset_util",
+      "imports": [
+        "*"
+      ]
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "line": 17,
+      "from": "data.base_dataset",
+      "imports": [
+        "BaseDataset"
+      ]
+    },
+    {
+      "path": "training/data/dynamic_dataloader.py",
+      "line": 7,
+      "from": "typing",
+      "imports": [
+        "Callable",
+        "Optional"
+      ]
+    },
+    {
+      "path": "training/data/dynamic_dataloader.py",
+      "line": 9,
+      "from": "hydra.utils",
+      "imports": [
+        "instantiate"
+      ]
+    },
+    {
+      "path": "training/data/dynamic_dataloader.py",
+      "line": 10,
+      "imports": [
+        "random"
+      ]
+    },
+    {
+      "path": "training/data/dynamic_dataloader.py",
+      "line": 11,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "training/data/dynamic_dataloader.py",
+      "line": 12,
+      "from": "torch.utils.data",
+      "imports": [
+        "DataLoader",
+        "Dataset",
+        "DistributedSampler",
+        "IterableDataset",
+        "Sampler"
+      ]
+    },
+    {
+      "path": "training/data/dynamic_dataloader.py",
+      "line": 13,
+      "from": "abc",
+      "imports": [
+        "ABC",
+        "abstractmethod"
+      ]
+    },
+    {
+      "path": "training/data/dynamic_dataloader.py",
+      "line": 15,
+      "from": ".worker_fn",
+      "imports": [
+        "get_worker_init_fn"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 7,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 9,
+      "imports": [
+        "cv2"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 10,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 11,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 13,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 15,
+      "from": "vggt.utils.geometry",
+      "imports": [
+        "*"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 199,
+      "from": "kornia.geometry.epipolar",
+      "imports": [
+        "sampson_epipolar_distance"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 266,
+      "imports": [
+        "matplotlib.cm"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 267,
+      "imports": [
+        "matplotlib.colors"
+      ]
+    },
+    {
+      "path": "training/data/track_util.py",
+      "line": 362,
+      "imports": [
+        "matplotlib"
+      ]
+    },
+    {
+      "path": "training/data/worker_fn.py",
+      "line": 13,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/data/worker_fn.py",
+      "line": 14,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/data/worker_fn.py",
+      "line": 15,
+      "imports": [
+        "random"
+      ]
+    },
+    {
+      "path": "training/data/worker_fn.py",
+      "line": 16,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "training/data/worker_fn.py",
+      "line": 18,
+      "imports": [
+        "torch.distributed"
+      ]
+    },
+    {
+      "path": "training/data/worker_fn.py",
+      "line": 19,
+      "from": "functools",
+      "imports": [
+        "partial"
+      ]
+    },
+    {
+      "path": "training/launch.py",
+      "line": 7,
+      "imports": [
+        "argparse"
+      ]
+    },
+    {
+      "path": "training/launch.py",
+      "line": 8,
+      "from": "hydra",
+      "imports": [
+        "initialize",
+        "compose"
+      ]
+    },
+    {
+      "path": "training/launch.py",
+      "line": 9,
+      "from": "omegaconf",
+      "imports": [
+        "DictConfig",
+        "OmegaConf"
+      ]
+    },
+    {
+      "path": "training/launch.py",
+      "line": 10,
+      "from": "trainer",
+      "imports": [
+        "Trainer"
+      ]
+    },
+    {
+      "path": "training/loss.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/loss.py",
+      "line": 8,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "training/loss.py",
+      "line": 10,
+      "from": "dataclasses",
+      "imports": [
+        "dataclass"
+      ]
+    },
+    {
+      "path": "training/loss.py",
+      "line": 11,
+      "from": "vggt.utils.pose_enc",
+      "imports": [
+        "extri_intri_to_pose_encoding"
+      ]
+    },
+    {
+      "path": "training/loss.py",
+      "line": 12,
+      "from": "train_utils.general",
+      "imports": [
+        "check_and_fix_inf_nan"
+      ]
+    },
+    {
+      "path": "training/loss.py",
+      "line": 13,
+      "from": "math",
+      "imports": [
+        "ceil",
+        "floor"
+      ]
+    },
+    {
+      "path": "training/train_utils/checkpoint.py",
+      "line": 8,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/train_utils/checkpoint.py",
+      "line": 9,
+      "from": "typing",
+      "imports": [
+        "Any",
+        "Dict",
+        "List"
+      ]
+    },
+    {
+      "path": "training/train_utils/checkpoint.py",
+      "line": 15,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/train_utils/checkpoint.py",
+      "line": 16,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "training/train_utils/checkpoint.py",
+      "line": 17,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/train_utils/checkpoint.py",
+      "line": 18,
+      "from": "iopath.common.file_io",
+      "imports": [
+        "g_pathmgr"
+      ]
+    },
+    {
+      "path": "training/train_utils/checkpoint.py",
+      "line": 19,
+      "from": "wcmatch",
+      "imports": [
+        "fnmatch"
+      ]
+    },
+    {
+      "path": "training/train_utils/distributed.py",
+      "line": 8,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/train_utils/distributed.py",
+      "line": 9,
+      "imports": [
+        "time"
+      ]
+    },
+    {
+      "path": "training/train_utils/distributed.py",
+      "line": 10,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/train_utils/freeze.py",
+      "line": 7,
+      "from": "wcmatch",
+      "imports": [
+        "fnmatch"
+      ]
+    },
+    {
+      "path": "training/train_utils/freeze.py",
+      "line": 8,
+      "from": "functools",
+      "imports": [
+        "wraps"
+      ]
+    },
+    {
+      "path": "training/train_utils/freeze.py",
+      "line": 9,
+      "from": "typing",
+      "imports": [
+        "List"
+      ]
+    },
+    {
+      "path": "training/train_utils/freeze.py",
+      "line": 11,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 8,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 9,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 10,
+      "imports": [
+        "math"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 11,
+      "imports": [
+        "random"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 12,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 13,
+      "from": "typing",
+      "imports": [
+        "Union",
+        "Optional"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 14,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 15,
+      "from": "iopath.common.file_io",
+      "imports": [
+        "g_pathmgr"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 16,
+      "imports": [
+        "torch.distributed"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 17,
+      "from": "pathlib",
+      "imports": [
+        "Path"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 18,
+      "from": "typing",
+      "imports": [
+        "Dict",
+        "Iterable",
+        "List"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 22,
+      "from": "collections",
+      "imports": [
+        "defaultdict"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 23,
+      "from": "dataclasses",
+      "imports": [
+        "fields",
+        "is_dataclass"
+      ]
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "line": 24,
+      "from": "typing",
+      "imports": [
+        "Any",
+        "Mapping",
+        "Protocol",
+        "runtime_checkable"
+      ]
+    },
+    {
+      "path": "training/train_utils/gradient_clip.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/train_utils/gradient_clip.py",
+      "line": 8,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "training/train_utils/gradient_clip.py",
+      "line": 9,
+      "from": "typing",
+      "imports": [
+        "Union",
+        "Optional"
+      ]
+    },
+    {
+      "path": "training/train_utils/logging.py",
+      "line": 8,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/train_utils/logging.py",
+      "line": 9,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/train_utils/logging.py",
+      "line": 10,
+      "imports": [
+        "copy"
+      ]
+    },
+    {
+      "path": "training/train_utils/logging.py",
+      "line": 11,
+      "imports": [
+        "sys"
+      ]
+    },
+    {
+      "path": "training/train_utils/logging.py",
+      "line": 12,
+      "imports": [
+        "atexit"
+      ]
+    },
+    {
+      "path": "training/train_utils/logging.py",
+      "line": 14,
+      "imports": [
+        "functools"
+      ]
+    },
+    {
+      "path": "training/train_utils/logging.py",
+      "line": 15,
+      "from": ".general",
+      "imports": [
+        "safe_makedirs"
+      ]
+    },
+    {
+      "path": "training/train_utils/logging.py",
+      "line": 16,
+      "from": "iopath.common.file_io",
+      "imports": [
+        "g_pathmgr"
+      ]
+    },
+    {
+      "path": "training/train_utils/normalization.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/train_utils/normalization.py",
+      "line": 8,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/train_utils/normalization.py",
+      "line": 9,
+      "from": "typing",
+      "imports": [
+        "Optional",
+        "Tuple"
+      ]
+    },
+    {
+      "path": "training/train_utils/normalization.py",
+      "line": 10,
+      "from": "vggt.utils.geometry",
+      "imports": [
+        "closed_form_inverse_se3"
+      ]
+    },
+    {
+      "path": "training/train_utils/normalization.py",
+      "line": 11,
+      "from": "train_utils.general",
+      "imports": [
+        "check_and_fix_inf_nan"
+      ]
+    },
+    {
+      "path": "training/train_utils/optimizer.py",
+      "line": 7,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/train_utils/optimizer.py",
+      "line": 8,
+      "imports": [
+        "itertools"
+      ]
+    },
+    {
+      "path": "training/train_utils/optimizer.py",
+      "line": 9,
+      "from": "typing",
+      "imports": [
+        "Any",
+        "Dict",
+        "List",
+        "Mapping",
+        "Iterable",
+        "Set",
+        "Tuple",
+        "Union"
+      ]
+    },
+    {
+      "path": "training/train_utils/optimizer.py",
+      "line": 11,
+      "imports": [
+        "hydra"
+      ]
+    },
+    {
+      "path": "training/train_utils/optimizer.py",
+      "line": 12,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/train_utils/optimizer.py",
+      "line": 13,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "training/train_utils/optimizer.py",
+      "line": 14,
+      "from": "torch",
+      "imports": [
+        "Tensor"
+      ]
+    },
+    {
+      "path": "training/train_utils/optimizer.py",
+      "line": 86,
+      "from": "wcmatch",
+      "imports": [
+        "fnmatch"
+      ]
+    },
+    {
+      "path": "training/train_utils/tb_writer.py",
+      "line": 7,
+      "imports": [
+        "atexit"
+      ]
+    },
+    {
+      "path": "training/train_utils/tb_writer.py",
+      "line": 8,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/train_utils/tb_writer.py",
+      "line": 9,
+      "imports": [
+        "uuid"
+      ]
+    },
+    {
+      "path": "training/train_utils/tb_writer.py",
+      "line": 10,
+      "from": "typing",
+      "imports": [
+        "Any",
+        "Dict",
+        "Optional",
+        "Union"
+      ]
+    },
+    {
+      "path": "training/train_utils/tb_writer.py",
+      "line": 12,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/train_utils/tb_writer.py",
+      "line": 13,
+      "from": "torch.utils.tensorboard",
+      "imports": [
+        "SummaryWriter"
+      ]
+    },
+    {
+      "path": "training/train_utils/tb_writer.py",
+      "line": 15,
+      "from": ".distributed",
+      "imports": [
+        "get_machine_local_and_dist_rank"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 7,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 21,
+      "imports": [
+        "contextlib"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 22,
+      "imports": [
+        "gc"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 23,
+      "imports": [
+        "json"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 24,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 25,
+      "imports": [
+        "math"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 26,
+      "imports": [
+        "time"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 27,
+      "from": "datetime",
+      "imports": [
+        "timedelta"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 28,
+      "from": "typing",
+      "imports": [
+        "Any",
+        "Dict",
+        "List",
+        "Mapping",
+        "Optional",
+        "Sequence"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 30,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 31,
+      "imports": [
+        "torch.distributed"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 32,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 33,
+      "imports": [
+        "torchvision"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 34,
+      "from": "hydra.utils",
+      "imports": [
+        "instantiate"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 35,
+      "from": "iopath.common.file_io",
+      "imports": [
+        "g_pathmgr"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 37,
+      "from": "train_utils.checkpoint",
+      "imports": [
+        "DDPCheckpointSaver"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 38,
+      "from": "train_utils.distributed",
+      "imports": [
+        "get_machine_local_and_dist_rank"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 39,
+      "from": "train_utils.freeze",
+      "imports": [
+        "freeze_modules"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 40,
+      "from": "train_utils.general",
+      "imports": [
+        "*"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 41,
+      "from": "train_utils.logging",
+      "imports": [
+        "setup_logging"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 42,
+      "from": "train_utils.normalization",
+      "imports": [
+        "normalize_camera_extrinsics_and_points_batch"
+      ]
+    },
+    {
+      "path": "training/trainer.py",
+      "line": 43,
+      "from": "train_utils.optimizer",
+      "imports": [
+        "construct_optimizers"
+      ]
+    },
+    {
+      "path": "vggt/dependency/__init__.py",
+      "line": 1,
+      "from": ".track_modules.track_refine",
+      "imports": [
+        "refine_track"
+      ]
+    },
+    {
+      "path": "vggt/dependency/__init__.py",
+      "line": 2,
+      "from": ".track_modules.blocks",
+      "imports": [
+        "BasicEncoder",
+        "ShallowEncoder"
+      ]
+    },
+    {
+      "path": "vggt/dependency/__init__.py",
+      "line": 3,
+      "from": ".track_modules.base_track_predictor",
+      "imports": [
+        "BaseTrackerPredictor"
+      ]
+    },
+    {
+      "path": "vggt/dependency/distortion.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/distortion.py",
+      "line": 8,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/dependency/distortion.py",
+      "line": 9,
+      "from": "typing",
+      "imports": [
+        "Union"
+      ]
+    },
+    {
+      "path": "vggt/dependency/distortion.py",
+      "line": 157,
+      "imports": [
+        "random"
+      ]
+    },
+    {
+      "path": "vggt/dependency/distortion.py",
+      "line": 158,
+      "imports": [
+        "pycolmap"
+      ]
+    },
+    {
+      "path": "vggt/dependency/distortion.py",
+      "line": 180,
+      "imports": [
+        "pdb"
+      ]
+    },
+    {
+      "path": "vggt/dependency/np_to_pycolmap.py",
+      "line": 7,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/dependency/np_to_pycolmap.py",
+      "line": 8,
+      "imports": [
+        "pycolmap"
+      ]
+    },
+    {
+      "path": "vggt/dependency/np_to_pycolmap.py",
+      "line": 9,
+      "from": ".projection",
+      "imports": [
+        "project_3D_points_np"
+      ]
+    },
+    {
+      "path": "vggt/dependency/projection.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/projection.py",
+      "line": 8,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/dependency/projection.py",
+      "line": 9,
+      "from": ".distortion",
+      "imports": [
+        "apply_distortion"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/base_track_predictor.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/base_track_predictor.py",
+      "line": 8,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/base_track_predictor.py",
+      "line": 9,
+      "from": "einops",
+      "imports": [
+        "rearrange",
+        "repeat"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/base_track_predictor.py",
+      "line": 11,
+      "from": ".blocks",
+      "imports": [
+        "EfficientUpdateFormer",
+        "CorrBlock"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/base_track_predictor.py",
+      "line": 12,
+      "from": ".utils",
+      "imports": [
+        "sample_features4d",
+        "get_2d_embedding",
+        "get_2d_sincos_pos_embed"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 11,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 12,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 13,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 14,
+      "from": "functools",
+      "imports": [
+        "partial"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 15,
+      "from": "typing",
+      "imports": [
+        "Callable"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 16,
+      "imports": [
+        "collections"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 17,
+      "from": "torch",
+      "imports": [
+        "Tensor"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 18,
+      "from": "itertools",
+      "imports": [
+        "repeat"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 20,
+      "from": ".utils",
+      "imports": [
+        "bilinear_sampler"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "line": 22,
+      "from": ".modules",
+      "imports": [
+        "Mlp",
+        "AttnBlock",
+        "CrossAttnBlock",
+        "ResidualBlock"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/modules.py",
+      "line": 8,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/modules.py",
+      "line": 9,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/modules.py",
+      "line": 10,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/modules.py",
+      "line": 11,
+      "from": "functools",
+      "imports": [
+        "partial"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/modules.py",
+      "line": 12,
+      "from": "typing",
+      "imports": [
+        "Callable"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/modules.py",
+      "line": 13,
+      "imports": [
+        "collections"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/modules.py",
+      "line": 14,
+      "from": "torch",
+      "imports": [
+        "Tensor"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/modules.py",
+      "line": 15,
+      "from": "itertools",
+      "imports": [
+        "repeat"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 8,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 9,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 10,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 11,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 12,
+      "from": "functools",
+      "imports": [
+        "partial"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 13,
+      "from": "torch",
+      "imports": [
+        "nn",
+        "einsum"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 14,
+      "from": "einops",
+      "imports": [
+        "rearrange",
+        "repeat"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 15,
+      "from": "einops.layers.torch",
+      "imports": [
+        "Rearrange",
+        "Reduce"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 17,
+      "from": "PIL",
+      "imports": [
+        "Image"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 18,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 19,
+      "from": "typing",
+      "imports": [
+        "Union",
+        "Tuple"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 308,
+      "from": "kornia.utils.grid",
+      "imports": [
+        "create_meshgrid"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "line": 309,
+      "from": "kornia.geometry.subpix",
+      "imports": [
+        "dsnt"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/utils.py",
+      "line": 11,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/utils.py",
+      "line": 12,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/utils.py",
+      "line": 13,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/utils.py",
+      "line": 15,
+      "from": "typing",
+      "imports": [
+        "Optional",
+        "Tuple",
+        "Union"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_modules/utils.py",
+      "line": 16,
+      "from": "einops",
+      "imports": [
+        "rearrange",
+        "repeat"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_predict.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_predict.py",
+      "line": 8,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/dependency/track_predict.py",
+      "line": 9,
+      "from": ".vggsfm_utils",
+      "imports": [
+        "*"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 8,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 9,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 10,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 11,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 12,
+      "from": "functools",
+      "imports": [
+        "partial"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 13,
+      "from": "torch",
+      "imports": [
+        "nn",
+        "einsum"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 14,
+      "from": "einops",
+      "imports": [
+        "rearrange",
+        "repeat"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 15,
+      "from": "einops.layers.torch",
+      "imports": [
+        "Rearrange",
+        "Reduce"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 17,
+      "from": "hydra.utils",
+      "imports": [
+        "instantiate"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 18,
+      "from": "omegaconf",
+      "imports": [
+        "OmegaConf"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 20,
+      "from": ".track_modules.track_refine",
+      "imports": [
+        "refine_track"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 21,
+      "from": ".track_modules.blocks",
+      "imports": [
+        "BasicEncoder",
+        "ShallowEncoder"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "line": 22,
+      "from": ".track_modules.base_track_predictor",
+      "imports": [
+        "BaseTrackerPredictor"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "line": 7,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "line": 8,
+      "imports": [
+        "warnings"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "line": 9,
+      "from": "typing",
+      "imports": [
+        "Dict",
+        "List",
+        "Optional",
+        "Tuple",
+        "Union"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "line": 11,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "line": 12,
+      "imports": [
+        "pycolmap"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "line": 13,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "line": 14,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "line": 15,
+      "from": "lightglue",
+      "imports": [
+        "ALIKED",
+        "SIFT",
+        "SuperPoint"
+      ]
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "line": 17,
+      "from": ".vggsfm_tracker",
+      "imports": [
+        "TrackerPredictor"
+      ]
+    },
+    {
+      "path": "vggt/heads/camera_head.py",
+      "line": 7,
+      "imports": [
+        "math"
+      ]
+    },
+    {
+      "path": "vggt/heads/camera_head.py",
+      "line": 8,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/heads/camera_head.py",
+      "line": 10,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/heads/camera_head.py",
+      "line": 11,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/heads/camera_head.py",
+      "line": 12,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/heads/camera_head.py",
+      "line": 14,
+      "from": "vggt.layers",
+      "imports": [
+        "Mlp"
+      ]
+    },
+    {
+      "path": "vggt/heads/camera_head.py",
+      "line": 15,
+      "from": "vggt.layers.block",
+      "imports": [
+        "Block"
+      ]
+    },
+    {
+      "path": "vggt/heads/camera_head.py",
+      "line": 16,
+      "from": "vggt.heads.head_act",
+      "imports": [
+        "activate_pose"
+      ]
+    },
+    {
+      "path": "vggt/heads/dpt_head.py",
+      "line": 11,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "vggt/heads/dpt_head.py",
+      "line": 12,
+      "from": "typing",
+      "imports": [
+        "List",
+        "Dict",
+        "Tuple",
+        "Union"
+      ]
+    },
+    {
+      "path": "vggt/heads/dpt_head.py",
+      "line": 14,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/heads/dpt_head.py",
+      "line": 15,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/heads/dpt_head.py",
+      "line": 16,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/heads/dpt_head.py",
+      "line": 17,
+      "from": ".head_act",
+      "imports": [
+        "activate_head"
+      ]
+    },
+    {
+      "path": "vggt/heads/dpt_head.py",
+      "line": 18,
+      "from": ".utils",
+      "imports": [
+        "create_uv_grid",
+        "position_grid_to_embed"
+      ]
+    },
+    {
+      "path": "vggt/heads/head_act.py",
+      "line": 8,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/heads/head_act.py",
+      "line": 9,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_head.py",
+      "line": 7,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_head.py",
+      "line": 8,
+      "from": ".dpt_head",
+      "imports": [
+        "DPTHead"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_head.py",
+      "line": 9,
+      "from": ".track_modules.base_track_predictor",
+      "imports": [
+        "BaseTrackerPredictor"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/base_track_predictor.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/base_track_predictor.py",
+      "line": 8,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/base_track_predictor.py",
+      "line": 9,
+      "from": "einops",
+      "imports": [
+        "rearrange",
+        "repeat"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/base_track_predictor.py",
+      "line": 12,
+      "from": ".blocks",
+      "imports": [
+        "EfficientUpdateFormer",
+        "CorrBlock"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/base_track_predictor.py",
+      "line": 13,
+      "from": ".utils",
+      "imports": [
+        "sample_features4d",
+        "get_2d_embedding",
+        "get_2d_sincos_pos_embed"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/base_track_predictor.py",
+      "line": 14,
+      "from": ".modules",
+      "imports": [
+        "Mlp"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/blocks.py",
+      "line": 10,
+      "imports": [
+        "math"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/blocks.py",
+      "line": 11,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/blocks.py",
+      "line": 12,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/blocks.py",
+      "line": 13,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/blocks.py",
+      "line": 15,
+      "from": ".utils",
+      "imports": [
+        "bilinear_sampler"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/blocks.py",
+      "line": 16,
+      "from": ".modules",
+      "imports": [
+        "Mlp",
+        "AttnBlock",
+        "CrossAttnBlock",
+        "ResidualBlock"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/modules.py",
+      "line": 8,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/modules.py",
+      "line": 9,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/modules.py",
+      "line": 10,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/modules.py",
+      "line": 11,
+      "from": "functools",
+      "imports": [
+        "partial"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/modules.py",
+      "line": 12,
+      "from": "typing",
+      "imports": [
+        "Callable"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/modules.py",
+      "line": 13,
+      "imports": [
+        "collections"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/modules.py",
+      "line": 14,
+      "from": "torch",
+      "imports": [
+        "Tensor"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/modules.py",
+      "line": 15,
+      "from": "itertools",
+      "imports": [
+        "repeat"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/utils.py",
+      "line": 11,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/utils.py",
+      "line": 12,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/utils.py",
+      "line": 13,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/heads/track_modules/utils.py",
+      "line": 15,
+      "from": "typing",
+      "imports": [
+        "Optional",
+        "Tuple",
+        "Union"
+      ]
+    },
+    {
+      "path": "vggt/heads/utils.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/heads/utils.py",
+      "line": 8,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/layers/__init__.py",
+      "line": 7,
+      "from": ".mlp",
+      "imports": [
+        "Mlp"
+      ]
+    },
+    {
+      "path": "vggt/layers/__init__.py",
+      "line": 8,
+      "from": ".patch_embed",
+      "imports": [
+        "PatchEmbed"
+      ]
+    },
+    {
+      "path": "vggt/layers/__init__.py",
+      "line": 9,
+      "from": ".swiglu_ffn",
+      "imports": [
+        "SwiGLUFFN",
+        "SwiGLUFFNFused"
+      ]
+    },
+    {
+      "path": "vggt/layers/__init__.py",
+      "line": 10,
+      "from": ".block",
+      "imports": [
+        "NestedTensorBlock"
+      ]
+    },
+    {
+      "path": "vggt/layers/__init__.py",
+      "line": 11,
+      "from": ".attention",
+      "imports": [
+        "MemEffAttention"
+      ]
+    },
+    {
+      "path": "vggt/layers/attention.py",
+      "line": 10,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "vggt/layers/attention.py",
+      "line": 11,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "vggt/layers/attention.py",
+      "line": 12,
+      "imports": [
+        "warnings"
+      ]
+    },
+    {
+      "path": "vggt/layers/attention.py",
+      "line": 14,
+      "from": "torch",
+      "imports": [
+        "Tensor"
+      ]
+    },
+    {
+      "path": "vggt/layers/attention.py",
+      "line": 15,
+      "from": "torch",
+      "imports": [
+        "nn"
+      ]
+    },
+    {
+      "path": "vggt/layers/attention.py",
+      "line": 16,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 10,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 11,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 12,
+      "from": "typing",
+      "imports": [
+        "Callable",
+        "List",
+        "Any",
+        "Tuple",
+        "Dict"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 13,
+      "imports": [
+        "warnings"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 15,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 16,
+      "from": "torch",
+      "imports": [
+        "nn",
+        "Tensor"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 18,
+      "from": ".attention",
+      "imports": [
+        "Attention"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 19,
+      "from": ".drop_path",
+      "imports": [
+        "DropPath"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 20,
+      "from": ".layer_scale",
+      "imports": [
+        "LayerScale"
+      ]
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "line": 21,
+      "from": ".mlp",
+      "imports": [
+        "Mlp"
+      ]
+    },
+    {
+      "path": "vggt/layers/drop_path.py",
+      "line": 11,
+      "from": "torch",
+      "imports": [
+        "nn"
+      ]
+    },
+    {
+      "path": "vggt/layers/layer_scale.py",
+      "line": 8,
+      "from": "typing",
+      "imports": [
+        "Union"
+      ]
+    },
+    {
+      "path": "vggt/layers/layer_scale.py",
+      "line": 10,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/layers/layer_scale.py",
+      "line": 11,
+      "from": "torch",
+      "imports": [
+        "Tensor"
+      ]
+    },
+    {
+      "path": "vggt/layers/layer_scale.py",
+      "line": 12,
+      "from": "torch",
+      "imports": [
+        "nn"
+      ]
+    },
+    {
+      "path": "vggt/layers/mlp.py",
+      "line": 11,
+      "from": "typing",
+      "imports": [
+        "Callable",
+        "Optional"
+      ]
+    },
+    {
+      "path": "vggt/layers/mlp.py",
+      "line": 13,
+      "from": "torch",
+      "imports": [
+        "Tensor",
+        "nn"
+      ]
+    },
+    {
+      "path": "vggt/layers/patch_embed.py",
+      "line": 10,
+      "from": "typing",
+      "imports": [
+        "Callable",
+        "Optional",
+        "Tuple",
+        "Union"
+      ]
+    },
+    {
+      "path": "vggt/layers/patch_embed.py",
+      "line": 12,
+      "from": "torch",
+      "imports": [
+        "Tensor"
+      ]
+    },
+    {
+      "path": "vggt/layers/patch_embed.py",
+      "line": 13,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/layers/rope.py",
+      "line": 17,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/layers/rope.py",
+      "line": 18,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/layers/rope.py",
+      "line": 19,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/layers/rope.py",
+      "line": 20,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/layers/rope.py",
+      "line": 21,
+      "from": "typing",
+      "imports": [
+        "Dict",
+        "Tuple"
+      ]
+    },
+    {
+      "path": "vggt/layers/swiglu_ffn.py",
+      "line": 6,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "vggt/layers/swiglu_ffn.py",
+      "line": 7,
+      "from": "typing",
+      "imports": [
+        "Callable",
+        "Optional"
+      ]
+    },
+    {
+      "path": "vggt/layers/swiglu_ffn.py",
+      "line": 8,
+      "imports": [
+        "warnings"
+      ]
+    },
+    {
+      "path": "vggt/layers/swiglu_ffn.py",
+      "line": 10,
+      "from": "torch",
+      "imports": [
+        "Tensor",
+        "nn"
+      ]
+    },
+    {
+      "path": "vggt/layers/swiglu_ffn.py",
+      "line": 11,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "line": 10,
+      "from": "functools",
+      "imports": [
+        "partial"
+      ]
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "line": 11,
+      "imports": [
+        "math"
+      ]
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "line": 12,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "line": 13,
+      "from": "typing",
+      "imports": [
+        "Sequence",
+        "Tuple",
+        "Union",
+        "Callable"
+      ]
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "line": 15,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "line": 16,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "line": 17,
+      "from": "torch.utils.checkpoint",
+      "imports": [
+        "checkpoint"
+      ]
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "line": 18,
+      "from": "torch.nn.init",
+      "imports": [
+        "trunc_normal_"
+      ]
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "line": 19,
+      "from": ".",
+      "imports": [
+        "Mlp",
+        "PatchEmbed",
+        "SwiGLUFFNFused",
+        "MemEffAttention",
+        "NestedTensorBlock"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 7,
+      "imports": [
+        "logging"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 8,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 9,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 10,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 11,
+      "from": "torch.utils.checkpoint",
+      "imports": [
+        "checkpoint"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 12,
+      "from": "typing",
+      "imports": [
+        "Optional",
+        "Tuple",
+        "Union",
+        "List",
+        "Dict",
+        "Any"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 14,
+      "from": "vggt.layers",
+      "imports": [
+        "PatchEmbed"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 15,
+      "from": "vggt.layers.block",
+      "imports": [
+        "Block"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 16,
+      "from": "vggt.layers.rope",
+      "imports": [
+        "RotaryPositionEmbedding2D",
+        "PositionGetter"
+      ]
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "line": 17,
+      "from": "vggt.layers.vision_transformer",
+      "imports": [
+        "vit_small",
+        "vit_base",
+        "vit_large",
+        "vit_giant2"
+      ]
+    },
+    {
+      "path": "vggt/models/vggt.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/models/vggt.py",
+      "line": 8,
+      "imports": [
+        "torch.nn"
+      ]
+    },
+    {
+      "path": "vggt/models/vggt.py",
+      "line": 9,
+      "from": "huggingface_hub",
+      "imports": [
+        "PyTorchModelHubMixin"
+      ]
+    },
+    {
+      "path": "vggt/models/vggt.py",
+      "line": 11,
+      "from": "vggt.models.aggregator",
+      "imports": [
+        "Aggregator"
+      ]
+    },
+    {
+      "path": "vggt/models/vggt.py",
+      "line": 12,
+      "from": "vggt.heads.camera_head",
+      "imports": [
+        "CameraHead"
+      ]
+    },
+    {
+      "path": "vggt/models/vggt.py",
+      "line": 13,
+      "from": "vggt.heads.dpt_head",
+      "imports": [
+        "DPTHead"
+      ]
+    },
+    {
+      "path": "vggt/models/vggt.py",
+      "line": 14,
+      "from": "vggt.heads.track_head",
+      "imports": [
+        "TrackHead"
+      ]
+    },
+    {
+      "path": "vggt/utils/geometry.py",
+      "line": 7,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "vggt/utils/geometry.py",
+      "line": 8,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/utils/geometry.py",
+      "line": 9,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/utils/geometry.py",
+      "line": 12,
+      "from": "vggt.dependency.distortion",
+      "imports": [
+        "apply_distortion",
+        "iterative_undistortion",
+        "single_undistortion"
+      ]
+    },
+    {
+      "path": "vggt/utils/helper.py",
+      "line": 7,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/utils/load_fn.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/utils/load_fn.py",
+      "line": 8,
+      "from": "PIL",
+      "imports": [
+        "Image"
+      ]
+    },
+    {
+      "path": "vggt/utils/load_fn.py",
+      "line": 9,
+      "from": "torchvision",
+      "imports": [
+        "transforms"
+      ]
+    },
+    {
+      "path": "vggt/utils/load_fn.py",
+      "line": 10,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/utils/pose_enc.py",
+      "line": 7,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/utils/pose_enc.py",
+      "line": 8,
+      "from": ".rotation",
+      "imports": [
+        "quat_to_mat",
+        "mat_to_quat"
+      ]
+    },
+    {
+      "path": "vggt/utils/rotation.py",
+      "line": 9,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/utils/rotation.py",
+      "line": 10,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/utils/rotation.py",
+      "line": 11,
+      "imports": [
+        "torch.nn.functional"
+      ]
+    },
+    {
+      "path": "vggt/utils/visual_track.py",
+      "line": 7,
+      "imports": [
+        "cv2"
+      ]
+    },
+    {
+      "path": "vggt/utils/visual_track.py",
+      "line": 8,
+      "imports": [
+        "torch"
+      ]
+    },
+    {
+      "path": "vggt/utils/visual_track.py",
+      "line": 9,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "vggt/utils/visual_track.py",
+      "line": 10,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "vggt/utils/visual_track.py",
+      "line": 22,
+      "imports": [
+        "matplotlib.cm"
+      ]
+    },
+    {
+      "path": "vggt/utils/visual_track.py",
+      "line": 23,
+      "imports": [
+        "matplotlib.colors"
+      ]
+    },
+    {
+      "path": "vggt/utils/visual_track.py",
+      "line": 119,
+      "imports": [
+        "matplotlib"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 7,
+      "imports": [
+        "trimesh"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 8,
+      "imports": [
+        "gradio"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 9,
+      "imports": [
+        "numpy"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 10,
+      "imports": [
+        "matplotlib"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 11,
+      "from": "scipy.spatial.transform",
+      "imports": [
+        "Rotation"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 12,
+      "imports": [
+        "copy"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 13,
+      "imports": [
+        "cv2"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 14,
+      "imports": [
+        "os"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 15,
+      "imports": [
+        "requests"
+      ]
+    },
+    {
+      "path": "visual_util.py",
+      "line": 89,
+      "imports": [
+        "onnxruntime"
+      ]
+    }
+  ]
+}

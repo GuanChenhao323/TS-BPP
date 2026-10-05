@@ -1,0 +1,37 @@
+{
+  "config_path": "/data/guanchenhao/ts_bpp/audit/author_combination_reference_seed2_v1_20261001/rank2/libero_config/config.yaml",
+  "config_sha256": "37a8c1b7ef967e9922a09e6947794f95d58046b42b9568ad86bb2c539b517137",
+  "config": {
+    "assets": "/home/guanchenhao/BPP/deps/LIBERO/libero/libero/assets",
+    "bddl_files": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files",
+    "benchmark_root": "/home/guanchenhao/BPP/deps/LIBERO/libero/libero",
+    "datasets": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data",
+    "init_states": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files"
+  },
+  "files": [
+    {
+      "config_key": "bddl_files",
+      "path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet.bddl",
+      "bytes": 3032,
+      "sha256": "3638367f80085d0bae84e53e116dbd77742198cf1e44c1b66616941cd6eccb4e",
+      "git_blob_oid": "0c724bf9ee4000b99eeb6003bb3134e3deab5b22",
+      "local_sha256": "3638367f80085d0bae84e53e116dbd77742198cf1e44c1b66616941cd6eccb4e",
+      "inventory_git_blob_oid": "0c724bf9ee4000b99eeb6003bb3134e3deab5b22",
+      "matches_local_and_pinned_inventory": true
+    },
+    {
+      "config_key": "init_states",
+      "path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/init_files/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet.pruned_init",
+      "bytes": 3608,
+      "sha256": "9c7dc2d2e454a2d2194748aa0a3d7a0715c76ea0ae45c0b52c20fa4b55c28df5",
+      "git_blob_oid": "9bf262cf34d0e7e85bd6e37153f6069055a717ca",
+      "local_sha256": "9c7dc2d2e454a2d2194748aa0a3d7a0715c76ea0ae45c0b52c20fa4b55c28df5",
+      "inventory_git_blob_oid": "9bf262cf34d0e7e85bd6e37153f6069055a717ca",
+      "matches_local_and_pinned_inventory": true
+    }
+  ],
+  "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet",
+  "repo": "austinpatel/libero_gen_spatial_combination_hdf5",
+  "revision": "34503f3b51883acf175247b94dd55b2bdc2e1d96",
+  "inventory_sha256": "1576eef7f21deeb850272df0a9dffec6cd0914a4a106375d2b37edc27d8e08b9"
+}

@@ -1,0 +1,70 @@
+{
+  "utc": "2026-10-01T07:17:24.120904+00:00",
+  "previous_state": {
+    "launched_events": [],
+    "status": "watching",
+    "pid": 252423,
+    "thread_id": "01a0f145-ca89-7241-8676-989ae840a870",
+    "interval_seconds": 600,
+    "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+    "started_utc": "2026-09-30T10:02:44.549950+00:00",
+    "stop_file": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/libero_acquisition_watch.stop",
+    "consecutive_errors": 0,
+    "snapshot": {
+      "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+      "report": "/data/guanchenhao/ts_bpp/audit/acquire_gen25_resume1_20260930.json",
+      "run_id": "acquire_gen25_resume1_20260930",
+      "status": "running",
+      "phase": "relaying_or_verifying_source",
+      "completed_files": 481,
+      "planned_files": 495,
+      "current_task": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+      "error": null,
+      "report_mtime_ns": 1790838699276511855,
+      "staging_signature": [
+        [
+          "5245dc7267160ace610be912e1ce317bf3c84a08d40b7b592b27149373579c47.hdf5.part",
+          1186988032,
+          1790838932300285009
+        ]
+      ],
+      "lock_present": true,
+      "completion_validated": false,
+      "acquisition_process_alive": true
+    },
+    "checked_utc": "2026-10-01T07:15:32.799454+00:00",
+    "progress_signature": "{\"report_mtime_ns\": 1790838699276511855, \"run_id\": \"acquire_gen25_resume1_20260930\", \"staging_signature\": [[\"5245dc7267160ace610be912e1ce317bf3c84a08d40b7b592b27149373579c47.hdf5.part\", 1186988032, 1790838932300285009]]}",
+    "progress_at": 1790838931.4144742,
+    "next_check_epoch": 1790839532.799484
+  },
+  "previous_process": {
+    "pid": 252423,
+    "start_ticks": "113546236",
+    "command": [
+      "/usr/bin/python",
+      "-u",
+      "/home/suat_wxb/Desktop/umi/TS_BPP/tools/watch_libero_acquisition.py",
+      "--workspace",
+      "/home/suat_wxb/Desktop/umi",
+      "--thread-id",
+      "01a0f145-ca89-7241-8676-989ae840a870",
+      "--interval",
+      "600"
+    ]
+  },
+  "interval_seconds": 600,
+  "new_pid": 863379,
+  "new_command": [
+    "/usr/bin/python",
+    "-u",
+    "/home/suat_wxb/Desktop/umi/TS_BPP/tools/watch_libero_acquisition.py",
+    "--workspace",
+    "/home/suat_wxb/Desktop/umi",
+    "--thread-id",
+    "01a0f145-ca89-7241-8676-989ae840a870",
+    "--interval",
+    "600"
+  ],
+  "status": "old_exited_new_started",
+  "finished_utc": "2026-10-01T07:17:32.946733+00:00"
+}

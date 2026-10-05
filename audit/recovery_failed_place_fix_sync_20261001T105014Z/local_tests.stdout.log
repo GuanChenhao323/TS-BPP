@@ -1,0 +1,22 @@
+test_absolute_action_is_recorded_at_execution_time (test_collect_libero_recovery.RecoveryTests) ... ok
+test_actual_native_complete_stage_dispatch_uses_current_env (test_collect_libero_recovery.RecoveryTests) ... ok
+test_audit_directory_is_separate_from_policy_data (test_collect_libero_recovery.RecoveryTests) ... ok
+test_closing_reference_binds_its_own_gl_context (test_collect_libero_recovery.RecoveryTests) ... ok
+test_continuous_miss_retry_success_and_time_contract (test_collect_libero_recovery.RecoveryTests) ... ok
+test_controller_return_alone_does_not_prove_offset (test_collect_libero_recovery.RecoveryTests) ... ok
+test_failed_place_preserves_held_state_without_extra_open_actions (test_collect_libero_recovery.RecoveryTests) ... ok
+test_failed_trial_plan_and_error_preserved_without_importing_simulator (test_collect_libero_recovery.RecoveryTests) ... ok
+test_insufficient_lift_and_inconsistent_contact_remain_ambiguous (test_collect_libero_recovery.RecoveryTests) ... ok
+test_intervention_that_grasps_is_not_failure (test_collect_libero_recovery.RecoveryTests) ... ok
+test_protocol_bounds_and_no_sim_import (test_collect_libero_recovery.RecoveryTests) ... ok
+test_reset_bypass_and_step_budget_rejected (test_collect_libero_recovery.RecoveryTests) ... ok
+test_skipped_approach_is_not_missed_grasp (test_collect_libero_recovery.RecoveryTests) ... ok
+test_source_role_task_hash_and_native_primitive_limits (test_collect_libero_recovery.RecoveryTests) ... ok
+test_successful_place_keeps_native_release_and_stable_audit (test_collect_libero_recovery.RecoveryTests) ... ok
+test_transient_contact_is_not_called_missed_grasp (test_collect_libero_recovery.RecoveryTests) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.387s
+
+OK
+{"status": "error_preserved", "outcome": null, "manifest": "/tmp/tmpk6w7nkfp/trial/manifest.json"}

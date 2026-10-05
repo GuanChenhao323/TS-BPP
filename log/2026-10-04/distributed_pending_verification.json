@@ -1,0 +1,43 @@
+{
+  "status": "passed_two_rank_pending_rollout_failure_exact_resume",
+  "world_size": 2,
+  "backend": "CPU_Gloo",
+  "production_network": false,
+  "checks": [
+    {
+      "rank": 0,
+      "status": "exact_match",
+      "epoch": 3,
+      "optimizer_updates": 6,
+      "resume_did_not_repeat_training": true,
+      "compared": [
+        "raw_model",
+        "AdamW",
+        "scheduler",
+        "EMA",
+        "counters",
+        "next_rank_RNG",
+        "combined_training_losses"
+      ]
+    },
+    {
+      "rank": 1,
+      "status": "exact_match",
+      "epoch": 3,
+      "optimizer_updates": 6,
+      "resume_did_not_repeat_training": true,
+      "compared": [
+        "raw_model",
+        "AdamW",
+        "scheduler",
+        "EMA",
+        "counters",
+        "next_rank_RNG",
+        "combined_training_losses"
+      ]
+    }
+  ],
+  "scope": "real stochastic toy lifecycle and full rank serialization; no task-success claim",
+  "same_frozen_source_required": true,
+  "retention": "Toy keep_last=None retains historical bundles; production keep_last=1"
+}

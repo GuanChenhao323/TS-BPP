@@ -1,0 +1,47 @@
+{
+  "started_utc": "2026-10-01T10:07:33.439427+00:00",
+  "finished_utc": "2026-10-01T10:07:39.430342+00:00",
+  "command": [
+    "/home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/bin/python",
+    "-B",
+    "-m",
+    "unittest",
+    "test_causal_eval_replay",
+    "test_causal_replay",
+    "test_canonical_libero_hooks",
+    "test_hdf5_replay",
+    "test_weak_alignment",
+    "test_extract_weak_window_features",
+    "test_evaluate_formal_bpp",
+    "test_audit_eval_prompt_time",
+    "test_evaluate_author_bpp"
+  ],
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "PYTHONPATH": "TS_BPP/implementation:TS_BPP/implementation/tests:TS_BPP/tools:BPP:BPP/deps/LIBERO:BPP/deps/robomimic",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "exit_code": 0,
+  "tests_run": 85,
+  "wall_seconds": 5.990910785039887,
+  "input": "CPU synthetic HDF5, policy stubs and weak-alignment fixtures; no real TEST replay or W review",
+  "gpu_jobs_started": 0,
+  "epochs_run": 0,
+  "log": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/eval_and_weak_protocol_validation_20261001.log",
+  "files": {
+    "implementation/tsbpp/causal_eval_replay.py": "2930e9541e88f3695dbea4a88af7b59317fb7322c38f5371a3cd518629951443",
+    "implementation/tsbpp/canonical_libero_runner.py": "b09c71ad6266a378c11df082183966c4f29069c2d1d8cf7ff2106ba8b5709dbb",
+    "implementation/tsbpp/weak_alignment.py": "b7acce2ca5cea9f642eb94a46a7450bf7ba4b9aff202bdead01fe0df542716b8",
+    "tools/evaluate_formal_bpp.py": "65e9b83c046f517d047a54eaf1466277e982822b4615a886674a39205bd43174",
+    "tools/audit_eval_prompt_time.py": "881ee3667cd826236931626ede829687eae48e98e6ec3117aa9b38ee0150c470",
+    "implementation/tests/test_causal_eval_replay.py": "f1c97c1a34118764da518a537836b9dec3999e10fb75192b8320b836d24a4644",
+    "implementation/tests/test_causal_replay.py": "500db8cb76551a038567e3cf450b046147c6cb95740c0cb88e67d034d98c750a",
+    "implementation/tests/test_canonical_libero_hooks.py": "9e8234d82f02ece3053390369f9bed11a4b52f35772bee001f57b3589ab2fda4",
+    "implementation/tests/test_hdf5_replay.py": "be289beaec693eb336a33b6df1b7106018d46c62b86d979885bad987f34f1909",
+    "implementation/tests/test_weak_alignment.py": "2f2e1341d71af37066e4067fce4b0ae7b2ddb06598e99029b4db34d795c65b1e",
+    "tools/test_extract_weak_window_features.py": "b407d445c1ace45953e814eb9d32c42e80df010ff7b69ae855fd42e6fbf63e9e",
+    "tools/test_evaluate_formal_bpp.py": "d10c8c7b1196c7cfb65aa9ae143ff5f04c9b3d0cd5f04a028b9bd47caa938692",
+    "tools/test_audit_eval_prompt_time.py": "168c613485242d364471504ac7734e7cfbcaef63ce80cf6993a4b87363f597aa",
+    "tools/test_evaluate_author_bpp.py": "bc4117105c2b9c683e297a40c4e740e9e0a925619a926f9e9395b36fa594f795"
+  }
+}

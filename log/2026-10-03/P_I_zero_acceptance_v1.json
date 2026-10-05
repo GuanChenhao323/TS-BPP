@@ -1,0 +1,110 @@
+{
+  "status": "passed_two_fixed_real_batches",
+  "optimizer_steps": 0,
+  "accepted": [
+    {
+      "path": "/home/guanchenhao/TS_BPP/log/2026-10-03/P_I_demo_39_zero_v1.json",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_39",
+      "match_loss": 0.7386412024497986,
+      "mapped_g": 14,
+      "verifier": {
+        "trainable": 40,
+        "nonzero": 40,
+        "finite": true
+      }
+    },
+    {
+      "path": "/home/guanchenhao/TS_BPP/log/2026-10-03/P_I_demo_48_zero_v1.json",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_48",
+      "match_loss": 0.7366408109664917,
+      "mapped_g": 16,
+      "verifier": {
+        "trainable": 40,
+        "nonzero": 40,
+        "finite": true
+      }
+    }
+  ],
+  "comparison": [
+    {
+      "demo": 39,
+      "actor_forward_action_loss_unchanged": true,
+      "predicted_boundaries_unchanged": true,
+      "causal_reference_unchanged": true,
+      "P_S": {
+        "compatible": [
+          13,
+          1
+        ],
+        "match_loss": 0.0,
+        "effect_weight": 0.0,
+        "verifier": {
+          "trainable": 40,
+          "nonzero": 0,
+          "finite": true
+        }
+      },
+      "P_I": {
+        "compatible": [
+          15,
+          2
+        ],
+        "match_loss": 0.7386412024497986,
+        "effect_weight": 6.0,
+        "verifier": {
+          "trainable": 40,
+          "nonzero": 40,
+          "finite": true
+        },
+        "evidence": {
+          "trainable": 44,
+          "nonzero": 44,
+          "finite": true
+        }
+      },
+      "P_S_report_sha256": "ddb6a262738769c1c8ffc172b70dab6296829b00884e7b1138c73c45bac7400d",
+      "P_I_report_sha256": "43d9fed3e1527ba5b55fc5bb26537ccf6f5378adba63f55a851a2b5009302613"
+    },
+    {
+      "demo": 48,
+      "actor_forward_action_loss_unchanged": true,
+      "predicted_boundaries_unchanged": true,
+      "causal_reference_unchanged": true,
+      "P_S": {
+        "compatible": [
+          15,
+          1
+        ],
+        "match_loss": 0.0,
+        "effect_weight": 0.0,
+        "verifier": {
+          "trainable": 40,
+          "nonzero": 0,
+          "finite": true
+        }
+      },
+      "P_I": {
+        "compatible": [
+          17,
+          2
+        ],
+        "match_loss": 0.7366408109664917,
+        "effect_weight": 6.0,
+        "verifier": {
+          "trainable": 40,
+          "nonzero": 40,
+          "finite": true
+        },
+        "evidence": {
+          "trainable": 44,
+          "nonzero": 44,
+          "finite": true
+        }
+      },
+      "P_S_report_sha256": "3e7548ff2ca9819a9ee3e6fce9047482916c9de70013fd7c9be37df8d15ef214",
+      "P_I_report_sha256": "7bb9d26399cbf1d4fd424ceba02e6120b58bc0bda8a8f884ff8513e61c043a88"
+    }
+  ],
+  "physical_source_manifest_unchanged": true,
+  "no_policy_success_claim": true
+}

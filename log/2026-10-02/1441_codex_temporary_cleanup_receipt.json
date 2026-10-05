@@ -1,0 +1,19 @@
+{
+  "created_utc": "2026-10-02T06:43:31.049774+00:00",
+  "deleted": [
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1412_code_sync_transport.tar.gz",
+      "bytes": 651551,
+      "sha256": "c436ad154e5519ff126ca9fafe33c81f06234d8e2fd74dc7c8155205db6220bb"
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/tmp/mpl_observation_audit_20261002/fontlist-v390.json",
+      "bytes": 26596,
+      "sha256": "fa5e7ae480b093c65933cde6a358e43c8eb9c6a1e7ce74be7d5e95b390377db1"
+    }
+  ],
+  "verified_absent": true,
+  "reason": "Verified transport already extracted and source/output hashes match; disposable matplotlib font cache from completed diagnostic.",
+  "recursive_delete_used": false,
+  "preserved": "Datasets, checkpoints, feature bundles, source, reports and historical failures."
+}

@@ -1,0 +1,37 @@
+......................./home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/lib/python3.10/site-packages/gym/envs/registration.py:250: DeprecationWarning: SelectableGroups dict interface is deprecated. Use select.
+  for plugin in metadata.entry_points().get(entry_point, []):
+/home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/lib/python3.10/site-packages/skimage/util/dtype.py:27: DeprecationWarning: `np.bool8` is a deprecated alias for `np.bool_`.  (Deprecated NumPy 1.24)
+  np.bool8: (False, True),
+E........pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+.......................................................
+======================================================================
+ERROR: setUpClass (test_cross_episode_batching.CrossEpisodeBatchingTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/suat_wxb/Desktop/umi/TS_BPP/implementation/tests/test_cross_episode_batching.py", line 24, in setUpClass
+    cls.workspace = importlib.import_module("tsbpp.cross_episode_workspace")
+  File "/home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/lib/python3.10/importlib/__init__.py", line 126, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+  File "<frozen importlib._bootstrap>", line 1050, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1027, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1006, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 688, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 883, in exec_module
+  File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+  File "/home/suat_wxb/Desktop/umi/TS_BPP/implementation/tsbpp/cross_episode_workspace.py", line 15, in <module>
+    from behavior_prompting.train_network.workspace import train_policy_workspace as native_workspace
+  File "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py", line 24, in <module>
+    from behavior_prompting.train_network.utils.load_env import load_env_runner, env_rollout
+  File "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/utils/load_env.py", line 20, in <module>
+    discover_and_register_benchmarks()
+  File "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/utils/libero_util.py", line 59, in discover_and_register_benchmarks
+    libero_datasets_dir = get_libero_path('datasets')
+  File "/home/suat_wxb/Desktop/umi/BPP/deps/LIBERO/libero/libero/__init__.py", line 39, in get_libero_path
+    with open(config_file, "r") as f:
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tsbpp-libero-config-test-mj168oy_/config.yaml'
+
+----------------------------------------------------------------------
+Ran 86 tests in 3.253s
+
+FAILED (errors=1)

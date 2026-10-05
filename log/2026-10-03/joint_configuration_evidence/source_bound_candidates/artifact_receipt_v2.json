@@ -1,0 +1,30 @@
+{
+  "artifact_receipt.json": {
+    "bytes": 798,
+    "sha256": "c79a657cf327daff564b780c8269ee09c30161f02e8924e80afac24a89487a40"
+  },
+  "chain_candidate.yaml": {
+    "bytes": 1259247,
+    "sha256": "8456b3c55070858e71f6ece156add4739ee3c7403d1bcf74de1c3f876094482b"
+  },
+  "combination_candidate.yaml": {
+    "bytes": 847928,
+    "sha256": "c61ce49e0a8ff8875902f0c3b9e6215ab9f275ad092a1745100f107ed9c6c87b"
+  },
+  "executed_body.py": {
+    "bytes": 6041,
+    "sha256": "f2df3b84f84a54f003ebc5f46631c79a10f9af1e32d38ef164dbeebbc49f50e0"
+  },
+  "executed_package.json": {
+    "bytes": 4543,
+    "sha256": "f2f7af1b33ed16e46c791a728fe3309eef3d1bf08e762347203298ad5c5388f7"
+  },
+  "executed_stdin.py": {
+    "bytes": 12152,
+    "sha256": "2271454b065a79124ead0624e66d7a78f7e7d7e11cccf27101834dbe0d2727ee"
+  },
+  "report.json": {
+    "bytes": 4523,
+    "sha256": "d7f0ac6e47fdc3607769f00f9509fdfaad67b86f7729a6ac2a31701a9b57799a"
+  }
+}

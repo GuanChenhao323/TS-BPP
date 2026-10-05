@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "scope_exact_parent_entries_and_order": true,
+  "scope_sha256": "b96bbf3f7afcd26ce2ca7faf3c804e35ed9788bfa871c77decebd122a106e8de",
+  "parent_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "source_snapshot_sha256": "497ff844a1d5f85c692fa0589f6130db6e67328d412b6ff3dfff01c00d52e31c",
+  "sidecar_manifest_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+  "counts_by_directory_role": {
+    "libero_goal_chain_firststep_view/train": 420,
+    "libero_goal_chain_firststep_view/val": 105,
+    "libero_goal_chain_secondstep_view/train": 2920,
+    "libero_goal_chain_secondstep_view/val": 730,
+    "libero_goal_chain_selected_inverse_view/train": 2880,
+    "libero_goal_chain_selected_inverse_view/val": 720
+  },
+  "task_counts_by_directory": {
+    "libero_goal_chain_firststep_view": 21,
+    "libero_goal_chain_secondstep_view": 146,
+    "libero_goal_chain_selected_inverse_view": 144
+  },
+  "first_clock_counts_by_role": {
+    "train/0.25000000000000017": 3120,
+    "val/0.25000000000000017": 780,
+    "train/0.5000000000000003": 3100,
+    "val/0.5000000000000003": 775
+  },
+  "state_dt_min_max": [
+    0.04999999999997229,
+    0.0500000000000167
+  ],
+  "new_29_strata_role_counts": {
+    "5/train": 567,
+    "3/train": 13,
+    "5/val": 143,
+    "3/val": 2
+  },
+  "source_canonical_bytes_sum": 83540508454,
+  "validated_unique_uids": 7775,
+  "protocol_assumption": "Generalize macro post-action ordering from reviewed saved-source strata to matching TRAIN-file train/val episodes with exact full-sequence joint +1 and state-clock checks. This is a protocol assumption, not per-UID RGB timestamp verification or a success/completion label.",
+  "per_uid_rgb_verified": false,
+  "semantic_labels_generated": false,
+  "gpu_used": false,
+  "training_started": false
+}

@@ -1,0 +1,696 @@
+{
+  "schema": "tsbpp-official-training-protocol-1",
+  "created_utc": "2026-10-01T06:48:25.203899+00:00",
+  "purpose": "Original configuration capture only; no training has been launched",
+  "tool_sha256": "c4ff847fad9d1eb18f519f9fe1d34ca3ca45c2e271004a1d9c729dfaf663d998",
+  "suites": {
+    "combination": {
+      "resolved_path": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/original_bpp_training_protocol_20261001/combination.official.resolved.yaml",
+      "resolved_sha256": "5f21384f9fd762427bafc8bcb05e1f0aca9e65524cc77ca0c6e6838426f1e0b0",
+      "resolved_bytes": 38235,
+      "schema": "tsbpp-official-training-protocol-1",
+      "status": "validated_configuration_only",
+      "suite": "combination",
+      "official_training": {
+        "max_train_steps": null,
+        "max_val_steps": 64,
+        "sample_size": 64,
+        "sample_max_tasks": 5,
+        "seed": 0,
+        "tqdm_interval_sec": 1.0,
+        "repeat_dataset_n_times": 1,
+        "use_cached_normalizer": false,
+        "override_cached_normalizer": false,
+        "rollout": {
+          "enable_expensive_vis_every": 1,
+          "enable_expensive_vis_last_epoch": true,
+          "intermediate_max_tasks": 20,
+          "intermediate_init_runner_kwargs": {
+            "n_test": 5,
+            "n_train": 5,
+            "n_test_vis": 5,
+            "n_train_vis": 5
+          }
+        },
+        "compilation_plugin": {
+          "_target_": "accelerate.utils.TorchDynamoPlugin",
+          "backend": "inductor",
+          "mode": "default",
+          "fullgraph": false,
+          "dynamic": true,
+          "disable": true
+        },
+        "group_dataloader_by_task": {
+          "enabled": true,
+          "balanced": true,
+          "log_frequency": false
+        },
+        "gradient_accumulate_every": 1,
+        "lr_scheduler": "cosine",
+        "lr_warmup_proportion": 0.05,
+        "use_ema": true,
+        "freeze_encoder": false,
+        "mixed_precision": "bf16",
+        "clip_grad_norm": 0.3,
+        "num_epochs": 13,
+        "rollout_every": 3,
+        "sample_every": 3,
+        "val_every": 3
+      },
+      "official_optimizer": {
+        "lr": 5e-05,
+        "weight_decay": 1e-06,
+        "betas": [
+          0.95,
+          0.999
+        ]
+      },
+      "official_ema": {
+        "_target_": "diffusers.training_utils.EMAModel",
+        "inv_gamma": 1.0,
+        "decay": 0.9999,
+        "min_decay": 0.0,
+        "power": 0.75,
+        "update_after_step": 0
+      },
+      "official_dataloader": {
+        "batch_size": 100,
+        "num_workers": 8,
+        "persistent_workers": false,
+        "pin_memory": true,
+        "shuffle": true
+      },
+      "official_val_dataloader": {
+        "batch_size": 16,
+        "num_workers": 8,
+        "persistent_workers": false,
+        "pin_memory": true,
+        "shuffle": false
+      },
+      "world_size": 1,
+      "native_global_batch_size": 100,
+      "native_global_batch_is_nominal": true,
+      "native_scaled_lr_argument": 5e-05,
+      "accepted_changes": [],
+      "official_sources": {
+        "bpp_commit": "ec29e62dde999ac3423df7d99a773c1dd28b480e",
+        "config_root": "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/config",
+        "config_tree_files": {
+          "behavior_prompting/train_network/config/draw_policy_base.yaml": {
+            "sha256": "808317537ca3dcd6c265e5092153fefb1ce9f4efa2c0e0a4399caeed4de9a02f",
+            "bytes": 305
+          },
+          "behavior_prompting/train_network/config/draw_policy_dunet_goal_image.yaml": {
+            "sha256": "7d4d9e346be400b63766919d3b20630dee9e416134145c5678fc138bb66fc4d9",
+            "bytes": 687
+          },
+          "behavior_prompting/train_network/config/draw_policy_dunetp.yaml": {
+            "sha256": "d8d2cbb0c20da8a2432d5d7fd1f048c678339ee746a4850e5fcc51e68de5e87a",
+            "bytes": 1140
+          },
+          "behavior_prompting/train_network/config/draw_policy_icrt.yaml": {
+            "sha256": "22a3f58c64b74980de6265c3d7a92636d7a3069277298a4c8e63e350d823a6b9",
+            "bytes": 1257
+          },
+          "behavior_prompting/train_network/config/libero_policy_base.yaml": {
+            "sha256": "ff3fe7c31b1f0fa9667d27126e0bd35d494a6a09e6ea46e9c4c5265e141f21fb",
+            "bytes": 420
+          },
+          "behavior_prompting/train_network/config/libero_policy_dunet_goal_image.yaml": {
+            "sha256": "1fd5c438da076b39ad5391344ee470dc00ea4f8c6a7adc3526b8b27a5678aab3",
+            "bytes": 228
+          },
+          "behavior_prompting/train_network/config/libero_policy_dunet_language.yaml": {
+            "sha256": "c6152c973fdcb6e78372081cfb9d12104422062450385f2df066ba814c88d79e",
+            "bytes": 752
+          },
+          "behavior_prompting/train_network/config/libero_policy_dunetp.yaml": {
+            "sha256": "015d385931824c1981cf3214d8e3bbb4475429b7750b4ad517d2063773cb00fc",
+            "bytes": 1483
+          },
+          "behavior_prompting/train_network/config/model/diffusion_transformer.yaml": {
+            "sha256": "d5de8274e2841650b0e3f222e60a693fa90304b899b91becbf3cdeff23aff3e1",
+            "bytes": 1227
+          },
+          "behavior_prompting/train_network/config/model/diffusion_transformer_base.yaml": {
+            "sha256": "5c7cd045172346a4dace6715e7c9fd67f52068afac758ed933b03960b519a9a6",
+            "bytes": 752
+          },
+          "behavior_prompting/train_network/config/model/diffusion_unet.yaml": {
+            "sha256": "4408d179c241f3873136cf61ab783b368dfeaa1e763a98cc6e70263f132fc0e8",
+            "bytes": 1285
+          },
+          "behavior_prompting/train_network/config/model/diffusion_unet_base.yaml": {
+            "sha256": "54461122aabd61d9765bb2a8f51b8a2cf4d5e09771c3c269a390f8f9e37db917",
+            "bytes": 825
+          },
+          "behavior_prompting/train_network/config/model/icrt.yaml": {
+            "sha256": "b2eb6170ce726e2e067517baba5acb2234cfee6a94d1a8dfef75c9a2635b82f5",
+            "bytes": 2343
+          },
+          "behavior_prompting/train_network/config/model/obs_encoder/pair_prompt_encoder.yaml": {
+            "sha256": "180935fed5d782df94c7c736b316ca4dfb8383b0186d8b913fe16a13ed2673a8",
+            "bytes": 2502
+          },
+          "behavior_prompting/train_network/config/model/prompt_diffusion_transformer.yaml": {
+            "sha256": "dda15966de7709aa1699b31b79c41786b1f27806390ca5fec491a0ee71a33884",
+            "bytes": 114
+          },
+          "behavior_prompting/train_network/config/model/prompt_diffusion_unet.yaml": {
+            "sha256": "e68976c0ccd801e1e0b1ec35ebc0ba29d97738ec82b83a8aad8fc704c78eacbd",
+            "bytes": 212
+          },
+          "behavior_prompting/train_network/config/modifiers/draw/icrt_no_action_chunking.yaml": {
+            "sha256": "de4899e496c22be2b7893df22f1984eeb9b476dd03d490cff4c86ff3c480bc1d",
+            "bytes": 233
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/libero_90.yaml": {
+            "sha256": "8fd1a71275c71eca429d648d553aa109aab1b690efa8cd3f47fc9a92b1b83b5f",
+            "bytes": 145
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/libero_all.yaml": {
+            "sha256": "afa9258dc366567831ecd3952df4fa93bd8a57a544a4e7871baf357050a2cc48",
+            "bytes": 145
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/libero_small.yaml": {
+            "sha256": "3a4ff888078905486c4cc72cd8d308b351528c4adab188a6a597334497cf8c45",
+            "bytes": 249
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/liberogen_goal_chain.yaml": {
+            "sha256": "e60ee1aae02c1e3875ced83117903d4a9b0160060a442e25d4782907cc18fb7d",
+            "bytes": 292
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/liberogen_spatial_combination.yaml": {
+            "sha256": "6a0c606b5ff5f63c81425e64efe885ac8c792ea9d4ddbc86ed16b81d594f0283",
+            "bytes": 293
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/laundry_folding/task.yaml": {
+            "sha256": "6a2ccdddf27df36d80dd5056350fde8312ab55db3bf8a117fa821473fd4d6a3b",
+            "bytes": 3424
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/laundry_folding/task_dunetp.yaml": {
+            "sha256": "ec10c97818e67e77f002c933d7a0c67046c8eff42ba0663f090e93dbd4139fb5",
+            "bytes": 306
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/laundry_folding/task_language.yaml": {
+            "sha256": "19af8ef556b5da7c465a125ac8a9a9fe2b86bd935a5e5ada7ab8a90610f72b4f",
+            "bytes": 158
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/whiteboard_drawing/task.yaml": {
+            "sha256": "d5d0195ff352c82e46a0484cce1b84c77a899c59b9c199353e5639f97262aa45",
+            "bytes": 1911
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/whiteboard_drawing/task_dunetp.yaml": {
+            "sha256": "f6b055dd14cab5340001bcdd9d09e2f0bb914fc4d862ff7eb583ae5d7c69156f",
+            "bytes": 313
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/whiteboard_drawing/task_goal_image.yaml": {
+            "sha256": "9c91cfb3655498b9323838a41c3df4de287c60ebfbbb7be77c04498a57414e2e",
+            "bytes": 289
+          },
+          "behavior_prompting/train_network/config/policy_base.yaml": {
+            "sha256": "04355f766ddf9677a0fe6b6f49cfaf24b15b91f33431afba61fd4fe8716b5810",
+            "bytes": 1757
+          },
+          "behavior_prompting/train_network/config/rollout/base.yaml": {
+            "sha256": "fa87687acc25e8aff360f948859077c4209a449b35fa270267280c090d8ed891",
+            "bytes": 635
+          },
+          "behavior_prompting/train_network/config/rollout/draw.yaml": {
+            "sha256": "fc28836d7eb4550da77a69158dd51bad486bc94ed59ba4c36beb823662d42b77",
+            "bytes": 208
+          },
+          "behavior_prompting/train_network/config/rollout/libero.yaml": {
+            "sha256": "8d6e1f288d94167dc6ae4765205d1bf3a42a6efeaf2e10c68991dd7854a75000",
+            "bytes": 296
+          },
+          "behavior_prompting/train_network/config/rollout/umi.yaml": {
+            "sha256": "2ebccaf3c9ca25e248030c4e8b7384d0e2bf217f86b0375ac21ce596d5cabe27",
+            "bytes": 195
+          },
+          "behavior_prompting/train_network/config/task/draw.yaml": {
+            "sha256": "f79bfb87bcebe52e2c8ac38fd5c390e054737d0fde0b7c37c6d3570ddc1d669f",
+            "bytes": 4300
+          },
+          "behavior_prompting/train_network/config/task/libero_10.yaml": {
+            "sha256": "37f79490207a935de736133c4bd6640212f6ae84c03b913954db8702991ff51a",
+            "bytes": 145
+          },
+          "behavior_prompting/train_network/config/task/libero_90.yaml": {
+            "sha256": "d4c9349b891edbda3674bc67be46d9194c61afebce04caf2b14d5f5fe8e80e35",
+            "bytes": 146
+          },
+          "behavior_prompting/train_network/config/task/libero_all.yaml": {
+            "sha256": "a91730f75be4bc58219f0090d49c25433a3029bdbd708a0486d7dc1fb1434b8c",
+            "bytes": 323
+          },
+          "behavior_prompting/train_network/config/task/libero_defaults.yaml": {
+            "sha256": "99329eb92af32df5871a769b95c92fe88bde039a1a9969ba6d0f82944e7ef272",
+            "bytes": 6914
+          },
+          "behavior_prompting/train_network/config/task/libero_goal.yaml": {
+            "sha256": "20f3fa022a2c5a9d2b87461b7bae268be94d6deb6b1bc3d2e9cc5d1fd9f655bf",
+            "bytes": 149
+          },
+          "behavior_prompting/train_network/config/task/libero_object.yaml": {
+            "sha256": "aba65c436ae17e06576605974610138e1b8e7fc4f1f0814e45bebe337c36e636",
+            "bytes": 154
+          },
+          "behavior_prompting/train_network/config/task/libero_spatial.yaml": {
+            "sha256": "606228aa8d084b7a2b3f881b20207cd7267afc66ef396ca5d7f167bbcf700ec2",
+            "bytes": 156
+          },
+          "behavior_prompting/train_network/config/task/liberogen_goal_chain.yaml": {
+            "sha256": "892d5f5d80ceab2e822bf60e473dd4e1459bf449cf7c81c4ea6ed2c7b8da7109",
+            "bytes": 409
+          },
+          "behavior_prompting/train_network/config/task/liberogen_goal_chain_no_secondstep.yaml": {
+            "sha256": "7bca2de9f19c2a51c0e6fe8fe9d49ebb925edd7773ea03d849d7890fa8640fd4",
+            "bytes": 481
+          },
+          "behavior_prompting/train_network/config/task/liberogen_spatial_combination.yaml": {
+            "sha256": "5e15459eafc16810535aad160cba98fcc369570599e1d0f43920b3e231834919",
+            "bytes": 535
+          },
+          "behavior_prompting/train_network/config/task/umi.yaml": {
+            "sha256": "566312b983b8e7365d2d5dead464ba6af6cba10113cd60289339512d270d7526",
+            "bytes": 6714
+          },
+          "behavior_prompting/train_network/config/task/umi_bimanual.yaml": {
+            "sha256": "81223372822c27c9d29b916615923238268a353d788dc3ff6b45b71ab179c329",
+            "bytes": 4668
+          },
+          "behavior_prompting/train_network/config/task/umi_bimanual_language.yaml": {
+            "sha256": "26dd4b668962c6ed4902703390cccb4ed7eeaaf36eceb91c66b79c5e674e9982",
+            "bytes": 405
+          },
+          "behavior_prompting/train_network/config/task/umi_bimanual_prompt.yaml": {
+            "sha256": "00e19042218b1a946adf7e03d6e6216aa788e2dc82ff5361a2766dcc38f3a182",
+            "bytes": 491
+          },
+          "behavior_prompting/train_network/config/task/umi_goal_image.yaml": {
+            "sha256": "456669993f58bd7c57491e0fb60dce006065f60295ae285f0267ea8bc9ef7d45",
+            "bytes": 313
+          },
+          "behavior_prompting/train_network/config/task/umi_language.yaml": {
+            "sha256": "d731a4c51c51df302e93f4c11a226d8943516c814a8899cb658a905bf710121a",
+            "bytes": 387
+          },
+          "behavior_prompting/train_network/config/task/umi_prompt.yaml": {
+            "sha256": "92e7c7e75ec9f702a354ded27e5f1ff3063e5b81db81dcf9c3646e2deaaab767",
+            "bytes": 473
+          },
+          "behavior_prompting/train_network/config/umi_bimanual_policy_dunet.yaml": {
+            "sha256": "a24c575876bec65a869430153621b6e8bd0cfa2d11e94534c076325d6262a159",
+            "bytes": 158
+          },
+          "behavior_prompting/train_network/config/umi_bimanual_policy_dunet_language.yaml": {
+            "sha256": "3d7d5332830433c176de3119f590a2851dab7592a8453e67460d0bb6d4a030dd",
+            "bytes": 207
+          },
+          "behavior_prompting/train_network/config/umi_bimanual_policy_dunetp.yaml": {
+            "sha256": "7c35814dcdbe37f16c48e4dbadf3026c78e156134811ba1aae75502af0a3cee2",
+            "bytes": 166
+          },
+          "behavior_prompting/train_network/config/umi_policy_base.yaml": {
+            "sha256": "cc5b2f51a250110f451779e22aca2d99d3ac67be078b371ee16c742fd1b79e68",
+            "bytes": 306
+          },
+          "behavior_prompting/train_network/config/umi_policy_dunet.yaml": {
+            "sha256": "12b54069a09f2ea7def101b28669931c76015039047de85ba505f0249441ef1b",
+            "bytes": 839
+          },
+          "behavior_prompting/train_network/config/umi_policy_dunet_goal_image.yaml": {
+            "sha256": "957a371cbc751844174363f9281b38a24472375f97a581b0f3caf2516d5dcfae",
+            "bytes": 156
+          },
+          "behavior_prompting/train_network/config/umi_policy_dunet_language.yaml": {
+            "sha256": "0b0d2e1c174384beb129a35da56c4121feaf2f17aad715307bba198741811f63",
+            "bytes": 179
+          },
+          "behavior_prompting/train_network/config/umi_policy_dunetp.yaml": {
+            "sha256": "454cddcbb2d8bb7a3f87d817f21fd68c68a3089664ffeca33cf637cab3c40fe3",
+            "bytes": 1034
+          }
+        },
+        "scope": "All original config YAML files, including files unused by this composition",
+        "config_tree_sha256": "3d4eb903abffb0a9d049a1524c63811931d2852d4d694f8b028725cb3a696361",
+        "config_name": "libero_policy_dunetp",
+        "hydra_overrides": [
+          "task=liberogen_spatial_combination",
+          "+modifiers=libero/liberogen_spatial_combination"
+        ]
+      },
+      "limits": [
+        "Validate before native LR multiplication by world_size",
+        "Different data subsets/world sizes do not imply equal total steps or compute",
+        "Global batch above is configured nominal size; verify actual per-rank loader batches",
+        "Dataset identity/coverage, actual epoch completion and runtime launch flags need separate verification"
+      ]
+    },
+    "chain": {
+      "resolved_path": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/original_bpp_training_protocol_20261001/chain.official.resolved.yaml",
+      "resolved_sha256": "4f68b9c3398f0d4be93dea66d10bd2f7003908fbf9532847b237928b87bcff08",
+      "resolved_bytes": 38354,
+      "schema": "tsbpp-official-training-protocol-1",
+      "status": "validated_configuration_only",
+      "suite": "chain",
+      "official_training": {
+        "max_train_steps": null,
+        "max_val_steps": 64,
+        "sample_size": 64,
+        "sample_max_tasks": 5,
+        "seed": 0,
+        "tqdm_interval_sec": 1.0,
+        "repeat_dataset_n_times": 1,
+        "use_cached_normalizer": false,
+        "override_cached_normalizer": false,
+        "rollout": {
+          "enable_expensive_vis_every": 1,
+          "enable_expensive_vis_last_epoch": true,
+          "intermediate_max_tasks": 20,
+          "intermediate_init_runner_kwargs": {
+            "n_test": 5,
+            "n_train": 5,
+            "n_test_vis": 5,
+            "n_train_vis": 5
+          }
+        },
+        "compilation_plugin": {
+          "_target_": "accelerate.utils.TorchDynamoPlugin",
+          "backend": "inductor",
+          "mode": "default",
+          "fullgraph": false,
+          "dynamic": true,
+          "disable": true
+        },
+        "group_dataloader_by_task": {
+          "enabled": true,
+          "balanced": true,
+          "log_frequency": false
+        },
+        "gradient_accumulate_every": 1,
+        "lr_scheduler": "cosine",
+        "lr_warmup_proportion": 0.05,
+        "use_ema": true,
+        "freeze_encoder": false,
+        "mixed_precision": "bf16",
+        "clip_grad_norm": 0.3,
+        "num_epochs": 7,
+        "rollout_every": 1,
+        "sample_every": 1,
+        "val_every": 1
+      },
+      "official_optimizer": {
+        "lr": 5e-05,
+        "weight_decay": 1e-06,
+        "betas": [
+          0.95,
+          0.999
+        ]
+      },
+      "official_ema": {
+        "_target_": "diffusers.training_utils.EMAModel",
+        "inv_gamma": 1.0,
+        "decay": 0.9999,
+        "min_decay": 0.0,
+        "power": 0.75,
+        "update_after_step": 0
+      },
+      "official_dataloader": {
+        "batch_size": 100,
+        "num_workers": 8,
+        "persistent_workers": false,
+        "pin_memory": true,
+        "shuffle": true
+      },
+      "official_val_dataloader": {
+        "batch_size": 16,
+        "num_workers": 8,
+        "persistent_workers": false,
+        "pin_memory": true,
+        "shuffle": false
+      },
+      "world_size": 1,
+      "native_global_batch_size": 100,
+      "native_global_batch_is_nominal": true,
+      "native_scaled_lr_argument": 5e-05,
+      "accepted_changes": [],
+      "official_sources": {
+        "bpp_commit": "ec29e62dde999ac3423df7d99a773c1dd28b480e",
+        "config_root": "/home/suat_wxb/Desktop/umi/BPP/behavior_prompting/train_network/config",
+        "config_tree_files": {
+          "behavior_prompting/train_network/config/draw_policy_base.yaml": {
+            "sha256": "808317537ca3dcd6c265e5092153fefb1ce9f4efa2c0e0a4399caeed4de9a02f",
+            "bytes": 305
+          },
+          "behavior_prompting/train_network/config/draw_policy_dunet_goal_image.yaml": {
+            "sha256": "7d4d9e346be400b63766919d3b20630dee9e416134145c5678fc138bb66fc4d9",
+            "bytes": 687
+          },
+          "behavior_prompting/train_network/config/draw_policy_dunetp.yaml": {
+            "sha256": "d8d2cbb0c20da8a2432d5d7fd1f048c678339ee746a4850e5fcc51e68de5e87a",
+            "bytes": 1140
+          },
+          "behavior_prompting/train_network/config/draw_policy_icrt.yaml": {
+            "sha256": "22a3f58c64b74980de6265c3d7a92636d7a3069277298a4c8e63e350d823a6b9",
+            "bytes": 1257
+          },
+          "behavior_prompting/train_network/config/libero_policy_base.yaml": {
+            "sha256": "ff3fe7c31b1f0fa9667d27126e0bd35d494a6a09e6ea46e9c4c5265e141f21fb",
+            "bytes": 420
+          },
+          "behavior_prompting/train_network/config/libero_policy_dunet_goal_image.yaml": {
+            "sha256": "1fd5c438da076b39ad5391344ee470dc00ea4f8c6a7adc3526b8b27a5678aab3",
+            "bytes": 228
+          },
+          "behavior_prompting/train_network/config/libero_policy_dunet_language.yaml": {
+            "sha256": "c6152c973fdcb6e78372081cfb9d12104422062450385f2df066ba814c88d79e",
+            "bytes": 752
+          },
+          "behavior_prompting/train_network/config/libero_policy_dunetp.yaml": {
+            "sha256": "015d385931824c1981cf3214d8e3bbb4475429b7750b4ad517d2063773cb00fc",
+            "bytes": 1483
+          },
+          "behavior_prompting/train_network/config/model/diffusion_transformer.yaml": {
+            "sha256": "d5de8274e2841650b0e3f222e60a693fa90304b899b91becbf3cdeff23aff3e1",
+            "bytes": 1227
+          },
+          "behavior_prompting/train_network/config/model/diffusion_transformer_base.yaml": {
+            "sha256": "5c7cd045172346a4dace6715e7c9fd67f52068afac758ed933b03960b519a9a6",
+            "bytes": 752
+          },
+          "behavior_prompting/train_network/config/model/diffusion_unet.yaml": {
+            "sha256": "4408d179c241f3873136cf61ab783b368dfeaa1e763a98cc6e70263f132fc0e8",
+            "bytes": 1285
+          },
+          "behavior_prompting/train_network/config/model/diffusion_unet_base.yaml": {
+            "sha256": "54461122aabd61d9765bb2a8f51b8a2cf4d5e09771c3c269a390f8f9e37db917",
+            "bytes": 825
+          },
+          "behavior_prompting/train_network/config/model/icrt.yaml": {
+            "sha256": "b2eb6170ce726e2e067517baba5acb2234cfee6a94d1a8dfef75c9a2635b82f5",
+            "bytes": 2343
+          },
+          "behavior_prompting/train_network/config/model/obs_encoder/pair_prompt_encoder.yaml": {
+            "sha256": "180935fed5d782df94c7c736b316ca4dfb8383b0186d8b913fe16a13ed2673a8",
+            "bytes": 2502
+          },
+          "behavior_prompting/train_network/config/model/prompt_diffusion_transformer.yaml": {
+            "sha256": "dda15966de7709aa1699b31b79c41786b1f27806390ca5fec491a0ee71a33884",
+            "bytes": 114
+          },
+          "behavior_prompting/train_network/config/model/prompt_diffusion_unet.yaml": {
+            "sha256": "e68976c0ccd801e1e0b1ec35ebc0ba29d97738ec82b83a8aad8fc704c78eacbd",
+            "bytes": 212
+          },
+          "behavior_prompting/train_network/config/modifiers/draw/icrt_no_action_chunking.yaml": {
+            "sha256": "de4899e496c22be2b7893df22f1984eeb9b476dd03d490cff4c86ff3c480bc1d",
+            "bytes": 233
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/libero_90.yaml": {
+            "sha256": "8fd1a71275c71eca429d648d553aa109aab1b690efa8cd3f47fc9a92b1b83b5f",
+            "bytes": 145
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/libero_all.yaml": {
+            "sha256": "afa9258dc366567831ecd3952df4fa93bd8a57a544a4e7871baf357050a2cc48",
+            "bytes": 145
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/libero_small.yaml": {
+            "sha256": "3a4ff888078905486c4cc72cd8d308b351528c4adab188a6a597334497cf8c45",
+            "bytes": 249
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/liberogen_goal_chain.yaml": {
+            "sha256": "e60ee1aae02c1e3875ced83117903d4a9b0160060a442e25d4782907cc18fb7d",
+            "bytes": 292
+          },
+          "behavior_prompting/train_network/config/modifiers/libero/liberogen_spatial_combination.yaml": {
+            "sha256": "6a0c606b5ff5f63c81425e64efe885ac8c792ea9d4ddbc86ed16b81d594f0283",
+            "bytes": 293
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/laundry_folding/task.yaml": {
+            "sha256": "6a2ccdddf27df36d80dd5056350fde8312ab55db3bf8a117fa821473fd4d6a3b",
+            "bytes": 3424
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/laundry_folding/task_dunetp.yaml": {
+            "sha256": "ec10c97818e67e77f002c933d7a0c67046c8eff42ba0663f090e93dbd4139fb5",
+            "bytes": 306
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/laundry_folding/task_language.yaml": {
+            "sha256": "19af8ef556b5da7c465a125ac8a9a9fe2b86bd935a5e5ada7ab8a90610f72b4f",
+            "bytes": 158
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/whiteboard_drawing/task.yaml": {
+            "sha256": "d5d0195ff352c82e46a0484cce1b84c77a899c59b9c199353e5639f97262aa45",
+            "bytes": 1911
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/whiteboard_drawing/task_dunetp.yaml": {
+            "sha256": "f6b055dd14cab5340001bcdd9d09e2f0bb914fc4d862ff7eb583ae5d7c69156f",
+            "bytes": 313
+          },
+          "behavior_prompting/train_network/config/modifiers/umi/whiteboard_drawing/task_goal_image.yaml": {
+            "sha256": "9c91cfb3655498b9323838a41c3df4de287c60ebfbbb7be77c04498a57414e2e",
+            "bytes": 289
+          },
+          "behavior_prompting/train_network/config/policy_base.yaml": {
+            "sha256": "04355f766ddf9677a0fe6b6f49cfaf24b15b91f33431afba61fd4fe8716b5810",
+            "bytes": 1757
+          },
+          "behavior_prompting/train_network/config/rollout/base.yaml": {
+            "sha256": "fa87687acc25e8aff360f948859077c4209a449b35fa270267280c090d8ed891",
+            "bytes": 635
+          },
+          "behavior_prompting/train_network/config/rollout/draw.yaml": {
+            "sha256": "fc28836d7eb4550da77a69158dd51bad486bc94ed59ba4c36beb823662d42b77",
+            "bytes": 208
+          },
+          "behavior_prompting/train_network/config/rollout/libero.yaml": {
+            "sha256": "8d6e1f288d94167dc6ae4765205d1bf3a42a6efeaf2e10c68991dd7854a75000",
+            "bytes": 296
+          },
+          "behavior_prompting/train_network/config/rollout/umi.yaml": {
+            "sha256": "2ebccaf3c9ca25e248030c4e8b7384d0e2bf217f86b0375ac21ce596d5cabe27",
+            "bytes": 195
+          },
+          "behavior_prompting/train_network/config/task/draw.yaml": {
+            "sha256": "f79bfb87bcebe52e2c8ac38fd5c390e054737d0fde0b7c37c6d3570ddc1d669f",
+            "bytes": 4300
+          },
+          "behavior_prompting/train_network/config/task/libero_10.yaml": {
+            "sha256": "37f79490207a935de736133c4bd6640212f6ae84c03b913954db8702991ff51a",
+            "bytes": 145
+          },
+          "behavior_prompting/train_network/config/task/libero_90.yaml": {
+            "sha256": "d4c9349b891edbda3674bc67be46d9194c61afebce04caf2b14d5f5fe8e80e35",
+            "bytes": 146
+          },
+          "behavior_prompting/train_network/config/task/libero_all.yaml": {
+            "sha256": "a91730f75be4bc58219f0090d49c25433a3029bdbd708a0486d7dc1fb1434b8c",
+            "bytes": 323
+          },
+          "behavior_prompting/train_network/config/task/libero_defaults.yaml": {
+            "sha256": "99329eb92af32df5871a769b95c92fe88bde039a1a9969ba6d0f82944e7ef272",
+            "bytes": 6914
+          },
+          "behavior_prompting/train_network/config/task/libero_goal.yaml": {
+            "sha256": "20f3fa022a2c5a9d2b87461b7bae268be94d6deb6b1bc3d2e9cc5d1fd9f655bf",
+            "bytes": 149
+          },
+          "behavior_prompting/train_network/config/task/libero_object.yaml": {
+            "sha256": "aba65c436ae17e06576605974610138e1b8e7fc4f1f0814e45bebe337c36e636",
+            "bytes": 154
+          },
+          "behavior_prompting/train_network/config/task/libero_spatial.yaml": {
+            "sha256": "606228aa8d084b7a2b3f881b20207cd7267afc66ef396ca5d7f167bbcf700ec2",
+            "bytes": 156
+          },
+          "behavior_prompting/train_network/config/task/liberogen_goal_chain.yaml": {
+            "sha256": "892d5f5d80ceab2e822bf60e473dd4e1459bf449cf7c81c4ea6ed2c7b8da7109",
+            "bytes": 409
+          },
+          "behavior_prompting/train_network/config/task/liberogen_goal_chain_no_secondstep.yaml": {
+            "sha256": "7bca2de9f19c2a51c0e6fe8fe9d49ebb925edd7773ea03d849d7890fa8640fd4",
+            "bytes": 481
+          },
+          "behavior_prompting/train_network/config/task/liberogen_spatial_combination.yaml": {
+            "sha256": "5e15459eafc16810535aad160cba98fcc369570599e1d0f43920b3e231834919",
+            "bytes": 535
+          },
+          "behavior_prompting/train_network/config/task/umi.yaml": {
+            "sha256": "566312b983b8e7365d2d5dead464ba6af6cba10113cd60289339512d270d7526",
+            "bytes": 6714
+          },
+          "behavior_prompting/train_network/config/task/umi_bimanual.yaml": {
+            "sha256": "81223372822c27c9d29b916615923238268a353d788dc3ff6b45b71ab179c329",
+            "bytes": 4668
+          },
+          "behavior_prompting/train_network/config/task/umi_bimanual_language.yaml": {
+            "sha256": "26dd4b668962c6ed4902703390cccb4ed7eeaaf36eceb91c66b79c5e674e9982",
+            "bytes": 405
+          },
+          "behavior_prompting/train_network/config/task/umi_bimanual_prompt.yaml": {
+            "sha256": "00e19042218b1a946adf7e03d6e6216aa788e2dc82ff5361a2766dcc38f3a182",
+            "bytes": 491
+          },
+          "behavior_prompting/train_network/config/task/umi_goal_image.yaml": {
+            "sha256": "456669993f58bd7c57491e0fb60dce006065f60295ae285f0267ea8bc9ef7d45",
+            "bytes": 313
+          },
+          "behavior_prompting/train_network/config/task/umi_language.yaml": {
+            "sha256": "d731a4c51c51df302e93f4c11a226d8943516c814a8899cb658a905bf710121a",
+            "bytes": 387
+          },
+          "behavior_prompting/train_network/config/task/umi_prompt.yaml": {
+            "sha256": "92e7c7e75ec9f702a354ded27e5f1ff3063e5b81db81dcf9c3646e2deaaab767",
+            "bytes": 473
+          },
+          "behavior_prompting/train_network/config/umi_bimanual_policy_dunet.yaml": {
+            "sha256": "a24c575876bec65a869430153621b6e8bd0cfa2d11e94534c076325d6262a159",
+            "bytes": 158
+          },
+          "behavior_prompting/train_network/config/umi_bimanual_policy_dunet_language.yaml": {
+            "sha256": "3d7d5332830433c176de3119f590a2851dab7592a8453e67460d0bb6d4a030dd",
+            "bytes": 207
+          },
+          "behavior_prompting/train_network/config/umi_bimanual_policy_dunetp.yaml": {
+            "sha256": "7c35814dcdbe37f16c48e4dbadf3026c78e156134811ba1aae75502af0a3cee2",
+            "bytes": 166
+          },
+          "behavior_prompting/train_network/config/umi_policy_base.yaml": {
+            "sha256": "cc5b2f51a250110f451779e22aca2d99d3ac67be078b371ee16c742fd1b79e68",
+            "bytes": 306
+          },
+          "behavior_prompting/train_network/config/umi_policy_dunet.yaml": {
+            "sha256": "12b54069a09f2ea7def101b28669931c76015039047de85ba505f0249441ef1b",
+            "bytes": 839
+          },
+          "behavior_prompting/train_network/config/umi_policy_dunet_goal_image.yaml": {
+            "sha256": "957a371cbc751844174363f9281b38a24472375f97a581b0f3caf2516d5dcfae",
+            "bytes": 156
+          },
+          "behavior_prompting/train_network/config/umi_policy_dunet_language.yaml": {
+            "sha256": "0b0d2e1c174384beb129a35da56c4121feaf2f17aad715307bba198741811f63",
+            "bytes": 179
+          },
+          "behavior_prompting/train_network/config/umi_policy_dunetp.yaml": {
+            "sha256": "454cddcbb2d8bb7a3f87d817f21fd68c68a3089664ffeca33cf637cab3c40fe3",
+            "bytes": 1034
+          }
+        },
+        "scope": "All original config YAML files, including files unused by this composition",
+        "config_tree_sha256": "3d4eb903abffb0a9d049a1524c63811931d2852d4d694f8b028725cb3a696361",
+        "config_name": "libero_policy_dunetp",
+        "hydra_overrides": [
+          "task=liberogen_goal_chain",
+          "+modifiers=libero/liberogen_goal_chain"
+        ]
+      },
+      "limits": [
+        "Validate before native LR multiplication by world_size",
+        "Different data subsets/world sizes do not imply equal total steps or compute",
+        "Global batch above is configured nominal size; verify actual per-rank loader batches",
+        "Dataset identity/coverage, actual epoch completion and runtime launch flags need separate verification"
+      ]
+    }
+  }
+}

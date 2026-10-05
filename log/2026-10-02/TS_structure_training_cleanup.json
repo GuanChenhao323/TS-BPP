@@ -1,0 +1,51 @@
+{
+  "created_utc": "2026-10-02T10:56:06.629276+00:00",
+  "removed": [
+    {
+      "path": "/data/guanchenhao/ts_bpp/tmp/mpl_attempt_visibility_20261002/fontlist-v390.json",
+      "bytes": 26596,
+      "sha256": "07c6a26b64cc52407cd6d44da31c4bb78305b8d430d068aa23a04d9fbf0b9ef6",
+      "reason": "Completed task-owned disposable Matplotlib font cache"
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/tmp/mpl_original_P_demo23_20261002/fontlist-v390.json",
+      "bytes": 26596,
+      "sha256": "7fdfb8be55d13e42f98fe80bbb60ad4a5c3a1fa93082225d5449603c84c527e8",
+      "reason": "Completed task-owned disposable Matplotlib font cache"
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/tmp/mpl_ts_p_structure_20261002_v2/fontlist-v390.json",
+      "bytes": 26596,
+      "sha256": "8233b162ed29a2c32696d883c402a687927be630a72c1a6780ea44d937c60ded",
+      "reason": "Completed task-owned disposable Matplotlib font cache"
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/tmp/mpl_ts_p_structure_20261002_v3/fontlist-v390.json",
+      "bytes": 26596,
+      "sha256": "a549fd97955d8a6aeb0b4bb026e9ae203688efeaf972be0d28123d177dffdd2b",
+      "reason": "Completed task-owned disposable Matplotlib font cache"
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/tmp/mpl_ts_p_structure_20261002_v4/fontlist-v390.json",
+      "bytes": 26596,
+      "sha256": "3a3b219a3500b86a65fc5815ed35815fc84cc017b171770c6a0c66dc4a85a542",
+      "reason": "Completed task-owned disposable Matplotlib font cache"
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/runs/ts_p_structure_localization_seed0_20261002_v2/annotation_protocol.json",
+      "bytes": 539,
+      "sha256": "df48ec2406ee28f524d1733e038415605ce2aa65243d22cd043620255ff7fb71",
+      "reason": "Exact duplicate setup; successful run copy preserved; failure launch/stdout preserved"
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/runs/ts_p_structure_localization_seed0_20261002_v2/physical_reference_manifest.json",
+      "bytes": 1073,
+      "sha256": "8068ddb443a1d64b5679fd2b00ab613c0f4ef17e9448f2baf4e70eab4d414fff",
+      "reason": "Exact duplicate setup; successful run copy preserved; failure launch/stdout preserved"
+    }
+  ],
+  "total_bytes_removed": 134592,
+  "datasets_deleted": false,
+  "labels_deleted": false,
+  "checkpoints_deleted": false
+}

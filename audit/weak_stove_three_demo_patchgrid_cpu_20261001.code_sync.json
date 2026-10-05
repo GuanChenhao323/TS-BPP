@@ -1,0 +1,20 @@
+{
+  "observed_utc": "2026-10-01T11:05:48.616175+00:00",
+  "preflight": "TS_BPP/audit/weak_stove_three_demo_patchgrid_cpu_20261001.preflight.json",
+  "old_extractor_sha256": "d8afcff1ae1d61c0e590034954d32097ee574d10d675a2302a74a3c36308f753",
+  "old_tests_sha256": "b407d445c1ace45953e814eb9d32c42e80df010ff7b69ae855fd42e6fbf63e9e",
+  "files": [
+    {
+      "local": "TS_BPP/tools/extract_weak_window_features.py",
+      "remote": "/home/guanchenhao/TS_BPP/tools/extract_weak_window_features.py",
+      "bytes": 30975,
+      "sha256": "1c00f371dbe96c79b1e8bf6b73f7cc984078b1e4086c7163a240692a512d6f4a"
+    },
+    {
+      "local": "TS_BPP/tools/test_extract_weak_window_features.py",
+      "remote": "/home/guanchenhao/TS_BPP/tools/test_extract_weak_window_features.py",
+      "bytes": 24789,
+      "sha256": "d73ec6c3cd0580085933d6dae63c4c579b9a0c6833f2d7f046385b24139ab50b"
+    }
+  ]
+}

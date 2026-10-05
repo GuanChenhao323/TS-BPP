@@ -1,0 +1,18 @@
+{
+  "purpose": "Author LIBERO-Gen Combination checkpoint for native reference inference; not low-N initialization",
+  "remote_root": "/data/guanchenhao/ts_bpp/models/author_libero_gen",
+  "total_bytes": 6915257998,
+  "total_storage_cap_bytes": 30000000000,
+  "project_peak_cap_bytes": 200000000000,
+  "budget_category": "checkpoints_logs_diagnostics",
+  "files": [
+    {
+      "repo": "austinpatel/liberogen_spatial_combination",
+      "revision": "0e4c1fdf496592583acfbde51ce82880006aa0f3",
+      "url": "https://huggingface.co/austinpatel/liberogen_spatial_combination/resolve/0e4c1fdf496592583acfbde51ce82880006aa0f3/liberogen_spatial_combination_behavior_prompting.ckpt",
+      "local_relative": "liberogen_spatial_combination_behavior_prompting.ckpt",
+      "bytes": 6915257998,
+      "sha256": "74e0f841f3b86f1383adda23dab59fddee8806a4bcb5685ed7f826afb320c097"
+    }
+  ]
+}

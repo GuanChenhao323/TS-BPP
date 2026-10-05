@@ -1,0 +1,41 @@
+{
+  "status": "success",
+  "utc": "2026-10-01T09:28:39.901131+00:00",
+  "run_id": "acquire_gen25_resume3_20261001",
+  "started_utc": "2026-10-01T07:53:51.145574+00:00",
+  "finished_utc": "2026-10-01T09:26:41.799384+00:00",
+  "exit_code": 0,
+  "completed": 495,
+  "reused": 482,
+  "recovered_commit": 1,
+  "downloaded_files": 12,
+  "preserved_preexisting_canonical_files": 482,
+  "preservation_check": "All 482 old canonical recorded SHA256 and sizes unchanged in final summary; acquisition freshly hashed every reused file.",
+  "retry_transfers": [
+    {
+      "destination": "/data/guanchenhao/ts_bpp/staging/22b7eca978596a1f19f7b49c79548d90106573fe77264884787e0224cb32c88f.hdf5",
+      "resumed_bytes": 0,
+      "remote_sha256_verified": true,
+      "http_attempts": 2,
+      "interruptions": [
+        {
+          "attempt": 1,
+          "offset": 71303168,
+          "reason": "TimeoutError"
+        }
+      ],
+      "elapsed_seconds": 248.5544767829124
+    }
+  ],
+  "usage_bytes": {
+    "data_and_required_cache": 131297326365,
+    "staging": 1258628,
+    "checkpoints_logs_diagnostics": 27183539661,
+    "total": 158482124654,
+    "filesystem_free": 484351819776
+  },
+  "validation_result": "completion/result.json",
+  "validation_script_sha256": "941ff63ef3574b8c86754c080872c96f75765b47f1d3c69c4341be5c9e469475",
+  "cpu_reader_tasks": 5,
+  "cpu_reader_limits": "native unchanged time alignment; no GPU, policy training, temporal-contract or success-rate claim"
+}

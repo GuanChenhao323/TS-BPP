@@ -1,0 +1,35 @@
+{
+  "schema": "tsbpp-recovery-independent-postflight-plan-1",
+  "execution_plan_path": "/data/guanchenhao/ts_bpp/audit/recovery_transport_drop_recheck_20261002_v1/fixed_plan.json",
+  "execution_plan_sha256": "c9302f2a433561dd9cb7f6974162069a4ec684e47b81eff8559d1dfe1b8d3ff9",
+  "audit_root": "/data/guanchenhao/ts_bpp/audit/recovery_transport_drop_recheck_20261002_v1",
+  "data_root": "/data/guanchenhao/ts_bpp/data/recovery/recovery_transport_drop_recheck_20261002_v1",
+  "trial_name": "trial_001",
+  "selected_episode": {
+    "demo_key": "demo_44",
+    "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_44",
+    "role": "train",
+    "length": 213
+  },
+  "protocol": {
+    "offset_x": 0.02,
+    "offset_y": 0.0,
+    "close_steps": 8,
+    "stable_steps": 10,
+    "lift_m": 0.04,
+    "min_eef_lift_m": 0.025,
+    "max_missed_object_motion_m": 0.006,
+    "min_grasp_object_lift_m": 0.015,
+    "max_relative_drift_m": 0.012,
+    "max_goal_motion_m": 0.003,
+    "transport_drop_separation_m": 0.02,
+    "offset_tolerance_m": 0.003,
+    "open_steps": 10,
+    "max_steps": 1500
+  },
+  "recovery_protocol": "transport-drop-retry-v1",
+  "transport_drop_window_steps": 10,
+  "collector_path": "/home/guanchenhao/TS_BPP/run_sources/recovery_transport_drop_recheck_20261002_v1/tools/collect_libero_recovery.py",
+  "collector_sha256": "b5fe4e94cb8837b408d4f2da969882004365d395d7a6363cd19ab994038663dd",
+  "independence": "same parent UID, seed, offset and source; replicate is not a new independent realization"
+}

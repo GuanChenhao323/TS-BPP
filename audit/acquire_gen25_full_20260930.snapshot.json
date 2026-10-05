@@ -1,0 +1,70 @@
+{
+  "fetched_utc": "2026-09-30T09:17:06.150175+00:00",
+  "remote_status": "/data/guanchenhao/ts_bpp/audit/acquire_gen25_full_20260930.json",
+  "record": {
+    "run_id": "acquire_gen25_full_20260930",
+    "started_utc": "2026-09-30T09:14:01.605810+00:00",
+    "status": "running",
+    "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+    "limits_bytes": {
+      "data_and_required_cache": 165000000000,
+      "staging": 5000000000,
+      "checkpoints_logs_diagnostics": 30000000000,
+      "total": 200000000000
+    },
+    "planned_this_invocation": 495,
+    "completed": [
+      {
+        "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+        "manifest": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5.manifest.json",
+        "reused": true,
+        "removed_staging": [],
+        "output_bytes": 187339099
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5",
+        "manifest": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5.manifest.json",
+        "reused": true,
+        "removed_staging": [],
+        "output_bytes": 90216242
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5",
+        "manifest": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5.manifest.json",
+        "reused": true,
+        "removed_staging": [],
+        "output_bytes": 229691092
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+        "destination": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+        "manifest": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5.manifest.json",
+        "output_bytes": 337558101,
+        "transfer": {
+          "destination": "/data/guanchenhao/ts_bpp/staging/02331cc502061b702766b538190fbeaacfcfe34eb738d3b9e38bfec1c4dc2153.hdf5",
+          "resumed_bytes": 0,
+          "remote_sha256_verified": true,
+          "elapsed_seconds": 89.88695495203137
+        },
+        "removed_staging": [
+          "/data/guanchenhao/ts_bpp/staging/02331cc502061b702766b538190fbeaacfcfe34eb738d3b9e38bfec1c4dc2153.hdf5",
+          "/data/guanchenhao/ts_bpp/staging/02331cc502061b702766b538190fbeaacfcfe34eb738d3b9e38bfec1c4dc2153.compact.hdf5.manifest.json"
+        ],
+        "probe_source_preserved": false
+      }
+    ],
+    "scope": "data acquisition only; no model training",
+    "current_task": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+    "phase": "relaying_or_verifying_source",
+    "usage_bytes": {
+      "data_and_required_cache": 845930267,
+      "staging": 1232032,
+      "checkpoints_logs_diagnostics": 6249013,
+      "total": 853411312,
+      "filesystem_free": 646976368640
+    },
+    "current_source": "/data/guanchenhao/ts_bpp/staging/da917b6f4278c06e928646e066906c43a307501c6cdd9b1efd2aaf6b2b9b6210.hdf5",
+    "current_source_owned_staging": true,
+    "current_output_limit_bytes": 4219156748
+  }
+}

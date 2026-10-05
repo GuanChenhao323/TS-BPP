@@ -1,0 +1,35 @@
+{
+  "purpose": "engineering_training_smoke",
+  "source_selection_plan": "/data/guanchenhao/ts_bpp/audit/alignment_extension_plan_20261001.json",
+  "source_selection_plan_sha256": "96e33dd29101a0a2a97874aa33b979313b9a39b4f7eb7dc46a78eab2f9458705",
+  "manifest_paths": [
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5.manifest.json",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5.manifest.json",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5.manifest.json",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5.manifest.json",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5.manifest.json"
+  ],
+  "task_uids": [
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5"
+  ],
+  "train_episode_uids": [
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_33",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_14",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5::demo_42",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5::demo_26",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_44",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5::demo_8",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_10",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5::demo_8",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_0",
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5::demo_7"
+  ],
+  "expected_train_demos": 2,
+  "expected_val_demos": 5,
+  "causal_sidecar_manifest": "/data/guanchenhao/ts_bpp/audit/causal_train10_val25_20261001/manifest.json",
+  "causal_sidecar_sha256": "4963b972d422b6c8d738320c3c079915a4f95f0ed13693339a8b4cf1b151261b"
+}

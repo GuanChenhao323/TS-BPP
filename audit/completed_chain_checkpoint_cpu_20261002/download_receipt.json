@@ -1,0 +1,17 @@
+{
+  "status": "retrieved",
+  "utc": "2026-10-02T05:00:05.814970+00:00",
+  "remote": "/data/guanchenhao/ts_bpp/audit/completed_chain_checkpoint_cpu_20261002",
+  "files": [
+    {
+      "name": "result.json",
+      "sha256": "7bb65a4f9ec2a405f7850cffa63bf2d4d196465bc32ed209974a3a147ff5a066",
+      "bytes": 209341
+    },
+    {
+      "name": "tensor_comparison.json",
+      "sha256": "3cd7d72a25f784d96ad1c3697a0ca7149bb04d868c20fcec9383824fbba22616",
+      "bytes": 229062
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "purpose": "Small documentation snapshots previously absent or divergent remotely; internal original relative links may refer to the local source tree. No datasets/checkpoints copied.",
+  "files": [
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/research/eval_and_weak_progress_20261001.md",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/research/eval_and_weak_progress_20261001.md",
+      "bytes": 11638,
+      "sha256": "99d948626c7ecfe32488f2cb9952b1f47fcbec01d3272445b440ec07487e25ea"
+    },
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/research/weak_release_success_evidence_20261001.md",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/research/weak_release_success_evidence_20261001.md",
+      "bytes": 1649,
+      "sha256": "689b3db5cca0c50304c728ed5232d896c93e2dc0b5caa89f8ae2c823f3213401"
+    },
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/research/weak_stove_patchgrid_descriptor_diagnostic_20261001.md",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/research/weak_stove_patchgrid_descriptor_diagnostic_20261001.md",
+      "bytes": 3479,
+      "sha256": "2aabff7a7a8c0ef46b5edf660afcd05f1fc10cf044a99be1247271f563a2997f"
+    },
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/author_combination_reference_seed2_v1_20261001.summary.json",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/audit/author_combination_reference_seed2_v1_20261001.summary.json",
+      "bytes": 8722,
+      "sha256": "a794957deb8b13ba19160dc11e632136f281817ee0e784a4be7647204d95a6f2"
+    },
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/author_chain_reference_v1_20261001.summary.json",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/audit/author_chain_reference_v1_20261001.summary.json",
+      "bytes": 8247,
+      "sha256": "cdb00b277cc0b4b62e38882b73f5ea94c6d01c0044aa5252db48572c06250634"
+    },
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/canonical_joint_batch_tests_20261001T110834Z.json",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/audit/canonical_joint_batch_tests_20261001T110834Z.json",
+      "bytes": 816,
+      "sha256": "b0dae6a6c245c3b61e00faf306dab73b54f36fde92ac1ae4913e04634336e357"
+    },
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/chain_training_complete_handoff_20261002/README.md",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/audit/chain_training_complete_handoff_20261002/README.md",
+      "bytes": 3096,
+      "sha256": "d3d235d98272e064ebfc1da27a00b487431cbd982e3d5da9075e42bfb3ca1adb"
+    },
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/chain_training_complete_handoff_20261002/files.json",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/audit/chain_training_complete_handoff_20261002/files.json",
+      "bytes": 3060,
+      "sha256": "de7d4bb3a2ce1da0ce2cda77d0d11d222493f3be8a464e965539bbba828315db"
+    },
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/chain_training_complete_handoff_20261002/drafts.json",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/audit/chain_training_complete_handoff_20261002/drafts.json",
+      "bytes": 1058,
+      "sha256": "3a36cdfd5ccc4fba17142d8a1240abe46bdd7593c0aec13e0d979185c4653f30"
+    },
+    {
+      "source_local": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/completed_chain_checkpoint_cpu_20261002/README.md",
+      "snapshot_relative_to_log": "references/local_snapshot_20261002/audit/completed_chain_checkpoint_cpu_20261002/README.md",
+      "bytes": 2518,
+      "sha256": "dd92b88fad13fb2694c5ab1a02a07cce18f441f7de06c47150d6674c282f731f"
+    }
+  ]
+}

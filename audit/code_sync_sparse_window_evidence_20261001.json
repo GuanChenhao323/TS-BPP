@@ -1,0 +1,44 @@
+{
+  "started_utc": "2026-10-01T09:45:48.893882+00:00",
+  "scope": "Sparse window candidate docs/review and 170 CPU regression receipt; code sync recorded separately",
+  "files": [
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/research/sparse_prompt_state_protocol_20261001.md",
+      "remote": "/home/guanchenhao/TS_BPP/research/sparse_prompt_state_protocol_20261001.md",
+      "sha256": "0eb78a67f35dfdb0ec091280f7b7467386e0ee64aee45804f98775e1def58e40",
+      "previous_remote_sha256": null,
+      "verified": true
+    },
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/research/structured_method_alignment_20261001.md",
+      "remote": "/home/guanchenhao/TS_BPP/research/structured_method_alignment_20261001.md",
+      "sha256": "646bdb983693e6db08bcb512490f7f0de0ca8c04e631310bce9beed095071fef",
+      "previous_remote_sha256": "e90ea17078be720e5e6692b771a0a16d9157ac23e38f946bc8872acb26ca799c",
+      "verified": true
+    },
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/research/sparse_window_review_20261001.md",
+      "remote": "/home/guanchenhao/TS_BPP/research/sparse_window_review_20261001.md",
+      "sha256": "021c9b272b76829aa6d87a9de36c597fcfa97979066e8d251242be96426d0000",
+      "previous_remote_sha256": null,
+      "verified": true
+    },
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/sparse_window_candidate_validation_20261001.json",
+      "remote": "/data/guanchenhao/ts_bpp/audit/sparse_window_candidate_validation_20261001.json",
+      "sha256": "47c3a09c0f19d8821c6fa665277abef4ac7522e39387774f892f08a25556ade8",
+      "previous_remote_sha256": null,
+      "verified": true
+    },
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/sparse_window_candidate_validation_20261001.log",
+      "remote": "/data/guanchenhao/ts_bpp/audit/sparse_window_candidate_validation_20261001.log",
+      "sha256": "fd09d877655075a838b7e02a25ecc316afd02dfb1450ac8e47c91d4a56b197e9",
+      "previous_remote_sha256": null,
+      "verified": true
+    }
+  ],
+  "active_training_modified": false,
+  "completed_utc": "2026-10-01T09:45:51.779232+00:00",
+  "receipt_transport_note": "All five content files were verified before initial receipt upload; corrected Paramiko x-only mode after it created an empty receipt. No data/model files affected."
+}

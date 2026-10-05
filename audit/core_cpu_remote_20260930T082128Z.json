@@ -1,0 +1,65 @@
+{
+  "command_cwd": "/home/guanchenhao/TS_BPP",
+  "environment": {
+    "python": "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "python_version": "3.10.20",
+    "torch": "2.8.0+cu128",
+    "CUDA_VISIBLE_DEVICES": "",
+    "PYTHONPATH": "/home/guanchenhao/BPP:/home/guanchenhao/TS_BPP/implementation"
+  },
+  "input": "synthetic fixtures only; no datasets or GPU usage",
+  "output": "/data/guanchenhao/ts_bpp/audit/core_cpu_20260930T082128Z",
+  "tests": [
+    {
+      "name": "core",
+      "command": [
+        "/data/guanchenhao/envs/bpp-cu128/bin/python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "implementation/tests",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "log": "/data/guanchenhao/ts_bpp/audit/core_cpu_20260930T082128Z/core.log"
+    },
+    {
+      "name": "dataset_audit",
+      "command": [
+        "/data/guanchenhao/envs/bpp-cu128/bin/python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "log": "/data/guanchenhao/ts_bpp/audit/core_cpu_20260930T082128Z/dataset_audit.log"
+    }
+  ],
+  "code_sha256": {
+    "implementation/tests/test_belief.py": "1889c459511a2eb8ad7944f89a048c70091f2c5db12bb8efebe4bab025544e5f",
+    "implementation/tests/test_evidence.py": "39b77e20b7f7b42eee8a9cc19cff22de76aa9c30908a1099a2f5bba9c0d2e7d1",
+    "implementation/tests/test_loss_contracts.py": "501cc79dfeed9abd9054abb2fc61471d0c969a79edb66ba237d571d4b0ee9844",
+    "implementation/tests/test_stage_bias.py": "b3b5875d294f70d40ad9b84e98ba617d208855d51552e917a66a37ab52501db2",
+    "implementation/tsbpp/__init__.py": "945f3480d4f69dec41a7c6cbfadf03f9c742e6b64b0e803281cea54eb189419f",
+    "implementation/tsbpp/belief.py": "0cc90a4b8fa45011166846f8a581f34d5864fc3be6ac6551329c72f5057fbf62",
+    "implementation/tsbpp/evidence.py": "8abf4cf7e56faacf34467c15fd1b7d143aba44cbf7bcbb6ba6650ce8d8f22bde",
+    "implementation/tsbpp/losses.py": "57649daaf9103228cd190afb784af688b7a60664739aae65c54e92b1d87686c0",
+    "implementation/tsbpp/selection.py": "5b8dc021f0203561336f367ae10530bb9d8dcee5a294103d1aaf775e573ec407",
+    "implementation/tsbpp/stage_lookup.py": "656c88e43e8a98180b2175008f210acfdac13a983b7e27bc9307d845a2b9ba14",
+    "implementation/tsbpp/types.py": "f69d48ee8328005d89ef404f55c65652b66a97d6c4fb9caa5026926f629a5290",
+    "implementation/tsbpp/vendor/vggt_layers/__init__.py": "1866908b871ba54666ae28b1124e85687abf601d214512bd8f50a6922a0019b1",
+    "implementation/tsbpp/vendor/vggt_layers/attention.py": "883b82b8fd1d833e4b7060a97cff44aa677288e2f91415763d0deac48d111469",
+    "implementation/tsbpp/vendor/vggt_layers/block.py": "4f2303fb83b63655d17aac7d4937772093dcc5b27c73b6ea2f727a4068131b51",
+    "implementation/tsbpp/vendor/vggt_layers/drop_path.py": "b9f8236e86054b9d9a71275efcad2a9ecaa1f86b529d4b8d6109ddb5e806f67a",
+    "implementation/tsbpp/vendor/vggt_layers/layer_scale.py": "83586eaa81ef11828b1001f3dd85747ba362df23ddb57c8454b2eba279f5a558",
+    "implementation/tsbpp/vendor/vggt_layers/mlp.py": "255825c73b60a916dd00eb1e38aacbcdbf316e40d6a005efb46e245b7edb43aa"
+  }
+}

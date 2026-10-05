@@ -1,0 +1,58 @@
+{
+  "scope": "Synthetic condition-window fixtures; no neural forward, physical data, inference or task success",
+  "source": "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_supervision.py",
+  "source_sha256": "bb514e12904b74a2b393a508e011edb29167cd6faf55f47130447e5b063b613a",
+  "reference_transition": [
+    4,
+    10
+  ],
+  "reference_condition_windows": [
+    [
+      4.900000095367432,
+      5.099999904632568
+    ],
+    [
+      12.0,
+      12.0
+    ]
+  ],
+  "old_time_only_pairs": [
+    [
+      1,
+      0
+    ]
+  ],
+  "old_iou": [
+    0.1,
+    0.5,
+    0.25
+  ],
+  "new_weights": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0
+    ]
+  ],
+  "positive_control_weights": [
+    [
+      0.0,
+      0.625
+    ],
+    [
+      0.0,
+      0.625
+    ]
+  ],
+  "forward_segmentation_changed": false,
+  "plot_sha256": "bd249a938018f66402b133c951cab9c588573c6abfd6108def1dad02575f39f1",
+  "fixture_source": "/home/guanchenhao/TS_BPP/implementation/tests/test_structured_supervision.py",
+  "fixture_source_sha256": "67a82e71395efb09cd22dbc3b7ef91ae57e2a3b6b0dca3ede6c8b0ce481448ce",
+  "script_source": "/data/guanchenhao/ts_bpp/audit/directed_effect_correspondence_20261002_v1/visualize_mapping.sh",
+  "script_source_sha256": "2bc4f7cbb071b01647dcea11bf5c17da40afe6783167a3437f59bfa8a5c9d35c"
+}

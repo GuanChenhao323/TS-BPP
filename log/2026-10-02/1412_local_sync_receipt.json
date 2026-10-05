@@ -1,0 +1,10 @@
+{
+  "status": "all_files_byte_identical",
+  "files": 231,
+  "bytes": 2428562,
+  "source": "/home/guanchenhao/TS_BPP",
+  "destination": "D:\\000\\college\\robot\\idea\\TS_BPP",
+  "transport_archive_sha256": "c436ad154e5519ff126ca9fafe33c81f06234d8e2fd74dc7c8155205db6220bb",
+  "transport_archive_removed": true,
+  "original_bpp_untouched": true
+}

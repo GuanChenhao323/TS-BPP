@@ -1,0 +1,73 @@
+--- a/implementation/tsbpp/evidence.py
++++ b/implementation/tsbpp/evidence.py
+@@ -131,5 +131,7 @@
+             decoded = self.compare(flat[selected], memory[selected],
+                                    memory_key_padding_mask=~memory_valid[selected])
+             values = self.score(decoded.mean(1)).squeeze(-1)
+-            logits = logits.index_copy(0, selected, values)
++            # CUDA autocast may emit bf16 scores with fp32 residual tokens.
++            # Preserve the output contract and gradient path through the cast.
++            logits = logits.index_copy(0, selected, values.to(logits.dtype))
+         return {"logits": logits.reshape(batch, stages), "valid": valid}
+--- a/implementation/tests/test_evidence.py
++++ b/implementation/tests/test_evidence.py
+@@ -46,6 +46,59 @@
+         self.assertGreater(g.grad.abs().sum().item(), 0)
+         self.assertGreater(e.grad.abs().sum().item(), 0)
+ 
++    def test_autocast_verifier_preserves_dtype_and_invalid_rows(self):
++        # Real full-model residual tokens can remain float32 under bf16
++        # autocast, while the score Linear emits bf16. Include absent evidence
++        # and NaN padding so promotion cannot bypass validity or poison grads.
++        for dtype in (torch.float32, torch.bfloat16):
++            with self.subTest(dtype=dtype):
++                verifier = PromptEffectVerifier(32, 4)
++                transition_valid = torch.tensor([[True, False], [True, True]])
++                evidence_valid = torch.tensor([[True, True, False], [False, False, False]])
++                valid = transition_valid & evidence_valid.any(-1, keepdim=True)
++                g = torch.randn(2, 2, 4, 32, dtype=dtype).masked_fill(~valid[..., None, None], float('nan')).requires_grad_()
++                e = torch.randn(2, 3, 32, dtype=dtype).masked_fill(~evidence_valid[..., None], float('nan')).requires_grad_()
++                with torch.autocast('cpu', dtype=torch.bfloat16):
++                    result = verifier(g, e, transition_valid, evidence_valid)
++                    loss = weighted_bce(result['logits'], torch.ones(2, 2), result['valid'].float())
++                self.assertEqual(result['logits'].dtype, dtype)
++                torch.testing.assert_close(result['valid'], valid)
++                self.assertTrue(torch.isfinite(result['logits']).all())
++                self.assertEqual(float(result['logits'][~valid].detach().abs().sum()), 0)
++                loss.backward()
++                for tensor in (g, e):
++                    self.assertTrue(torch.isfinite(tensor.grad).all())
++                    self.assertGreater(float(tensor.grad.abs().sum()), 0)
++                self.assertEqual(float(g.grad[~valid].abs().sum()), 0)
++                self.assertEqual(float(e.grad[~evidence_valid].abs().sum()), 0)
++
++    def test_low_precision_score_with_float_residual_tokens(self):
++        class AutocastHead(torch.nn.Module):
++            def __init__(self, head):
++                super().__init__()
++                self.head = head
++
++            def forward(self, value):
++                # CPU index_copy autocast promotes types, unlike the observed
++                # CUDA path. End the head's autocast before the scatter to
++                # reproduce the actual float residual / bf16 score contract.
++                with torch.autocast('cpu', dtype=torch.bfloat16):
++                    return self.head(value)
++
++        verifier = PromptEffectVerifier(32, 4)
++        verifier.score = AutocastHead(verifier.score)
++        g = torch.randn(1, 2, 4, 32, requires_grad=True)
++        e = torch.randn(1, 3, 32, requires_grad=True)
++        result = verifier(g, e, torch.tensor([[True, False]]), torch.ones(1, 3, dtype=torch.bool))
++        self.assertEqual(result['logits'].dtype, torch.float32)
++        self.assertEqual(float(result['logits'][0, 1].detach()), 0)
++        result['logits'].sum().backward()
++        self.assertTrue(torch.isfinite(g.grad).all())
++        self.assertTrue(torch.isfinite(e.grad).all())
++        self.assertGreater(float(g.grad[0, 0].abs().sum()), 0)
++        self.assertEqual(float(g.grad[0, 1].abs().sum()), 0)
++        self.assertGreater(float(e.grad.abs().sum()), 0)
++
+     def test_mask_excludes_bad_actions_without_nan(self):
+         prediction = torch.randn(1, 4, 10, requires_grad=True)
+         target = torch.zeros_like(prediction)

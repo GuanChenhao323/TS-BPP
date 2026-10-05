@@ -1,0 +1,23 @@
+{"phase": "source_audit", "scope_tasks": 311, "train": 6220, "val": 1555, "new_tasks": 29, "utc": "2026-10-01T10:00:37.406994+00:00"}
+FROZEN 311 TRAIN files; 20 train + 5 val each
+AUDITED 25/311; accepted=25, rejected=0
+AUDITED 50/311; accepted=50, rejected=0
+AUDITED 75/311; accepted=75, rejected=0
+AUDITED 100/311; accepted=100, rejected=0
+AUDITED 125/311; accepted=125, rejected=0
+AUDITED 150/311; accepted=150, rejected=0
+AUDITED 175/311; accepted=175, rejected=0
+AUDITED 200/311; accepted=200, rejected=0
+AUDITED 225/311; accepted=225, rejected=0
+AUDITED 250/311; accepted=250, rejected=0
+AUDITED 275/311; accepted=275, rejected=0
+AUDITED 300/311; accepted=300, rejected=0
+{"phase": "loader_validation", "validated_uids": 1000, "utc": "2026-10-01T10:02:36.130153+00:00"}
+{"phase": "loader_validation", "validated_uids": 2000, "utc": "2026-10-01T10:02:38.603207+00:00"}
+{"phase": "loader_validation", "validated_uids": 3000, "utc": "2026-10-01T10:02:41.057065+00:00"}
+{"phase": "loader_validation", "validated_uids": 4000, "utc": "2026-10-01T10:02:43.527885+00:00"}
+{"phase": "loader_validation", "validated_uids": 5000, "utc": "2026-10-01T10:02:46.005589+00:00"}
+{"phase": "loader_validation", "validated_uids": 6000, "utc": "2026-10-01T10:02:48.475698+00:00"}
+{"phase": "loader_validation", "validated_uids": 7000, "utc": "2026-10-01T10:02:50.948093+00:00"}
+{"phase": "cpu_prepare_only", "command": ["/data/guanchenhao/envs/bpp-cu128/bin/python", "-B", "/home/guanchenhao/TS_BPP/tools/train_bpp_formal.py", "--suite", "chain", "--world-size", "6", "--bpp-root", "/home/guanchenhao/BPP", "--plan", "/data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/scope_plan.json", "--sidecar", "/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json", "--out", "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"], "utc": "2026-10-01T10:02:52.844033+00:00"}
+{"status": "prepared_not_started", "manifest": "/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json", "manifest_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef", "prepared_run": "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001"}

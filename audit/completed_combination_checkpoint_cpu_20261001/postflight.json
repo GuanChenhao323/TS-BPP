@@ -1,0 +1,13 @@
+{
+  "observed_utc": "2026-10-01T10:43:52.607598+00:00",
+  "cpu_pids": [
+    {
+      "pid": 1457178,
+      "exists": false
+    },
+    {
+      "pid": 1466856,
+      "exists": false
+    }
+  ]
+}

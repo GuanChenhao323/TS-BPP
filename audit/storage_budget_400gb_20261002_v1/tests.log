@@ -1,0 +1,377 @@
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/open3d/__init__.py:80: ImportWarning: Open3D was built with CUDA support, but no suitable CUDA devices found. If your system has CUDA devices, check your CUDA drivers and runtime.
+  warnings.warn(
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/gym/envs/registration.py:250: DeprecationWarning: SelectableGroups dict interface is deprecated. Use select.
+  for plugin in metadata.entry_points().get(entry_point, []):
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/skimage/util/dtype.py:27: DeprecationWarning: `np.bool8` is a deprecated alias for `np.bool_`.  (Deprecated NumPy 1.24)
+  np.bool8: (False, True),
+test_mismatched_configuration_and_corrupt_checkpoint_fail_before_load (test_epoch_resume.EpochResumeTests) ... /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:274: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-iwk__frk/split/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:282: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-resume-test-iwk__frk/split/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+Started training. Run dir: /tmp/tsbpp-resume-test-iwk__frk/split
+Initializing dataset...
+Time taken to initialize dataset: 0.0007925033569335938 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 5.817413330078125e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 6.389617919921875e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-iwk__frk/split/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-iwk__frk/split/checkpoints/epoch=0000-val=1.0316.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_native_loop_restart_matches_model_optimizer_scheduler_ema_and_losses (test_epoch_resume.EpochResumeTests) ... /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:274: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kzlot9bl/full/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:282: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-resume-test-kzlot9bl/full/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-iwk__frk/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-iwk__frk/split/checkpoints/epoch=0000-val=1.0316.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-iwk__frk/split/training_state/epoch_000001
+Finished training. Run dir: /tmp/tsbpp-resume-test-iwk__frk/split
+Finished training. Run dir: /tmp/tsbpp-resume-test-iwk__frk/split
+Started training. Run dir: /tmp/tsbpp-resume-test-kzlot9bl/full
+Initializing dataset...
+Time taken to initialize dataset: 0.0005133152008056641 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 5.602836608886719e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.47955322265625e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kzlot9bl/full/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kzlot9bl/full/checkpoints/epoch=0000-val=1.0316.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-kzlot9bl/full/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-kzlot9bl/full/checkpoints/epoch=0000-val=1.0316.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-kzlot9bl/full/training_state/epoch_000001
+
+Epoch 1. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kzlot9bl/full/checkpoints/epoch=0001-val=0.9017.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-kzlot9bl/full/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-kzlot9bl/full/checkpoints/epoch=0001-val=0.9017.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-kzlot9bl/full/training_state/epoch_000002
+
+Epoch 2. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 2:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:274: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kzlot9bl/split/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:282: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-resume-test-kzlot9bl/split/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-kzlot9bl/full/checkpoints/latest.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-kzlot9bl/full/training_state/epoch_000003
+Finished training. Run dir: /tmp/tsbpp-resume-test-kzlot9bl/full
+Finished training. Run dir: /tmp/tsbpp-resume-test-kzlot9bl/full
+Started training. Run dir: /tmp/tsbpp-resume-test-kzlot9bl/split
+Initializing dataset...
+Time taken to initialize dataset: 0.0005052089691162109 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 6.818771362304688e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.4318695068359375e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kzlot9bl/split/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kzlot9bl/split/checkpoints/epoch=0000-val=1.0316.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-kzlot9bl/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-kzlot9bl/split/checkpoints/epoch=0000-val=1.0316.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-kzlot9bl/split/training_state/epoch_000001
+Finished training. Run dir: /tmp/tsbpp-resume-test-kzlot9bl/split
+Finished training. Run dir: /tmp/tsbpp-resume-test-kzlot9bl/split
+Started training. Run dir: /tmp/tsbpp-resume-test-kzlot9bl/split
+Initializing dataset...
+Time taken to initialize dataset: 0.0005035400390625 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 5.507469177246094e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.3603439331054688e-05 seconds
+Restored complete training state; next epoch: 1
+
+Epoch 1. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kzlot9bl/split/checkpoints/epoch=0001-val=0.9017.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-kzlot9bl/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-kzlot9bl/split/checkpoints/epoch=0001-val=0.9017.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-kzlot9bl/split/training_state/epoch_000002
+
+Epoch 2. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 2:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                         ok
+test_recreated_dataloader_worker_randomness_matches_restart (test_epoch_resume.EpochResumeTests) ... /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:274: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/full/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:282: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-resume-test-gj7bikik/full/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-kzlot9bl/split/checkpoints/latest.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-kzlot9bl/split/training_state/epoch_000003
+Finished training. Run dir: /tmp/tsbpp-resume-test-kzlot9bl/split
+Finished training. Run dir: /tmp/tsbpp-resume-test-kzlot9bl/split
+Started training. Run dir: /tmp/tsbpp-resume-test-gj7bikik/full
+Initializing dataset...
+Time taken to initialize dataset: 0.0004978179931640625 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 5.5789947509765625e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.47955322265625e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/epoch=0000-val=2.3735.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/epoch=0000-val=2.3735.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-gj7bikik/full/training_state/epoch_000001
+
+Epoch 1. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/epoch=0001-val=1.9148.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/epoch=0001-val=1.9148.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-gj7bikik/full/training_state/epoch_000002
+
+Epoch 2. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 2:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/epoch=0002-val=0.8627.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:274: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/split/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:282: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-resume-test-gj7bikik/split/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-gj7bikik/full/checkpoints/epoch=0002-val=0.8627.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-gj7bikik/full/training_state/epoch_000003
+Finished training. Run dir: /tmp/tsbpp-resume-test-gj7bikik/full
+Finished training. Run dir: /tmp/tsbpp-resume-test-gj7bikik/full
+Started training. Run dir: /tmp/tsbpp-resume-test-gj7bikik/split
+Initializing dataset...
+Time taken to initialize dataset: 0.0005145072937011719 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 6.079673767089844e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.7894973754882812e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/epoch=0000-val=2.3735.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/epoch=0000-val=2.3735.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-gj7bikik/split/training_state/epoch_000001
+Finished training. Run dir: /tmp/tsbpp-resume-test-gj7bikik/split
+Finished training. Run dir: /tmp/tsbpp-resume-test-gj7bikik/split
+Started training. Run dir: /tmp/tsbpp-resume-test-gj7bikik/split
+Initializing dataset...
+Time taken to initialize dataset: 0.0005171298980712891 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 6.29425048828125e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.9087066650390625e-05 seconds
+Restored complete training state; next epoch: 1
+
+Epoch 1. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/epoch=0001-val=1.9148.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/epoch=0001-val=1.9148.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-gj7bikik/split/training_state/epoch_000002
+
+Epoch 2. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 2:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/epoch=0002-val=0.8627.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_resume_config_excludes_only_operational_changes (test_epoch_resume.EpochResumeTests) ... ok
+test_retention_keeps_new_verified_state_and_partial_attempt (test_epoch_resume.EpochResumeTests) ... /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:274: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-uo889md9/retained/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:282: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-resume-test-uo889md9/retained/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-gj7bikik/split/checkpoints/epoch=0002-val=0.8627.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-gj7bikik/split/training_state/epoch_000003
+Finished training. Run dir: /tmp/tsbpp-resume-test-gj7bikik/split
+Finished training. Run dir: /tmp/tsbpp-resume-test-gj7bikik/split
+Started training. Run dir: /tmp/tsbpp-resume-test-uo889md9/retained
+Initializing dataset...
+Time taken to initialize dataset: 0.0005114078521728516 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 6.604194641113281e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.5272369384765625e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-uo889md9/retained/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-uo889md9/retained/checkpoints/epoch=0000-val=1.0316.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-uo889md9/retained/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-uo889md9/retained/checkpoints/epoch=0000-val=1.0316.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-uo889md9/retained/training_state/epoch_000001
+
+Epoch 1. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 1:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-uo889md9/retained/checkpoints/epoch=0001-val=0.9017.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-uo889md9/retained/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-uo889md9/retained/checkpoints/epoch=0001-val=0.9017.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-uo889md9/retained/training_state/epoch_000002
+
+Epoch 2. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Training epoch 2:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                         ok
+test_stop_before_restored_epoch_fails_before_normalizer_write (test_epoch_resume.EpochResumeTests) ... /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:274: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kp3jx065/split/normalizer.pkl'>
+  pickle.dump(normalizer, open(normalizer_path, 'wb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py:282: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tsbpp-resume-test-kp3jx065/split/normalizer.pkl'>
+  normalizer = pickle.load(open(normalizer_path, 'rb'))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-uo889md9/retained/checkpoints/latest.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-uo889md9/retained/training_state/epoch_000003
+Finished training. Run dir: /tmp/tsbpp-resume-test-uo889md9/retained
+Finished training. Run dir: /tmp/tsbpp-resume-test-uo889md9/retained
+Started training. Run dir: /tmp/tsbpp-resume-test-kp3jx065/split
+Initializing dataset...
+Time taken to initialize dataset: 0.0005097389221191406 seconds
+Loading validation dataset...
+Time taken to load validation dataset: 5.5789947509765625e-05 seconds
+
+Epoch 0. Recreated dataloaders
+train dataset length: 8 train dataloader length: 4
+val dataset length: 4 val dataloader length: 2 
+
+Computing normalizer on main process...
+Time taken to compute normalizer: 2.3365020751953125e-05 seconds
+Training epoch 0:   0%|          | 0/4 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         /home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kp3jx065/split/checkpoints/latest.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/base_workspace.py:70: ResourceWarning: unclosed file <_io.BufferedWriter name='/tmp/tsbpp-resume-test-kp3jx065/split/checkpoints/epoch=0000-val=1.0316.ckpt'>
+  torch.save(payload, path.open('wb'), pickle_module=dill)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_storage_budget_accepts_exact_400gb_and_rejects_one_byte_excess (test_epoch_resume.EpochResumeTests) ... ok
+test_storage_budget_still_requires_actual_filesystem_reserve (test_epoch_resume.EpochResumeTests) ... ok
+test_storage_reserve_rejects_over_budget_without_writing (test_epoch_resume.EpochResumeTests) ... ok
+test_atomic_manifest_does_not_replace_existing_report (test_acquire_libero.AcquisitionTests) ... ok
+test_crash_after_data_move_before_manifest_publish_recovers (test_acquire_libero.AcquisitionTests) ... ok
+test_crash_before_data_move_recovers (test_acquire_libero.AcquisitionTests) ... ok
+test_delete_boundary_and_probe_protection (test_acquire_libero.AcquisitionTests) ... ok
+test_existing_manifest_and_unknown_canonical_are_preserved (test_acquire_libero.AcquisitionTests) ... ok
+test_failed_or_truncated_stage_report_archived_before_retry (test_acquire_libero.AcquisitionTests) ... ok
+test_mismatched_split_roles_or_bytes_are_rejected (test_acquire_libero.AcquisitionTests) ... ok
+test_missing_probe_falls_back_to_owned_staging_and_raw_budget (test_acquire_libero.AcquisitionTests) ... ok
+test_retry_cleanup_requires_retained_raw (test_acquire_libero.AcquisitionTests) ... ok
+test_reuse_hash_verified_before_owned_raw_and_partial_cleanup (test_acquire_libero.AcquisitionTests) ... ok
+test_same_size_corruption_stops_before_any_cleanup (test_acquire_libero.AcquisitionTests) ... ok
+test_stage_success_recovers_without_raw_source (test_acquire_libero.AcquisitionTests) ... ok
+test_all_budget_values_require_positive_integers (test_acquire_libero.StorageAllocationTests) ... ok
+test_category_sum_must_equal_total (test_acquire_libero.StorageAllocationTests) ... ok
+test_default_preserves_original_limits (test_acquire_libero.StorageAllocationTests) ... ok
+test_explicit_expansion_accepts_400gb_without_changing_original_plan (test_acquire_libero.StorageAllocationTests) ... ok
+test_missing_or_extra_budget_keys_are_rejected (test_acquire_libero.StorageAllocationTests) ... ok
+test_reallocation_accepts_31gb_but_keeps_45gb_checkpoint_ceiling (test_acquire_libero.StorageAllocationTests) ... ok
+test_reallocation_binds_receipt_to_exact_bytes_without_changing_plan (test_acquire_libero.StorageAllocationTests) ... ok
+test_staging_cannot_borrow_more_capacity (test_acquire_libero.StorageAllocationTests) ... ok
+test_total_cannot_exceed_400gb_even_with_explicit_allocation (test_acquire_libero.StorageAllocationTests) ... ok
+test_wrong_or_missing_schema_and_plan_hash_are_rejected (test_acquire_libero.StorageAllocationTests) ... ok
+test_disappearing_training_state_does_not_hide_remaining_usage (test_acquire_libero.UsageTests) ... ok
+test_permission_errors_are_not_treated_as_disappearing_files (test_acquire_libero.UsageTests) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 12.482s
+
+OK
+Saved latest checkpoint (save_last_ckpt is True): /tmp/tsbpp-resume-test-kp3jx065/split/checkpoints/latest.ckpt
+Saved val_loss top-k checkpoint (epoch % 1 == 0): /tmp/tsbpp-resume-test-kp3jx065/split/checkpoints/epoch=0000-val=1.0316.ckpt
+Saved complete epoch training state: /tmp/tsbpp-resume-test-kp3jx065/split/training_state/epoch_000001
+Finished training. Run dir: /tmp/tsbpp-resume-test-kp3jx065/split
+Finished training. Run dir: /tmp/tsbpp-resume-test-kp3jx065/split

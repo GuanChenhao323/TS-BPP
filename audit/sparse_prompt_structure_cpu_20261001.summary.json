@@ -1,0 +1,41 @@
+{
+  "status": "completed_engineering_only",
+  "source_report": "sparse_prompt_structure_cpu_20261001.json",
+  "source_report_sha256": "563c753a149bc309262588f7c27d4715c54ba2b64ab33e5b7ae51f01b10afff4",
+  "started_utc": "2026-10-01T09:41:11.138461+00:00",
+  "finished_utc": "2026-10-01T09:43:01.355777+00:00",
+  "wall_seconds": 110.217316,
+  "peak_rss_bytes": 9867984896,
+  "device": "cpu",
+  "threads": 4,
+  "process_exited_verified": true,
+  "checkpoint_provenance": "self_trained_original_LIBERO130_seed0_20260918_engineering_only_not_Gen_or_TS_initialization",
+  "normalizer_fitted": false,
+  "new_heads": "seed0_random_untrained",
+  "prompts": 10,
+  "real_actions": 1916,
+  "nonterminal_chunks": 101,
+  "camera_frames_including_terminal": 222,
+  "tokens": 6023,
+  "internal_predicted_boundaries": 0,
+  "boundary_logit_range": [
+    -0.3554578423500061,
+    -0.04609168320894241
+  ],
+  "all_common_tensors_bitwise_equal": true,
+  "all_gates_positive_all_modalities": true,
+  "modes": {
+    "fixed": {
+      "valid_states": 20,
+      "valid_edges": 10,
+      "state_suffixes_reaching_terminal": 20
+    },
+    "nearest_observed": {
+      "valid_states": 20,
+      "valid_edges": 10,
+      "state_suffixes_reaching_terminal": 20
+    }
+  },
+  "interpretation": "Native full-prompt input path and same-prediction invariance passed. No internal boundary was predicted and no token was pruned by the untrained gates, so this run establishes neither internal-window benefit nor learned sparse-selection quality, semantic segmentation, policy success or fair Gen initialization.",
+  "latest_baseline_and_budget_report": "runtime_status_20261001_sparse_prompt_final.json"
+}

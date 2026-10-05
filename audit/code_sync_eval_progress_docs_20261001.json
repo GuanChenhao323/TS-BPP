@@ -1,0 +1,27 @@
+{
+  "started_utc": "2026-10-01T10:21:53.205244+00:00",
+  "files": [
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/README.md",
+      "remote": "/home/guanchenhao/TS_BPP/README.md",
+      "before_sha256": "a478eedbf7a1d4e5f71562bf07dd76bead61af470b86e12697a8747b0ce892a1",
+      "sha256": "bffe5bbaf2239de59bdf6e9fddccd0e258f68b5b91f57556bc57578532d542b6",
+      "verified": true
+    },
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/research/eval_and_weak_progress_20261001.md",
+      "remote": "/home/guanchenhao/TS_BPP/research/eval_and_weak_progress_20261001.md",
+      "before_sha256": null,
+      "sha256": "03f67bb3dd3aad67f18eb6ec3ff4e74750d82d62010cf787f030dfdbfd7c6150",
+      "verified": true
+    },
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/research/weak_stove_tail_observation_20261001.md",
+      "remote": "/home/guanchenhao/TS_BPP/research/weak_stove_tail_observation_20261001.md",
+      "before_sha256": null,
+      "sha256": "e79d854a1d7087f20968bf96b183328a9d8af4dffcec99bfaad29c7b04cb5dfe",
+      "verified": true
+    }
+  ],
+  "finished_utc": "2026-10-01T10:21:54.833781+00:00"
+}

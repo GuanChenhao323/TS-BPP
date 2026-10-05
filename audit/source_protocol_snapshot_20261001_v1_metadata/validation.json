@@ -1,0 +1,54 @@
+{
+  "status": "passed",
+  "started_utc": "2026-10-01T06:20:57.756088+00:00",
+  "finished_utc": "2026-10-01T06:21:39.151933+00:00",
+  "manifest_path": "/data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1/manifest.json",
+  "manifest_sha256": "c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd",
+  "snapshot_sha256": "bc8baba01e7f8eedf780ff5a62b9e338c259e2f7f4559a77c58a56a82e202a8f",
+  "plan_sha256": "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+  "episodes_jsonl_sha256": "d27488d0fb86fd875c6d6663cb00691f43846b7dbb1fe9899cb14f6f85d3edcc",
+  "time_evidence_jsonl_sha256": "df67dcb6a10d32b1ee1e8d01ad2ec9e0272875f610e270281b9ade0a56bcedbd",
+  "roles": {
+    "train": 8920,
+    "val": 2230
+  },
+  "task_count": 446,
+  "query_count": 2310150,
+  "exact_joint_pairs": {
+    "train": 1848142,
+    "val": 462008
+  },
+  "source_directories_by_role": {
+    "libero_goal_chain_firststep_view/train": 420,
+    "libero_goal_chain_firststep_view/val": 105,
+    "libero_goal_chain_secondstep_view/train": 2920,
+    "libero_goal_chain_secondstep_view/val": 730,
+    "libero_goal_chain_selected_inverse_view/train": 2300,
+    "libero_goal_chain_selected_inverse_view/val": 575,
+    "libero_spatial_selected_combinations_inverse_view/train": 3280,
+    "libero_spatial_selected_combinations_inverse_view/val": 820
+  },
+  "initial_clock_by_role": {
+    "train/0.25": 5160,
+    "val/0.25": 1290,
+    "train/0.50": 3760,
+    "val/0.50": 940
+  },
+  "rejected_tasks": [],
+  "unpublished_tasks": 29,
+  "bundle_bytes": 75290864,
+  "npz_count": 11150,
+  "canonical_source_bytes": 108264395211,
+  "every_npz_and_jsonl_hash_validated": true,
+  "every_selected_uid_source_manifest_and_stat_revalidated": true,
+  "per_uid_rgb_verified": false,
+  "semantic_labels_generated": false,
+  "old_35uid_manifest_sha256_unchanged": "4963b972d422b6c8d738320c3c079915a4f95f0ed13693339a8b4cf1b151261b",
+  "loader_module": "/home/guanchenhao/TS_BPP/source_protocol_staging_20261001/implementation/tsbpp/causal_replay.py",
+  "loader_sha256": "993df22f3c291aedac84b95db480d4e87b59f09732ca2789ae52e7ab1cba20bb",
+  "source_protocol_helper_sha256": "8afb13354197a320c8149f44befcea16168b87df1c37160e2d31285ac6f95f4b",
+  "validation_python": "/data/guanchenhao/envs/bpp-cu128/bin/python",
+  "gpu_used": false,
+  "source_hdf5_payloads_read_by_validation": false,
+  "live_existing_model_code_modified": false
+}

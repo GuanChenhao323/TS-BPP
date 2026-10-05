@@ -1,0 +1,110 @@
+{
+  "created_utc": "2026-10-01T02:08:56.422799+00:00",
+  "source_script": "TS_BPP/tools/libero_joint_time_audit.py",
+  "source_script_sha256": "43bd1de0b8f572b82b415087a6db114f340a107cb72725515373e1d9fea345f0",
+  "selection_snapshot": "TS_BPP/audit/canonical_progress_20261001.json",
+  "selection_snapshot_sha256": "772574899089449c46969e02e98d3d031c64c045e0bdd18e59744d4b808bb27c",
+  "selection_rule": "Within each train source-directory stratum, select first 2 task UIDs ordered by SHA256(uid); no data-dependent selection",
+  "inputs": [
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5",
+      "suite": "chain",
+      "split": "train",
+      "source_directory": "libero_goal_chain_firststep_view",
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5",
+      "manifest_sha256": "11b900202997ce3967473c009f9c83b1179fda6a349ff41cecd91e3e25fa8ff7",
+      "episode_roles": {
+        "train": 20,
+        "val": 5
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5",
+      "suite": "chain",
+      "split": "train",
+      "source_directory": "libero_goal_chain_firststep_view",
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5",
+      "manifest_sha256": "1c3e2b1431629835e2ed7c4bb908548b05ac0a126f3f338758789dbd8ca97e47",
+      "episode_roles": {
+        "train": 20,
+        "val": 5
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5",
+      "suite": "chain",
+      "split": "train",
+      "source_directory": "libero_goal_chain_secondstep_view",
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5",
+      "manifest_sha256": "34002b684b55e4f7c1dd8e5f95a0cf2904726d3b9cb0e043e00db5090cc31142",
+      "episode_roles": {
+        "train": 20,
+        "val": 5
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_the_bowl_8_demo.hdf5",
+      "suite": "chain",
+      "split": "train",
+      "source_directory": "libero_goal_chain_secondstep_view",
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_the_bowl_8_demo.hdf5",
+      "manifest_sha256": "87e2f94b4ec1139561273608bd2f3ce767c32f3468780929431aee1ba0ce2a9b",
+      "episode_roles": {
+        "train": 20,
+        "val": 5
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+      "suite": "chain",
+      "split": "train",
+      "source_directory": "libero_goal_chain_selected_inverse_view",
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+      "manifest_sha256": "bad6b65950fad8e600b7c2e081108382b5904fbe091959f96d8a1546f3a1ed1a",
+      "episode_roles": {
+        "train": 20,
+        "val": 5
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+      "suite": "chain",
+      "split": "train",
+      "source_directory": "libero_goal_chain_selected_inverse_view",
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+      "manifest_sha256": "4d8bb20e546a8ba906c9c8c442de72a47bd07943d3334aede28117ba1acbc277",
+      "episode_roles": {
+        "train": 20,
+        "val": 5
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5",
+      "suite": "combination",
+      "split": "train",
+      "source_directory": "libero_spatial_selected_combinations_inverse_view",
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5",
+      "manifest_sha256": "c099aa1e1ebde2bf07de055fb884436c9b60b545ca2d280dc97dbf98fb63a04c",
+      "episode_roles": {
+        "train": 20,
+        "val": 5
+      }
+    },
+    {
+      "task_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5",
+      "suite": "combination",
+      "split": "train",
+      "source_directory": "libero_spatial_selected_combinations_inverse_view",
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center_demo.hdf5",
+      "manifest_sha256": "4acf91f51f981951b064a301369505045fdd7ba3ae4dd7ecd217b8aa7ce2ed19",
+      "episode_roles": {
+        "train": 20,
+        "val": 5
+      }
+    }
+  ],
+  "output": "TS_BPP/audit/libero_joint_time_extension_20261001.json",
+  "exit_code": 0,
+  "stderr": "",
+  "scope": "Read-only joint-field timing diagnostics; train source files include 20 train and 5 val demos each; no test HDF5 payload access or label fitting"
+}

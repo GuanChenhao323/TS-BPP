@@ -1,0 +1,7 @@
+{
+  "purpose": "three training-file engineering probes only, not formal training set",
+  "transport": "official HTTPS -> RAM -> SSH SFTP",
+  "plan_sha256": "53b44e0f6d4d9064e3fd1b950ab6b8ed9df57d8cf4209d541c1e8ebf4fd4f78c",
+  "started_utc": "2026-09-30T08:28:04.055709+00:00",
+  "files": []
+}

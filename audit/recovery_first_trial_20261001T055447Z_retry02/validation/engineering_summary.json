@@ -1,0 +1,262 @@
+{
+  "schema": "tsbpp-recovery-engineering-validation-1",
+  "source_plan_sha256": "a12c618c33abe3f6a82d668e1601d2e833fe7b0adbedac017340da2127835d83",
+  "trial_000": "headless keyboard import failed before env/action; preserved",
+  "trial_001": "181-action negative result, RGB invalid due GL lifecycle bug; preserved, excluded from use",
+  "trial_002": "GL lifecycle fixed; same 181 physical actions/lowdim states and same negative result; no intervention closure, no missed-grasp, no recovery success claimed",
+  "cross_trial_bitwise_equal": {
+    "actions": true,
+    "abs_actions": true,
+    "action_times": true,
+    "observation_times": true,
+    "action_valid": true,
+    "obs/robot0_eef_pos": true,
+    "obs/robot0_eef_quat": true,
+    "obs/robot0_joint_pos": true,
+    "obs/robot0_gripper_qpos": true,
+    "audit/states": true,
+    "audit/object_pose": true,
+    "audit/grasp_contact": true,
+    "audit/task_goal": true,
+    "audit/controller_goal_pos": true,
+    "audit/controller_goal_ori": true
+  },
+  "contact_audit_reference": "/data/guanchenhao/ts_bpp/audit/recovery_first_trial_20261001T055447Z_retry01/validation/restored_contact_geometry.json",
+  "contact_audit_applies_because_all_states_identical": true,
+  "no_dataset_registration_or_training": true,
+  "shared_methods": [
+    "BPP",
+    "TS-BPP"
+  ],
+  "true_recovery_collected": false,
+  "execution_continuity_numeric_checks": {
+    "status": "passed",
+    "actions": 181,
+    "observations": 182,
+    "terminal_index": 181,
+    "obs_before_action_and_terminal_contract": true,
+    "action_time_equals_preobs_time": true,
+    "dt_min": 0.04999999999999449,
+    "dt_max": 0.0500000000000167,
+    "sim_state_time_equals_observation_time": true,
+    "abs_command_recomputed_from_recorded_native_goals_max_error": 0.0,
+    "abs_command_bitwise_equal": true,
+    "all_commands_actually_executed_valid": true,
+    "native_done_count": 0,
+    "native_rewards_sum": 0.0,
+    "grasp_contact_frames": 0,
+    "task_goal_frames": 0,
+    "outcome": {
+      "intervention_executed": false,
+      "missed_grasp_observed": false,
+      "recovery_attempted": false,
+      "stable_goal_audit": false,
+      "reset_during_episode": false,
+      "thresholds_status": "engineering_protocol_pending_physical_validation",
+      "outcome": "offset_controller_failed"
+    },
+    "image_convention": "opengl",
+    "reset_during_recorded_episode": false,
+    "continuity_evidence": "Recorder checked full flattened sim state equals previous post-state before every action, plus strictly increasing physical time; selected native movement call chain has no reset/restore.",
+    "offset_diagnosis": {
+      "start_index": 81,
+      "executed_steps": 100,
+      "reference_xyz": [
+        -0.05811487002714283,
+        0.12383259709787794,
+        0.9206927625535908
+      ],
+      "target_xyz": [
+        -0.038114870027142825,
+        0.12383259709787794,
+        0.9206927625535908
+      ],
+      "final_xyz": [
+        -0.04005940346036739,
+        0.12437615277275615,
+        0.9196627024793007
+      ],
+      "target_quat_xyzw": [
+        0.9976429736021523,
+        0.0539568693023213,
+        -0.002723734878918131,
+        0.042305256714218656
+      ],
+      "final_quat_xyzw": [
+        0.9976577413953016,
+        0.05372956670200035,
+        -0.0018265990496295747,
+        0.04229454139663927
+      ],
+      "initial_position_error_m": 0.020000000000000004,
+      "final_position_error_m": 0.0022666465982298374,
+      "minimum_position_error_m": 0.0022666465982298374,
+      "initial_rotation_error_rad": 0.0,
+      "final_rotation_error_rad": 0.0018513261573631134,
+      "maximum_rotation_error_rad": 0.004274218231950932,
+      "position_pass_count": 0,
+      "rotation_pass_count": 101,
+      "joint_pass_count": 0,
+      "native_delta_formula_max_error": 0.0,
+      "last20_position_error_range_m": [
+        0.0022666465982298374,
+        0.002297062907255953
+      ],
+      "last20_rotation_error_range_rad": [
+        0.0018513261573631134,
+        0.0018783599478264562
+      ],
+      "last20_mean_delta_xyz": [
+        0.011747547723842422,
+        -0.003334679353174891,
+        0.00620948267115039
+      ],
+      "max_height_clip_applied": false,
+      "object_xyz_before_after_offset": [
+        [
+          -0.05492078716897353,
+          0.12429135041577398,
+          0.9089069548373876
+        ],
+        [
+          -0.05492078716897353,
+          0.12429135041577398,
+          0.9089069548373876
+        ]
+      ],
+      "grasp_contact_during_offset": 0,
+      "general_geom_contact_not_recorded": true
+    },
+    "visual_review_pending": true,
+    "camera_unique_frames": {
+      "agentview_image": 182,
+      "robot0_eye_in_hand_image": 182
+    },
+    "artifacts": {
+      "raw_cameras_0131.png": {
+        "bytes": 37948,
+        "sha256": "076791ab76a5b916c360b1402bb9500319940f8fd9ec3a982494dfb3ea62496e"
+      },
+      "offset_error_curve.json": {
+        "bytes": 36235,
+        "sha256": "0a4af807cd4e66aefc2390978265147eee2f3a7821656d5c58e54b53cdca2173"
+      },
+      "raw_cameras_0106.png": {
+        "bytes": 38101,
+        "sha256": "a74b15d90d932230b9cbbcb0a53e741c6fab67e8ab387216729945d5f661b923"
+      },
+      "raw_cameras_0181.png": {
+        "bytes": 37961,
+        "sha256": "b287ecb12b39d44d416688bcb2c3d8f60a60314a4c1b3a4e6a1c54cac8906f63"
+      },
+      "raw_cameras_0081.png": {
+        "bytes": 39205,
+        "sha256": "e26edd17d80ca62b892456c62e246231d48b0d3f83fdc3a4ebe7e51263591db8"
+      },
+      "offset_errors.png": {
+        "bytes": 74559,
+        "sha256": "c6ebe766e75e0a1a588def0c81f5bc5ce863c68e594ea7a75c5cab48b557d8da"
+      },
+      "raw_camera_sheet.png": {
+        "bytes": 232595,
+        "sha256": "9313d7e2373c57a90f89a6656baa0bab5cbb5718203f0a2cc71c93fbfefed79b"
+      },
+      "trajectory_both_cameras.mp4": {
+        "bytes": 706410,
+        "sha256": "ef377740d64af85838a0754cf5baa1345a9ddc46f629dcb0c56e885df3165618"
+      },
+      "raw_cameras_0000.png": {
+        "bytes": 40693,
+        "sha256": "f988d953b0a87566d891bb4cf4e8b39a3c1397ddae89de210d5ace86c6535c57"
+      },
+      "raw_cameras_0082.png": {
+        "bytes": 39053,
+        "sha256": "6ae519feab5548ff1a55ee6bfe13718847ec7668120c625e16390bbb0a59d3d0"
+      }
+    }
+  },
+  "output_scope": "single fixed train task/demo; engineering retries only; no outcome-based sample selection",
+  "native_osc_config": {
+    "type": "OSC_POSE",
+    "input_max": 1,
+    "input_min": -1,
+    "output_max": [
+      0.05,
+      0.05,
+      0.05,
+      0.5,
+      0.5,
+      0.5
+    ],
+    "output_min": [
+      -0.05,
+      -0.05,
+      -0.05,
+      -0.5,
+      -0.5,
+      -0.5
+    ],
+    "kp": 150,
+    "damping_ratio": 1,
+    "impedance_mode": "fixed",
+    "kp_limits": [
+      0,
+      300
+    ],
+    "damping_ratio_limits": [
+      0,
+      10
+    ],
+    "position_limits": null,
+    "orientation_limits": null,
+    "uncouple_pos_ori": true,
+    "control_delta": true,
+    "interpolation": null,
+    "ramp_ratio": 0.2
+  },
+  "offset_first_command": [
+    0.12000000000000002,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0
+  ],
+  "offset_last_command": [
+    0.011674523274602722,
+    -0.003268185846100169,
+    0.006183379887363172,
+    -0.00023713854237080657,
+    0.0036190003134663716,
+    0.0007599754122786964,
+    -1.0
+  ],
+  "offset_first_absolute_goal": [
+    -0.052110759682407,
+    0.12383308780378878,
+    0.9206684928911073,
+    2.060797151989189,
+    2.2941159820404144,
+    -0.09748323756770412,
+    -1.0
+  ],
+  "offset_last_absolute_goal": [
+    -0.039476801446604426,
+    0.12421379402817591,
+    0.9199714075588349,
+    2.0597929260094947,
+    2.2953374454237134,
+    -0.09828536715064123,
+    -1.0
+  ],
+  "last_absolute_goal_minus_post_eef_m": [
+    0.0005826020137629645,
+    -0.00016235874458024602,
+    0.00030870507953417725
+  ],
+  "display_transform": "For upright_review files only: reverse image row axis (OpenGL->human-view orientation), nearest-neighbor 2x enlarge, label. HDF5 bytes untouched.",
+  "sampled_frame_visual_review": "Human/agent inspected raw 0,81,82,106,131,181: recognizable scene and both cameras, no colored noise or black stripes after GL lifecycle fix. Not a semantic grasp/success label.",
+  "diagnosis": "Position error decreased 20mm -> 2.26665mm, last20 range 2.26665..2.29706mm. Rotation always below 0.05rad. Native command formula and absolute conversion exact. No robot contacts in restored geometry; controller approaches a small tracking residual over this finite window, not proof of an unreachable state. No control/scientific thresholds changed to force acceptance.",
+  "input_source_bytes": 23166135
+}

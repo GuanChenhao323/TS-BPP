@@ -1,0 +1,72 @@
+{
+  "original_terminal_exit": 1,
+  "first_supplement_exit": 1,
+  "metadata_v2_terminal_exit": 0,
+  "all_background_shells_absent": {
+    "4102777": false,
+    "4126556": false,
+    "4137609": false
+  },
+  "original_76_source_bytes_verified": true,
+  "analysis_files_verified": true,
+  "additional_optimizer_updates": 0,
+  "checkpoint_remote_evidence_only": true,
+  "artifacts": {
+    "source_receipt_v2.json": {
+      "sha256": "73eca60184aa07a9c863a162d7b6599c477ebe186f40c2b378fc60c6d120144a",
+      "bytes": 9656
+    },
+    "analysis_source_receipt_v2.json": {
+      "sha256": "30ea5e943411a5c210c14bfbf831b96cb98d4a00504f23c63346309113768d96",
+      "bytes": 707
+    },
+    "source_dependency_receipt.json": {
+      "sha256": "15a53aedce96f070b9042c505ca084c86212f8b431bb865dd3e4a4fa8f9f2708",
+      "bytes": 374
+    },
+    "launch.json": {
+      "sha256": "2ac7cbb21897dc3776b58e0128947711cccfe7dbc53040358b7edfedcf2a76fe",
+      "bytes": 379
+    },
+    "supplement_launch_v2.json": {
+      "sha256": "fbf047085dc540a4ed48627b31045084266cbb601b51f8b803da02148009a423",
+      "bytes": 334
+    },
+    "results/report.json": {
+      "sha256": "34d833defaa6fd8783d53e89797da11404253d3479ad6994cf69141ac8564dc1",
+      "bytes": 37624
+    },
+    "supplement/report.json": {
+      "sha256": "07840e9b40c9d9137b3aa3c295d6807213ecfc65a9e11a8166021d306f3a3f37",
+      "bytes": 38557
+    },
+    "supplement_v2/report.json": {
+      "sha256": "9a06d976b7075278228ba259860040e0ea128545abab102be8b46525a2c738dd",
+      "bytes": 50409
+    },
+    "supplement_v2/epoch_resources.png": {
+      "sha256": "25bc1f5502ebc9aa34f9ab24de92981abcac87c67fe4dc043ae49ce13fbfef4c",
+      "bytes": 89169
+    },
+    "results/accelerate_public_lifecycle_sources.json": {
+      "sha256": "937a7f53da191173f029a5fddcfe2e38404d5ee6b2ebbdca6cb03f58f8acf9f4",
+      "bytes": 4645
+    },
+    "analysis_cpu_tests.log": {
+      "sha256": "4b754ce89e0e199ac8af4322c8949d7844c40b822998c929e6842faba319ae03",
+      "bytes": 721
+    },
+    "stdout.log": {
+      "sha256": "8dc50fb2486b976d96a1182fdd7bc857829956ae9a771d370e88ad73866b0654",
+      "bytes": 6577
+    },
+    "supplement_stdout.log": {
+      "sha256": "0ef31019d2ec15703f8daa762248e2ccefcb8c845594eca82081d0a84eb0c164",
+      "bytes": 1582
+    },
+    "results/tiny_workspace/checkpoints/latest.ckpt": {
+      "sha256": "3463ae1fc4adc33579b52a7edd28fe4782c5f619f7d9afaa580ae41046b41f71",
+      "bytes": 2366135
+    }
+  }
+}

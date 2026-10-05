@@ -1,0 +1,9 @@
+/home/suat_wxb/Desktop/umi/.conda/envs/bpp-cu128/lib/python3.10/site-packages/open3d/__init__.py:80: ImportWarning: Open3D was built with CUDA support, but no suitable CUDA devices found. If your system has CUDA devices, check your CUDA drivers and runtime.
+  warnings.warn(
+.............................................................................{"task_uid": "repo::source/task.hdf5", "episodes": 25, "status": "test_clock_read_complete"}
+.{"task_uid": "repo::source/task.hdf5", "episodes": 25, "status": "test_clock_read_complete"}
+.......
+----------------------------------------------------------------------
+Ran 85 tests in 4.554s
+
+OK

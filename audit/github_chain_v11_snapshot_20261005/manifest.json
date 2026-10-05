@@ -1,0 +1,91 @@
+{
+  "captured_at_utc": "2026-10-05T02:23:33.120077+00:00",
+  "run_root": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu",
+  "scope": "Resolved configuration and existing calibration aggregates. No datasets or checkpoints. Raw calibration logits and labels were not persisted by this run.",
+  "files": [
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/resolved_config.yaml",
+      "snapshot": "resolved_config.yaml",
+      "bytes": 1269732,
+      "sha256": "06a3d86e2517d5e6d1f27f46dab34b1c1342fb0a101f1d6bab1d3ed683ced23e"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/preparation.json",
+      "snapshot": "preparation.json",
+      "bytes": 1896,
+      "sha256": "0636acae51895afd02c2fc42eda8d63622339558606c5cf170b1c0d76219f5bb"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000000/VAL_runtime_calibration.json",
+      "snapshot": "evaluation/epoch_000000/VAL_runtime_calibration.json",
+      "bytes": 2371,
+      "sha256": "d1f5b80de10edaef6ef3e0aeb18405881bc0494201d0a6e34ca2450d4d3ccac2"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000000/metrics_rank0.json",
+      "snapshot": "evaluation/epoch_000000/metrics_rank0.json",
+      "bytes": 7490,
+      "sha256": "0aa7f6bd7b5cacda4ffdea625898dd6d73d2056b49cd5543cd9b1e7dd2f6a50d"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000001/VAL_runtime_calibration.json",
+      "snapshot": "evaluation/epoch_000001/VAL_runtime_calibration.json",
+      "bytes": 2218,
+      "sha256": "83b1d221b36ea081687ec7710018b6882e9ae652eb06b173ecab874b6a58e23e"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000001/metrics_rank0.json",
+      "snapshot": "evaluation/epoch_000001/metrics_rank0.json",
+      "bytes": 7357,
+      "sha256": "d0ba3ab0746a8f7183d83e9c6b8cbf325653ff1f8f25cf02f0dd0ec8db962665"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000002/VAL_runtime_calibration.json",
+      "snapshot": "evaluation/epoch_000002/VAL_runtime_calibration.json",
+      "bytes": 2608,
+      "sha256": "5b996cdb4298dab5e7fb5fe7157b30beccf9674cde95bb25f79b0927ebcc8ef7"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000002/metrics_rank0.json",
+      "snapshot": "evaluation/epoch_000002/metrics_rank0.json",
+      "bytes": 7357,
+      "sha256": "d0ba3ab0746a8f7183d83e9c6b8cbf325653ff1f8f25cf02f0dd0ec8db962665"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000003/VAL_runtime_calibration.json",
+      "snapshot": "evaluation/epoch_000003/VAL_runtime_calibration.json",
+      "bytes": 2593,
+      "sha256": "b26564996624afeee9979c4f62ee4d2bdc2cbe5e8edbd341b858fc59b4c09508"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000003/metrics_rank0.json",
+      "snapshot": "evaluation/epoch_000003/metrics_rank0.json",
+      "bytes": 7357,
+      "sha256": "d0ba3ab0746a8f7183d83e9c6b8cbf325653ff1f8f25cf02f0dd0ec8db962665"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000004/VAL_runtime_calibration.json",
+      "snapshot": "evaluation/epoch_000004/VAL_runtime_calibration.json",
+      "bytes": 2220,
+      "sha256": "8a0c84b017a11fdf75d44bb749a6bfaa69a7efcabe49bfad30f92af9912d15a8"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000004/metrics_rank0.json",
+      "snapshot": "evaluation/epoch_000004/metrics_rank0.json",
+      "bytes": 7357,
+      "sha256": "d0ba3ab0746a8f7183d83e9c6b8cbf325653ff1f8f25cf02f0dd0ec8db962665"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000005/VAL_runtime_calibration.json",
+      "snapshot": "evaluation/epoch_000005/VAL_runtime_calibration.json",
+      "bytes": 2611,
+      "sha256": "a209eb3c92a87a2fdad27fa2f025946f53984c4129afed1864feb18c4cdb1048"
+    },
+    {
+      "source": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/evaluation/epoch_000005/metrics_rank0.json",
+      "snapshot": "evaluation/epoch_000005/metrics_rank0.json",
+      "bytes": 7357,
+      "sha256": "d0ba3ab0746a8f7183d83e9c6b8cbf325653ff1f8f25cf02f0dd0ec8db962665"
+    }
+  ]
+}

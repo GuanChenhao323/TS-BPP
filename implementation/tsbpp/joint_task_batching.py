@@ -1,0 +1,188 @@
+"""Native BPP task quotas with prompt-first contiguous TS training batches.
+
+This data entry point supplies all native task batches in an epoch. It does not
+certify labels, calibration, workspace persistence, or benchmark readiness.
+Prompt and query selection use torch RNG; outer distributed loaders own rank
+sharding. No tensors are encoded, normalized, or moved to a device here.
+"""
+import numpy as np
+import torch
+
+from behavior_prompting.train_network.dataset.batched_dataset import BatchedByTaskDataset
+
+from .canonical_joint_batch import CanonicalJointBatchAdapter, QueryStart
+
+
+def take_single_joint_batch(items):
+    """Picklable outer collator: each dataset item already contains one batch."""
+    if len(items) != 1:
+        raise ValueError('Outer TS loader must have batch_size=1')
+    return items[0]
+
+
+class JointBatchedByTaskDataset(BatchedByTaskDataset):
+    """Preserve native balanced quotas and sample distinct-episode queries.
+
+    Choose one complete prompt uniformly from eligible episodes of the task,
+    then sample query starts without replacement from other episode UIDs. This
+    has the same prompt-first distribution as the reviewed R1 baseline, not its
+    exact RNG draw sequence. One query start produces a contiguous U-step unroll;
+    the resulting action-target count must be included in the budget report.
+    """
+
+    def __init__(self, adapter, dataloader_config, *, balanced):
+        if not isinstance(adapter, CanonicalJointBatchAdapter):
+            raise TypeError('Require a canonical causal joint batch adapter')
+        self.adapter = adapter
+        dataset = adapter.dataset
+        super().__init__(dataset, dataloader_config, dataset.shape_meta, balanced)
+        self._indices = dataset.sampler.indices
+        self._mask = np.asarray(dataset.sampler.mask).copy()
+        self._task_to_episode = np.asarray(dataset.sampler.task_to_episode_idxs).copy()
+        self._episode_uids = tuple(ref.episode_uid for ref in dataset.replay_buffer.episodes)
+        self._ec = self._error_correction_mask().copy()
+        if (self._indices.ndim != 2 or self._indices.shape[1] != 3
+                or self._mask.dtype != np.bool_ or type(balanced) is not bool):
+            raise ValueError('Native query indices, masks and task balancing are invalid')
+        size = self.dataloader_config['batch_size']
+        if type(size) is not int or size < 1:
+            raise ValueError('Inner query batch_size must be a positive integer')
+        self._plans = {}
+        for task_name, subset in self.datasets.items():
+            positions = np.asarray(subset.indices, dtype=np.int64)
+            rows = self._indices[positions]
+            episodes, tasks = rows[:, 1].astype(np.int64), rows[:, 2].astype(np.int64)
+            if (not len(rows) or (rows[:, 0] < 0).any()
+                    or not self._mask[tasks].all()
+                    or not np.array_equal(self._task_to_episode[tasks], episodes)):
+                raise ValueError('Native task subset contains invalid causal query indices')
+            refs = dataset.replay_buffer.episodes
+            task_uid = refs[int(episodes[0])].task_uid
+            if any(refs[int(ep)].task_uid != task_uid or refs[int(ep)].role != dataset.role
+                   for ep in episodes):
+                raise ValueError('Task subset crosses task or dataset roles')
+            prompts = [ep for ep, ref in enumerate(refs)
+                       if ref.task_uid == task_uid and ref.role == dataset.role
+                       and self._mask[ep] and not self._ec[ep]]
+            if not prompts:
+                raise ValueError('Task has no complete eligible prompt')
+            minimum = size if self.dataloader_config.get('drop_last', False) else 1
+            for prompt in prompts:
+                available = sum(self._episode_uids[int(ep)] != self._episode_uids[prompt]
+                                for ep in episodes)
+                if available < minimum:
+                    raise ValueError('Prompt has insufficient different-UID query rows')
+                if adapter.pair_provider is not None:
+                    declared = set(adapter.pair_provider.candidate_prompt_uids(self._episode_uids[prompt]))
+                    for alternate in prompts:
+                        if alternate == prompt or self._episode_uids[alternate] not in declared:
+                            continue
+                        remaining = sum(self._episode_uids[int(ep)] not in
+                            {self._episode_uids[prompt], self._episode_uids[alternate]} for ep in episodes)
+                        if remaining < minimum:
+                            raise ValueError('Two reviewed prompt sources leave insufficient native query rows')
+            self._plans[task_name] = (positions, episodes, prompts)
+
+    def _error_correction_mask(self):
+        values = self.dataset.replay_buffer.is_task_error_correction
+        return (np.zeros(len(self.dataset.replay_buffer.episodes), dtype=np.bool_)
+                if values is None else np.asarray(values, dtype=np.bool_))
+
+    def _check_snapshot(self):
+        sampler = self.dataset.sampler
+        if (sampler.indices is not self._indices
+                or not np.array_equal(sampler.mask, self._mask)
+                or not np.array_equal(sampler.task_to_episode_idxs, self._task_to_episode)
+                or not np.array_equal(self._error_correction_mask(), self._ec)):
+            raise ValueError('Native epoch selection changed; rebuild the joint task dataset')
+
+    def __getitem__(self, index):
+        self._check_snapshot()
+        task_name = self.dataset_index_to_task_name[index]
+        positions, episodes, prompts = self._plans[task_name]
+        prompt_episode = prompts[int(torch.randint(len(prompts), (1,)))]
+        prompt_uid = self._episode_uids[prompt_episode]
+        alternate_uid = None
+        if self.adapter.pair_provider is not None:
+            declared = set(self.adapter.pair_provider.candidate_prompt_uids(prompt_uid))
+            alternatives = [self._episode_uids[ep] for ep in prompts
+                            if ep != prompt_episode and self._episode_uids[ep] in declared]
+            if alternatives:
+                alternate_uid = alternatives[int(torch.randint(len(alternatives), (1,)))]
+        excluded = {prompt_uid} if alternate_uid is None else {prompt_uid, alternate_uid}
+        keep = np.array([self._episode_uids[int(ep)] not in excluded for ep in episodes], dtype=bool)
+        eligible = positions[keep]
+        size = min(self.dataloader_config['batch_size'], len(eligible))
+        selected = eligible[torch.randperm(len(eligible))[:size].numpy()]
+        queries = [QueryStart(self._episode_uids[int(row[1])], int(row[0]))
+                   for row in self._indices[selected]]
+        batch = (self.adapter.build_batch(prompt_uid, queries, paired_prompt_uid=alternate_uid)
+                 if alternate_uid is not None else self.adapter.build_batch(prompt_uid, queries))
+        batch['sampling'] = dict(task_name=task_name, native_epoch_batches=len(self),
+                                 native_query_indices=selected.tolist(),
+                                 prompt_first=True, distinct_episode=True,
+                                 paired_prompt_reserved=alternate_uid,
+                                 prompt_uids_excluded_from_queries=sorted(excluded),
+                                 contiguous_unroll_steps=self.adapter.unroll_steps,
+                                 action_target_budget_multiplier_max=self.adapter.unroll_steps,
+                                 valid_action_targets=sum(int(step['action_valid'].sum())
+                                                          for step in batch['steps']))
+        return batch
+
+
+class JointValidationDataset(torch.utils.data.Dataset):
+    """Cover every native validation query exactly once with strict R1 pairs.
+
+    Group the deterministic per-query prompt assignments only to share prompt
+    encoding; grouping changes batch order, not query eligibility or pairing.
+    Validation never uses the randomized training task-quota sampler.
+    """
+    def __init__(self, adapter, *, batch_size, seed, native_query_positions=None):
+        from .canonical_libero_dataset import _distinct_episode_prompt_indices
+        if (not isinstance(adapter, CanonicalJointBatchAdapter) or adapter.dataset.role != 'val'
+                or type(batch_size) is not int or batch_size < 1 or type(seed) is not int):
+            raise ValueError('Require a validation adapter, positive batch size and integer seed')
+        self.adapter = adapter
+        sampler = adapter.dataset.sampler
+        self._indices = sampler.indices
+        self._mask = sampler.mask.copy()
+        self._ec = adapter.dataset.replay_buffer.is_task_error_correction
+        self._ec = None if self._ec is None else np.asarray(self._ec).copy()
+        self.prompt_indices = _distinct_episode_prompt_indices(sampler, role='val', seed=seed)
+        positions = (np.arange(len(self._indices), dtype=np.int64) if native_query_positions is None
+                     else np.asarray(native_query_positions))
+        if (positions.ndim != 1 or not np.issubdtype(positions.dtype, np.integer)
+                or len(np.unique(positions)) != len(positions)
+                or (positions < 0).any() or (positions >= len(self._indices)).any()):
+            raise ValueError('Native validation selection must contain unique in-range integer query positions')
+        self.plans = []
+        groups = {}
+        refs = adapter.dataset.replay_buffer.episodes
+        for position in positions:
+            native, prompt_position = self._indices[position], self.prompt_indices[position]
+            query = QueryStart(refs[int(native[1])].episode_uid, int(native[0]))
+            alternate = adapter.paired_prompt_uid_for_query(refs[int(prompt_position)].episode_uid, query)
+            groups.setdefault((int(prompt_position), alternate), []).append(position)
+        for (prompt_position, alternate), positions in groups.items():
+            for start in range(0, len(positions), batch_size):
+                self.plans.append((prompt_position, np.asarray(positions[start:start + batch_size]), alternate))
+
+    def __len__(self):
+        return len(self.plans)
+
+    def __getitem__(self, index):
+        sampler = self.adapter.dataset.sampler
+        current_ec = self.adapter.dataset.replay_buffer.is_task_error_correction
+        if (sampler.indices is not self._indices or not np.array_equal(sampler.mask, self._mask)
+                or not np.array_equal(current_ec, self._ec)):
+            raise ValueError('Validation epoch selection changed; rebuild its joint batches')
+        prompt_position, positions, alternate = self.plans[index]
+        refs = self.adapter.dataset.replay_buffer.episodes
+        queries = [QueryStart(refs[int(row[1])].episode_uid, int(row[0]))
+                   for row in self._indices[positions]]
+        batch = (self.adapter.build_batch(refs[prompt_position].episode_uid, queries, paired_prompt_uid=alternate)
+                 if alternate is not None else self.adapter.build_batch(refs[prompt_position].episode_uid, queries))
+        batch['sampling'] = dict(native_query_indices=positions.tolist(),
+            validation_queries_exactly_once=True, deterministic_distinct_episode=True,
+            valid_action_targets=sum(int(step['action_valid'].sum()) for step in batch['steps']))
+        return batch

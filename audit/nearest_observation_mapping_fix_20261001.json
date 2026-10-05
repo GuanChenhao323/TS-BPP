@@ -1,0 +1,41 @@
+{
+  "created_utc": "2026-10-01T10:31:09.990649+00:00",
+  "bug": "Sparse observation time hull incorrectly supported W windows with no selected frame",
+  "fix": "Require at least one actual gate-positive observation in each candidate W state window; apply pair eligibility before monotonic assignment",
+  "before_regression": "Agent observed FAIL: gap [1.4,1.6] had positive locator weight from observed times 1 and 2",
+  "validation_reported_by": "/root/novelty_check",
+  "tests": [
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=TS_BPP/implementation:TS_BPP/implementation/tests:BPP .conda/envs/bpp-cu128/bin/python -B -m unittest test_structured_supervision test_prompt_structure test_state_evidence_windows -v",
+      "tests": 42,
+      "unittest_seconds": 0.272,
+      "passed": true
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=TS_BPP/implementation:TS_BPP/implementation/tests:BPP .conda/envs/bpp-cu128/bin/python -B -m unittest test_structured_training -v",
+      "tests": 16,
+      "unittest_seconds": 0.988,
+      "passed": true
+    }
+  ],
+  "raw_test_logs_saved": false,
+  "real_labels_generated": false,
+  "gpu_jobs_started": 0,
+  "frozen_training_modified": false,
+  "files": [
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/implementation/tsbpp/structured_supervision.py",
+      "remote": "/home/guanchenhao/TS_BPP/implementation/tsbpp/structured_supervision.py",
+      "before_sha256": "a28af88870e0d8b206b28e0a724547bf7e69a5bcbb5ba7611ac13e4e986e6547",
+      "sha256": "fdf1717d4ca188500d314e1342ddcbd25616909ad7e0471a128b653583d8eb9c",
+      "verified": true
+    },
+    {
+      "local": "/home/suat_wxb/Desktop/umi/TS_BPP/implementation/tests/test_structured_supervision.py",
+      "remote": "/home/guanchenhao/TS_BPP/implementation/tests/test_structured_supervision.py",
+      "before_sha256": "3fe1879dbb8d02478a2c709d5666aab9a67b3e224f2fcc1a22a093072e1e4564",
+      "sha256": "ae493b6848e33527c79639699cc45d784dbca32ac031fa0ee6c28947675e6ea4",
+      "verified": true
+    }
+  ]
+}

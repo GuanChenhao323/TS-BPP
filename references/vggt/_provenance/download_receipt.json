@@ -1,0 +1,679 @@
+{
+  "repo": "https://github.com/facebookresearch/vggt",
+  "commit": "a288dd0f14786c93483e45524328726ab7b1b4ce",
+  "retrieved_utc": "2026-10-01T09:06:36.733306+00:00",
+  "method": "fixed Git tree plus verified raw source; not a git checkout",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 122,
+      "sha256": "aaccaa098b58fcbf82a467f2995def326edc472d6295dc23bd9c68bc56ae49f5",
+      "git_blob_sha1": "887a2c18f01df0784f690be728f22c1f9d1fa5c4",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/.gitattributes"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 2020,
+      "sha256": "c9948f2a9be172a267294b099deba4f3df1705a2936cd390c1ca84802248feed",
+      "git_blob_sha1": "9d7352ead3cb8f5add2532c9e502dbf5a64d921d",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/.gitignore"
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "bytes": 3537,
+      "sha256": "b161b3e2ec4712ebf69efc38ef796d2c701a323aac51cf11759d38e9c56c39bd",
+      "git_blob_sha1": "3232ed665566ec047ce55a929db1581dbda266a1",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/CODE_OF_CONDUCT.md"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "bytes": 1242,
+      "sha256": "070a356a3efc36dcf29a5215d3461f20a142156e376b5cc245f92b5581fd1e1a",
+      "git_blob_sha1": "72baaa2eb86da6050a43c1ea553c095932a5b939",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/CONTRIBUTING.md"
+    },
+    {
+      "path": "LICENSE.txt",
+      "bytes": 10722,
+      "sha256": "b94e46746792d1adfa0ebdbccada5d4576d244ae230be9de8a46b5868fff001b",
+      "git_blob_sha1": "079cb728fea5b11bb46c0c9f6ad4b3d2e4d216c7",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/LICENSE.txt"
+    },
+    {
+      "path": "README.md",
+      "bytes": 14404,
+      "sha256": "56426b9aea25174ccbc4c2c37a3a22107fd8b5ac9dc5a8bf008e7457402ed3bd",
+      "git_blob_sha1": "fc04f23891e77e71b6c2b6c8e6716ee573dd8fa1",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/README.md"
+    },
+    {
+      "path": "demo_colmap.py",
+      "bytes": 12730,
+      "sha256": "c1aaebd123ad66ee85d46e6b629f1e02c8e60a897682fc2e9afcde65937818ce",
+      "git_blob_sha1": "836af1722844ba637a3a0a23a94a54b3f5e4550f",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/demo_colmap.py"
+    },
+    {
+      "path": "demo_gradio.py",
+      "bytes": 25035,
+      "sha256": "57b4ba3210145d0c5b1a3a6e9bd4b77cc3c6ce3127eb8d00e49a5715c848b164",
+      "git_blob_sha1": "0d102427fddb440c2e1c3d6a4485e147ee5aa250",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/demo_gradio.py"
+    },
+    {
+      "path": "demo_viser.py",
+      "bytes": 14797,
+      "sha256": "7eb388ed7f5498440f3d3f46f939ee5bdbca440149d5003e05cbec5b2ce48ec1",
+      "git_blob_sha1": "e0211dac21d980c1b048ae15288a28e128f1f342",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/demo_viser.py"
+    },
+    {
+      "path": "docs/package.md",
+      "bytes": 1127,
+      "sha256": "433222b5049e78b8d961c56e8d2943ec17dfede7e41eb38205763e3c0ec679a8",
+      "git_blob_sha1": "356df89b613f9b48dd47d8b993bf792715237a6b",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/docs/package.md"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 1040,
+      "sha256": "e12fc8148c698f5134f3783f0f59f620377600af371eb05f2de43487bc782634",
+      "git_blob_sha1": "81d4f1de65b9218aaf9f2c8c6a3596c9cfd19d48",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/pyproject.toml"
+    },
+    {
+      "path": "requirements.txt",
+      "bytes": 89,
+      "sha256": "171720da9f30387a5232065fd7848d767cc6cb9fafca2da928aa686cb79923f2",
+      "git_blob_sha1": "1cb61a2b7fd415bef4e77df43fc0ec5b53c63d7b",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/requirements.txt"
+    },
+    {
+      "path": "requirements_demo.txt",
+      "bytes": 298,
+      "sha256": "a4a2d34487f088e4240b92e2d8df1aa7ae6ab7c0859a40648329df381d2c47ef",
+      "git_blob_sha1": "fddd67b4e8d8bcff53bf65f73b14683268a98d57",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/requirements_demo.txt"
+    },
+    {
+      "path": "training/README.md",
+      "bytes": 5500,
+      "sha256": "3c308e22c90c543766a89c0097fb84ea32691509d47bb05ac312a275f2cfd2bf",
+      "git_blob_sha1": "e371f3df191058e0f58c5a17572fec58d9a74181",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/README.md"
+    },
+    {
+      "path": "training/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob_sha1": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/__init__.py"
+    },
+    {
+      "path": "training/config/default.yaml",
+      "bytes": 4619,
+      "sha256": "ce2eff70e694b19937ab73113869b5bf19367c27fe5ae3ea24047e68823761d7",
+      "git_blob_sha1": "8bec7a7361c36065ff4dc34518f7eac53026f303",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/config/default.yaml"
+    },
+    {
+      "path": "training/config/default_dataset.yaml",
+      "bytes": 2411,
+      "sha256": "5c3546fa38f48a2d832e156a67bd550cd2b9211a6c14c80969649d8a2dfe1b68",
+      "git_blob_sha1": "0390dfa369021caf7fdf6da35a49a7f0d0f2a2c3",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/config/default_dataset.yaml"
+    },
+    {
+      "path": "training/data/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob_sha1": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/__init__.py"
+    },
+    {
+      "path": "training/data/augmentation.py",
+      "bytes": 2247,
+      "sha256": "480ac09ea99e6b80ba395cccbb5703e54f16aa5a7a32740aac07ee8250c2bb41",
+      "git_blob_sha1": "6eef99cc65c69e349eb2982bc90fbf98808968bc",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/augmentation.py"
+    },
+    {
+      "path": "training/data/base_dataset.py",
+      "bytes": 11524,
+      "sha256": "74c6446cfcb82fa3bba0d87743b8aa82530314de1cb09d9103f2cc6379178454",
+      "git_blob_sha1": "28b0d3f3195eb8a122504a56c10b94766c8a75d2",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/base_dataset.py"
+    },
+    {
+      "path": "training/data/composed_dataset.py",
+      "bytes": 11436,
+      "sha256": "62340e575739c8cf9fa18f1f587a046d41f36c6df9aa7adb33de3f3519da1a32",
+      "git_blob_sha1": "c327757f90d3178c13b90d8fdb65caf56a382f55",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/composed_dataset.py"
+    },
+    {
+      "path": "training/data/dataset_util.py",
+      "bytes": 24624,
+      "sha256": "591810ec264795c39cb9382ba1fbc5dc52ff0580aa9309787d2f75145a703293",
+      "git_blob_sha1": "542af78fdeb138a2b53862f7c6c48c26ffe92b42",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/dataset_util.py"
+    },
+    {
+      "path": "training/data/datasets/co3d.py",
+      "bytes": 8205,
+      "sha256": "1e3fa0a15fd5fafc4542fc14c5d8d2abea99df2dd9b5353181bce6f680167e4d",
+      "git_blob_sha1": "5636626d10fe34b012535f9b319ec6ce83917a6c",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/datasets/co3d.py"
+    },
+    {
+      "path": "training/data/datasets/vkitti.py",
+      "bytes": 8090,
+      "sha256": "e3ec1594cfe3a34cfde20538d392b223d781187e702a261121ec94641c7d2dbe",
+      "git_blob_sha1": "7acc9f56179581d2ed8740dd9beaba1b44a68caf",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/datasets/vkitti.py"
+    },
+    {
+      "path": "training/data/dynamic_dataloader.py",
+      "bytes": 9007,
+      "sha256": "6c70f0f575c029a846f5deb14137c5e0d0d5cc64f19b50ddbab701e177776e8c",
+      "git_blob_sha1": "11d1224b80283e7c8149807e9d64bd97e37c8d28",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/dynamic_dataloader.py"
+    },
+    {
+      "path": "training/data/preprocess/vkitti.sh",
+      "bytes": 595,
+      "sha256": "78ecc50b9aa4849fb1af18496ee63dc2a8bfdfd22521ff262cb6d4281c9ec996",
+      "git_blob_sha1": "40063f95d32727948d22d1a8a196b15d8e71d3f6",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/preprocess/vkitti.sh"
+    },
+    {
+      "path": "training/data/track_util.py",
+      "bytes": 17060,
+      "sha256": "1998cb475bfe8248f61da66809b9b36f03311b99fbc5b218ae84de42be6feea2",
+      "git_blob_sha1": "30bcf1041f266aef7b748ef9c22e3d525b20f54d",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/track_util.py"
+    },
+    {
+      "path": "training/data/worker_fn.py",
+      "bytes": 3613,
+      "sha256": "e97df63d80954e364668805fd3b68d0bd0f6d1d03fde00d5c076126b47d3f987",
+      "git_blob_sha1": "425ce2f49a4be7832178fef70ef2bc887eec1ba8",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/data/worker_fn.py"
+    },
+    {
+      "path": "training/launch.py",
+      "bytes": 843,
+      "sha256": "d76a7a7e23cec1fddacc628003569914f03c4e68d13001c5441db3e4f8c627d7",
+      "git_blob_sha1": "5511f510bbc84f2bced9442543b079f10fe58698",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/launch.py"
+    },
+    {
+      "path": "training/loss.py",
+      "bytes": 30473,
+      "sha256": "72b5e28f9be307a5eb399804171ffc228262d73de5c7f4d80a431ca305c8292f",
+      "git_blob_sha1": "f919c7c1aa4ea8a7f6aa1a90fbf510c8c8624210",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/loss.py"
+    },
+    {
+      "path": "training/train_utils/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob_sha1": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/__init__.py"
+    },
+    {
+      "path": "training/train_utils/checkpoint.py",
+      "bytes": 2650,
+      "sha256": "f586dc6d02d349860ea41203a13aaf8eb2629effbe5b44523607d606b6c6fc7a",
+      "git_blob_sha1": "590da0d76e65e6c3e5bdeb6993ba3c99375dba92",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/checkpoint.py"
+    },
+    {
+      "path": "training/train_utils/distributed.py",
+      "bytes": 652,
+      "sha256": "6d0f98cdc2d75fa70c9331ab9d6c99fedaec3035fb66af42b620311215a6879a",
+      "git_blob_sha1": "af61e2697324589e535434fad11ecca0035c769e",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/distributed.py"
+    },
+    {
+      "path": "training/train_utils/freeze.py",
+      "bytes": 3156,
+      "sha256": "463f93853320d3a5b1f21d77446c3e4c45adb95961de6602fbda8bb38f2d64bb",
+      "git_blob_sha1": "563d434879cf868cde1afd3bf40f10ea0f6e09f7",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/freeze.py"
+    },
+    {
+      "path": "training/train_utils/general.py",
+      "bytes": 11556,
+      "sha256": "a21891523ada5fdd8ca64f3bd3a39e7f968caf88bfd7b25e3e8b136651eb16b9",
+      "git_blob_sha1": "6a0c88a05c9d3e7e7c0f09c1ab8c843b7285b29f",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/general.py"
+    },
+    {
+      "path": "training/train_utils/gradient_clip.py",
+      "bytes": 4151,
+      "sha256": "c0095ba907d510361b092171522481c975fa64a91a8e1deaf2e000523a96d9c5",
+      "git_blob_sha1": "1cb9dffb7e7993bb9c85f56a9091eeb7bbac776a",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/gradient_clip.py"
+    },
+    {
+      "path": "training/train_utils/logging.py",
+      "bytes": 2363,
+      "sha256": "816a090486e49ac494f57fb8fca0be413d7493e3a2616b5c51aab8010eccb37b",
+      "git_blob_sha1": "a268b17751e650572e10161b988a7dfd5f4e416e",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/logging.py"
+    },
+    {
+      "path": "training/train_utils/normalization.py",
+      "bytes": 5077,
+      "sha256": "e06aabc8377ea5b356b556817ac6992cfcf1e0673ffbb7871f935f58e3fcbdfc",
+      "git_blob_sha1": "849404706787c7bdb8b06ec49e3fa36e64420eaf",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/normalization.py"
+    },
+    {
+      "path": "training/train_utils/optimizer.py",
+      "bytes": 11540,
+      "sha256": "4a79ae5c37e5bd4f286815d7ba2662c2ee30326d442078ffc5e03c4e6a90518f",
+      "git_blob_sha1": "7c033a13c72c33833c2a5d3ba4846fc521b47bbd",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/optimizer.py"
+    },
+    {
+      "path": "training/train_utils/tb_writer.py",
+      "bytes": 4299,
+      "sha256": "438d924b07a5b730df83d660f9d68e41026531d8f0eb2be23505e388d1708ad3",
+      "git_blob_sha1": "8bd54e950e3fdfd3b9ff2d86dbf3e57cfd25c198",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/train_utils/tb_writer.py"
+    },
+    {
+      "path": "training/trainer.py",
+      "bytes": 33636,
+      "sha256": "fc7e03a5fa887e717029f8fa2489bb5e059f67020c760cb1e42be1040930cb90",
+      "git_blob_sha1": "21ffa53e8210e108e6ee6a20a816aee8c9516971",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/training/trainer.py"
+    },
+    {
+      "path": "vggt/dependency/__init__.py",
+      "bytes": 185,
+      "sha256": "3302fe9db9c9a08956c81e3ee7a3cd3fde0e830ab65f692cc89959c984464da1",
+      "git_blob_sha1": "4eab06de2c911398e0339782e327bffd4cc9f91c",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/__init__.py"
+    },
+    {
+      "path": "vggt/dependency/distortion.py",
+      "bytes": 6511,
+      "sha256": "d95ab35395ea5887138e0855599298a91d55bb9c49e0c4025af5f2e1879bf5e8",
+      "git_blob_sha1": "b3510230265dbd088844076e9d5763a35f7d712b",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/distortion.py"
+    },
+    {
+      "path": "vggt/dependency/np_to_pycolmap.py",
+      "bytes": 10764,
+      "sha256": "bbb233d3a36aad00a89caf252ecc7e3ba6518bbd3c9be32eaf3efe46ef3a3b3d",
+      "git_blob_sha1": "61ea578692d2b5a5cd5b6fd15836373a94351489",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/np_to_pycolmap.py"
+    },
+    {
+      "path": "vggt/dependency/projection.py",
+      "bytes": 9260,
+      "sha256": "000536f56bdaa25b6f53b388c385d97f828e7b17f47d45dfd9deeeca702732c7",
+      "git_blob_sha1": "a98082dc2f5b3c057b398a03ab13dba470f4a111",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/projection.py"
+    },
+    {
+      "path": "vggt/dependency/track_modules/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob_sha1": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/track_modules/__init__.py"
+    },
+    {
+      "path": "vggt/dependency/track_modules/base_track_predictor.py",
+      "bytes": 7425,
+      "sha256": "55dae69b226352e4a7d78fc4444a45d3b9decb054c78785ad09a9ea3943779e7",
+      "git_blob_sha1": "8218c014e20baa646b612e368d8bdd1841658d65",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/track_modules/base_track_predictor.py"
+    },
+    {
+      "path": "vggt/dependency/track_modules/blocks.py",
+      "bytes": 12239,
+      "sha256": "52f7c528830c57131393a33c3a0a2add6af27e04f77b754cf2c636cccaedc0e4",
+      "git_blob_sha1": "e0017d2c25338d0ce5d3f31e3802282259c8fa36",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/track_modules/blocks.py"
+    },
+    {
+      "path": "vggt/dependency/track_modules/modules.py",
+      "bytes": 6274,
+      "sha256": "3fed3272583f4ff98e149105439548f75221f7fab49d34a140571fb630ba0629",
+      "git_blob_sha1": "e89b26edc7717f04a897977041f26e5c4f1c52b2",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/track_modules/modules.py"
+    },
+    {
+      "path": "vggt/dependency/track_modules/track_refine.py",
+      "bytes": 17290,
+      "sha256": "9eb0f1be662c2665402b61980001f118e61d4b02e051caf1f0de7c9e1b38ae37",
+      "git_blob_sha1": "54a7ace1d49686304e5fbf28c33168667c28e181",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/track_modules/track_refine.py"
+    },
+    {
+      "path": "vggt/dependency/track_modules/utils.py",
+      "bytes": 7825,
+      "sha256": "d6f2f2c87000d96c6e744e658c338416dbd05626b8df66b9c979132e4ab25d3a",
+      "git_blob_sha1": "d8954e87beb85e71c5fa4b5d7eb4f2b476680e6f",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/track_modules/utils.py"
+    },
+    {
+      "path": "vggt/dependency/track_predict.py",
+      "bytes": 12365,
+      "sha256": "8ee1dc033ef059a895c8176625e13d7bcef135a59c1bb30b6ecf75c8a09fc628",
+      "git_blob_sha1": "c15c23fea612acb9383d7f03d7779b6d0f2dbf82",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/track_predict.py"
+    },
+    {
+      "path": "vggt/dependency/vggsfm_tracker.py",
+      "bytes": 4668,
+      "sha256": "6ca09da1d20e4fd2aceb3e7a0ea240738d5d2a766ce5d378ee548a41bf64b283",
+      "git_blob_sha1": "d79aeef000dcfec506dc4afb4e500d22a758122b",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/vggsfm_tracker.py"
+    },
+    {
+      "path": "vggt/dependency/vggsfm_utils.py",
+      "bytes": 11093,
+      "sha256": "6a5bf8d2a669672aae8cfc4e66192a065a3f64268792fe5b64f86fe326d1b569",
+      "git_blob_sha1": "3f7d9ba6a28da07b7f030a17730f4826feaa828e",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/dependency/vggsfm_utils.py"
+    },
+    {
+      "path": "vggt/heads/camera_head.py",
+      "bytes": 5817,
+      "sha256": "d177f3d64d53210209b7bbb8496faaaec91f3fc51d04a4ee8d9d6b70f053e132",
+      "git_blob_sha1": "4d1ffb57d6c675dd7ef6166deaf4e9a3354b68dd",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/camera_head.py"
+    },
+    {
+      "path": "vggt/heads/dpt_head.py",
+      "bytes": 17327,
+      "sha256": "b83ff030043f2ba808afb0c0ebc2f40f1d2ddc9d0b4b847bdfd53670f2d03e17",
+      "git_blob_sha1": "73978a87bf3ff134e53076ad20135bfac3045341",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/dpt_head.py"
+    },
+    {
+      "path": "vggt/heads/head_act.py",
+      "bytes": 3741,
+      "sha256": "428bdb087f457b809a66e22d7d01147c1cb4dab43bb0d98bc61c7f05d8383a1e",
+      "git_blob_sha1": "2dedfcf1180a653dddc99623e60df625e5897489",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/head_act.py"
+    },
+    {
+      "path": "vggt/heads/track_head.py",
+      "bytes": 4207,
+      "sha256": "5838f10401ad4c614e5608314f7b27b9195af8839e8bbb3321bfb6aad41a3e59",
+      "git_blob_sha1": "a4f1d9bd83cca1f74f97a644a02b984904f84706",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/track_head.py"
+    },
+    {
+      "path": "vggt/heads/track_modules/__init__.py",
+      "bytes": 198,
+      "sha256": "3cb62676c3fad403516673b2e99cdb6cbc0b71f814c3bb7f551bfa1e8495e062",
+      "git_blob_sha1": "0952fcc3f57e34b3747962e9ebd6fc57aeea63fa",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/track_modules/__init__.py"
+    },
+    {
+      "path": "vggt/heads/track_modules/base_track_predictor.py",
+      "bytes": 8027,
+      "sha256": "8afb4311f71b74a85a2faf12386e72a782678e8d5e223a95645b951e6fbae185",
+      "git_blob_sha1": "3ce8ec4b66fff236e015d1bcaf85c8237a52be7a",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/track_modules/base_track_predictor.py"
+    },
+    {
+      "path": "vggt/heads/track_modules/blocks.py",
+      "bytes": 9812,
+      "sha256": "7c00a9edec0c4ce0ba773063ba72e578004731dc3f9a6386478f2c1d2f06e948",
+      "git_blob_sha1": "15c161c89ef99742b0f2c6f397c9121fe9301e08",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/track_modules/blocks.py"
+    },
+    {
+      "path": "vggt/heads/track_modules/modules.py",
+      "bytes": 6132,
+      "sha256": "3b86a7580cee368ddb97a37a879b82943a8f82ca539979ecdd3218c27a4aa811",
+      "git_blob_sha1": "12de4f1ad76364d4665e53ac80e1037fadf98d08",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/track_modules/modules.py"
+    },
+    {
+      "path": "vggt/heads/track_modules/utils.py",
+      "bytes": 8136,
+      "sha256": "0480f9c7a452310affc4cf4566c6ba37fde80675c476123ee61a4eab121f4917",
+      "git_blob_sha1": "3f1fffeaedd33c7f1c2ef54220e24a2a0e5a57b2",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/track_modules/utils.py"
+    },
+    {
+      "path": "vggt/heads/utils.py",
+      "bytes": 3941,
+      "sha256": "2dce4c0dca1974a5250cc5d5d95bd3417e3ba9494978437a12d5ab6bbff4d4df",
+      "git_blob_sha1": "533fc8ae67a75cd0a94d5ca96dc5a0513446c64f",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/heads/utils.py"
+    },
+    {
+      "path": "vggt/layers/__init__.py",
+      "bytes": 382,
+      "sha256": "e3c28c7b775165b6844000eb69f44d104d6c3803ac7da5d59f6ac3ecfb46d9d8",
+      "git_blob_sha1": "8120f4bc83066cb3f825ce32daa3b437f88486f1",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/__init__.py"
+    },
+    {
+      "path": "vggt/layers/attention.py",
+      "bytes": 3067,
+      "sha256": "883b82b8fd1d833e4b7060a97cff44aa677288e2f91415763d0deac48d111469",
+      "git_blob_sha1": "8e823b4b7a93cca75e4cbab1cdfbbc3121a316fa",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/attention.py"
+    },
+    {
+      "path": "vggt/layers/block.py",
+      "bytes": 9379,
+      "sha256": "4f2303fb83b63655d17aac7d4937772093dcc5b27c73b6ea2f727a4068131b51",
+      "git_blob_sha1": "fc5847352a1f8f5d63da28c99e94270e50ccf3aa",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/block.py"
+    },
+    {
+      "path": "vggt/layers/drop_path.py",
+      "bytes": 1157,
+      "sha256": "b9f8236e86054b9d9a71275efcad2a9ecaa1f86b529d4b8d6109ddb5e806f67a",
+      "git_blob_sha1": "1d640e0b969b8dcba96260243473700b4e5b24b5",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/drop_path.py"
+    },
+    {
+      "path": "vggt/layers/layer_scale.py",
+      "bytes": 781,
+      "sha256": "83586eaa81ef11828b1001f3dd85747ba362df23ddb57c8454b2eba279f5a558",
+      "git_blob_sha1": "4ddfc51c3d87370d50175f5b4e649dac1c614ff9",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/layer_scale.py"
+    },
+    {
+      "path": "vggt/layers/mlp.py",
+      "bytes": 1269,
+      "sha256": "255825c73b60a916dd00eb1e38aacbcdbf316e40d6a005efb46e245b7edb43aa",
+      "git_blob_sha1": "bbf9432aae9258612caeae910a7bde17999e328e",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/mlp.py"
+    },
+    {
+      "path": "vggt/layers/patch_embed.py",
+      "bytes": 2794,
+      "sha256": "c2543ec293951d081db662b2125027625f6e632971630facaa7f911c2377d335",
+      "git_blob_sha1": "bc19605e4d6e88d06355ae3b1afddc76f595aafe",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/patch_embed.py"
+    },
+    {
+      "path": "vggt/layers/rope.py",
+      "bytes": 7676,
+      "sha256": "c56b073724f4d56cc531e381835a2c3dc348f192aefd9e855e3e59ab3c7d6641",
+      "git_blob_sha1": "4d5d33304e55dbd05687bd86752a47a80e5f82df",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/rope.py"
+    },
+    {
+      "path": "vggt/layers/swiglu_ffn.py",
+      "bytes": 2131,
+      "sha256": "af287ee5b7e6a2a5608ed78cf8d392a00191718825a3889c224ccaa0fd914089",
+      "git_blob_sha1": "1dd991e1deb87141ccd282098d4b9d38fed6ef25",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/swiglu_ffn.py"
+    },
+    {
+      "path": "vggt/layers/vision_transformer.py",
+      "bytes": 15075,
+      "sha256": "857932a5a7cf8fa062535464b4831493544715cdfb729648a83a10098a5eae87",
+      "git_blob_sha1": "deda8fde42b1b5b3340132c9c75338c65c9bea3f",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/layers/vision_transformer.py"
+    },
+    {
+      "path": "vggt/models/aggregator.py",
+      "bytes": 13387,
+      "sha256": "c994d7231eda2380f208355a64bce3cd7c4b97ef06393355e632415bfc1513e5",
+      "git_blob_sha1": "9a69498e2d42a9a635a29acc9b7026f5962c48f5",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/models/aggregator.py"
+    },
+    {
+      "path": "vggt/models/vggt.py",
+      "bytes": 4862,
+      "sha256": "dbc92d6214882161d9042b1bc60cc932a9fd6bb609fc913d14906328f7833607",
+      "git_blob_sha1": "686e6f9d3f9e37769c195258f429a66d927375c0",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/models/vggt.py"
+    },
+    {
+      "path": "vggt/utils/geometry.py",
+      "bytes": 11849,
+      "sha256": "c6f505182e4e926629c04adbdf633eb80238da3a3c87eb8337b6f130ab01ab93",
+      "git_blob_sha1": "f555516dbc8a7dd8c7b15e6fbc928a5bfe8f740b",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/utils/geometry.py"
+    },
+    {
+      "path": "vggt/utils/helper.py",
+      "bytes": 2317,
+      "sha256": "5182cf8d6a35b9100922d8056c6d91cdfda2b53ff5dde21c061e976e47ef0bb0",
+      "git_blob_sha1": "7b019189c85ff86645a4cf3756632aa8d4500649",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/utils/helper.py"
+    },
+    {
+      "path": "vggt/utils/load_fn.py",
+      "bytes": 8724,
+      "sha256": "d57b7a16c2e04333a2e68d365aa21f1dd61759e984f744cbcbe6b66d787f37ef",
+      "git_blob_sha1": "4d223aabdc43ac644c1b8ca376e8fec59decd084",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/utils/load_fn.py"
+    },
+    {
+      "path": "vggt/utils/pose_enc.py",
+      "bytes": 5517,
+      "sha256": "845fc3a46cb851bebf0720b8fc2b9f34334ae8e11f1982376ba59f90ff18f22b",
+      "git_blob_sha1": "9d3b964330af0e62f4d36d332317ae00cb99b3a9",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/utils/pose_enc.py"
+    },
+    {
+      "path": "vggt/utils/rotation.py",
+      "bytes": 4584,
+      "sha256": "ad3a904e243c6654f0aa5f1d0206ace5f2d61011bc1bf8f492b40e0b76cb2070",
+      "git_blob_sha1": "f972afd8414c82fa1e9ed231725fd3f9f6ebde77",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/utils/rotation.py"
+    },
+    {
+      "path": "vggt/utils/visual_track.py",
+      "bytes": 8354,
+      "sha256": "b6b6103f62dfa470565100a1c6166c87fad234fcef75ffb78af70157ac2746de",
+      "git_blob_sha1": "796c114ccba00b5f7850e04b9444a6cd5c44b154",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/vggt/utils/visual_track.py"
+    },
+    {
+      "path": "visual_util.py",
+      "bytes": 16800,
+      "sha256": "04d51592f36f9101e0079f91e8f4a8cd16c461013870ea40f7ccab5c9741dea5",
+      "git_blob_sha1": "f2f7b7fe7c75b64470ac8ab9b3288845a083c941",
+      "url": "https://raw.githubusercontent.com/facebookresearch/vggt/a288dd0f14786c93483e45524328726ab7b1b4ce/visual_util.py"
+    }
+  ],
+  "omitted_paths": [
+    "examples/kitchen/images/00.png",
+    "examples/kitchen/images/01.png",
+    "examples/kitchen/images/02.png",
+    "examples/kitchen/images/03.png",
+    "examples/kitchen/images/04.png",
+    "examples/kitchen/images/05.png",
+    "examples/kitchen/images/06.png",
+    "examples/kitchen/images/07.png",
+    "examples/kitchen/images/08.png",
+    "examples/kitchen/images/09.png",
+    "examples/kitchen/images/10.png",
+    "examples/kitchen/images/11.png",
+    "examples/kitchen/images/12.png",
+    "examples/kitchen/images/13.png",
+    "examples/kitchen/images/14.png",
+    "examples/kitchen/images/15.png",
+    "examples/kitchen/images/16.png",
+    "examples/kitchen/images/17.png",
+    "examples/kitchen/images/18.png",
+    "examples/kitchen/images/19.png",
+    "examples/kitchen/images/20.png",
+    "examples/kitchen/images/21.png",
+    "examples/kitchen/images/22.png",
+    "examples/kitchen/images/23.png",
+    "examples/kitchen/images/24.png",
+    "examples/llff_fern/images/000.png",
+    "examples/llff_fern/images/001.png",
+    "examples/llff_fern/images/002.png",
+    "examples/llff_fern/images/003.png",
+    "examples/llff_fern/images/004.png",
+    "examples/llff_fern/images/005.png",
+    "examples/llff_fern/images/006.png",
+    "examples/llff_fern/images/007.png",
+    "examples/llff_fern/images/008.png",
+    "examples/llff_fern/images/009.png",
+    "examples/llff_fern/images/010.png",
+    "examples/llff_fern/images/011.png",
+    "examples/llff_fern/images/012.png",
+    "examples/llff_fern/images/013.png",
+    "examples/llff_fern/images/014.png",
+    "examples/llff_fern/images/015.png",
+    "examples/llff_fern/images/016.png",
+    "examples/llff_fern/images/017.png",
+    "examples/llff_fern/images/018.png",
+    "examples/llff_fern/images/019.png",
+    "examples/llff_flower/images/000.png",
+    "examples/llff_flower/images/001.png",
+    "examples/llff_flower/images/002.png",
+    "examples/llff_flower/images/003.png",
+    "examples/llff_flower/images/004.png",
+    "examples/llff_flower/images/005.png",
+    "examples/llff_flower/images/006.png",
+    "examples/llff_flower/images/007.png",
+    "examples/llff_flower/images/008.png",
+    "examples/llff_flower/images/009.png",
+    "examples/llff_flower/images/010.png",
+    "examples/llff_flower/images/011.png",
+    "examples/llff_flower/images/012.png",
+    "examples/llff_flower/images/013.png",
+    "examples/llff_flower/images/014.png",
+    "examples/llff_flower/images/015.png",
+    "examples/llff_flower/images/016.png",
+    "examples/llff_flower/images/017.png",
+    "examples/llff_flower/images/018.png",
+    "examples/llff_flower/images/019.png",
+    "examples/llff_flower/images/020.png",
+    "examples/llff_flower/images/021.png",
+    "examples/llff_flower/images/022.png",
+    "examples/llff_flower/images/023.png",
+    "examples/llff_flower/images/024.png",
+    "examples/room/images/no_overlap_1.png",
+    "examples/room/images/no_overlap_2.jpg",
+    "examples/room/images/no_overlap_3.jpg",
+    "examples/room/images/no_overlap_4.jpg",
+    "examples/room/images/no_overlap_5.jpg",
+    "examples/room/images/no_overlap_6.jpg",
+    "examples/room/images/no_overlap_7.jpg",
+    "examples/room/images/no_overlap_8.jpg",
+    "examples/single_cartoon/images/model_was_never_trained_on_single_image_or_cartoon.jpg",
+    "examples/single_oil_painting/images/model_was_never_trained_on_single_image_or_oil_painting.png",
+    "examples/videos/Colosseum.mp4",
+    "examples/videos/fern.mp4",
+    "examples/videos/great_wall.mp4",
+    "examples/videos/kitchen.mp4",
+    "examples/videos/pyramid.mp4",
+    "examples/videos/room.mp4",
+    "examples/videos/single_cartoon.mp4",
+    "examples/videos/single_oil_painting.mp4"
+  ]
+}

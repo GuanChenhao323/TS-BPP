@@ -1,0 +1,147 @@
+{
+  "status": "configuration_contract_checked_not_launched",
+  "formal_training_started": false,
+  "model_or_dataset_instantiated": false,
+  "semantic_labels_generated": false,
+  "pending_effect_reference_change_enabled": false,
+  "suites": {
+    "chain": {
+      "status": "configuration_composed_not_launched",
+      "epochs": 7,
+      "tasks": 311,
+      "train_episodes": 6220,
+      "val_episodes": 1555,
+      "selection_sha256": "23f64dc1bf38ca0da30d5e653500cecdeb85bd974a81677b9747faad7eaee243",
+      "base_lr": 5e-05,
+      "per_rank_batch": 100,
+      "validation_batch": 16,
+      "horizon": 16,
+      "action_dimensions": [
+        10
+      ],
+      "inherited_exact": {
+        "optimizer": true,
+        "ema": true,
+        "shape_meta": true,
+        "native_model_recipe": true
+      },
+      "loss_weights": {
+        "match": 0.1,
+        "boundary": 0.1,
+        "locator": 0.1,
+        "selection": 0.001,
+        "invariance": 0.05
+      },
+      "encoder_config": {
+        "region_grid": [
+          4,
+          4
+        ],
+        "structure_config": {
+          "heads": 8,
+          "local_layers": 2,
+          "alternating_pairs": 3,
+          "interaction_queries": 8,
+          "gradient_checkpointing": true,
+          "state_window_mode": "nearest_observed",
+          "state_max_distance_seconds": 1.0
+        },
+        "evidence_config": {
+          "heads": 8,
+          "layers": 2,
+          "evidence_queries": 4
+        },
+        "locator_config": {
+          "hidden": 256
+        },
+        "verifier_config": {
+          "heads": 8,
+          "layers": 2,
+          "hidden": 256
+        },
+        "stage_strength": 1.0,
+        "stop_gradient_beta": true
+      },
+      "quality_provider": null,
+      "supervision_provider": null,
+      "pair_provider": null,
+      "runtime_threshold_status": "existing_conservative_engineering_fixture_not_calibration",
+      "full_method_ready": false,
+      "clock_registry": {
+        "_target_": "tsbpp.canonical_clock_registry.ReviewedCanonicalClockProvider",
+        "registry_path": "/data/guanchenhao/ts_bpp/audit/canonical_clock_registry_20261002_v1/chain311_clock_registry.json",
+        "registry_sha256": "cc223433a252c70daa4fa83e244bb627448887100cc1f52d26fc315b37d44337"
+      },
+      "config_sha256": "8456b3c55070858e71f6ece156add4739ee3c7403d1bcf74de1c3f876094482b"
+    },
+    "combination": {
+      "status": "configuration_composed_not_launched",
+      "epochs": 13,
+      "tasks": 164,
+      "train_episodes": 3280,
+      "val_episodes": 820,
+      "selection_sha256": "6d1b92001a8f64744233e3efef7a90d1cf930b464bfe14a6bde3f43f001c8f3a",
+      "base_lr": 5e-05,
+      "per_rank_batch": 100,
+      "validation_batch": 16,
+      "horizon": 16,
+      "action_dimensions": [
+        10
+      ],
+      "inherited_exact": {
+        "optimizer": true,
+        "ema": true,
+        "shape_meta": true,
+        "native_model_recipe": true
+      },
+      "loss_weights": {
+        "match": 0.1,
+        "boundary": 0.1,
+        "locator": 0.1,
+        "selection": 0.001,
+        "invariance": 0.05
+      },
+      "encoder_config": {
+        "region_grid": [
+          4,
+          4
+        ],
+        "structure_config": {
+          "heads": 8,
+          "local_layers": 2,
+          "alternating_pairs": 3,
+          "interaction_queries": 8,
+          "gradient_checkpointing": true,
+          "state_window_mode": "nearest_observed",
+          "state_max_distance_seconds": 1.0
+        },
+        "evidence_config": {
+          "heads": 8,
+          "layers": 2,
+          "evidence_queries": 4
+        },
+        "locator_config": {
+          "hidden": 256
+        },
+        "verifier_config": {
+          "heads": 8,
+          "layers": 2,
+          "hidden": 256
+        },
+        "stage_strength": 1.0,
+        "stop_gradient_beta": true
+      },
+      "quality_provider": null,
+      "supervision_provider": null,
+      "pair_provider": null,
+      "runtime_threshold_status": "existing_conservative_engineering_fixture_not_calibration",
+      "full_method_ready": false,
+      "clock_registry": {
+        "_target_": "tsbpp.canonical_clock_registry.ReviewedCanonicalClockProvider",
+        "registry_path": "/data/guanchenhao/ts_bpp/audit/canonical_combination_clock_registry_20261003_v1/clock_registry.json",
+        "registry_sha256": "26efb48d861e05b39739c7148e97d97930d0b70e1ab8f4cd1458eabd43dcda1f"
+      },
+      "config_sha256": "c61ce49e0a8ff8875902f0c3b9e6215ab9f275ad092a1745100f107ed9c6c87b"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "status": "exited",
+  "started_utc": "2026-10-02T03:42:15.376842+00:00",
+  "supervisor": {
+    "pid": 1484422,
+    "start_ticks": "128543319",
+    "command": [
+      "/usr/bin/python",
+      "/home/suat_wxb/Desktop/umi/TS_BPP/tools/continuation_supervisor.py",
+      "/home/suat_wxb/Desktop/umi/TS_BPP/audit/automatic_continuation_20261002T034215_355123Z.job.json"
+    ]
+  },
+  "event": "training:bpp_r1_chain311_7epochs_seed0_20261001:complete",
+  "child": {
+    "pid": 1484424,
+    "start_ticks": "128543321",
+    "command": [
+      "/home/suat_wxb/.vscode/extensions/openai.chatgpt-26.908.40401-linux-x64/bin/linux-x86_64/codex",
+      "exec",
+      "--skip-git-repo-check",
+      "--sandbox",
+      "workspace-write",
+      "-c",
+      "sandbox_workspace_write.network_access=true",
+      "-c",
+      "approval_policy=\"never\"",
+      "--json",
+      "--output-last-message",
+      "/home/suat_wxb/Desktop/umi/TS_BPP/audit/automatic_continuation_20261002T034215_355123Z.result.md",
+      "-"
+    ]
+  },
+  "exit_code": 1,
+  "finished_utc": "2026-10-02T03:42:21.044977+00:00"
+}

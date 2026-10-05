@@ -1,0 +1,242 @@
+{
+  "status": "six_gpu_actual_optimizer_updates_verified",
+  "checked_utc": "2026-10-04T05:35:11.211499+00:00",
+  "physical_gpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "world_size": 6,
+  "epoch": 0,
+  "progress": [
+    {
+      "status": "optimizer_training",
+      "pid": 3435362,
+      "rank": 0,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 4,
+      "global_step": 3,
+      "observed_loss": 1.1059666872024536
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435363,
+      "rank": 1,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 4,
+      "global_step": 3,
+      "observed_loss": 1.2949622869491577
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435364,
+      "rank": 2,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 4,
+      "global_step": 3,
+      "observed_loss": 1.07525634765625
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435365,
+      "rank": 3,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 4,
+      "global_step": 3,
+      "observed_loss": 1.25691819190979
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435366,
+      "rank": 4,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 4,
+      "global_step": 3,
+      "observed_loss": 1.26677405834198
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 3435367,
+      "rank": 5,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 4,
+      "global_step": 3,
+      "observed_loss": 1.0855121612548828
+    }
+  ],
+  "updates": [
+    {
+      "rank": 0,
+      "recorded_updates": 4,
+      "latest": {
+        "grad_norm": 5.5360798835754395,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 1.1059666872024536,
+        "global_step": 3,
+        "grad_steps": 4,
+        "epoch": 0,
+        "lr": 7.874876955047578e-07,
+        "iterations_per_second": 0.367837994630165,
+        "joint/selection": 0.87109375,
+        "joint/boundary": 0.0,
+        "joint/action": 1.105095624923706,
+        "joint/locator": 0.0,
+        "joint/match": 0.0,
+        "joint/invariance": 0.0
+      },
+      "recent_iterations_per_second": [
+        0.03086395896877403,
+        0.28576797404101273,
+        0.3354537743172363,
+        0.367837994630165
+      ]
+    },
+    {
+      "rank": 1,
+      "recorded_updates": 4,
+      "latest": {
+        "grad_norm": 5.5360798835754395,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 1.2949622869491577,
+        "global_step": 3,
+        "grad_steps": 4,
+        "epoch": 0,
+        "lr": 7.874876955047578e-07,
+        "iterations_per_second": 0.3664219982634219,
+        "joint/selection": 0.86328125,
+        "joint/boundary": 0.6569949388504028,
+        "joint/action": 1.073413372039795,
+        "joint/locator": 0.812264084815979,
+        "joint/match": 0.7375978827476501,
+        "joint/invariance": 0.0
+      },
+      "recent_iterations_per_second": [
+        0.03083795071951216,
+        0.2875745401026335,
+        0.33582189694714065,
+        0.3664219982634219
+      ]
+    },
+    {
+      "rank": 2,
+      "recorded_updates": 4,
+      "latest": {
+        "grad_norm": 5.5360798835754395,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 1.07525634765625,
+        "global_step": 3,
+        "grad_steps": 4,
+        "epoch": 0,
+        "lr": 7.874876955047578e-07,
+        "iterations_per_second": 0.3701902475796617,
+        "joint/selection": 0.8714537620544434,
+        "joint/boundary": 0.0,
+        "joint/action": 1.0743849277496338,
+        "joint/locator": 0.0,
+        "joint/match": 0.0,
+        "joint/invariance": 0.0
+      },
+      "recent_iterations_per_second": [
+        0.030857394961801402,
+        0.2855465959001776,
+        0.3337665193102245,
+        0.3701902475796617
+      ]
+    },
+    {
+      "rank": 3,
+      "recorded_updates": 4,
+      "latest": {
+        "grad_norm": 5.5360798835754395,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 1.25691819190979,
+        "global_step": 3,
+        "grad_steps": 4,
+        "epoch": 0,
+        "lr": 7.874876955047578e-07,
+        "iterations_per_second": 0.36715385870520506,
+        "joint/selection": 0.87109375,
+        "joint/boundary": 0.5984906554222107,
+        "joint/action": 1.0809760093688965,
+        "joint/locator": 0.39074891805648804,
+        "joint/match": 0.761471688747406,
+        "joint/invariance": 0.0
+      },
+      "recent_iterations_per_second": [
+        0.03086291201006379,
+        0.28564256405890864,
+        0.3359592161936305,
+        0.36715385870520506
+      ]
+    },
+    {
+      "rank": 4,
+      "recorded_updates": 4,
+      "latest": {
+        "grad_norm": 5.5360798835754395,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 1.26677405834198,
+        "global_step": 3,
+        "grad_steps": 4,
+        "epoch": 0,
+        "lr": 7.874876955047578e-07,
+        "iterations_per_second": 0.373179203876227,
+        "joint/selection": 0.8714216947555542,
+        "joint/boundary": 0.6033427715301514,
+        "joint/action": 1.0886965990066528,
+        "joint/locator": 0.42306387424468994,
+        "joint/match": 0.7456541657447815,
+        "joint/invariance": 0.0
+      },
+      "recent_iterations_per_second": [
+        0.03085682425131166,
+        0.2863933353986209,
+        0.3309797125877597,
+        0.373179203876227
+      ]
+    },
+    {
+      "rank": 5,
+      "recorded_updates": 4,
+      "latest": {
+        "grad_norm": 5.5360798835754395,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 1.0855121612548828,
+        "global_step": 3,
+        "grad_steps": 4,
+        "epoch": 0,
+        "lr": 7.874876955047578e-07,
+        "iterations_per_second": 0.36647924339142257,
+        "joint/selection": 0.86328125,
+        "joint/boundary": 0.0,
+        "joint/action": 1.084648847579956,
+        "joint/locator": 0.0,
+        "joint/match": 0.0,
+        "joint/invariance": 0.0
+      },
+      "recent_iterations_per_second": [
+        0.03086349816192639,
+        0.28481388585033224,
+        0.33567136489818666,
+        0.36647924339142257
+      ]
+    }
+  ],
+  "training_continues_in_background": true,
+  "whole_epoch_or_task_success_verified": false
+}

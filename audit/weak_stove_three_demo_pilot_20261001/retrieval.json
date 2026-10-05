@@ -1,0 +1,165 @@
+{
+  "source": "sftp",
+  "remote_directory": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_pilot_20261001",
+  "files": {
+    "report.json": {
+      "bytes": 49114,
+      "sha256": "3e45e95c960897e12877205c13ae8b1745c639efc6548a683ac47bf62e205007"
+    },
+    "selection.json": {
+      "bytes": 1697,
+      "sha256": "d48e70e61c50ce5393a0346298b194fb34999f146be659c6d62609dbd1f234c3"
+    },
+    "demo_33_agentview_rgb.png": {
+      "bytes": 375907,
+      "sha256": "76d6299f28a9eec03a65b48278d2a56b00cdf28e0cb8aee90aa3e914bef0a3dc"
+    },
+    "demo_33_eye_in_hand_rgb.png": {
+      "bytes": 527847,
+      "sha256": "408cfd94cf1a0cb484710e200559defa890991c3b12e80fd4a488e10e5cbed00"
+    },
+    "demo_14_agentview_rgb.png": {
+      "bytes": 383643,
+      "sha256": "7c80289f24bf6e9d5e9a3bfd08bdb9c8f643a7af7f22e3ca2b5caedaeca22a9a"
+    },
+    "demo_14_eye_in_hand_rgb.png": {
+      "bytes": 549061,
+      "sha256": "e52b057a0463200885b082f330ce3a567320cdf2f74e7955d03b8cadfb662f05"
+    },
+    "demo_35_agentview_rgb.png": {
+      "bytes": 379520,
+      "sha256": "00b67e6a25d7f90a12c90bbc2207669a9de37335c7758616490ef8e04dae49cc"
+    },
+    "demo_35_eye_in_hand_rgb.png": {
+      "bytes": 528630,
+      "sha256": "a582405843947157c5de80d685b01df45d93a641f4483a58e3d1b090767d9648"
+    }
+  },
+  "download_bytes": 2795419,
+  "all_remote_and_local_hashes_agree": true,
+  "labels_generated": false,
+  "gpu_used": false,
+  "episodes": [
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_33",
+      "frames": 14,
+      "indices": [
+        0,
+        11,
+        22,
+        30,
+        31,
+        32,
+        33,
+        45,
+        46,
+        47,
+        48,
+        56,
+        67,
+        78
+      ],
+      "times": [
+        0.3000000000000002,
+        0.8500000000000006,
+        1.400000000000001,
+        1.8000000000000014,
+        1.8500000000000014,
+        1.9000000000000015,
+        1.9500000000000015,
+        2.5499999999999408,
+        2.5999999999999353,
+        2.6499999999999297,
+        2.6999999999999242,
+        3.09999999999988,
+        3.6499999999998196,
+        4.199999999999765
+      ],
+      "source_unchanged": true,
+      "clock_column_sha256": "16d8a4983ac42be2e1627c199d9e99376ae408c4571165af9aee6805fbc776cc",
+      "timing_scope": "source_stratum_protocol_v1 plus prior per-UID RGB replay"
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_14",
+      "frames": 15,
+      "indices": [
+        0,
+        13,
+        25,
+        29,
+        30,
+        31,
+        32,
+        38,
+        48,
+        49,
+        50,
+        51,
+        63,
+        75,
+        88
+      ],
+      "times": [
+        0.3000000000000002,
+        0.9500000000000007,
+        1.5500000000000012,
+        1.7500000000000013,
+        1.8000000000000014,
+        1.8500000000000014,
+        1.9000000000000015,
+        2.1999999999999793,
+        2.6999999999999242,
+        2.7499999999999187,
+        2.7999999999999132,
+        2.8499999999999077,
+        3.4499999999998416,
+        4.049999999999776,
+        4.69999999999971
+      ],
+      "source_unchanged": true,
+      "clock_column_sha256": "61e245fad3e233a3f4bf66b01a32d04f1ac8d7fb182ff333a36376236eb68828",
+      "timing_scope": "source_stratum_protocol_v1 plus prior per-UID RGB replay"
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_35",
+      "frames": 15,
+      "indices": [
+        0,
+        12,
+        24,
+        33,
+        34,
+        35,
+        36,
+        49,
+        50,
+        51,
+        52,
+        53,
+        61,
+        73,
+        85
+      ],
+      "times": [
+        0.3000000000000002,
+        0.9000000000000007,
+        1.500000000000001,
+        1.9500000000000015,
+        2.0000000000000013,
+        2.049999999999996,
+        2.0999999999999903,
+        2.7499999999999187,
+        2.7999999999999132,
+        2.8499999999999077,
+        2.899999999999902,
+        2.9499999999998967,
+        3.3499999999998527,
+        3.9499999999997866,
+        4.549999999999726
+      ],
+      "source_unchanged": true,
+      "clock_column_sha256": "eebc07a3be18a788dd19d869774aaf32e223d76aa98e6310f0ec2301e8fba1fc",
+      "timing_scope": "source_stratum_protocol_v1; no per-UID RGB replay"
+    }
+  ]
+}

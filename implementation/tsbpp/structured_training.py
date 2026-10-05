@@ -1,0 +1,658 @@
+"""Joint TS-BPP objectives on the native diffusion model, with causal U=4.
+
+This is an explicit model interface, not a formal experiment launcher. A data
+wrapper must supply audited source indices, full native query action chunks,
+and reviewed sidecars in an explicit W or separate P diagnostic mode. Missing
+labels stay unknown and are reported. No shortened
+epoch schedule, pretrained checkpoint, or simulation success is provided here.
+"""
+from dataclasses import dataclass, replace
+from contextlib import contextmanager
+import math
+
+import torch
+from torch import Tensor
+
+from .history_features import NativeHistoryFeatures
+from .losses import masked_diffusion_mse
+from .structured_obs_encoder import StructuredContext, StructuredDiffusionPolicy
+from .structured_runtime import RuntimeStep, StructuredRuntime
+from .structured_supervision import (map_supervision, auxiliary_supervision_losses,
+                                    SUPERVISION_MODES, TrustedWindowSupervision)
+from .prompt_pair_supervision import reviewed_pair_weights
+from .training_reference import ObservedTrainingReference, training_reference_context
+from .condition_event_supervision import (PredicateConditionEventSupervisionV2,
+    map_condition_events, condition_event_losses)
+from .instantaneous_condition_events import (InstantaneousConditionEventSupervision,
+    map_instantaneous_events)
+
+
+@dataclass(frozen=True)
+class JointLossWeights:
+    match: float = 0.1
+    boundary: float = 0.1
+    locator: float = 0.1
+    selection: float = 0.001
+    invariance: float = 0.05
+
+    def __post_init__(self):
+        if any(not math.isfinite(v) or v < 0 for v in vars(self).values()):
+            raise ValueError("Joint loss weights must be finite and nonnegative")
+
+
+@dataclass(frozen=True)
+class TrainingStep:
+    obs: dict[str, Tensor]                 # native unnormalized current [B,2,...]
+    action: Tensor                        # native unnormalized query chunk [B,H,Da]
+    action_valid: Tensor                  # [B,H], known-good imitation/padding mask
+    context: StructuredContext            # real projected history; no GT belief
+    observation_index: Tensor             # [B], raw source index, not epoch progress
+    action_index: Tensor                  # [B], raw query action start
+    observation_time: Tensor              # [B], audited actual clock seconds
+    query_valid: Tensor                   # [B], false for unroll-end padding
+    observation_quality: Tensor           # [B], online observation check, not success
+    history_sufficient: Tensor            # [B], online observability decision
+    supervision: object = None            # TrustedWindowSupervision, LOSS ONLY
+    condition_check_supports_rollback: Tensor | None = None  # online check [B]
+    recoverable: Tensor | None = None      # online check [B], never a GT success flag
+    comparison_reference: ObservedTrainingReference | None = None  # observed past, never a stage label
+    current_tokens: Tensor | None = None  # explicit shared temporal visual graph, never a label
+
+
+@dataclass(frozen=True)
+class DiffusionRandomness:
+    noise: Tensor
+    perturbation: Tensor
+    timesteps: Tensor
+
+
+@dataclass(frozen=True)
+class JointObjective:
+    components: dict[str, Tensor]
+    denominators: dict[str, float]
+    weights: dict[str, float]
+
+
+class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
+    """Use the native UNet/scheduler/optimizer plus the new jointly trained heads.
+
+    compute_loss expects a mapping with steps (exactly U=4 by default),
+    prompt_uid, query_uids, model_version, and query_stride. A fresh runtime is
+    local to every call; no graph or execution state leaks between batches.
+    """
+    def __init__(self, *args, runtime_config, loss_weights=None,
+                 approved_sidecars=None, approved_prompt_pairs=None,
+                 supervision_mode="weak_obs", unroll_steps=4,
+                 loss_supervision_provider=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if unroll_steps < 1:
+            raise ValueError("unroll_steps must be positive")
+        if supervision_mode not in SUPERVISION_MODES:
+            raise ValueError("Choose W or a separately approved P diagnostic training mode")
+        self.runtime_config = runtime_config
+        self.loss_weights = loss_weights or JointLossWeights()
+        self.approved_sidecars = dict(approved_sidecars or {})
+        self.approved_prompt_pairs = dict(approved_prompt_pairs or {})
+        self.supervision_mode = supervision_mode
+        if loss_supervision_provider is not None and (
+                supervision_mode != "privileged_diagnostic" or not callable(loss_supervision_provider)):
+            raise ValueError("Dynamic loss-only labels require an explicit callable P diagnostic provider")
+        self.loss_supervision_provider = loss_supervision_provider
+        self.unroll_steps = unroll_steps
+        # Register under obs_encoder: native optimizer grouping and EMA include
+        # the new projection exactly once, without a second visual backbone.
+        self.obs_encoder.history_features = NativeHistoryFeatures(
+            self.action_dim, self.obs_encoder.n_emb, len(self.obs_encoder.current_keys))
+        self._training_report = {}
+        self._objective_receiver = None
+
+    @contextmanager
+    def capture_training_objective(self, receiver):
+        """Expose live loss terms only within an explicit logical-batch scope."""
+        if self._objective_receiver is not None or not callable(receiver):
+            raise ValueError('Objective capture requires one nonnested callable receiver')
+        self._objective_receiver = receiver
+        try:
+            yield
+        finally:
+            self._objective_receiver = None
+
+    def encode_training_prompt(self, prompt):
+        """One unpadded shared prompt, normalized once, including real endpoint.
+
+        Accept LocalPromptTokenizer keyword names, with unnormalized numeric
+        fields. Explicit source-time and padding metadata is never normalized.
+        This remains differentiable and never writes an inference prompt cache.
+        """
+        inputs = dict(prompt)
+        normalizer = self.normalizer.get_prompt_normalizer()
+        inputs["chunk_obs"] = normalizer.normalize(inputs["chunk_obs"])
+        inputs["terminal_obs"] = normalizer.normalize(inputs["terminal_obs"])
+        inputs["actions"] = normalizer["action"].normalize(inputs["actions"])
+        return self.obs_encoder.encode_prompt(inputs)
+
+    def encode_history(self, history):
+        """Batched read_native_history fields for ONE unroll inference point.
+
+        The reader owns RGB flip/resize/range and raw-action conversion; this
+        method owns native numeric normalization, exactly once.
+        """
+        normalized_obs = self.normalizer.normalize(history["history_obs"])
+        normalized_actions = self.normalizer["action"].normalize(history["history_action_exec"])
+        return self.obs_encoder.history_features(
+            self.obs_encoder.current_encoder, normalized_obs,
+            rgb_keys=self.obs_encoder.current_rgb_keys,
+            low_dim_keys=self.obs_encoder.current_low_dim_keys,
+            pair_valid=history["history_pair_valid"],
+            observation_offsets=history["history_offsets"],
+            executed_actions=normalized_actions,
+            action_valid=history["history_action_valid"],
+            action_offsets=history["history_action_offsets"], rgb_features=history.get('rgb_features'),
+            rgb_valid=history.get('history_rgb_valid'))
+
+    def prepare_training_batch(self, batch, *, encoding=None):
+        """collate_causal_unroll -> shared prompt -> real history -> U steps.
+
+        Call this INSIDE the policy forward's autocast/DDP scope. Prompt inputs
+        use the unbatched tokenizer keyword contract. Online quality and history
+        sufficiency are mandatory [U,B] tensors; there is no default success or
+        recoverability label. Native full action chunks come from the collator.
+        """
+        if encoding is None:
+            encoding = self.encode_training_prompt(batch["prompt"])
+        raw_steps, size = batch["steps"], len(batch["query_uids"])
+        for name in ("observation_quality", "history_sufficient"):
+            if batch[name].shape != (len(raw_steps), size):
+                raise ValueError(name + " must explicitly cover [U,B]")
+        supervision = batch.get("supervision", [None] * len(raw_steps))
+        if len(supervision) != len(raw_steps):
+            raise ValueError("Supervision must align with actual unroll queries")
+        reference = None
+        if 'comparison_reference' in batch:
+            from .canonical_joint_batch import ObservedComparisonReference
+            raw_reference = batch['comparison_reference']
+            if tuple(raw_reference['source_uids']) != tuple(batch['query_uids']):
+                raise ValueError('Comparison reference belongs to a different query source')
+            if (raw_reference['valid'].dtype != torch.bool
+                    or raw_reference['observation_index'].dtype != torch.long
+                    or any(raw_reference[name].shape != (size,) for name in (
+                        'valid', 'observation_index', 'observation_time'))):
+                raise ValueError('Comparison reference metadata must identify each query row')
+            tokens, _, valid = self.encode_history(raw_reference['history'])
+            if raw_reference['history']['history_pair_valid'].shape[1] != 1:
+                raise ValueError('Require one actual observed comparison anchor per row')
+            identities = (raw_reference['identities'] if 'identities' in raw_reference else tuple(ObservedComparisonReference(int(raw_reference['observation_index'][row]),
+                float(raw_reference['observation_time'][row])) if bool(raw_reference['valid'][row]) else None
+                for row in range(size)))
+            reference = ObservedTrainingReference(identities, tokens[:, 0],
+                valid[:, 0] & raw_reference['valid'][:, None])
+        steps = []
+        for index, raw in enumerate(raw_steps):
+            tokens, offsets, valid = self.encode_history(raw["history"])
+            metadata = raw["meta"]
+            context = StructuredContext(tokens, offsets, valid, metadata["query_valid"],
+                                        torch.zeros_like(offsets, dtype=torch.bool), encoding=encoding)
+            checks = {name: None if name not in batch else batch[name][index]
+                      for name in ("condition_check_supports_rollback", "recoverable")}
+            current_tokens = None
+            if 'rgb_features' in raw:
+                clean = {key:value.masked_fill((~metadata['query_valid']).reshape(
+                    -1, *([1] * (value.ndim - 1))), 0) for key,value in raw['obs'].items()}
+                current_tokens = self.obs_encoder.encode_current_observation(
+                    self.normalizer.normalize(clean), rgb_features=raw['rgb_features'])
+            steps.append(TrainingStep(
+                obs=raw["obs"], action=raw["action"], action_valid=raw["action_valid"], context=context,
+                observation_index=metadata["observation_index"], action_index=metadata["action_index"],
+                observation_time=metadata["observation_time"], query_valid=metadata["query_valid"],
+                observation_quality=batch["observation_quality"][index],
+                history_sufficient=batch["history_sufficient"][index], comparison_reference=reference,
+                supervision=supervision[index], current_tokens=current_tokens, **checks))
+        return {**batch, "steps": steps}
+
+    def diffusion_prediction(self, condition, normalized_actions, *, randomness=None):
+        """Exact native input perturbation/epsilon convention; expose shared RNG.
+
+        The caller repeats condition/actions for train_diffusion_n_samples.
+        Returning the randomness lets compatible prompts use identical noisy
+        query actions AND timesteps for the optional invariance objective.
+        """
+        trajectory = normalized_actions
+        if trajectory.ndim != 3 or trajectory.shape[1:] != (self.action_horizon, self.action_dim):
+            raise ValueError("A full native query action chunk is required")
+        if randomness is None:
+            randomness = DiffusionRandomness(
+                torch.randn(trajectory.shape, device=trajectory.device),
+                torch.randn(trajectory.shape, device=trajectory.device),
+                torch.randint(0, self.noise_scheduler.config.num_train_timesteps,
+                              (trajectory.shape[0],), device=trajectory.device).long())
+        if (randomness.noise.shape != trajectory.shape or randomness.perturbation.shape != trajectory.shape
+                or randomness.timesteps.shape != trajectory.shape[:1]
+                or randomness.timesteps.dtype != torch.long
+                or (randomness.timesteps < 0).any()
+                or (randomness.timesteps >= self.noise_scheduler.config.num_train_timesteps).any()):
+            raise ValueError("Shared diffusion randomness has incompatible dimensions/timesteps")
+        noisy = self.noise_scheduler.add_noise(
+            trajectory, randomness.noise + self.input_pertub * randomness.perturbation,
+            randomness.timesteps)
+        prediction = self.model(noisy, randomness.timesteps, local_cond=None, global_cond=condition)
+        prediction_type = self.noise_scheduler.config.prediction_type
+        if prediction_type not in ("epsilon", "sample"):
+            raise ValueError(f"Unsupported prediction type {prediction_type}")
+        target = randomness.noise if prediction_type == "epsilon" else trajectory
+        return prediction, target, randomness
+
+    def invariance_loss(self, condition_a, condition_b, normalized_actions, action_valid,
+                        pair_weights, *, randomness=None):
+        """Optional primitive for already-reviewed compatible prompt pairs.
+
+        A single query tensor is shared by both predictions. Unknown pairing
+        must carry weight zero; task identity alone is not a compatibility test.
+        Both predictions receive gradients. This optional primitive is NOT
+        implicitly enabled for unreviewed pairs in compute_loss.
+        """
+        if (pair_weights.shape != normalized_actions.shape[:1]
+                or not torch.isfinite(pair_weights).all() or (pair_weights < 0).any()
+                or action_valid.dtype != torch.bool or action_valid.shape != normalized_actions.shape[:2]):
+            raise ValueError("Compatibility weights and action validity must match query rows")
+        mask = action_valid & (pair_weights.detach()[:, None] > 0)
+        if not bool(mask.any()):
+            return condition_a.flatten()[:0].sum() + condition_b.flatten()[:0].sum()
+        rows = mask.any(-1)
+        clean = normalized_actions[rows].masked_fill(~action_valid[rows, :, None], 0)
+        if randomness is not None:
+            randomness = DiffusionRandomness(randomness.noise[rows], randomness.perturbation[rows],
+                                             randomness.timesteps[rows])
+        pred_a, _, randomness = self.diffusion_prediction(condition_a[rows], clean, randomness=randomness)
+        pred_b, _, _ = self.diffusion_prediction(condition_b[rows], clean, randomness=randomness)
+        weights = pair_weights.detach()[rows, None].expand_as(action_valid[rows])[mask[rows]]
+        return ((pred_a[mask[rows]] - pred_b[mask[rows]]).square().mean(-1) * weights).sum() / weights.sum()
+
+    def _validate_batch(self, batch):
+        steps, uids = batch["steps"], tuple(batch["query_uids"])
+        if len(steps) != self.unroll_steps or not all(isinstance(s, TrainingStep) for s in steps):
+            raise ValueError("Require the configured number of contiguous TrainingStep objects")
+        if not uids or any(not isinstance(uid, str) or not uid for uid in uids):
+            raise ValueError("Each row requires an explicit query episode UID")
+        if batch["prompt_uid"] in uids:
+            raise ValueError("Cross-episode prompting cannot reuse the query UID")
+        stride = batch["query_stride"]
+        if not isinstance(stride, int) or stride < 1:
+            raise ValueError("query_stride must be an explicit positive source-index stride")
+        encoding = steps[0].context.encoding
+        if encoding is None or "per_prompt" in encoding.diagnostics:
+            raise ValueError("Initial joint interface requires one unpadded shared differentiable prompt")
+        previous, ended = None, torch.zeros(len(uids), dtype=torch.bool, device=steps[0].query_valid.device)
+        for step in steps:
+            if step.context.encoding is not encoding or step.context.cache_key is not None:
+                raise ValueError("All unroll steps must share the same fresh prompt encoding")
+            if step.context.prior_belief is not None or step.context.effect_eligible is not None:
+                raise ValueError("Training belief/attempt eligibility must come from the model runtime")
+            for name in ("observation_index", "action_index", "observation_time", "query_valid",
+                         "observation_quality", "history_sufficient"):
+                if getattr(step, name).shape != (len(uids),):
+                    raise ValueError(name + " must have one entry per query episode")
+            if (step.query_valid.dtype != torch.bool or step.history_sufficient.dtype != torch.bool
+                    or step.observation_index.dtype != torch.long or step.action_index.dtype != torch.long
+                    or step.action.shape != (len(uids), self.action_horizon, self.action_dim)
+                    or step.action_valid.shape != step.action.shape[:2] or step.action_valid.dtype != torch.bool):
+                raise ValueError("Unroll validity/source indices/action chunk have invalid shapes or dtypes")
+            valid = step.query_valid
+            for checks in (step.condition_check_supports_rollback, step.recoverable):
+                if checks is not None and (checks.dtype != torch.bool or checks.shape != valid.shape):
+                    raise ValueError("Online rollback/recoverability checks must be bool [B]")
+            if (ended & valid).any():
+                raise ValueError("Unroll cannot resume across an end/reset padding boundary")
+            if (not torch.isfinite(step.observation_time[valid]).all()
+                    or not torch.isfinite(step.observation_quality[valid]).all()
+                    or ((step.observation_quality[valid] < 0) | (step.observation_quality[valid] > 1)).any()):
+                raise ValueError("Observation clock/quality must be finite and quality in [0,1]")
+            if previous is not None:
+                if ((step.observation_index[valid] != previous.observation_index[valid] + stride).any()
+                        or (step.action_index[valid] != previous.action_index[valid] + stride).any()
+                        or (step.observation_time[valid] <= previous.observation_time[valid]).any()):
+                    raise ValueError("Unroll must contain consecutive source indices and increasing actual clocks")
+            ended |= ~valid
+            previous = step
+        return steps, uids, encoding
+
+    @staticmethod
+    def append_runtime_history(runtime, context, *, observation_index,
+                               observation_time, query_valid, env_ids=None, include_attempt_reference=True):
+        """Retain a real predicted-attempt reference even outside recent 2s.
+
+        Every stored token is an actually observed query anchor, with its real
+        clock. An anchor already present in the supplied history is not copied.
+        """
+        batch, _, modalities, dim = context.history_tokens.shape
+        env_ids = tuple(range(batch)) if env_ids is None else tuple(env_ids)
+        if len(env_ids) != batch or len(set(env_ids)) != batch:
+            raise ValueError("Runtime environment IDs must identify each batch row uniquely")
+        references = context.history_tokens.new_zeros(batch, 1, modalities, dim)
+        reference_mask = (torch.zeros_like(context.history_offsets, dtype=torch.bool)
+                          if include_attempt_reference else context.reference_mask.clone())
+        offsets = torch.zeros(batch, 1, dtype=torch.float64, device=context.history_offsets.device)
+        valid = context.history_valid.new_zeros(batch, 1, modalities)
+        pending = []
+        for row in range(batch):
+            if not bool(query_valid[row]):
+                continue
+            anchors = ((context.history_offsets[row] == 0)
+                       & context.history_valid[row].any(-1)).nonzero().flatten()
+            if not len(anchors):
+                raise ValueError("Every valid query requires its real current history anchor")
+            anchor, index = int(anchors[0]), int(observation_index[row])
+            time = float(observation_time[row])
+            binding = runtime.binding(env_ids[row])
+            previous_index, previous_time = binding["last_observation_index"], binding["last_observation_time"]
+            if previous_index is not None and (index <= previous_index or time <= previous_time):
+                raise ValueError("Observation indices and actual times must strictly increase")
+            pending.append((env_ids[row], index, time, anchor, row))
+            reference = runtime.attempt_reference(env_ids[row]) if include_attempt_reference else None
+            if reference is None:
+                continue
+            offset = torch.tensor(reference["observation_time"] - time,
+                                  dtype=torch.float64, device=context.history_offsets.device)
+            mask = reference["valid"]
+            present = (torch.isclose(context.history_offsets[row].double(), offset.double(), atol=1e-7, rtol=0)
+                       & (context.history_valid[row] == mask).all(-1)).nonzero().flatten()
+            if len(present) > 1:
+                raise ValueError("Attempt reference has ambiguous observed source slots")
+            if len(present):
+                reference_mask[row, int(present[0])] = True
+                continue
+            references[row, 0] = reference["tokens"]
+            offsets[row, 0] = offset
+            valid[row, 0] = mask
+        for env_id, index, time, anchor, row in pending:
+            runtime.append_observation(env_id, observation_index=index, observation_time=time,
+                tokens=context.history_tokens[row, anchor], valid=context.history_valid[row, anchor])
+        if not bool(valid.any()):
+            return replace(context, reference_mask=reference_mask)
+        return replace(context, history_tokens=torch.cat((context.history_tokens, references), 1),
+                       history_offsets=torch.cat((context.history_offsets, offsets), 1),
+                       history_valid=torch.cat((context.history_valid, valid), 1),
+                       reference_mask=torch.cat((reference_mask, valid.any(-1)), 1))
+
+    def _training_runtime(self, prompt_uid, model_version, encoding, batch_size):
+        runtime = StructuredRuntime(self.runtime_config, training=True,
+                                    stop_gradient_beta=self.obs_encoder.lookup.stop_gradient_beta)
+        for row in range(batch_size):
+            runtime.bind_prompt(row, prompt_uid, model_version,
+                                state_valid=encoding.diagnostics['state_valid'][0],
+                                transition_valid=encoding.diagnostics['transition_valid'][0])
+        return runtime
+
+    def _training_step_scores(self, runtime, step, context, *, sampled_reference=False):
+        from .canonical_joint_batch import ScoredAttemptReference
+        attempt_references = []
+        for row in range(len(step.query_valid)):
+            reference = runtime.attempt_reference(row) if bool(step.query_valid[row]) else None
+            attempt_references.append(None if reference is None else ScoredAttemptReference(
+                reference['observation_index'], reference['observation_time'],
+                runtime.state(row).active_attempt_id))
+        context = replace(context,
+                          history_valid=context.history_valid & step.query_valid[:, None, None],
+                          active_mask=context.active_mask & step.query_valid)
+        context = self.append_runtime_history(
+            runtime, context, observation_index=step.observation_index,
+            observation_time=step.observation_time, query_valid=step.query_valid,
+            include_attempt_reference=not sampled_reference)
+        scores = self.obs_encoder.score_context(context)
+        p, effect = scores['located']['probabilities'], scores['effect']
+        allowed, decisions = [], []
+        for row in range(len(step.query_valid)):
+            if not bool(step.query_valid[row]):
+                allowed.append(False); decisions.append(None)
+                continue
+            index = int(step.observation_index[row])
+            window = runtime.new_effect_window(row, index)
+            if window and not bool(effect['valid'][row, runtime.state(row).active_transition]):
+                window = {}
+            decision = runtime.step(row, RuntimeStep(
+                index, p[row], effect['logits'][row], effect['valid'][row],
+                float(step.observation_quality[row]),
+                bool(step.history_sufficient[row] & scores['evidence']['usable'][row]),
+                condition_check_supports_rollback=(False if step.condition_check_supports_rollback is None
+                                                   else bool(step.condition_check_supports_rollback[row])),
+                recoverable=True if step.recoverable is None else bool(step.recoverable[row]), **window))
+            decisions.append(decision)
+            allowed.append(decision.action_allowed)
+        active = torch.tensor(allowed, dtype=torch.bool, device=p.device) & step.query_valid
+        return context, scores, decisions, active, tuple(attempt_references)
+
+    def _soft_training_condition(self, step, context, scores, normalized_obs, current_tokens):
+        p = scores['located']['probabilities']
+        stage_mass = p[:, :-1] * scores['transition_valid'].to(p.dtype)
+        denominator = stage_mass.sum(-1, keepdim=True)
+        soft_beta = stage_mass / torch.where(denominator > 0, denominator, torch.ones_like(denominator))
+        return self.obs_encoder.condition_from_scores(
+            normalized_obs, context, scores, belief=p, belief_mass=p.sum(-1),
+            active_mask=step.query_valid, actor_beta=soft_beta, current_tokens=current_tokens)
+
+    def map_training_supervision(self, batch, encoding, step, query_windows,
+                                 comparison_references, attempt_references):
+        """Loss-only mapping from this prompt forward and real observation clocks."""
+        uids = tuple(batch['query_uids'])
+        supervision = step.supervision
+        if self.loss_supervision_provider is not None:
+            from .canonical_joint_batch import SupervisionRequest
+            if supervision is not None:
+                raise ValueError("Choose one loss supervision source, never replace supplied labels")
+            source = batch["adapter_diagnostics"]
+            if source["role"] not in {"train", "val"}:
+                raise ValueError("Dynamic loss labels cannot access TEST")
+            request = SupervisionRequest(batch["prompt_uid"], uids, source["role"],
+                source["time_contract_sha256"], tuple(step.observation_index.detach().cpu().tolist()),
+                tuple(tuple(value) for value in query_windows.detach().cpu().tolist()),
+                attempt_references=attempt_references,
+                comparison_references=comparison_references)
+            # The provider receives only actual source-time metadata. Logical
+            # support planning can call it without any query neural forward;
+            # the policy consumes its targets only after actor prediction.
+            # No predicted stage, feature, logit or belief enters the provider.
+            # Physical effect targets bind the independently sampled observed
+            # comparison; runtime attempt IDs never choose training anchors.
+            supervision = self.loss_supervision_provider(request)
+            if supervision is not None:
+                if not isinstance(supervision, (TrustedWindowSupervision, PredicateConditionEventSupervisionV2)):
+                    raise TypeError("Dynamic provider must return typed supervision or None")
+                if (supervision.provenance.time_audit_sha256 != source["time_contract_sha256"]
+                        or supervision.provenance.split != {"train": "train", "val": "validation"}[source["role"]]):
+                    raise ValueError("Dynamic labels belong to another source role/time contract")
+        if supervision is not None:
+            provenance = supervision.provenance
+            if provenance.prompt_uid != batch["prompt_uid"] or provenance.query_uids != uids:
+                raise ValueError("Supervision belongs to a different prompt/query batch")
+        condition_events = isinstance(supervision, PredicateConditionEventSupervisionV2)
+        if isinstance(supervision, InstantaneousConditionEventSupervision):
+            mapper = map_instantaneous_events
+        else:
+            mapper = map_condition_events if condition_events else map_supervision
+        mapped = mapper(encoding.diagnostics, supervision, batch_size=len(uids),
+                        approved_sidecars=self.approved_sidecars,
+                        observed_query_windows=query_windows,
+                        supervision_mode=self.supervision_mode)
+        return mapped, condition_events
+
+    def compute_loss(self, batch):
+        raw_steps = bool(batch['steps']) and isinstance(batch['steps'][0], dict)
+        if raw_steps:
+            batch = self.prepare_training_batch(batch, encoding=batch.get('training_prompt_encoding'))
+        steps, uids, encoding = self._validate_batch(batch)
+        pointwise = self.unroll_steps == 1 and self.obs_encoder.locator_source == 'native_current'
+        runtime = (None if pointwise else self._training_runtime(
+            batch['prompt_uid'], batch['model_version'], encoding, len(uids)))
+        pair_keys = {'paired_prompt_uid', 'pair_supervision'}
+        supplied = pair_keys.intersection(batch)
+        if supplied and supplied != pair_keys:
+            raise ValueError('Paired training requires both prompt identity and reviewed supervision')
+        if supplied and not raw_steps and batch.get('paired_training_prompt_encoding') is None:
+            raise ValueError('Preencoded paired steps require one explicit shared second prompt encoding')
+        paired_encoding, paired_runtime = None, None
+        pair_weights = steps[0].action.new_zeros(len(steps), len(uids))
+        if supplied:
+            paired_encoding = batch.get('paired_training_prompt_encoding')
+            if paired_encoding is None:
+                paired_encoding = self.encode_training_prompt(batch['paired_prompt'])
+            if paired_encoding is encoding or 'per_prompt' in paired_encoding.diagnostics:
+                raise ValueError('Each paired prompt requires its own complete fresh encoding')
+            pair_weights = reviewed_pair_weights(batch['pair_supervision'], batch,
+                (encoding, paired_encoding), approved_pairs=self.approved_prompt_pairs,
+                supervision_mode=self.supervision_mode)
+            if bool((pair_weights > 0).any()):
+                paired_runtime = (True if pointwise else self._training_runtime(batch['paired_prompt_uid'],
+                    batch['model_version'], paired_encoding, len(uids)))
+        losses, records = [], []
+        for step_index, step in enumerate(steps):
+            required = (self.obs_encoder.current_low_dim_keys if step.current_tokens is not None
+                        else self.obs_encoder.current_keys)
+            if (not set(required).issubset(step.obs)
+                    or set(step.obs) - set(self.obs_encoder.current_keys) - self.obs_encoder.ignored_keys):
+                raise ValueError('Only declared native observation inputs may enter training')
+            clean_obs = {key:value.masked_fill((~step.query_valid).reshape(
+                -1, *([1] * (value.ndim - 1))), 0) for key,value in step.obs.items()
+                if key in self.obs_encoder.current_keys}
+            normalized_obs = self.normalizer.normalize(clean_obs)
+            current_tokens = (self.obs_encoder.encode_current_observation(normalized_obs)
+                if step.current_tokens is None else step.current_tokens)
+            comparison_context, comparison_references, effect_changed = training_reference_context(step, step.context)
+            if pointwise:
+                context = comparison_context
+                scores = self.obs_encoder.score_context(context, current_tokens=current_tokens)
+                decisions, runtime_active = [None] * len(uids), step.query_valid
+                attempt_references = (None,) * len(uids)
+            else:
+                context, scores, decisions, runtime_active, attempt_references = self._training_step_scores(
+                    runtime, step, comparison_context, sampled_reference=step.comparison_reference is not None)
+            # One observed comparison context feeds locator, verifier and lookup.
+            # An absent past reference cannot supervise a directed event.
+            effect_context = context
+            scores = {**scores, 'effect': {**scores['effect'],
+                'valid': scores['effect']['valid'] & effect_changed[:, None]}}
+            p, effect = scores["located"]["probabilities"], scores["effect"]
+            # Offline learning uses the model's own soft stage distribution.
+            # Deployment confidence decisions are still recorded, but cannot
+            # cut off the prompt-to-action learning route. No label enters here.
+            # Mask before normalization/vision: NaN padding can otherwise poison
+            # shared weight gradients even when its final loss weight is zero.
+            condition, metadata = self._soft_training_condition(
+                step, context, scores, normalized_obs, current_tokens)
+            paired_condition, paired_metadata, paired_decisions = None, None, None
+            if paired_runtime is not None:
+                # Same actual Hq, separate prediction-owned attempts/references.
+                # Never reuse primary prior, stage IDs, effect scores or cache.
+                paired_context = replace(comparison_context, encoding=paired_encoding)
+                if pointwise:
+                    paired_scores = self.obs_encoder.score_context(paired_context, current_tokens=current_tokens)
+                    paired_scores = {**paired_scores, 'effect': {**paired_scores['effect'],
+                        'valid': paired_scores['effect']['valid'] & effect_changed[:, None]}}
+                    paired_decisions = [None] * len(uids)
+                else:
+                    paired_context, paired_scores, paired_decisions, _, _ = self._training_step_scores(
+                        paired_runtime, step, paired_context, sampled_reference=step.comparison_reference is not None)
+                paired_condition, paired_metadata = self._soft_training_condition(
+                    step, paired_context, paired_scores, normalized_obs, current_tokens)
+            # M11.1: a prediction that blocks ONLINE execution cannot erase a
+            # valid OFFLINE demonstration target. Soft lookup is learning-only;
+            # it does not change runtime decisions or online execution permission.
+            mask = step.action_valid & step.query_valid[:, None]
+            rows = mask.any(-1)
+            count = int(mask.sum())
+            invariance_denominator = 0.
+            invariance = condition.flatten()[:0].sum()
+            if bool(rows.any()):
+                actions = self.normalizer["action"].normalize(step.action.masked_fill(~mask[..., None], 0))
+                actions = actions.masked_fill(~mask[..., None], 0)
+                repeats = self.train_diffusion_n_samples
+                prediction, target, randomness = self.diffusion_prediction(
+                    condition[rows].repeat_interleave(repeats, dim=0),
+                    actions[rows].repeat_interleave(repeats, dim=0))
+                action_loss = masked_diffusion_mse(prediction, target, mask[rows].repeat_interleave(repeats, dim=0))
+                if paired_condition is not None:
+                    # Compatibility is loss-only. Unsupported prompt lookup
+                    # cannot become a spurious all-zero conditioning target.
+                    eligible = metadata['valid_rows'] & paired_metadata['valid_rows']
+                    weights = (pair_weights[step_index] * eligible)[rows].repeat_interleave(repeats)
+                    supported = weights > 0
+                    paired_mask = mask[rows].repeat_interleave(repeats, dim=0)
+                    invariance_denominator = float((weights[:, None] * paired_mask).sum())
+                    if bool(supported.any()):
+                        shared = DiffusionRandomness(randomness.noise[supported],
+                            randomness.perturbation[supported], randomness.timesteps[supported])
+                        alternate, _, _ = self.diffusion_prediction(
+                            paired_condition[rows].repeat_interleave(repeats, dim=0)[supported],
+                            actions[rows].repeat_interleave(repeats, dim=0)[supported], randomness=shared)
+                        error = (prediction[supported] - alternate).square().mean(-1)
+                        weighted_mask = weights[supported, None] * paired_mask[supported]
+                        invariance = (error * weighted_mask).sum() / invariance_denominator
+            else:
+                action_loss = condition.flatten()[:0].sum()
+            observed_offsets = effect_context.history_offsets.masked_fill(~effect_context.history_valid.any(-1), torch.inf)
+            start_offset = observed_offsets.min(-1).values
+            start_offset = torch.where(torch.isfinite(start_offset), start_offset, torch.zeros_like(start_offset))
+            query_windows = torch.stack((step.observation_time + start_offset, step.observation_time), -1)
+            mapped, condition_events = self.map_training_supervision(
+                batch, encoding, step, query_windows, comparison_references, attempt_references)
+            objective = condition_event_losses if condition_events else auxiliary_supervision_losses
+            auxiliary = objective(scores["located"]["logits"], effect["logits"], encoding.diagnostics, mapped,
+                query_valid=step.query_valid & scores["evidence"]["usable"], effect_valid=effect["valid"])
+            losses.append({"action": action_loss, 'invariance': invariance, **auxiliary})
+            supervised_queries = step.query_valid & scores["evidence"]["usable"]
+            denominators = {
+                "locator": float((mapped.locator_weights * supervised_queries).sum()),
+                "match": float((mapped.effect_weights * supervised_queries[:, None]
+                                * effect["valid"] * mapped.transition_valid).sum()),
+                "boundary": float(mapped.boundary_weights.sum()),
+                'invariance': invariance_denominator,
+            }
+            records.append({"valid_action_steps": count, "declared_action_steps": int(mask.sum()),
+                            'query_observation_indices': step.observation_index.detach().cpu().tolist(),
+                            'query_observation_times': step.observation_time.detach().cpu().tolist(),
+                            "action_steps_without_lookup": int((mask & ~metadata["valid_rows"][:, None]).sum()),
+                            "runtime_blocked_rows": int((step.query_valid & ~runtime_active).sum()),
+                            "lookup_unavailable_rows": int((step.query_valid & ~metadata["valid_rows"]).sum()),
+                            "valid_query_rows": int(step.query_valid.sum()),
+                            "runtime_status": [None if d is None else d.state.status for d in decisions],
+                            'effect_reference_policy': 'sampled_observed_past_short_long',
+                            'comparison_references': [None if r is None else vars(r)
+                                                      for r in comparison_references],
+                            'effect_changed_rows': int(effect_changed.sum()),
+                            'paired_runtime_status': (None if paired_decisions is None else
+                                [None if d is None else d.state.status for d in paired_decisions]),
+                            "supervision_weight_sums": denominators,
+                            "supervision": mapped.diagnostics})
+        total_actions = sum(r["valid_action_steps"] for r in records)
+        actions_without_lookup = sum(r["action_steps_without_lookup"] for r in records)
+        components = {"selection": torch.stack([item["selection"] for item in losses]).mean()}
+        for key in ("match", "boundary", "locator", 'invariance'):
+            denominator = sum(r["supervision_weight_sums"][key] for r in records)
+            components[key] = sum(item[key] * record["supervision_weight_sums"][key]
+                                  for item, record in zip(losses, records)) / (denominator if denominator > 0 else 1)
+        components["action"] = sum(item["action"] * record["valid_action_steps"]
+                                   for item, record in zip(losses, records)) / max(total_actions, 1)
+        total = components["action"] + sum(getattr(self.loss_weights, k) * v
+                                           for k, v in components.items() if k != "action")
+        self._training_report = {"supervision_mode": self.supervision_mode,
+                                 "actor_conditioning": "predicted_soft_stage_training",
+                                 'training_organization': ('single_query_sparse_causal' if pointwise else 'sequence_diagnostic'),
+                                 "inference_conditioning": "runtime_confidence_gated",
+                                 "losses": {k: float(v.detach()) for k, v in components.items()},
+                                 "steps": records, "valid_action_steps": total_actions,
+                                 "action_steps_without_lookup": actions_without_lookup,
+                                 "action_fraction_without_lookup": (actions_without_lookup / total_actions
+                                                                    if total_actions else None),
+                                 "action_loss_skipped": total_actions == 0,
+                                 "invariance_status": ('no_reviewed_pair_supplied' if not supplied else
+                                     'reviewed_pair_active' if sum(r['supervision_weight_sums']['invariance'] for r in records) > 0
+                                     else 'reviewed_pair_without_supported_query'),
+                                 'paired_prompt_uid': batch.get('paired_prompt_uid')}
+        if self._objective_receiver is not None:
+            denominators = {key: sum(record['supervision_weight_sums'][key] for record in records)
+                            for key in ('match', 'boundary', 'locator', 'invariance')}
+            denominators.update(action=float(total_actions), selection=1.)
+            weights = {'action': 1., **vars(self.loss_weights)}
+            self._objective_receiver(JointObjective(components, denominators, weights))
+        return total
+
+    def get_training_report(self):
+        return self._training_report

@@ -1,0 +1,52 @@
+{
+  "status": "success",
+  "command": [
+    "/home/guanchenhao/TS_BPP/tools/check_canonical_replay.py",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--data-root",
+    "/data/guanchenhao/ts_bpp",
+    "--manifest",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5.manifest.json",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5.manifest.json",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5.manifest.json",
+    "--report",
+    "/data/guanchenhao/ts_bpp/audit/canonical_cpu_check_20260930.json"
+  ],
+  "python": "3.10.20",
+  "torch": "2.8.0+cu128",
+  "device": "cpu",
+  "task_uids": [
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5"
+  ],
+  "train_episodes": 60,
+  "val_episodes": 15,
+  "train_tasks": {
+    "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5": 20,
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5": 20,
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5": 20
+  },
+  "action_shape": [
+    2,
+    16,
+    10
+  ],
+  "image_shape": [
+    2,
+    2,
+    3,
+    224,
+    224
+  ],
+  "prompt_present": true,
+  "cache_created": false,
+  "normalizer_ee_pos_max": [
+    0.08901644498109818,
+    0.3127408027648926,
+    1.2734850645065308
+  ],
+  "time_alignment": "native_unchanged",
+  "rollout_tested": false
+}

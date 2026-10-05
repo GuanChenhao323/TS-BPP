@@ -1,0 +1,68 @@
+{
+  "checked_utc": "2026-10-02T05:00:15.176698+00:00",
+  "evaluation_result_path": "/data/guanchenhao/ts_bpp/audit/formal_chain_eval_20261002_v1/result.json",
+  "result": {
+    "status": "starting",
+    "command": [
+      "/home/guanchenhao/TS_BPP/tools/evaluate_formal_bpp.py",
+      "--run",
+      "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001",
+      "--plan",
+      "/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json",
+      "--plan-sha256",
+      "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+      "--canonical-root",
+      "/data/guanchenhao/ts_bpp/data/canonical",
+      "--eval-time-bundle",
+      "/data/guanchenhao/ts_bpp/audit/eval_time_contract_20261001_v1/manifest.json",
+      "--eval-time-bundle-sha256",
+      "c456b9788077fdcc98966ee502a1fb78e5d4fd6afd9de7393e1878f0405734b0",
+      "--out",
+      "/data/guanchenhao/ts_bpp/audit/formal_chain_eval_20261002_v1",
+      "--gpu",
+      "1"
+    ],
+    "started_utc": "2026-10-02T04:58:11.340045+00:00",
+    "tasks": [],
+    "purpose": "formal_r1_evaluation",
+    "checkpoint_selection": "Saved minimum raw-model validation loss epoch; that epoch's EMA weights",
+    "time_protocol": "r1_post_action",
+    "fitting": false,
+    "terminal_added_to_native_prompt": false,
+    "success_rate_measured": false,
+    "gpu_used": false
+  },
+  "worker": {
+    "pid": 749305,
+    "state": "S",
+    "ppid": 749304,
+    "start_ticks": 177792545,
+    "command": [
+      "/data/guanchenhao/envs/bpp-cu128/bin/python",
+      "-B",
+      "/home/guanchenhao/TS_BPP/tools/evaluate_formal_bpp.py",
+      "--run",
+      "/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001",
+      "--plan",
+      "/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json",
+      "--plan-sha256",
+      "6630c43a46b6511642dfa2731048a0c1af7fbd1dcfe6c5ca3fc78eb4bf034712",
+      "--canonical-root",
+      "/data/guanchenhao/ts_bpp/data/canonical",
+      "--eval-time-bundle",
+      "/data/guanchenhao/ts_bpp/audit/eval_time_contract_20261001_v1/manifest.json",
+      "--eval-time-bundle-sha256",
+      "c456b9788077fdcc98966ee502a1fb78e5d4fd6afd9de7393e1878f0405734b0",
+      "--out",
+      "/data/guanchenhao/ts_bpp/audit/formal_chain_eval_20261002_v1",
+      "--gpu",
+      "1"
+    ],
+    "parent_command": [
+      "bash",
+      "/home/guanchenhao/log/2026-10-02/1257_chain_eval.command.sh"
+    ]
+  },
+  "gpu_compute_apps": "gpu_uuid, pid, process_name, used_gpu_memory [MiB]\nGPU-de37938e-212a-cb7a-9ae0-348d05892b90, 749305, /data/guanchenhao/envs/bpp-cu128/bin/python, 5486 MiB\n",
+  "ownership": "Current main user session; this automatic continuation defers to its live evaluation."
+}

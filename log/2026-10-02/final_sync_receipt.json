@@ -1,0 +1,309 @@
+{
+  "checked_utc": "2026-10-02T05:28:57.476212+00:00",
+  "user_requested_pause": true,
+  "watcher_stopped_and_pid_absent": true,
+  "all_log_files_byte_verified": true,
+  "entry_links_validated": true,
+  "files": [
+    {
+      "path": "/home/guanchenhao/log/2026-10-01/work_log.md",
+      "bytes": 3792,
+      "sha256": "1f66181cca13b6aedb4eab984bcfdfb7de13cc8ecf8f8cf6d5d335cc3230e6a2",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1257_chain_eval.command.sh",
+      "bytes": 1410,
+      "sha256": "d95c701253e54900d81b40f87bfc0464d4892dfdf6e68b1e75ca0743242aa60e",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1257_chain_eval.launch.py",
+      "bytes": 2707,
+      "sha256": "a6566288705dac9d9f88bed395ccb04dfe6d125280f1f4579c04825c855968e7",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1257_chain_eval.launch.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1257_chain_eval.launch_result.json",
+      "bytes": 1027,
+      "sha256": "e02640cc52b919c917a6d00b92f7ade63ae958ba810070320bfc8e3f4bb3c0f3",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1309_stage_cuda_probe.py",
+      "bytes": 2455,
+      "sha256": "4d46cbe56a4103ea8a19f2b542b4c63e8606eb19a7515de8056494eea8f8cf30",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1317_handoff_progress.md",
+      "bytes": 6732,
+      "sha256": "c45228ff7e8fde5ad836a341165b92478be55954cf0de8ae7cfd5eae0c8b9c66",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1317_pause_receipt.json",
+      "bytes": 1895,
+      "sha256": "33a1a34c07db08fdf9f32734dd5b68fe68896c6ca8611d0fd53436cf51fb3129",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1319_sync_receipt.json",
+      "bytes": 10001,
+      "sha256": "c6b890527440c69a9559e0bb895e43a830223a5dd223b42ff78b73975a8b3264",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1320_readme_pause_update.json",
+      "bytes": 685,
+      "sha256": "9c7083ea20c286f80054ded641cc54ba07ec5fe26346c9470db664a771036d30",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/1327_final_handoff.md",
+      "bytes": 3324,
+      "sha256": "75ee1d74c502d75ecb44bb2729feb58f8e8f8c3d5fea01238d2888c331740d07",
+      "action": "created"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/TAKEOVER.md",
+      "bytes": 4604,
+      "sha256": "05521efab2b3e3db02daa7ea2b256e0202a43ac3c8ade27a116f27206f70956e",
+      "action": "updated_entry_point"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/automation_status.json",
+      "bytes": 993,
+      "sha256": "1a8ae25eaf15e374204173f5d026604ddcfc0023a70b0a86faf9c7992fd573da",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/chain_eval_cpu.stdout.log",
+      "bytes": 87,
+      "sha256": "cd43ed1bdc7b26ff3671c4b6199bf0411bf298344821accfadb7996035e84d21",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/chain_eval_cpu_check.sh",
+      "bytes": 1428,
+      "sha256": "ab869e2c553bcb9c7cfa20ad65d5c2daa04c4cf922bce5a81383f5bdfb87c419",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/chain_eval_cpu_result.json",
+      "bytes": 116895,
+      "sha256": "46aa7e6833e0255b1f04536683f8576e7f0e9dea8faeb1800ebb2da8d445afe6",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/chain_eval_final_summary.json",
+      "bytes": 4151,
+      "sha256": "5e527fba162c7196410ab5486800f7cb0fd76d0c0c7d126cea7bf8646296714d",
+      "action": "created"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/chain_eval_postflight.json",
+      "bytes": 391,
+      "sha256": "d08ba6a8d93d2cc6aef008d01b3bf2487466a41c5ac3ade7e80a8dcc16cf704d",
+      "action": "created"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/collect_status.py",
+      "bytes": 2654,
+      "sha256": "ec882c58b8a766861d80098eff0809c981574a7233f8c505b9af13ee597aa208",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/evidence_index.json",
+      "bytes": 8218,
+      "sha256": "e99c3672c9d9081eb32a3d64cf209c727f138a14efba44ce01417d1977872f38",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/handoff.md",
+      "bytes": 6674,
+      "sha256": "c5d18071477da4a27da667638e47b5b041b0f9ef5936fdaeeb2aa0528894d870",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/joint_real_batch.command.sh",
+      "bytes": 897,
+      "sha256": "d8d217071021eb1fe7e02ab402a3900c0f25e80e8b73a9f884460079d8665bbd",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/joint_real_batch_source.json",
+      "bytes": 352,
+      "sha256": "30aff11e77c1e2b80c902ef57c123c5608301854e563d325f680f65ae7f23c35",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/stage_cuda_dtype_probe_v1.json",
+      "bytes": 759,
+      "sha256": "93002e254b36ef2e098f26bb9a0b25ee49ff7ed54b72468e5244f95c6a373a6b",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/stage_cuda_dtype_probe_v1.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/status.json",
+      "bytes": 21738,
+      "sha256": "1434385904c7ed2b690b46d406da263369c7b74727808674e825b83f69f6318e",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/status.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/sync_receipt.json",
+      "bytes": 3304,
+      "sha256": "f7870c20c0b4866747936ee92d989968f602245718b798cfbbc212a4f9be2507",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/verifier_bf16_before.log",
+      "bytes": 571,
+      "sha256": "32c2f6ee3f8f5f367fbfa9edec1202ac375832ed9e9615046393201c656d99f6",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/verifier_fix.patch",
+      "bytes": 4368,
+      "sha256": "43531561659db0e255547eb11b5c135eb330da3a8e5304b27ceaec19c458a659",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/verifier_fix_before.json",
+      "bytes": 244,
+      "sha256": "e31d94010801ef5df484a3ad84caf24e04a86e09204b202c7332d048efe1ccdf",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/verifier_fix_sync.json",
+      "bytes": 672,
+      "sha256": "0bc32bdad78998ecb39efc3e078dfb1f43175e705a87e62a355f24f75455bc69",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/verifier_fix_tests.log",
+      "bytes": 6204,
+      "sha256": "b60fe948cd82d54f74ba915b009c7b0f432f8cf9b09cbf6ab2223f0a7581dbe5",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/2026-10-02/verifier_mixed_dtype_before.log",
+      "bytes": 1356,
+      "sha256": "82bec92baf97d8acabc3f7f4ff8464eb2312498784043fec4af16c19afbce76b",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/README.md",
+      "bytes": 2880,
+      "sha256": "3c0923efeb7dc98e1137af1af96fe5b716d733eddd535d9589721a16554bb5ce",
+      "action": "updated_entry_point"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/TS_BPP_Experiment_Execution_Playbook.md",
+      "bytes": 92473,
+      "sha256": "d0ccaaaaee1ae68bb3a2fcd82a69954bac31302d2f45f7f6efc853fe9081e98a",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/TS_BPP_Method_Theory_Implementation.md",
+      "bytes": 88880,
+      "sha256": "06555de12c15c361c3baa1342dd31713d6771fc437ac5bd52f72994a836115ce",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/audit/author_chain_reference_v1_20261001.summary.json",
+      "bytes": 8247,
+      "sha256": "cdb00b277cc0b4b62e38882b73f5ea94c6d01c0044aa5252db48572c06250634",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/audit/author_combination_reference_seed2_v1_20261001.summary.json",
+      "bytes": 8722,
+      "sha256": "a794957deb8b13ba19160dc11e632136f281817ee0e784a4be7647204d95a6f2",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/audit/canonical_joint_batch_tests_20261001T110834Z.json",
+      "bytes": 816,
+      "sha256": "b0dae6a6c245c3b61e00faf306dab73b54f36fde92ac1ae4913e04634336e357",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/audit/chain_training_complete_handoff_20261002/README.md",
+      "bytes": 3096,
+      "sha256": "d3d235d98272e064ebfc1da27a00b487431cbd982e3d5da9075e42bfb3ca1adb",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/audit/chain_training_complete_handoff_20261002/drafts.json",
+      "bytes": 1058,
+      "sha256": "3a36cdfd5ccc4fba17142d8a1240abe46bdd7593c0aec13e0d979185c4653f30",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/audit/chain_training_complete_handoff_20261002/files.json",
+      "bytes": 3060,
+      "sha256": "de7d4bb3a2ce1da0ce2cda77d0d11d222493f3be8a464e965539bbba828315db",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/audit/completed_chain_checkpoint_cpu_20261002/README.md",
+      "bytes": 2518,
+      "sha256": "dd92b88fad13fb2694c5ab1a02a07cce18f441f7de06c47150d6674c282f731f",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/index.json",
+      "bytes": 3818,
+      "sha256": "154be4362b368760be477ec19511c5528c992430035e90a84bbab629d0c9c7c9",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/research/eval_and_weak_progress_20261001.md",
+      "bytes": 11638,
+      "sha256": "99d948626c7ecfe32488f2cb9952b1f47fcbec01d3272445b440ec07487e25ea",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/research/weak_release_success_evidence_20261001.md",
+      "bytes": 1649,
+      "sha256": "689b3db5cca0c50304c728ed5232d896c93e2dc0b5caa89f8ae2c823f3213401",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/guanchenhao/log/references/local_snapshot_20261002/research/weak_stove_patchgrid_descriptor_diagnostic_20261001.md",
+      "bytes": 3479,
+      "sha256": "2aabff7a7a8c0ef46b5edf660afcd05f1fc10cf044a99be1247271f563a2997f",
+      "action": "already_identical"
+    },
+    {
+      "path": "/home/suat_wxb/Desktop/umi/TS_BPP/README.md",
+      "before_sha256": "803b093edf1b64aa9d8afcf6565379c0109b84fa354a6a6abd01cdf9f7336729",
+      "sha256": "62daa4515a9712e156f78a125404389d7869b479c06a3f499d867ad2b0a3840b",
+      "action": "final_pause_notice"
+    },
+    {
+      "path": "/home/guanchenhao/TS_BPP/README.md",
+      "before_sha256": "8ea1fd991ee9cf5068f803337cb400802ddeb98a76de878e15df2ed43675a61a",
+      "sha256": "08ee88e348873345060cfc6e2512ca923fddf1319747b91b8b3eeea3b4cb2185",
+      "action": "final_pause_notice"
+    }
+  ]
+}

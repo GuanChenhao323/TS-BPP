@@ -1,0 +1,392 @@
+{
+  "versions": {
+    "robosuite": "1.4.0",
+    "mujoco": "3.3.0",
+    "h5py": "3.16.0",
+    "numpy": "1.26.4"
+  },
+  "files": [
+    {
+      "path": "/data/guanchenhao/ts_bpp/data/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+      "demo_count": 50,
+      "xml_summaries": [
+        {
+          "count": 50,
+          "example_demo": "demo_0",
+          "xml_sha256": "7a9de4083fedf6976735e99977ab3123fda9c7078ddf74ed05b6cc2316fee1a6",
+          "compiler": {
+            "angle": "radian",
+            "meshdir": "meshes/"
+          },
+          "first_joints": [
+            {
+              "name": "robot0_joint1",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint2",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint3",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint4",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint5",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint6",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint7",
+              "type": "hinge"
+            },
+            {
+              "name": "gripper0_finger_joint1",
+              "type": "slide"
+            },
+            {
+              "name": "gripper0_finger_joint2",
+              "type": "slide"
+            },
+            {
+              "name": "akita_black_bowl_1_joint0",
+              "type": "free"
+            },
+            {
+              "name": "akita_black_bowl_2_joint0",
+              "type": "free"
+            },
+            {
+              "name": "cookies_1_joint0",
+              "type": "free"
+            }
+          ],
+          "num_joints": 18,
+          "states_shape": [
+            169,
+            92
+          ],
+          "joint_states_shape": [
+            169,
+            7
+          ]
+        }
+      ],
+      "data_attrs": {
+        "bddl_file_content": "(define (problem LIBERO_Tabletop_Manipulation)\n  (:domain robosuite)\n  (:language Pick the akita black bowl between the plate and the ramekin and place it on the akita black bowl next to the ramekin)\n    (:regions\n      (plate_region\n          (:target main_table)\n          (:ranges (\n              (0.05 0.19 0.07 0.21)\n            )\n          )\n      )\n      (next_to_plate_region\n          (:target main_table)\n          (:ranges (\n              (0.0 0.3 0.02 0.32)\n            )\n          )\n      )\n      (box_region\n          (:target main_table)\n          (:ranges (\n              (0.06 0.02 0.08 0.04)\n            )\n          )\n      )\n      (next_to_box_region\n          (:target main_table)\n          (:ranges (\n              (0.12 -0.08 0.14 -0.06)\n            )\n          )\n      )\n      (between_plate_ramekin_region\n          (:target main_table)\n          (:ranges (\n              (-0.06 0.19 -0.04 0.21)\n            )\n          )\n      )\n      (ramekin_region\n          (:target main_table)\n          (:ranges (\n              (-0.21 0.19 -0.19 0.21)\n            )\n          )\n      )\n      (next_to_ramekin_region\n          (:target main_table)\n          (:ranges (\n              (-0.19 0.31 -0.17 0.33)\n            )\n          )\n      )\n      (table_center\n          (:target main_table)\n          (:ranges (\n              (-0.1 -0.01 -0.05 0.01)\n            )\n          )\n      )\n      (table_front\n          (:target main_table)\n          (:ranges (\n              (0.19 -0.01 0.21 0.01)\n            )\n          )\n      )\n      (cabinet_region\n          (:target main_table)\n          (:ranges (\n              (0.02 -0.28 0.04 -0.26)\n            )\n          )\n          (:yaw_rotation (\n              (2.6613777765410678 2.7242096296128633)\n            )\n          )\n      )\n      (stove_region\n          (:target main_table)\n          (:ranges (\n              (-0.42 -0.15 -0.4 -0.13)\n            )\n          )\n      )\n      (top_region\n          (:target wooden_cabinet_1)\n      )\n      (middle_region\n          (:target wooden_cabinet_1)\n      )\n      (bottom_region\n          (:target wooden_cabinet_1)\n      )\n      (top_side\n          (:target wooden_cabinet_1)\n      )\n      ",
+        "bddl_file_name": "/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin.bddl",
+        "env_args": "{\"type\": 1, \"env_name\": \"Libero_Tabletop_Manipulation\", \"problem_name\": \"libero_tabletop_manipulation\", \"bddl_file\": \"/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin.bddl\", \"env_kwargs\": {\"robots\": [\"Panda\"], \"controller_configs\": {\"type\": \"OSC_POSE\", \"input_max\": 1, \"input_min\": -1, \"output_max\": [0.05, 0.05, 0.05, 0.5, 0.5, 0.5], \"output_min\": [-0.05, -0.05, -0.05, -0.5, -0.5, -0.5], \"kp\": 150, \"damping_ratio\": 1, \"impedance_mode\": \"fixed\", \"kp_limits\": [0, 300], \"damping_ratio_limits\": [0, 10], \"position_limits\": null, \"orientation_limits\": null, \"uncouple_pos_ori\": true, \"control_delta\": true, \"interpolation\": null, \"ramp_ratio\": 0.2}, \"bddl_file_name\": \"/home/auspatel/umi_day_proj/umi_day/umi_day/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-01-15/run_1768464177_27736/bddl_files/libero_spatial_extra/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin.bddl\", \"has_renderer\": false, \"has_offscreen_renderer\": true, \"ignore_done\": true, \"use_camera_obs\": true, \"camera_depths\": false, \"camera_names\": [\"robot0_eye_in_hand\", \"agentview\"], \"reward_shaping\": true, \"control_freq\": 20, \"camera_heights\": 128, \"camera_widths\": 128, \"camera_segmentations\": null}}",
+        "env_name": "Libero_Tabletop_Manipulation",
+        "macros_image_convention": "opengl",
+        "num_demos": "50",
+        "problem_info": "{\"problem_name\": \"libero_tabletop_manipulation\", \"domain_name\": \"robosuite\", \"language_instruction\": \"pick the akita black bowl between the plate and the ramekin and place it on the akita black bowl next to the ramekin\"}",
+        "total": "7675"
+      }
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/data/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5",
+      "demo_count": 50,
+      "xml_summaries": [
+        {
+          "count": 50,
+          "example_demo": "demo_0",
+          "xml_sha256": "831602384a13b2919285ec60d65958717ceed7fd37f00f28c1f6830bb37f91bb",
+          "compiler": {
+            "angle": "radian",
+            "meshdir": "meshes/"
+          },
+          "first_joints": [
+            {
+              "name": "robot0_joint1",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint2",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint3",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint4",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint5",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint6",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint7",
+              "type": "hinge"
+            },
+            {
+              "name": "gripper0_finger_joint1",
+              "type": "slide"
+            },
+            {
+              "name": "gripper0_finger_joint2",
+              "type": "slide"
+            },
+            {
+              "name": "akita_black_bowl_1_joint0",
+              "type": "free"
+            },
+            {
+              "name": "cream_cheese_1_joint0",
+              "type": "free"
+            },
+            {
+              "name": "wine_bottle_1_joint0",
+              "type": "free"
+            }
+          ],
+          "num_joints": 17,
+          "states_shape": [
+            77,
+            79
+          ],
+          "joint_states_shape": [
+            77,
+            7
+          ]
+        }
+      ],
+      "data_attrs": {
+        "bddl_file_content": "(define (problem LIBERO_Tabletop_Manipulation)\n  (:domain robosuite)\n  (:language Open the top layer of the drawer)\n    (:regions\n      (plate_region\n          (:target main_table)\n          (:ranges (\n              (0.04 -0.03 0.060000000000000005 -0.01)\n            )\n          )\n      )\n      (akita_black_bowl_region\n          (:target main_table)\n          (:ranges (\n              (-0.09999999999999999 -0.01 -0.08 0.01)\n            )\n          )\n      )\n      (wine_bottle_region\n          (:target main_table)\n          (:ranges (\n              (-0.21000000000000002 -0.060000000000000005 -0.19 -0.04)\n            )\n          )\n      )\n      (cream_cheese_region\n          (:target main_table)\n          (:ranges (\n              (-0.060000000000000005 0.12000000000000001 -0.04 0.14)\n            )\n          )\n      )\n      (stove_front_region\n          (:target main_table)\n          (:ranges (\n              (-0.09 0.16999999999999998 -0.010000000000000002 0.25)\n            )\n          )\n      )\n      (cabinet_region\n          (:target main_table)\n          (:ranges (\n              (0.02 -0.25 0.04 -0.23)\n            )\n          )\n          (:yaw_rotation (\n              (3.141592653589793 3.141592653589793)\n            )\n          )\n      )\n      (stove_region\n          (:target main_table)\n          (:ranges (\n              (-0.42 0.2 -0.4 0.22)\n            )\n          )\n      )\n      (wine_rack_region\n          (:target main_table)\n          (:ranges (\n              (-0.27 -0.27 -0.25 -0.25)\n            )\n          )\n          (:yaw_rotation (\n              (3.141592653589793 3.141592653589793)\n            )\n          )\n      )\n      (top_region\n          (:target wooden_cabinet_1)\n      )\n      (middle_region\n          (:target wooden_cabinet_1)\n      )\n      (bottom_region\n          (:target wooden_cabinet_1)\n      )\n      (top_side\n          (:target wooden_cabinet_1)\n      )\n      (cook_region\n          (:target flat_stove_1)\n      )\n      (right_region\n          (:target bowl_drainer_1)\n      )\n      (left_region\n          (:target bowl_drainer_1)\n      )\n      (top_region\n          (:target wine_rack_1)\n      )\n    )\n\n  (:fixtures\n    main_table - table\n   ",
+        "bddl_file_name": "/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra/open_the_top_drawer.bddl",
+        "env_args": "{\"type\": 1, \"env_name\": \"Libero_Tabletop_Manipulation\", \"problem_name\": \"libero_tabletop_manipulation\", \"bddl_file\": \"/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra/open_the_top_drawer.bddl\", \"env_kwargs\": {\"robots\": [\"Panda\"], \"controller_configs\": {\"type\": \"OSC_POSE\", \"input_max\": 1, \"input_min\": -1, \"output_max\": [0.05, 0.05, 0.05, 0.5, 0.5, 0.5], \"output_min\": [-0.05, -0.05, -0.05, -0.5, -0.5, -0.5], \"kp\": 150, \"damping_ratio\": 1, \"impedance_mode\": \"fixed\", \"kp_limits\": [0, 300], \"damping_ratio_limits\": [0, 10], \"position_limits\": null, \"orientation_limits\": null, \"uncouple_pos_ori\": true, \"control_delta\": true, \"interpolation\": null, \"ramp_ratio\": 0.2}, \"bddl_file_name\": \"/home/auspatel/bp_proj/behavior_prompting/behavior_prompting/train_network/scripts/libero/tmp_generate_demonstrations_runs/2026-04-09/run_1775801159_8446965/bddl_files/libero_goal_extra/open_the_top_drawer.bddl\", \"has_renderer\": false, \"has_offscreen_renderer\": true, \"ignore_done\": true, \"use_camera_obs\": true, \"camera_depths\": false, \"camera_names\": [\"robot0_eye_in_hand\", \"agentview\"], \"reward_shaping\": true, \"control_freq\": 20, \"camera_heights\": 128, \"camera_widths\": 128, \"camera_segmentations\": null}}",
+        "env_name": "Libero_Tabletop_Manipulation",
+        "macros_image_convention": "opengl",
+        "num_demos": "50",
+        "problem_info": "{\"problem_name\": \"libero_tabletop_manipulation\", \"domain_name\": \"robosuite\", \"language_instruction\": \"open the top layer of the drawer\"}",
+        "total": "3984"
+      }
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/data/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5",
+      "demo_count": 50,
+      "xml_summaries": [
+        {
+          "count": 50,
+          "example_demo": "demo_0",
+          "xml_sha256": "dfb2e3ac61217618f46a754d7a3f7bd91dc50506171055553a14d783bfe69243",
+          "compiler": {
+            "angle": "radian",
+            "meshdir": "meshes/",
+            "autolimits": "true"
+          },
+          "first_joints": [
+            {
+              "name": "robot0_joint1",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint2",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint3",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint4",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint5",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint6",
+              "type": "hinge"
+            },
+            {
+              "name": "robot0_joint7",
+              "type": "hinge"
+            },
+            {
+              "name": "gripper0_finger_joint1",
+              "type": "slide"
+            },
+            {
+              "name": "gripper0_finger_joint2",
+              "type": "slide"
+            },
+            {
+              "name": "akita_black_bowl_1_joint0",
+              "type": "free"
+            },
+            {
+              "name": "cream_cheese_1_joint0",
+              "type": "free"
+            },
+            {
+              "name": "wine_bottle_1_joint0",
+              "type": "free"
+            }
+          ],
+          "num_joints": 17,
+          "states_shape": [
+            170,
+            79
+          ],
+          "joint_states_shape": [
+            170,
+            7
+          ]
+        }
+      ],
+      "data_attrs": {
+        "bddl_file_name": "libero/libero/bddl_files/libero_goal/open_the_top_drawer_and_put_the_bowl_inside.bddl",
+        "env_args": "{\"type\": 1, \"env_name\": \"Libero_Tabletop_Manipulation\", \"problem_name\": \"libero_tabletop_manipulation\", \"bddl_file\": \"chiliocosm/bddl_files/libero_goal/open_the_top_layer_of_the_drawer_and_put_the_bowl_inside.bddl\", \"env_kwargs\": {\"robots\": [\"Panda\"], \"controller_configs\": {\"type\": \"OSC_POSE\", \"input_max\": 1, \"input_min\": -1, \"output_max\": [0.05, 0.05, 0.05, 0.5, 0.5, 0.5], \"output_min\": [-0.05, -0.05, -0.05, -0.5, -0.5, -0.5], \"kp\": 150, \"damping_ratio\": 1, \"impedance_mode\": \"fixed\", \"kp_limits\": [0, 300], \"damping_ratio_limits\": [0, 10], \"position_limits\": null, \"orientation_limits\": null, \"uncouple_pos_ori\": true, \"control_delta\": true, \"interpolation\": null, \"ramp_ratio\": 0.2}, \"bddl_file_name\": \"chiliocosm/bddl_files/libero_goal/open_the_top_layer_of_the_drawer_and_put_the_bowl_inside.bddl\", \"has_renderer\": false, \"has_offscreen_renderer\": true, \"ignore_done\": true, \"use_camera_obs\": true, \"camera_depths\": false, \"camera_names\": [\"robot0_eye_in_hand\", \"agentview\"], \"reward_shaping\": true, \"control_freq\": 20, \"camera_heights\": 128, \"camera_widths\": 128, \"camera_segmentations\": null}}",
+        "env_name": "Libero_Tabletop_Manipulation",
+        "macros_image_convention": "opengl",
+        "num_demos": "50",
+        "problem_info": "{\"problem_name\": \"libero_tabletop_manipulation\", \"domain_name\": \"robosuite\", \"language_instruction\": \"open the top drawer and put the bowl inside\"}",
+        "tag": "libero-v1",
+        "total": "10208"
+      }
+    }
+  ],
+  "source": [
+    {
+      "path": "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/utils/binding_utils.py",
+      "sha256": "f5c8aada3bc85d3e66b9c4719c62892f0a32e4ea3489f66cc9abcaa170282c04",
+      "excerpts": [
+        {
+          "line": 213,
+          "lines": [
+            "class MjSimState:",
+            "    \"\"\"",
+            "    A mujoco simulation state.",
+            "    \"\"\"",
+            "",
+            "    def __init__(self, time, qpos, qvel):",
+            "        self.time = time",
+            "        self.qpos = qpos",
+            "        self.qvel = qvel",
+            "",
+            "    @classmethod",
+            "    def from_flattened(cls, array, sim):",
+            "        \"\"\"",
+            "        Takes flat mjstate array and MjSim instance and",
+            "        returns MjSimState.",
+            "        \"\"\"",
+            "        idx_time = 0",
+            "        idx_qpos = idx_time + 1"
+          ]
+        },
+        {
+          "line": 240,
+          "lines": [
+            "    def flatten(self):",
+            "        return np.concatenate([[self.time], self.qpos, self.qvel], axis=0)",
+            "",
+            "",
+            "class _MjModelMeta(type):",
+            "    \"\"\"",
+            "    Metaclass which allows MjModel below to delegate to mujoco.MjModel.",
+            "",
+            "    Taken from dm_control: https://github.com/deepmind/dm_control/blob/main/dm_control/mujoco/wrapper/core.py#L244",
+            "    \"\"\"",
+            "",
+            "    def __new__(cls, name, bases, dct):",
+            "        for attr in dir(mujoco.MjModel):",
+            "            if not attr.startswith(\"_\"):",
+            "                if attr not in dct:",
+            "                    # pylint: disable=protected-access",
+            "                    fget = lambda self, attr=attr: getattr(self._model, attr)",
+            "                    fset = lambda self, value, attr=attr: setattr(self._model, attr, value)"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/robots/robot.py",
+      "sha256": "7a3a98eb75b4e7cb1b822a918d0c693d441356279a8e796cfc02eb1fd5963f23",
+      "excerpts": [
+        {
+          "line": 75,
+          "lines": [
+            "        self.robot_joints = None  # xml joint names for robot",
+            "        self.base_pos = None  # Base position in world coordinates (x,y,z)",
+            "        self.base_ori = None  # Base rotation in world coordinates (x,y,z,w quat)",
+            "        self._ref_joint_indexes = None  # xml joint indexes for robot in mjsim",
+            "        self._ref_joint_pos_indexes = None  # xml joint position indexes in mjsim",
+            "        self._ref_joint_vel_indexes = None  # xml joint velocity indexes in mjsim",
+            "        self._ref_joint_actuator_indexes = None  # xml joint (torq) actuator indexes for robot in mjsim",
+            "",
+            "        self.recent_qpos = None  # Current and last robot arm qpos",
+            "        self.recent_actions = None  # Current and last action applied",
+            "        self.recent_torques = None  # Current and last torques applied",
+            "",
+            "    def _load_controller(self):",
+            "        \"\"\"",
+            "        Loads controller to be used for dynamic trajectories.",
+            "        \"\"\"",
+            "        raise NotImplementedError",
+            ""
+          ]
+        },
+        {
+          "line": 160,
+          "lines": [
+            "        self.robot_joints = self.robot_model.joints",
+            "        self._ref_joint_pos_indexes = [self.sim.model.get_joint_qpos_addr(x) for x in self.robot_joints]",
+            "        self._ref_joint_vel_indexes = [self.sim.model.get_joint_qvel_addr(x) for x in self.robot_joints]",
+            "",
+            "        # indices for joint indexes",
+            "        self._ref_joint_indexes = [self.sim.model.joint_name2id(joint) for joint in self.robot_model.joints]",
+            "",
+            "        # indices for joint pos actuation, joint vel actuation, gripper actuation",
+            "        self._ref_joint_actuator_indexes = [",
+            "            self.sim.model.actuator_name2id(actuator) for actuator in self.robot_model.actuators",
+            "        ]",
+            "",
+            "    def setup_observables(self):",
+            "        \"\"\"",
+            "        Sets up observables to be used for this robot",
+            "",
+            "        Returns:",
+            "            OrderedDict: Dictionary mapping observable names to its corresponding Observable object"
+          ]
+        },
+        {
+          "line": 186,
+          "lines": [
+            "        def joint_pos(obs_cache):",
+            "            return np.array([self.sim.data.qpos[x] for x in self._ref_joint_pos_indexes])",
+            "",
+            "        @sensor(modality=modality)",
+            "        def joint_pos_cos(obs_cache):",
+            "            return np.cos(obs_cache[pre_compute]) if pre_compute in obs_cache else np.zeros(self.robot_model.dof)",
+            "",
+            "        @sensor(modality=modality)",
+            "        def joint_pos_sin(obs_cache):",
+            "            return np.sin(obs_cache[pre_compute]) if pre_compute in obs_cache else np.zeros(self.robot_model.dof)",
+            "",
+            "        @sensor(modality=modality)",
+            "        def joint_vel(obs_cache):",
+            "            return np.array([self.sim.data.qvel[x] for x in self._ref_joint_vel_indexes])",
+            "",
+            "        sensors = [joint_pos, joint_pos_cos, joint_pos_sin, joint_vel]",
+            "        names = [\"joint_pos\", \"joint_pos_cos\", \"joint_pos_sin\", \"joint_vel\"]",
+            "        # We don't want to include the direct joint pos sensor outputs"
+          ]
+        }
+      ]
+    }
+  ]
+}

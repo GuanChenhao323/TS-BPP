@@ -1,0 +1,94 @@
+{
+  "report_sha256": "272ed39ff83485d773353e0c6ad9e0744068ad1f233f1f12e8708e857bc83aad",
+  "renderer_sha256": "c7e67552f8a7773b408646159f148c4b4de48dba1be5187301a1cc441d689c6d",
+  "steps_sha256": "748c2bd23ae5b27671a4674dcd8fdb636b2d3ad6a0661f2d26d5a1066dd5f246",
+  "png_sha256": "bc067d332eb55663f6b5d1de9cfca22e85250d3bcb0f809a2294a0791a22f225",
+  "steps": [
+    {
+      "step": 1,
+      "seconds": 233.0038571690675,
+      "loss": 1.1856391286849979,
+      "losses": {
+        "match": 0.0,
+        "boundary": 0.0,
+        "locator": 0.0,
+        "action": 1.1847797536849978,
+        "selection": 0.8593749999999986,
+        "invariance": 0.0
+      },
+      "denominators": {
+        "match": 0.0,
+        "boundary": 0.0,
+        "locator": 0.0,
+        "action": 6400.0,
+        "selection": 1.0,
+        "invariance": 0.0
+      },
+      "gradients": {
+        "finite": true,
+        "lookup_nonzero": 108,
+        "action_nonzero": 148
+      },
+      "allocated_bytes": 35303087616,
+      "reserved_bytes": 37021024256,
+      "microbatches": 100,
+      "nvml_current": {
+        "physical_gpu": 0,
+        "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+        "memory_used_mib": 35845,
+        "utilization_percent": 22,
+        "pids": [
+          3388616
+        ],
+        "self_pid": 3388616,
+        "max_idle_driver_memory_mib": 8,
+        "checked_utc": "2026-10-02T15:31:12.638419+00:00"
+      },
+      "valid_action_targets": 6400
+    },
+    {
+      "step": 2,
+      "seconds": 232.8279712649528,
+      "loss": 1.4176447424888612,
+      "losses": {
+        "match": 0.0,
+        "boundary": 0.0,
+        "locator": 0.0,
+        "action": 1.4167814612388612,
+        "selection": 0.8632812500000007,
+        "invariance": 0.0
+      },
+      "denominators": {
+        "match": 0.0,
+        "boundary": 0.0,
+        "locator": 0.0,
+        "action": 6400.0,
+        "selection": 1.0,
+        "invariance": 0.0
+      },
+      "gradients": {
+        "finite": true,
+        "lookup_nonzero": 108,
+        "action_nonzero": 148
+      },
+      "allocated_bytes": 40483769344,
+      "reserved_bytes": 41007710208,
+      "microbatches": 100,
+      "nvml_current": {
+        "physical_gpu": 0,
+        "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+        "memory_used_mib": 39647,
+        "utilization_percent": 42,
+        "pids": [
+          3388616
+        ],
+        "self_pid": 3388616,
+        "max_idle_driver_memory_mib": 8,
+        "checked_utc": "2026-10-02T15:35:05.677165+00:00"
+      },
+      "valid_action_targets": 6400
+    }
+  ],
+  "prompt_length": 477,
+  "formal_ready": false
+}

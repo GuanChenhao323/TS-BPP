@@ -1,0 +1,35 @@
+{
+  "status": "launched_initialization_not_yet_optimizer_update",
+  "pid": 2317745,
+  "argv": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-B",
+    "/home/guanchenhao/TS_BPP/run_sources/ts_p_soft_stage_prompt_action_seed0_20261002_v1/tools/train_ts_structure_pilot.py",
+    "--gpu",
+    "1",
+    "--out",
+    "/data/guanchenhao/ts_bpp/runs/ts_p_soft_stage_prompt_action_seed0_20261002_v1",
+    "--steps",
+    "100",
+    "--libero-config",
+    "/data/guanchenhao/libero_config"
+  ],
+  "created_utc": "2026-10-02T12:19:25.670937+00:00",
+  "gpu_before": {
+    "physical_gpu": 1,
+    "uuid": "GPU-de37938e-212a-cb7a-9ae0-348d05892b90",
+    "memory_used_mib": 0,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 2317737,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-02T12:19:25.547432+00:00"
+  },
+  "project_bytes_before": 180369843882,
+  "frozen_source": "/home/guanchenhao/TS_BPP/run_sources/ts_p_soft_stage_prompt_action_seed0_20261002_v1",
+  "snapshot_sha256": "0c84640332e846a192b5164f4ea716a8f897748dac786bc07cacdff3b0e0d3fa",
+  "native_tests_sha256": "299c9cc923b36129c5bb04fa86d8d61e179be61f5b74b08f0af1a519ee2ae575",
+  "scope": "Two-demo P diagnostic for active prompt/action learning; not full benchmark training",
+  "actor_conditioning": "predicted_soft_stage_training",
+  "inference_conditioning": "runtime_confidence_gated"
+}

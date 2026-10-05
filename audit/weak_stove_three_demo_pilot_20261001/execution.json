@@ -1,0 +1,41 @@
+{
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-B",
+    "/home/guanchenhao/TS_BPP/tools/prepare_weak_stove_review.py",
+    "--canonical",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5",
+    "--manifest",
+    "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5.manifest.json",
+    "--expected-manifest-sha256",
+    "11b900202997ce3967473c009f9c83b1179fda6a349ff41cecd91e3e25fa8ff7",
+    "--time-sidecar",
+    "/data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1/manifest.json",
+    "--expected-time-sidecar-sha256",
+    "c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--out-dir",
+    "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_pilot_20261001"
+  ],
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HF_HOME": "/data/guanchenhao/hf_cache",
+    "XDG_CACHE_HOME": "/data/guanchenhao/xdg_cache",
+    "TORCH_HOME": "/data/guanchenhao/torch_cache",
+    "LIBERO_CONFIG_PATH": "/data/guanchenhao/libero_config",
+    "PYTHONPATH": "/home/guanchenhao/TS_BPP/tools:/home/guanchenhao/TS_BPP/implementation:/home/guanchenhao/BPP",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "OMP_NUM_THREADS": "2",
+    "MKL_NUM_THREADS": "2",
+    "MPLBACKEND": "Agg"
+  },
+  "remote_shell_script": "set -euo pipefail\nexport CUDA_VISIBLE_DEVICES=''\nexport HF_HOME=/data/guanchenhao/hf_cache\nexport XDG_CACHE_HOME=/data/guanchenhao/xdg_cache\nexport TORCH_HOME=/data/guanchenhao/torch_cache\nexport LIBERO_CONFIG_PATH=/data/guanchenhao/libero_config\nexport PYTHONPATH=/home/guanchenhao/TS_BPP/tools:/home/guanchenhao/TS_BPP/implementation:/home/guanchenhao/BPP\nexport PYTHONDONTWRITEBYTECODE=1\nexport HF_HUB_OFFLINE=1\nexport TRANSFORMERS_OFFLINE=1\nexport OMP_NUM_THREADS=2\nexport MKL_NUM_THREADS=2\nexport MPLBACKEND=Agg\n/data/guanchenhao/envs/bpp-cu128/bin/python -B /home/guanchenhao/TS_BPP/tools/prepare_weak_stove_review.py --canonical /data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5 --manifest /data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5.manifest.json --expected-manifest-sha256 11b900202997ce3967473c009f9c83b1179fda6a349ff41cecd91e3e25fa8ff7 --time-sidecar /data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1/manifest.json --expected-time-sidecar-sha256 c6886e014c3be0492382089ac45d75aacff020835265cdf24d17381ff7ad12dd --bpp-root /home/guanchenhao/BPP --out-dir /data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_pilot_20261001\n",
+  "status": "completed",
+  "stdout": "{\"demo\": \"demo_33\", \"selected_frames\": 14, \"sheets\": 2}\n{\"demo\": \"demo_14\", \"selected_frames\": 15, \"sheets\": 2}\n{\"demo\": \"demo_35\", \"selected_frames\": 15, \"sheets\": 2}\n{\"status\": \"review_material_ready_unreviewed\", \"report\": \"/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_pilot_20261001/report.json\", \"elapsed_seconds\": 13.180452638072893}\n",
+  "stderr": "",
+  "exit_code": 0,
+  "wall_seconds": 15.45282149896957
+}

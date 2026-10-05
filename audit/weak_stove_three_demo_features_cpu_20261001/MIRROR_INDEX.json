@@ -1,0 +1,54 @@
+{
+  "created_utc": "2026-10-01T10:24:14.643404+00:00",
+  "raw_rgb_or_hdf_copied": false,
+  "files": [
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_features_cpu_20261001/episode_0b671c0a8aca5140cb94_r4.json",
+      "local": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001/episode_0b671c0a8aca5140cb94_r4.json",
+      "bytes": 7391,
+      "sha256": "30c688a864f01c6c2e308800dc85e969590016aa194e1167a45c2ef1e7fc8614"
+    },
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_features_cpu_20261001/episode_0da8b5e6d038f6372180_r4.json",
+      "local": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001/episode_0da8b5e6d038f6372180_r4.json",
+      "bytes": 7391,
+      "sha256": "e53b335658382dc4f5f108a7b1dbfcb3497852f114be71ca0641e5d5f4cbb32c"
+    },
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_features_cpu_20261001/episode_119700e6b203726891e4_r4.npz",
+      "local": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001/episode_119700e6b203726891e4_r4.npz",
+      "bytes": 484460,
+      "sha256": "c0cbbcdb62c09c7bb096e0f09dca5410bf25173f59eb034a1011a1a7134f9c92"
+    },
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_features_cpu_20261001/episode_0b671c0a8aca5140cb94_r4.npz",
+      "local": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001/episode_0b671c0a8aca5140cb94_r4.npz",
+      "bytes": 437143,
+      "sha256": "23c7a241eb5f25f4c10d57d354311de5f1afa01edf78c71f3362dfccb1951a6e"
+    },
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_features_cpu_20261001/episode_0da8b5e6d038f6372180_r4.npz",
+      "local": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001/episode_0da8b5e6d038f6372180_r4.npz",
+      "bytes": 496006,
+      "sha256": "bdff2ac52832ad1c86d899651b6b583cef31a94a1ca0ee6f6c72d322b1ba9a8d"
+    },
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_features_cpu_20261001/episode_119700e6b203726891e4_r4.json",
+      "local": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001/episode_119700e6b203726891e4_r4.json",
+      "bytes": 7391,
+      "sha256": "e6cdbe7aade3788c8b3f84e0da34254bc5a9cbc914173a33749958bf53f59a71"
+    },
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_features_cpu_20261001/manifest.json",
+      "local": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001/manifest.json",
+      "bytes": 4240,
+      "sha256": "64ccf66b770abaceb35be31261062d9ae587953f0974988068b61f169ff65412"
+    },
+    {
+      "remote": "/data/guanchenhao/ts_bpp/audit/weak_stove_three_demo_features_cpu_20261001.run.json",
+      "local": "TS_BPP/audit/weak_stove_three_demo_features_cpu_20261001.run.json",
+      "bytes": 2318,
+      "sha256": "aa7fb0c69208d72119ee5475e1c9f39e155dd518a0528bf408a67a3cb1121b29"
+    }
+  ]
+}

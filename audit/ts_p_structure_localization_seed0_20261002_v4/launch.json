@@ -1,0 +1,38 @@
+{
+  "status": "launched_initialization_not_yet_optimizer_update",
+  "pid": 1866856,
+  "argv": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-B",
+    "/home/guanchenhao/TS_BPP/tools/train_ts_structure_pilot.py",
+    "--gpu",
+    "0",
+    "--out",
+    "/data/guanchenhao/ts_bpp/runs/ts_p_structure_localization_seed0_20261002_v4",
+    "--steps",
+    "100",
+    "--libero-config",
+    "/data/guanchenhao/libero_config"
+  ],
+  "created_utc": "2026-10-02T10:42:44.176161+00:00",
+  "gpu_before": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 0,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 1866846,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-02T10:42:44.174250+00:00"
+  },
+  "trainer_sha256": "481d4b25337a0fae0d5245bc7066de2f452dd324943fd6befd11a00968574918",
+  "environment": {
+    "HF_HOME": "/data/guanchenhao/hf_cache",
+    "XDG_CACHE_HOME": "/data/guanchenhao/xdg_cache",
+    "TORCH_HOME": "/data/guanchenhao/torch_cache",
+    "MUJOCO_GL": "egl",
+    "PYNPUT_BACKEND": "dummy",
+    "MKL_NUM_THREADS": "4"
+  },
+  "scope": "authorized P structure/localization diagnostic, not benchmark training"
+}

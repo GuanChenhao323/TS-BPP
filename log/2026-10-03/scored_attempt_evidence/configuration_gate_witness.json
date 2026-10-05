@@ -1,0 +1,43 @@
+{
+  "scope": "Actual existing P diagnostic trainer configuration; interface consequence separately tested on synthetic observations",
+  "trainer_path": "/data/guanchenhao/ts_bpp/audit/scored_attempt_supervision_20261003_v1/executed_sources_v3/tools/train_ts_structure_pilot.py",
+  "trainer_sha256": "84fdff44e42a99a260aec92056a908d63bbf39c52c2bd0de04e1d6069b82cc6e",
+  "runtime_parameters": {
+    "min_quality": 1.0,
+    "min_locator_probability": 1.0,
+    "max_locator_entropy": 0.0,
+    "min_completion_support": 1.0,
+    "min_candidate_mass": 1e-06,
+    "max_uncertain_steps": 10,
+    "max_attempt_steps": 100,
+    "max_elapsed_observations": 1000,
+    "retry_budget": 0
+  },
+  "explicit_quality_provider_supplied": false,
+  "existing_run_report_path": "/data/guanchenhao/ts_bpp/runs/ts_p_soft_stage_prompt_action_seed0_20261002_v1/report.json",
+  "existing_run_report_sha256": "028f9318d332b518636fb9dfcce0b512ab588eba32f1b332f501beb6f243cdf0",
+  "existing_run_trainer_sha256": "84fdff44e42a99a260aec92056a908d63bbf39c52c2bd0de04e1d6069b82cc6e",
+  "same_trainer_bytes_as_existing_run": true,
+  "existing_run_unknown_quality_retained": true,
+  "existing_run_runtime_calibrated": false,
+  "existing_run_effects_trained": false,
+  "existing_annotation_protocol_path": "/data/guanchenhao/ts_bpp/runs/ts_p_soft_stage_prompt_action_seed0_20261002_v1/annotation_protocol.json",
+  "existing_annotation_protocol_sha256": "1c48d2d6347ec2847d82a427d340fd05d863df71cc26919d56691190c1d5d01e",
+  "existing_annotation_protocol": {
+    "schema": "P-structure-localization-pilot-1",
+    "approval_id": "A03-user-20261002-P-diagnostic",
+    "state_labels": "known current_hold and stable_goal positive spans",
+    "boundary_labels": "first stable positive endpoint and continuous hold interior only",
+    "boundary_class_weights": "known hold-interior count / two endpoint positives",
+    "unknowns": "masked, never negative",
+    "effect_labels": "none; attempt semantics not established",
+    "stage_inputs": false,
+    "quality": "unknown, conservative runtime blocking",
+    "actor_conditioning": "predicted_soft_stage_training",
+    "inference_conditioning": "runtime_confidence_gated",
+    "seed": 0
+  },
+  "source_receipt_sha256": "90b87ae23088422236c0221bf351c854112c00af7f0e88cbf377caf1641216de",
+  "not_a_real_image_observability_test": true,
+  "no_training_or_simulator_actions_executed": true
+}

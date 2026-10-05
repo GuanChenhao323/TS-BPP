@@ -1,0 +1,84 @@
+{
+  "status": "passed_native_size_engineering",
+  "exact_source_files_verified": 49,
+  "gpu_process_terminal": true,
+  "exit_code": 0,
+  "primary_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5::demo_26",
+  "alternate_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5::demo_16",
+  "primary_rows": 477,
+  "alternate_rows": 333,
+  "last_step": {
+    "step": 1,
+    "seconds": 334.9868110320531,
+    "loss": 1.1677285416740923,
+    "losses": {
+      "match": 0.0,
+      "boundary": 0.0,
+      "locator": 0.0,
+      "invariance": 0.04948083046823738,
+      "action": 1.1644185626506804,
+      "selection": 0.8359374999999979
+    },
+    "denominators": {
+      "match": 0.0,
+      "boundary": 0.0,
+      "locator": 0.0,
+      "invariance": 6400.0,
+      "action": 6400.0,
+      "selection": 1.0
+    },
+    "gradients": {
+      "finite": true,
+      "lookup_nonzero": 108,
+      "action_nonzero": 148,
+      "prompt_branch_memory_gradient_norms": [
+        0.0036450291518121958,
+        3.25409127981402e-05
+      ]
+    },
+    "paired_diffusion_rng_checks": 800,
+    "diffusion_calls": 1600,
+    "current_encodes": 800,
+    "separate_runtime_calls": 400,
+    "loss_weights": {
+      "match": 0.1,
+      "boundary": 0.1,
+      "locator": 0.1,
+      "selection": 0.001,
+      "invariance": 0.05
+    },
+    "allocated_bytes": 38019087360,
+    "reserved_bytes": 39644561408,
+    "microbatches": 100,
+    "nvml_current": {
+      "physical_gpu": 0,
+      "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+      "memory_used_mib": 38347,
+      "utilization_percent": 25,
+      "pids": [
+        3873891
+      ],
+      "self_pid": 3873891,
+      "max_idle_driver_memory_mib": 8,
+      "checked_utc": "2026-10-02T17:34:36.890115+00:00"
+    },
+    "valid_action_targets": 6400
+  },
+  "storage_after_bytes": 188034119043,
+  "artifacts_sha256": {
+    "exit_code.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "launch.json": "ea41efa9c2336cc7a80ccbbe0c2d0cde0a124e038920217f0f2a3ac9e5459ecb",
+    "launch.sh": "928571dc39eae30cbbd3cb556cf656880e7ef79d9fbc31cc25c086835640684e",
+    "results/paired_memory_time.png": "153c7fa7baa9803232771dd9c5fbaa8019c6117d36d04208db159c2b3db7269a",
+    "results/report.json": "c861b6e918af1567c55ef3524f9d92e79dd4bab934251c3751ab1a66ba71a3f4",
+    "results/steps.jsonl": "7cb3df25131210c76e32973d803403d65bb94f7d17adbf1958aaa788e6b0883e",
+    "results/synthetic_engineering_receipt.json": "2b002b8b4e0d21444dfbfa1d09caa3c0679693e51b39fee5dfed1b66f8e4ded9",
+    "source_receipt.json": "496f3c45129816261d81970e521efa68a54d39a6ae91a4101099d15160da748b",
+    "source_receipt_v2.json": "0c81aefd8ed2811fc976a2420a17e824a806b5a09d033493d4bd2e40d0933232",
+    "stdout.log": "22029fa9694a94998d3b1fa0e9ce7ef58b4dd06cec89703ac3cd82522d02caaa",
+    "tests.log": "6b0c57a3f61d6210535f18e24ed2d5397b464db9ba5adeb1bfd06a4d7c6779c2",
+    "tests_v2.log": "6b0c57a3f61d6210535f18e24ed2d5397b464db9ba5adeb1bfd06a4d7c6779c2"
+  },
+  "semantic_pair_qualified": false,
+  "formal_training": false
+}

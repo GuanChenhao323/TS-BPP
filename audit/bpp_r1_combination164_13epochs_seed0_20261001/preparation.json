@@ -1,0 +1,36 @@
+{
+  "status": "prepared_not_started",
+  "created_utc": "2026-10-01T06:46:32.596481+00:00",
+  "world_size": 6,
+  "suite": "combination",
+  "bpp_root": "/home/guanchenhao/BPP",
+  "source_root": "/home/guanchenhao/TS_BPP/run_sources/bpp_r1_combination164_13epochs_seed0_20261001",
+  "config_sha256": "b608ff46f56582e369c11152e8ec0b20ce897a3e90c8edd2b82643d688fd7abb",
+  "command": [
+    "tools/train_bpp_formal.py",
+    "--suite",
+    "combination",
+    "--world-size",
+    "6",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--plan",
+    "/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json",
+    "--sidecar",
+    "/data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1/manifest.json",
+    "--out",
+    "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001"
+  ],
+  "formal_epochs": 13,
+  "max_train_steps": null,
+  "task_count": 164,
+  "train_demos": 3280,
+  "val_demos": 820,
+  "author_policy_initialization": false,
+  "terminal_obs_in_native_prompt": false,
+  "notes": [
+    "Native BPP architecture and full official epoch count; explicit R1 data/split/pairing protocol",
+    "Generic pretrained vision only; no author LIBERO-Gen policy initialization",
+    "Checkpoint selection uses fixed validation split, never held-out test outcomes"
+  ]
+}

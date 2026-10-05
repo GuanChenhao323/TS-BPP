@@ -1,0 +1,146 @@
+{
+  "status": "passed",
+  "actions": 181,
+  "observations": 182,
+  "terminal_index": 181,
+  "obs_before_action_and_terminal_contract": true,
+  "action_time_equals_preobs_time": true,
+  "dt_min": 0.04999999999999449,
+  "dt_max": 0.0500000000000167,
+  "sim_state_time_equals_observation_time": true,
+  "abs_command_recomputed_from_recorded_native_goals_max_error": 0.0,
+  "abs_command_bitwise_equal": true,
+  "all_commands_actually_executed_valid": true,
+  "native_done_count": 0,
+  "native_rewards_sum": 0.0,
+  "grasp_contact_frames": 0,
+  "task_goal_frames": 0,
+  "outcome": {
+    "intervention_executed": false,
+    "missed_grasp_observed": false,
+    "recovery_attempted": false,
+    "stable_goal_audit": false,
+    "reset_during_episode": false,
+    "thresholds_status": "engineering_protocol_pending_physical_validation",
+    "outcome": "offset_controller_failed"
+  },
+  "image_convention": "opengl",
+  "reset_during_recorded_episode": false,
+  "continuity_evidence": "Recorder checked full flattened sim state equals previous post-state before every action, plus strictly increasing physical time; selected native movement call chain has no reset/restore.",
+  "offset_diagnosis": {
+    "start_index": 81,
+    "executed_steps": 100,
+    "reference_xyz": [
+      -0.05811487002714283,
+      0.12383259709787794,
+      0.9206927625535908
+    ],
+    "target_xyz": [
+      -0.038114870027142825,
+      0.12383259709787794,
+      0.9206927625535908
+    ],
+    "final_xyz": [
+      -0.04005940346036739,
+      0.12437615277275615,
+      0.9196627024793007
+    ],
+    "target_quat_xyzw": [
+      0.9976429736021523,
+      0.0539568693023213,
+      -0.002723734878918131,
+      0.042305256714218656
+    ],
+    "final_quat_xyzw": [
+      0.9976577413953016,
+      0.05372956670200035,
+      -0.0018265990496295747,
+      0.04229454139663927
+    ],
+    "initial_position_error_m": 0.020000000000000004,
+    "final_position_error_m": 0.0022666465982298374,
+    "minimum_position_error_m": 0.0022666465982298374,
+    "initial_rotation_error_rad": 0.0,
+    "final_rotation_error_rad": 0.0018513261573631134,
+    "maximum_rotation_error_rad": 0.004274218231950932,
+    "position_pass_count": 0,
+    "rotation_pass_count": 101,
+    "joint_pass_count": 0,
+    "native_delta_formula_max_error": 0.0,
+    "last20_position_error_range_m": [
+      0.0022666465982298374,
+      0.002297062907255953
+    ],
+    "last20_rotation_error_range_rad": [
+      0.0018513261573631134,
+      0.0018783599478264562
+    ],
+    "last20_mean_delta_xyz": [
+      0.011747547723842422,
+      -0.003334679353174891,
+      0.00620948267115039
+    ],
+    "max_height_clip_applied": false,
+    "object_xyz_before_after_offset": [
+      [
+        -0.05492078716897353,
+        0.12429135041577398,
+        0.9089069548373876
+      ],
+      [
+        -0.05492078716897353,
+        0.12429135041577398,
+        0.9089069548373876
+      ]
+    ],
+    "grasp_contact_during_offset": 0,
+    "general_geom_contact_not_recorded": true
+  },
+  "visual_review_pending": true,
+  "camera_unique_frames": {
+    "agentview_image": 182,
+    "robot0_eye_in_hand_image": 182
+  },
+  "artifacts": {
+    "raw_cameras_0131.png": {
+      "bytes": 37948,
+      "sha256": "076791ab76a5b916c360b1402bb9500319940f8fd9ec3a982494dfb3ea62496e"
+    },
+    "offset_error_curve.json": {
+      "bytes": 36235,
+      "sha256": "0a4af807cd4e66aefc2390978265147eee2f3a7821656d5c58e54b53cdca2173"
+    },
+    "raw_cameras_0106.png": {
+      "bytes": 38101,
+      "sha256": "a74b15d90d932230b9cbbcb0a53e741c6fab67e8ab387216729945d5f661b923"
+    },
+    "raw_cameras_0181.png": {
+      "bytes": 37961,
+      "sha256": "b287ecb12b39d44d416688bcb2c3d8f60a60314a4c1b3a4e6a1c54cac8906f63"
+    },
+    "raw_cameras_0081.png": {
+      "bytes": 39205,
+      "sha256": "e26edd17d80ca62b892456c62e246231d48b0d3f83fdc3a4ebe7e51263591db8"
+    },
+    "offset_errors.png": {
+      "bytes": 74559,
+      "sha256": "c6ebe766e75e0a1a588def0c81f5bc5ce863c68e594ea7a75c5cab48b557d8da"
+    },
+    "raw_camera_sheet.png": {
+      "bytes": 232595,
+      "sha256": "9313d7e2373c57a90f89a6656baa0bab5cbb5718203f0a2cc71c93fbfefed79b"
+    },
+    "trajectory_both_cameras.mp4": {
+      "bytes": 706410,
+      "sha256": "ef377740d64af85838a0754cf5baa1345a9ddc46f629dcb0c56e885df3165618"
+    },
+    "raw_cameras_0000.png": {
+      "bytes": 40693,
+      "sha256": "f988d953b0a87566d891bb4cf4e8b39a3c1397ddae89de210d5ace86c6535c57"
+    },
+    "raw_cameras_0082.png": {
+      "bytes": 39053,
+      "sha256": "6ae519feab5548ff1a55ee6bfe13718847ec7668120c625e16390bbb0a59d3d0"
+    }
+  }
+}

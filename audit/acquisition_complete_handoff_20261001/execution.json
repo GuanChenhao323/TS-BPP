@@ -1,0 +1,16 @@
+{
+  "command": [
+    "/usr/bin/python",
+    "/home/suat_wxb/Desktop/umi/TS_BPP/audit/acquisition_complete_handoff_20261001/run_inspection.py"
+  ],
+  "transport_command": [
+    "/usr/bin/python",
+    "/home/suat_wxb/Desktop/umi/TS_BPP/tools/remote_exec.py"
+  ],
+  "finished_utc": "2026-10-01T09:42:59.363690+00:00",
+  "remote_script_sha256": "e86e6f4c3bb1800c9e8ed850470ac72e1251815a7e9d3734d1e81fdd53e3c2df",
+  "inspector_source_sha256": "4f40ca3394ea045c0674873a651722762343bb9c6ef6f256c40d1e95ebc4dc48",
+  "exit_code": 0,
+  "stderr": "",
+  "initial_probe": "Plain remote import unavailable: inspector is local and normally sent by the existing watcher; supplied in memory without deploying files."
+}

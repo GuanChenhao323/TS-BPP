@@ -1,0 +1,48 @@
+{
+  "interface_acceptance": {
+    "passed_receipt": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v2/single_interface.json",
+    "optimizer_steps": 0,
+    "actual_interface_config_sha256": "dec37b427e84733553a0f97f7a75527b9706003a806482b5644b7b511136cc3f",
+    "current_config_sha256": "1d79252555184eba6db8dbeb351e2d92aaad3bef0eb7e4af590621db740c81b2",
+    "changed_paths": [
+      "exp_name",
+      "joint_data.model_version",
+      "joint_training.microbatch_size",
+      "logging.name",
+      "multi_run.run_dir",
+      "multi_run.wandb_name_base",
+      "task.dataset.cache_dir",
+      "training_state.protocol.executed_ts_package.files.joint_task_batching.py",
+      "training_state.protocol.executed_ts_package.files.joint_workspace.py",
+      "training_state.protocol.implementation_files.implementation/tsbpp/joint_task_batching.py",
+      "training_state.protocol.implementation_files.implementation/tsbpp/joint_workspace.py",
+      "training_state.protocol.implementation_files.tools/train_ts_joint_fullscale.py"
+    ],
+    "reason": "reviewed native VAL Subset integration, explicit execution microbatch1-to4, and run identity only; same model/loss/data/native optimizer cadence; fresh seed0 restart, not bitwise replay of interrupted run"
+  },
+  "status": "background_full_training_process_launched_not_update_proof",
+  "pid": 3299927,
+  "started_utc": "2026-10-03T09:39:41.192984+00:00",
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-u",
+    "-m",
+    "torch.distributed.run",
+    "--standalone",
+    "--nproc_per_node=4",
+    "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v5/tools/train_ts_joint_fullscale.py",
+    "worker",
+    "--output",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v5"
+  ],
+  "gpu_indices": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "world_size": 4,
+  "epochs": 7,
+  "seed": 0,
+  "log": "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v5/training.log"
+}

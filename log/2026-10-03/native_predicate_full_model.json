@@ -1,0 +1,1428 @@
+{
+  "status": "forward_backward_complete",
+  "gpu": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 0,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 1935478,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-03T03:32:29.611665+00:00"
+  },
+  "optimizer_steps": 0,
+  "formal_training_started": false,
+  "predicate_manifest_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+  "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+  "query_starts": [
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+      "start_query": 135
+    },
+    {
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_42",
+      "start_query": 30
+    }
+  ],
+  "parameter_count": 636010402,
+  "training_report": {
+    "supervision_mode": "privileged_diagnostic",
+    "actor_conditioning": "predicted_soft_stage_training",
+    "inference_conditioning": "runtime_confidence_gated",
+    "losses": {
+      "selection": 0.87109375,
+      "match": 0.0,
+      "boundary": 0.7253888249397278,
+      "locator": 0.0,
+      "invariance": 0.0,
+      "action": 1.170135498046875
+    },
+    "steps": [
+      {
+        "valid_action_steps": 18,
+        "declared_action_steps": 18,
+        "action_steps_without_lookup": 0,
+        "runtime_blocked_rows": 2,
+        "lookup_unavailable_rows": 0,
+        "valid_query_rows": 2,
+        "runtime_status": [
+          "uncertain",
+          "uncertain"
+        ],
+        "effect_reference_policy": "sampled_observed_past_short_long",
+        "comparison_references": [
+          {
+            "observation_index": 100,
+            "observation_time": 5.299999999999644
+          },
+          {
+            "observation_index": 15,
+            "observation_time": 1.0500000000000007
+          }
+        ],
+        "effect_changed_rows": 2,
+        "paired_runtime_status": null,
+        "supervision_weight_sums": {
+          "locator": 0.0,
+          "match": 0.0,
+          "boundary": 176.0,
+          "invariance": 0.0
+        },
+        "supervision": {
+          "label_status": "reviewed_privileged_diagnostic",
+          "supervision_mode": "privileged_diagnostic",
+          "forward_structure_modified": false,
+          "prediction_state_windows": [
+            [
+              0.30000000000000016,
+              0.30000000000000016
+            ],
+            [
+              0.7500000000000006,
+              0.7500000000000006
+            ],
+            [
+              1.0500000000000007,
+              1.0500000000000007
+            ],
+            [
+              1.300000000000001,
+              1.300000000000001
+            ],
+            [
+              1.7500000000000013,
+              1.7500000000000013
+            ],
+            [
+              2.2999999999999736,
+              2.2999999999999736
+            ],
+            [
+              2.6999999999999242,
+              2.6999999999999242
+            ],
+            [
+              3.2999999999998635,
+              3.2999999999998635
+            ],
+            [
+              3.699999999999814,
+              3.699999999999814
+            ],
+            [
+              4.299999999999754,
+              4.299999999999754
+            ],
+            [
+              4.699999999999704,
+              4.699999999999704
+            ],
+            [
+              5.049999999999666,
+              5.049999999999666
+            ],
+            [
+              5.299999999999644,
+              5.299999999999644
+            ],
+            [
+              5.699999999999594,
+              5.699999999999594
+            ],
+            [
+              6.049999999999556,
+              6.049999999999556
+            ],
+            [
+              6.2999999999995335,
+              6.2999999999995335
+            ],
+            [
+              6.699999999999484,
+              6.699999999999484
+            ],
+            [
+              6.999999999999451,
+              6.999999999999451
+            ],
+            [
+              7.299999999999423,
+              7.299999999999423
+            ],
+            [
+              7.7499999999993685,
+              7.7499999999993685
+            ],
+            [
+              7.999999999999341,
+              7.999999999999341
+            ],
+            [
+              8.299999999999425,
+              8.299999999999425
+            ],
+            [
+              8.699999999999575,
+              8.699999999999575
+            ],
+            [
+              8.999999999999675,
+              8.999999999999675
+            ],
+            [
+              9.29999999999976,
+              9.29999999999976
+            ],
+            [
+              9.699999999999909,
+              9.699999999999909
+            ],
+            [
+              10.05000000000001,
+              10.05000000000001
+            ]
+          ],
+          "prediction_transition_windows": [
+            [
+              0.30000000000000016,
+              0.7500000000000006
+            ],
+            [
+              0.7500000000000006,
+              1.0500000000000007
+            ],
+            [
+              1.0500000000000007,
+              1.300000000000001
+            ],
+            [
+              1.300000000000001,
+              1.7500000000000013
+            ],
+            [
+              1.7500000000000013,
+              2.049999999999996
+            ],
+            [
+              2.049999999999996,
+              2.6999999999999242
+            ],
+            [
+              2.6999999999999242,
+              3.0499999999998857
+            ],
+            [
+              3.0499999999998857,
+              3.699999999999814
+            ],
+            [
+              3.699999999999814,
+              4.049999999999776
+            ],
+            [
+              4.049999999999776,
+              4.699999999999704
+            ],
+            [
+              4.699999999999704,
+              5.049999999999666
+            ],
+            [
+              5.049999999999666,
+              5.299999999999638
+            ],
+            [
+              5.299999999999638,
+              5.699999999999594
+            ],
+            [
+              5.699999999999594,
+              6.049999999999556
+            ],
+            [
+              6.049999999999556,
+              6.299999999999528
+            ],
+            [
+              6.299999999999528,
+              6.699999999999484
+            ],
+            [
+              6.699999999999484,
+              6.999999999999451
+            ],
+            [
+              6.999999999999451,
+              7.299999999999418
+            ],
+            [
+              7.299999999999418,
+              7.7499999999993685
+            ],
+            [
+              7.7499999999993685,
+              7.999999999999341
+            ],
+            [
+              7.999999999999341,
+              8.299999999999441
+            ],
+            [
+              8.299999999999441,
+              8.699999999999575
+            ],
+            [
+              8.699999999999575,
+              8.999999999999675
+            ],
+            [
+              8.999999999999675,
+              9.299999999999775
+            ],
+            [
+              9.299999999999775,
+              9.699999999999909
+            ],
+            [
+              9.699999999999909,
+              10.05000000000001
+            ]
+          ],
+          "states": {
+            "matched_pairs": [],
+            "ambiguous_selected_pairs": [
+              [
+                3,
+                0
+              ]
+            ],
+            "predicted_count": 27,
+            "reference_count": 2,
+            "valid_predicted_count": 11,
+            "valid_reference_count": 2,
+            "matched_count": 0,
+            "min_overlap": 0.1,
+            "pair_constraint_applied": true,
+            "pair_constraint_rejected_eligible_pairs": 0,
+            "reference_unmatched_rate": 1.0,
+            "predicted_unmatched_rate": 1.0,
+            "score_semantics": "temporal overlap only, never a physical completion label"
+          },
+          "transitions": {
+            "matched_pairs": [],
+            "ambiguous_selected_pairs": [],
+            "predicted_count": 26,
+            "reference_count": 1,
+            "valid_predicted_count": 26,
+            "valid_reference_count": 1,
+            "matched_count": 0,
+            "min_overlap": 0.1,
+            "pair_constraint_applied": true,
+            "pair_constraint_rejected_eligible_pairs": 2,
+            "reference_unmatched_rate": 1.0,
+            "predicted_unmatched_rate": 1.0,
+            "score_semantics": "temporal overlap only, never a physical completion label"
+          },
+          "locator_source_active_rows": 2,
+          "locator_mapped_active_rows": 0,
+          "locator_unmatched_mass": [
+            1.0,
+            1.0
+          ],
+          "effect_source_active_pairs": 2,
+          "effect_mapped_active_pairs": 0,
+          "boundary_conflicting_time_count": 0,
+          "boundary_supervised_time_count": 176,
+          "provenance": {
+            "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+            "query_uids": [
+              "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+              "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_42"
+            ],
+            "prompt_source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+            "query_source_sha256": [
+              "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+              "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba"
+            ],
+            "sidecar_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "time_audit_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+            "approval_id": "A03-user-20261002-P-diagnostic",
+            "split": "train",
+            "time_convention": "obs_after_action",
+            "label_source": "privileged_offline",
+            "physical_reference_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "annotation_protocol_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "diagnostic_id": "native_goal_realization_since_sampled_reference"
+          },
+          "query_windows": [
+            [
+              5.049999999999451,
+              7.049999999999451
+            ],
+            [
+              0.3000000000000014,
+              1.8000000000000014
+            ]
+          ],
+          "coverage_stage": "after_prompt_mapping_before_runtime_history_mask",
+          "effect_correspondence": "both_directed_endpoint_conditions_required"
+        }
+      },
+      {
+        "valid_action_steps": 17,
+        "declared_action_steps": 17,
+        "action_steps_without_lookup": 0,
+        "runtime_blocked_rows": 2,
+        "lookup_unavailable_rows": 0,
+        "valid_query_rows": 2,
+        "runtime_status": [
+          "uncertain",
+          "uncertain"
+        ],
+        "effect_reference_policy": "sampled_observed_past_short_long",
+        "comparison_references": [
+          {
+            "observation_index": 100,
+            "observation_time": 5.299999999999644
+          },
+          {
+            "observation_index": 15,
+            "observation_time": 1.0500000000000007
+          }
+        ],
+        "effect_changed_rows": 2,
+        "paired_runtime_status": null,
+        "supervision_weight_sums": {
+          "locator": 0.0,
+          "match": 0.0,
+          "boundary": 176.0,
+          "invariance": 0.0
+        },
+        "supervision": {
+          "label_status": "reviewed_privileged_diagnostic",
+          "supervision_mode": "privileged_diagnostic",
+          "forward_structure_modified": false,
+          "prediction_state_windows": [
+            [
+              0.30000000000000016,
+              0.30000000000000016
+            ],
+            [
+              0.7500000000000006,
+              0.7500000000000006
+            ],
+            [
+              1.0500000000000007,
+              1.0500000000000007
+            ],
+            [
+              1.300000000000001,
+              1.300000000000001
+            ],
+            [
+              1.7500000000000013,
+              1.7500000000000013
+            ],
+            [
+              2.2999999999999736,
+              2.2999999999999736
+            ],
+            [
+              2.6999999999999242,
+              2.6999999999999242
+            ],
+            [
+              3.2999999999998635,
+              3.2999999999998635
+            ],
+            [
+              3.699999999999814,
+              3.699999999999814
+            ],
+            [
+              4.299999999999754,
+              4.299999999999754
+            ],
+            [
+              4.699999999999704,
+              4.699999999999704
+            ],
+            [
+              5.049999999999666,
+              5.049999999999666
+            ],
+            [
+              5.299999999999644,
+              5.299999999999644
+            ],
+            [
+              5.699999999999594,
+              5.699999999999594
+            ],
+            [
+              6.049999999999556,
+              6.049999999999556
+            ],
+            [
+              6.2999999999995335,
+              6.2999999999995335
+            ],
+            [
+              6.699999999999484,
+              6.699999999999484
+            ],
+            [
+              6.999999999999451,
+              6.999999999999451
+            ],
+            [
+              7.299999999999423,
+              7.299999999999423
+            ],
+            [
+              7.7499999999993685,
+              7.7499999999993685
+            ],
+            [
+              7.999999999999341,
+              7.999999999999341
+            ],
+            [
+              8.299999999999425,
+              8.299999999999425
+            ],
+            [
+              8.699999999999575,
+              8.699999999999575
+            ],
+            [
+              8.999999999999675,
+              8.999999999999675
+            ],
+            [
+              9.29999999999976,
+              9.29999999999976
+            ],
+            [
+              9.699999999999909,
+              9.699999999999909
+            ],
+            [
+              10.05000000000001,
+              10.05000000000001
+            ]
+          ],
+          "prediction_transition_windows": [
+            [
+              0.30000000000000016,
+              0.7500000000000006
+            ],
+            [
+              0.7500000000000006,
+              1.0500000000000007
+            ],
+            [
+              1.0500000000000007,
+              1.300000000000001
+            ],
+            [
+              1.300000000000001,
+              1.7500000000000013
+            ],
+            [
+              1.7500000000000013,
+              2.049999999999996
+            ],
+            [
+              2.049999999999996,
+              2.6999999999999242
+            ],
+            [
+              2.6999999999999242,
+              3.0499999999998857
+            ],
+            [
+              3.0499999999998857,
+              3.699999999999814
+            ],
+            [
+              3.699999999999814,
+              4.049999999999776
+            ],
+            [
+              4.049999999999776,
+              4.699999999999704
+            ],
+            [
+              4.699999999999704,
+              5.049999999999666
+            ],
+            [
+              5.049999999999666,
+              5.299999999999638
+            ],
+            [
+              5.299999999999638,
+              5.699999999999594
+            ],
+            [
+              5.699999999999594,
+              6.049999999999556
+            ],
+            [
+              6.049999999999556,
+              6.299999999999528
+            ],
+            [
+              6.299999999999528,
+              6.699999999999484
+            ],
+            [
+              6.699999999999484,
+              6.999999999999451
+            ],
+            [
+              6.999999999999451,
+              7.299999999999418
+            ],
+            [
+              7.299999999999418,
+              7.7499999999993685
+            ],
+            [
+              7.7499999999993685,
+              7.999999999999341
+            ],
+            [
+              7.999999999999341,
+              8.299999999999441
+            ],
+            [
+              8.299999999999441,
+              8.699999999999575
+            ],
+            [
+              8.699999999999575,
+              8.999999999999675
+            ],
+            [
+              8.999999999999675,
+              9.299999999999775
+            ],
+            [
+              9.299999999999775,
+              9.699999999999909
+            ],
+            [
+              9.699999999999909,
+              10.05000000000001
+            ]
+          ],
+          "states": {
+            "matched_pairs": [],
+            "ambiguous_selected_pairs": [
+              [
+                3,
+                0
+              ]
+            ],
+            "predicted_count": 27,
+            "reference_count": 2,
+            "valid_predicted_count": 11,
+            "valid_reference_count": 2,
+            "matched_count": 0,
+            "min_overlap": 0.1,
+            "pair_constraint_applied": true,
+            "pair_constraint_rejected_eligible_pairs": 0,
+            "reference_unmatched_rate": 1.0,
+            "predicted_unmatched_rate": 1.0,
+            "score_semantics": "temporal overlap only, never a physical completion label"
+          },
+          "transitions": {
+            "matched_pairs": [],
+            "ambiguous_selected_pairs": [],
+            "predicted_count": 26,
+            "reference_count": 1,
+            "valid_predicted_count": 26,
+            "valid_reference_count": 1,
+            "matched_count": 0,
+            "min_overlap": 0.1,
+            "pair_constraint_applied": true,
+            "pair_constraint_rejected_eligible_pairs": 2,
+            "reference_unmatched_rate": 1.0,
+            "predicted_unmatched_rate": 1.0,
+            "score_semantics": "temporal overlap only, never a physical completion label"
+          },
+          "locator_source_active_rows": 2,
+          "locator_mapped_active_rows": 0,
+          "locator_unmatched_mass": [
+            1.0,
+            1.0
+          ],
+          "effect_source_active_pairs": 2,
+          "effect_mapped_active_pairs": 0,
+          "boundary_conflicting_time_count": 0,
+          "boundary_supervised_time_count": 176,
+          "provenance": {
+            "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+            "query_uids": [
+              "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+              "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_42"
+            ],
+            "prompt_source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+            "query_source_sha256": [
+              "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+              "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba"
+            ],
+            "sidecar_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "time_audit_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+            "approval_id": "A03-user-20261002-P-diagnostic",
+            "split": "train",
+            "time_convention": "obs_after_action",
+            "label_source": "privileged_offline",
+            "physical_reference_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "annotation_protocol_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "diagnostic_id": "native_goal_realization_since_sampled_reference"
+          },
+          "query_windows": [
+            [
+              5.099999999999445,
+              7.099999999999445
+            ],
+            [
+              0.30000004768371724,
+              1.8500000000000014
+            ]
+          ],
+          "coverage_stage": "after_prompt_mapping_before_runtime_history_mask",
+          "effect_correspondence": "both_directed_endpoint_conditions_required"
+        }
+      },
+      {
+        "valid_action_steps": 16,
+        "declared_action_steps": 16,
+        "action_steps_without_lookup": 0,
+        "runtime_blocked_rows": 1,
+        "lookup_unavailable_rows": 0,
+        "valid_query_rows": 1,
+        "runtime_status": [
+          null,
+          "uncertain"
+        ],
+        "effect_reference_policy": "sampled_observed_past_short_long",
+        "comparison_references": [
+          null,
+          {
+            "observation_index": 15,
+            "observation_time": 1.0500000000000007
+          }
+        ],
+        "effect_changed_rows": 1,
+        "paired_runtime_status": null,
+        "supervision_weight_sums": {
+          "locator": 0.0,
+          "match": 0.0,
+          "boundary": 176.0,
+          "invariance": 0.0
+        },
+        "supervision": {
+          "label_status": "reviewed_privileged_diagnostic",
+          "supervision_mode": "privileged_diagnostic",
+          "forward_structure_modified": false,
+          "prediction_state_windows": [
+            [
+              0.30000000000000016,
+              0.30000000000000016
+            ],
+            [
+              0.7500000000000006,
+              0.7500000000000006
+            ],
+            [
+              1.0500000000000007,
+              1.0500000000000007
+            ],
+            [
+              1.300000000000001,
+              1.300000000000001
+            ],
+            [
+              1.7500000000000013,
+              1.7500000000000013
+            ],
+            [
+              2.2999999999999736,
+              2.2999999999999736
+            ],
+            [
+              2.6999999999999242,
+              2.6999999999999242
+            ],
+            [
+              3.2999999999998635,
+              3.2999999999998635
+            ],
+            [
+              3.699999999999814,
+              3.699999999999814
+            ],
+            [
+              4.299999999999754,
+              4.299999999999754
+            ],
+            [
+              4.699999999999704,
+              4.699999999999704
+            ],
+            [
+              5.049999999999666,
+              5.049999999999666
+            ],
+            [
+              5.299999999999644,
+              5.299999999999644
+            ],
+            [
+              5.699999999999594,
+              5.699999999999594
+            ],
+            [
+              6.049999999999556,
+              6.049999999999556
+            ],
+            [
+              6.2999999999995335,
+              6.2999999999995335
+            ],
+            [
+              6.699999999999484,
+              6.699999999999484
+            ],
+            [
+              6.999999999999451,
+              6.999999999999451
+            ],
+            [
+              7.299999999999423,
+              7.299999999999423
+            ],
+            [
+              7.7499999999993685,
+              7.7499999999993685
+            ],
+            [
+              7.999999999999341,
+              7.999999999999341
+            ],
+            [
+              8.299999999999425,
+              8.299999999999425
+            ],
+            [
+              8.699999999999575,
+              8.699999999999575
+            ],
+            [
+              8.999999999999675,
+              8.999999999999675
+            ],
+            [
+              9.29999999999976,
+              9.29999999999976
+            ],
+            [
+              9.699999999999909,
+              9.699999999999909
+            ],
+            [
+              10.05000000000001,
+              10.05000000000001
+            ]
+          ],
+          "prediction_transition_windows": [
+            [
+              0.30000000000000016,
+              0.7500000000000006
+            ],
+            [
+              0.7500000000000006,
+              1.0500000000000007
+            ],
+            [
+              1.0500000000000007,
+              1.300000000000001
+            ],
+            [
+              1.300000000000001,
+              1.7500000000000013
+            ],
+            [
+              1.7500000000000013,
+              2.049999999999996
+            ],
+            [
+              2.049999999999996,
+              2.6999999999999242
+            ],
+            [
+              2.6999999999999242,
+              3.0499999999998857
+            ],
+            [
+              3.0499999999998857,
+              3.699999999999814
+            ],
+            [
+              3.699999999999814,
+              4.049999999999776
+            ],
+            [
+              4.049999999999776,
+              4.699999999999704
+            ],
+            [
+              4.699999999999704,
+              5.049999999999666
+            ],
+            [
+              5.049999999999666,
+              5.299999999999638
+            ],
+            [
+              5.299999999999638,
+              5.699999999999594
+            ],
+            [
+              5.699999999999594,
+              6.049999999999556
+            ],
+            [
+              6.049999999999556,
+              6.299999999999528
+            ],
+            [
+              6.299999999999528,
+              6.699999999999484
+            ],
+            [
+              6.699999999999484,
+              6.999999999999451
+            ],
+            [
+              6.999999999999451,
+              7.299999999999418
+            ],
+            [
+              7.299999999999418,
+              7.7499999999993685
+            ],
+            [
+              7.7499999999993685,
+              7.999999999999341
+            ],
+            [
+              7.999999999999341,
+              8.299999999999441
+            ],
+            [
+              8.299999999999441,
+              8.699999999999575
+            ],
+            [
+              8.699999999999575,
+              8.999999999999675
+            ],
+            [
+              8.999999999999675,
+              9.299999999999775
+            ],
+            [
+              9.299999999999775,
+              9.699999999999909
+            ],
+            [
+              9.699999999999909,
+              10.05000000000001
+            ]
+          ],
+          "states": {
+            "matched_pairs": [],
+            "ambiguous_selected_pairs": [
+              [
+                3,
+                0
+              ]
+            ],
+            "predicted_count": 27,
+            "reference_count": 2,
+            "valid_predicted_count": 11,
+            "valid_reference_count": 2,
+            "matched_count": 0,
+            "min_overlap": 0.1,
+            "pair_constraint_applied": true,
+            "pair_constraint_rejected_eligible_pairs": 0,
+            "reference_unmatched_rate": 1.0,
+            "predicted_unmatched_rate": 1.0,
+            "score_semantics": "temporal overlap only, never a physical completion label"
+          },
+          "transitions": {
+            "matched_pairs": [],
+            "ambiguous_selected_pairs": [],
+            "predicted_count": 26,
+            "reference_count": 1,
+            "valid_predicted_count": 26,
+            "valid_reference_count": 1,
+            "matched_count": 0,
+            "min_overlap": 0.1,
+            "pair_constraint_applied": true,
+            "pair_constraint_rejected_eligible_pairs": 2,
+            "reference_unmatched_rate": 1.0,
+            "predicted_unmatched_rate": 1.0,
+            "score_semantics": "temporal overlap only, never a physical completion label"
+          },
+          "locator_source_active_rows": 1,
+          "locator_mapped_active_rows": 0,
+          "locator_unmatched_mass": [
+            1.0
+          ],
+          "effect_source_active_pairs": 1,
+          "effect_mapped_active_pairs": 0,
+          "boundary_conflicting_time_count": 0,
+          "boundary_supervised_time_count": 176,
+          "provenance": {
+            "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+            "query_uids": [
+              "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+              "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_42"
+            ],
+            "prompt_source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+            "query_source_sha256": [
+              "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+              "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba"
+            ],
+            "sidecar_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "time_audit_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+            "approval_id": "A03-user-20261002-P-diagnostic",
+            "split": "train",
+            "time_convention": "obs_after_action",
+            "label_source": "privileged_offline",
+            "physical_reference_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "annotation_protocol_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "diagnostic_id": "native_goal_realization_since_sampled_reference"
+          },
+          "query_windows": [
+            null,
+            [
+              0.29999997615814356,
+              1.9000000000000015
+            ]
+          ],
+          "coverage_stage": "after_prompt_mapping_before_runtime_history_mask",
+          "effect_correspondence": "both_directed_endpoint_conditions_required"
+        }
+      },
+      {
+        "valid_action_steps": 16,
+        "declared_action_steps": 16,
+        "action_steps_without_lookup": 0,
+        "runtime_blocked_rows": 1,
+        "lookup_unavailable_rows": 0,
+        "valid_query_rows": 1,
+        "runtime_status": [
+          null,
+          "uncertain"
+        ],
+        "effect_reference_policy": "sampled_observed_past_short_long",
+        "comparison_references": [
+          null,
+          {
+            "observation_index": 15,
+            "observation_time": 1.0500000000000007
+          }
+        ],
+        "effect_changed_rows": 1,
+        "paired_runtime_status": null,
+        "supervision_weight_sums": {
+          "locator": 0.0,
+          "match": 0.0,
+          "boundary": 176.0,
+          "invariance": 0.0
+        },
+        "supervision": {
+          "label_status": "reviewed_privileged_diagnostic",
+          "supervision_mode": "privileged_diagnostic",
+          "forward_structure_modified": false,
+          "prediction_state_windows": [
+            [
+              0.30000000000000016,
+              0.30000000000000016
+            ],
+            [
+              0.7500000000000006,
+              0.7500000000000006
+            ],
+            [
+              1.0500000000000007,
+              1.0500000000000007
+            ],
+            [
+              1.300000000000001,
+              1.300000000000001
+            ],
+            [
+              1.7500000000000013,
+              1.7500000000000013
+            ],
+            [
+              2.2999999999999736,
+              2.2999999999999736
+            ],
+            [
+              2.6999999999999242,
+              2.6999999999999242
+            ],
+            [
+              3.2999999999998635,
+              3.2999999999998635
+            ],
+            [
+              3.699999999999814,
+              3.699999999999814
+            ],
+            [
+              4.299999999999754,
+              4.299999999999754
+            ],
+            [
+              4.699999999999704,
+              4.699999999999704
+            ],
+            [
+              5.049999999999666,
+              5.049999999999666
+            ],
+            [
+              5.299999999999644,
+              5.299999999999644
+            ],
+            [
+              5.699999999999594,
+              5.699999999999594
+            ],
+            [
+              6.049999999999556,
+              6.049999999999556
+            ],
+            [
+              6.2999999999995335,
+              6.2999999999995335
+            ],
+            [
+              6.699999999999484,
+              6.699999999999484
+            ],
+            [
+              6.999999999999451,
+              6.999999999999451
+            ],
+            [
+              7.299999999999423,
+              7.299999999999423
+            ],
+            [
+              7.7499999999993685,
+              7.7499999999993685
+            ],
+            [
+              7.999999999999341,
+              7.999999999999341
+            ],
+            [
+              8.299999999999425,
+              8.299999999999425
+            ],
+            [
+              8.699999999999575,
+              8.699999999999575
+            ],
+            [
+              8.999999999999675,
+              8.999999999999675
+            ],
+            [
+              9.29999999999976,
+              9.29999999999976
+            ],
+            [
+              9.699999999999909,
+              9.699999999999909
+            ],
+            [
+              10.05000000000001,
+              10.05000000000001
+            ]
+          ],
+          "prediction_transition_windows": [
+            [
+              0.30000000000000016,
+              0.7500000000000006
+            ],
+            [
+              0.7500000000000006,
+              1.0500000000000007
+            ],
+            [
+              1.0500000000000007,
+              1.300000000000001
+            ],
+            [
+              1.300000000000001,
+              1.7500000000000013
+            ],
+            [
+              1.7500000000000013,
+              2.049999999999996
+            ],
+            [
+              2.049999999999996,
+              2.6999999999999242
+            ],
+            [
+              2.6999999999999242,
+              3.0499999999998857
+            ],
+            [
+              3.0499999999998857,
+              3.699999999999814
+            ],
+            [
+              3.699999999999814,
+              4.049999999999776
+            ],
+            [
+              4.049999999999776,
+              4.699999999999704
+            ],
+            [
+              4.699999999999704,
+              5.049999999999666
+            ],
+            [
+              5.049999999999666,
+              5.299999999999638
+            ],
+            [
+              5.299999999999638,
+              5.699999999999594
+            ],
+            [
+              5.699999999999594,
+              6.049999999999556
+            ],
+            [
+              6.049999999999556,
+              6.299999999999528
+            ],
+            [
+              6.299999999999528,
+              6.699999999999484
+            ],
+            [
+              6.699999999999484,
+              6.999999999999451
+            ],
+            [
+              6.999999999999451,
+              7.299999999999418
+            ],
+            [
+              7.299999999999418,
+              7.7499999999993685
+            ],
+            [
+              7.7499999999993685,
+              7.999999999999341
+            ],
+            [
+              7.999999999999341,
+              8.299999999999441
+            ],
+            [
+              8.299999999999441,
+              8.699999999999575
+            ],
+            [
+              8.699999999999575,
+              8.999999999999675
+            ],
+            [
+              8.999999999999675,
+              9.299999999999775
+            ],
+            [
+              9.299999999999775,
+              9.699999999999909
+            ],
+            [
+              9.699999999999909,
+              10.05000000000001
+            ]
+          ],
+          "states": {
+            "matched_pairs": [],
+            "ambiguous_selected_pairs": [
+              [
+                3,
+                0
+              ]
+            ],
+            "predicted_count": 27,
+            "reference_count": 2,
+            "valid_predicted_count": 11,
+            "valid_reference_count": 2,
+            "matched_count": 0,
+            "min_overlap": 0.1,
+            "pair_constraint_applied": true,
+            "pair_constraint_rejected_eligible_pairs": 0,
+            "reference_unmatched_rate": 1.0,
+            "predicted_unmatched_rate": 1.0,
+            "score_semantics": "temporal overlap only, never a physical completion label"
+          },
+          "transitions": {
+            "matched_pairs": [],
+            "ambiguous_selected_pairs": [],
+            "predicted_count": 26,
+            "reference_count": 1,
+            "valid_predicted_count": 26,
+            "valid_reference_count": 1,
+            "matched_count": 0,
+            "min_overlap": 0.1,
+            "pair_constraint_applied": true,
+            "pair_constraint_rejected_eligible_pairs": 2,
+            "reference_unmatched_rate": 1.0,
+            "predicted_unmatched_rate": 1.0,
+            "score_semantics": "temporal overlap only, never a physical completion label"
+          },
+          "locator_source_active_rows": 1,
+          "locator_mapped_active_rows": 0,
+          "locator_unmatched_mass": [
+            1.0
+          ],
+          "effect_source_active_pairs": 1,
+          "effect_mapped_active_pairs": 0,
+          "boundary_conflicting_time_count": 0,
+          "boundary_supervised_time_count": 176,
+          "provenance": {
+            "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+            "query_uids": [
+              "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+              "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_42"
+            ],
+            "prompt_source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+            "query_source_sha256": [
+              "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+              "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba"
+            ],
+            "sidecar_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "time_audit_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+            "approval_id": "A03-user-20261002-P-diagnostic",
+            "split": "train",
+            "time_convention": "obs_after_action",
+            "label_source": "privileged_offline",
+            "physical_reference_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "annotation_protocol_sha256": "9612d8f781c26408c31ef6cbb174fc2bd78e5732dd1d65b98c6b778154d73f38",
+            "diagnostic_id": "native_goal_realization_since_sampled_reference"
+          },
+          "query_windows": [
+            null,
+            [
+              0.3000000238418594,
+              1.9500000000000015
+            ]
+          ],
+          "coverage_stage": "after_prompt_mapping_before_runtime_history_mask",
+          "effect_correspondence": "both_directed_endpoint_conditions_required"
+        }
+      }
+    ],
+    "valid_action_steps": 67,
+    "action_steps_without_lookup": 0,
+    "action_fraction_without_lookup": 0.0,
+    "action_loss_skipped": false,
+    "invariance_status": "no_reviewed_pair_supplied",
+    "paired_prompt_uid": null
+  },
+  "gradient_groups": {
+    "_dummy_variable": {
+      "trainable": 0,
+      "nonzero": 0,
+      "finite": true
+    },
+    "obs_encoder._dummy_variable": {
+      "trainable": 0,
+      "nonzero": 0,
+      "finite": true
+    },
+    "obs_encoder.query_position": {
+      "trainable": 1,
+      "nonzero": 1,
+      "finite": true
+    },
+    "obs_encoder.attention_sink_tokens": {
+      "trainable": 1,
+      "nonzero": 1,
+      "finite": true
+    },
+    "obs_encoder.current_encoder": {
+      "trainable": 308,
+      "nonzero": 308,
+      "finite": true
+    },
+    "obs_encoder.tokenizer": {
+      "trainable": 18,
+      "nonzero": 18,
+      "finite": true
+    },
+    "obs_encoder.structure_encoder": {
+      "trainable": 165,
+      "nonzero": 165,
+      "finite": true
+    },
+    "obs_encoder.evidence_encoder": {
+      "trainable": 44,
+      "nonzero": 0,
+      "finite": true
+    },
+    "obs_encoder.locator": {
+      "trainable": 6,
+      "nonzero": 0,
+      "finite": true
+    },
+    "obs_encoder.verifier": {
+      "trainable": 40,
+      "nonzero": 0,
+      "finite": true
+    },
+    "obs_encoder.lookup": {
+      "trainable": 108,
+      "nonzero": 108,
+      "finite": true
+    },
+    "obs_encoder.history_features": {
+      "trainable": 9,
+      "nonzero": 0,
+      "finite": true
+    },
+    "model": {
+      "trainable": 148,
+      "nonzero": 148,
+      "finite": true
+    },
+    "normalizer": {
+      "trainable": 0,
+      "nonzero": 0,
+      "finite": true
+    }
+  },
+  "peak_cuda_allocated_bytes": 15809137152
+}

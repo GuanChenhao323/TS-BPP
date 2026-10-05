@@ -1,0 +1,25 @@
+{
+  "started_utc": "2026-10-01T09:11:29.955203+00:00",
+  "finished_utc": "2026-10-01T09:12:49.208494+00:00",
+  "remote_command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-B",
+    "-",
+    "--bundle-manifest",
+    "/data/guanchenhao/ts_bpp/audit/alignment_extension_20261001/causal_indices_v1/manifest.json"
+  ],
+  "stdin_script": "/home/suat_wxb/Desktop/umi/TS_BPP/tools/audit_prompt_state_coverage.py",
+  "stdin_script_sha256": "2c0e1943995111a6e9b82b69b8b3e2e73f69e9b8985d94883636965fd5a1885d",
+  "credential_handling": "existing remote_exec.connect; credentials not printed or stored",
+  "remote_writes": false,
+  "output_path": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/prompt_state_time_support_20261001.json",
+  "output_sha256": "d7f9a7f4ad5bfae1aec8e1ce94b975826199e80d6eb7b302094678a1e8a7bd8d",
+  "exit_code": 0,
+  "stderr": "",
+  "lightweight_check_result": "6 local CPU synthetic checks passed",
+  "initial_measurement": {
+    "finished_utc": "2026-10-01T09:11:31.117239+00:00",
+    "stdin_script_sha256": "78555ef23994ddc776605f51014eed20986e794563689b2521cf339a420b42c4",
+    "output_sha256": "d0b881e46cc1d641a50b5c7220d5d41230990214fd3a8c1b1249b7aaf2724485"
+  }
+}

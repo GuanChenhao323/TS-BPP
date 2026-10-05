@@ -1,0 +1,45 @@
+{
+  "scope": "Existing single-GPU profile, no new training instrumentation",
+  "module_events_aggregated": {
+    "query_vision_backbone_inclusive_checkpoint_recompute": {
+      "calls": 148,
+      "inclusive_cuda_seconds": 2.2788597719669346
+    },
+    "prompt_local_tokenization": {
+      "calls": 1,
+      "inclusive_cuda_seconds": 0.019771392822265626
+    },
+    "prompt_structure": {
+      "calls": 1,
+      "inclusive_cuda_seconds": 0.3179468688964844
+    },
+    "history_features_inclusive": {
+      "calls": 5,
+      "inclusive_cuda_seconds": 0.043250688552856444
+    },
+    "execution_evidence": {
+      "calls": 4,
+      "inclusive_cuda_seconds": 2.600403045654297
+    },
+    "locator": {
+      "calls": 4,
+      "inclusive_cuda_seconds": 0.004786175966262818
+    },
+    "verifier": {
+      "calls": 4,
+      "inclusive_cuda_seconds": 0.04254310321807861
+    },
+    "stage_lookup": {
+      "calls": 4,
+      "inclusive_cuda_seconds": 0.07522201538085938
+    },
+    "diffusion_single_noise_prediction": {
+      "calls": 4,
+      "inclusive_cuda_seconds": 0.21579161834716798
+    }
+  },
+  "logical_seconds": 15.461824643891305,
+  "data_seconds": 19.88942245603539,
+  "backward_callback_seconds": 3.8068854298908263,
+  "limitation": "Inclusive event spans overlap and include queued execution/waits. Callback excludes deferred representation backward. No precise CPU/GPU/communication attribution."
+}

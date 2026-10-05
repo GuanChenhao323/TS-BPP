@@ -1,0 +1,105 @@
+{"frozen_manifests": 495, "snapshot": "/data/guanchenhao/ts_bpp/audit/acquisition_process_recovery_20261001/completion/duplicates.snapshot.json"}
+{
+  "status": "complete_snapshot",
+  "coverage": {
+    "planned_tasks": 495,
+    "published_unique_valid_tasks": 495,
+    "missing_task_uids": [],
+    "episode_roles": {
+      "train": 9500,
+      "val": 2375,
+      "test": 1000
+    },
+    "suite_episode_roles": {
+      "chain/test": 500,
+      "chain/train": 6220,
+      "chain/val": 1555,
+      "combination/test": 500,
+      "combination/train": 3280,
+      "combination/val": 820
+    },
+    "published_task_splits": {
+      "chain/train": 311,
+      "chain/test": 10,
+      "combination/train": 164,
+      "combination/test": 10
+    },
+    "fingerprint_tiers": {
+      "all_stored_arrays": {
+        "eligible": 12875
+      },
+      "dynamics_core": {
+        "eligible": 12875
+      },
+      "actions_robot_proprio": {
+        "eligible": 12875
+      },
+      "actions_states": {
+        "eligible": 12875
+      },
+      "actions_only_candidate": {
+        "eligible": 12875
+      }
+    }
+  },
+  "episode_duplicates": {
+    "all_stored_arrays": {
+      "groups": 0,
+      "episode_or_task_members": 0,
+      "cross_role_groups": 0,
+      "cross_task_groups": 0,
+      "cross_source_directory_groups": 0
+    },
+    "dynamics_core": {
+      "groups": 0,
+      "episode_or_task_members": 0,
+      "cross_role_groups": 0,
+      "cross_task_groups": 0,
+      "cross_source_directory_groups": 0
+    },
+    "actions_robot_proprio": {
+      "groups": 2,
+      "episode_or_task_members": 4,
+      "cross_role_groups": 0,
+      "cross_task_groups": 2,
+      "cross_source_directory_groups": 0
+    },
+    "actions_states": {
+      "groups": 0,
+      "episode_or_task_members": 0,
+      "cross_role_groups": 0,
+      "cross_task_groups": 0,
+      "cross_source_directory_groups": 0
+    },
+    "actions_only_candidate": {
+      "groups": 2,
+      "episode_or_task_members": 4,
+      "cross_role_groups": 0,
+      "cross_task_groups": 2,
+      "cross_source_directory_groups": 0
+    }
+  },
+  "source_duplicates": {
+    "groups": 0,
+    "episode_or_task_members": 0,
+    "cross_role_groups": 0,
+    "cross_task_groups": 0,
+    "cross_source_directory_groups": 0
+  },
+  "bddl_duplicates": {
+    "normalized_full_sha256": {
+      "groups": 0,
+      "episode_or_task_members": 0,
+      "cross_role_groups": 0,
+      "cross_task_groups": 0,
+      "cross_source_directory_groups": 0
+    },
+    "normalized_task_definition_sha256": {
+      "groups": 0,
+      "episode_or_task_members": 0,
+      "cross_role_groups": 0,
+      "cross_task_groups": 0,
+      "cross_source_directory_groups": 0
+    }
+  }
+}

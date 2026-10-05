@@ -1,0 +1,37 @@
+{
+  "schema_version": "tsbpp-causal-time-indices-1",
+  "status": "complete",
+  "created_utc": "2026-10-01T05:35:46.146651+00:00",
+  "command": [
+    "/home/guanchenhao/TS_BPP/tools/causal_time_sidecar.py",
+    "--evidence-suite",
+    "/data/guanchenhao/ts_bpp/audit/alignment_extension_20261001/suite.json",
+    "--evidence-suite",
+    "/data/guanchenhao/ts_bpp/audit/alignment_val_20261001/suite.json",
+    "--out-dir",
+    "/data/guanchenhao/ts_bpp/audit/causal_train10_val25_20261001"
+  ],
+  "tool_sha256": "627832a4ee1ea0cd732a64198ed2f4824db7a232434b7d4b4684b6e54f202f17",
+  "role_counts": {
+    "train": 10,
+    "val": 25
+  },
+  "episode_count": 35,
+  "query_count": 6886,
+  "episodes_jsonl": "episodes.jsonl",
+  "episodes_jsonl_sha256": "24e74f52e19fe8dde431c1f657dafca0ebf7b0b1a7e85678ec18dee51425e8ce",
+  "definitions": {
+    "query": "For source action k=1..T-1: obs_source_index=k-1; act_source_index=k; history_end_index=k-1.",
+    "history_end_index": "Inclusive raw action index of already executed actions; not an observed-success label.",
+    "complete_effect_history": "Only j>=1 has stored obs[j-1], action[j], obs[j]. At query k, require j<=k-1. Action zero has no stored pre-obs.",
+    "terminal": "Read real obs[T-1] separately for a complete reference prompt. No invented action; success unknown. Never expose that future endpoint to an earlier query.",
+    "timing": "Macro control-call ordering supported by source and sampled RGB/action replay, not exact physical sensor timestamps or full-state replay.",
+    "scope": "Pure temporal indices for reviewed UIDs only; not the full M13 semantic sidecar, not integrated into R0 or sampler."
+  },
+  "hdf5_array_payloads_read": false,
+  "source_validation": "manifest SHA and unchanged source stat; no fresh full-HDF5 hash",
+  "evidence_suite_sha256s": [
+    "ffb9907a230a028708a5b7570b91a5ed061b43c4d0141030d965359809f31cfe",
+    "07ef72c5bd61ecb4e81f558ae341ee4bb0d78196fa75894c9b1d639f60bcd4fe"
+  ]
+}

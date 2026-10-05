@@ -1,0 +1,137 @@
+{
+  "schema": "tsbpp-continuation-ownership-handoff-1",
+  "created_utc": "2026-10-01T09:44:00.001849+00:00",
+  "event": "acquire_gen25_resume3_20261001:complete",
+  "disposition": "acquisition_revalidated_defer_to_existing_user_work",
+  "reason": "Current user-directed research is already executing the same sparse prompt CPU validation; all six frozen BPP training workers are alive and advancing. Preserve ownership, do not launch a duplicate.",
+  "source_session": {
+    "record_path": "/home/suat_wxb/.codex/sessions/2026/09/30/rollout-2026-09-30T15-44-38-01a0f145-ca89-7241-8676-989ae840a870.jsonl",
+    "used_only_as_provenance": true,
+    "mtime_utc": "2026-10-01T09:43:57.798059+00:00",
+    "last_lifecycle_event": {
+      "utc": "2026-10-01T09:26:51.526Z",
+      "type": "task_started"
+    },
+    "latest_work_update": {
+      "utc": "2026-10-01T09:43:52.310Z",
+      "message": "10 条完整真实示范的前向检查已完成，复用了实际 BPP 视觉网络和 8 个 VGGT Block，两种窗口的公共计算结果一致。\n\n有个关键限制：未训练的边界头在这 10 条示范中都只输出了起点和终点，没有内部边界。因此这次验证了完整数据流，但**无法判断新窗口对内部状态取证是否有效**。我会保留这个结果，下一步处理可信的边界与状态监督。"
+    },
+    "queue_or_test_messages_sent": false
+  },
+  "existing_watcher": {
+    "state_path": "/home/suat_wxb/Desktop/umi/TS_BPP/audit/libero_acquisition_watch.json",
+    "recorded_pid": 863379,
+    "status": "watching",
+    "checked_utc": "2026-10-01T09:38:17.162391+00:00",
+    "interval_seconds": 600,
+    "worker_event": "acquire_gen25_resume3_20261001:complete",
+    "new_monitor_created": false,
+    "state_modified_by_this_continuation": false,
+    "verification_limit": "Host PID namespace is not exposed in this continuation sandbox; read recorded state and active supervisor receipt, do not interpret namespace absence as process death."
+  },
+  "existing_cpu_validation": [
+    {
+      "pid": 1219378,
+      "ppid": 1219377,
+      "state": "R",
+      "start_ticks": "170850529",
+      "argv": [
+        "/data/guanchenhao/envs/bpp-cu128/bin/python",
+        "-B",
+        "-u",
+        "/home/guanchenhao/TS_BPP/tools/check_sparse_prompt_structure.py",
+        "--plan",
+        "/data/guanchenhao/ts_bpp/audit/alignment_extension_plan_20261001.json",
+        "--plan-sha256",
+        "96e33dd29101a0a2a97874aa33b979313b9a39b4f7eb7dc46a78eab2f9458705",
+        "--time-bundle",
+        "/data/guanchenhao/ts_bpp/audit/alignment_extension_20261001/causal_indices_v1/manifest.json",
+        "--time-bundle-sha256",
+        "60e13380e1c8ebcc383b62d0998f4b327d0ae60e2374da958411a9e201e143a3",
+        "--checkpoint",
+        "/data/guanchenhao/bpp_runs/libero_all_seed0_5gpu_20260918/checkpoints/latest.ckpt",
+        "--expected-checkpoint-sha256",
+        "cf6536049a6c27f635887b6570869f0272e9b727cd457eedb90f5eb285e16fae",
+        "--checkpoint-provenance",
+        "self_trained_original_LIBERO130_seed0_20260918_engineering_only_not_Gen_or_TS_initialization",
+        "--bpp-root",
+        "/home/guanchenhao/BPP",
+        "--threads",
+        "4",
+        "--report",
+        "/data/guanchenhao/ts_bpp/audit/sparse_prompt_structure_cpu_20261001.json"
+      ]
+    }
+  ],
+  "training_gradient_step_deltas": [
+    {
+      "run_id": "bpp_r1_combination164_13epochs_seed0_20261001",
+      "rank": 0,
+      "from_utc": "2026-10-01T09:38:02.338326+00:00",
+      "to_utc": "2026-10-01T09:42:35.816636+00:00",
+      "gradient_step_delta": 436
+    },
+    {
+      "run_id": "bpp_r1_combination164_13epochs_seed0_20261001",
+      "rank": 1,
+      "from_utc": "2026-10-01T09:38:01.721405+00:00",
+      "to_utc": "2026-10-01T09:42:34.543472+00:00",
+      "gradient_step_delta": 435
+    },
+    {
+      "run_id": "bpp_r1_combination164_13epochs_seed0_20261001",
+      "rank": 2,
+      "from_utc": "2026-10-01T09:38:02.340082+00:00",
+      "to_utc": "2026-10-01T09:42:36.432652+00:00",
+      "gradient_step_delta": 437
+    },
+    {
+      "run_id": "bpp_r1_combination164_13epochs_seed0_20261001",
+      "rank": 3,
+      "from_utc": "2026-10-01T09:38:02.348527+00:00",
+      "to_utc": "2026-10-01T09:42:35.180200+00:00",
+      "gradient_step_delta": 435
+    },
+    {
+      "run_id": "bpp_r1_combination164_13epochs_seed0_20261001",
+      "rank": 4,
+      "from_utc": "2026-10-01T09:38:02.340635+00:00",
+      "to_utc": "2026-10-01T09:42:35.810646+00:00",
+      "gradient_step_delta": 436
+    },
+    {
+      "run_id": "bpp_r1_combination164_13epochs_seed0_20261001",
+      "rank": 5,
+      "from_utc": "2026-10-01T09:38:02.334637+00:00",
+      "to_utc": "2026-10-01T09:42:35.807082+00:00",
+      "gradient_step_delta": 436
+    }
+  ],
+  "new_gpu_jobs": 0,
+  "new_training_runs": 0,
+  "remote_files_written": 0,
+  "protocol": {
+    "combination_epochs": 13,
+    "chain_epochs": 7,
+    "max_train_steps": null,
+    "maximum_physical_gpus": 6,
+    "data_peak_budget_bytes": 200000000000,
+    "prompt_observation_hz": 1,
+    "action_hz": 20,
+    "test_for_selection": false
+  },
+  "remaining_acceptance": [
+    "Finish the existing real TRAIN sparse prompt CPU comparison without treating random-head coverage as semantic quality.",
+    "Validate action/RGB contract scope and trusted weak supervision; wire complete TS workspace and native runtime/runner.",
+    "Wait for every rank to finish all 13 Combination epochs, verify final complete state/model, then use the frozen validation selection rule and native success-rate evaluation.",
+    "Prepare and run Chain with all 7 epochs after the current six-card job releases resources; preserve recognizable preparation/progress/full-state records.",
+    "Apply identical task/demo/train-UID budgets to BPP, TS-BPP and each N setting; use matched history/terminal inputs for claims needing them."
+  ],
+  "readiness_claim": "Data verified; TS-BPP is not yet accepted as a formally trainable strategy.",
+  "evidence_hashes": {
+    "TS_BPP/audit/acquisition_complete_handoff_20261001/remote_snapshot.json": "4a5789ccc3e5be9dffdef09833b0f36bf0cd2988dc1a672596bf478ac6f625e0",
+    "TS_BPP/audit/acquisition_complete_handoff_20261001/execution.json": "9e4694922214a9156b898c43991108c6e636bf9bd4e655f5f9a401d8ad5bbfb9",
+    "TS_BPP/audit/acquisition_complete_handoff_20261001/inspect_remote.sh": "bab356bdd9a7a6375d7297ebece342702a99970cd989612ffb6f8bf6ece3913f",
+    "TS_BPP/audit/acquisition_complete_handoff_20261001/run_inspection.py": "05e8a859ecfe3542370e9ec204cf25784721473d904bd121c582ee7b29af2b3a"
+  }
+}

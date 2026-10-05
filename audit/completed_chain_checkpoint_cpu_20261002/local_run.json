@@ -1,0 +1,12 @@
+{
+  "status": "exited",
+  "started_utc": "2026-10-02T04:58:12.255858+00:00",
+  "command_file": "TS_BPP/audit/completed_chain_checkpoint_cpu_20261002/command.sh",
+  "log": "TS_BPP/audit/completed_chain_checkpoint_cpu_20261002/stdout.log",
+  "remote_output": "/data/guanchenhao/ts_bpp/audit/completed_chain_checkpoint_cpu_20261002",
+  "execution": "existing remote_exec.py; credentials parsed internally and not logged",
+  "relay_pid": 4,
+  "exit_code": 0,
+  "finished_utc": "2026-10-02T04:59:18.618868+00:00",
+  "elapsed_seconds": 66.36302421684377
+}

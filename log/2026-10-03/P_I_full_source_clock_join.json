@@ -1,0 +1,158 @@
+{
+  "status": "passed",
+  "episode_count": 25,
+  "rows": [
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+      "role": "train",
+      "physical_rows": 195,
+      "max_clock_delta": 1.5987211554602254e-14
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+      "role": "train",
+      "physical_rows": 137,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_42",
+      "role": "train",
+      "physical_rows": 130,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_37",
+      "role": "train",
+      "physical_rows": 132,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_34",
+      "role": "train",
+      "physical_rows": 145,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_47",
+      "role": "train",
+      "physical_rows": 126,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_4",
+      "role": "train",
+      "physical_rows": 140,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_39",
+      "role": "train",
+      "physical_rows": 122,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_29",
+      "role": "train",
+      "physical_rows": 145,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_23",
+      "role": "train",
+      "physical_rows": 136,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_7",
+      "role": "train",
+      "physical_rows": 140,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_48",
+      "role": "train",
+      "physical_rows": 142,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_46",
+      "role": "train",
+      "physical_rows": 123,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_49",
+      "role": "train",
+      "physical_rows": 128,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_6",
+      "role": "train",
+      "physical_rows": 120,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_18",
+      "role": "train",
+      "physical_rows": 125,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_5",
+      "role": "train",
+      "physical_rows": 138,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_20",
+      "role": "train",
+      "physical_rows": 115,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_32",
+      "role": "train",
+      "physical_rows": 166,
+      "max_clock_delta": 1.5987211554602254e-14
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_33",
+      "role": "train",
+      "physical_rows": 138,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_15",
+      "role": "val",
+      "physical_rows": 139,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_3",
+      "role": "val",
+      "physical_rows": 130,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_35",
+      "role": "val",
+      "physical_rows": 142,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_45",
+      "role": "val",
+      "physical_rows": 135,
+      "max_clock_delta": 5.329070518200751e-15
+    },
+    {
+      "uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_8",
+      "role": "val",
+      "physical_rows": 124,
+      "max_clock_delta": 5.329070518200751e-15
+    }
+  ],
+  "optimizer_steps": 0,
+  "labels_modified": false
+}

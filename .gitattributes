@@ -1,0 +1,12 @@
+# Preserve byte-bound metadata used by the experiment SHA256 contracts.
+* -text
+*.py text eol=lf
+*.sh text eol=lf
+*.md text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.mp4 binary
+*.pdf binary

@@ -1,0 +1,487 @@
+{
+  "status": "success",
+  "started_utc": "2026-10-01T05:55:52.174335+00:00",
+  "command": [
+    "/home/guanchenhao/TS_BPP/tools/check_weak_window_features.py",
+    "--plan",
+    "/data/guanchenhao/ts_bpp/audit/weak_window_frontend_smoke_20261001.plan.json",
+    "--expected-plan-sha256",
+    "6618e2ac0e9e73836a2141b9d470bef1a237c94abd3bbe680a232d4887a69e53",
+    "--time-sidecar",
+    "/data/guanchenhao/ts_bpp/audit/alignment_extension_20261001/causal_indices_v1/manifest.json",
+    "--expected-time-sidecar-sha256",
+    "60e13380e1c8ebcc383b62d0998f4b327d0ae60e2374da958411a9e201e143a3",
+    "--out-dir",
+    "/data/guanchenhao/ts_bpp/audit/weak_window_frontend_smoke_20261001",
+    "--report",
+    "/data/guanchenhao/ts_bpp/audit/weak_window_frontend_smoke_20261001.report.json",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--gpu",
+    "0"
+  ],
+  "python": "/data/guanchenhao/envs/bpp-cu128/bin/python",
+  "engineering_smoke_only": true,
+  "optimizer_steps": 0,
+  "policy_checkpoint_loaded": false,
+  "completion_labels_generated": false,
+  "formal_training_quality_verified": false,
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "0",
+    "LIBERO_CONFIG_PATH": "/data/guanchenhao/libero_config",
+    "HF_HOME": "/data/guanchenhao/hf_cache",
+    "XDG_CACHE_HOME": "/data/guanchenhao/xdg_cache",
+    "TORCH_HOME": "/data/guanchenhao/torch_cache",
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "PYTHONPATH": "/home/guanchenhao/TS_BPP/tools:/home/guanchenhao/TS_BPP/implementation:/home/guanchenhao/BPP",
+    "LD_LIBRARY_PATH": null
+  },
+  "tool_sha256": "2e542a8652d478fe654f493c8e80181e0960c076a8f226623da9a7cb12500570",
+  "gpu_before_import": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 4,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 464940,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-01T05:55:52.402139+00:00"
+  },
+  "pmon_before_import": "# gpu         pid   type     sm    mem    enc    dec    jpg    ofa    command \n# Idx           #    C/G      %      %      %      %      %      %    name \n    0          -     -      -      -      -      -      -      -    -              \n",
+  "torch": "2.8.0+cu128",
+  "torch_cuda": "12.8",
+  "frontend_sha256": "d8afcff1ae1d61c0e590034954d32097ee574d10d675a2302a74a3c36308f753",
+  "source": {
+    "episode": {
+      "demo_key": "demo_33",
+      "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_33",
+      "role": "train",
+      "length": 79
+    },
+    "task": {
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5",
+      "suite": "chain",
+      "split": "train",
+      "source_directory": "libero_goal_chain_firststep_view",
+      "canonical_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5",
+      "manifest_path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5.manifest.json",
+      "manifest_sha256": "11b900202997ce3967473c009f9c83b1179fda6a349ff41cecd91e3e25fa8ff7",
+      "canonical_sha256_recorded": "1c8bc2dcadcf2cccf9dd57a2d0c6c74e3f4386d08d284ee313704d83e98be6d1",
+      "episodes": [
+        {
+          "demo_key": "demo_33",
+          "episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_33",
+          "role": "train",
+          "length": 79
+        }
+      ],
+      "bddl_path": "/home/guanchenhao/BPP/behavior_prompting/train_network/env/libero/bddl_files/libero_goal_chain_firststep_view/turn_on_the_stove.bddl",
+      "local_bddl_exists": true
+    },
+    "stat_before": {
+      "size_bytes": 97813610,
+      "mtime_ns": 1790770721846721069
+    },
+    "stat_after": {
+      "size_bytes": 97813610,
+      "mtime_ns": 1790770721846721069
+    }
+  },
+  "canonical_sha256_observed": "1c8bc2dcadcf2cccf9dd57a2d0c6c74e3f4386d08d284ee313704d83e98be6d1",
+  "gpu_before_inference": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 4,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 464940,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-01T05:55:58.333456+00:00"
+  },
+  "frontend_command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "/home/guanchenhao/TS_BPP/tools/extract_weak_window_features.py",
+    "--plan",
+    "/data/guanchenhao/ts_bpp/audit/weak_window_frontend_smoke_20261001.plan.json",
+    "--expected-plan-sha256",
+    "6618e2ac0e9e73836a2141b9d470bef1a237c94abd3bbe680a232d4887a69e53",
+    "--time-sidecar",
+    "/data/guanchenhao/ts_bpp/audit/alignment_extension_20261001/causal_indices_v1/manifest.json",
+    "--expected-time-sidecar-sha256",
+    "60e13380e1c8ebcc383b62d0998f4b327d0ae60e2374da958411a9e201e143a3",
+    "--out-dir",
+    "/data/guanchenhao/ts_bpp/audit/weak_window_frontend_smoke_20261001",
+    "--bpp-root",
+    "/home/guanchenhao/BPP",
+    "--window-radii",
+    "2",
+    "4",
+    "8",
+    "--stride",
+    "2",
+    "--batch-frames",
+    "8",
+    "--device",
+    "cuda"
+  ],
+  "extraction_wall_seconds": 8.824845226947218,
+  "encoder": {
+    "kind": "generic_pretrained_vision_only",
+    "model_name": "vit_base_patch16_clip_224.openai",
+    "hub_repo": "timm/vit_base_patch16_clip_224.openai",
+    "cached_filename": "pytorch_model.bin",
+    "cached_path": "/data/guanchenhao/hf_cache/hub/models--timm--vit_base_patch16_clip_224.openai/snapshots/977e3dd0ec55ab8da155f2fbeb6b5f54948b6e3d/pytorch_model.bin",
+    "checkpoint_sha256": "53b401837e5baa82115d3b6db60c6fff43cfd1a6412e48ed0193d54a69d2f993",
+    "pretrained": true,
+    "frozen": true,
+    "eval": true,
+    "policy_checkpoint_loaded": false,
+    "camera_weights_shared": true,
+    "preprocessing": {
+      "source_files": {
+        "behavior_prompting/train_network/config/model/obs_encoder/pair_prompt_encoder.yaml": "180935fed5d782df94c7c736b316ca4dfb8383b0186d8b913fe16a13ed2673a8",
+        "behavior_prompting/train_network/config/task/libero_defaults.yaml": "99329eb92af32df5871a769b95c92fe88bde039a1a9969ba6d0f82944e7ef272",
+        "behavior_prompting/train_network/common/augmentation.py": "a7f4700267eb8c3f152352f328f52c2c6c2a0625a4be4ed061a2a972956354d1",
+        "behavior_prompting/train_network/dataset/libero_replay_image_dataset.py": "82903d4bb7426dbf827a0b0759ce8dd1158b3c5f3d163841f4371889a13fae9b",
+        "behavior_prompting/train_network/model/vision/transformer_obs_encoder.py": "cfb9b8a5677a3d505e21a0e9d930eab06659c7f83aa00b417cb1c34f31200268"
+      },
+      "raw_conversion": "native uint8 THWC /255, vertical flip, bilinear224 align_corners=False",
+      "eval_transforms": [
+        {
+          "type": "CenterCrop",
+          "ratio": 0.95
+        }
+      ],
+      "model_name": "vit_base_patch16_clip_224.openai",
+      "feature_aggregation": "cls",
+      "normalization": {
+        "mean": [
+          0.48145466,
+          0.4578275,
+          0.40821073
+        ],
+        "std": [
+          0.26862954,
+          0.26130258,
+          0.27577711
+        ]
+      },
+      "descriptor": "native model(img) CLS; per-frame L2, finite zero stays zero"
+    },
+    "preprocessing_sha256": "537d4cfd547488340ff9af2f96e0bd40b0fb6f26432d714778c9f3ad54d30038",
+    "software": {
+      "torch": "2.8.0+cu128",
+      "torchvision": "0.23.0+cu128",
+      "timm": "1.0.20"
+    },
+    "device": "cuda",
+    "dtype": "float32"
+  },
+  "native_cls_comparisons": {
+    "agentview_rgb": {
+      "raw_obs_indices": [
+        0,
+        39,
+        78
+      ],
+      "shape": [
+        3,
+        768
+      ],
+      "bitwise_equal": false,
+      "max_abs_error": 6.407499313354492e-06,
+      "atol": 1e-05,
+      "rtol": 1e-05,
+      "within_tolerance": true
+    },
+    "eye_in_hand_rgb": {
+      "raw_obs_indices": [
+        0,
+        39,
+        78
+      ],
+      "shape": [
+        3,
+        768
+      ],
+      "bitwise_equal": false,
+      "max_abs_error": 1.0132789611816406e-05,
+      "atol": 1e-05,
+      "rtol": 1e-05,
+      "within_tolerance": true
+    }
+  },
+  "native_cls_scope": "Same frozen generic model, real RGB and original native encoder; native eval crop on GPU, frontend crop currently on CPU",
+  "generic_model_state_sha256": "d491d78bc95fc20b69ce83329d4349436611eae818d8da824310bc23b2df2f13",
+  "generic_model_state_unchanged": true,
+  "npz_roundtrip": [
+    {
+      "metadata": "episode_0b671c0a8aca5140cb94_r2.json",
+      "window_count": 38,
+      "channels": {
+        "proprio/ee_ori": [
+          38,
+          3,
+          3
+        ],
+        "proprio/ee_pos": [
+          38,
+          3,
+          3
+        ],
+        "proprio/gripper_states": [
+          38,
+          3,
+          2
+        ],
+        "proprio/joint_states": [
+          38,
+          3,
+          7
+        ],
+        "vision/agentview_rgb": [
+          38,
+          3,
+          768
+        ],
+        "vision/eye_in_hand_rgb": [
+          38,
+          3,
+          768
+        ]
+      },
+      "arrays_sha256": "e9032aa21f8a46325c58d7a5a9a39d1b4b54004696e04906f217fb0111b2a67d",
+      "visibility_status": "unreviewed",
+      "success_evidence": null,
+      "all_finite": true
+    },
+    {
+      "metadata": "episode_0b671c0a8aca5140cb94_r4.json",
+      "window_count": 36,
+      "channels": {
+        "proprio/ee_ori": [
+          36,
+          3,
+          3
+        ],
+        "proprio/ee_pos": [
+          36,
+          3,
+          3
+        ],
+        "proprio/gripper_states": [
+          36,
+          3,
+          2
+        ],
+        "proprio/joint_states": [
+          36,
+          3,
+          7
+        ],
+        "vision/agentview_rgb": [
+          36,
+          3,
+          768
+        ],
+        "vision/eye_in_hand_rgb": [
+          36,
+          3,
+          768
+        ]
+      },
+      "arrays_sha256": "6022fcc1d7ebf47a3073b3dd6dd50f48ef398171e3e311577615b196dd127696",
+      "visibility_status": "unreviewed",
+      "success_evidence": null,
+      "all_finite": true
+    },
+    {
+      "metadata": "episode_0b671c0a8aca5140cb94_r8.json",
+      "window_count": 32,
+      "channels": {
+        "proprio/ee_ori": [
+          32,
+          3,
+          3
+        ],
+        "proprio/ee_pos": [
+          32,
+          3,
+          3
+        ],
+        "proprio/gripper_states": [
+          32,
+          3,
+          2
+        ],
+        "proprio/joint_states": [
+          32,
+          3,
+          7
+        ],
+        "vision/agentview_rgb": [
+          32,
+          3,
+          768
+        ],
+        "vision/eye_in_hand_rgb": [
+          32,
+          3,
+          768
+        ]
+      },
+      "arrays_sha256": "668d82fba1b3f9acd84396861283d0ff9244ce1c09febaed2a3bcb6a61ab16e7",
+      "visibility_status": "unreviewed",
+      "success_evidence": null,
+      "all_finite": true
+    }
+  ],
+  "source_unchanged": true,
+  "cuda_peak_allocated_bytes": 414787584,
+  "cuda_peak_reserved_bytes": 492830720,
+  "gpu_before_exit": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 983,
+    "utilization_percent": 22,
+    "pids": [
+      464940
+    ],
+    "self_pid": 464940,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-01T05:56:10.188815+00:00"
+  },
+  "gpu_memory_samples": [
+    {
+      "elapsed_s": 6.2645739880390465,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 6.8666904519777745,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 7.524667782010511,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 8.446422763867304,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 9.07885011099279,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 9.684680975042284,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 10.31030723406002,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 10.912264676066115,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 11.513993250904605,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 12.115935198031366,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 12.746067470870912,
+      "memory_mib": 4,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 13.346375251887366,
+      "memory_mib": 807,
+      "utilization_percent": 28
+    },
+    {
+      "elapsed_s": 13.946867031045258,
+      "memory_mib": 807,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 14.547401895048097,
+      "memory_mib": 983,
+      "utilization_percent": 47
+    },
+    {
+      "elapsed_s": 15.146985593950376,
+      "memory_mib": 983,
+      "utilization_percent": 38
+    },
+    {
+      "elapsed_s": 15.750992917921394,
+      "memory_mib": 983,
+      "utilization_percent": 17
+    },
+    {
+      "elapsed_s": 16.353815342998132,
+      "memory_mib": 983,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 16.953151179943234,
+      "memory_mib": 983,
+      "utilization_percent": 0
+    },
+    {
+      "elapsed_s": 17.55679942597635,
+      "memory_mib": 983,
+      "utilization_percent": 36
+    }
+  ],
+  "nvml_sampled_peak_memory_mib": 983,
+  "wall_seconds": 18.01439929404296,
+  "process_peak_rss_kib": 1946192,
+  "finished_utc": "2026-10-01T05:56:10.189144+00:00",
+  "output_files": {
+    "episode_0b671c0a8aca5140cb94_r4.json": {
+      "bytes": 7392,
+      "sha256": "03e70525a52b3d0a702caa32d0cbba9843181e6e76c637d3588e5afda66f3326"
+    },
+    "episode_0b671c0a8aca5140cb94_r4.npz": {
+      "bytes": 437093,
+      "sha256": "6022fcc1d7ebf47a3073b3dd6dd50f48ef398171e3e311577615b196dd127696"
+    },
+    "episode_0b671c0a8aca5140cb94_r2.json": {
+      "bytes": 7392,
+      "sha256": "55ad8711b0e4f1b0a730e80c16596f70efe19dc3c6b53c52dbf8a7ca4bceb42c"
+    },
+    "episode_0b671c0a8aca5140cb94_r2.npz": {
+      "bytes": 453716,
+      "sha256": "e9032aa21f8a46325c58d7a5a9a39d1b4b54004696e04906f217fb0111b2a67d"
+    },
+    "manifest.json": {
+      "bytes": 4260,
+      "sha256": "61d2cb129bfa9e09ba7565fd25c41c37422fbb5158c14c21ba2e4338f139aef7"
+    },
+    "episode_0b671c0a8aca5140cb94_r8.json": {
+      "bytes": 7392,
+      "sha256": "949a4407962cb88900c85cfcbda4458ff65d3b16b65e33fc73bf0236d3c03b24"
+    },
+    "episode_0b671c0a8aca5140cb94_r8.npz": {
+      "bytes": 401532,
+      "sha256": "668d82fba1b3f9acd84396861283d0ff9244ce1c09febaed2a3bcb6a61ab16e7"
+    }
+  },
+  "output_total_bytes": 1318777
+}

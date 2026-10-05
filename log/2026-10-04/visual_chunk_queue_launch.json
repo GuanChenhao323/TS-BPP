@@ -1,0 +1,24 @@
+{
+  "status": "background_queue_launched",
+  "pid": 624647,
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-u",
+    "/home/guanchenhao/TS_BPP/tools/queue_visual_chunk_profile.py",
+    "--run",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261003_v8_sparse",
+    "--output",
+    "/data/guanchenhao/ts_bpp/diagnostics/visual_chunk_execution_20261004_v1",
+    "--python",
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "--profile-tool",
+    "/home/guanchenhao/TS_BPP/tools/profile_ts_joint_step.py",
+    "--steps",
+    "20"
+  ],
+  "launched_utc": "2026-10-03T16:25:59.142972+00:00",
+  "formal_training_pid": 423165,
+  "formal_training_modified": false,
+  "scope": "Wait for idle GPU; profile only; no automatic cutover",
+  "helper_sha256": "ec4b5275e299c8c0c94c69962a22e0c85dcc57aeda74924b9f9e01e7059fd3aa"
+}
