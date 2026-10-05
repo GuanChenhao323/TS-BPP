@@ -1104,6 +1104,17 @@ tsbpp:
     temperature: 0.6666667
     gamma: -0.1
     zeta: 1.1
+  progress:
+    mode: learned_cross_realization
+    embedding_dim: 256
+    alignment: soft_monotone_pair_hmm
+    pair_temperature: 0.1
+    drop_score: -1.0
+    min_match_mass: 0.4
+    cycle_requires_realizations: 3
+    forbid_chunk_index: true
+    forbid_source_time: true
+    forbid_action_tokens: true
   evidence:
     visual_history: sparse_reference_current
     native_current_horizon: 2
@@ -1117,11 +1128,13 @@ tsbpp:
     confirmation_calls: 2
     stop_gradient_actor_prior: true
   loss:
+    progress: 0.1
     match: 0.1
     boundary: 0.1
     locator: 0.1
     selection: 0.001
     invariance: 0.05
+    requirement_consistency: 0.05
 ```
 
 所有值按M文档DEFAULT，用户确认后用于首轮；不是最优声称。动作horizon、execsteps、全局conditiondim不在这里随意改变。
