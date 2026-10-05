@@ -29,6 +29,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 
+from audit_canonical_duplicates import TIERS, episode_fingerprint
+
 
 SCHEMA = "tsbpp-equivalent-prompt-pair-1"
 BASIS = "same_exact_task_successful_demonstrations"
@@ -109,12 +111,22 @@ def _manifest_episodes(manifest_path: Path):
             eef = np.asarray(handle[f"{group}/obs/ee_pos"])
             if len(eef) != int(episode["length"]):
                 raise ValueError(f"EEF length differs from canonical episode length: {uid}")
+            prefix = f"/data/{demo}/"
+            arrays = {name[len(prefix):]: value for name, value in manifest.get("arrays", {}).items()
+                      if name.startswith(prefix)}
+            fingerprint = episode_fingerprint(
+                arrays, int(episode["length"]), TIERS["actions_robot_proprio"])
+            if fingerprint is None:
+                raise ValueError(
+                    f"Equivalent/CRPA prompt source lacks verified motion fingerprint: {uid}")
             rows.append(dict(
                 uid=uid, demo_key=demo, role=role,
                 task_uid=manifest["task_uid"],
                 source_sha256=manifest["canonical"]["sha256"],
                 manifest_path=str(manifest_path.resolve()),
                 manifest_sha256=digest,
+                source_group_id="actions_robot_proprio:" + fingerprint,
+                independence_evidence_id="verified-manifest-motion-fingerprint:" + digest,
                 path=_resample_path(eef[:, :3]),
             ))
     return rows
@@ -155,18 +167,25 @@ def build_pairs(selection, selection_path: Path, *, pairs_per_prompt: int, appro
         for source in rows:
             alternatives = []
             for target in rows:
-                if target["uid"] == source["uid"]:
+                if (target["uid"] == source["uid"]
+                        or target["source_group_id"] == source["source_group_id"]):
                     continue
                 distance = realization_distance(source["path"], target["path"])
                 alternatives.append((distance, target["uid"], target))
-            # Deterministic: farthest first, then UID.  No threshold is tuned on
-            # test success and every exact-task prompt remains semantically valid.
+            if not alternatives:
+                raise ValueError(
+                    f"Task {task_uid} role {role} has no independent realization for {source['uid']}")
+            # Deterministic: farthest independent source first, then UID. No
+            # threshold is tuned on TEST success.
             alternatives.sort(key=lambda item: (-item[0], item[1]))
             for distance, _, target in alternatives[:pairs_per_prompt]:
                 distances.append(distance)
                 pairs.append(dict(
                     prompt_uids=[source["uid"], target["uid"]],
                     prompt_source_sha256=[source["source_sha256"], target["source_sha256"]],
+                    source_group_ids=[source["source_group_id"], target["source_group_id"]],
+                    independence_evidence_ids=[source["independence_evidence_id"],
+                                               target["independence_evidence_id"]],
                     task_uid=task_uid,
                     split="train" if role == "train" else "validation",
                     confidence=1.0,
@@ -200,7 +219,8 @@ def build_pairs(selection, selection_path: Path, *, pairs_per_prompt: int, appro
         ),
         semantics=(
             "Exact task identity plus the successful behavior-prompt source contract "
-            "defines task equivalence. Path distance only chooses an informative "
+            "defines task equivalence; verified motion fingerprints prevent duplicate "
+            "recordings from counting as independent realizations. Path distance only chooses an informative "
             "alternate realization. No latent stage/path segment is labeled essential "
             "or redundant and no simulator predicate enters policy inference."
         ),
