@@ -199,6 +199,12 @@ class OrderedPromptStructureEncoder(nn.Module):
                 terminal_chunk_index, generator=None, source_ids=None, source_names=()):
         mods, times, action_rows, terminal, start, end = self._metadata(
             chunks, modality_ids, token_times, action_indices, action_times, terminal_chunk_index)
+        token_chunk_indices = torch.cat([
+            torch.full((len(chunk),), index, dtype=torch.long, device=chunk.device)
+            for index, chunk in enumerate(chunks)
+        ])
+        if token_chunk_indices.shape != times.shape:
+            raise ValueError("Prompt token/chunk source map is not token aligned")
         sources = None
         if source_ids is not None:
             if len(source_ids) != len(chunks) or any(
@@ -334,6 +340,23 @@ class OrderedPromptStructureEncoder(nn.Module):
             return count, observed, loss.mean() if len(loss) else probability[:0].sum()
         state_coverage, state_observed, state_coverage_loss = coverage(state_masks)
         transition_coverage, transition_observed, transition_coverage_loss = coverage(transition_masks)
+
+        # Expected chunk support is derived only from this prompt's predicted
+        # windows and selector probabilities. It is never supplied by W/P
+        # labels.  Normalized support lets CRPA project prompt-relative progress
+        # onto predicted s/g slots without assuming one chunk == one stage.
+        def chunk_support(masks, valid):
+            rows = []
+            for mask, is_valid in zip(masks, valid):
+                mass = torch.stack([
+                    probability[mask & (token_chunk_indices == chunk)].sum()
+                    for chunk in range(len(chunks))
+                ])
+                normalized = mass / mass.sum().clamp_min(1e-8)
+                rows.append(normalized * is_valid.to(normalized.dtype))
+            return torch.stack(rows)
+        state_chunk_support = chunk_support(state_masks, state_valid)
+        transition_chunk_support = chunk_support(transition_masks, transition_valid)
         def chain_support(supported_states, supported_transitions):
             edges = supported_states[:-1] & supported_transitions & supported_states[1:]
             path = torch.cat((edges, supported_states[-1:])).flip(0).long().cumprod(0).flip(0).bool()
@@ -354,6 +377,10 @@ class OrderedPromptStructureEncoder(nn.Module):
                        "state_source_windows": torch.stack(state_windows),
                        "state_source_masks": torch.stack(state_masks),
                        "transition_source_masks": torch.stack(transition_masks),
+                       "token_chunk_indices": token_chunk_indices,
+                       "state_chunk_support": state_chunk_support.unsqueeze(0),
+                       "transition_chunk_support": transition_chunk_support.unsqueeze(0),
+                       "chunk_support_semantics": "model-predicted windows x expected selector mass; never label-provided",
                        "source_window_index_space": "bounding flattened token ranges; exact membership in source_masks",
                        "state_window_seconds": (self.state_pre_seconds, self.state_post_seconds),
                        "state_window_mode": self.state_window_mode,
@@ -406,5 +433,8 @@ def pad_structure_encodings(results: list[StructureEncoding]):
                    "transition_valid": pad_sequence([x.diagnostics["transition_valid"][0] for x in results], batch_first=True, padding_value=False),
                    "memory_node_indices": pad_sequence([x.diagnostics["memory_node_indices"][0] for x in results], batch_first=True, padding_value=-1),
                    "boundary_times": [x.diagnostics["boundary_times"] for x in results],
-                   "selection_loss": torch.stack([x.diagnostics["selection_loss"] for x in results]).mean()}
+                   "selection_loss": torch.stack([x.diagnostics["selection_loss"] for x in results]).mean(),
+                   "state_chunk_support": [x.diagnostics["state_chunk_support"] for x in results],
+                   "transition_chunk_support": [x.diagnostics["transition_chunk_support"] for x in results],
+                   "progress_embeddings": [x.diagnostics.get("progress_embeddings") for x in results]}
     return StructureEncoding(structure, diagnostics)
