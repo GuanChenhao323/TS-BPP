@@ -779,6 +779,8 @@ unsupported
 
 ### E5.1 研究问题
 
+> **实验协议决策记录 — 2026-10-05：** 用户已批准把最终 W 改为 learned Cross-Realization Progress Alignment。此后正式 R1 的 weak-observation 主线必须使用 `W-CRPA`；旧“冻结CLIP描述子 → 离线DTW → 固定stage/effect sidecar”只保留为 `W-static` diagnostic/baseline。P-I/P-S 只作 privileged diagnostic/upper bound。执行 AI 不得因 W-CRPA 结果差而自行把 P target 混入正式 W。
+
 2026-10-05起，最终 W 不再是“冻结CLIP描述子 → 离线DTW → 固定stage/effect sidecar”。旧路线保留为 `W-static` diagnostic/baseline；正式主线记为 `W-CRPA`。
 
 W-CRPA 要回答：
@@ -816,7 +818,7 @@ Recovery correction episode始终是query-only，不进入这三个成功prompt�
 1. `progress_chunks` 不含action token；
 2. 不含chunk ordinal / raw timestamp / normalized episode length；
 3. 不含task UID、stage、predicate、reward/done；
-4. 与正常 `chunks` 共用**同一次**视觉backbone输出，不额外编码RGB；
+4. 与正常 `chunks` 共用**同一次**视觉backbone输出，不额外编码RGB；检查每个prompt有效chunk数必须满足 `len(progress_chunks)==len(chunks)`，不得出现重复append或一条chunk产生两份progress row；
 5. current query progress readout不读取训练source observation index；
 6. CRPA target进入Locator/Verifier/boundary loss前detach；
 7. P label consumer与W-CRPA consumer互斥，不能P为空时自动fallback；
@@ -827,7 +829,8 @@ Recovery correction episode始终是query-only，不进入这三个成功prompt�
 - **time-only probe**：只给时间/index不允许接入主模型；单独统计它作为cheap baseline能达到多少对应，防止OURS只是复现时间比例；
 - **shuffled-order**：同demo chunk随机打乱后cycle/monotonic质量应明显恶化；
 - **wrong-task equal-length**：长度接近但task不同，不得产生与same-task同等match mass；
-- **constant-embedding synthetic**：InfoNCE必须拒绝/产生高loss，不能因monotone DP仍能走一条路径就判“学会”。
+- **constant-embedding synthetic**：不仅要求InfoNCE为高loss，还必须验证**总 CRPA anti-collapse 路径产生非零梯度**。当前实现使用 position-free state-content reconstruction anchor；如果 exact constant progress code 的梯度仍为0，则不得开训；
+- **content-anchor leakage test**：anchor target只能由同一已编码 vision/proprio state content detach 得到，修改 action/time/index 不得改变 target；修改真实视觉/本体内容应改变 target。
 
 ### E5.4 SoftMonotoneAligner 数学验收
 
@@ -861,6 +864,8 @@ multi-step continuation
 
 **Progress alignment**
 - pairwise match mass；
+- progress embedding collapse指标（pairwise cosine分布、effective rank/方差）；
+- content-anchor cosine reconstruction error；它只用于collapse诊断，不作为“学到关键语义”的证据；
 - row/column entropy；
 - cycle/transitivity error；
 - terminal retrieval；
@@ -961,7 +966,9 @@ CRPA不允许把训练重新放大到十天级：
 [ ] CRPA数学单测通过
 [ ] anti-time/anti-UID泄漏测试通过
 [ ] same-task三demo真实forward/backward有非零L_prog梯度
-[ ] constant embedding不会被判为好alignment
+[ ] exact constant progress embedding在完整L_prog下有非零反塌缩梯度
+[ ] progress_chunks数量与真实prompt chunks一一对应，无重复append/重复视觉前向
+[ ] content anchor不读取action/time/index/GT字段
 [ ] final W不读取P字段
 [ ] 30-task reference audit完成，按primitive分层
 [ ] same-task alignment优于wrong-task和time-only shortcut
@@ -970,6 +977,46 @@ CRPA不允许把训练重新放大到十天级：
 ```
 
 不要求这些reference指标“完美”才开训，但如果一个核心primitive的W target基本无辨别力，必须先报告而不是用大训练掩盖。
+
+
+### E5.11 SSH 执行顺序（W-CRPA 首次真实验证）
+
+当代码同步到服务器后，**不要直接启动7-epoch全量训练**。严格按下面顺序执行，任何一步失败先回传原始artifact，不自行换方法：
+
+1. **CPU unit contracts**
+   - `test_prompt_tokenizer.py`：重点看 progress_chunks 数量、action/time independence；
+   - `test_progress_alignment.py`：pair-HMM brute-force posterior、cycle、boundary interval、content-anchor gradient；
+   - prompt-pair / canonical batch / W-P isolation相关测试。
+2. **one-task real prompt triplet forward**
+   - 从TRAIN exact task取3条独立成功demo；
+   - 打印 UID、source fingerprint、chunk数、progress shape；
+   - 验证 `len(progress_chunks)==len(chunks)`；
+   - 保存 match/drop posterior、entropy、L_prog各子项，不做优化。
+3. **one logical optimizer update**
+   - W-CRPA模式；
+   - action query固定1次；
+   - 检查 progress encoder、content decoder、selector、boundary、locator、verifier、actor 的梯度归属；
+   - P/static sidecar必须拒绝进入 W。
+4. **20–100 step tiny overfit / health run**
+   - 只用于确认loss、coverage、score分布、没有NaN/全drop/全constant；
+   - 不能以“loss下降”宣布方法成立。
+5. **30-task W reference audit**
+   - 按 E5.5 分primitive；
+   - P/人工/物理真值只用于独立评价，不反馈训练target；
+   - 与time-only、wrong-task、W-static对照。
+6. **真实 step-time profile**
+   - 同卡数、batch、混合精度；
+   - TS每optimizer step和BPP相比目标约1.5–2.5×，硬上限3×；
+   - 若>3×，先查重复视觉、prompt三次独立小batch、pair-HMM Python循环、同步/通信；不删模块。
+7. **collector smoke**
+   - pick/place、Open、TurnOn、Push各至少1条；
+   - 通过对应postflight再注册correction query。
+8. **fair recovery-data mini control**
+   - BPP + same recovery queries 与 TS-BPP + same recovery queries先各小规模验证data plumbing；
+   - recovery episode不得进入prompt pool。
+9. 以上全部通过后，才准备正式 **Chain 7 epochs / final-EMA** R1 seed0；seed0没有实现错误后再扩3 seeds。Combination 13 epochs在Chain方法链稳定后执行。
+
+任何执行输出都要保存 commit、config SHA、selection/pair/recovery manifest SHA、checkpoint SHA、GPU/driver、真实命令和退出码。
 
 ---
 
