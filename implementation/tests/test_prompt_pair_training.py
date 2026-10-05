@@ -14,6 +14,7 @@ import torch
 from tsbpp.logical_batch_gradients import backward_joint_logical_batch, evaluate_joint_logical_batch
 from tsbpp.prompt_pair_supervision import (
     PromptPairProvenance, PromptPairRequest, ReviewedPromptPairManifest, TrustedPromptPair,
+    EquivalentPromptPairManifest, EquivalentPromptPair, reviewed_pair_weights,
 )
 from tsbpp.structured_training import DiffusionRandomness
 from test_structured_training import make_joint, batch_for, prompt_inputs
@@ -280,6 +281,52 @@ class PairManifestTests(unittest.TestCase):
         self.path.write_text('')
         with self.assertRaisesRegex(ValueError, 'changed'):
             provider(self.request)
+
+    def test_automatic_same_task_pair_is_stage_agnostic_and_source_bound(self):
+        auto_path = Path(self.temp.name) / 'equivalent_pairs.json'
+        payload = {
+            'schema': 'tsbpp-equivalent-prompt-pair-1',
+            'status': 'complete',
+            'approval_id': 'auto-pair',
+            'equivalence_basis': 'same_exact_task_successful_demonstrations',
+            'pairs': [{
+                'prompt_uids': ['p', 'p2'],
+                'prompt_source_sha256': ['b' * 64, 'f' * 64],
+                'task_uid': 'task-A',
+                'split': 'train',
+                'confidence': .75,
+                'realization_distance': .2,
+                'success_evidence': ['verified-success-p', 'verified-success-p2'],
+            }],
+        }
+        auto_path.write_text(json.dumps(payload), encoding='ascii')
+        digest = hashlib.sha256(auto_path.read_bytes()).hexdigest()
+        provider = EquivalentPromptPairManifest(auto_path, digest, 'auto-pair')
+        pair = provider(self.request)
+        self.assertIsInstance(pair, EquivalentPromptPair)
+        self.assertEqual(pair.provenance.task_uid, 'task-A')
+        self.assertEqual(pair.confidence.tolist(), [[.75], [.75]])
+        meta, policy = make_joint()
+        batch = paired_batch(meta, policy)
+        batch['adapter_diagnostics']['task_uid'] = 'task-A'
+        batch['pair_supervision'] = pair.rows([0])
+        # Match the one-query typed batch to the provider request.
+        batch['query_uids'] = ('q',)
+        batch['steps'] = [replace(step,
+            observation_index=torch.tensor([int(pair.observation_indices[i, 0])]),
+            observation_time=torch.tensor([float(pair.observation_times[i, 0])], dtype=torch.float64),
+            query_valid=torch.tensor([True])) for i, step in enumerate(batch['steps'][:2])]
+        pair = provider(self.request)
+        batch['pair_supervision'] = pair
+        policy.approved_prompt_pairs = {digest: 'auto-pair'}
+        encodings = (batch['steps'][0].context.encoding, batch['paired_training_prompt_encoding'])
+        weights = reviewed_pair_weights(pair, batch, encodings,
+            approved_pairs=policy.approved_prompt_pairs, supervision_mode='weak_obs')
+        torch.testing.assert_close(weights, torch.full_like(weights, .75))
+        bad = replace(pair, provenance=replace(pair.provenance, task_uid='other-task'))
+        with self.assertRaisesRegex(ValueError, 'task/source/time'):
+            reviewed_pair_weights(bad, batch, encodings,
+                approved_pairs=policy.approved_prompt_pairs, supervision_mode='weak_obs')
 
     def test_rehashed_duplicate_truthy_flag_clock_and_source_changes_refuse(self):
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
