@@ -212,17 +212,13 @@ def _logical_denominators(items):
 
 def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autocast, backward=None,
                                 no_sync=None, visual_protocol=None):
-    """Accumulate one logical batch; caller clips, steps, schedules and updates EMA.
+    """Accumulate one exact logical batch with shared prompt graphs.
 
-    ``model`` is the prepared native/DDP model; ``policy`` is its unwrapped joint
-    policy. Supply Accelerator.backward and Accelerator.no_sync for distributed
-    training. Supply the same Accelerator.autocast used for native forwards;
-    CPU full-precision callers explicitly supply contextlib.nullcontext.
-    DDP must use static_graph=False: captured components bypass DDP's returned
-    output sink, which schedules its initial static-graph reduction.
-    Optimizer gradients must have been cleared before calling.
-    BatchNorm in training mode is refused: replay would mutate its statistics,
-    and row splitting would change the full-batch model function.
+    Query-dependent W-CRPA locator/effect support and invariance support are
+    neural quantities. Their exact microbatch numerators/adjoints are accumulated
+    first, then divided by the true whole-logical-batch denominator. Prompt-only
+    CRPA/selection/boundary/requirement objectives are evaluated on every
+    microbatch leaf graph but scaled by 1/N so they contribute exactly once.
     """
     size = len(batch['query_uids'])
     if type(microbatch_size) is not int or microbatch_size < 1 or not size:
@@ -248,70 +244,121 @@ def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autoc
                 raise ValueError('Explicit temporal visual protocol requires raw physical source metadata')
             from .temporal_visual import StepVisualBatch
             batch, visual_report = StepVisualBatch(policy, batch, **visual_protocol).encode()
-        encoding, paired_encoding = _encode_prompts(policy, batch, raw)
+        encoding, paired_encoding, third_encoding = _encode_prompts(policy, batch, raw)
         if visual_protocol is not None:
             batch = policy.prepare_training_batch(batch, encoding=encoding)
             if paired_encoding is not None:
                 batch['paired_training_prompt_encoding'] = paired_encoding
+            if third_encoding is not None:
+                batch['third_training_prompt_encoding'] = third_encoding
     prompt_is_raw = raw
     if visual_protocol is not None:
         raw = False
-    frontier = PromptGradientFrontier((encoding, paired_encoding, None if raw else batch))
-    encoding, paired_encoding, typed_batch = frontier.encoding
+
+    frontier = PromptGradientFrontier(
+        (encoding, paired_encoding, third_encoding, None if raw else batch))
+    encoding, paired_encoding, third_encoding, typed_batch = frontier.encoding
     if not raw:
         batch = typed_batch
-    planned = [logical_support(policy, _slice_batch(batch, rows, encoding, paired_encoding), encoding)
-               for rows in parts]
+
+    planned = [logical_support(
+        policy, _slice_batch(batch, rows, encoding, paired_encoding, third_encoding), encoding)
+        for rows in parts]
     totals = _logical_denominators(planned)
     totals['invariance'] = 0.
     weights = {'action': 1., **vars(policy.loss_weights)}
+    if set(totals) != set(weights):
+        raise ValueError('Logical support/loss weights expose different objective keys')
     logical_components = {key: 0. for key in totals}
     reports = []
-    invariance_numerator = 0.
+
+    dynamic_keys = {'invariance'}
+    if policy.supervision_mode == 'weak_progress':
+        dynamic_keys.update(('locator', 'match'))
+    shared_keys = {'selection', 'boundary', 'progress', 'requirement_consistency'}
+
     targets = [parameter for parameter in policy.parameters() if parameter.requires_grad]
     targets.extend(frontier.leaves.values())
-    invariance_gradients = [None] * len(targets)
-    # The reducer cannot average prompt parameters before their deferred
-    # adjoints exist. Complete both routes locally, then synchronize once.
+    dynamic_gradients = {
+        key: [None] * len(targets) for key in dynamic_keys
+    }
+    dynamic_numerators = {key: 0. for key in dynamic_keys}
+    shared_denominators_initialized = False
+
+    def accumulate_dynamic(key, component, count):
+        if count <= 0:
+            return
+        dynamic_numerators[key] += float(component.detach()) * count
+        if weights[key] <= 0:
+            return
+        numerator = component * count
+        gradients = torch.autograd.grad(
+            numerator, targets, retain_graph=True, allow_unused=True)
+        slots = dynamic_gradients[key]
+        for index, gradient in enumerate(gradients):
+            if gradient is None:
+                continue
+            gradient = (gradient.detach().float() if gradient.dtype in
+                        (torch.bfloat16, torch.float16) else gradient.detach())
+            if slots[index] is None:
+                slots[index] = gradient.clone()
+            else:
+                slots[index].add_(gradient)
+
     with no_sync(model):
         for rows, expected in zip(parts, planned):
             objectives = []
+            sliced = _slice_batch(batch, rows, encoding, paired_encoding, third_encoding)
             with autocast(), policy.capture_training_objective(objectives.append):
-                model(_slice_batch(batch, rows, encoding, paired_encoding))
+                model(sliced)
             if len(objectives) != 1:
                 raise ValueError('Require one captured objective per query forward')
             objective = objectives[0]
-            if any(objective.denominators[key] != expected[key] for key in expected):
-                raise ValueError('Actual forward disagrees with source-layout trusted loss support')
             if objective.weights != weights:
                 raise ValueError('Loss weights changed within a logical batch')
-            invariant_count = objective.denominators['invariance']
-            totals['invariance'] += invariant_count
-            invariance_numerator += float(objective.components['invariance'].detach()) * invariant_count
-            if invariant_count > 0 and weights['invariance'] > 0:
-                # Pair eligibility depends on the actual predicted lookup.
-                # Keep its exact numerator adjoints until the logical denominator
-                # is known; no second neural forward or approximate admission.
-                numerator = objective.components['invariance'] * invariant_count
-                gradients = torch.autograd.grad(numerator, targets, retain_graph=True, allow_unused=True)
-                for index, gradient in enumerate(gradients):
-                    if gradient is not None:
-                        gradient = gradient.detach().float() if gradient.dtype in (
-                            torch.bfloat16, torch.float16) else gradient.detach()
-                        if invariance_gradients[index] is None:
-                            invariance_gradients[index] = gradient.clone()
-                        else:
-                            invariance_gradients[index].add_(gradient)
+            if set(objective.components) != set(weights) or set(objective.denominators) != set(weights):
+                raise ValueError('Captured objective keys differ from the registered loss contract')
+
+            # Source-layout support is exact for action and for all legacy/P
+            # terms. Learned W locator/effect plus prompt-only CRPA terms are
+            # necessarily obtained from the real neural forward.
+            if policy.supervision_mode == 'weak_progress':
+                for key in ('action', 'selection'):
+                    if objective.denominators[key] != expected[key]:
+                        raise ValueError('Actual W forward disagrees with source-layout support: ' + key)
+                current_shared = {key: objective.denominators[key]
+                                  for key in shared_keys - {'selection'}}
+                if not shared_denominators_initialized:
+                    for key, value in current_shared.items():
+                        totals[key] = value
+                    shared_denominators_initialized = True
+                elif any(totals[key] != value for key, value in current_shared.items()):
+                    raise ValueError('Shared CRPA prompt support changed between query microbatches')
+            else:
+                for key in expected:
+                    if key == 'invariance':
+                        continue
+                    if objective.denominators[key] != expected[key]:
+                        raise ValueError('Actual forward disagrees with source-layout trusted loss support')
+
+            for key in dynamic_keys:
+                count = objective.denominators[key]
+                totals[key] += count
+                accumulate_dynamic(key, objective.components[key], count)
+
             weighted = []
             for key, component in objective.components.items():
-                if key == 'invariance':
-                    # Preserve zero-gradient graph membership for unsupported
-                    # pairs as in the original complete objective.
+                if key in dynamic_keys:
+                    # Its exact whole-batch gradient is injected after the true
+                    # neural denominator is known.
                     weighted.append(component * 0)
                     continue
-                denominator = totals[key]
-                factor = (1. / len(parts) if key in ('selection', 'boundary') else
-                          expected[key] / denominator if denominator > 0 else 1. / len(parts))
+                if key in shared_keys:
+                    factor = 1. / len(parts)
+                else:
+                    denominator = totals[key]
+                    factor = (expected[key] / denominator
+                              if denominator > 0 else 1. / len(parts))
                 logical_components[key] += float(component.detach()) * factor
                 weighted.append(component * (weights[key] * factor))
             loss = sum(weighted)
@@ -320,32 +367,34 @@ def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autoc
             backward(loss)
             frontier.accumulate()
             reports.append(policy.get_training_report())
-        if totals['invariance'] > 0:
-            logical_components['invariance'] = invariance_numerator / totals['invariance']
-            terms = [(target * gradient).sum() for target, gradient in zip(targets, invariance_gradients)
+
+        for key in dynamic_keys:
+            denominator = totals[key]
+            if denominator <= 0:
+                continue
+            logical_components[key] = dynamic_numerators[key] / denominator
+            terms = [(target * gradient).sum()
+                     for target, gradient in zip(targets, dynamic_gradients[key])
                      if gradient is not None]
-            if terms:
-                # This surrogate only injects already computed adjoints into
-                # parameters/frontier leaves. Accelerator scaling applies once.
-                backward(sum(terms) * (weights['invariance'] / totals['invariance']))
+            if terms and weights[key] > 0:
+                backward(sum(terms) * (weights[key] / denominator))
                 frontier.accumulate()
         prompt_backwards = frontier.backward()
+
     _synchronize_logical_gradients(model, policy)
-    return dict(loss=sum(logical_components[key] * weights[key] for key in totals),
-                losses=logical_components, denominators=totals, microbatches=len(parts),
-                query_rows=size, optimizer_steps_performed=0, microbatch_reports=reports,
-                prompt_encoding_shared_within_each_pass=True, rng_replayed=False,
-                full_model_support_prepass=False, query_forward_calls=len(parts),
-                prompt_forward_calls=int(prompt_is_raw) * (1 + int(paired_encoding is not None)),
-                prompt_backward_calls=prompt_backwards, temporal_visual=visual_report)
+    return dict(
+        loss=sum(logical_components[key] * weights[key] for key in totals),
+        losses=logical_components, denominators=totals, microbatches=len(parts),
+        query_rows=size, optimizer_steps_performed=0, microbatch_reports=reports,
+        prompt_encoding_shared_within_each_pass=True, rng_replayed=False,
+        full_model_support_prepass=False, query_forward_calls=len(parts),
+        prompt_forward_calls=int(prompt_is_raw) * (
+            1 + int(paired_encoding is not None) + int(third_encoding is not None)),
+        prompt_backward_calls=prompt_backwards, temporal_visual=visual_report)
 
 
 def evaluate_joint_logical_batch(model, policy, batch, *, microbatch_size, autocast):
-    """One inference pass with whole-batch support weighting, no backward.
-
-    Caller must put the complete policy into eval mode. Its weights may be raw
-    or EMA, but the weight choice must be recorded by the training lifecycle.
-    """
+    """Exact whole-logical-batch validation aggregation, with no backward."""
     size = len(batch['query_uids'])
     if (type(microbatch_size) is not int or microbatch_size < 1 or not size
             or not callable(autocast) or policy.training):
@@ -355,34 +404,47 @@ def evaluate_joint_logical_batch(model, policy, batch, *, microbatch_size, autoc
     with torch.inference_mode(), autocast():
         if 'frame_pool' in batch:
             from .temporal_visual import StepVisualBatch
-            batch, _ = StepVisualBatch(policy, batch, global_seed=0, optimizer_step=0,
+            batch, _ = StepVisualBatch(
+                policy, batch, global_seed=0, optimizer_step=0,
                 deduplicate=True, checkpoint_frames=64, evaluation=True).encode()
-            primary, paired = _encode_prompts(policy, batch, True)
+            primary, paired, third = _encode_prompts(policy, batch, True)
             batch = policy.prepare_training_batch(batch, encoding=primary)
             if paired is not None:
                 batch['paired_training_prompt_encoding'] = paired
+            if third is not None:
+                batch['third_training_prompt_encoding'] = third
             raw = False
-        encoding, paired_encoding = _encode_prompts(policy, batch, raw)
+        encoding, paired_encoding, third_encoding = _encode_prompts(policy, batch, raw)
         for start in range(0, size, microbatch_size):
             rows = list(range(start, min(start + microbatch_size, size)))
             captured = []
             with policy.capture_training_objective(captured.append):
-                model(_slice_batch(batch, rows, encoding, paired_encoding))
+                model(_slice_batch(
+                    batch, rows, encoding, paired_encoding, third_encoding))
             if len(captured) != 1:
                 raise ValueError('Require one captured validation objective per microbatch')
             obj = captured[0]
-            objectives.append((dict(obj.denominators), dict(obj.weights),
-                               {key: float(value) for key, value in obj.components.items()}))
+            objectives.append((
+                dict(obj.denominators), dict(obj.weights),
+                {key: float(value) for key, value in obj.components.items()}))
             reports.append(policy.get_training_report())
     totals = _logical_denominators([item[0] for item in objectives])
     if any(item[1] != objectives[0][1] for item in objectives):
         raise ValueError('Validation loss weights changed within a logical batch')
-    components = {key: sum(item[2][key] * (1. / len(objectives) if key in ('selection', 'boundary') else
-                          item[0][key] / totals[key] if totals[key] > 0 else 1. / len(objectives))
-                          for item in objectives) for key in totals}
+    shared = {'selection', 'boundary', 'progress', 'requirement_consistency'}
+    components = {}
+    for key in totals:
+        if key in shared:
+            components[key] = sum(item[2][key] for item in objectives) / len(objectives)
+        elif totals[key] > 0:
+            components[key] = sum(
+                item[2][key] * item[0][key] for item in objectives) / totals[key]
+        else:
+            components[key] = sum(item[2][key] for item in objectives) / len(objectives)
     loss = sum(components[key] * objectives[0][1][key] for key in components)
     if not np.isfinite(loss):
         raise ValueError('Nonfinite logical-batch validation loss')
-    return dict(loss=loss, losses=components, denominators=totals,
-                weights=objectives[0][1], query_rows=size,
-                microbatch_reports=reports, optimizer_steps_performed=0)
+    return dict(
+        loss=loss, losses=components, denominators=totals,
+        weights=objectives[0][1], query_rows=size,
+        microbatch_reports=reports, optimizer_steps_performed=0)
