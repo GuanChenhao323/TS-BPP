@@ -629,14 +629,14 @@ w_{i+1}^{advance}=p_t(i+1)b_{t-1}(i)\hat u_{t,i},
 
 p和u非独立，乘积是工程融合，不是精确后验。DEFAULT校准后保持2次连续推理点证据一致再提交离散completion（会带来延迟，必须报告）。阶段注意力使用softbelief，不仅用argmax。
 
-若p与u明显矛盾、可见性不足、所有权重极小：不归一化成虚假的确定节点。保持上次belief并设uncertain，收集新观测；超过统一预算进入stopped。不能无限重试。
+**2026-10-05 approved progress contract:** p 与 u 的分歧本身不是动作禁用条件。两者分歧时不得提交离散 forward progress；保留/更新 soft progress belief，使 actor 继续围绕仍未确认完成的 requirement 读取 prompt。只有输入/历史不可用、明确不可恢复、无有效 transition payload、预算耗尽或任务已完成时才禁止 actor。所有候选质量不足时也不得归一化成伪确定节点；该情形是 hard uncertainty。因 learned heads 暂时分歧造成的 progress ambiguity 与 hard uncertainty 必须分别记录。
 
 ### M10.4 初始化、重复证据与回退
 
 - 初始化依据当前可见状态匹配，可从中间节点开始；不能要求已经握着物体也必须重新做一次抓取。
 - 若任务定义要求过去某事件确实发生，单凭终态不能恢复其历史；未知历史标uncertain。
 - 同一个变化窗口只能被消费一次；推进后重设reference/attemptID，不能u高连跳多个阶段。
-- 掉落/擦除导致当前状态与已完成条件不再一致时，允许定位回同一有序结构的先前兼容状态。DEFAULT连续2次高置信locator并且当前条件核查支持后重新定位，不需要显式backward-edge分类器。
+- 掉落/擦除导致当前状态与已完成条件不再一致时，允许定位回同一有序结构的先前兼容状态。DEFAULT连续2次**新的、合格的当前观测**给出同一更早 locator 状态后提交 re-anchor；不再要求一个没有语义监督的 `condition_check_supports_rollback` 布尔门控。回退依据仍必须来自允许的当前观测，不能读 simulator predicate、retry marker 或 GT stage。
 - 若当前状态不在已学可恢复区域，unknown而不是强匹配到最相似节点并乱动。
 
 ### M10.5 β 与 token-level bias
@@ -673,30 +673,21 @@ self-attention、FFN、残差、层归一化和原prompt-current位置编码组�
 
 原b产生 `[B,Nc,768]` lookup输出，与原当前tokens拼接flatten：Draw9216、LIBERO15360。只改memory来源和crossattentionmask，不把c输入缩成768。
 
-### M10.7 训练与推理一致性
+### M10.7 训练与推理：soft progress guidance + discrete commit
 
-**User-confirmed training update, 2026-10-02:** Offline imitation conditioning
-uses the model's own locator probabilities over prediction-owned valid
-nonterminal stages, renormalized into a soft lookup distribution. Deployment
-confidence thresholds do not admit or reject this offline lookup. Real observed
-evidence, predicted payload validity, and query/action padding masks still
-apply; zero nonterminal mass remains unavailable. The actor retains
-stop-gradient through beta. Stage/effect annotations remain loss-only.
+**User-approved update, 2026-10-05.** 动作分支与 progress 提交分离：
 
-The contiguous U=4 runtime still records its predicted decisions and attempt
-references, but these decisions no longer block the offline actor's prompt
-learning route. Online action permission continues to use the calibrated
-runtime gate. Training logs must separate runtime blocking from unavailable
-lookup and prove nonzero action gradients in lookup/query-position parameters.
-This supersedes the earlier shared hard admission rule for offline actor
-conditioning; it does not claim training/deployment equivalence or calibrated
-recovery. The mismatch requires held-out validation.
+- 训练 actor 仍用模型自己的 prediction-owned soft stage distribution，`beta` 对 actor stop-gradient；P/W/GT stage 标签只进辅助 loss。
+- 在线 actor 也不再因为 Locator 与 Verifier 暂时不一致而被 hard veto。只要真实当前观测/历史可用、存在合法非终止 transition payload 且 episode 未完成/停止，就由当前 soft progress `beta_t` 做 stage-aware lookup。
+- **forward commit** 仍是严格的：当前 attempt 的新 effect window 合格、Verifier 支持超过已校准完成准则、Locator 同时支持下一 progress state，并经过固定 confirmation 次数后，才更新 committed progress、attempt reference 与 completion log。
+- 若 Verifier 高而 Locator 仍在当前 state，或 Locator 提前到下一 state 而 Verifier 不支持，记录为 progress disagreement，**不 commit**；继续围绕未确认完成的 requirement 行动。
+- **backward re-anchor** 是当前状态识别问题。连续新的高置信 Locator 观测稳定指向更早可恢复 state 时，可在 retry budget 内重新锚定；不使用 privileged rollback flag。
+- hard block 仅用于：观测/历史不可用、明确不可恢复、没有任何合法 transition payload、预算耗尽、completed/stopped。不得用任意 fallback threshold 把 non-discriminative detector 变成 gate。
+- calibration 必须允许 `not_deployable`。VAL 上没有正辨别力时不产生运行阈值，也不使用 stale/default 阈值做正式 closed-loop 结果。
 
-训练提供连续U=4个推理点的小unroll，首点由预测locator初始化，后续使用模型自己的p/u与已观测历史。真值stage只进loss，不能在每步赋值belief=onehot(gt)。
+训练组织不要求为每条 actor sample 做 U=4 完整 diffusion unroll。主 actor 保持 BPP-style random single-query update；effect 分支使用真实 causal reference + native current evidence（额外长历史可保留低维 action/proprio 摘要）。连续多点 runtime sequence 用于验证 progress dynamics/恢复，而非把每个动作 loss 重复 U 次。若实现仍保留多点 auxiliary sequence，其 pointwise loss 必须说明必要性与计算预算。
 
-softfusion可保留梯度，但threshold/日志提交属于离散运行逻辑；明确detach边界并记录。为避免动作loss故意把verifier变成任意gate，DEFAULT actor对已经形成的β执行stop_gradient；L_match/L_loc仍联合训练b模块，actor通过lookup和g正常反传。这是新增的梯度边界设计，用户审阅后固定，不能在结果差时隐蔽更换。
-
-原BPP以随机receding samples训练；新增statefulunroll由新dataset wrapper产生，不允许将彼此无关episode的四个随机样本当时间序列。
+该更新保持所有学习模块：Prompt Structure、Selector、Locator、Change/Execution Evidence Encoder、Effect Verifier、Stage-Aware Lookup 与原 FiLM-CNN diffusion actor。改变的是 learned progress evidence 的控制职责：它指导**读什么 requirement、何时提交 progress**，而不是成为容易拒绝一切动作的外部 FSM。
 
 ---
 
