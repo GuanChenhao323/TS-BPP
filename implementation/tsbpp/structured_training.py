@@ -110,7 +110,8 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         self.progress_alignment_config = ProgressAlignmentConfig(**(progress_alignment_config or {}))
         self.progress_aligner = SoftMonotoneAligner(
             self.progress_alignment_config.temperature,
-            self.progress_alignment_config.drop_score)
+            self.progress_alignment_config.drop_score,
+            self.progress_alignment_config.score_mode)
         self.unroll_steps = unroll_steps
         # Register under obs_encoder: native optimizer grouping and EMA include
         # the new projection exactly once, without a second visual backbone.
@@ -372,9 +373,12 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         """Final-W locator/effect targets from detached learned progress posteriors."""
         prompt_progress = encoding.diagnostics.get("progress_embeddings")
         state_support = encoding.diagnostics.get("state_chunk_support")
+        state_weight = encoding.diagnostics.get("state_expected_evidence_count")
+        transition_weight = encoding.diagnostics.get("transition_expected_evidence_count")
         if (prompt_progress is None or state_support is None
+                or state_weight is None or transition_weight is None
                 or prompt_progress.shape[0] != 1 or state_support.shape[0] != 1):
-            raise ValueError("W-CRPA requires prompt progress embeddings and predicted state support")
+            raise ValueError("W-CRPA requires progress embeddings and predicted state/transition support")
         current_progress = self.obs_encoder.encode_current_progress(current_tokens)
         reference_progress, reference_valid = None, None
         if step.comparison_reference is not None:
@@ -391,7 +395,9 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             current_progress, prompt_progress[0], state_support[0],
             temperature=self.progress_alignment_config.target_temperature,
             reference_progress=reference_progress,
-            reference_valid=reference_valid)
+            reference_valid=reference_valid,
+            state_support_weight=state_weight,
+            transition_support_weight=transition_weight)
         losses, denominators = weak_locator_effect_loss(
             scores["located"]["logits"], scores["effect"]["logits"], targets,
             locator_valid=scores["state_valid"],
@@ -410,6 +416,9 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             "locator_weight_sum": denominators["locator"],
             "effect_weight_sum": denominators["match"],
             "mean_locator_confidence": float(targets["locator_weight"].mean().detach()),
+            "mean_state_support_weight": float(state_weight.detach().float().clamp(max=1).mean()),
+            "mean_transition_support_weight": float(
+                transition_weight.detach().float().clamp(max=1).mean()) if len(transition_weight) else 0.,
             "effect_target_mean": (None if "effect_target" not in targets else
                                    float(targets["effect_target"].mean().detach())),
             "target_stop_gradient": True,
