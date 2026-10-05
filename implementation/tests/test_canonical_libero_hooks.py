@@ -245,6 +245,34 @@ class CanonicalHookTests(unittest.TestCase):
         self.assertTrue(first.requires_epoch_shuffle())
         self.assert_distinct_pairs(first)
 
+    def test_explicit_recovery_episode_is_query_data_but_never_a_prompt(self):
+        self.shape.use_prompting = True
+        recovery_path = self.base / "suite_a_recovery.hdf5"
+        with h5py.File(self.records[0]["canonical_path"], "r") as source, h5py.File(recovery_path, "w") as target:
+            source.copy("data/demo_0", target.require_group("data"), name="recovery_0")
+        recovery_uid = "suite/a::recovery::0"
+        recovery_record = dict(
+            status="success", verified=True, canonical_published=True,
+            task_uid="suite/a", language="same task text",
+            canonical_path=str(recovery_path),
+            episodes=[dict(demo_key="recovery_0", episode_uid=recovery_uid,
+                           role="train", length=6, is_error_correction=True)])
+        dataset = self.dataset(
+            additional_manifest_paths=[recovery_record],
+            additional_train_episode_uids=[recovery_uid])
+        replay, sampler = dataset.replay_buffer, dataset.sampler
+        self.assertEqual(replay.n_episodes, 3)
+        self.assertEqual(replay.meta["is_episode_error_correction"].tolist(),
+                         [False, False, True])
+        self.assertTrue(replay.is_task_error_correction[-1])
+        query_task_indices = sampler.indices[:, 2].astype(np.int64)
+        self.assertTrue(np.isin(2, query_task_indices))
+        self.assertFalse(replay.is_task_error_correction[sampler.prompt_indices].any())
+        validation = dataset.get_validation_dataset()
+        self.addCleanup(validation.replay_buffer.close)
+        self.assertEqual(validation.replay_buffer.n_episodes, 1)
+        self.assertFalse(validation.replay_buffer.is_task_error_correction.any())
+
     def test_strict_pairing_keeps_mask_and_non_ec_prompt_constraints(self):
         self.shape.use_prompting = True
         for demo in (2, 3):
