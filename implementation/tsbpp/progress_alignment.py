@@ -29,13 +29,15 @@ class ProgressAlignmentConfig:
     terminal_weight: float = .25
     cycle_weight: float = 1.0
     target_temperature: float = .1
+    content_anchor_weight: float = .1
     score_mode: str = "dual_softmax"
 
     def __post_init__(self):
         positive = (self.temperature, self.contrastive_temperature,
                     self.target_temperature)
         nonnegative = (self.nce_weight, self.mass_weight,
-                       self.terminal_weight, self.cycle_weight)
+                       self.terminal_weight, self.cycle_weight,
+                       self.content_anchor_weight)
         if (any(not math.isfinite(v) or v <= 0 for v in positive)
                 or not math.isfinite(self.drop_score)
                 or not 0 <= self.min_match_mass <= 1
@@ -84,6 +86,10 @@ class ProgressStateEncoder(nn.Module):
         self.mlp = nn.Sequential(
             nn.Linear(dim, hidden_dim), nn.GELU(), nn.Linear(hidden_dim, progress_dim))
         self.progress_norm = nn.LayerNorm(progress_dim)
+        # Cheap anti-collapse content anchor.  It reconstructs only a detached
+        # state-content summary from z; no time/index/action/GT signal enters.
+        self.content_decoder = nn.Sequential(
+            nn.Linear(progress_dim, hidden_dim), nn.GELU(), nn.Linear(hidden_dim, dim))
 
     def _pool(self, tokens: Tensor, padding_mask: Tensor | None = None) -> Tensor:
         if tokens.ndim != 3 or tokens.shape[-1] != self.dim or not tokens.is_floating_point():
@@ -115,6 +121,32 @@ class ProgressStateEncoder(nn.Module):
 
     def encode_current(self, current_tokens: Tensor, padding_mask: Tensor | None = None) -> Tensor:
         return self._pool(current_tokens, padding_mask=padding_mask)
+
+    def content_targets(self, chunks: list[Tensor]) -> Tensor:
+        """Detached per-chunk state-content summaries for anti-collapse anchoring."""
+        if not chunks:
+            raise ValueError("Progress prompt needs nonempty chunks")
+        targets = []
+        for chunk in chunks:
+            if (chunk.ndim != 2 or chunk.shape[-1] != self.dim
+                    or not chunk.is_floating_point() or not torch.isfinite(chunk).all()
+                    or len(chunk) < 1):
+                raise ValueError("Progress content target chunks must be finite [N,D]")
+            summary = self.token_norm(chunk).mean(0)
+            targets.append(F.normalize(summary, dim=-1, eps=1e-8))
+        return torch.stack(targets).detach()
+
+    def content_anchor_loss(self, progress: Tensor, targets: Tensor) -> Tensor:
+        """Prevent a constant progress code without imposing a time/stage label."""
+        if (progress.ndim != 2 or targets.ndim != 2
+                or progress.shape[0] != targets.shape[0]
+                or progress.shape[1] != self.progress_dim
+                or targets.shape[1] != self.dim
+                or not torch.isfinite(progress).all()
+                or not torch.isfinite(targets).all()):
+            raise ValueError("Progress/content anchor shapes are incompatible")
+        prediction = F.normalize(self.content_decoder(progress), dim=-1, eps=1e-8)
+        return (1 - F.cosine_similarity(prediction, targets.detach(), dim=-1)).mean()
 
 
 class SoftMonotoneAligner(nn.Module):
