@@ -1,0 +1,1905 @@
+{
+  "optimizer_update_index": 1,
+  "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_44",
+  "paired_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_47",
+  "third_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_38",
+  "rows": [
+    {
+      "original_row": 0,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+      "observation_index": 83,
+      "observation_time": 4.449999999999737,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 35,
+        "observation_time": 2.050000000000001
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 1,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_40",
+      "observation_index": 32,
+      "observation_time": 1.9000000000000015,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 26,
+        "observation_time": 1.6000000000000012
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 2,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_37",
+      "observation_index": 112,
+      "observation_time": 5.899999999999578,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 39,
+        "observation_time": 2.249999999999979
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 3,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_10",
+      "observation_index": 146,
+      "observation_time": 7.59999999999939,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 7,
+        "observation_time": 0.6500000000000005
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 4,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+      "observation_index": 74,
+      "observation_time": 3.9999999999997864,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 65,
+        "observation_time": 3.549999999999836
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 5,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_48",
+      "observation_index": 30,
+      "observation_time": 1.8000000000000014,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 4,
+        "observation_time": 0.5000000000000003
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 6,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_8",
+      "observation_index": 131,
+      "observation_time": 6.849999999999473,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 83,
+        "observation_time": 4.449999999999737
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 7,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+      "observation_index": 122,
+      "observation_time": 6.3999999999995225,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 73,
+        "observation_time": 3.949999999999792
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 8,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_37",
+      "observation_index": 10,
+      "observation_time": 0.8000000000000006,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 9,
+        "observation_time": 0.7500000000000006
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 9,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_4",
+      "observation_index": 14,
+      "observation_time": 1.0000000000000007,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 9,
+        "observation_time": 0.7500000000000006
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 10,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+      "observation_index": 40,
+      "observation_time": 2.2999999999999736,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 30,
+        "observation_time": 1.8000000000000014
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 11,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_40",
+      "observation_index": 111,
+      "observation_time": 5.849999999999583,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 91,
+        "observation_time": 4.849999999999693
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 12,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+      "observation_index": 142,
+      "observation_time": 7.399999999999412,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 132,
+        "observation_time": 6.8999999999994674
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 13,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_1",
+      "observation_index": 77,
+      "observation_time": 4.14999999999977,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 40,
+        "observation_time": 2.2999999999999736
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 14,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_3",
+      "observation_index": 112,
+      "observation_time": 5.899999999999578,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 30,
+        "observation_time": 1.8000000000000014
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 15,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_8",
+      "observation_index": 10,
+      "observation_time": 0.8000000000000006,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 5,
+        "observation_time": 0.5500000000000004
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 16,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_15",
+      "observation_index": 8,
+      "observation_time": 0.7000000000000005,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 7,
+        "observation_time": 0.6500000000000005
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 17,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_10",
+      "observation_index": 46,
+      "observation_time": 2.5999999999999406,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 5,
+        "observation_time": 0.5500000000000004
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 18,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_48",
+      "observation_index": 108,
+      "observation_time": 5.6999999999996,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 2,
+        "observation_time": 0.40000000000000024
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 19,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_15",
+      "observation_index": 20,
+      "observation_time": 1.300000000000001,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 9,
+        "observation_time": 0.7500000000000006
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 20,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_10",
+      "observation_index": 79,
+      "observation_time": 4.249999999999759,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 59,
+        "observation_time": 3.249999999999869
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 21,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_37",
+      "observation_index": 88,
+      "observation_time": 4.69999999999971,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 27,
+        "observation_time": 1.6500000000000012
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 22,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+      "observation_index": 53,
+      "observation_time": 2.949999999999902,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 3,
+        "observation_time": 0.4500000000000003
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 23,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_8",
+      "observation_index": 130,
+      "observation_time": 6.7999999999994785,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 107,
+        "observation_time": 5.649999999999605
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 24,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_4",
+      "observation_index": 122,
+      "observation_time": 6.3999999999995225,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 97,
+        "observation_time": 5.14999999999966
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 25,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_25",
+      "observation_index": 57,
+      "observation_time": 3.14999999999988,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 18,
+        "observation_time": 1.2000000000000008
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 26,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_15",
+      "observation_index": 36,
+      "observation_time": 2.0999999999999956,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 15,
+        "observation_time": 1.0500000000000007
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 27,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_25",
+      "observation_index": 67,
+      "observation_time": 3.649999999999825,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 42,
+        "observation_time": 2.3999999999999626
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 28,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_3",
+      "observation_index": 85,
+      "observation_time": 4.549999999999726,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 28,
+        "observation_time": 1.7000000000000013
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 29,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_1",
+      "observation_index": 0,
+      "observation_time": 0.30000000000000016,
+      "query_valid": true,
+      "reference_identity": null,
+      "reference_token_valid": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "original_row": 30,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_3",
+      "observation_index": 59,
+      "observation_time": 3.249999999999869,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 7,
+        "observation_time": 0.6500000000000005
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 31,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_19",
+      "observation_index": 194,
+      "observation_time": 9.999999999999993,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 187,
+        "observation_time": 9.649999999999876
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 32,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+      "observation_index": 96,
+      "observation_time": 5.099999999999666,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 75,
+        "observation_time": 4.049999999999781
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 33,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_37",
+      "observation_index": 38,
+      "observation_time": 2.1999999999999846,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 29,
+        "observation_time": 1.7500000000000013
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 34,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_19",
+      "observation_index": 144,
+      "observation_time": 7.499999999999401,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 140,
+        "observation_time": 7.299999999999423
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 35,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_19",
+      "observation_index": 142,
+      "observation_time": 7.399999999999412,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 61,
+        "observation_time": 3.349999999999858
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 36,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_10",
+      "observation_index": 134,
+      "observation_time": 6.999999999999456,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 34,
+        "observation_time": 2.0000000000000013
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 37,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_12",
+      "observation_index": 144,
+      "observation_time": 7.499999999999401,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 117,
+        "observation_time": 6.14999999999955
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 38,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_15",
+      "observation_index": 55,
+      "observation_time": 3.049999999999891,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 14,
+        "observation_time": 1.0000000000000007
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 39,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_20",
+      "observation_index": 76,
+      "observation_time": 4.099999999999776,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 54,
+        "observation_time": 2.9999999999998965
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 40,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_33",
+      "observation_index": 163,
+      "observation_time": 8.449999999999475,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 42,
+        "observation_time": 2.3999999999999626
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 41,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_40",
+      "observation_index": 133,
+      "observation_time": 6.949999999999462,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 66,
+        "observation_time": 3.5999999999998304
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 42,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_12",
+      "observation_index": 102,
+      "observation_time": 5.399999999999633,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 68,
+        "observation_time": 3.6999999999998194
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 43,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_33",
+      "observation_index": 143,
+      "observation_time": 7.449999999999407,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 135,
+        "observation_time": 7.049999999999451
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 44,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+      "observation_index": 30,
+      "observation_time": 1.8000000000000014,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 1,
+        "observation_time": 0.3500000000000002
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 45,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_12",
+      "observation_index": 9,
+      "observation_time": 0.7500000000000006,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 6,
+        "observation_time": 0.6000000000000004
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 46,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_1",
+      "observation_index": 98,
+      "observation_time": 5.199999999999655,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 83,
+        "observation_time": 4.449999999999737
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 47,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_19",
+      "observation_index": 130,
+      "observation_time": 6.7999999999994785,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 122,
+        "observation_time": 6.3999999999995225
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 48,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_1",
+      "observation_index": 133,
+      "observation_time": 6.949999999999462,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 108,
+        "observation_time": 5.6999999999996
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 49,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_12",
+      "observation_index": 108,
+      "observation_time": 5.6999999999996,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 93,
+        "observation_time": 4.949999999999682
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 50,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_3",
+      "observation_index": 98,
+      "observation_time": 5.199999999999655,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 46,
+        "observation_time": 2.5999999999999406
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 51,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_15",
+      "observation_index": 89,
+      "observation_time": 4.749999999999704,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 81,
+        "observation_time": 4.349999999999748
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 52,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_24",
+      "observation_index": 165,
+      "observation_time": 8.549999999999509,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 0,
+        "observation_time": 0.30000000000000016
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 53,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_37",
+      "observation_index": 142,
+      "observation_time": 7.399999999999412,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 108,
+        "observation_time": 5.6999999999996
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 54,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_48",
+      "observation_index": 60,
+      "observation_time": 3.2999999999998635,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 43,
+        "observation_time": 2.449999999999957
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 55,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_1",
+      "observation_index": 84,
+      "observation_time": 4.499999999999732,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 8,
+        "observation_time": 0.7000000000000005
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 56,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_33",
+      "observation_index": 31,
+      "observation_time": 1.8500000000000014,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 1,
+        "observation_time": 0.3500000000000002
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 57,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+      "observation_index": 98,
+      "observation_time": 5.199999999999655,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 6,
+        "observation_time": 0.6000000000000004
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 58,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_3",
+      "observation_index": 70,
+      "observation_time": 3.7999999999998084,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 65,
+        "observation_time": 3.549999999999836
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 59,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_20",
+      "observation_index": 106,
+      "observation_time": 5.599999999999611,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 96,
+        "observation_time": 5.099999999999666
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 60,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_10",
+      "observation_index": 6,
+      "observation_time": 0.6000000000000004,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 2,
+        "observation_time": 0.40000000000000024
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 61,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_33",
+      "observation_index": 115,
+      "observation_time": 6.049999999999561,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 108,
+        "observation_time": 5.6999999999996
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 62,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_33",
+      "observation_index": 59,
+      "observation_time": 3.249999999999869,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 25,
+        "observation_time": 1.5500000000000012
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 63,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_33",
+      "observation_index": 128,
+      "observation_time": 6.6999999999994895,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 38,
+        "observation_time": 2.1999999999999846
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 64,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_20",
+      "observation_index": 157,
+      "observation_time": 8.149999999999375,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 156,
+        "observation_time": 8.099999999999358
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 65,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_8",
+      "observation_index": 48,
+      "observation_time": 2.6999999999999296,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 29,
+        "observation_time": 1.7500000000000013
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 66,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_37",
+      "observation_index": 78,
+      "observation_time": 4.199999999999765,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 21,
+        "observation_time": 1.350000000000001
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 67,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_48",
+      "observation_index": 46,
+      "observation_time": 2.5999999999999406,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 24,
+        "observation_time": 1.500000000000001
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 68,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_19",
+      "observation_index": 114,
+      "observation_time": 5.999999999999567,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 101,
+        "observation_time": 5.349999999999638
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 69,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_40",
+      "observation_index": 68,
+      "observation_time": 3.6999999999998194,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 13,
+        "observation_time": 0.9500000000000007
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 70,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_15",
+      "observation_index": 156,
+      "observation_time": 8.099999999999358,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 137,
+        "observation_time": 7.14999999999944
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 71,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_40",
+      "observation_index": 175,
+      "observation_time": 9.049999999999676,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 143,
+        "observation_time": 7.449999999999407
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 72,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_20",
+      "observation_index": 141,
+      "observation_time": 7.349999999999418,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 121,
+        "observation_time": 6.349999999999528
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 73,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_20",
+      "observation_index": 61,
+      "observation_time": 3.349999999999858,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 16,
+        "observation_time": 1.1000000000000008
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 74,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_24",
+      "observation_index": 49,
+      "observation_time": 2.749999999999924,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 36,
+        "observation_time": 2.0999999999999956
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 75,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+      "observation_index": 144,
+      "observation_time": 7.499999999999401,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 90,
+        "observation_time": 4.799999999999699
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 76,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_20",
+      "observation_index": 44,
+      "observation_time": 2.4999999999999516,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 3,
+        "observation_time": 0.4500000000000003
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 77,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+      "observation_index": 48,
+      "observation_time": 2.6999999999999296,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 6,
+        "observation_time": 0.6000000000000004
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 78,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_24",
+      "observation_index": 10,
+      "observation_time": 0.8000000000000006,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 3,
+        "observation_time": 0.4500000000000003
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 79,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_19",
+      "observation_index": 155,
+      "observation_time": 8.049999999999342,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 84,
+        "observation_time": 4.499999999999732
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 80,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_19",
+      "observation_index": 14,
+      "observation_time": 1.0000000000000007,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 6,
+        "observation_time": 0.6000000000000004
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 81,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_12",
+      "observation_index": 32,
+      "observation_time": 1.9000000000000015,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 9,
+        "observation_time": 0.7500000000000006
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 82,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_3",
+      "observation_index": 86,
+      "observation_time": 4.599999999999721,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 75,
+        "observation_time": 4.049999999999781
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 83,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_1",
+      "observation_index": 165,
+      "observation_time": 8.549999999999509,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 80,
+        "observation_time": 4.299999999999754
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 84,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+      "observation_index": 140,
+      "observation_time": 7.299999999999423,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 135,
+        "observation_time": 7.049999999999451
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 85,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_25",
+      "observation_index": 51,
+      "observation_time": 2.849999999999913,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 29,
+        "observation_time": 1.7500000000000013
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 86,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_25",
+      "observation_index": 1,
+      "observation_time": 0.3500000000000002,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 0,
+        "observation_time": 0.30000000000000016
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 87,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_12",
+      "observation_index": 25,
+      "observation_time": 1.5500000000000012,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 22,
+        "observation_time": 1.400000000000001
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 88,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+      "observation_index": 95,
+      "observation_time": 5.049999999999671,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 31,
+        "observation_time": 1.8500000000000014
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 89,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_48",
+      "observation_index": 130,
+      "observation_time": 6.7999999999994785,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 107,
+        "observation_time": 5.649999999999605
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 90,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_25",
+      "observation_index": 96,
+      "observation_time": 5.099999999999666,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 47,
+        "observation_time": 2.649999999999935
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 91,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_24",
+      "observation_index": 162,
+      "observation_time": 8.399999999999459,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 55,
+        "observation_time": 3.049999999999891
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 92,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_3",
+      "observation_index": 27,
+      "observation_time": 1.6500000000000012,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 1,
+        "observation_time": 0.3500000000000002
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 93,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_25",
+      "observation_index": 114,
+      "observation_time": 5.999999999999567,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 84,
+        "observation_time": 4.499999999999732
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 94,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+      "observation_index": 165,
+      "observation_time": 8.549999999999509,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 161,
+        "observation_time": 8.349999999999442
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 95,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_33",
+      "observation_index": 50,
+      "observation_time": 2.7999999999999186,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 44,
+        "observation_time": 2.4999999999999516
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 96,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+      "observation_index": 21,
+      "observation_time": 1.350000000000001,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 8,
+        "observation_time": 0.7000000000000005
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 97,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_48",
+      "observation_index": 36,
+      "observation_time": 2.0999999999999956,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 33,
+        "observation_time": 1.9500000000000015
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 98,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+      "observation_index": 37,
+      "observation_time": 2.14999999999999,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 8,
+        "observation_time": 0.7000000000000005
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "original_row": 99,
+      "step_index": 0,
+      "query_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+      "observation_index": 25,
+      "observation_time": 1.5500000000000012,
+      "query_valid": true,
+      "reference_identity": {
+        "observation_index": 20,
+        "observation_time": 1.300000000000001
+      },
+      "reference_token_valid": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  ]
+}

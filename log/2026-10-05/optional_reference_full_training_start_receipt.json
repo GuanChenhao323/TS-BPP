@@ -1,0 +1,746 @@
+{
+  "status": "six_rank_optimizer_updates_verified",
+  "observed_utc": "2026-10-05T13:14:38.162032+00:00",
+  "physical_gpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261005_contract07_6gpu",
+  "progress": [
+    {
+      "status": "optimizer_training",
+      "pid": 1024258,
+      "rank": 0,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 7,
+      "global_step": 6,
+      "observed_loss": 2.83296537399292
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 1024259,
+      "rank": 1,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 7,
+      "global_step": 6,
+      "observed_loss": 3.0595669746398926
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 1024260,
+      "rank": 2,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 7,
+      "global_step": 6,
+      "observed_loss": 2.8627045154571533
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 1024261,
+      "rank": 3,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 7,
+      "global_step": 6,
+      "observed_loss": 3.0723369121551514
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 1024262,
+      "rank": 4,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 7,
+      "global_step": 6,
+      "observed_loss": 3.1070802211761475
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 1024263,
+      "rank": 5,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 7,
+      "global_step": 6,
+      "observed_loss": 2.98816180229187
+    }
+  ],
+  "updates": [
+    {
+      "rank": 0,
+      "recorded_updates": 7,
+      "metrics": {
+        "grad_norm": 4.198843955993652,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 2.83296537399292,
+        "global_step": 6,
+        "grad_steps": 7,
+        "epoch": 0,
+        "lr": 1.3781034671333261e-06,
+        "iterations_per_second": 0.0467897053018878,
+        "joint/selection": 0.87890625,
+        "joint/boundary": 12.956485748291016,
+        "joint/progress": 1.894287347793579,
+        "joint/requirement_consistency": 0.03552137315273285,
+        "joint/action": 1.0425729751586914,
+        "joint/locator": 2.302549123764038,
+        "joint/match": 0.7029025554656982,
+        "joint/invariance": 0.04229659214615822
+      },
+      "loss_denominators": {
+        "selection": 1.0,
+        "boundary": 0.5534974932670593,
+        "progress": 1.0,
+        "requirement_consistency": 10.47831916809082,
+        "action": 1441.0,
+        "locator": 10.460954666137695,
+        "match": 0.5795124769210815,
+        "invariance": 1441.0
+      },
+      "query_rows": 100,
+      "gradient_groups": {
+        "_dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "trainable": 308,
+          "finite": true,
+          "nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "trainable": 18,
+          "finite": true,
+          "nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "trainable": 165,
+          "finite": true,
+          "nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "trainable": 44,
+          "finite": true,
+          "nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "trainable": 6,
+          "finite": true,
+          "nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "trainable": 40,
+          "finite": true,
+          "nonzero": 40
+        },
+        "obs_encoder.progress_encoder": {
+          "trainable": 19,
+          "finite": true,
+          "nonzero": 19
+        },
+        "obs_encoder.lookup": {
+          "trainable": 108,
+          "finite": true,
+          "nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "trainable": 9,
+          "finite": true,
+          "nonzero": 9
+        },
+        "model": {
+          "trainable": 148,
+          "finite": true,
+          "nonzero": 148
+        },
+        "normalizer": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        }
+      }
+    },
+    {
+      "rank": 1,
+      "recorded_updates": 7,
+      "metrics": {
+        "grad_norm": 4.198843955993652,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 3.0595669746398926,
+        "global_step": 6,
+        "grad_steps": 7,
+        "epoch": 0,
+        "lr": 1.3781034671333261e-06,
+        "iterations_per_second": 0.04647543915608138,
+        "joint/selection": 0.86328125,
+        "joint/boundary": 13.577016830444336,
+        "joint/progress": 2.1163949966430664,
+        "joint/requirement_consistency": 0.06213877722620964,
+        "joint/action": 1.038332462310791,
+        "joint/locator": 3.761277914047241,
+        "joint/match": 0.696269154548645,
+        "joint/invariance": 0.0433693565428257
+      },
+      "loss_denominators": {
+        "selection": 1.0,
+        "boundary": 0.21228614697853723,
+        "progress": 1.0,
+        "requirement_consistency": 14.831621646881104,
+        "action": 1522.0,
+        "locator": 15.316947937011719,
+        "match": 21.543962478637695,
+        "invariance": 1522.0
+      },
+      "query_rows": 100,
+      "gradient_groups": {
+        "_dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "trainable": 308,
+          "finite": true,
+          "nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "trainable": 18,
+          "finite": true,
+          "nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "trainable": 165,
+          "finite": true,
+          "nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "trainable": 44,
+          "finite": true,
+          "nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "trainable": 6,
+          "finite": true,
+          "nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "trainable": 40,
+          "finite": true,
+          "nonzero": 40
+        },
+        "obs_encoder.progress_encoder": {
+          "trainable": 19,
+          "finite": true,
+          "nonzero": 19
+        },
+        "obs_encoder.lookup": {
+          "trainable": 108,
+          "finite": true,
+          "nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "trainable": 9,
+          "finite": true,
+          "nonzero": 9
+        },
+        "model": {
+          "trainable": 148,
+          "finite": true,
+          "nonzero": 148
+        },
+        "normalizer": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        }
+      }
+    },
+    {
+      "rank": 2,
+      "recorded_updates": 7,
+      "metrics": {
+        "grad_norm": 4.198843955993652,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 2.8627045154571533,
+        "global_step": 6,
+        "grad_steps": 7,
+        "epoch": 0,
+        "lr": 1.3781034671333261e-06,
+        "iterations_per_second": 0.04679166222750769,
+        "joint/selection": 0.875,
+        "joint/boundary": 13.19327163696289,
+        "joint/progress": 1.8339776992797852,
+        "joint/requirement_consistency": 0.029545538127422333,
+        "joint/action": 1.065110206604004,
+        "joint/locator": 2.196695327758789,
+        "joint/match": 0.7041293382644653,
+        "joint/invariance": 0.04869062453508377
+      },
+      "loss_denominators": {
+        "selection": 1.0,
+        "boundary": 0.5302989880243937,
+        "progress": 1.0,
+        "requirement_consistency": 9.188905715942383,
+        "action": 1416.0,
+        "locator": 15.142187118530273,
+        "match": 0.8745396733283997,
+        "invariance": 1416.0
+      },
+      "query_rows": 100,
+      "gradient_groups": {
+        "_dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "trainable": 308,
+          "finite": true,
+          "nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "trainable": 18,
+          "finite": true,
+          "nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "trainable": 165,
+          "finite": true,
+          "nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "trainable": 44,
+          "finite": true,
+          "nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "trainable": 6,
+          "finite": true,
+          "nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "trainable": 40,
+          "finite": true,
+          "nonzero": 40
+        },
+        "obs_encoder.progress_encoder": {
+          "trainable": 19,
+          "finite": true,
+          "nonzero": 19
+        },
+        "obs_encoder.lookup": {
+          "trainable": 108,
+          "finite": true,
+          "nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "trainable": 9,
+          "finite": true,
+          "nonzero": 9
+        },
+        "model": {
+          "trainable": 148,
+          "finite": true,
+          "nonzero": 148
+        },
+        "normalizer": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        }
+      }
+    },
+    {
+      "rank": 3,
+      "recorded_updates": 7,
+      "metrics": {
+        "grad_norm": 4.198843955993652,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 3.0723369121551514,
+        "global_step": 6,
+        "grad_steps": 7,
+        "epoch": 0,
+        "lr": 1.3781034671333261e-06,
+        "iterations_per_second": 0.04665680811761611,
+        "joint/selection": 0.86328125,
+        "joint/boundary": 13.686161041259766,
+        "joint/progress": 2.2863259315490723,
+        "joint/requirement_consistency": 0.0401884987950325,
+        "joint/action": 1.047527551651001,
+        "joint/locator": 3.525296688079834,
+        "joint/match": 0.7002307772636414,
+        "joint/invariance": 0.04270275682210922
+      },
+      "loss_denominators": {
+        "selection": 1.0,
+        "boundary": 0.049503800769646965,
+        "progress": 1.0,
+        "requirement_consistency": 8.697175105412802,
+        "action": 1536.0,
+        "locator": 4.975843906402588,
+        "match": 0.6789548397064209,
+        "invariance": 1536.0
+      },
+      "query_rows": 100,
+      "gradient_groups": {
+        "_dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "trainable": 308,
+          "finite": true,
+          "nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "trainable": 18,
+          "finite": true,
+          "nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "trainable": 165,
+          "finite": true,
+          "nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "trainable": 44,
+          "finite": true,
+          "nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "trainable": 6,
+          "finite": true,
+          "nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "trainable": 40,
+          "finite": true,
+          "nonzero": 40
+        },
+        "obs_encoder.progress_encoder": {
+          "trainable": 19,
+          "finite": true,
+          "nonzero": 19
+        },
+        "obs_encoder.lookup": {
+          "trainable": 108,
+          "finite": true,
+          "nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "trainable": 9,
+          "finite": true,
+          "nonzero": 9
+        },
+        "model": {
+          "trainable": 148,
+          "finite": true,
+          "nonzero": 148
+        },
+        "normalizer": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        }
+      }
+    },
+    {
+      "rank": 4,
+      "recorded_updates": 7,
+      "metrics": {
+        "grad_norm": 4.198843955993652,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 3.1070802211761475,
+        "global_step": 6,
+        "grad_steps": 7,
+        "epoch": 0,
+        "lr": 1.3781034671333261e-06,
+        "iterations_per_second": 0.04650779134772727,
+        "joint/selection": 0.8636131882667542,
+        "joint/boundary": 13.659055709838867,
+        "joint/progress": 2.380906105041504,
+        "joint/requirement_consistency": 0.050505198538303375,
+        "joint/action": 1.0514705181121826,
+        "joint/locator": 3.760383367538452,
+        "joint/match": 0.7008780241012573,
+        "joint/invariance": 0.0419711135327816
+      },
+      "loss_denominators": {
+        "selection": 1.0,
+        "boundary": 0.049693084632356964,
+        "progress": 1.0,
+        "requirement_consistency": 8.921831289927164,
+        "action": 1551.0,
+        "locator": 5.913897514343262,
+        "match": 0.9560104608535767,
+        "invariance": 1551.0
+      },
+      "query_rows": 100,
+      "gradient_groups": {
+        "_dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "trainable": 308,
+          "finite": true,
+          "nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "trainable": 18,
+          "finite": true,
+          "nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "trainable": 165,
+          "finite": true,
+          "nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "trainable": 44,
+          "finite": true,
+          "nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "trainable": 6,
+          "finite": true,
+          "nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "trainable": 40,
+          "finite": true,
+          "nonzero": 40
+        },
+        "obs_encoder.progress_encoder": {
+          "trainable": 19,
+          "finite": true,
+          "nonzero": 19
+        },
+        "obs_encoder.lookup": {
+          "trainable": 108,
+          "finite": true,
+          "nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "trainable": 9,
+          "finite": true,
+          "nonzero": 9
+        },
+        "model": {
+          "trainable": 148,
+          "finite": true,
+          "nonzero": 148
+        },
+        "normalizer": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        }
+      }
+    },
+    {
+      "rank": 5,
+      "recorded_updates": 7,
+      "metrics": {
+        "grad_norm": 4.198843955993652,
+        "grad_norm_clipped": 0.3,
+        "train_loss": 2.98816180229187,
+        "global_step": 6,
+        "grad_steps": 7,
+        "epoch": 0,
+        "lr": 1.3781034671333261e-06,
+        "iterations_per_second": 0.046697710265695164,
+        "joint/selection": 0.8671875,
+        "joint/boundary": 13.21717643737793,
+        "joint/progress": 1.963199257850647,
+        "joint/requirement_consistency": 0.03701482340693474,
+        "joint/action": 1.0423885583877563,
+        "joint/locator": 3.5286619663238525,
+        "joint/match": 0.6996650695800781,
+        "joint/invariance": 0.04370303452014923
+      },
+      "loss_denominators": {
+        "selection": 1.0,
+        "boundary": 0.3192419558763504,
+        "progress": 1.0,
+        "requirement_consistency": 16.792272567749023,
+        "action": 1558.0,
+        "locator": 14.127718925476074,
+        "match": 12.178308486938477,
+        "invariance": 1558.0
+      },
+      "query_rows": 100,
+      "gradient_groups": {
+        "_dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder._dummy_variable": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        },
+        "obs_encoder.query_position": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.attention_sink_tokens": {
+          "trainable": 1,
+          "finite": true,
+          "nonzero": 1
+        },
+        "obs_encoder.current_encoder": {
+          "trainable": 308,
+          "finite": true,
+          "nonzero": 308
+        },
+        "obs_encoder.tokenizer": {
+          "trainable": 18,
+          "finite": true,
+          "nonzero": 18
+        },
+        "obs_encoder.structure_encoder": {
+          "trainable": 165,
+          "finite": true,
+          "nonzero": 165
+        },
+        "obs_encoder.evidence_encoder": {
+          "trainable": 44,
+          "finite": true,
+          "nonzero": 44
+        },
+        "obs_encoder.locator": {
+          "trainable": 6,
+          "finite": true,
+          "nonzero": 6
+        },
+        "obs_encoder.verifier": {
+          "trainable": 40,
+          "finite": true,
+          "nonzero": 40
+        },
+        "obs_encoder.progress_encoder": {
+          "trainable": 19,
+          "finite": true,
+          "nonzero": 19
+        },
+        "obs_encoder.lookup": {
+          "trainable": 108,
+          "finite": true,
+          "nonzero": 108
+        },
+        "obs_encoder.history_features": {
+          "trainable": 9,
+          "finite": true,
+          "nonzero": 9
+        },
+        "model": {
+          "trainable": 148,
+          "finite": true,
+          "nonzero": 148
+        },
+        "normalizer": {
+          "trainable": 0,
+          "finite": true,
+          "nonzero": 0
+        }
+      }
+    }
+  ],
+  "gpu_inventory": "0, 31237, 0\n1, 33953, 0\n2, 31889, 0\n3, 28997, 0\n4, 33933, 0\n5, 33783, 0\n6, 0, 0\n7, 0, 0\n",
+  "launcher_pid": 1024241,
+  "scope": "normal-data W-CRPA Chain7 background run; no recovery/P data, completed epoch or rollout success yet"
+}

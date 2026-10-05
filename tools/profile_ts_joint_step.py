@@ -23,6 +23,8 @@ def main():
     parser.add_argument('--visual-chunk-size', type=int, default=16)
     parser.add_argument('--microbatch-size', type=int)
     parser.add_argument('--steps', type=int, default=2)
+    parser.add_argument('--reference-receipts', action='store_true',
+                        help='Save actual encoded reference masks and row sources for each full query batch')
     args = parser.parse_args()
     if args.gpu < 0 or args.out.exists() or args.steps < 2:
         raise ValueError('Require an idle GPU, a fresh output directory and at least two real updates')
@@ -51,6 +53,8 @@ def main():
     microbatch_size = int(cfg.joint_training.microbatch_size) if args.microbatch_size is None else args.microbatch_size
     if microbatch_size < 1 or args.visual_chunk_size < 1:
         raise ValueError('Require positive execution-only query and visual chunk sizes')
+    if args.reference_receipts and microbatch_size != 100:
+        raise ValueError('Source-indexed reference receipts require the complete 100-row microbatch')
     if (cfg.dataloader.batch_size != 100 or cfg.training.mixed_precision != 'bf16'
             or cfg.training.gradient_accumulate_every != 1 or cfg.joint_data.unroll_steps not in (1,4)
             or cfg.joint_data.history_size != 8):
@@ -128,6 +132,33 @@ def main():
                 visited.add(id(module))
         sampler.thread.start()
         iterator = iter(loader)
+        if args.reference_receipts:
+            original_prepare = native.prepare_training_batch
+
+            def prepare_with_receipt(raw_batch, **kwargs):
+                prepared = original_prepare(raw_batch, **kwargs)
+                records = []
+                for step_index, step in enumerate(prepared['steps']):
+                    reference = step.comparison_reference
+                    for row, uid in enumerate(prepared['query_uids']):
+                        identity = None if reference is None else reference.identities[row]
+                        records.append(dict(
+                            original_row=row, step_index=step_index, query_uid=uid,
+                            observation_index=int(step.observation_index[row]),
+                            observation_time=float(step.observation_time[row]),
+                            query_valid=bool(step.query_valid[row]),
+                            reference_identity=(None if identity is None else dict(
+                                observation_index=identity.observation_index,
+                                observation_time=identity.observation_time)),
+                            reference_token_valid=(None if reference is None else
+                                reference.valid[row].detach().cpu().tolist())))
+                write_json(args.out / ('reference_rows.update' + str(index) + '.json'), dict(
+                    optimizer_update_index=index, prompt_uid=prepared['prompt_uid'],
+                    paired_prompt_uid=prepared.get('paired_prompt_uid'),
+                    third_prompt_uid=prepared.get('third_prompt_uid'), rows=records))
+                return prepared
+
+            native.prepare_training_batch = prepare_with_receipt
         for index in range(args.steps):
             torch.cuda.synchronize()
             torch.cuda.reset_peak_memory_stats()
@@ -182,6 +213,9 @@ def main():
                 task_uid=batch['adapter_diagnostics']['task_uid'], prompt_uid=batch['prompt_uid'],
                 temporal_visual=objective['temporal_visual'],
                 utilization_samples=[sample for sample in sampler.samples if begin <= sample['wall_clock'] <= end])
+            if native.supervision_mode == 'weak_progress':
+                row['reference_support'] = [step_report['supervision'].get('reference_support')
+                    for micro in objective['microbatch_reports'] for step_report in micro['steps']]
             report['steps'].append(row)
             report.update(status='profiling', optimizer_updates=index+1)
             write_json(report_path, report)

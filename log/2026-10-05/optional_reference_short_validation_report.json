@@ -1,0 +1,3580 @@
+{
+  "status": "complete",
+  "pid": 1001248,
+  "gpu_permit": {
+    "physical_gpu": 0,
+    "uuid": "GPU-f23ee565-2e4f-d3f8-42f2-6392a92c2f83",
+    "memory_used_mib": 0,
+    "utilization_percent": 0,
+    "pids": [],
+    "self_pid": 1001248,
+    "max_idle_driver_memory_mib": 8,
+    "checked_utc": "2026-10-05T13:03:09.237529+00:00"
+  },
+  "started_utc": "2026-10-05T13:03:15.539711+00:00",
+  "steps": [
+    {
+      "index": 0,
+      "warmup": true,
+      "total_seconds": 13.23115425906144,
+      "data_assembly_fused_seconds": 4.012757078045979,
+      "h2d_seconds": 0.022658833069726825,
+      "logical_forward_backward_seconds": 9.065355625934899,
+      "accelerator_backward_seconds": 0.8240689348895103,
+      "accelerator_backward_calls": 4,
+      "clip_optimizer_scheduler_zero_seconds": 0.09516635583713651,
+      "ema_seconds": 0.03457196708768606,
+      "loss": 3.2324413579776885,
+      "losses": {
+        "selection": 0.8671875,
+        "boundary": 13.48005485534668,
+        "progress": 2.367424249649048,
+        "requirement_consistency": 0.038544632494449615,
+        "action": 1.2192593812942505,
+        "locator": 3.4682669639587402,
+        "match": 0.7610325217247009,
+        "invariance": 0.05419396981596947
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.09594929590821266,
+        "progress": 1.0,
+        "requirement_consistency": 10.470969518025717,
+        "action": 1543.0,
+        "locator": 5.41880989074707,
+        "match": 2.7863516807556152,
+        "invariance": 1543.0
+      },
+      "module_events": [
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.15721165466308593
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016854015350341797
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01684889602661133
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01702604866027832
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01565286445617676
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017671167373657228
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016882688522338866
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017054719924926756
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016962560653686523
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013957119941711426
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.04842905426025391
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.5476075439453125
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.02106675148010254
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.8836259765625
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.023628799438476563
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.523167724609375
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.0057077760696411135
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.006509568214416504
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.016289791107177733
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0016312320232391357
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.017528831481933595
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.033734657287597655
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.01334169578552246
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0012595200538635255
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.016748544692993163
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.02201907157897949
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.1131335678100586
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.022664192199707032
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013453311920166015
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01721855926513672
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01722675132751465
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017316864013671874
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017317888259887695
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.009875455856323241
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01747148895263672
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01723289680480957
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017316864013671874
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017348608016967772
+        }
+      ],
+      "peak_cuda_allocated_bytes": 19107531264,
+      "incomplete_module_events": 0,
+      "peak_cuda_reserved_bytes": 20405288960,
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_6",
+      "temporal_visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 0,
+        "deduplicated": true,
+        "forward_frame_references": 646,
+        "unique_augmented_frames": 646,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_1",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "e60aaa7d669bb6d41699b5140346c6c64b4593c8b23ccb6903906646f8ec139f",
+            "references": 16,
+            "unique_frames": 16
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_47",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "51d62c37258d8bb597a9394786a1df50124e504f8c82f5f2e73fb963f7e73a8f",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_14",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "860c2aef1fb192e0db11677f391c89cc1377a205028036eb93adbb75b9aeaf9d",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_36",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "02ace4c71262b5d37ebe5d7b14117212d2521fc7c385181ef1d48b9f0cdaba8e",
+            "references": 18,
+            "unique_frames": 18
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_49",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "73ab15a0d74eb66f4192051521e16df80f4bd25ebb59763b4a03f7aa73a66333",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_0",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0d2a0fb2129e769717c819fd99786e688082056c6ed1aa40aa5ab2008c8fdb13",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_22",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "1d87eec5436c1bf54671c30ab87847cec8f2c099185c7ca0876b1ad9df89df55",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_41",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "17baecbb7b410f41d8e38f5a797ad79ec775791a9e71331a44b4c8daad3cade3",
+            "references": 26,
+            "unique_frames": 26
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_18",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0f540bea9ab7e43fed4c173e3b1e869eb319f33ed25462f73ca441a8560f50cf",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_31",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "bddab02e4eb3acd56b52d5fa74b3615b00e77cf8f4ca41e196b7ba57c351ac17",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_37",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "75b2137af0aabb6b8f8121c3027b794b9b58e5c9ceeae455006c89061f8642f7",
+            "references": 13,
+            "unique_frames": 13
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_26",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "2403f503ff8e8f93d50f3bb29f9459d91bad426ba62a8f4c02c81b340c4b2db2",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_13",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "ff3aed5e8681d1cfb9fdf4da41c579a465fc6bbdb8f3e6339d04608834b924a8",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_4",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "ebb20f85e90e22d2d4fc9ca9b06acf15cb8aae49f1367b916cf31b2bdb2e1a54",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_30",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "cae8fd2d2b6d64e8e987e771d602f21dfdba35e93a60a9df677dc01c83783476",
+            "references": 3,
+            "unique_frames": 3
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_43",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "b3a7be23855698943a7bd27cf27de2852721e013a064824304f979aea5d433d1",
+            "references": 19,
+            "unique_frames": 19
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_5",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "cb4e590c5306da35116d2c8d8c0bf66052f450c74afe1b8fdc5faadec3504876",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_1",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "08b9c0f79c970efaff39b3f35603c40af2c2efa2cc1aad43520657e3f7ba3df3",
+            "references": 16,
+            "unique_frames": 16
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_47",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "9dc88808985c80dd490cab2cd7f5d8831b242a1077fcb29d9c84c2aec4ec16b3",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_14",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "ca4c1ffbf798c8002e52285b05ee6cd02e3fcb7e63de93561b764187594a206a",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_36",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "4279024472cd6d44a1a998d08aee85e86f6407809cf2a045d8a707c9f2f2094c",
+            "references": 18,
+            "unique_frames": 18
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_49",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "96eda1a2bcbbbe3f4d06404f810309b3d7853c6391a33452d6d4272a59572b2d",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_0",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "c03de61c486f0d9d696acfbea85ed5e004f4f08333a318e03de308c90fe1db0f",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_22",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "5d78e0c55f76c4d32a62fc744d749f8d1b50b2a1c772ab4c910d3980fbefeee7",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_41",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "61cd1e64a0726cb3a9bde54fe04c046e18409a470fa57a1fc0078d6a7b225692",
+            "references": 26,
+            "unique_frames": 26
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_18",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "25cb86fc7381f94cbb1a7804214e1e60ae25859b8122b5c5fa84bda64b5e31ea",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_31",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "78a00d5ce47e91e10549002d592a1e128768c05c488af970dfe1fc9c374f37c4",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_37",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "9d7f2bb93b4f593c159adc9422cbe94bb7a4eb4beeb123e223265591621b57fa",
+            "references": 13,
+            "unique_frames": 13
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_26",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "28c1d1e917f78e5f2e96da381e629151b44f1c8e2ce775f05c9fa3849e8f5fe9",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_13",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "47163479485ebe7b58ff81c4dd3824aec4186d2adfcf7fcd3b115144f1a2b2a7",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_4",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "2d032dbe72e8b12ddc19d84dc411e9ef97b50295d238690f1e1977d0e7a434b6",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_30",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "903d51cbd912c17dd994a469d07925653974ba0b96d343a0c537c6406a755913",
+            "references": 3,
+            "unique_frames": 3
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_43",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e3400c3326a218766e37520fffe85b20123afe8db3eb18e4ccd162dd153f6da1",
+            "references": 19,
+            "unique_frames": 19
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_5",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "de2e6b6edbca74b1e894626a277e66cacd947dc962c17f2a120d639371932707",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_6",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "d29ce89d232791ab22f7c1a25781f6df550a82bcb58b24792024aa69e25c2965",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_6",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "d8f135aa236d5b04159f7aa9970a1fd37db11749419925901799c85fdd2de4d0",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_19",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "10e1b27c83e7a93fe5286ba2ec8b3ee38d3c321e55fbd1feb5037fef51eeaf6d",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_19",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "29e9544cd6ba9609668b80917370c640535c46fa9f798c9952ac4917d3c377b9",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_38",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "646d2db92d9c020d9020b80072b8f825b5b427f0a5a6366059880b2e469625ee",
+            "references": 13,
+            "unique_frames": 13
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5::demo_38",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "6d0a196aa78ee4280edcdfe225fe3759621a8a0209182dd10fbcf695a7c3ccfd",
+            "references": 13,
+            "unique_frames": 13
+          }
+        ],
+        "branches": {
+          "pool": {
+            "references": 572,
+            "unique_frames": 572
+          },
+          "prompt": {
+            "references": 24,
+            "unique_frames": 24
+          },
+          "paired_prompt": {
+            "references": 24,
+            "unique_frames": 24
+          },
+          "third_prompt": {
+            "references": 26,
+            "unique_frames": 26
+          }
+        },
+        "backbone_batches": [
+          {
+            "camera": "agentview_rgb",
+            "view": "query",
+            "images": 286,
+            "forward_calls": 5
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "images": 286,
+            "forward_calls": 5
+          },
+          {
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "images": 37,
+            "forward_calls": 1
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "images": 37,
+            "forward_calls": 1
+          }
+        ],
+        "deduplication_ratio": 1.0,
+        "cross_unroll": {
+          "scope": "current_and_history; union cameras by physical key",
+          "unique_per_row_step": 0,
+          "unique_per_row": 0,
+          "ratio": null
+        },
+        "cross_query_rows": {
+          "scope": "all_query_views_including_comparison_reference",
+          "unique_per_row": 572,
+          "unique_across_rows": 572,
+          "ratio": 1.0
+        }
+      },
+      "utilization_samples": [
+        {
+          "wall_clock": 2066325.013090922,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2066325.614650014,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2066326.215903041,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2066326.814768323,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2066327.417834198,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2066328.017782737,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2066328.617686094,
+          "utilization_percent": 0,
+          "memory_used_mib": 5629
+        },
+        {
+          "wall_clock": 2066329.219474499,
+          "utilization_percent": 17,
+          "memory_used_mib": 6451
+        },
+        {
+          "wall_clock": 2066329.819483398,
+          "utilization_percent": 24,
+          "memory_used_mib": 7535
+        },
+        {
+          "wall_clock": 2066330.418690325,
+          "utilization_percent": 12,
+          "memory_used_mib": 7637
+        },
+        {
+          "wall_clock": 2066331.098559865,
+          "utilization_percent": 0,
+          "memory_used_mib": 7645
+        },
+        {
+          "wall_clock": 2066331.701655939,
+          "utilization_percent": 10,
+          "memory_used_mib": 7953
+        },
+        {
+          "wall_clock": 2066332.302905826,
+          "utilization_percent": 16,
+          "memory_used_mib": 8391
+        },
+        {
+          "wall_clock": 2066332.902040562,
+          "utilization_percent": 16,
+          "memory_used_mib": 8395
+        },
+        {
+          "wall_clock": 2066333.50472382,
+          "utilization_percent": 17,
+          "memory_used_mib": 8397
+        },
+        {
+          "wall_clock": 2066334.103879706,
+          "utilization_percent": 18,
+          "memory_used_mib": 8397
+        },
+        {
+          "wall_clock": 2066334.707276964,
+          "utilization_percent": 24,
+          "memory_used_mib": 17737
+        },
+        {
+          "wall_clock": 2066335.306301458,
+          "utilization_percent": 15,
+          "memory_used_mib": 19999
+        },
+        {
+          "wall_clock": 2066335.905716188,
+          "utilization_percent": 18,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066336.5066598,
+          "utilization_percent": 17,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066337.108470316,
+          "utilization_percent": 15,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066337.78182037,
+          "utilization_percent": 60,
+          "memory_used_mib": 20001
+        }
+      ],
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 100,
+          "missing": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "warmup": false,
+      "total_seconds": 8.945525526069105,
+      "data_assembly_fused_seconds": 3.081947712926194,
+      "h2d_seconds": 0.021964072016999125,
+      "logical_forward_backward_seconds": 5.758656304096803,
+      "accelerator_backward_seconds": 0.5703405218664557,
+      "accelerator_backward_calls": 4,
+      "clip_optimizer_scheduler_zero_seconds": 0.04914682079106569,
+      "ema_seconds": 0.03327182796783745,
+      "loss": 3.107723544791341,
+      "losses": {
+        "selection": 0.8713482618331909,
+        "boundary": 13.239498138427734,
+        "progress": 1.9237947463989258,
+        "requirement_consistency": 0.03772994875907898,
+        "action": 1.1912261247634888,
+        "locator": 3.1796231269836426,
+        "match": 0.7680033445358276,
+        "invariance": 0.05295277386903763
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.2620680133501689,
+        "progress": 1.0,
+        "requirement_consistency": 16.392775535583496,
+        "action": 1510.0,
+        "locator": 10.029570579528809,
+        "match": 1.4763011932373047,
+        "invariance": 1510.0
+      },
+      "module_events": [
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.020175872802734376
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.019528703689575197
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016900096893310547
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01702604866027832
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01623961639404297
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017520639419555666
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016903167724609376
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01700454330444336
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017110015869140623
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013798399925231934
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.019817472457885742
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.34208255004882815
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.020157440185546875
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.38996685791015623
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.018753536224365236
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.3595755615234375
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.004633600234985351
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.004607999801635742
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.014181376457214356
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0010455039739608765
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.009652223587036133
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.01621299171447754
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.008030207633972167
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0009082880020141601
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.011404288291931153
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.015030271530151367
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.015319040298461914
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.013244416236877441
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015694848060607912
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.020165632247924805
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017343488693237305
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.0172410888671875
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017352703094482422
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.009498623847961426
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01745408058166504
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017356800079345702
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017361919403076173
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017342464447021484
+        }
+      ],
+      "peak_cuda_allocated_bytes": 22764597760,
+      "incomplete_module_events": 0,
+      "peak_cuda_reserved_bytes": 23800578048,
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_44",
+      "temporal_visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 1,
+        "deduplicated": true,
+        "forward_frame_references": 630,
+        "unique_augmented_frames": 630,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "f995ae63913c1932dc2bcb9ff19d856111660d4f9bec3bae4e7064acdc540c3d",
+            "references": 23,
+            "unique_frames": 23
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_40",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "ce08c3a5e06c7d3f98b0c2b383ca24e91af6f138da0da7294083ea455cea8b0e",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_37",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "3bed36bb9d95167b0e9c8012d818a2784258df6717cd6b5d3328b5a8de7d0551",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_10",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "03ff6bd04779f01b120e4ec4c86c0cd2479c2ec124c6971f8d161553ef89b934",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_48",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "dec4be3ef9d8869913015311a5274341f7e873a8250b9b7737423aed24d98630",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_8",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "d02c078af402ba8db300172e03b286bd5367348305b4643413ae0403a4c1a451",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_4",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0627b67ac2898380969c4d1353657022457055a665227d1529aee4e67afe4a0d",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "701a93910024a87117d52bb5aaa551b973a5322cc41021f90277968336401bed",
+            "references": 24,
+            "unique_frames": 24
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_1",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "1583420a363dfd3691724129e51654ce2e490911cee3d7f129399857e5a97bf1",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_3",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c39db46eae03babfab36d879b5f73989f3e40a09f1a685d73077a5dde3d3302a",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_15",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "82537489db33fcf18112ec31c45fa9ca2e332e60e9d6ed40e8c98114a1f61026",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_25",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "bdfb7a19b046a927b486ecb72e9bb14164dac144b9f3cb53685bb7b0283e104a",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_19",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "b8076c344ac9c65d9edbfb91f333a92b3c2235fe00fcaca387a92edef1239e31",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_12",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "f1acef52c6d23569da5f3c2197261d72717c7c766beba90ebd3c95dca3e2271e",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_20",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "e00359ff81cfe2ec62d010bfc8c2171bb0427a8be7f92e505c416d057cf1decb",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_33",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "aadf0b1407c420ab744ff072b93aadff9456f4fac31b29829c5a53beb51b9d55",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_24",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "8ba8c1ee438586aeeb95d9e3e69fc91c5f6ee41971de6fd5d8d96fdb96952226",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_28",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "028b928e5e825255917df8aacc53e8342dfb90e809ae5308662ff69060bdebaa",
+            "references": 23,
+            "unique_frames": 23
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_40",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "4d8b0ef4454477528b9024e2a9884445ddc3d655bb69c50835afda845e7138cc",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_37",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "734e9d13d6185ccdd3fbcb77bdeab18725de4fd9b5fff571297fe038f87a7616",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_10",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "55eb6ea5717117493aa6f7124d1917708520bf402b1cf33263e18be7c2a263f4",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_48",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "07d8285f46c01e5818b27bb72e0c44a7ba900ab66c452cb1ff9ab1866fdc9fc7",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_8",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "efa7bd340476e9f0adff0633a82f24c17e85d8b4d2ed7ab741ef50f7a3fd699f",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_4",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "c05c9d43e6c06afff1191f6158f00caa3b3bc9e5443336c19c920aa36c208ec0",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_36",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "d559e5c4ccb30ea0c2fdc138954121f2dce65c44891eedfb30989a4d2e1993e7",
+            "references": 24,
+            "unique_frames": 24
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_1",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "38853e2b32de29adc5037fc89e648265f9020b7a870398d26f3cac377c7d1b5b",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_3",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "82d29963fcaf846dd12a52780403cedd6172347d8e9c31731e941024a4d2e4ba",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_15",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "d00c193c102a982e89f70759777dd4b88372b859b9057356b3ea4d3349252575",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_25",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "38fb4448ea1066d5abf151c33db39b8e3fd827cd87f59c966fa1fac07e63b14a",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_19",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "cb23dfdba99f96e9fa0f674ebbefd6e0ff64dda011f1d4af963576e67bb1bec7",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_12",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a3497e80f576d73db507ea07fbd234e9b0d2187ac0fe417376dd01a826aebb93",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_20",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e2d4bf463a8ab42a1495379220e3903a621671f598fad02a50613a118b3b92c0",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_33",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "3b2971ed3dcb02fe5e82086e277ba088f6e457ba440e338eb98cf1c9c2056449",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_24",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "33c458b98249f1325b0eee83916fe243ed33b582fd1f019276d307b521373917",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_44",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "6b63418407ae52eed8bd346b50784b21ae4b1c248a7a23ab256324f2b3fe8cb9",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_44",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "40cd0fdd1ac44687b7423b6b71d5da2c5f909ea6235ab1c928e5bcf303c52fe2",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_47",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "35bd7b03309a7a576963968f23b241db4a0c74489c471d6728b327e1eeeabd87",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_47",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "9f6c334e60eb0f3ae1580f2af8d412f4d21a01925188ff90268e502560fe3da9",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_38",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "96683a6c13b9554eae0ecf8042b2c9379c20ac502a999110b5251721e367dfe7",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5::demo_38",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "5cdfaff58aa3c368f214e22c72ba951fd51dd066b84b3e058445e66c0efbe32f",
+            "references": 10,
+            "unique_frames": 10
+          }
+        ],
+        "branches": {
+          "pool": {
+            "references": 568,
+            "unique_frames": 568
+          },
+          "prompt": {
+            "references": 20,
+            "unique_frames": 20
+          },
+          "paired_prompt": {
+            "references": 22,
+            "unique_frames": 22
+          },
+          "third_prompt": {
+            "references": 20,
+            "unique_frames": 20
+          }
+        },
+        "backbone_batches": [
+          {
+            "camera": "agentview_rgb",
+            "view": "query",
+            "images": 284,
+            "forward_calls": 5
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "images": 284,
+            "forward_calls": 5
+          },
+          {
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "images": 31,
+            "forward_calls": 1
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "images": 31,
+            "forward_calls": 1
+          }
+        ],
+        "deduplication_ratio": 1.0,
+        "cross_unroll": {
+          "scope": "current_and_history; union cameras by physical key",
+          "unique_per_row_step": 0,
+          "unique_per_row": 0,
+          "ratio": null
+        },
+        "cross_query_rows": {
+          "scope": "all_query_views_including_comparison_reference",
+          "unique_per_row": 568,
+          "unique_across_rows": 568,
+          "ratio": 1.0
+        }
+      },
+      "utilization_samples": [
+        {
+          "wall_clock": 2066338.39150435,
+          "utilization_percent": 23,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066338.991995886,
+          "utilization_percent": 0,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066339.593703639,
+          "utilization_percent": 0,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066340.192999177,
+          "utilization_percent": 0,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066340.791651765,
+          "utilization_percent": 0,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066341.39068805,
+          "utilization_percent": 15,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066341.990502985,
+          "utilization_percent": 12,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066342.5909446,
+          "utilization_percent": 15,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066343.190971009,
+          "utilization_percent": 15,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066343.791068699,
+          "utilization_percent": 18,
+          "memory_used_mib": 20001
+        },
+        {
+          "wall_clock": 2066344.395251058,
+          "utilization_percent": 37,
+          "memory_used_mib": 20829
+        },
+        {
+          "wall_clock": 2066344.992654168,
+          "utilization_percent": 14,
+          "memory_used_mib": 23165
+        },
+        {
+          "wall_clock": 2066345.593181754,
+          "utilization_percent": 14,
+          "memory_used_mib": 23165
+        },
+        {
+          "wall_clock": 2066346.193829382,
+          "utilization_percent": 19,
+          "memory_used_mib": 23165
+        },
+        {
+          "wall_clock": 2066346.828741042,
+          "utilization_percent": 98,
+          "memory_used_mib": 23239
+        }
+      ],
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 99,
+          "missing": 1
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "warmup": false,
+      "total_seconds": 11.763946620980278,
+      "data_assembly_fused_seconds": 3.286673465045169,
+      "h2d_seconds": 0.020616781897842884,
+      "logical_forward_backward_seconds": 8.37162812706083,
+      "accelerator_backward_seconds": 0.8632109679747373,
+      "accelerator_backward_calls": 4,
+      "clip_optimizer_scheduler_zero_seconds": 0.049858640879392624,
+      "ema_seconds": 0.03463576780632138,
+      "loss": 3.1492123576700686,
+      "losses": {
+        "selection": 0.8671875,
+        "boundary": 13.690023422241211,
+        "progress": 2.189375877380371,
+        "requirement_consistency": 0.04374118149280548,
+        "action": 1.1268192529678345,
+        "locator": 3.529792547225952,
+        "match": 0.7589315176010132,
+        "invariance": 0.050530433654785156
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.08423412529130776,
+        "progress": 1.0,
+        "requirement_consistency": 10.991762479146322,
+        "action": 1578.0,
+        "locator": 6.273996353149414,
+        "match": 0.8792123794555664,
+        "invariance": 1578.0
+      },
+      "module_events": [
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017822719573974608
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016966655731201173
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016919551849365236
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01704550361633301
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01590783977508545
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01765068817138672
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016928768157958983
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01697689628601074
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016934911727905275
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.013972479820251465
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.02469478416442871
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.49306008911132815
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.024656896591186524
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.5451796264648437
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.02306559944152832
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.48951910400390625
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.004684800148010254
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.004593664169311523
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.02611199951171875
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0012830719947814942
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.013813759803771973
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.01717862319946289
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.008453120231628418
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0008980479836463929
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.015203328132629394
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.015673343658447265
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.01601638412475586
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.02080460739135742
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.014202879905700684
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01722470474243164
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01721036720275879
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017319936752319336
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017332223892211913
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.010604543685913086
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01722368049621582
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01724825668334961
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017339391708374022
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017333248138427734
+        }
+      ],
+      "peak_cuda_allocated_bytes": 25079248896,
+      "incomplete_module_events": 0,
+      "peak_cuda_reserved_bytes": 26575110144,
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_1",
+      "temporal_visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 2,
+        "deduplicated": true,
+        "forward_frame_references": 662,
+        "unique_augmented_frames": 662,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_9",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "97148e23087e320d9ed6351af14c3b2018d66d4be12f00889d1f683fa1877854",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_43",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0de09bfb61e149468b4e3910541c56795b1db85fe6ea8be89b43da9020f4e10c",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_41",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "2e40bc47d32f034bf6502b55916bc84dc4eaebe900b13da7b5d67e2620366929",
+            "references": 18,
+            "unique_frames": 18
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_5",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "6d2f9323ba977025a1f5575c1f21fbf08e704b2dd224e76dbcffc6428bb1958f",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_35",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "1c1d0816b4788a9dceff20b0761d2bf9fd46fc83e183bbbd9e0bfcf5f2ed02c8",
+            "references": 19,
+            "unique_frames": 19
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_29",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "3e77b10485f3eef4095f9e8a94cb7598a114cd344ea278bbce7d1aa7b412fb89",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_8",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "5d143a37ded4c45c7c4dc8a1135fdb2e60d1f20363d3eff19146f71c9bb2b3fd",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_42",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "3317c65d72f251817a8bd5b3761f0d7770e67c94d14713a143efd176920ccb38",
+            "references": 28,
+            "unique_frames": 28
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_24",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "de7be0613e90e2f41492843e68ad4fdedd4306c4850f66500e2337ed2ad530b1",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_6",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "48c354e78f2b3a4b30547c534971c8f713ee3ed95605748e0e311ed3ee98a8ae",
+            "references": 30,
+            "unique_frames": 30
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_32",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "386ece637b3065c70a1feb7a2298bb1054ebbce98398f77cc48d7bf6709947f6",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_47",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "77c9cef5b38558d8e95f215badbc54855d3f2068e418b24b77d356a3f6e55632",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_27",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "cb08d4ad81ffb2429d02810568bebda98d120bcff9fd184d2257145fcd789150",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_15",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "714e4ece612fd742b39528024a7ff423bfd04349e553f2147976ccf856c7de92",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_12",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "1937a8013df364d46b28c0a658833d172d2bdfac3022f010b7cb9188ae2173a7",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_23",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "a1d20e337abf985435a72ae8d63c1473efea9e7f3cb65190cc05d08af7a4671b",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_16",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "39c6414a8bddf749de55fa03df109a8f7bf5a820febc09a7b8d979f845aa54fc",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_9",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "4ad82714d5f2e0b4124e05269d548ee511c00e4235e13972128a86779a6b8a21",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_43",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "80427177126098e7dca7c62a8fa1dc39eb6a8a3582239312a4f74d00cc5e8cd4",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_41",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "8d19ae42566f4fdcee90b32c451ee82e5ec467344e7d4201db193fb4922138b4",
+            "references": 18,
+            "unique_frames": 18
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_5",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "34acb9fc211999c4d694595ddf84b309127dfb6830486c32b770fec6638f704a",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_35",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a1d884ab5c213b0e3c5a7dc0859702b1390176b85f5350ad0a81eeeedca14287",
+            "references": 19,
+            "unique_frames": 19
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_29",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "c094779ea070a470e968e0d7dc3841de3b2f823c560f07fc6888cdc2667d6f76",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_8",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "514b1f933312ed1f658590183d25965383231a2180ef7e4f975051b44b4b186d",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_42",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "64f3ad7e70e72168d0cebe33b08a537962de3d4889be7518618b0d984408a7b6",
+            "references": 28,
+            "unique_frames": 28
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_24",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "2f74b3bee422aec18d09be349b1652fd60546b8a0e166a650508931b71eaa7fb",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_6",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "d9417ea16e0a3d0c6a52d3be5a5547c233321691037256a639d8e6a7689144f1",
+            "references": 30,
+            "unique_frames": 30
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_32",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "95f0fd1b2aef696ab1091ba4455f8d9dfc626466174151a7040d3a805d121e72",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_47",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "ad4e772eff1ec52a8d983faab67e672ae5284947a65ab257761d343e729ec159",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_27",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "aeb38eaebdd13c305663c3912f6fcfce6c2f26dc438a7e52d3ff1d0b7b1593f2",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_15",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "18da80606972f780374b7afbddaa6397c751eaf852ececdb77fa1d085baaeb41",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_12",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "b90c761f8940b64964821007ec8ab0ac562a9b1d7331ce11ef265c289cdf89f0",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_23",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "8d0fddb536c5478ddf15f624f3c2fadb23965c0dca5f29fcfcf4cd80f7c4a06c",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_16",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "174fa76fbfa265dcfb52639461b78f174c7af1bc8006aa98bdf446c54e4d4246",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_1",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "6b64c908939f99016f9c04f9bffddf2c3027f2aed78321ef32423704be916775",
+            "references": 13,
+            "unique_frames": 13
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_1",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "1b4938d014fc707da81f05c66d1710371a83adc07b42583401b797b7b10ba388",
+            "references": 13,
+            "unique_frames": 13
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_46",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "e9eec62c158c8ffcc5020b0dd9db602ca1858cc4eb9485a86ad3b36d2f6cfc11",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_46",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "923f72c7334d89728ba0ebd8a56243b4be333f08d8e7268f5a2129a4159a33e2",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_4",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "407fd4c3a0e05b6f21812195c887a1e2264e5a620a90033090e842f2b479c3cb",
+            "references": 13,
+            "unique_frames": 13
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5::demo_4",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "c6a3572f86a8dbff0d87fd001890a16960190026f349d76cef06c28ca3af6b12",
+            "references": 13,
+            "unique_frames": 13
+          }
+        ],
+        "branches": {
+          "pool": {
+            "references": 582,
+            "unique_frames": 582
+          },
+          "prompt": {
+            "references": 26,
+            "unique_frames": 26
+          },
+          "paired_prompt": {
+            "references": 28,
+            "unique_frames": 28
+          },
+          "third_prompt": {
+            "references": 26,
+            "unique_frames": 26
+          }
+        },
+        "backbone_batches": [
+          {
+            "camera": "agentview_rgb",
+            "view": "query",
+            "images": 291,
+            "forward_calls": 5
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "images": 291,
+            "forward_calls": 5
+          },
+          {
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "images": 40,
+            "forward_calls": 1
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "images": 40,
+            "forward_calls": 1
+          }
+        ],
+        "deduplication_ratio": 1.0,
+        "cross_unroll": {
+          "scope": "current_and_history; union cameras by physical key",
+          "unique_per_row_step": 0,
+          "unique_per_row": 0,
+          "ratio": null
+        },
+        "cross_query_rows": {
+          "scope": "all_query_views_including_comparison_reference",
+          "unique_per_row": 582,
+          "unique_across_rows": 582,
+          "ratio": 1.0
+        }
+      },
+      "utilization_samples": [
+        {
+          "wall_clock": 2066347.433990498,
+          "utilization_percent": 0,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066348.035297465,
+          "utilization_percent": 0,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066348.635374035,
+          "utilization_percent": 0,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066349.239697846,
+          "utilization_percent": 0,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066349.839517152,
+          "utilization_percent": 0,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066350.440109879,
+          "utilization_percent": 0,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066351.040883298,
+          "utilization_percent": 36,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066351.639653118,
+          "utilization_percent": 10,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066352.23988818,
+          "utilization_percent": 10,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066352.840875062,
+          "utilization_percent": 19,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066353.441465829,
+          "utilization_percent": 16,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066354.042073396,
+          "utilization_percent": 18,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066354.641635758,
+          "utilization_percent": 16,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066355.243235989,
+          "utilization_percent": 12,
+          "memory_used_mib": 23239
+        },
+        {
+          "wall_clock": 2066355.840944224,
+          "utilization_percent": 32,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066356.440576596,
+          "utilization_percent": 17,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066357.042182298,
+          "utilization_percent": 15,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066357.641943792,
+          "utilization_percent": 18,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066358.242355367,
+          "utilization_percent": 53,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066358.840375246,
+          "utilization_percent": 68,
+          "memory_used_mib": 25885
+        }
+      ],
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 100,
+          "missing": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "warmup": false,
+      "total_seconds": 8.890730226878077,
+      "data_assembly_fused_seconds": 3.019598157843575,
+      "h2d_seconds": 0.01723942207172513,
+      "logical_forward_backward_seconds": 5.770087758079171,
+      "accelerator_backward_seconds": 0.5160130658186972,
+      "accelerator_backward_calls": 4,
+      "clip_optimizer_scheduler_zero_seconds": 0.04931955388747156,
+      "ema_seconds": 0.03395925788208842,
+      "loss": 3.0041730785295364,
+      "losses": {
+        "selection": 0.8714537620544434,
+        "boundary": 13.136177062988281,
+        "progress": 1.8349659442901611,
+        "requirement_consistency": 0.032114602625370026,
+        "action": 1.1026508808135986,
+        "locator": 3.2207047939300537,
+        "match": 0.7739163041114807,
+        "invariance": 0.04937206581234932
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.4825901538133621,
+        "progress": 1.0,
+        "requirement_consistency": 19.312852541605633,
+        "action": 1537.0,
+        "locator": 15.126903533935547,
+        "match": 3.5088424682617188,
+        "invariance": 1537.0
+      },
+      "module_events": [
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.020504575729370117
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.019713024139404296
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.019701759338378907
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01985024070739746
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01560166358947754
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.020344831466674804
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.019522560119628905
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.019553279876708983
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017535999298095704
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01376255989074707
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.01987174415588379
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.3535790100097656
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.018949119567871094
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.34577407836914065
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.017535999298095704
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.31745022583007815
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.0045957121849060055
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.004470784187316895
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.013023232460021973
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0010506240129470824
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.009956352233886719
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.015952896118164063
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.00785920000076294
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0008529919981956482
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.009788415908813476
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.014724096298217774
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.01547878360748291
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.013794303894042969
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016252927780151367
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01742848014831543
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017375232696533204
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01726361656188965
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01722777557373047
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.006662144184112549
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01748684883117676
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017333248138427734
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017242111206054688
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017339391708374022
+        }
+      ],
+      "peak_cuda_allocated_bytes": 22376422912,
+      "incomplete_module_events": 0,
+      "peak_cuda_reserved_bytes": 26575110144,
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_39",
+      "temporal_visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 3,
+        "deduplicated": true,
+        "forward_frame_references": 612,
+        "unique_augmented_frames": 612,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_13",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "35b79f0e2686b33627f6e801296889ea2049741accb1257bfb7415fae097958f",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_34",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "943d427897d1111e3ee8ed08d0de8d6cd23fe91bdbbff9e1ef708c0e93a940da",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_12",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "d76f702fa31e43e1a40e80f51109e1a2127824bb1d23432f1d9e603af5bc3021",
+            "references": 22,
+            "unique_frames": 22
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_22",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "7e1969257695bdcc04d777e11ff59c01d133b45a45c1adb61bd13204d36d8ea7",
+            "references": 18,
+            "unique_frames": 18
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_44",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "01f134d4753f40ba2a129454eee2c0fcbb00eea055483e48cb40549916ffcb3b",
+            "references": 19,
+            "unique_frames": 19
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_21",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "a888f4e836503f577583698e10b312dd3fd3f2e934010cb7fc926d5f42db8f7a",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_31",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "3594baa33be7f8a8283a64a63c517e91eba6e94efe325375da4ef2ac7c650e28",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_29",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0add87d3f9a2653b36eb675ea1b09aa5077e7c24a89a071f8587367001af151a",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_47",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "719c8af795c805c0a3a17a494e5132117384f3010d34ae1eebed9cf53dd68fb6",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_6",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "9d05252da5eead3d83fc4c36b3b4803b8716c5e48b3defd4008129551cdba59f",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_41",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c27d64a0b36d91c25157fd4baee92023b887f45093386a326e0bd4ff19dbed92",
+            "references": 23,
+            "unique_frames": 23
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_24",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "194d008b7243b0058d320ae9526dde6ac2313e6a72cc7234200b41c6f4708e41",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_26",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "86510304ce59af65a2a580e964378264d1d0b47df50f85190f0bf15217e2acea",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_0",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "e6850bf66863830b015f7d048560719fc081d9ac5bd7259843273ed4a2b19264",
+            "references": 23,
+            "unique_frames": 23
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_40",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "44ef2a2d36bc02e534b1fd79e70bbf20dec68400890743ff0ff44f47894ff170",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_49",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "fac96fc34715aab3883106c6f8f971140e89b45b3254422d91f9ee7eed3bee1b",
+            "references": 33,
+            "unique_frames": 33
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_15",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "d0523ea023ed098c2012ae4ca9283344f0a0d603a5f5b1e6a1076d4c04a469fc",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_13",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "ed8d059c4ce0ba25400da08c5c319e92e17b1b68e331481e1614089e4a29c3bf",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_34",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "8bbb82e359bbb89c778a6c6c229b26c7a8de3313e3e7e5a6388eeb075a241d6f",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_12",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "9fed5faed1649704305e62adaaaff24710c4dfa8df99a40084ddb34ce5ac69b5",
+            "references": 22,
+            "unique_frames": 22
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_22",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "7b6cf034474b98a16c59c5595582c6b1a4203fd52e5a0439e59827f9ddbb98f9",
+            "references": 18,
+            "unique_frames": 18
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_44",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "12dc642d4260d6181eafcb7c4f60ed46a710db40806d814f111bb10456629a63",
+            "references": 19,
+            "unique_frames": 19
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_21",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "b7d2ef72d293d9738cbcc7c680adab4e3df078a535673acffdffbec00a53809b",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_31",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a78e431eb4d9b2aead46b6610450625f76e0a5ef8646c01c81d53c3602a80fc0",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_29",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e8d1daaebb92d65d5c3c0e914432e8e38750025ccd7942e996c058330c648de8",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_47",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "d1596053a80d0d34a6cf421cdbb474c51613140bcf45e4beae0f33f1e3871bcb",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_6",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "c16f77f430d91ff41c296dd78ffc2c18007498f9f17553dc66fd2275176f4530",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_41",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e6dbc4e7ee77ac313bacc30c6db0fdbeb53c3cdc7b409a420c23cd7009309676",
+            "references": 23,
+            "unique_frames": 23
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_24",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "fa50b1999724683200625489a21a1e9c87f84d4ffe673ec40ac5e159dfe5ff97",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_26",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "967b867f112b5c908e2cd040305dbdfd003a5b8a5efa9cd89663ab19050009d5",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_0",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "851ece6e3fb2a569af911bfa5b5a3eab9b8f0c650fbff0295c79bbce171efb4a",
+            "references": 23,
+            "unique_frames": 23
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_40",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "999d0cc9421dcabe5ea65fb11d0b881e8d1e80e0cfb7d1eec8664a92012f4020",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_49",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "55eb74b3f506539e22566be01e66b20c1ea3a598927a28aff606a994278bb10a",
+            "references": 33,
+            "unique_frames": 33
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_15",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "c44b5060c514166794ee353a851730f524337e109161799f3c22fd9c20f1509f",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_39",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "e604b8111a35ed4f040b0964e59e260524c41490bcc763e9d84983efaa385f53",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_39",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "159f458d6b639fedf4ace47979c4f28a88ba06064520dd0b299a29adfe70e207",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_9",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "27b6f6de7b6f526c7f6aa46860bea59284f457dfada2fcb21c5e60d6424bca16",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_9",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "d511cba05bc03705e7ed7e413b5e6f93e650e17463fcc7f7117902773aa809c1",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_14",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "0a727a5cca8e1af31f7df50ae62d76919370a796bb95cc6a28fea658a10f42b1",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5::demo_14",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "b8c7cc7ba9f99f3cd37ea1712fb20598193f896021a1d64a993025fd709843e6",
+            "references": 9,
+            "unique_frames": 9
+          }
+        ],
+        "branches": {
+          "pool": {
+            "references": 554,
+            "unique_frames": 554
+          },
+          "prompt": {
+            "references": 20,
+            "unique_frames": 20
+          },
+          "paired_prompt": {
+            "references": 20,
+            "unique_frames": 20
+          },
+          "third_prompt": {
+            "references": 18,
+            "unique_frames": 18
+          }
+        },
+        "backbone_batches": [
+          {
+            "camera": "agentview_rgb",
+            "view": "query",
+            "images": 277,
+            "forward_calls": 5
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "images": 277,
+            "forward_calls": 5
+          },
+          {
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "images": 29,
+            "forward_calls": 1
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "images": 29,
+            "forward_calls": 1
+          }
+        ],
+        "deduplication_ratio": 1.0,
+        "cross_unroll": {
+          "scope": "current_and_history; union cameras by physical key",
+          "unique_per_row_step": 0,
+          "unique_per_row": 0,
+          "ratio": null
+        },
+        "cross_query_rows": {
+          "scope": "all_query_views_including_comparison_reference",
+          "unique_per_row": 554,
+          "unique_across_rows": 554,
+          "ratio": 1.0
+        }
+      },
+      "utilization_samples": [
+        {
+          "wall_clock": 2066359.445055042,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066360.044971549,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066360.644968287,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066361.244330005,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066361.842977924,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066362.866246398,
+          "utilization_percent": 3,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066363.466867535,
+          "utilization_percent": 11,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066364.067519933,
+          "utilization_percent": 14,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066364.666708639,
+          "utilization_percent": 18,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066365.268607754,
+          "utilization_percent": 18,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066365.866455181,
+          "utilization_percent": 14,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066366.467299321,
+          "utilization_percent": 15,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066367.066178182,
+          "utilization_percent": 19,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066367.692964383,
+          "utilization_percent": 95,
+          "memory_used_mib": 25885
+        }
+      ],
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 99,
+          "missing": 1
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "warmup": false,
+      "total_seconds": 8.381087000016123,
+      "data_assembly_fused_seconds": 3.04319206206128,
+      "h2d_seconds": 0.02194990194402635,
+      "logical_forward_backward_seconds": 5.231223484035581,
+      "accelerator_backward_seconds": 0.5183944217860699,
+      "accelerator_backward_calls": 4,
+      "clip_optimizer_scheduler_zero_seconds": 0.04948718613013625,
+      "ema_seconds": 0.03459303709678352,
+      "loss": 2.9764734925851233,
+      "losses": {
+        "selection": 0.8716311454772949,
+        "boundary": 12.95570182800293,
+        "progress": 2.0086543560028076,
+        "requirement_consistency": 0.032312747091054916,
+        "action": 1.0953959226608276,
+        "locator": 3.043492555618286,
+        "match": 0.7537345290184021,
+        "invariance": 0.04863949120044708
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.24191578974326453,
+        "progress": 1.0,
+        "requirement_consistency": 13.376829306284586,
+        "action": 1473.0,
+        "locator": 9.997894287109375,
+        "match": 1.682685375213623,
+        "invariance": 1473.0
+      },
+      "module_events": [
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.020511743545532226
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01722572708129883
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01679052734375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016833536148071288
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.015821824073791502
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017927167892456054
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016904191970825197
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016991231918334963
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01717350387573242
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01397760009765625
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.01846681594848633
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.3036477355957031
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.01879859161376953
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.33018572998046875
+        },
+        {
+          "phase": "prompt_local_tokenization",
+          "input_shapes": {},
+          "cuda_seconds": 0.019264511108398438
+        },
+        {
+          "phase": "prompt_structure",
+          "input_shapes": {},
+          "cuda_seconds": 0.33409536743164064
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.00461516809463501
+        },
+        {
+          "phase": "history_features_inclusive",
+          "input_shapes": {},
+          "cuda_seconds": 0.004483071804046631
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.014034943580627441
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0010250240564346313
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.008980480194091797
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.01617919921875
+        },
+        {
+          "phase": "execution_evidence",
+          "input_shapes": {},
+          "cuda_seconds": 0.00785920000076294
+        },
+        {
+          "phase": "locator",
+          "input_shapes": {},
+          "cuda_seconds": 0.0008704000115394592
+        },
+        {
+          "phase": "verifier",
+          "input_shapes": {},
+          "cuda_seconds": 0.009168895721435547
+        },
+        {
+          "phase": "stage_lookup",
+          "input_shapes": {},
+          "cuda_seconds": 0.014623744010925293
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.015392767906188964
+        },
+        {
+          "phase": "diffusion_single_noise_prediction",
+          "input_shapes": {},
+          "cuda_seconds": 0.013435903549194337
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.016036863327026366
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01724313545227051
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01723187255859375
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017349632263183593
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017460224151611328
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.01033625602722168
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017284095764160155
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017283071517944337
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017361919403076173
+        },
+        {
+          "phase": "query_vision_backbone_inclusive_checkpoint_recompute",
+          "input_shapes": {},
+          "cuda_seconds": 0.017334272384643554
+        }
+      ],
+      "peak_cuda_allocated_bytes": 21866036224,
+      "incomplete_module_events": 0,
+      "peak_cuda_reserved_bytes": 26575110144,
+      "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5",
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_6",
+      "temporal_visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 4,
+        "deduplicated": true,
+        "forward_frame_references": 636,
+        "unique_augmented_frames": 636,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_3",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "04bd75dd1fc8f43387f5144d227bc4a762c53b2d5cfb38a42ae2cf62a39448bd",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_36",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0fa0170e03f64e917d38c8f3b48667bcfd990f3274d4d506dcfe0dc1f96d64f6",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_44",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "891db56f182c9f8ac9b913ddb95f439a0e6827ad5dfb7efb90bf94ef401439dc",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_23",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c8079df0dc12c9aa3e069680555c9ed043dffa51494e83a5112cdf2181ecb17e",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_45",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "217bb12601b2411a4c2531fa6441f1735d485517fcf7e3701a04683814bc2b99",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_28",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "e5f7299ed7471ccf4af033b5f8685f1af1353f3411c40050ea5e37cdf179f6ae",
+            "references": 16,
+            "unique_frames": 16
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_38",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "4c7b6b7d6ac9bf92f34bdbccc4eef0a9572cc30e87d8fbb3c07c2912e365b524",
+            "references": 32,
+            "unique_frames": 32
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_5",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "a1ce8d97b17d4e2b630a3d4bb8bce3d800e68ff16dd77c8b9435177334b8b4c1",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_7",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "566a6d154c2e49161784e853282c5aeee4c55116a3311f392bd180b02de39af6",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_25",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "b8ebf0f300128ef1569db6681fced89b0c8d6bf0f8e757b1d865d043e8fff1cc",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_33",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "b026aa08d964cabba5513feff0b0be1afa19146b687d4d3d3aab3520424dc4ef",
+            "references": 24,
+            "unique_frames": 24
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_40",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "4fdc09ea31c8d4c6b3d87ca31c62e147046943560844058118f2cff7f331e626",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_11",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "0ce805ef4ade7c0d6274616b390632abd3ad7e062302ed613d75ca52456fc13a",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_43",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "754d074dea143b62a813339826998beffb841875b6c1879396859f2cae35d0ea",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_19",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "f44c24aa6bdc0a49b43300b79af9b9aa790606bcb46af85eaea2fce718745fab",
+            "references": 22,
+            "unique_frames": 22
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_27",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "fab91bec5f06acb55c967cbe5db51b937e90431145eafb6a966b3c97d0c16694",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_37",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "51d517e040b8fbe1665e2a07729986ebf1db97472bcb6d2c005b2251a0d54f52",
+            "references": 3,
+            "unique_frames": 3
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_3",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "7303e114a28141b4f2de2c385f9bcddcfe225740550b7ee9a607b5eb783c7d4f",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_36",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "2ca47f0e5b83b265cbe43a59fb485e3fea56a49ff4fa44a2d9b44838a09139e5",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_44",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "b59b89e64dfa5f03ff4e09bce95c188a8e21637ba831cc38d26b39db539bb2a8",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_23",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "0f54637a61bed1216912dbaff0ba3ff3a651fca84afc2886378d2e7714aca638",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_45",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "74275eab447dc0e0de95e581e9f6678b3c1c2bce66bb45edefcff497fae6f770",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_28",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "09dcc0762f1138cde5ad9f815d3b1e05b537f2de64584f20c5b14ae1bb73f030",
+            "references": 16,
+            "unique_frames": 16
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_38",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "1043700d95a65ab3f656dd892a1174264cc45315d3372e6b6b2e9ccc929e46d7",
+            "references": 32,
+            "unique_frames": 32
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_5",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "6bbcca3f86f1c4886910eb9da4949ee035a6eee3eaad2138cd90c959fa740a36",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_7",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "121693d2d3a5c5bd98a7aba6cc4016b149317d968248d09f05759695ddc07f75",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_25",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "2f1524a627d8c07ed60bd373fb7b4ab2b92093bdf72bb66f0161c95e8b03c462",
+            "references": 11,
+            "unique_frames": 11
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_33",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e2c5451f48609604408a44224dd135943dc68a4d9201e085f9a359591e83bd4a",
+            "references": 24,
+            "unique_frames": 24
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_40",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "d9e0b8e9922e22da47ca3047a5ef91012745233242e11f1236c77d42a6ee0aae",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_11",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "701189bc54903c706ef499575f54a392647f813d160dae258a8fcced416bcfa6",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_43",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "32a51b36276168055cd58bcdd9fa019fc3f71510bea026fbaca84b4a3273366b",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_19",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "f62a716e43c8fda230d020f9b170a5f5c9a8b3e26ad91ba6dbfdd73d5fcbe596",
+            "references": 22,
+            "unique_frames": 22
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_27",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "32a4097cc64a4d3331ea413bff6063ad0c04647b7f6a85c90bb5d389460d24f0",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_37",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "eb9bb8bdf757f33d2d09a75fa328e716bcc685e19680c3a2fad52bc120a5e04d",
+            "references": 3,
+            "unique_frames": 3
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_6",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "8bd32ad08688481e29a2f41cf4879aa90201e9b4423ff2f25cdb28350e328982",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_6",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "4be54202a8c7cc11d53d19ebd0732d90eb04fe890f0baa98ff348cdcc5db324a",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_47",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "068ed9452a207eea6e8ab6337522a62be5cec438ac94eacb362b997dd0637c4b",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_47",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "809b956ac2ebea710cfba6adf5bf48b5b22d79d0a5f3d01d84ba198760f20b57",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_14",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "cf1097d3a452eee44f694c1800583f322707480e382f2195e8298ca2b54baf4a",
+            "references": 10,
+            "unique_frames": 10
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5::demo_14",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "b14199eea82e8b8ac682c90892946a335a61d594f2b8561878b84790c524c55a",
+            "references": 10,
+            "unique_frames": 10
+          }
+        ],
+        "branches": {
+          "pool": {
+            "references": 578,
+            "unique_frames": 578
+          },
+          "prompt": {
+            "references": 18,
+            "unique_frames": 18
+          },
+          "paired_prompt": {
+            "references": 20,
+            "unique_frames": 20
+          },
+          "third_prompt": {
+            "references": 20,
+            "unique_frames": 20
+          }
+        },
+        "backbone_batches": [
+          {
+            "camera": "agentview_rgb",
+            "view": "query",
+            "images": 289,
+            "forward_calls": 5
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "images": 289,
+            "forward_calls": 5
+          },
+          {
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "images": 29,
+            "forward_calls": 1
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "images": 29,
+            "forward_calls": 1
+          }
+        ],
+        "deduplication_ratio": 1.0,
+        "cross_unroll": {
+          "scope": "current_and_history; union cameras by physical key",
+          "unique_per_row_step": 0,
+          "unique_per_row": 0,
+          "ratio": null
+        },
+        "cross_query_rows": {
+          "scope": "all_query_views_including_comparison_reference",
+          "unique_per_row": 578,
+          "unique_across_rows": 578,
+          "ratio": 1.0
+        }
+      },
+      "utilization_samples": [
+        {
+          "wall_clock": 2066368.295202493,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066368.898267566,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066369.509038122,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066370.109539697,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066370.708472469,
+          "utilization_percent": 0,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066371.36805825,
+          "utilization_percent": 77,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066371.967166525,
+          "utilization_percent": 14,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066372.567173483,
+          "utilization_percent": 14,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066373.168245356,
+          "utilization_percent": 15,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066373.769733596,
+          "utilization_percent": 65,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066374.368523676,
+          "utilization_percent": 18,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066374.968937939,
+          "utilization_percent": 18,
+          "memory_used_mib": 25885
+        },
+        {
+          "wall_clock": 2066375.570314807,
+          "utilization_percent": 38,
+          "memory_used_mib": 25885
+        }
+      ],
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 100,
+          "missing": 0
+        }
+      ]
+    }
+  ],
+  "optimizer_updates": 5,
+  "configuration_sha256": "ea2c6b1109fb11ed368b61d3135776d3eeb986b64736ff871d7807143b0e5300",
+  "logical_source": "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005_optionalreference_v2/implementation/tsbpp/logical_batch_gradients.py",
+  "logical_source_sha256": "3ad3abe938840b36ea0413f5131afe9dd860c9b0e987dfce07dd12ed1cd9d64a",
+  "physical_world_size": 1,
+  "optimizer_world_size": 4,
+  "distributed_communication_measured": false,
+  "temporal_unroll": 1,
+  "history_size": 8,
+  "query_rows": 100,
+  "microbatch_size": 100,
+  "scheduler_total_steps": 182868,
+  "scheduler_note": "Retain original unsharded loader horizon; this single-device engineering profile does not emulate process-scaled scheduler stepping.",
+  "finished_utc": "2026-10-05T13:05:41.950113+00:00",
+  "limitation": "The first real update is warmup; remaining updates are measured. Inclusive CUDA events overlap and cannot be summed. No distributed communication, rollout or success evidence. Backward callback excludes deferred direct representation VJP. Model-level backbone hooks cover query calls and checkpoint recomputation; prompt uses direct forward_features/head and is excluded from those hooks.",
+  "optimizer_state_step_counts": [
+    5
+  ]
+}

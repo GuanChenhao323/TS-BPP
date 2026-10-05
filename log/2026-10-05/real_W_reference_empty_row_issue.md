@@ -1,3 +1,5 @@
+Historical pre-approval issue report. Approved repair and actual results are now in optional_reference_validation.md (ENG-20261005-REFERENCE-07).
+
 # Real W missing comparison-reference row contract
 
 Status: implementation correction proposed, NOT applied; user approval required.
@@ -57,3 +59,6 @@ Then repeat the same bounded batch100 path and record its actual source rows.
 The numerical FP32 repair, CUDA 4/4, CPU alignment 13/13 and real TRAIN/VAL
 receipt checks remain passed within their stated scope. No unrelated repair
 is authorized by this report.
+
+
+Follow-up: the user approved the bounded correction. Old-source reproduction confirmed row29 is a legal absent reference, not an identity/token contradiction. See optional_reference_validation.md and ENG-20261005-REFERENCE-07 for current status.

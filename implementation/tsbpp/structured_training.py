@@ -19,7 +19,9 @@ from .structured_runtime import RuntimeStep, StructuredRuntime
 from .structured_supervision import (map_supervision, auxiliary_supervision_losses,
                                     SUPERVISION_MODES, TrustedWindowSupervision)
 from .prompt_pair_supervision import reviewed_pair_weights
-from .training_reference import ObservedTrainingReference, training_reference_context
+from .training_reference import (
+    ObservedTrainingReference, training_reference_context, validate_reference_support,
+)
 from .condition_event_supervision import (PredicateConditionEventSupervisionV2,
     map_condition_events, condition_event_losses)
 from .instantaneous_condition_events import (InstantaneousConditionEventSupervision,
@@ -198,8 +200,16 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             identities = (raw_reference['identities'] if 'identities' in raw_reference else tuple(ObservedComparisonReference(int(raw_reference['observation_index'][row]),
                 float(raw_reference['observation_time'][row])) if bool(raw_reference['valid'][row]) else None
                 for row in range(size)))
-            reference = ObservedTrainingReference(identities, tokens[:, 0],
-                valid[:, 0] & raw_reference['valid'][:, None])
+            reference = ObservedTrainingReference(identities, tokens[:, 0], valid[:, 0])
+            reference_present = validate_reference_support(reference,
+                observation_index=raw_steps[0]['meta']['observation_index'],
+                observation_time=raw_steps[0]['meta']['observation_time'])
+            if bool((reference_present != raw_reference['valid']).any()):
+                rows = (reference_present != raw_reference['valid']).nonzero(as_tuple=True)[0].tolist()
+                raise ValueError('Comparison reference metadata disagrees with observed source rows: ' + str([
+                    dict(row=row, query_uid=batch['query_uids'][row],
+                         reference_identity=None if identities[row] is None else vars(identities[row]),
+                         reference_valid=bool(raw_reference['valid'][row])) for row in rows]))
         steps = []
         for index, raw in enumerate(raw_steps):
             tokens, offsets, valid = self.encode_history(raw["history"])
@@ -393,24 +403,33 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             raise ValueError("W-CRPA requires progress embeddings and predicted state/transition support")
         current_progress = self.obs_encoder.encode_current_progress(
             current_tokens, native_horizon=True)
-        reference_progress, reference_valid = None, None
-        if step.comparison_reference is not None:
-            reference = step.comparison_reference
-            reference_valid = torch.tensor(
-                [identity is not None for identity in reference.identities],
-                dtype=torch.bool, device=current_tokens.device)
-            # The sampled comparison reference is an actual observed history
-            # anchor. Action-only padding is masked; no source time/index enters
-            # the progress projector.
-            reference_progress = self.obs_encoder.encode_current_progress(
-                reference.tokens, valid_mask=reference.valid)
-        targets = weak_progress_targets(
-            current_progress, prompt_progress[0], state_support[0],
+        target_options = dict(
             temperature=self.progress_alignment_config.target_temperature,
-            reference_progress=reference_progress,
-            reference_valid=reference_valid,
             state_support_weight=state_weight,
             transition_support_weight=transition_weight)
+        targets = weak_progress_targets(
+            current_progress, prompt_progress[0], state_support[0], **target_options)
+        reference_valid = current_progress.new_zeros(len(current_progress), dtype=torch.bool)
+        if step.comparison_reference is not None:
+            reference = step.comparison_reference
+            reference_valid = validate_reference_support(reference,
+                observation_index=step.observation_index, observation_time=step.observation_time)
+            reference_rows = reference_valid.nonzero(as_tuple=True)[0]
+            if len(reference_rows):
+                # Encode only actual observations. Absent rows never enter the
+                # progress projector or become synthetic reference posteriors.
+                reference_progress = self.obs_encoder.encode_current_progress(
+                    reference.tokens[reference_rows], valid_mask=reference.valid[reference_rows])
+                reference_targets = weak_progress_targets(
+                    current_progress[reference_rows], prompt_progress[0], state_support[0],
+                    reference_progress=reference_progress,
+                    reference_valid=reference_valid[reference_rows], **target_options)
+                for key in ('reference_state_posterior', 'effect_target', 'effect_weight'):
+                    value = reference_targets[key]
+                    # Shape-only storage: absent rows have no effect weight and
+                    # are excluded from statistics and calibration below.
+                    targets[key] = value.new_zeros((len(current_progress), *value.shape[1:])).index_copy(
+                        0, reference_rows, value)
         # Match P's existing real-query/evidence eligibility. Prediction-owned
         # prompt validity alone cannot make a padded query a supervised state.
         query_supported = step.query_valid & scores["evidence"]["usable"]
@@ -445,7 +464,11 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             "mean_transition_support_weight": float(
                 transition_weight.detach().float().clamp(max=1).mean()) if len(transition_weight) else 0.,
             "effect_target_mean": (None if "effect_target" not in targets else
-                                   float(targets["effect_target"].mean().detach())),
+                                   float(targets["effect_target"][reference_valid].mean().detach())),
+            "reference_support": {
+                "rows": len(reference_valid), "present": int(reference_valid.sum()),
+                "missing": int((~reference_valid).sum()),
+            },
             "target_stop_gradient": True,
             "uses_simulator_predicate": False,
             "locator_calibration": {

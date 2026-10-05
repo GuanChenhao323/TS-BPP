@@ -47,6 +47,29 @@ class ObservedTrainingReference:
                        tokens=self.tokens[rows], valid=self.valid[rows])
 
 
+def validate_reference_support(reference, *, observation_index, observation_time):
+    """Require identity presence to agree with real observation-token support."""
+    size = len(observation_index)
+    if (len(reference.identities) != size or reference.tokens.ndim != 3
+            or reference.valid.dtype != torch.bool
+            or reference.valid.shape != reference.tokens.shape[:2]
+            or reference.valid.shape[0] != size or observation_time.shape != (size,)):
+        raise ValueError('Comparison reference rows and observation-token masks disagree')
+    present = torch.tensor([identity is not None for identity in reference.identities],
+        dtype=torch.bool, device=reference.valid.device)
+    mismatch = present != reference.valid.any(-1)
+    if bool(mismatch.any()):
+        details = []
+        for row in mismatch.nonzero(as_tuple=True)[0].tolist():
+            identity = reference.identities[row]
+            details.append(dict(row=row, observation_index=int(observation_index[row]),
+                observation_time=float(observation_time[row]),
+                reference_identity=None if identity is None else vars(identity),
+                reference_token_valid=reference.valid[row].detach().cpu().tolist()))
+        raise ValueError('Comparison reference identity/token support mismatch: ' + str(details))
+    return present
+
+
 def training_reference_context(step, context):
     """Retain one actual past reference with a live gradient for all readouts."""
     reference = step.comparison_reference
@@ -60,8 +83,8 @@ def training_reference_context(step, context):
             or reference.valid.shape != context.history_valid[:, 0].shape):
         raise ValueError('Observed references must cover every batch row and modality')
     identities = reference.identities
-    present_identity = torch.tensor([identity is not None for identity in identities],
-        dtype=torch.bool, device=step.query_valid.device) & step.query_valid
+    present_identity = validate_reference_support(reference,
+        observation_index=step.observation_index, observation_time=step.observation_time) & step.query_valid
     indices = torch.tensor([identity.observation_index if identity is not None else -1
         for identity in identities], device=step.observation_index.device)
     clocks = step.observation_time.new_tensor([identity.observation_time if identity is not None else 0.

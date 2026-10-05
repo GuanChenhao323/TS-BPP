@@ -1,0 +1,76 @@
+test_all_missing_and_object_none_keep_locator_without_effect_support (test_optional_reference_rows.OptionalReferenceTests) ... ok
+test_all_valid_matches_original_formula_loss_denominators_and_logit_gradients (test_optional_reference_rows.OptionalReferenceTests) ... ok
+test_both_identity_token_contradictions_report_row_and_clock (test_optional_reference_rows.OptionalReferenceTests) ... ok
+test_cuda_bf16_full_native_triplet_mixed_reference_backward (test_optional_reference_rows.OptionalReferenceTests) ... ok
+test_full_native_triplet_mixed_missing_and_none_keep_action_locator_gradients (test_optional_reference_rows.OptionalReferenceTests) ... ok
+test_mixed_shuffled_rows_preserve_source_order_targets_and_statistics (test_optional_reference_rows.OptionalReferenceTests) ... ok
+test_strict_progress_encoder_still_rejects_all_padding (test_optional_reference_rows.OptionalReferenceTests) ... ok
+test_absent_or_padded_reference_cannot_supervise_directed_effect (test_training_reference.TrainingReferenceTests) ... FAIL
+test_current_and_future_references_are_refused (test_training_reference.TrainingReferenceTests) ... ok
+test_existing_reference_is_replaced_without_duplicate_tokens (test_training_reference.TrainingReferenceTests) ... FAIL
+test_explicit_loss_labels_train_effects_while_runtime_quality_stays_unknown (test_training_reference.TrainingReferenceTests) ... ok
+test_locator_verifier_and_actor_use_one_observed_context (test_training_reference.TrainingReferenceTests) ... ok
+test_long_reference_is_retained_with_actual_clock_and_live_gradient (test_training_reference.TrainingReferenceTests) ... ok
+test_sampling_covers_long_and_short_intervals_without_label_inputs (test_training_reference.TrainingReferenceTests) ... ok
+test_sampling_is_strictly_past_reproducible_and_never_crosses_reset (test_training_reference.TrainingReferenceTests) ... ok
+test_empty_retained_target_not_admitted_to_calibration (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_healthy_inputs_are_not_modified_in_place (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_invalid_query_rows_have_no_aux_loss_or_calibration (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_mixed_support_logs_original_row_indices_and_real_logits (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_training_does_not_materialize_extra_raw_calibration_arrays (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_unusable_evidence_rows_have_no_aux_supervision (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_P_diagnostic_loss_trains_heads_without_changing_runtime_conditions (test_structured_training.StructuredTrainingTests) ... ok
+test_attempt_request_rejects_missing_rows_and_malformed_reference_identity (test_structured_training.StructuredTrainingTests) ... ok
+test_dynamic_P_labels_bind_actual_history_after_actor_forward (test_structured_training.StructuredTrainingTests) ... ok
+test_dynamic_labels_require_P_and_reject_dual_sources_or_TEST (test_structured_training.StructuredTrainingTests) ... ok
+test_empty_imitation_mask_skips_diffusion_without_claiming_a_good_loss (test_structured_training.StructuredTrainingTests) ... ok
+test_erroneous_completed_prediction_does_not_drop_valid_actions (test_structured_training.StructuredTrainingTests) ... ok
+test_factory_preserves_native_parameters_and_new_weights_round_trip_with_ema (test_structured_training.StructuredTrainingTests) ... ok
+test_history_uses_shared_backbone_real_clocks_and_normalizes_once (test_structured_training.StructuredTrainingTests) ... ok
+test_invalid_action_padding_is_excluded_even_when_runtime_blocks (test_structured_training.StructuredTrainingTests) ... ok
+test_joint_four_steps_backward_padding_and_unknown_supervision (test_structured_training.StructuredTrainingTests) ... ok
+test_labels_change_losses_but_not_actor_condition_or_runtime_beta (test_structured_training.StructuredTrainingTests) ... ok
+test_later_query_does_not_change_earlier_conditioning (test_structured_training.StructuredTrainingTests) ... ok
+test_logical_batch_refuses_static_graph_DDP_before_forward (test_structured_training.StructuredTrainingTests) ... [Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+ok
+test_logical_batch_rejects_distinct_typed_prompt_encodings_before_slicing (test_structured_training.StructuredTrainingTests) ... ok
+test_logical_microbatches_match_whole_loss_and_gradients_with_unequal_support (test_structured_training.StructuredTrainingTests) ... ok
+test_logical_replay_refuses_mutable_batchnorm_and_clears_objective_capture (test_structured_training.StructuredTrainingTests) ... ok
+test_native_diffusion_parity_with_perturbation_and_shared_rng (test_structured_training.StructuredTrainingTests) ... ok
+test_prompt_frontier_preserves_aliases_and_combines_ancestor_adjoints_once (test_structured_training.StructuredTrainingTests) ... ok
+test_raw_history_to_joint_forward_under_cpu_bfloat16 (test_structured_training.StructuredTrainingTests) ... ok
+test_recent_reference_is_marked_and_ambiguous_batch_refusal_is_atomic (test_structured_training.StructuredTrainingTests) ... ok
+test_reviewed_fixture_trains_boundary_locator_verifier_jointly (test_structured_training.StructuredTrainingTests) ... ok
+test_same_noise_invariance_and_unknown_pair_no_forward (test_structured_training.StructuredTrainingTests) ... ok
+test_sampled_reference_reaches_evidence_with_real_relative_time (test_structured_training.StructuredTrainingTests) ... ok
+test_scored_reference_is_distinct_from_oldest_history_and_isolated_per_runtime (test_structured_training.StructuredTrainingTests) ... ok
+test_unknown_and_stopped_predictions_keep_legal_demonstration_targets (test_structured_training.StructuredTrainingTests) ... ok
+test_unknown_quality_never_creates_attempt_reference_for_P_loss (test_structured_training.StructuredTrainingTests) ... ok
+test_unroll_rejects_discontinuous_or_cross_episode_prompt (test_structured_training.StructuredTrainingTests) ... ok
+test_validation_microbatches_preserve_actual_supervision_denominators_without_gradients (test_structured_training.StructuredTrainingTests) ... ok
+test_zero_weight_nan_pair_cannot_poison_unet_gradients (test_structured_training.StructuredTrainingTests) ... ok
+test_empty_intervals_do_not_create_support (test_boundary_cuda_precision.BoundaryCudaPrecisionTests) ... ok
+test_extreme_logits_preserve_clamp_zero_gradients (test_boundary_cuda_precision.BoundaryCudaPrecisionTests) ... ok
+test_mixed_intervals_soft_targets_and_weight_clamp (test_boundary_cuda_precision.BoundaryCudaPrecisionTests) ... ok
+test_zero_weights_do_not_create_support (test_boundary_cuda_precision.BoundaryCudaPrecisionTests) ... ok
+
+======================================================================
+FAIL: test_absent_or_padded_reference_cannot_supervise_directed_effect (test_training_reference.TrainingReferenceTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/implementation/tests/test_training_reference.py", line 74, in test_absent_or_padded_reference_cannot_supervise_directed_effect
+    self.assertIsNone(identities[1])
+AssertionError: ObservedComparisonReference(observation_index=2, observation_time=0.8) is not None
+
+======================================================================
+FAIL: test_existing_reference_is_replaced_without_duplicate_tokens (test_training_reference.TrainingReferenceTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/implementation/tests/test_training_reference.py", line 63, in test_existing_reference_is_replaced_without_duplicate_tokens
+    self.assertEqual(context.history_tokens.shape, step.context.history_tokens.shape)
+AssertionError: torch.Size([2, 4, 5, 32]) != torch.Size([2, 3, 5, 32])
+
+----------------------------------------------------------------------
+Ran 54 tests in 14.143s
+
+FAILED (failures=2)

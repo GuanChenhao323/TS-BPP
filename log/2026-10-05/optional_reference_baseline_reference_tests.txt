@@ -1,0 +1,29 @@
+test_absent_or_padded_reference_cannot_supervise_directed_effect (test_training_reference.TrainingReferenceTests) ... FAIL
+test_current_and_future_references_are_refused (test_training_reference.TrainingReferenceTests) ... ok
+test_existing_reference_is_replaced_without_duplicate_tokens (test_training_reference.TrainingReferenceTests) ... FAIL
+test_explicit_loss_labels_train_effects_while_runtime_quality_stays_unknown (test_training_reference.TrainingReferenceTests) ... ok
+test_locator_verifier_and_actor_use_one_observed_context (test_training_reference.TrainingReferenceTests) ... ok
+test_long_reference_is_retained_with_actual_clock_and_live_gradient (test_training_reference.TrainingReferenceTests) ... ok
+test_sampling_covers_long_and_short_intervals_without_label_inputs (test_training_reference.TrainingReferenceTests) ... ok
+test_sampling_is_strictly_past_reproducible_and_never_crosses_reset (test_training_reference.TrainingReferenceTests) ... ok
+
+======================================================================
+FAIL: test_absent_or_padded_reference_cannot_supervise_directed_effect (test_training_reference.TrainingReferenceTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/implementation/tests/test_training_reference.py", line 74, in test_absent_or_padded_reference_cannot_supervise_directed_effect
+    self.assertIsNone(identities[1])
+AssertionError: ObservedComparisonReference(observation_index=2, observation_time=0.8) is not None
+
+======================================================================
+FAIL: test_existing_reference_is_replaced_without_duplicate_tokens (test_training_reference.TrainingReferenceTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/implementation/tests/test_training_reference.py", line 63, in test_existing_reference_is_replaced_without_duplicate_tokens
+    self.assertEqual(context.history_tokens.shape, step.context.history_tokens.shape)
+AssertionError: torch.Size([2, 4, 5, 32]) != torch.Size([2, 3, 5, 32])
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.457s
+
+FAILED (failures=2)

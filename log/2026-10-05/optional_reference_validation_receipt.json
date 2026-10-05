@@ -1,0 +1,169 @@
+{
+  "revision": "ENG-20261005-REFERENCE-07",
+  "base_commit": "653e658f4c1fb2c240d59e5f58543cdb8149e1c2",
+  "source_files": {
+    "implementation/tsbpp/structured_training.py": "9addfb1e8d731bd6f0c7809a573bf65e59514ab9ef84fe83a93c08771c41dcc7",
+    "implementation/tsbpp/training_reference.py": "c513bddb96692c7913c950855d6ea3dfd2f1d549a1951ce37703d838494664c9",
+    "tools/profile_ts_joint_step.py": "26ccebcfda3d59661933216f0995663fbc1dd5b8c558457c57d6ed68fb560030",
+    "implementation/tests/test_optional_reference_rows.py": "3fd51258762a032b4a1034091caecd12e5bd2799d3fdb64a32c28e0cfd3362c7",
+    "implementation/tests/test_weak_auxiliary_contracts_review.py": "71a165c6d5df8b792e3990c8862c6d048d630d256bb0a1ce1200b7c5c9210147"
+  },
+  "focused_tests_passed": 49,
+  "focused_tests_skipped": 0,
+  "optional_reference_tests": 10,
+  "actual_cuda_tests": 5,
+  "baseline_reference_suite": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 2,
+    "failures": [
+      "test_absent_or_padded_reference_cannot_supervise_directed_effect",
+      "test_existing_reference_is_replaced_without_duplicate_tokens"
+    ],
+    "also_fail_on_original_frozen_source": true,
+    "assertions_and_existing_behavior_preserved": true
+  },
+  "original_second_batch_source_rows_exact_match": true,
+  "completed_optimizer_updates": 5,
+  "optimizer_state_step_counts": [
+    5
+  ],
+  "query_rows": 500,
+  "present_references": 498,
+  "missing_references": 2,
+  "identity_token_contradictions": 0,
+  "measured_nonwarmup_mean_seconds": 9.495322343485896,
+  "measured_nonwarmup_range_seconds": [
+    8.381087000016123,
+    11.763946620980278
+  ],
+  "short_steps": [
+    {
+      "index": 0,
+      "total_seconds": 13.23115425906144,
+      "logical_forward_backward_seconds": 9.065355625934899,
+      "data_assembly_fused_seconds": 4.012757078045979,
+      "loss": 3.2324413579776885,
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.09594929590821266,
+        "progress": 1.0,
+        "requirement_consistency": 10.470969518025717,
+        "action": 1543.0,
+        "locator": 5.41880989074707,
+        "match": 2.7863516807556152,
+        "invariance": 1543.0
+      },
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 100,
+          "missing": 0
+        }
+      ],
+      "peak_cuda_allocated_bytes": 19107531264
+    },
+    {
+      "index": 1,
+      "total_seconds": 8.945525526069105,
+      "logical_forward_backward_seconds": 5.758656304096803,
+      "data_assembly_fused_seconds": 3.081947712926194,
+      "loss": 3.107723544791341,
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.2620680133501689,
+        "progress": 1.0,
+        "requirement_consistency": 16.392775535583496,
+        "action": 1510.0,
+        "locator": 10.029570579528809,
+        "match": 1.4763011932373047,
+        "invariance": 1510.0
+      },
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 99,
+          "missing": 1
+        }
+      ],
+      "peak_cuda_allocated_bytes": 22764597760
+    },
+    {
+      "index": 2,
+      "total_seconds": 11.763946620980278,
+      "logical_forward_backward_seconds": 8.37162812706083,
+      "data_assembly_fused_seconds": 3.286673465045169,
+      "loss": 3.1492123576700686,
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.08423412529130776,
+        "progress": 1.0,
+        "requirement_consistency": 10.991762479146322,
+        "action": 1578.0,
+        "locator": 6.273996353149414,
+        "match": 0.8792123794555664,
+        "invariance": 1578.0
+      },
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 100,
+          "missing": 0
+        }
+      ],
+      "peak_cuda_allocated_bytes": 25079248896
+    },
+    {
+      "index": 3,
+      "total_seconds": 8.890730226878077,
+      "logical_forward_backward_seconds": 5.770087758079171,
+      "data_assembly_fused_seconds": 3.019598157843575,
+      "loss": 3.0041730785295364,
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.4825901538133621,
+        "progress": 1.0,
+        "requirement_consistency": 19.312852541605633,
+        "action": 1537.0,
+        "locator": 15.126903533935547,
+        "match": 3.5088424682617188,
+        "invariance": 1537.0
+      },
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 99,
+          "missing": 1
+        }
+      ],
+      "peak_cuda_allocated_bytes": 22376422912
+    },
+    {
+      "index": 4,
+      "total_seconds": 8.381087000016123,
+      "logical_forward_backward_seconds": 5.231223484035581,
+      "data_assembly_fused_seconds": 3.04319206206128,
+      "loss": 2.9764734925851233,
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 0.24191578974326453,
+        "progress": 1.0,
+        "requirement_consistency": 13.376829306284586,
+        "action": 1473.0,
+        "locator": 9.997894287109375,
+        "match": 1.682685375213623,
+        "invariance": 1473.0
+      },
+      "reference_support": [
+        {
+          "rows": 100,
+          "present": 100,
+          "missing": 0
+        }
+      ],
+      "peak_cuda_allocated_bytes": 21866036224
+    }
+  ],
+  "run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_contract_zero_20261005_optionalreference_v2",
+  "scope": "Fresh initialized engineering rerun; includes reference receipts; optimizer LRworld4 physicalworld1; no formal DDP throughput/checkpoint/rollout/effect-truth claim"
+}

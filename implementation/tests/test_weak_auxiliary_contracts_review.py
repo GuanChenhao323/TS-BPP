@@ -12,6 +12,8 @@ from unittest.mock import patch
 
 import torch
 
+from tsbpp.canonical_joint_batch import ObservedComparisonReference
+
 if os.environ.get('TSBPP_REVIEW_AUX_SOURCE'):
     path = Path(os.environ['TSBPP_REVIEW_AUX_SOURCE']).resolve()
     spec = importlib.util.spec_from_file_location('review_auxiliary_functions', path)
@@ -27,10 +29,13 @@ class WeakAuxiliaryContractReviewTests(unittest.TestCase):
     def make(self, query_valid=None, usable=None):
         b, s = 3, 3
         current = torch.eye(s)
-        ref = SimpleNamespace(identities=[object()]*b, tokens=torch.eye(s)[0:1].expand(b,-1),
+        ref = SimpleNamespace(identities=[ObservedComparisonReference(2, .8)]*b,
+                              tokens=torch.eye(s)[0:1,None].expand(b,1,-1),
                               valid=torch.ones(b,1,dtype=torch.bool))
         step = SimpleNamespace(comparison_reference=ref,
-            query_valid=torch.ones(b,dtype=torch.bool) if query_valid is None else query_valid)
+            query_valid=torch.ones(b,dtype=torch.bool) if query_valid is None else query_valid,
+            observation_index=torch.full((b,), 4, dtype=torch.long),
+            observation_time=torch.full((b,), 1., dtype=torch.float64))
         encoding = SimpleNamespace(diagnostics={
             'progress_embeddings': torch.eye(s)[None],
             'state_chunk_support': torch.eye(s)[None],
@@ -45,7 +50,8 @@ class WeakAuxiliaryContractReviewTests(unittest.TestCase):
             'effect': {'logits':eff,'valid':torch.ones(b,s-1,dtype=torch.bool)},
             'evidence': {'usable':torch.ones(b,dtype=torch.bool) if usable is None else usable},
         }
-        holder = SimpleNamespace(training=False, obs_encoder=SimpleNamespace(encode_current_progress=lambda value,**kw:value),
+        holder = SimpleNamespace(training=False, obs_encoder=SimpleNamespace(
+            encode_current_progress=lambda value,**kw:value[:,0] if value.ndim == 3 else value),
                                  progress_alignment_config=SimpleNamespace(target_temperature=.1))
         return holder,step,encoding,scores,current
 
@@ -90,6 +96,7 @@ class WeakAuxiliaryContractReviewTests(unittest.TestCase):
         scores['state_valid'][:] = torch.tensor([True,True,False])
         targets={'locator_target':torch.tensor([[0.,0.,1.]]).expand(3,-1),
                  'locator_weight':torch.ones(3)}
+        step.comparison_reference = None  # Isolate the retained locator-target contract.
         with patch.object(auxiliary_module,'weak_progress_targets',return_value=targets):
             losses,den,diag=auxiliary(h,step,enc,scores,current)
         self.assertEqual(den['locator'],0.)
