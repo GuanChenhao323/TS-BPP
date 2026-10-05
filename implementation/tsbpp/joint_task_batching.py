@@ -73,14 +73,20 @@ class JointBatchedByTaskDataset(BatchedByTaskDataset):
                 if available < minimum:
                     raise ValueError('Prompt has insufficient different-UID query rows')
                 if adapter.pair_provider is not None:
-                    declared = set(adapter.pair_provider.candidate_prompt_uids(self._episode_uids[prompt]))
-                    for alternate in prompts:
-                        if alternate == prompt or self._episode_uids[alternate] not in declared:
-                            continue
-                        remaining = sum(self._episode_uids[int(ep)] not in
-                            {self._episode_uids[prompt], self._episode_uids[alternate]} for ep in episodes)
-                        if remaining < minimum:
-                            raise ValueError('Two reviewed prompt sources leave insufficient native query rows')
+                    prompt_uid = self._episode_uids[prompt]
+                    allowed_prompt_uids = {self._episode_uids[ep] for ep in prompts if ep != prompt}
+                    declared = tuple(uid for uid in adapter.pair_provider.candidate_prompt_uids(prompt_uid)
+                                     if uid in allowed_prompt_uids)
+                    chooser = getattr(adapter.pair_provider, 'choose_independent_prompt_uids', None)
+                    chosen = (tuple(chooser(prompt_uid, declared, count=2))
+                              if adapter.supervision_mode == 'weak_progress' and callable(chooser)
+                              else declared[:1])
+                    if not chosen:
+                        raise ValueError('Reviewed paired training has no independent alternate prompt')
+                    excluded = {prompt_uid, *chosen}
+                    remaining = sum(self._episode_uids[int(ep)] not in excluded for ep in episodes)
+                    if remaining < minimum:
+                        raise ValueError('Reviewed prompt pair/triplet leaves insufficient native query rows')
             self._plans[task_name] = (positions, episodes, prompts)
 
     def _error_correction_mask(self):
@@ -102,26 +108,33 @@ class JointBatchedByTaskDataset(BatchedByTaskDataset):
         positions, episodes, prompts = self._plans[task_name]
         prompt_episode = prompts[int(torch.randint(len(prompts), (1,)))]
         prompt_uid = self._episode_uids[prompt_episode]
-        alternate_uid = None
+        alternate_uid, third_uid = None, None
         if self.adapter.pair_provider is not None:
-            declared = set(self.adapter.pair_provider.candidate_prompt_uids(prompt_uid))
-            alternatives = [self._episode_uids[ep] for ep in prompts
-                            if ep != prompt_episode and self._episode_uids[ep] in declared]
-            if alternatives:
-                alternate_uid = alternatives[int(torch.randint(len(alternatives), (1,)))]
-        excluded = {prompt_uid} if alternate_uid is None else {prompt_uid, alternate_uid}
+            declared = tuple(self.adapter.pair_provider.candidate_prompt_uids(prompt_uid))
+            alternatives = tuple(self._episode_uids[ep] for ep in prompts
+                                 if ep != prompt_episode and self._episode_uids[ep] in declared)
+            chooser = getattr(self.adapter.pair_provider, 'choose_independent_prompt_uids', None)
+            if self.adapter.supervision_mode == 'weak_progress' and callable(chooser):
+                chosen = tuple(chooser(prompt_uid, alternatives, count=2))
+            else:
+                chosen = (() if not alternatives else
+                          (alternatives[int(torch.randint(len(alternatives), (1,)))],))
+            alternate_uid = chosen[0] if chosen else None
+            third_uid = chosen[1] if len(chosen) > 1 else None
+        excluded = {uid for uid in (prompt_uid, alternate_uid, third_uid) if uid is not None}
         keep = np.array([self._episode_uids[int(ep)] not in excluded for ep in episodes], dtype=bool)
         eligible = positions[keep]
         size = min(self.dataloader_config['batch_size'], len(eligible))
         selected = eligible[torch.randperm(len(eligible))[:size].numpy()]
         queries = [QueryStart(self._episode_uids[int(row[1])], int(row[0]))
                    for row in self._indices[selected]]
-        batch = (self.adapter.build_batch(prompt_uid, queries, paired_prompt_uid=alternate_uid)
-                 if alternate_uid is not None else self.adapter.build_batch(prompt_uid, queries))
+        batch = self.adapter.build_batch(
+            prompt_uid, queries, paired_prompt_uid=alternate_uid, third_prompt_uid=third_uid)
         batch['sampling'] = dict(task_name=task_name, native_epoch_batches=len(self),
                                  native_query_indices=selected.tolist(),
                                  prompt_first=True, distinct_episode=True,
                                  paired_prompt_reserved=alternate_uid,
+                                 third_progress_prompt_reserved=third_uid,
                                  prompt_uids_excluded_from_queries=sorted(excluded),
                                  contiguous_unroll_steps=self.adapter.unroll_steps,
                                  action_target_budget_multiplier_max=self.adapter.unroll_steps,
@@ -161,11 +174,20 @@ class JointValidationDataset(torch.utils.data.Dataset):
         for position in positions:
             native, prompt_position = self._indices[position], self.prompt_indices[position]
             query = QueryStart(refs[int(native[1])].episode_uid, int(native[0]))
-            alternate = adapter.paired_prompt_uid_for_query(refs[int(prompt_position)].episode_uid, query)
-            groups.setdefault((int(prompt_position), alternate), []).append(position)
-        for (prompt_position, alternate), positions in groups.items():
+            if adapter.supervision_mode == 'weak_progress':
+                chosen = adapter.progress_prompt_uids_for_query(
+                    refs[int(prompt_position)].episode_uid, query, count=2)
+                alternate = chosen[0] if chosen else None
+                third = chosen[1] if len(chosen) > 1 else None
+            else:
+                alternate = adapter.paired_prompt_uid_for_query(
+                    refs[int(prompt_position)].episode_uid, query)
+                third = None
+            groups.setdefault((int(prompt_position), alternate, third), []).append(position)
+        for (prompt_position, alternate, third), positions in groups.items():
             for start in range(0, len(positions), batch_size):
-                self.plans.append((prompt_position, np.asarray(positions[start:start + batch_size]), alternate))
+                self.plans.append((prompt_position, np.asarray(positions[start:start + batch_size]),
+                                   alternate, third))
 
     def __len__(self):
         return len(self.plans)
@@ -176,12 +198,13 @@ class JointValidationDataset(torch.utils.data.Dataset):
         if (sampler.indices is not self._indices or not np.array_equal(sampler.mask, self._mask)
                 or not np.array_equal(current_ec, self._ec)):
             raise ValueError('Validation epoch selection changed; rebuild its joint batches')
-        prompt_position, positions, alternate = self.plans[index]
+        prompt_position, positions, alternate, third = self.plans[index]
         refs = self.adapter.dataset.replay_buffer.episodes
         queries = [QueryStart(refs[int(row[1])].episode_uid, int(row[0]))
                    for row in self._indices[positions]]
-        batch = (self.adapter.build_batch(refs[prompt_position].episode_uid, queries, paired_prompt_uid=alternate)
-                 if alternate is not None else self.adapter.build_batch(refs[prompt_position].episode_uid, queries))
+        batch = self.adapter.build_batch(
+            refs[prompt_position].episode_uid, queries,
+            paired_prompt_uid=alternate, third_prompt_uid=third)
         batch['sampling'] = dict(native_query_indices=positions.tolist(),
             validation_queries_exactly_once=True, deterministic_distinct_episode=True,
             valid_action_targets=sum(int(step['action_valid'].sum()) for step in batch['steps']))
