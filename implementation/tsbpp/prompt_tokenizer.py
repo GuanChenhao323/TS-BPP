@@ -277,10 +277,11 @@ class LocalPromptTokenizer(nn.Module):
                 stamps.append(packed_times[key][output_idx:output_idx + 1])
                 indices.append(torch.full((1,), -1, device=device, dtype=torch.long))
                 sources.append(torch.full((1,), source_by_key[key], device=device, dtype=torch.long))
-            # CRPA progress content is observation/proprio only.  Capture it
-            # before action tokens and before the whole-prompt chunk ordinal is
-            # added.  Modality/camera identity remains available, but neither
-            # source time nor episode-progress index is embedded in this path.
+            # CRPA progress content is the native observation-token space only.
+            # Capture it before action tokens and whole-prompt chunk ordinal.
+            # Camera/modality identity is exactly whatever the native
+            # per-key backbone/projection already encodes; no TS-specific
+            # identity, source time or episode-progress embedding is added.
             if source_idx < count:
                 slots = torch.nonzero(action_valid[source_idx], as_tuple=False).flatten()
                 n_actions = len(slots)
