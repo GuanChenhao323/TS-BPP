@@ -408,7 +408,9 @@ class CanonicalJointBatchAdapter:
             from .sparse_visual_data import attach_sparse_frame_pool
             attach_sparse_frame_pool(batch, self.refs, self.rgb_keys)
         if self.pair_provider is not None:
-            from .prompt_pair_supervision import PromptPairRequest, TrustedPromptPair
+            from .prompt_pair_supervision import (
+                PromptPairRequest, TrustedPromptPair, EquivalentPromptPair,
+            )
             mask = self.dataset.sampler.mask
             ec = self.replay.is_task_error_correction
             eligible = tuple(uid for uid, ref in self.refs.items()
@@ -425,8 +427,8 @@ class CanonicalJointBatchAdapter:
                 'weak_obs' if self.supervision_mode == 'weak_obs' else 'privileged_offline')
             pair = self.pair_provider(request)
             if pair is not None:
-                if not isinstance(pair, TrustedPromptPair):
-                    raise TypeError('Pair provider must return explicit TrustedPromptPair or None')
+                if not isinstance(pair, (TrustedPromptPair, EquivalentPromptPair)):
+                    raise TypeError('Pair provider must return a typed prompt-pair contract or None')
                 alternate = pair.provenance.prompt_uids[1]
                 if alternate not in eligible:
                     raise ValueError('Reviewed alternate prompt is not an eligible distinct full source')
