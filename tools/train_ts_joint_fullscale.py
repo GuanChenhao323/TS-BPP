@@ -149,7 +149,10 @@ def prepare(args):
     state = dict(from_state=None, stop_after_epoch=None, save_every=1, save_final=True, keep_last=1,
         storage_budget=dict(root='/data/guanchenhao/ts_bpp', total_bytes=400_000_000_000,
                             reserve_bytes=32_000_000_000),
-        protocol=dict(selection_sha256=sha(selection_path), label_sha256=labels.sha256,
+        protocol=dict(
+            selection_sha256=(args.data_selection_sha256 if args.data_selection is not None
+                else sha(selection_path)),
+            label_selection_sha256=sha(selection_path), label_sha256=labels.sha256,
             native_libero_config=dict(path=str(args.output / 'libero_config' / 'config.yaml'),
                 sha256=sha(native_config)),
             causal_sidecar_sha256=selection['causal_sidecar_sha256'],
@@ -159,7 +162,7 @@ def prepare(args):
                 if args.data_selection is not None else
                 'TS-BPP(P-I) privileged normal-data full-scale diagnostic'),
             data_selection_sha256=(args.data_selection_sha256 if args.data_selection is not None
-                else source['selection_sha256']),
+                else sha(selection_path)),
             equivalent_prompt_pair_sha256=(None if args.equivalent_pairs is None
                 else args.equivalent_pairs_sha256),
             equivalent_prompt_pair_approval_id=(None if args.equivalent_pairs is None
