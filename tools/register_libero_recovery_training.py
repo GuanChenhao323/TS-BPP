@@ -66,7 +66,8 @@ def validate_trial(manifest, validation, *, manifest_sha256, validation_sha256):
             or manifest.get("result", {}).get("recovery_attempted") is not True
             or manifest.get("result", {}).get("stable_goal_audit") is not True
             or manifest.get("result", {}).get("outcome") not in {
-                "missed_grasp_then_recovered", "transport_drop_then_recovered"}):
+                "missed_grasp_then_recovered", "transport_drop_then_recovered",
+                "primitive_underact_then_recovered"}):
         raise ValueError("Require one continuously recorded, physically audited recovered TRAIN trial")
     if (validation.get("schema") != "tsbpp-recovery-postflight-2"
             or validation.get("status") != "passed_recording_and_audit_contracts"
