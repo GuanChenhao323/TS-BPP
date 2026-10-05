@@ -299,48 +299,81 @@ CRPA 后验生成 W soft target 时必须 `stop_gradient`。Locator/Verifier 不
 
 “通用”指每个兼容 domain 内跨任务共享参数、测试新任务不微调。不宣称一个未设计动作适配的单模型能同时直接输出 2D 绘图与 6DoF 操作。
 
-### M4.2 统一变量
+### M4.2 统一变量（2026-10-05 CRPA / 单 query 修订）
 
-```text
-B       query batch size
-Bp      独立 prompt 数，原 BPP task-batch 通常为 1
-Np      某条 prompt 的有效 chunk 数
-d       768（DEFAULT，匹配原 BPP）
-Ca      prompt 内每 chunk 动作数：Draw10 / LIBERO20
-Da      策略动作维数：3 / 10
-Nc      native current tokens：Draw6 / LIBERO10
-W       辅助时序窗口采样帧数：8（不修改 native current horizon2）
-J       该 prompt 预测交互段数，变长
-Kg      每 g 的有序 token 数：8（DEFAULT，容量不是定理）
-Nm      结构 memory 长度 = (J+1)+J*Kg+可选原生sink数
-U       训练按时间 unroll 的步数，默认4次推理点
-```
+    B        query batch size
+    Bp       独立 actor prompt 数，原 BPP task-batch 通常为1
+    Np       某条 prompt 的有效 chunk 数
+    d        768（DEFAULT，匹配原 BPP）
+    Dp       CRPA progress embedding dim，DEFAULT 256
+    Ca       prompt 内每 chunk 动作数：Draw10 / LIBERO20
+    Da       策略动作维数：3 / 10
+    Nc       native current tokens：Draw6 / LIBERO10
+    J        该 prompt 预测交互段数，变长
+    Kg       每 g 的有序 token 数：8（DEFAULT，容量不是定理）
+    Nm       结构 memory 长度 = (J+1)+J*Kg+可选原生sink数
+    H_low    低维/已执行动作历史采样数，DEFAULT 8；不是8份额外RGB
+    R_ref    effect比较用真实过去参考观测，DEFAULT每query最多1个
+    U_actor  正式训练中每条query的diffusion actor预测次数，固定1
+    U_seq    可选连续runtime诊断长度；不得把actor loss重复U_seq次冒充必要训练
+    P_prog   同 exact task 的成功prompt数：2条启用pair CRPA，3条启用cycle
 
-### M4.3 新字段放在受控 sidecar，不混入 policy 的“所有 obs 都编码”循环
+正式 R1 的训练组织原则是：
 
-```python
-# NEW-SPEC，字段需由新 dataset/collate 实现，不是原生 BPP 自带
-batch = {
-    "obs": native_obs_and_prompt,         # 原 BPP 键契约
-    "action": FloatTensor[B, 16, Da],
-    "tsbpp": {
-        "history_obs": ...,              # 只含 t 及以前，可单独视觉打包
-        "history_action_exec": ...,      # 仅已执行动作，不能包含 action[:,0] 的未来目标
-        "history_valid": BoolTensor[B,W],
-        "history_offsets": FloatTensor[B,W],
-        "obs_time_index": LongTensor[B],
-        "source_uid": list[str],
-        "prompt_uid": list[str],
-        "action_valid": BoolTensor[B,16],
-        "boundary_soft": ..., "boundary_valid": ...,
-        "state_target": ..., "state_weight": ...,
-        "match_pairs": ..., "match_target": ..., "match_weight": ...,
-        "label_provenance": list[str],
+\[
+\boxed{\text{one BPP-style actor query}
++
+\text{sparse causal evidence}
++
+\text{cross-realization prompt progress branch}}
+\]
+
+CRPA 增加的是同 task 的 prompt 表示计算，不是把每条 query 展开成多个完整视觉历史和多个 diffusion actor forward。当前观测仍使用原 BPP horizon=2。长历史若需要，优先保存低维/已执行动作摘要；额外 RGB 仅限 comparison reference / 经审阅的稀疏证据，不回到曾导致训练慢一个数量级的 U×H dense visual unroll。
+
+### M4.3 训练 batch 与 provenance 契约
+
+最终 W 不再需要离线固定的 state_target / match_target / boundary_target 作为主监督。CRPA target 在训练图中由同 task 成功 prompts 实时产生；sidecar 负责来源、时间、独立性与有效动作，而不是提供 GT stage。
+
+    batch = {
+        "obs": current_obs_horizon2,
+        "action": FloatTensor[B,16,Da],
+
+        "prompt": actor_prompt_Da,
+        "paired_prompt": success_prompt_Db,
+        "third_prompt": success_prompt_Dc_or_none,
+
+        "query_uids": list[str],
+        "prompt_uid": str,
+        "paired_prompt_uid": str,
+        "third_prompt_uid": str | None,
+
+        "tsbpp": {
+            "comparison_reference": ...,
+            "history_lowdim": ...,
+            "history_valid": ...,
+            "history_offsets": ...,
+            "observation_index": LongTensor[B],
+            "action_index": LongTensor[B],
+            "action_valid": BoolTensor[B,16],
+            "query_valid": BoolTensor[B],
+            "source_group_id": list[str],
+            "independence_evidence_id": list[str],
+            "manual_reset_mask": ...,
+            "valid_imitation_action": ...,
+            "visible_evidence_mask": ...,
+        },
+
+        "privileged_supervision": None | {...},
     }
-}
-```
 
-`tsbpp` 由新 policy/workspace 显式消费，不能送入旧 obs_encoder 遍历。原 `valid_mask`/`past_action` 断言通过新类适配，不通过改名偷偷绕过。
+约束：
+
+1. prompt / paired_prompt / third_prompt 必须是同 exact task、不同原始成功 realization；仅路径名不同、同轨迹复制、同一 source fingerprint 的 view 不算独立。
+2. Recovery episode 是 query-only，不能进入三条成功 prompt pool。
+3. comparison_reference 必须是真实已经发生的同一 query episode 观测；不能由正确 stage 挑选。
+4. W-CRPA 模式下固定 P/W target sidecar 禁止进入 compute_loss；P diagnostic 使用独立 provider 和独立实验名。
+5. tsbpp provenance 不进入 native obs encoder 的普通 key 遍历；只有显式模块读取其允许字段。
+6. 所有图像只在真实需要的 prompt/current/reference 集合上编码一次，并按已批准增强共享规则去重；禁止跨 optimizer step 缓存可训练 backbone feature。
 
 ### M4.4 标签与输入隔离
 
@@ -520,21 +553,40 @@ DEFAULT `tau=2/3, gamma=-0.1,zeta=1.1`，具体与实现单元测试一致。推
 
 保留预算按模态/有效长度归一化，避免让长动作段把稀少但必要的观测挤掉。state窗口的最小证据保留与transition的细粒度信息预算分开报告。
 
-### M6.3 边界 head（NEW-SPEC）
+### M6.3 边界 head 与 W-CRPA interval supervision
 
-每个 chunk/context摘要加该chunk内动作token上下文，对动作时间轴预测一个 logit；允许相邻chunk特征插值，使边界不是固定1Hz整数点。
+边界 head 仍在 prompt 的真实 action 时间轴上预测：
 
-```text
-boundary feature[t] [768]
-   → LN → Linear(768,256) → GELU → Linear(256,1)
-output boundary_logits [Tp]
-```
+    boundary feature[t] [768]
+       → LN → Linear(768,256) → GELU → Linear(256,1)
+    output boundary_logits [Tp]
 
-训练目标是带宽度的候选完成窗口，而非强行精确帧标签。未观测/无可靠对应位置mask掉。DEFAULT 软窗口宽度为一个原始观测采样间隔以内，实际取决于 E2 时间审计，不能用它掩盖系统性一帧错位。
+但最终 W 不再要求 frozen descriptor 给出一个“正确20Hz边界帧”。CRPA 对两条成功 realization 的相邻 progress chunk 产生 shared-transition support：
 
-前后端点可由完整prompt的实际起止定义；内部边界由模型预测。推理使用经过验证集校准的峰值阈值、最小间隔和terminal合并；不按任务ID指定固定段数。DEFAULT 阈值0.5、最小间隔0.2s是初始候选，不能未经校准当完成真值。
+\[
+a_j^{ab}
+=
+\sum_k M^{ab}_{j,k}M^{ab}_{j+1,k+1}.
+\]
 
-**训练中动作forward也走预测边界。** 阈值/peak extraction是离散运算，动作loss不能自动通过这个操作更新boundary位置；boundary head主要由 L_boundary更新，动作/匹配梯度更新所选段内的表示和共享特征。这一点必须写进实现日志，不谎称所有边界决策均可微。soft-segmentation替代属于需讨论的改进，不默默启用teacher boundary。
+它只说明“在 prompt chunk j→j+1 的真实动作区间内存在跨 realization 稳定的 progress change”，不声称事件精确发生在某一帧。因此实现使用 interval noisy-OR：
+
+\[
+P(B_j=1)
+=
+1-
+\prod_{t\in I_j}
+(1-\sigma(l_t^{bdry})),
+\]
+
+再与 stop-gradient shared-transition score 做 soft BCE。I_j 必须来自真实 source action indices，不从 normalized chunk index 构造。
+
+三条 realization 时，可对 ab/ac/bc 的 shared-transition support 做一致性聚合；不同 pair 明显冲突则该区间降低权重或保持 unknown，不能平均后制造伪确定事件。
+
+前后端点由真实 prompt 起止定义；内部边界由模型预测。forward 中永远使用预测 boundary，不以 CRPA/P label 插入节点。离散 peak extraction 仍不会接收 actor loss 对“边界位置”的直接梯度；boundary head 主要由 L_boundary^W（或单列 P diagnostic）更新，共享表示还可由 L_prog/L_req/L_act 更新。
+
+P-I/P-S 诊断允许把真实 predicate event interval作为另一个 target来源，但必须记为 L_boundary^P，不能与 W target 混成“自动兜底”。
+
 
 ### M6.4 状态 s_i 聚合
 
@@ -583,14 +635,30 @@ Draw 的一条复杂Bezier/自交图形可能需要持续读取细节。若通�
 
 视觉backbone与a′复用权重，输出可缓存但训练时不能detach掉需要训练的分支。prototype/观测缓存的key包含模型版本与prompt UID，不能将上一步旧权重特征混入当前loss且不记录。
 
-### M7.2 辅助历史的具体组织
+### M7.2 辅助历史的具体组织：稀疏视觉，低维长历史
 
-DEFAULT 辅助时序网络取8个采样时刻，覆盖最近最多2s，再保留本次正在核验尝试开始的参考观测（最多1–2个摘要）。每个样本记录相对当前时间offset和可见性/存在mask，短episode不填未来、仅pad已有首帧并mask无效重复。
+2026-10-05 已批准的计算组织不再是每个时间点 H=8 份额外 RGB。
 
-- Draw控制10Hz，源history最多20步；LIBERO20Hz最多40步。
-- 原 c 的当前观测仍2步；新增history只在b′辅助通路，不把c condition维数暗改为8倍。
-- sourceobs若采样后频率不同，以实际timestamp计算，禁止仅用数组索引假装秒。
-- 最近已执行action不能来自 `batch['action']` 的未来块。新sampler必须从 t之前合法原始索引读取；LIBERO保存偏移经 A04 审计后再确定。
+在线/正式训练每个 actor query 使用：
+
+    current observation:
+      原 BPP horizon=2 RGB + proprio
+
+    comparison reference:
+      同一 query episode 中已经发生的一份真实过去观测
+      （用于 r→t effect 语义；不是由GT stage选择）
+
+    bounded causal history:
+      最多 H_low=8 个 proprio / executed-action 摘要
+      + relative offsets / validity
+      RGB仅在明确需要且通过稀疏visual pool去重时存在
+
+因此视觉主成本接近“native current + one sparse reference + prompt(s)”，而不是 U×H×camera 的 dense visual expansion。历史动作/本体仍保留足够跨度来判断“刚才做了什么、是否重试、是否回退”，但不需要把每个历史锚点重新过可训练 ViT。
+
+训练参考必须满足：reference_time < current_time；来自同 episode；不读取未来；不依据正确 s_i/g_i 选择；reference 缺失或观测质量不足时 effect target weight=0；同一个 recovery attempt 可保存自己的 reference，但 attempt marker本身不进入模型。
+
+若后续证据表明某类短接触仅凭 current2+reference 无法辨识，可以增加局部稠密短窗，但需单独记录算力与必要性；不得恢复成所有 query 都固定 H=8 RGB 的高成本实现。
+
 
 ### M7.3 网络（NEW-SPEC）
 
@@ -901,15 +969,26 @@ self-attention、FFN、残差、层归一化和原prompt-current位置编码组�
 
 同query可以使用两条兼容prompt做L_inv。兼容不只由taskID决定：必要过程/对象角色不同的prompt不得被拉成相同，sharedsubtask跨task也不直接负例。
 
-### M11.3 状态与分段
+### M11.3 W-CRPA 的状态与分段目标
+
+最终 W 的 state / boundary supervision 都来自 learned progress posterior，而不是固定 stage sidecar：
 
 \[
-\mathcal L_{state}=\mathcal L_{boundary}+\lambda_{loc}\mathcal L_{loc}.
+\mathcal L_{state}^{W}
+=
+\lambda_b\mathcal L_{boundary}^{W}
++
+\lambda_q\mathcal L_{loc}^{W}.
 \]
 
-`L_boundary` 是带mask与类别权重的BCE/窗口softtarget。`L_loc`按有效querystate软标签归一化。预测J与sidecarJ不同，不能直接把sidecar stage_index当预测数组下标。通过预测窗口与sidecar窗口的时间重叠及可信对应进行单调assignment；未匹配目标mask掉locator监督，同时boundary loss仍负责纠错。
+- L_boundary^W：M6.3 的跨 realization shared-transition interval objective。
+- L_loc^W：M8.3 的 current observation → prompt progress → predicted state support 软目标。
+- 两者 target 均 stop-gradient；target 高熵、support不足或来源不独立时 weight=0。
+- 预测的 J 可与任意外部 P 事件数不同；W 不存在“GT stage index=预测state index”的假设。
+- forward 的 structure、beta、lookup 始终来自模型预测，不使用 W/P teacher forcing。
 
-该assignment用于loss目标映射，不允许用sidecar位置替代前向预测boundary或beta。报告未匹配率，不能只选择预测成功的窗口使指标虚高。
+P diagnostic 若存在真实 condition/event sidecar，仍走独立 mapping/coverage统计，用于上界与故障定位；其 loss 名必须带 ^P，不能覆盖 W 的 denominator 或把 missing W 自动替换为 P。
+
 
 ### M11.4 匹配与选择目标
 
@@ -1261,55 +1340,57 @@ while action_budget_remaining:
 
 ---
 
-## M15. 实现模块清单与新增代码契约
+## M15. 当前仓库实现模块与代码契约（2026-10-05）
 
-全部以下路径为 **NEW，原仓库不存在，执行 AI 要创建**；不能在未实现前给用户命令说可运行。
+当前研究实现已经位于用户仓库 implementation/tsbpp/，不再以早期文档里的假想 model/tsbpp/ 路径作为真实文件。下面按当前责任记录；是否运行通过仍由 SSH 环境测试决定。
 
-| 新文件（相对TN） | 类/函数契约 | 责任 |
+| 当前路径 | 主要类/函数 | 责任 |
 |---|---|---|
-| `model/tsbpp/types.py` | `PromptStructure`, `RuntimeState`, `AuxBatch` | shape、mask、UID、纯数据结构 |
-| `model/tsbpp/chunk_tokenizer.py` | `StructuredChunkTokenizer` | 复用视觉/本体映射，动作子tokens、源时间映射 |
-| `model/tsbpp/alternating_encoder.py` | `AlternatingChunkGlobalEncoder` | 使用已审核VGGT Blocks的交替组织 |
-| `model/tsbpp/evidence_selector.py` | `ContextEvidenceSelector` | hard-concrete gate、coverage、独立payload路径 |
-| `model/tsbpp/structure_pooler.py` | `OrderedStructurePooler` | boundary预测、状态/g聚合、token类型映射 |
-| `model/tsbpp/history_encoder.py` | `ExecutionEvidenceEncoder` | 短history→state/evidence两种readout |
-| `model/tsbpp/locator.py` | `PromptStateLocator` | prompt-local节点匹配 |
-| `model/tsbpp/verifier.py` | `PromptEffectVerifier` | g-e交叉匹配 |
-| `model/tsbpp/belief.py` | `BeliefUpdater` | 纯运行状态更新、debounce、未知与重定位 |
-| `model/tsbpp/stage_lookup.py` | `StageAwarePromptLookup` | 复用原decoder，仅memory与mask替换 |
-| `model/tsbpp/obs_encoder.py` | `TSBPPObsEncoder` | 与原BPP输出shape、cache、optimgroups兼容 |
-| `policy/ts_bpp_policy.py` | `TSBPPPolicy` | 继承/组合原DiffusionUnetPolicy，辅助loss与history适配 |
-| `dataset/tsbpp_sidecar_dataset.py` | `TSBPPSidecarDataset` | 原dataset包装、索引核查、因果unroll、sidecar加载 |
-| `common/tsbpp_collate.py` | `tsbpp_collate` | prompt去重/变长、queryunroll、mask |
-| `scripts/tsbpp/audit_local_sources.py` | CLI | 本地source/version/API审计，见实验协议 |
-| `scripts/tsbpp/build_sidecars.py` | CLI | 独立弱/特权标签流程与provenance |
-| `scripts/tsbpp/collect_variants.py` | CLI | 按D1–D4调用真实原生生成器/新hook |
-| `scripts/tsbpp/evaluate.py` | CLI | 统一manifest、metrics、配对rollout；不得绕过native评估 |
-| `config/tsbpp/*.yaml` | 配置组 | model、sidecar、belief、ablation显式配置 |
-| `tests/tsbpp/` | unit/integration tests | 不依赖人工目测的契约测试 |
+| implementation/tsbpp/prompt_tokenizer.py | LocalPromptTokenizer, PromptTokens | 共享BPP ViT/MLP；生成正常structure tokens与不含action/time/chunk ordinal的 progress_chunks |
+| implementation/tsbpp/selection.py | AlternatingChunkGlobalEncoder, ContextEvidenceSelector | VGGT-inspired Chunk/Global组织、hard-concrete选择 |
+| implementation/tsbpp/prompt_structure.py | OrderedPromptStructureEncoder | 预测boundary、s/g聚合、chunk support映射 |
+| implementation/tsbpp/progress_alignment.py | ProgressStateEncoder, SoftMonotoneAligner, CRPA losses/targets | learned cross-realization progress、pair-HMM posterior、W locator/effect/boundary target |
+| implementation/tsbpp/evidence.py | ExecutionEvidenceEncoder, PromptStateLocator, PromptEffectVerifier | causal evidence readout、状态匹配、requirement-conditioned效果核验 |
+| implementation/tsbpp/stage_lookup.py | StageAwarePromptLookup | 复用BPP decoder memory-mask通路 |
+| implementation/tsbpp/belief.py | BeliefUpdater / progress commit helpers | soft progress guidance、discrete commit/re-anchor |
+| implementation/tsbpp/structured_obs_encoder.py | StructuredObsEncoder | native current encoder、prompt cache、CRPA current readout、lookup条件拼接 |
+| implementation/tsbpp/structured_training.py | JointStructuredDiffusionPolicy | L_act/L_prog/L_match/L_loc/L_boundary/L_select/L_inv/L_req 联合训练 |
+| implementation/tsbpp/prompt_pair_supervision.py | pair manifest/provider | same-task independent successful prompt采样及来源审计 |
+| implementation/tsbpp/canonical_joint_batch.py | canonical query adapter | 单query + sparse causal reference/history + prompt pair/triple组装 |
+| implementation/tsbpp/structured_runtime.py / libero_joint_runner.py | online controller | soft progress guidance、真实history、动作执行和runtime日志 |
+| implementation/tsbpp/runtime_calibration.py | calibration | fixed-final model上的VAL score calibration；无辨别力时not-deployable |
+| tools/build_equivalent_prompt_pairs.py | CLI | 构造同task独立成功realization pair/triple候选；不是人工stage标签 |
+| tools/collect_libero_recovery.py | CLI | grasp/place连续失败→纠正数据 |
+| tools/collect_libero_chain_primitive_recovery.py | CLI | Open/TurnOn/Push under-act→retry连续数据 |
+| tools/register_libero_recovery_training.py | CLI | 仅发布correction query，禁止进prompt pool |
+| tools/train_ts_joint_fullscale.py | launcher | P diagnostic / 后续W正式训练的完整native epoch生命周期 |
+| tools/evaluate_ts_final_ema.py | final evaluator | 固定final-epoch EMA之后的校准与TEST；不选epoch |
 
-### 必须复用而非重新抄写
+### 必须复用而非重写
 
-原生normalizer、rotation transformer、CNN U-Net、noise scheduler配置、图像预处理、Hydra入口、训练workspace基础、原生任务清单、Draw reward与LIBEROchecksuccess接口。
+原生 normalizer、rotation transformer、ConditionalUnet1D、noise scheduler、BPP current visual encoder、图像预处理、Hydra/Accelerate/EMA、native LIBERO success接口。
 
-### 必须新增适配而非假设已有
+### CRPA 新增接口硬约束
 
-选择/结构模块、历史读取和raw timestep映射、statefulunroll、valid-imitation-mask、stage bias张量、辅助loss、sidecar标签、失败后动作mask、unknowncalibration、测试事件manifest。
+    PromptTokens:
+        chunks
+        progress_chunks
+        source_chunk_indices
 
-### 核心方法接口（新契约）
+    ProgressStateEncoder:
+        encode_chunks(progress_chunks) -> [Np,Dp]
+        encode_current(native_current_or_reference_tokens) -> [B,Dp]
 
-```python
-class TSBPPObsEncoder:
-    def encode_prompt(self, prompt, source_index) -> PromptStructure: ...
-    def encode_history(self, obs_history, executed_actions, offsets, valid): ...
-    def locate(self, state_features, structure) -> torch.Tensor: ...
-    def verify(self, evidence_tokens, structure, candidate_transitions): ...
-    def lookup(self, native_current_tokens, structure, stage_bias): ...
-    def output_shape(self) -> tuple[int, ...]: ...
-    def reset(self, env_ids=None) -> None: ...
-```
+    SoftMonotoneAligner:
+        (Za,Zb) -> match/drop posterior + log partition
 
-`...` 表示待实现，绝不是已可运行的stub交付。另一个AI必须实现完整逻辑、写tests、通过验收，不能用常数输出/空函数让pipeline看似跑通。
+    JointStructuredDiffusionPolicy:
+        W mode consumes pair/triple prompts and emits:
+          L_prog, L_req, L_boundary_W, L_loc_W, L_match_W
+        P mode consumes privileged provider separately
+
+progress_chunks 与 normal chunks 必须共享同一次视觉 backbone 输出，不能为了“独立”而再实例化或再跑一套 ViT；独立的是位置/action shortcut的信息路径而不是感知权重。
+
 
 ---
 
@@ -1337,6 +1418,12 @@ class TSBPPObsEncoder:
 | U18 | 图像时间配准 | savedobs与replayedstate/act前后对应通过逐帧检查；失败触发A04 |
 | U19 | checkpoint | save/load后固定输入输出一致；EMA、calibration和normalizer齐全 |
 | U20 | baseline退化 | 关闭NEW机制的指定消融仍是明确variant，不悄悄变成另一算法 |
+| U21 | CRPA anti-time-shortcut | progress branch改变/删除chunk ordinal、source time、action后输出不受这些字段直接影响；正常structure path仍保留它们 |
+| U22 | soft monotone posterior | 小矩阵与穷举path partition/posterior数值一致；match+drop边缘概率满足守恒 |
+| U23 | all-drop/constant collapse | synthetic constant embedding不能靠all-drop获得伪零目标；mass/contrastive objective产生有效惩罚 |
+| U24 | pair/triple来源独立 | 同UID/同source fingerprint不能充pair或第三支持；recovery query不能进入prompt pool |
+| U25 | W/P隔离 | weak_progress模式传入P/static target provider必须报错；privileged模式不得改W posterior |
+| U26 | current→progress target | 改normalized episode time/GT stage不改变W target；改真实current/reference视觉/本体应改变target |
 
 单模块小样本拟合用于验证实现，不作为最终泛化成绩。验证s/g学习时，绘图/过程任务不能只看taskID准确率。
 
@@ -1356,9 +1443,9 @@ class TSBPPObsEncoder:
 
 如果数据组把两种任务要求混为一类，L_inv会错误抹平顺序。官方LIBERO-Gen BDDL不编码先后，顺序来自独立配置。只能根据真实taskconfiguration组织，不根据最终predicate相等自动合并。
 
-### M17.4 粗历史窗口漏掉短事件
+### M17.4 稀疏因果证据漏掉短事件
 
-短接触持续时间可能小于采样间隔。2s/8帧默认不足时，先报告误差与实际可观测性，再按批准范围增强局部密采；不能引入未来画面弥补。
+正式组织已不再默认读取2s×8份RGB。短接触可能只在current2/reference之间瞬时发生，因此首先检查 native current horizon=2、reference时刻、腕部/外部相机是否真的可见，以及低维/action history能否证明持续效果。若确有可观测但被采样遗漏的短事件，再增加局部稠密短窗并单列计算开销。不能用未来画面、GT event frame或恢复成全局dense H=8视觉来补漏洞。
 
 ### M17.5 不可逆损坏和一般分支
 
@@ -1381,11 +1468,13 @@ LIBERO转换代码存在post-action采图与同索引action的组合；原BPP已
 ```text
 固定source与data manifest
     → 原生BPP复现与时间索引审计
-    → tokenizer/attention/condition契约测试
-    → 完整a′+b′+c实现（先跑单batch，不删功能）
-    → 标签质量审计与小样本拟合
-    → 联合训练与分模块消融
-    → 未见任务、路径变化、失败恢复、过程保持评测
+    → tokenizer双路径 / CRPA pair-HMM / anti-shortcut单测
+    → a′ structure + CRPA + b′ + c完整单batch
+    → same-task独立成功prompt pair/triple来源审计
+    → recovery各primitive collector/postflight与公平query-only注册
+    → W-CRPA小规模可证伪训练（同时保留P upper-bound）
+    → full native epochs + fixed-final EMA
+    → 同任务不同realization、正常任务、失败恢复、机制消融
 ```
 
 每个里程碑提交：代码diff、sourcecallgraph、测试日志、resolvedconfig、数据provenance、实际结果、不确定性与下一步授权请求。
@@ -1423,54 +1512,63 @@ LIBERO转换代码存在post-action采图与同索引action的组合；原BPP已
 
 ---
 
-## M20. 一页文字 Overview
+## M20. 一页文字 Overview（W-CRPA最终主线）
 
-```text
-TRAINING DATA
-  同任务多成功realizations + 已批准的重试/纠正轨迹
-       │                        │
-       │                 离线有置信对应/完成sidecar
-       ▼                        ▼
-SINGLE PROMPT D              监督，不进入测试网络
- RGB / proprio / ordered action sub-tokens
-       │
- a′ local payload encoder ──────────────────┐
-       │                                   │
- Chunk ↔ Global contextual blocks          │
-       │                                   │
- learned evidence gates + boundaries       │
-       └──────── select local values ──────┘
-                         │
-               ordered state/transition pooling
-                         │
- S_D = [s0, g0(8 tokens), s1, ..., sJ]  ← 一次编码并缓存
-                         │
-                         ├───────────────────────────────┐
-                         ▼                               ▼
- CURRENT H_t → state readout → State Locator       g_i + actual e_t
-       │                    p_t                          │
-       └→ short temporal Change Encoder → e_t ── Effect Verifier
-                              │                    u_t,i
-                              └────────┬─────────────┘
-                                       ▼
-                b_t = 当前state证据 + 新效果证据 + 有限历史
-                    （未知不强推；失败不等于任务改变）
-                                       │
-                                       ▼ β_t 下一交互优先级
- Native current tokens C_t ─Query─→ 原Transformer decoder
- S_D ───────────────────────K/V──→ cross-attention + stage bias
-                                       │
-                       [C_t, lookup_t] flatten，维度保持原生
-                                       │
-                                       ▼
-                       原 CNN U-Net + FiLM diffusion
-                                       │
-                            生成16步，执行前12步
-                                       │
-                    新观测更新H/b；不返回a′重编码prompt
-```
+    TRAINING: same exact task, multiple independent successful realizations
+            D_a                D_b                D_c(optional)
+             │                  │                  │
+             └──── shared BPP vision/proprio encoder ─────┘
+                             │
+                ┌────────────┴────────────┐
+                │                         │
+     normal structure path         anti-shortcut progress path
+     vision/proprio/action         vision/proprio content only
+     + chunk/order encodings       no action / no source time / no chunk ordinal
+                │                         │
+     Chunk↔Global + selector              ▼
+     + predicted boundaries          ProgressStateEncoder
+                │                    Z_a,Z_b,Z_c
+                │                         │
+                │                 Soft monotone pair-HMM
+                │                 match/drop posterior M
+                │                         │
+                ├──── L_req ◀─────────────┤
+                ├──── L_boundary^W ◀──────┤
+                │                         └──── L_prog / cycle
+                ▼
+     S_D=[s0,g0,s1,...,sJ]  (single test prompt encodes once and caches)
 
-完成核验不等于执行优先级；状态s帮助定位，交互g既指导动作又提供可核验要求。失败后保留同一g，但根据新物理状态生成纠正实现。以上是需验证的机制，非已证实的性能结论。
+    QUERY TRAIN/INFERENCE
+     current native RGB/proprio horizon2 ────────────────┐
+     one real past comparison reference + lowdim/actions │
+                             │                           │
+                             ▼                           ▼
+                    current progress z_t          Execution Evidence e_t
+                             │                           │
+     prompt progress Z_D + predicted state support      │
+                             │                           │
+                      W soft state target                │
+                             │                           │
+                         State Locator p_t        g_i + e_t → Verifier u_t,i
+                             │                           │
+                             └──────── soft progress belief b_t ───────┐
+                                                                      │
+                              disagreement: no progress commit         │
+                              effect+locator agree: discrete commit    │
+                                                                      ▼
+                                                         beta_t requirement priority
+                                                                      │
+     native current tokens ─query→ BPP Transformer decoder ←memory─ S_D
+                                                                      │
+                                                        [current, lookup] flatten
+                                                                      │
+                                                        original FiLM-CNN diffusion
+                                                                      │
+                                                       predict16 / execute12
+                                                                      │
+                                                       observe actual new effect
+
+训练时 CRPA 给 Locator/Verifier/Boundary 的 W target全部 stop-gradient；actor lookup仍用模型自身 prediction-owned soft progress，避免teacher stage进入控制。Recovery query不作为prompt；它提供“动作发生但progress未推进 / 不同纠正动作后progress推进”的关键反事实。最终模型选择固定为最后一个EMA checkpoint，VAL只对该固定模型做运行分数校准。
 
 
 ## M21. 最后一轮接口核验补充：避免代码“看似接上”
