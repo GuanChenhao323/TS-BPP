@@ -175,11 +175,29 @@ class StructuredObsEncoder(BaseObsEncoder):
         diagnostics["progress_source_chunk_indices"] = tokens.source_chunk_indices.detach().clone()
         return StructureEncoding(encoded.structure, diagnostics)
 
-    def encode_current_progress(self, current_tokens, *, valid_mask=None):
-        """Map already encoded current/reference tokens into CRPA progress space."""
+    def encode_current_progress(self, current_tokens, *, valid_mask=None, native_horizon=False):
+        """Map native observation tokens into the shared CRPA state space.
+
+        Prompt progress chunks contain one physical observation.  Native current
+        observations contain horizon=2 frames, so the query path uses only the
+        latest frame's native modality tokens.  Historical comparison references
+        already contain one observation and therefore pass native_horizon=False.
+        """
         if (not isinstance(current_tokens, Tensor) or current_tokens.ndim != 3
                 or current_tokens.shape[-1] != self.n_emb):
             raise ValueError("Current progress input must be native [B,N,D] tokens")
+        if native_horizon:
+            modalities = len(self.current_keys)
+            expected = self.current_horizon * modalities
+            if current_tokens.shape[1] != expected:
+                raise ValueError("Native current tokens do not match horizon x modality layout")
+            current_tokens = current_tokens.reshape(
+                current_tokens.shape[0], self.current_horizon, modalities, self.n_emb)[:, -1]
+            if valid_mask is not None:
+                if valid_mask.shape != (current_tokens.shape[0], expected):
+                    raise ValueError("Native progress validity mask has incompatible shape")
+                valid_mask = valid_mask.reshape(
+                    current_tokens.shape[0], self.current_horizon, modalities)[:, -1]
         padding = None
         if valid_mask is not None:
             if valid_mask.shape != current_tokens.shape[:2] or valid_mask.dtype != torch.bool:
