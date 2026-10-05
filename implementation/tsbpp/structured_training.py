@@ -390,7 +390,8 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                 or state_weight is None or transition_weight is None
                 or prompt_progress.shape[0] != 1 or state_support.shape[0] != 1):
             raise ValueError("W-CRPA requires progress embeddings and predicted state/transition support")
-        current_progress = self.obs_encoder.encode_current_progress(current_tokens)
+        current_progress = self.obs_encoder.encode_current_progress(
+            current_tokens, native_horizon=True)
         reference_progress, reference_valid = None, None
         if step.comparison_reference is not None:
             reference = step.comparison_reference
