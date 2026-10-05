@@ -200,6 +200,34 @@ class TemporalVisualTests(unittest.TestCase):
             StepVisualBatch(policy, corrupted, global_seed=0, optimizer_step=1,
                             deduplicate=True, checkpoint_frames=3).encode()
 
+    def test_crpa_third_prompt_uses_explicit_prompt_augmentation_protocol(self):
+        torch.manual_seed(49)
+        _, policy = make_joint()
+        configure_augmentation(policy)
+        batch = physical_fixture()
+        # This is a visual-protocol unit fixture only; semantic pair provenance
+        # is tested separately by canonical/prompt-pair tests.
+        batch['paired_prompt'] = copy.deepcopy(batch['prompt'])
+        batch['paired_prompt_uid'] = 'prompt_B'
+        batch['third_prompt'] = copy.deepcopy(batch['prompt'])
+        batch['third_prompt_uid'] = 'prompt_C'
+        diag = batch['adapter_diagnostics']
+        sources = dict(prompt_raw_obs_indices=list(diag['prompt_raw_obs_indices']),
+                       prompt_terminal_raw_obs_index=diag['prompt_terminal_raw_obs_index'])
+        diag['paired_prompt_visual_sources'] = copy.deepcopy(sources)
+        diag['third_prompt_visual_sources'] = copy.deepcopy(sources)
+        visual = StepVisualBatch(policy, batch, global_seed=2, optimizer_step=7,
+                                 deduplicate=True, checkpoint_frames=3)
+        prepared, report = visual.encode()
+        self.assertIn('visual_tokens', prepared['paired_prompt'])
+        self.assertIn('visual_tokens', prepared['third_prompt'])
+        groups = {(row['source_uid'], row['view']) for row in report['groups']}
+        self.assertTrue(any(uid == 'prompt_B' and view == 'prompt' for uid, view in groups))
+        self.assertTrue(any(uid == 'prompt_C' and view == 'prompt' for uid, view in groups))
+        # Different source IDs intentionally get different augmentation draws.
+        for camera in policy.obs_encoder.tokenizer.rgb_keys:
+            self.assertNotEqual(visual.parameters[('prompt_B', camera, 'prompt')].sha256,
+                                visual.parameters[('prompt_C', camera, 'prompt')].sha256)
     def _numerical_equivalence(self, dtype):
         device = os.environ.get('TEMPORAL_TEST_DEVICE', 'cpu')
         torch.manual_seed(49)
