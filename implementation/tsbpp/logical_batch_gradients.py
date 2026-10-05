@@ -138,7 +138,7 @@ def _supervision_rows(source, rows):
                    effect_targets=source.effect_targets[rows], effect_weights=source.effect_weights[rows])
 
 
-def _slice_batch(batch, rows, encoding, paired_encoding=None):
+def _slice_batch(batch, rows, encoding, paired_encoding=None, third_encoding=None):
     result = dict(batch)
     result['query_uids'] = tuple(batch['query_uids'][index] for index in rows)
     if 'pair_supervision' in batch:
@@ -146,6 +146,8 @@ def _slice_batch(batch, rows, encoding, paired_encoding=None):
         source = dict(batch['adapter_diagnostics'])
         source['query_source_sha256'] = tuple(source['query_source_sha256'][index] for index in rows)
         result['adapter_diagnostics'] = source
+    if 'third_pair_supervision' in batch:
+        result['third_pair_supervision'] = batch['third_pair_supervision'].rows(rows)
     result['steps'] = []
     for step in batch['steps']:
         if isinstance(step, TrainingStep):
@@ -172,6 +174,8 @@ def _slice_batch(batch, rows, encoding, paired_encoding=None):
         result['training_prompt_encoding'] = encoding
         if 'pair_supervision' in batch:
             result['paired_training_prompt_encoding'] = paired_encoding
+        if 'third_pair_supervision' in batch:
+            result['third_training_prompt_encoding'] = third_encoding
         for name in ('observation_quality', 'history_sufficient', 'condition_check_supports_rollback', 'recoverable'):
             if name in batch:
                 result[name] = batch[name][:, rows]
@@ -185,16 +189,21 @@ def _encode_prompts(policy, batch, raw):
         primary = batch['steps'][0].context.encoding
         if any(step.context.encoding is not primary for step in batch['steps']):
             raise ValueError('All unroll steps must share the same fresh prompt encoding')
-        return batch['steps'][0].context.encoding, batch.get('paired_training_prompt_encoding')
+        return (primary, batch.get('paired_training_prompt_encoding'),
+                batch.get('third_training_prompt_encoding'))
     primary = policy.encode_training_prompt(batch['prompt'])
     paired = (policy.encode_training_prompt(batch['paired_prompt'])
               if 'pair_supervision' in batch else None)
-    return primary, paired
+    third = (policy.encode_training_prompt(batch['third_prompt'])
+             if 'third_pair_supervision' in batch else None)
+    return primary, paired, third
 
 
 def _logical_denominators(items):
     totals = {key: sum(item[key] for item in items) for key in items[0]}
-    for key in ('selection', 'boundary'):
+    for key in ('selection', 'boundary', 'progress', 'requirement_consistency'):
+        if key not in totals:
+            continue
         if any(item[key] != items[0][key] for item in items):
             raise ValueError('Shared prompt supervision changed between microbatches: ' + key)
         totals[key] = items[0][key]
