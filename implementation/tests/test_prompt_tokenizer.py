@@ -4,6 +4,7 @@ The CLIP architecture is randomly initialized and reduced in width/depth/image
 size for testing. No model is downloaded and no pretrained parity is claimed.
 """
 
+import copy
 import unittest
 from unittest.mock import patch
 
@@ -165,7 +166,7 @@ class PromptTokenizerTests(unittest.TestCase):
             self.assertEqual(len(progress), int((modes != PromptModality.ACTION).sum()))
             self.assertLessEqual(len(progress), len(full))
         # Action contents/times are forbidden inputs to CRPA progress chunks.
-        changed = make_inputs(self.tokenizer, poison=False)
+        changed = copy.deepcopy(inputs)
         keep = changed["action_valid"] & changed["chunk_valid"][:, None]
         changed["actions"][keep] = 17.
         changed["action_times"][keep] += .25
