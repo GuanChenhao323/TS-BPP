@@ -112,6 +112,9 @@ class SupervisionRequest:
     query_windows: tuple
     attempt_references: tuple[ScoredAttemptReference | None, ...]
     comparison_references: tuple[ObservedComparisonReference | None, ...]
+    task_uid: str | None = None
+    prompt_source_sha256: str | None = None
+    query_source_sha256: tuple[str, ...] = ()
 
     def __post_init__(self):
         if (len(self.attempt_references) != len(self.query_uids)
@@ -122,6 +125,14 @@ class SupervisionRequest:
                 or any(r is not None and not isinstance(r, ObservedComparisonReference)
                        for r in self.comparison_references)):
             raise ValueError('Loss request requires an explicit comparison reference for every row')
+        if self.task_uid is not None and (not isinstance(self.task_uid, str) or not self.task_uid):
+            raise ValueError('Optional supervision task UID must be nonempty text')
+        if self.prompt_source_sha256 is not None and not _sha(self.prompt_source_sha256):
+            raise ValueError('Optional prompt supervision source requires SHA256')
+        if self.query_source_sha256:
+            if (len(self.query_source_sha256) != len(self.query_uids)
+                    or any(not _sha(value) for value in self.query_source_sha256)):
+                raise ValueError('Optional query supervision sources require one SHA256 per row')
 
 
 def _sha(value):
@@ -501,10 +512,16 @@ class CanonicalJointBatchAdapter:
             first = offsets.masked_fill(~present, torch.inf).min(-1).values.double()
             first = torch.where(torch.isfinite(first), first, torch.zeros_like(first))
             times = meta["observation_time"]
+            prompt_source = self.replay.causal_contract.episodes[batch["prompt_uid"]].source
+            query_sources = tuple(self.replay.causal_contract.episodes[uid].source
+                                  for uid in batch["query_uids"])
             request = SupervisionRequest(batch["prompt_uid"], batch["query_uids"], self.dataset.role, digest,
                 tuple(meta["observation_index"].tolist()), tuple(zip((times + first).tolist(), times.tolist())),
                 attempt_references=(None,) * len(batch["query_uids"]),
-                comparison_references=batch['comparison_reference']['identities'])
+                comparison_references=batch['comparison_reference']['identities'],
+                task_uid=self.refs[batch["prompt_uid"]].task_uid,
+                prompt_source_sha256=prompt_source["source_hash"],
+                query_source_sha256=tuple(source["source_hash"] for source in query_sources))
             value = None if self.supervision_provider is None else self.supervision_provider(request)
             if value is not None:
                 if not isinstance(value, (TrustedWindowSupervision, PredicateConditionEventSupervisionV2)):
