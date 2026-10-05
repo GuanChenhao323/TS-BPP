@@ -80,9 +80,9 @@ def compose_joint_training_config(protocol, selection, *, run_name, encoder_conf
         cfg.joint_evaluation = copy.deepcopy(joint_evaluation)
         cfg.dataloader.num_workers = workers
         cfg.val_dataloader.num_workers = workers
-        # Keep the native suite's maximum unseen task-success selection rule.
-        # Disabling unsupported native rollout above does not fabricate that
-        # metric; this draft cannot run until a TS evaluation hook supplies it.
+        # Checkpoint policy is caller-owned.  CVPR R1 launchers override this
+        # native config namespace to k=0/final-EMA and disable training rollouts;
+        # R0 reproduction may retain the upstream selection rule.
         data = cfg.task.dataset
         data._target_ = 'tsbpp.canonical_libero_dataset.CanonicalLiberoDataset'
         for key in ('manifest_paths', 'task_uids', 'train_episode_uids', 'expected_train_demos',
