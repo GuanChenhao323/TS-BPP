@@ -205,6 +205,14 @@ class OrderedPromptStructureEncoder(nn.Module):
         ])
         if token_chunk_indices.shape != times.shape:
             raise ValueError("Prompt token/chunk source map is not token aligned")
+        chunk_action_masks = []
+        for indices in action_indices:
+            mask = torch.zeros(len(action_times), dtype=torch.bool, device=action_times.device)
+            selected_ids = indices[indices >= 0]
+            if len(selected_ids):
+                mask[selected_ids] = True
+            chunk_action_masks.append(mask)
+        chunk_action_masks = torch.stack(chunk_action_masks)
         sources = None
         if source_ids is not None:
             if len(source_ids) != len(chunks) or any(
@@ -378,6 +386,7 @@ class OrderedPromptStructureEncoder(nn.Module):
                        "state_source_masks": torch.stack(state_masks),
                        "transition_source_masks": torch.stack(transition_masks),
                        "token_chunk_indices": token_chunk_indices,
+                       "chunk_action_masks": chunk_action_masks,
                        "state_chunk_support": state_chunk_support.unsqueeze(0),
                        "transition_chunk_support": transition_chunk_support.unsqueeze(0),
                        "chunk_support_semantics": "model-predicted windows x expected selector mass; never label-provided",
