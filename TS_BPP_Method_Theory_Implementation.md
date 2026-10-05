@@ -923,7 +923,57 @@ DEFAULT `n_min=1`（每有效状态/交互窗口至少有证据可读），不�
 
 不能只看选择率低就宣布学出了冗余。budget必须和任务保持性能一起报告，必要信息漏删是失败而不是压缩成功。
 
-### M11.5 可选但固定角色的 L_inv
+### M11.5 Cross-realization progress objective
+
+对同一 exact task 的2–3条独立成功 prompt，CRPA 的 match posterior来自 differentiable soft monotone DP。DEFAULT 不使用 source time / index 构造 pair cost。
+
+**Alignment-weighted InfoNCE**
+\[
+\mathcal L_{\mathrm{prog\text{-}nce}}
+=
+-\sum_i m_i
+\log
+\frac{\exp(z_i^a\cdot \tilde z_i^b/\tau_c)}
+{\sum_j\exp(z_i^a\cdot z_j^b/\tau_c)},
+\]
+其中
+\[
+\tilde z_i^b=\sum_j\hat M^{ab}_{ij}z_j^b,
+\]
+`Mhat` 是行归一化且 stop-gradient 的 match posterior，`m_i` 是有效 match mass。这样 constant embedding 不能同时把正确 centroid 与其它时刻区分开。
+
+**Cycle/transitivity**
+\[
+\mathcal L_{\mathrm{prog\text{-}cyc}}
+=
+D_{\mathrm{sym}}
+\left(
+\hat M^{ab}\hat M^{bc},
+\operatorname{sg}[\hat M^{ac}]
+\right)
++\text{cyclic permutations}.
+\]
+只有三条独立 realization 都存在时启用；两条时只用 pair losses。
+
+**All-drop prevention**
+\[
+\mathcal L_{\mathrm{prog\text{-}mass}}
+=
+\left[\max(0,m_{\min}-\frac1N\sum_i m_i)\right]^2.
+\]
+`m_min` 是预登记的工程下限，不是“多少chunk必须关键”的语义标签。
+
+**Terminal semantic anchor**：同task真实 terminal observation 由 source contract 明确提供。只对 terminal progress embedding做同task一致性，不强迫起点一致，因为初始配置可不同。
+
+此外由 alignment posterior产生跨 realization **shared-transition score**：
+\[
+a_j^{ab}
+=
+\sum_k M^{ab}_{j,k}M^{ab}_{j+1,k+1}.
+\]
+与局部 observation-state change magnitude结合并在多 realization求一致，可得到 stop-gradient soft boundary target。只有跨 realization 都支持的变化才应强监督 boundary；单条 demonstration 的剧烈绕行动作不会因为幅度大自动成为 task boundary。
+
+### M11.6 L_inv：requirement-replaceability 的 actor 约束
 
 固定同一query `Aq,Hq,k,epsilon,epsilon'`、兼容prompt p1/p2：
 \[
@@ -932,36 +982,56 @@ DEFAULT `n_min=1`（每有效状态/交互窗口至少有证据可读），不�
 \epsilon_\omega(\tilde A_k,k;H^q,\mathcal S_{p2})\right\|^2.
 \]
 
-不能比较不同初始噪声生成的两个合法trajectory并强迫其相同。为了不将不同物理状态/不同必要过程混在一起，若当前条件或语义配对不完全确定，w_pair=0。
+`w_pair` 不再仅靠“task ID相同”自动设1；它由 exact-task identity、独立source审计及 CRPA 的 shared-progress support共同决定。不能比较不同扩散噪声后把合法多模态轨迹强迫相同。
 
-### M11.6 完整目标与 DEFAULT 权重
+### M11.7 完整目标与 DEFAULT 权重
 
+最终 W：
 \[
-\mathcal L=\mathcal L_{act}+\lambda_m\mathcal L_{match}+
-\lambda_b\mathcal L_{boundary}+\lambda_q\mathcal L_{loc}+
-\lambda_z\mathcal L_{select}+\lambda_i\mathcal L_{inv}.
+\mathcal L=
+\mathcal L_{act}
++\lambda_p\mathcal L_{prog}
++\lambda_m\mathcal L_{match}^{W}
++\lambda_b\mathcal L_{boundary}^{W}
++\lambda_q\mathcal L_{loc}^{W}
++\lambda_z\mathcal L_{select}
++\lambda_i\mathcal L_{inv}
++\lambda_r\mathcal L_{req}.
 \]
 
-初始候选：`lambda_m=0.1, lambda_b=0.1, lambda_q=0.1, lambda_z=0.001, lambda_i=0.05`。**这些是NEW-SPEC的未验证初始值，不是BPP原值或推荐最优。** 每项已按有效样本数量归一化，先记录梯度尺度和clip比例；可在预登记范围 `{0.03,0.1,0.3}`（m/b/q）、`{1e-4,1e-3,1e-2}`（z）、`{0,0.02,0.05}`（i）选验证集，不能全部笛卡尔乘盲目花费。搜索预算与资源A06先批准。
+`L_req` 是 M5.7 的跨 realization `s/g` consistency；只使用 CRPA 有足够 match mass 的结构对。P diagnostic 用相同网络但将 `L_match/L_loc/L_boundary` 的target来源显式标为 P，不与 W 混合。
 
-主网络联合训练，无必须分阶段开loss的理论理由。原BPP复现、数据审计和单模块单元测试是工程验收，不是把最终方法缩成串行独立小模型。
+首次实现 DEFAULT 只用于开训前梯度尺度验证，不宣称最优：
+```text
+lambda_p = 0.1
+lambda_m = 0.1
+lambda_b = 0.1
+lambda_q = 0.1
+lambda_z = 0.001
+lambda_i = 0.05
+lambda_r = 0.05
+```
+若实际梯度范数差数个数量级，先按每项有效样本归一化和实现错误审计，再讨论权重；不能因为某项难学就私自设0。
 
-### M11.7 梯度矩阵
+主网络联合训练。CRPA target对 Locator/Verifier/boundary stop-gradient，但 `L_prog` 自己必须更新 progress encoder 和共享视觉特征；`L_req/L_inv` 则把跨 realization约束传回最终 `s/g` 与 selector/actor。
 
-| 模块 | L_act | L_match | L_boundary/loc | L_select | L_inv |
+### M11.8 梯度矩阵（2026-10-05修订）
+
+| 模块 | L_act | L_prog | L_match/loc/boundary W | L_select | L_inv / L_req |
 |---|---:|---:|---:|---:|---:|
-| 共享视觉/backbone | 是 | 是 | 是 | 经过selector | 是 |
-| a′ local payload与g/s聚合 | 是 | 是 | 是 | 否/间接 | 是 |
-| a′ contextual selector | 通过连续gate | 通过连续gate | 是 | 是 | 通过gate |
-| boundary head | 不通过离散峰值索引 | 不通过索引 | 是 | coverage依赖说明 | 不通过索引 |
-| Change Encoder / Verifier | DEFAULT不经beta的actor梯度 | 是 | 共享基础时可有 | 否 | DEFAULT否 |
-| State Locator | DEFAULT不经beta的actor梯度 | 可共享基础 | 是 | 否 | DEFAULT否 |
-| b/c lookup与FiLM-CNN | 是 | 匹配头不是actor本身 | 通常否 | 否 | 是 |
-| 缓存伪标签、sim GT、task metadata | **永远无梯度** | **无** | **无** | **无** | **无** |
+| 共享视觉/backbone | 是 | 是 | 是（target侧stopgrad） | 经过selector | 是 |
+| ProgressStateEncoder | 否 | **是** | **target侧无梯度** | 否 | 可通过L_req读表示时仅主分支 |
+| a′ local payload与s/g | 是 | 间接共享视觉 | 是 | 间接 | **是** |
+| contextual selector | 通过连续gate | 否 | boundary/shared结构可有 | 是 | **是** |
+| boundary head | 离散peak后actor不回传 | target生成无梯度 | **是** | coverage间接 | L_req可经结构support时有 |
+| Change Encoder / Verifier | DEFAULT不经actor beta | 否 | **L_match有** | 否 | 否 |
+| State Locator | DEFAULT不经actor beta | 否 | **L_loc有** | 否 | 否 |
+| b/c lookup + FiLM-CNN | **是** | 否 | 通常否 | 否 | **L_inv有** |
+| CRPA posterior target / P label / task metadata | **无** | posterior可微用于L_prog | **作为target时stopgrad** | 无 | 无 |
 
-共享特征导致部分交叉梯度是预期，但任何stopgrad改变必须进入配置与变更记录。不能为“让loss下降”暗中将g从actor断开或把β改为GT。
+共享特征导致交叉梯度是预期；任何 stop-gradient 改动必须写入配置和日志。
 
-### M11.8 优化器、EMA、训练精度
+### M11.9 优化器、EMA、训练精度
 
 继承benchmark原AdamW、视觉lr缩放、scheduler、bf16、clip、EMA和Accelerate。所有NEW参数必须进入optimparamgroups并通过原`validate_optimizer_parameters`，冻结/不冻结范围打印。
 
