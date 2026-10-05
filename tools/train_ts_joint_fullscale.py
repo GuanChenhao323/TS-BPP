@@ -142,10 +142,9 @@ def prepare(args):
         quality_provider=None, supervision_provider=None, pair_provider=pair_config)
     labels_config = dict(_target_='tsbpp.native_instantaneous_conditions.NativeInstantaneousConditionSupervision',
         manifest_path=str(args.ontology), expected_sha256=labels.sha256, approval_id=APPROVAL_ID)
-    evaluation = dict(_target_='tsbpp.libero_epoch_evaluation.LiberoEpochEvaluation',
-        eval_causal_sidecar_manifest=str(args.eval_contract), eval_causal_sidecar_sha256=sha(args.eval_contract),
-        quality_checker={'_target_': 'tsbpp.observation_checks.NativeObservationIntegrityChecks'},
-        quality_checker_id='normal_data_sensor_integrity_v1_not_semantic_visibility_or_recovery')
+    # CVPR R1 never selects an epoch from rollout success.  The final EMA
+    # checkpoint is evaluated in a separate frozen final-evaluation pass.
+    evaluation = None
     state = dict(from_state=None, stop_after_epoch=None, save_every=1, save_final=True, keep_last=1,
         storage_budget=dict(root='/data/guanchenhao/ts_bpp', total_bytes=400_000_000_000,
                             reserve_bytes=32_000_000_000),
@@ -184,6 +183,14 @@ def prepare(args):
         loss_supervision_provider=labels_config, joint_evaluation=evaluation, workers=args.loader_workers)
     with open_dict(cfg):
         cfg.logging.mode = 'disabled'
+        cfg.training.rollout_every = -1
+        cfg.checkpoint.topk.monitor_key = 'val_loss'
+        cfg.checkpoint.topk.mode = 'min'
+        cfg.checkpoint.topk.k = 0
+        cfg.checkpoint.topk.format_str = 'epoch={epoch:04d}-val_loss={val_loss:.6f}.ckpt'
+        cfg.checkpoint.save_train_loss_ckpt_every = None
+        cfg.checkpoint.save_last_ckpt = False
+        cfg.checkpoint.save_last_snapshot = False
         cfg.task.dataset.cache_dir = str(args.output / 'forbidden_replay_cache')
         cfg.training.seed = 0
         if args.loader_workers > 0:
@@ -192,8 +199,10 @@ def prepare(args):
             cfg.dataloader.multiprocessing_context = 'spawn'
             cfg.val_dataloader.multiprocessing_context = 'spawn'
     if (cfg.training.num_epochs != 7 or cfg.training.max_train_steps is not None
-            or cfg.checkpoint.topk.monitor_key != 'unseen_test_mean_score' or cfg.checkpoint.topk.mode != 'max'):
-        raise ValueError('Full run must retain native Chain7 and maximum unseen task-score selection')
+            or cfg.training.rollout_every != -1 or not cfg.training.use_ema
+            or cfg.checkpoint.topk.monitor_key != 'val_loss'
+            or cfg.checkpoint.topk.mode != 'min' or cfg.checkpoint.topk.k != 0):
+        raise ValueError('CVPR R1 must use Chain7 and fixed final-epoch EMA with no epoch selection')
     code = Path(__file__).resolve().parents[1]
     frozen = code / 'run_sources' / args.output.name
     frozen.mkdir(parents=True, exist_ok=False)
@@ -218,6 +227,8 @@ def prepare(args):
         libero_config_path=str(args.output / 'libero_config' / 'config.yaml'),
         libero_config_sha256=sha(native_config),
         name='TS-BPP(P-I)', final_W_method=False, P_inference_inputs=False,
+        checkpoint_policy='fixed_final_epoch_ema', epoch_selection_metric=None,
+        test_used_for_epoch_selection=False, validation_recovery_used_for_epoch_selection=False,
         recovery_trained=(args.data_selection is not None),
         recovery_query_episodes=len(selection.get('additional_train_episode_uids', [])),
         requirement_realization_invariance=(args.equivalent_pairs is not None),
