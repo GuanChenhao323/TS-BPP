@@ -86,6 +86,10 @@ def compose_joint_training_config(protocol, selection, *, run_name, encoder_conf
         for key in ('manifest_paths', 'task_uids', 'train_episode_uids', 'expected_train_demos',
                     'expected_val_demos', 'time_protocol', 'causal_sidecar_manifest', 'causal_sidecar_sha256'):
             data[key] = copy.deepcopy(selection[key])
+        for key in ('additional_manifest_paths', 'additional_train_episode_uids',
+                    'additional_val_episode_uids'):
+            if key in selection:
+                data[key] = copy.deepcopy(selection[key])
         data.role = 'train'
         data.strict_distinct_episode = False
         data.use_cache = False
