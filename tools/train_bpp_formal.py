@@ -84,7 +84,14 @@ def prepare(args):
     from tsbpp.formal_training_protocol import load_official_protocol, validate_formal_training_config
     if args.out.exists() or type(args.world_size) is not int or not 1 <= args.world_size <= 8:
         raise ValueError('Require a new run directory and integer world_size 1..8')
-    selected = selection_from_snapshot(args.plan, args.sidecar, args.suite)
+    base_selected = selection_from_snapshot(args.plan, args.sidecar, args.suite)
+    selected = base_selected
+    if args.data_selection is not None:
+        if args.data_selection_sha256 is None:
+            raise ValueError('Recovery-augmented data selection requires its exact SHA256')
+        from tsbpp.recovery_selection import load_recovery_augmented_selection
+        selected = load_recovery_augmented_selection(
+            args.data_selection, args.data_selection_sha256, base_selection=base_selected)
     official = load_official_protocol(args.bpp_root, args.suite)
     cfg = copy.deepcopy(official.cfg)
     OmegaConf.set_readonly(cfg, False)
@@ -108,6 +115,10 @@ def prepare(args):
         for key in ('manifest_paths', 'task_uids', 'train_episode_uids', 'expected_train_demos',
                     'expected_val_demos', 'time_protocol', 'causal_sidecar_manifest', 'causal_sidecar_sha256'):
             data[key] = selected[key]
+        for key in ('additional_manifest_paths', 'additional_train_episode_uids',
+                    'additional_val_episode_uids'):
+            if key in selected:
+                data[key] = selected[key]
         data.role = 'train'
         data.use_cache = False
         data.val_ratio = 0.0
@@ -147,8 +158,12 @@ def prepare(args):
         world_size=args.world_size, suite=args.suite, bpp_root=str(args.bpp_root), source_root=str(frozen),
         config_sha256=sha(args.out / 'resolved_config.yaml'), command=sys.argv,
         formal_epochs=cfg.training.num_epochs, max_train_steps=cfg.training.max_train_steps,
-        task_count=len(selected['task_uids']), train_demos=len(selected['train_episode_uids']),
-        val_demos=len(selected['validation_episode_uids']), author_policy_initialization=False,
+        task_count=len(selected['task_uids']),
+        train_demos=len(selected['train_episode_uids']) + len(selected.get('additional_train_episode_uids', [])),
+        val_demos=len(selected['validation_episode_uids']) + len(selected.get('additional_val_episode_uids', [])),
+        recovery_query_episodes=len(selected.get('additional_train_episode_uids', [])),
+        recovery_augmented=(args.data_selection is not None),
+        author_policy_initialization=False,
         terminal_obs_in_native_prompt=False,
         notes=['Native BPP architecture and full official epoch count; explicit R1 data/split/pairing protocol',
                'Generic pretrained vision only; no author LIBERO-Gen policy initialization',
@@ -234,6 +249,9 @@ if __name__ == '__main__':
     parser.add_argument('--sidecar', type=Path)
     parser.add_argument('--suite', choices=('combination', 'chain'))
     parser.add_argument('--world-size', type=int, default=6)
+    parser.add_argument('--data-selection', type=Path,
+                        help='Optional hash-pinned recovery-augmented selection shared with TS-BPP')
+    parser.add_argument('--data-selection-sha256')
     args = parser.parse_args()
     if args.worker:
         worker(args)
