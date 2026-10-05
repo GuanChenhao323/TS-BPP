@@ -82,6 +82,7 @@ def selection_from_snapshot(plan_path, sidecar_path, suite):
 def prepare(args):
     from omegaconf import OmegaConf, open_dict
     from tsbpp.formal_training_protocol import load_official_protocol, validate_formal_training_config
+    from tsbpp.causal_eval_replay import EvalCausalReplayContract
     if args.out.exists() or type(args.world_size) is not int or not 1 <= args.world_size <= 8:
         raise ValueError('Require a new run directory and integer world_size 1..8')
     base_selected = selection_from_snapshot(args.plan, args.sidecar, args.suite)
@@ -92,6 +93,7 @@ def prepare(args):
         from tsbpp.recovery_selection import load_recovery_augmented_selection
         selected = load_recovery_augmented_selection(
             args.data_selection, args.data_selection_sha256, base_selection=base_selected)
+    eval_contract = EvalCausalReplayContract(args.eval_contract, expected_sha256=sha(args.eval_contract))
     official = load_official_protocol(args.bpp_root, args.suite)
     cfg = copy.deepcopy(official.cfg)
     OmegaConf.set_readonly(cfg, False)
@@ -128,6 +130,8 @@ def prepare(args):
                 total_bytes=400_000_000_000, reserve_bytes=16_000_000_000),
             protocol=dict(selection_sha256=hashlib.sha256(json.dumps(selected, sort_keys=True).encode()).hexdigest(),
                           causal_sidecar_sha256=selected['causal_sidecar_sha256'],
+                          final_eval_causal_sidecar_path=str(args.eval_contract.resolve()),
+                          final_eval_causal_sidecar_sha256=eval_contract.sha256,
                           official_config_tree_sha256=official.provenance['config_tree_sha256']))
     # Pin code used by workers under the approved code directory, before run publication.
     code = Path(__file__).resolve().parents[1]
@@ -251,6 +255,7 @@ if __name__ == '__main__':
     parser.add_argument('--bpp-root', type=Path)
     parser.add_argument('--plan', type=Path)
     parser.add_argument('--sidecar', type=Path)
+    parser.add_argument('--eval-contract', type=Path)
     parser.add_argument('--suite', choices=('combination', 'chain'))
     parser.add_argument('--world-size', type=int, default=6)
     parser.add_argument('--data-selection', type=Path,
@@ -260,6 +265,6 @@ if __name__ == '__main__':
     if args.worker:
         worker(args)
     else:
-        if not all((args.bpp_root, args.plan, args.sidecar, args.suite)) or args.resume_state:
-            parser.error('Preparation requires bpp-root, plan, sidecar, suite; resume-state is worker-only')
+        if not all((args.bpp_root, args.plan, args.sidecar, args.eval_contract, args.suite)) or args.resume_state:
+            parser.error('Preparation requires bpp-root, plan, sidecar, eval-contract, suite; resume-state is worker-only')
         prepare(args)
