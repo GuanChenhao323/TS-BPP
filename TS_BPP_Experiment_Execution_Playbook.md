@@ -1004,6 +1004,16 @@ CRPA不允许把训练重新放大到十天级：
 不要求这些reference指标“完美”才开训，但如果一个核心primitive的W target基本无辨别力，必须先报告而不是用大训练掩盖。
 
 
+### E5.10.1 Pair / triplet manifest contract
+
+正式 W-CRPA pair manifest 默认 `pairs_per_prompt=2`，因为 cycle/transitivity 需要 primary + 两条不同 source-group 的成功 realization。生成器必须同时报告：
+
+- 每个 primary 的 independent candidate 数；
+- `triplet_capable_prompt_count`；
+- `triplet_capable_task_count`；
+- TRAIN / VAL 分别覆盖。
+
+正式 launcher 拒绝 `pairs_per_prompt<2` 或完全没有 triplet-capable source 的 manifest。个别 primary 因真实重复来源只能做 pair-CRPA时可以保留，但 SSH audit 必须报告 pair-only / triplet 的实际 batch 比例；不能把少数 triplet 存在写成全数据均有三条独立实现。
 ### E5.11 SSH 执行顺序（W-CRPA 首次真实验证）
 
 当代码同步到服务器后，**不要直接启动7-epoch全量训练**。严格按下面顺序执行，任何一步失败先回传原始artifact，不自行换方法：
