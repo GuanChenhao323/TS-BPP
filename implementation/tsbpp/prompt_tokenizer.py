@@ -39,8 +39,7 @@ class PromptTokens:
     source_chunk_indices: Tensor     # original chunk indices; terminal uses input J
     source_ids: list[Tensor] | None = None  # camera/proprio key IDs; action=-1
     source_names: tuple[str, ...] = ()      # source_ids index these stable native keys
-    progress_chunks: list[Tensor] | None = None  # state-only CRPA tokens: no action/time/chunk ordinal
-    progress_chunks: list[Tensor] | None = None  # state-only content; no action/chunk ordinal/time leakage
+    progress_chunks: list[Tensor] | None = None  # state-only CRPA content; no action/chunk ordinal/time leakage
 
 
 def _position_encoding(positions: Tensor, dim: int, dtype: torch.dtype) -> Tensor:
@@ -273,7 +272,6 @@ class LocalPromptTokenizer(nn.Module):
             # before action tokens and before the whole-prompt chunk ordinal is
             # added.  Modality/camera identity remains available, but neither
             # source time nor episode-progress index is embedded in this path.
-            progress_chunks.append(torch.cat(parts))
             if source_idx < count:
                 slots = torch.nonzero(action_valid[source_idx], as_tuple=False).flatten()
                 n_actions = len(slots)
