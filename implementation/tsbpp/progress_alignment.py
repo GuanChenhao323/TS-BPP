@@ -173,6 +173,12 @@ class SoftMonotoneAligner(nn.Module):
         return torch.logsumexp(torch.stack(values), dim=0)
 
     def forward(self, left: Tensor, right: Tensor) -> SoftAlignment:
+        # Explicitly disable surrounding AMP: casting inputs alone cannot stop
+        # an autocast matmul from turning the whole lattice into BF16.
+        with torch.autocast(device_type=left.device.type, enabled=False):
+            return self._forward_fp32(left, right)
+
+    def _forward_fp32(self, left: Tensor, right: Tensor) -> SoftAlignment:
         if (left.ndim != 2 or right.ndim != 2 or left.shape[1] != right.shape[1]
                 or left.shape[0] < 1 or right.shape[0] < 1
                 or not left.is_floating_point() or not right.is_floating_point()
@@ -476,10 +482,13 @@ def project_current_to_states(current: Tensor, prompt_chunks: Tensor,
         raise ValueError("Current/prompt/support shapes are incompatible")
     if (state_chunk_support < 0).any() or not torch.isfinite(state_chunk_support).all():
         raise ValueError("State chunk support must be finite nonnegative")
-    q = F.normalize(current.float(), dim=-1, eps=eps) @ F.normalize(
-        prompt_chunks.float(), dim=-1, eps=eps).transpose(0, 1)
-    q = F.softmax(q / temperature, dim=-1)
-    state_mass = q @ state_chunk_support.float().transpose(0, 1)
+    # .float() alone does not disable autocast for matmul. Weak targets must
+    # use the documented FP32 geometry even inside BF16 policy execution.
+    with torch.autocast(device_type=current.device.type, enabled=False):
+        q = F.normalize(current.float(), dim=-1, eps=eps) @ F.normalize(
+            prompt_chunks.float(), dim=-1, eps=eps).transpose(0, 1)
+        q = F.softmax(q / temperature, dim=-1)
+        state_mass = q @ state_chunk_support.float().transpose(0, 1)
     state = state_mass / state_mass.sum(-1, keepdim=True).clamp_min(eps)
     confidence = 1 - normalized_entropy(state, eps)
     valid = state_mass.sum(-1) > eps
@@ -619,7 +628,9 @@ def weak_progress_targets(current_progress: Tensor, prompt_progress: Tensor,
     }
     if reference_progress is None:
         return result
-    if reference_valid is None or reference_valid.shape != current["valid"].shape:
+    if (reference_valid is None or reference_valid.shape != current["valid"].shape
+            or reference_valid.dtype != torch.bool
+            or reference_valid.device != current_progress.device):
         raise ValueError("Reference progress requires explicit row validity")
     reference = project_current_to_states(
         reference_progress, prompt_progress, state_chunk_support,
@@ -628,7 +639,10 @@ def weak_progress_targets(current_progress: Tensor, prompt_progress: Tensor,
         reference["state_posterior"], current["state_posterior"])
     confidence = reference["confidence"] * current["confidence"]
     effect_valid = reference["valid"] & current["valid"] & reference_valid
-    effect_weight = confidence[:, None] * effect_valid[:, None].to(confidence.dtype)
+    # Row confidence applies to every candidate transition; the producer
+    # always emits [B,J], including when optional transition support is absent.
+    effect_weight = (confidence[:, None]
+                     * effect_valid[:, None].to(confidence.dtype)).expand_as(crossing)
     if transition_support_weight is not None:
         if (transition_support_weight.ndim != 1
                 or len(transition_support_weight) != crossing.shape[-1]
@@ -646,22 +660,52 @@ def weak_progress_targets(current_progress: Tensor, prompt_progress: Tensor,
 def weak_locator_effect_loss(locator_logits: Tensor, effect_logits: Tensor,
                              targets: dict, *, locator_valid: Tensor,
                              effect_valid: Tensor, eps=1e-8):
-    """Consume only detached CRPA W targets; no P/GT stage is accepted."""
-    target = targets["locator_target"]
-    weight = targets["locator_weight"]
-    if (locator_logits.shape != target.shape or locator_valid.shape != target.shape
-            or locator_valid.dtype != torch.bool or weight.shape != target.shape[:1]):
-        raise ValueError("Locator W target/validity shapes disagree")
-    masked_logits = locator_logits.masked_fill(~locator_valid, float("-inf"))
-    # Rows with no valid state are explicitly unsupervised.
-    locator_rows = locator_valid.any(-1) & (weight > 0)
+    """Consume detached W targets on actual support, without 0 * -inf.
+
+    No valid state / no retained target mass means unknown, not a negative
+    example and not a row in the normalization denominator. Masked logit slots
+    are never unmasked to obtain a finite loss. FP16/BF16 loss reductions run in
+    FP32; FP64 is retained for numerical reference tests.
+    """
+    if not math.isfinite(eps) or eps <= 0:
+        raise ValueError("eps must be finite and positive")
+    target = targets["locator_target"].detach()
+    weight = targets["locator_weight"].detach()
+    if (locator_logits.ndim != 2 or not locator_logits.is_floating_point()
+            or locator_logits.shape != target.shape
+            or locator_valid.shape != target.shape
+            or locator_valid.dtype != torch.bool or weight.shape != target.shape[:1]
+            or target.device != locator_logits.device
+            or weight.device != locator_logits.device
+            or locator_valid.device != locator_logits.device):
+        raise ValueError("Locator W target/validity shapes or devices disagree")
+    if not torch.isfinite(weight).all() or (weight < 0).any():
+        raise ValueError("Locator W weights must be finite and nonnegative")
+    dtype = torch.float64 if locator_logits.dtype == torch.float64 else torch.float32
+    # Do not multiply unknown/invalid placeholders by zero. Eliminate them
+    # before arithmetic, and validate only labels on requested real support.
+    requested = locator_valid & (weight > 0)[:, None]
+    admitted_target = target[requested]
+    if (not torch.isfinite(admitted_target).all()
+            or (admitted_target < 0).any()):
+        raise ValueError("Supported Locator W targets must be finite and nonnegative")
+    retained = target.to(dtype).masked_fill(~requested, 0)
+    retained_mass = retained.sum(-1)
+    locator_rows = (weight > 0) & locator_valid.any(-1) & (retained_mass > eps)
     if bool(locator_rows.any()):
-        logp = F.log_softmax(masked_logits[locator_rows], dim=-1)
-        ptarget = target[locator_rows] * locator_valid[locator_rows].to(target.dtype)
-        ptarget = ptarget / ptarget.sum(-1, keepdim=True).clamp_min(eps)
-        locator = (-(ptarget * logp).sum(-1) * weight[locator_rows]).sum() / weight[
-            locator_rows].sum().clamp_min(eps)
-        locator_den = float(weight[locator_rows].sum())
+        valid = locator_valid[locator_rows]
+        logits = locator_logits[locator_rows].to(dtype)
+        if not torch.isfinite(logits[valid]).all():
+            raise ValueError("Supported Locator logits must be finite")
+        logp = F.log_softmax(logits.masked_fill(~valid, float("-inf")), dim=-1)
+        # Zero invalid log-probabilities *after* masked normalization. This
+        # keeps their probability exactly zero and their gradient zero.
+        logp = logp.masked_fill(~valid, 0)
+        ptarget = retained[locator_rows] / retained_mass[locator_rows, None]
+        row_weight = weight[locator_rows].to(dtype)
+        denominator = row_weight.sum()
+        locator = (-(ptarget * logp).sum(-1) * row_weight).sum() / denominator.clamp_min(eps)
+        locator_den = float(denominator.detach())
     else:
         locator = locator_logits.reshape(-1)[:0].sum()
         locator_den = 0.
@@ -669,16 +713,28 @@ def weak_locator_effect_loss(locator_logits: Tensor, effect_logits: Tensor,
     if "effect_target" not in targets:
         return {"locator": locator, "match": effect_logits.reshape(-1)[:0].sum()}, {
             "locator": locator_den, "match": 0.}
-    y, w = targets["effect_target"], targets["effect_weight"]
-    if (effect_logits.shape != y.shape or effect_valid.shape != y.shape
-            or effect_valid.dtype != torch.bool or w.shape != y.shape):
-        raise ValueError("Effect W target/validity shapes disagree")
+    y, w = targets["effect_target"].detach(), targets["effect_weight"].detach()
+    if (effect_logits.ndim != 2 or not effect_logits.is_floating_point()
+            or effect_logits.shape != y.shape or effect_valid.shape != y.shape
+            or effect_valid.dtype != torch.bool or w.shape != y.shape
+            or y.device != effect_logits.device or w.device != effect_logits.device
+            or effect_valid.device != effect_logits.device):
+        raise ValueError("Effect W target/validity shapes or devices disagree")
+    if not torch.isfinite(w).all() or (w < 0).any():
+        raise ValueError("Effect W weights must be finite and nonnegative")
     active = effect_valid & (w > 0)
     if bool(active.any()):
+        if (not torch.isfinite(y[active]).all()
+                or ((y[active] < 0) | (y[active] > 1)).any()
+                or not torch.isfinite(effect_logits[active]).all()):
+            raise ValueError("Supported effect logits/soft targets must be finite and targets in [0,1]")
+        dtype = torch.float64 if effect_logits.dtype == torch.float64 else torch.float32
         per = F.binary_cross_entropy_with_logits(
-            effect_logits[active], y[active], reduction="none")
-        match = (per * w[active]).sum() / w[active].sum().clamp_min(eps)
-        match_den = float(w[active].sum())
+            effect_logits[active].to(dtype), y[active].to(dtype), reduction="none")
+        active_weight = w[active].to(dtype)
+        denominator = active_weight.sum()
+        match = (per * active_weight).sum() / denominator.clamp_min(eps)
+        match_den = float(denominator.detach())
     else:
         match = effect_logits.reshape(-1)[:0].sum()
         match_den = 0.

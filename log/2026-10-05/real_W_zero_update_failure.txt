@@ -1,0 +1,22 @@
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/tools/verify_crpa_contract_batch.py", line 157, in <module>
+    verify(parser.parse_args())
+  File "/home/guanchenhao/TS_BPP/tools/verify_crpa_contract_batch.py", line 84, in verify
+    objective = backward_joint_logical_batch(
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005/implementation/tsbpp/logical_batch_gradients.py", line 313, in backward_joint_logical_batch
+    model(sliced)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1773, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1784, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/guanchenhao/BPP/behavior_prompting/train_network/policy/diffusion_unet_policy.py", line 233, in forward
+    return self.compute_loss(batch)
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005/implementation/tsbpp/structured_training.py", line 741, in compute_loss
+    third_weights = reviewed_pair_weights(
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005/implementation/tsbpp/prompt_pair_supervision.py", line 496, in reviewed_pair_weights
+    return _equivalent_pair_weights(pair, batch, approved_pairs=approved_pairs)
+  File "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005/implementation/tsbpp/prompt_pair_supervision.py", line 450, in _equivalent_pair_weights
+    raise ValueError('Equivalent pair must bind two prompt sources and distinct query episodes')
+ValueError: Equivalent pair must bind two prompt sources and distinct query episodes

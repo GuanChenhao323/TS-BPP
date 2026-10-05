@@ -6,7 +6,7 @@ import unittest
 import torch
 
 from tsbpp.progress_alignment import (
-    ProgressStateEncoder, SoftMonotoneAligner, alignment_weighted_infonce,
+    ProgressStateEncoder, SoftAlignment, SoftMonotoneAligner, alignment_weighted_infonce,
     cycle_consistency_loss, effect_crossing_target, pair_progress_loss,
     project_current_to_states, shared_transition_score, shared_transition_weights,
     progress_boundary_loss, requirement_consistency_loss,

@@ -411,15 +411,27 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             reference_valid=reference_valid,
             state_support_weight=state_weight,
             transition_support_weight=transition_weight)
+        # Match P's existing real-query/evidence eligibility. Prediction-owned
+        # prompt validity alone cannot make a padded query a supervised state.
+        query_supported = step.query_valid & scores["evidence"]["usable"]
+        targets["locator_weight"] = (targets["locator_weight"]
+                                     * query_supported.to(targets["locator_weight"].dtype))
+        if "effect_weight" in targets:
+            targets["effect_weight"] = (targets["effect_weight"]
+                * query_supported[:, None].to(targets["effect_weight"].dtype))
         losses, denominators = weak_locator_effect_loss(
             scores["located"]["logits"], scores["effect"]["logits"], targets,
             locator_valid=scores["state_valid"],
             effect_valid=scores["effect"]["valid"])
         locator_probability = scores["located"]["probabilities"].detach().float()
-        locator_target = targets["locator_target"]
+        # Calibration must use the same retained target support as the loss.
+        locator_target = targets["locator_target"].masked_fill(~scores["state_valid"], 0)
+        retained_mass = locator_target.sum(-1)
+        locator_target = locator_target / retained_mass[:, None].clamp_min(1e-8)
         locator_prediction = locator_probability.argmax(-1)
         locator_truth = locator_target.argmax(-1)
-        locator_known = (targets["locator_weight"] > 0) & scores["state_valid"].any(-1)
+        locator_known = ((targets["locator_weight"] > 0)
+                         & scores["state_valid"].any(-1) & (retained_mass > 1e-8))
         valid_count = scores["state_valid"].sum(-1).clamp_min(1)
         entropy = -(locator_probability * locator_probability.clamp_min(1e-8).log()).sum(-1)
         entropy = entropy / valid_count.float().log().clamp_min(1.0)
@@ -445,6 +457,12 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                 "target_semantics": "argmax_of_detached_CRPA_soft_state_target",
             },
         }
+        # Full source-indexed raw rows are needed for calibration, not for each
+        # training update. Do not add B x J CPU transfers to the hot path.
+        if not self.training:
+            diagnostics["locator_calibration"].update(
+                query_row_indices=locator_known.nonzero(as_tuple=True)[0].cpu().tolist(),
+                soft_targets=locator_target[locator_known].detach().float().cpu().tolist())
         if "effect_target" in targets:
             y = targets["effect_target"]
             w = targets["effect_weight"]
@@ -462,6 +480,12 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                 "weights": calibration_weight[eligible].detach().float().cpu().tolist(),
                 "target_semantics": "detached_CRPA_crossing>=0.5_weighted_by_distance_from_ambiguity",
             }
+            if not self.training:
+                diagnostics["admitted_effect_predictions"].update(
+                    query_transition_indices=eligible.nonzero(as_tuple=False).cpu().tolist(),
+                    logits=scores["effect"]["logits"][eligible].detach().float().cpu().tolist(),
+                    soft_targets=y[eligible].detach().float().cpu().tolist(),
+                    loss_weights=w[eligible].detach().float().cpu().tolist())
         return losses, denominators, diagnostics
 
     def _validate_batch(self, batch):
@@ -703,7 +727,7 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                 raise ValueError('Each paired prompt requires its own complete fresh encoding')
             pair_weights = reviewed_pair_weights(batch['pair_supervision'], batch,
                 (encoding, paired_encoding), approved_pairs=self.approved_prompt_pairs,
-                supervision_mode=self.supervision_mode)
+                supervision_mode=self.supervision_mode, alternate_role='paired')
             if bool((pair_weights > 0).any()):
                 paired_runtime = (True if pointwise else self._training_runtime(batch['paired_prompt_uid'],
                     batch['model_version'], paired_encoding, len(uids)))
@@ -717,7 +741,7 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             third_weights = reviewed_pair_weights(
                 batch['third_pair_supervision'], batch, (encoding, third_encoding),
                 approved_pairs=self.approved_prompt_pairs,
-                supervision_mode=self.supervision_mode)
+                supervision_mode=self.supervision_mode, alternate_role='third')
             if self.supervision_mode == 'weak_progress' and not bool((third_weights > 0).any()):
                 raise ValueError('Third CRPA prompt has no reviewed support for this batch')
 
@@ -914,6 +938,9 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         final_denominators.update(action=float(total_actions), selection=1.)
 
         self._training_report = {"supervision_mode": self.supervision_mode,
+                                 "prompt_uid": batch["prompt_uid"],
+                                 "query_uids": list(uids),
+                                 "model_version": batch["model_version"],
                                  "actor_conditioning": "predicted_soft_stage_training",
                                  'training_organization': ('single_query_sparse_causal' if pointwise else 'sequence_diagnostic'),
                                  "inference_conditioning": "soft_progress_guidance_with_calibrated_discrete_commit",

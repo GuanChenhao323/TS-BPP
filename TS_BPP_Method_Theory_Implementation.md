@@ -1,6 +1,6 @@
 # TS-BPP：研究动机、理论建模与完整算法实现规范
 
-> 版本：**TSBPP-METHOD-20261005-CRPA-2**。配套主文档：[`TS_BPP_Experiment_Execution_Playbook.md`](TS_BPP_Experiment_Execution_Playbook.md)。
+> 版本：**TSBPP-METHOD-20261005-CRPA-2.1**。配套主文档：[`TS_BPP_Experiment_Execution_Playbook.md`](TS_BPP_Experiment_Execution_Playbook.md)。
 > 方法变更记录：**MCR-20261005-CRPA-02**。用户已批准 Learned Cross-Realization Progress Alignment（CRPA）作为最终 W 研究路线，并要求方法级修改直接同步这两份主文档。
 > 本次核对基线：`48cf6bef40ec2e1ba297b2be14f402b6726f4b7b`，分支 `review/effect-progress-contract-20261005`。这是**研究规范与实现审查**，不是训练成功或恢复能力报告。
 > 范围：LIBERO / LIBERO-Gen；Chain 优先，Combination 保留。DrawAnything 已停止执行。旧主文档的全部内容按原 blob 无损保存在 [`research/archive/20261005_before_crpa_contract_sync/TS_BPP_Method_Theory_Implementation.md`](research/archive/20261005_before_crpa_contract_sync/TS_BPP_Method_Theory_Implementation.md)。旧内容不是第二套并行生效规范。
@@ -22,6 +22,8 @@
 | 计算 | BPP-style 单 query；current horizon=2；稀疏真实参考；8 个低维历史条目 | 恢复 U=4、H=8 的全面 RGB 展开；通过删模块/少训达成预算 |
 
 ### M0.2 本次具体改了什么
+
+**后续实现修订 ENG-20261005-CONTRACT-03：** 基于 `451175016b217e818f50153977c03fcb274fe006` 制作精确源补丁，同步本文件与实验主文档。仅修复已定义目标的数值/有效支持与评估记录：masked CE、effect weight shape、真实 query/evidence 掩码、CRPA FP32 执行、原始校准行落盘、未执行结果标记。没有增加新的方法损失、教师、标签、阶段或控制规则；不改变 CRPA 对齐拓扑、crossing 公式、训练 epoch 或 final-EMA。当前已执行的是 CPU 函数提取回归及新记录辅助函数测试，**不是完整仓库/GPU/DDP/LIBERO 验证**。GitHub 当前连接只提供读取，交付物是待应用补丁；不得编造远端提交。
 
 本版统一了原主文档中与已有 CRPA 代码不一致的定义：progress 输入使用 **native 单帧 CLS/本体投影**；默认匹配分数为 **dual-softmax log score**；对比项是 **soft-target cross entropy**；边界使用**同一路径的端点联合后验及内容位移**；效果目标是**端点分布因子化近似**，不是物理事件真值。同步写明计算复杂度、恢复前缀缺口、校准用途和测试边界。
 
@@ -376,11 +378,21 @@ L=L_{act}+\lambda_p L_{prog}+\lambda_m L_{match}^W
 
 共享主干使各支路间接影响下一步target，这与当步detach不同。这里没有宣称完全独立教师。逻辑batch全局有效denominator归一化，DDP/微批不得把每微批平均的平均当全batch平均。
 
-### M11.7 已定位的数值缺陷与修复验收（FIX）
+### M11.7 数值与有效监督支持修订（ENG-20261005-CONTRACT-03）
 
-基线 `weak_locator_effect_loss` 对invalid状态置logit=-inf后直接 `target*logp`，会遇到 `0*(-inf)=NaN`。本轮仅对同型PyTorch算式作CPU合成复现，**不是整包测试**。实现应在乘法前将invalid logp置0；若mask后target总质量为0，该行应从权重和denominator同时排除。
+`weak_locator_effect_loss` 保留 masked soft-target CE/BCE 的数学目标，但必须按下面次序计算：
 
-还必须验证 `effect_weight` 明确广播到 `[B,J]`，不能无transition权重时返回 `[B,1]` 却由consumer要求全shape。修复前后的有效行数、target支持、loss、全部梯度和正常全有效等价性均需回归。未完成源文件修复与回归，不得把“数学定义已写明”视为开训通过。
+1. target 与 confidence 在消费侧 detach；正权重的真实 target/logit 必须有限，错误输入显式报错。
+2. locator target 先按预测的有效状态掩码裁掉不可用槽位；target 总质量为0的 query 是 unknown，同时不计入 loss 和 denominator。
+3. 在有效状态集合内做 log-softmax；之后把 invalid log-probability 槽位设0，再与 target 相乘。**不取消 attention/状态mask、不给无效节点概率，也不把NaN事后替换成零。**
+4. effect 只在 effect_valid 且正权重的条目做 BCE。FP16/BF16 loss reduction 使用FP32，FP64数值参考保留FP64；无监督分支返回保持计算图连接的零。
+5. `weak_progress_targets` 总是返回 `[B,J]` 的 effect_weight；可选 transition_support_weight 不传时显式 expand，而不是改变任何 unknown/reference 资格。
+6. `_weak_progress_auxiliary` 的实际监督再乘 `query_valid & evidence.usable`，与既有 P 路径的真实 query 支持一致。Prompt 的 state_valid 只证明提示节点可读，不能使 padding query 成为已知状态。校准只纳入与 loss 一样有保留 target 质量的行。
+7. `SoftMonotoneAligner.forward` 与 current→prompt 投影显式关闭外层 autocast 后执行已规定的FP32几何。`.float()` 本身不能保证其矩阵乘法避开BF16。没有更改DP转移、drop分数或crossing公式。
+
+本轮 CPU 测试覆盖：混合mask、全无效、mask后零target质量、无reference/可选权重、target detach、有效logit梯度、双精度gradcheck、分母加权微批梯度/一步更新一致、BF16下FP32后验、tiny path枚举。一个合成5×6对齐例中旧autocast实现的posterior行守恒误差为0.0390625，补丁后为约3.58e-7；**这只是该算例的数值证据，不是实际LIBERO性能。**
+
+测试使用从锁定blob提取的原函数与补丁函数，以及实际新增的记录辅助函数；未冒充完整包运行。完整源模块、原既有测试、真实batch/GPU/DDP仍须由SSH代理执行。必须继续分开报告 loss 非零、有效梯度、真实辨别力和恢复成功。
 
 ## M12. 保留原动作扩散模型
 
@@ -433,14 +445,14 @@ step_native_optimizer_scheduler_and_full_model_ema()
 |---|---|
 | `implementation/tsbpp/prompt_tokenizer.py` | CODE：结构tokens及native-parity progress view；做同帧parity回归 |
 | `selection.py`、`prompt_structure.py`、`state_evidence_windows.py` | CODE：局部/上下文、gate、预测边界、真实载荷与R_s/R_g；拒绝伪支持 |
-| `progress_alignment.py` | CODE：pooling、DP、exact joints、loss/targets；M11.7数值缺陷待修复 |
+| `progress_alignment.py` | PATCH+CPU-CONTRACT：pooling、DP、exact joints、loss/targets；M11.7补丁已测，完整模块/GPU待验 |
 | `evidence.py`、`history_features.py` | CODE：证据、定位、核验及native history投影；按loss分别审梯度 |
 | `stage_lookup.py`、`structured_obs_encoder.py` | CODE：原decoder偏置、条件shape、共享特征接口 |
 | `belief.py`、`structured_runtime.py`、`structured_inference.py` | CODE：soft guidance/commit、因果证据身份；需真实闭环回归 |
 | `structured_training.py`、`logical_batch_gradients.py`、`joint_workspace.py` | CODE：W/P互斥、全局loss支持、共享prompt/视觉梯度 |
 | `canonical_joint_batch.py`、`canonical_libero_dataset.py`、`causal_replay.py` | CODE：真实时间、单query、pair/reference；恢复前缀支持需实际确认 |
 | `prompt_pair_supervision.py`、`joint_configuration.py` | CODE：来源资格、配置组合；不能以存在manifest推断全triplet覆盖 |
-| `libero_epoch_evaluation.py`、`runtime_calibration.py` | CODE：固定模型VAL；raw rows未落盘及未执行零分报告待审 |
+| `libero_epoch_evaluation.py`、`runtime_calibration.py` | PATCH：固定模型VAL原始校准行落盘；未执行score=null；不改变部署资格与控制规则 |
 | `tools/*final_ema.py`、训练launchers | 以仓库实际文件/--help为准；P训练入口不自动等于W入口 |
 
 “CODE”只说明读到实现，不保证连通/运行通过。未列出的辅助工具仍保留；禁止自动删除原功能来简化主链。
@@ -480,6 +492,10 @@ step_native_optimizer_scheduler_and_full_model_ema()
 完整主训练目标≤同硬件/数据/epoch BPP时间3倍。新增恢复数据同时影响两者步数；分别报告相对原normal数据BPP与same-data BPP的时间。超过预算只做等价工程优化，不删CRPA/历史/数据/epoch。具体执行顺序与两级go/no-go见实验文档。
 
 ## M19. 阅读与变更记录
+
+ENG-20261005-CONTRACT-03 同步的评估契约：`VAL_runtime_calibration_rows.json` 保存拟合所用的原始arrays和source reports，并由aggregate记录SHA256。新W报告在eval模式保存实际logits、soft targets、权重、query/transition索引；顶层保留prompt/query UID以join真实reference/time。历史缺失logit不从sigmoid反推，缺失UID不猜。新增大数组仅在eval生成，避免逐训练步增加B×J CPU传输。
+
+若校准不可部署且没有执行rollout，返回 `evaluation_status=not_run`、`evaluated_trial_count=0`、成功数/成功率=null。这不是0/300，更不能与实测失败平均。既有拒绝部署的规则不变，没有绕过门控、插入hold或改阈值。W的自生成target拟合质量仍不等于物理效果已验证。
 
 每次修改保存 `repo,commit,path,blob/read_range,callers,callees,reason,tests,status`。不把全文件fetch但未读内容记成逐行审查。本轮源依据为页首commit；本地SSH必须复核运行冻结副本hash，不在线改已启动run。
 
@@ -525,3 +541,70 @@ P物理证据：独立诊断/审计，不进入W目标或推理
 [R5] VGGT固定源码：https://github.com/facebookresearch/vggt/tree/a288dd0f14786c93483e45524328726ab7b1b4ce 。只复用经许可审查的层组件与交替组织，不引入完整几何网络。
 
 [R6] 本轮实现审查来源：TS-BPP `48cf6bef40ec2e1ba297b2be14f402b6726f4b7b` 的 `progress_alignment.py`、`prompt_tokenizer.py`、`joint_configuration.py`、`libero_epoch_evaluation.py` 和两份主规范。旧方法完整blob：`68898b2f212b8ce54e97f2a0071c4ec9b8051b3d`。归档不改其字节，不重写历史实验结果。
+
+## ENG-20261005-ENTROPY-04: locator calibration candidate domain
+
+This is an approved numerical interface repair, not a method or supervision change.
+`fit_locator_thresholds` retains the existing floating-point input tolerance and
+all admitted raw entropy values, targets and weights. Only observed threshold
+candidates outside the inclusive deployment domain [0, 1] are excluded. The
+fixed grid, Youden objective, tie handling, effect fitting and deployment checks
+are unchanged. A tolerated out-of-range sample remains in calibration statistics
+and is evaluated by the original comparison against each legal threshold.
+
+Actual server source-module regression: 115 tests passed, including nine new
+boundary/producer-consumer regressions and complete pinned-baseline result
+comparisons on legal inputs. This is CPU integration evidence; it is not GPU,
+closed-loop, statistical-calibration or physical-effect validation. Real W batch
+zero-update forward/backward and the previously planned short validation continue
+separately. No new training prerequisite is introduced by this repair.
+
+Receipt: `/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/real_module_regression_report.json`.
+
+
+### Actual real-batch outcome after ENG-20261005-ENTROPY-04
+
+The real W-CRPA TRAIN backward probe through the production logical-batch and
+sparse visual entry failed before loss evaluation at third-prompt source binding.
+`JointStructuredDiffusionPolicy.compute_loss` passes the (primary, third) pair to
+`_equivalent_pair_weights`, which still checks the second-prompt UID and source
+SHA. This is a separate uncorrected implementation defect. Optimizer updates: 0.
+VAL raw-record verification and short training have not passed or started.
+The 115 CPU regression result and entropy interface acceptance remain valid.
+Execution and proposed correction scope are documented in
+`log/2026-10-05/real_W_triplet_source_binding_issue.md`; model changes for this
+new issue are paused pending the user's requested implementation approval.
+
+
+## ENG-20261005-TRIPLET-05: explicit alternate prompt source binding
+
+The user approved this implementation correction. Equivalent-pair validation
+now requires the caller to identify the second (`paired`) or third (`third`)
+prompt role. Expected identities and source hashes are read from the actual
+batch and adapter source records, never from the pair under validation. A/B
+and A/C use their respective loaded encodings and source hashes. All existing
+query, task, split, clock, manifest authorization and independent-source checks
+remain in force; a third prompt equal to the second is explicitly rejected.
+No batch identity rewriting, pair-only fallback, network, supervision, loss,
+alignment/cycle, threshold, epoch or final-EMA protocol change is included.
+
+Actual server regression: 133 tests passed using the complete source modules,
+including seven new full small-policy triplet regressions and the existing
+prompt-pair suite. The valid triplet traversed the native forward/backward and
+cycle loss, with gradients on all three progress encodings. Tampered identities,
+hashes and actual source records were rejected by the complete policy call.
+These are CPU synthetic-source integration checks, not LIBERO success evidence.
+The real TRAIN backward and VAL raw-receipt checks are running separately.
+
+Regression receipt: `/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/triplet_fix_regression_report.json`.
+
+### Real GPU result after the triplet binding correction
+
+The deterministically selected real TRAIN triplet passed both source checks.
+It then failed at `progress_alignment.py::progress_boundary_loss` because CUDA
+BF16 autocast rejects probability-domain `binary_cross_entropy`. The full loss
+and backward were not produced; optimizer updates remain zero. VAL raw-receipt
+validation and short training are pending. The 133 CPU regressions remain valid
+within their stated scope. A proposed FP32 numerical scope preserving the
+existing probability formula, target, masks, weights and denominator is recorded
+in `log/2026-10-05/real_W_boundary_autocast_issue.md`; it has not been applied.

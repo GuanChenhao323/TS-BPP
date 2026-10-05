@@ -78,7 +78,11 @@ def fit_locator_thresholds(targets, confidence, entropy, weights):
                     operating_point=None, settings=None)
     candidates = []
     minimums = sorted(set(PROBABILITY_GRID) | set(float(value) for value in confidence))
-    maximums = sorted(set(ENTROPY_GRID) | set(float(value) for value in entropy))
+    # Input tolerance permits roundoff; deployed thresholds still belong to [0,1].
+    # Filter candidates only: every admitted row retains its original score/weight.
+    maximums = sorted(set(ENTROPY_GRID) | {
+        float(value) for value in entropy if 0.0 <= float(value) <= 1.0
+    })
     for minimum in minimums:
         for maximum in maximums:
             point = _operating_point(y, weight, (confidence >= minimum) & (entropy <= maximum))

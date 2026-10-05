@@ -244,8 +244,9 @@ class LiberoEpochEvaluation:
         if rank == 0:
             directory = self.output / 'evaluation' / f'epoch_{epoch:06d}'
             directory.mkdir(parents=True, exist_ok=True)
-            (directory / 'VAL_runtime_calibration.json').write_text(
-                json.dumps(result, indent=2, allow_nan=False) + '\n', encoding='ascii')
+            from .evaluation_receipts import write_calibration_receipts
+            receipt = write_calibration_receipts(directory, result, raw_calibration, reports)
+            result['raw_rows_receipt'] = receipt
         return result
 
     @torch.no_grad()
@@ -255,19 +256,12 @@ class LiberoEpochEvaluation:
         rank = self.accelerator.process_index if self.accelerator is not None else 0
         world = self.accelerator.num_processes if self.accelerator is not None else 1
         calibration = self._calibrate(policy, epoch, rank, world)
-        # A detector that has no discriminative validation operating point is
-        # not silently replaced by stale/default thresholds.  Such a checkpoint
-        # is non-deployable under the committed-progress contract, so its
-        # planned closed-loop task score is conservatively zero rather than a
-        # rollout under an arbitrary fallback gate.  Training may continue and
-        # later epochs can become deployable.
+        # Keep the existing deployment guard, but do not turn a skipped
+        # rollout into an empirical zero success rate. No threshold fallback,
+        # extra environment step, or change of action permission occurs here.
         if calibration['status'] != 'deployable':
-            log = {
-                'seen_train_mean_score': 0.0,
-                'seen_test_mean_score': 0.0,
-                'unseen_test_mean_score': 0.0,
-                'runtime_calibration_deployable': 0.0,
-            }
+            from .evaluation_receipts import not_run_calibration_metrics
+            log = not_run_calibration_metrics(calibration['status'])
             directory = self.output / 'evaluation' / f'epoch_{epoch:06d}'
             directory.mkdir(parents=True, exist_ok=True)
             (directory / f'metrics_rank{rank}.json').write_text(

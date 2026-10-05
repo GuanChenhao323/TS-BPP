@@ -1,0 +1,74 @@
+{
+  "scope": "Full source-module imports and CPU unit/contract regressions in original server dependency environment. No extracted source flags, no GPU/full model/real LIBERO batch/DDP/rollout.",
+  "tests": [
+    {
+      "pattern": "test_*review.py",
+      "exit_code": 0,
+      "run_count": 39,
+      "seconds": 5.873318942962214,
+      "stdout_path": "/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/test_allreview.txt"
+    },
+    {
+      "pattern": "test_progress_alignment.py",
+      "exit_code": 0,
+      "run_count": 13,
+      "seconds": 3.736206921050325,
+      "stdout_path": "/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/test_progress_alignment_verified.txt"
+    },
+    {
+      "pattern": "test_structured_training.py",
+      "exit_code": 0,
+      "run_count": 29,
+      "seconds": 18.95642550010234,
+      "stdout_path": "/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/test_structured_training_final_verified.txt"
+    },
+    {
+      "pattern": "test_calibration_candidate_domain.py",
+      "exit_code": 0,
+      "run_count": 9,
+      "seconds": 2.8089269071351737,
+      "stdout_path": "/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/test_calibration_candidate_domain_domain_verified.txt"
+    },
+    {
+      "pattern": "test_runtime_calibration.py",
+      "exit_code": 0,
+      "run_count": 11,
+      "seconds": 4.280520310159773,
+      "stdout_path": "/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/test_runtime_calibration_domain_verified.txt"
+    },
+    {
+      "pattern": "test_libero_joint_runner.py",
+      "exit_code": 0,
+      "run_count": 14,
+      "seconds": 16.325331383850425,
+      "stdout_path": "/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/test_libero_joint_runner_domain_verified.txt"
+    }
+  ],
+  "optimizer_steps": 0,
+  "removed_extraction_flags": true,
+  "status": "passed",
+  "prior_failure_retained": {
+    "pattern": "test_progress_alignment.py",
+    "exit_code": 1,
+    "run_count": 13,
+    "seconds": 3.850675569847226,
+    "stdout_path": "/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/test_progress_alignment.txt"
+  },
+  "test_import_fix": "Added missing SoftAlignment import; no test assertion or implementation behavior changed.",
+  "prior_structured_failure_retained": {
+    "pattern": "test_structured_training.py",
+    "exit_code": 1,
+    "run_count": 29,
+    "seconds": 18.898702485952526,
+    "stdout_path": "/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/test_structured_training_verified.txt"
+  },
+  "test_provenance_contract_sync": "Exact expected request fields synchronized with existing dataclass; optional synthetic values explicitly asserted; implementation unchanged.",
+  "prior_calibration_failure_retained": {
+    "pattern": "test_runtime_calibration.py",
+    "exit_code": 1,
+    "run_count": 11,
+    "seconds": 4.606710314983502,
+    "stdout_path": "/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/test_runtime_calibration_final_verified.txt"
+  },
+  "engineering_fix": "ENG-20261005-ENTROPY-04: filter only observed entropy threshold candidates to [0,1]; admitted samples and input tolerance unchanged."
+}

@@ -1,6 +1,6 @@
 # TS-BPP：数据、训练与实验执行手册
 
-> 版本：**TSBPP-EXPERIMENTS-20261005-CRPA-2**。配套规范：[`TS_BPP_Method_Theory_Implementation.md`](TS_BPP_Method_Theory_Implementation.md)。
+> 版本：**TSBPP-EXPERIMENTS-20261005-CRPA-2.1**。配套规范：[`TS_BPP_Method_Theory_Implementation.md`](TS_BPP_Method_Theory_Implementation.md)。
 > 与方法文档共同变更 ID：**MCR-20261005-CRPA-02**。用户已批准 W-CRPA、固定最后一个 EMA checkpoint、扩展主要 Chain primitives 的 recovery data collection。
 > 基线源码：`48cf6bef40ec2e1ba297b2be14f402b6726f4b7b`，review 分支 `review/effect-progress-contract-20261005`。本版是执行规范，不是已完成训练/采集报告。
 > 当前仅执行 LIBERO / LIBERO-Gen；DrawAnything 为停止执行的历史设计。旧完整主文档按原 blob 保存至 [`research/archive/20261005_before_crpa_contract_sync/TS_BPP_Experiment_Execution_Playbook.md`](research/archive/20261005_before_crpa_contract_sync/TS_BPP_Experiment_Execution_Playbook.md)。归档保留全部细节，但与本版冲突的旧指令不再生效。
@@ -25,13 +25,32 @@ W-CRPA从同exact-task独立成功示范学习内容对应，并产生弱定位�
 
 | ID | 已有证据 | 下一步与禁止事项 |
 |---|---|---|
-| NUM-01 | 基线CRPA定位CE中invalid logp=-inf与零target相乘可NaN；同型CPU算式已复现 | 修源函数并做混合mask/全无target质量回归；不能关闭所有mask |
-| NUM-02 | effect_weight某可选路径为[B,1]而consumer要求[B,J] | 显式广播并测试；不能把未知transition设有效 |
+| NUM-01 | 原函数提取复现masked CE NaN；补丁消除0×(-inf)并排除无保留target质量行 | CPU函数级回归通过；完整源模块/GPU待验；不能关闭所有mask |
+| NUM-02 | effect_weight可选路径为[B,1]而consumer要求[B,J] | 补丁显式广播并回归；reference不适用仍为零权重 |
+| NUM-03 | W辅助损失只有prompt节点mask，缺少真实query/evidence eligibility | 补丁与既有P路径对齐；无效query不进入loss、分母或校准 |
+| NUM-04 | .float()未阻止外层autocast把投影/DP矩阵乘法降到BF16 | 显式FP32 scope，CPU autocast及tiny枚举回归；CUDA待验 |
 | DOC-01 | 旧方法的centroid NCE、边缘乘积boundary公式与当前代码不一致 | 本版已按实际soft CE/exact joints同步；不宣称所有代码已验证 |
-| EVAL-01 | 校准计算raw rows但相关保存路径未完整落盘 | 输出带来源的原始score/target/weight，不能只保存阈值 |
-| EVAL-02 | 不可部署时未rollout却返回零成功分数 | 区分未执行与实测，完整分母和状态保存 |
+| EVAL-01 | 校准raw rows未落盘，部分来源/logits不可追溯 | 补丁保存flattened rows、source reports与SHA；新增详细数组仅eval生成 |
+| EVAL-02 | 不可部署时未rollout却返回零成功分数 | 补丁保留拒绝部署，但返回not_run、0 evaluated trials与null成绩 |
 | DATA-01 | correction-only BC不保证含失败尝试前的因果reference | 检查source映射与历史前缀；缺失如实mask，不能复制父示范标签 |
 | SCI-01 | 端点crossing是因子化弱近似；低entropy不证明真实匹配 | 用独立负控、P-only审计和闭环验证，不把学生吻合自己当真实性 |
+
+### E0.4 本轮补丁交接：ENG-20261005-CONTRACT-03
+
+源基线固定为 `451175016b217e818f50153977c03fcb274fe006`。本轮会话未提供远端提交工具；使用配套 `TSBPP_contract_fixes_20261005.zip` 的 `apply_review_fixes.py` 对锁定文件做精确替换，不在训练冻结目录热改。它同时更新本文件与方法主文档，不只新增旁路笔记。
+
+实际本地证据：39项CPU回归通过（27项CRPA数学/损失，6项实际新日志辅助函数，6项实际辅助方法配合synthetic doubles）；旧代码只有函数/类提取，不是完整repository或native policy。源码片段、变更before/after、测试stdout、环境与scope随包保存。不要将此数目改写为服务器测试通过数。
+
+SSH代理有限执行顺序：
+
+1. 在干净独立worktree中检出基线；先运行补丁 `--check`。版本、blob或锚点不匹配直接停，禁止模糊套用或覆盖本地工作。
+2. `--apply` 完成全部文件预检、语法检查后应用；保存application receipt和diff。它不提交Git、不推送、不启动训练。
+3. **清除所有 `TSBPP_REVIEW_*_SOURCE` 环境变量**，在真实仓库/原BPP依赖下运行新增测试和原CRPA、structured training、calibration/evaluation回归。不得在服务器继续用function-extraction fixture冒充完整模块。
+4. 真实W batch先做一次零更新forward/backward：保留原target/reference，检查各loss有限、denominator与实际eligible rows一致、invalid rows无梯度、正常分支梯度可达。没有合法支持就报告，不造标签使loss非零。
+5. 固定模型的VAL校准检查两个JSON均存在、raw receipt hash可复验、W/P来源明确。校准不通过时验证未执行score=null；不要切到任意阈值让机器人执行。
+6. 以上工程项通过后进入原计划的短健康训练和step-time测量，不追加“先胜过SOTA”等开训前置条件。不因本轮测试通过就直接宣布最终方法交付或恢复成功。
+
+本轮不改：final-EMA、Chain7/Combination13、单query与稀疏视觉、完整模块、loss系数、CRPA对齐拓扑、P/W分离、控制状态机。失败前缀DATA-01和weak crossing的科学有效性SCI-01仍待真实数据/实验核验，不能用数值修复替代。
 
 ## E1. 源码、环境和开工记录
 
@@ -498,3 +517,70 @@ RGB原始解码、resize、H2D都应在重复展开前按实际 `(episode,camera
 本轮同步：校正native token parity、soft-target CE、exact joint/shared displacement boundary、crossing近似与校准含义；明确masked-loss数值修复、恢复前缀支持、真实复杂度与分级开训计划。**不在本轮报告未运行的源码测试或采集成功。**
 
 归档原实验文档blob：`4c1c7d25fa460b1fe241af186c2b5dc87a4b2298`。旧版本完整保留；root文档是当前活动执行入口，research日志不能替代这两份规范。
+
+## ENG-20261005-ENTROPY-04: locator calibration candidate domain
+
+This is an approved numerical interface repair, not a method or supervision change.
+`fit_locator_thresholds` retains the existing floating-point input tolerance and
+all admitted raw entropy values, targets and weights. Only observed threshold
+candidates outside the inclusive deployment domain [0, 1] are excluded. The
+fixed grid, Youden objective, tie handling, effect fitting and deployment checks
+are unchanged. A tolerated out-of-range sample remains in calibration statistics
+and is evaluated by the original comparison against each legal threshold.
+
+Actual server source-module regression: 115 tests passed, including nine new
+boundary/producer-consumer regressions and complete pinned-baseline result
+comparisons on legal inputs. This is CPU integration evidence; it is not GPU,
+closed-loop, statistical-calibration or physical-effect validation. Real W batch
+zero-update forward/backward and the previously planned short validation continue
+separately. No new training prerequisite is introduced by this repair.
+
+Receipt: `/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/real_module_regression_report.json`.
+
+
+### Actual real-batch outcome after ENG-20261005-ENTROPY-04
+
+The real W-CRPA TRAIN backward probe through the production logical-batch and
+sparse visual entry failed before loss evaluation at third-prompt source binding.
+`JointStructuredDiffusionPolicy.compute_loss` passes the (primary, third) pair to
+`_equivalent_pair_weights`, which still checks the second-prompt UID and source
+SHA. This is a separate uncorrected implementation defect. Optimizer updates: 0.
+VAL raw-record verification and short training have not passed or started.
+The 115 CPU regression result and entropy interface acceptance remain valid.
+Execution and proposed correction scope are documented in
+`log/2026-10-05/real_W_triplet_source_binding_issue.md`; model changes for this
+new issue are paused pending the user's requested implementation approval.
+
+
+## ENG-20261005-TRIPLET-05: explicit alternate prompt source binding
+
+The user approved this implementation correction. Equivalent-pair validation
+now requires the caller to identify the second (`paired`) or third (`third`)
+prompt role. Expected identities and source hashes are read from the actual
+batch and adapter source records, never from the pair under validation. A/B
+and A/C use their respective loaded encodings and source hashes. All existing
+query, task, split, clock, manifest authorization and independent-source checks
+remain in force; a third prompt equal to the second is explicitly rejected.
+No batch identity rewriting, pair-only fallback, network, supervision, loss,
+alignment/cycle, threshold, epoch or final-EMA protocol change is included.
+
+Actual server regression: 133 tests passed using the complete source modules,
+including seven new full small-policy triplet regressions and the existing
+prompt-pair suite. The valid triplet traversed the native forward/backward and
+cycle loss, with gradients on all three progress encodings. Tampered identities,
+hashes and actual source records were rejected by the complete policy call.
+These are CPU synthetic-source integration checks, not LIBERO success evidence.
+The real TRAIN backward and VAL raw-receipt checks are running separately.
+
+Regression receipt: `/home/guanchenhao/TSBPP_contract_fixes_20261005/server_application_receipts/triplet_fix_regression_report.json`.
+
+### Real GPU result after the triplet binding correction
+
+The deterministically selected real TRAIN triplet passed both source checks.
+It then failed at `progress_alignment.py::progress_boundary_loss` because CUDA
+BF16 autocast rejects probability-domain `binary_cross_entropy`. The full loss
+and backward were not produced; optimizer updates remain zero. VAL raw-receipt
+validation and short training are pending. The 133 CPU regressions remain valid
+within their stated scope. A proposed FP32 numerical scope preserving the
+existing probability formula, target, masks, weights and denominator is recorded
+in `log/2026-10-05/real_W_boundary_autocast_issue.md`; it has not been applied.

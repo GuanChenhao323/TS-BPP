@@ -1,0 +1,12 @@
+test_actual_batch_source_records_are_the_independent_expectation (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_duplicate_third_primary_second_or_query_are_rejected (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_full_triplet_forward_backward_checks_actual_roles_and_reaches_cycle_loss (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_primary_pair_identity_and_hash_tampering_still_fail (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_task_split_clock_authorization_and_independence_checks_are_preserved (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_third_hash_cannot_be_second_or_self_declared_other_hash (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_third_identity_cannot_be_replaced_by_second (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.474s
+
+OK

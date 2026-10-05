@@ -437,13 +437,18 @@ class EquivalentPromptPairManifest:
         return EquivalentPromptPair(provenance, indices, times, confidence)
 
 
-def _equivalent_pair_weights(pair, batch, *, approved_pairs):
+def _equivalent_pair_weights(pair, batch, *, approved_pairs, alternate_role):
     p, steps, uids = pair.provenance, batch['steps'], tuple(batch['query_uids'])
+    alternate_uid = batch[alternate_role + '_prompt_uid']
+    source = batch['adapter_diagnostics']
+    alternate_sha256 = source[alternate_role + '_prompt_source_sha256']
+    if alternate_role == 'third' and alternate_uid == batch['paired_prompt_uid']:
+        raise ValueError('Third prompt must differ from the second prompt')
     if not isinstance(p, EquivalentPromptPairProvenance):
         raise TypeError('Equivalent pair provenance must be explicit')
     if (len(p.prompt_uids) != 2 or len(set(p.prompt_uids)) != 2
             or any(uid in uids for uid in p.prompt_uids)
-            or p.prompt_uids != (batch['prompt_uid'], batch['paired_prompt_uid'])
+            or p.prompt_uids != (batch['prompt_uid'], alternate_uid)
             or p.query_uids != uids
             or len(p.prompt_source_sha256) != 2
             or len(p.query_source_sha256) != len(uids)):
@@ -460,13 +465,12 @@ def _equivalent_pair_weights(pair, batch, *, approved_pairs):
             or any(not value for value in (*p.source_group_ids, *p.independence_evidence_ids))
             or not math.isfinite(p.realization_distance) or p.realization_distance < 0):
         raise ValueError('Equivalent prompt pair is not an approved fixed training source')
-    source = batch['adapter_diagnostics']
     if (source['role'] not in {'train', 'val'}
             or p.split != {'train': 'train', 'val': 'validation'}[source['role']]
             or p.time_audit_sha256 != source['time_contract_sha256']
             or p.task_uid != source['task_uid']
             or p.prompt_source_sha256 != (source['prompt_source_sha256'],
-                                         source['paired_prompt_source_sha256'])
+                                         alternate_sha256)
             or p.query_source_sha256 != tuple(source['query_source_sha256'])):
         raise ValueError('Equivalent pair task/source/time binding differs from this batch')
     shape = (len(steps), len(uids))
@@ -486,14 +490,20 @@ def _equivalent_pair_weights(pair, batch, *, approved_pairs):
     return pair.confidence.detach().to(valid.device) * valid
 
 
-def reviewed_pair_weights(pair, batch, encodings, *, approved_pairs, supervision_mode):
+def reviewed_pair_weights(pair, batch, encodings, *, approved_pairs, supervision_mode,
+                          alternate_role):
     """Return invariant-prompt weights under an explicit pair contract.
 
     W-CRPA accepts only episode-level EquivalentPromptPair provenance. Static
     reviewed stage/window compatibility remains a separate W-static diagnostic.
     """
+    if alternate_role not in {'paired', 'third'}:
+        raise ValueError('Require an explicit second or third prompt role')
     if isinstance(pair, EquivalentPromptPair):
-        return _equivalent_pair_weights(pair, batch, approved_pairs=approved_pairs)
+        return _equivalent_pair_weights(pair, batch, approved_pairs=approved_pairs,
+                                       alternate_role=alternate_role)
+    if alternate_role != 'paired':
+        raise ValueError('Third prompt requires an equivalent successful-prompt pair')
     if supervision_mode == "weak_progress":
         raise ValueError("W-CRPA forbids fixed stage/window prompt-pair supervision")
     return _reviewed_window_pair_weights(pair, batch, encodings,

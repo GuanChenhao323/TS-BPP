@@ -174,7 +174,10 @@ class StructuredTrainingTests(unittest.TestCase):
             self.assertEqual(diffusion.call_count, len(seen) + 1)
             self.assertEqual(set(vars(request)), {"prompt_uid", "query_uids", "role",
                 "time_contract_sha256", "observation_indices", "query_windows", "attempt_references",
-                "comparison_references"})
+                "comparison_references", "task_uid", "prompt_source_sha256", "query_source_sha256"})
+            self.assertIsNone(request.task_uid)
+            self.assertIsNone(request.prompt_source_sha256)
+            self.assertEqual(request.query_source_sha256, ())
             source = pending[len(seen)]
             seen.append(request)
             old = source.provenance

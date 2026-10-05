@@ -1,0 +1,109 @@
+{
+  "schema": "tsbpp-contract-fix-cpu-audit-1",
+  "base_commit": "451175016b217e818f50153977c03fcb274fe006",
+  "branch": "review/effect-progress-contract-20261005",
+  "created_utc": "2026-10-05T08:36:55.964073+00:00",
+  "scope": "CPU extracted GitHub function/class bodies + synthetic caller doubles + actual new bookkeeping helper; NOT full repository/native policy/GPU/DDP/LIBERO",
+  "full_repo_source_application_checked": false,
+  "github_changes_pushed": false,
+  "full_model_run": false,
+  "server_training_run": false,
+  "environment": {
+    "python": "3.13.5",
+    "torch": "2.10.0+cpu",
+    "platform": "Linux-6.18.44-x86_64-with-glibc2.41",
+    "cuda_available": false,
+    "compute_used": "CPU",
+    "torch_threads": 1
+  },
+  "model_contract_tests": {
+    "run": 39,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true
+  },
+  "patch_tool_tests": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "passed": true
+  },
+  "before_after": {
+    "masked_locator_ce": {
+      "before_finite": false,
+      "before_value": null,
+      "after_finite": true,
+      "after_value": 1.31326162815094
+    },
+    "effect_weight_shape": {
+      "before": [
+        2,
+        1
+      ],
+      "after": [
+        2,
+        2
+      ],
+      "target_shape": [
+        2,
+        2
+      ]
+    },
+    "all_query_invalid_auxiliary_denominators": {
+      "before": {
+        "locator": 2.9972727298736572,
+        "match": 5.989096164703369
+      },
+      "after": {
+        "locator": 0.0,
+        "match": 0.0
+      }
+    },
+    "autocast_pair_hmm": {
+      "before_log_partition_dtype": "torch.bfloat16",
+      "after_log_partition_dtype": "torch.float32",
+      "before_max_left_conservation_error": 0.0390625,
+      "after_max_left_conservation_error": 3.5762786865234375e-07,
+      "matrix_size": [
+        5,
+        6
+      ],
+      "synthetic": true
+    }
+  },
+  "function_fixtures": [
+    {
+      "path": "source_slices/alignment_fixed.py",
+      "sha256": "2f65ef8be05e0ec1cc29c3b27c02feece4566d17bcb9f31401f6335c7c222144"
+    },
+    {
+      "path": "source_slices/alignment_original.py",
+      "sha256": "81bd909aa615f7f4c4f4e806f90ca016d96eab28c32bdd96a240362f8d8469bb"
+    },
+    {
+      "path": "source_slices/progress_loss_fixed.py",
+      "sha256": "85b65b8b0af480bb107f31d1697485f6bfc3f201e1181f4a3100819dd1dbc3e7"
+    },
+    {
+      "path": "source_slices/progress_loss_original.py",
+      "sha256": "d1dc0eab0ee7bd7f4a69c1e8dbfa75bf91f1bc830963829720739c4952d16bd1"
+    },
+    {
+      "path": "source_slices/weak_auxiliary_fixed.py",
+      "sha256": "e4336ebc2e87b8a0241437962e367db52a7603bee209aee46abf36b9c05f176e"
+    },
+    {
+      "path": "source_slices/weak_auxiliary_original.py",
+      "sha256": "da830ed2f48d7851682c1ef752bb61386a45bf1ea11af5ac425881c4d8d2fb95"
+    }
+  ],
+  "not_established": [
+    "training success",
+    "physical effect discrimination",
+    "recovery competence",
+    "requirement/realization disentanglement",
+    "three-times compute budget",
+    "complete GitHub source integration"
+  ]
+}

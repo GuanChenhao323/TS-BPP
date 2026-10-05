@@ -1,0 +1,14 @@
+{
+  "status": "failed_before_loss_triplet_source_binding",
+  "optimizer_steps": 0,
+  "formal_training_started": false,
+  "real_W_zero_update_passed": false,
+  "VAL_calibration_record_verified": false,
+  "source_root": "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005",
+  "config_sha256": "6ccdeeb93f21ee615c3800f3d87b20b0fdd43821fd40caf5f7ab32f3d6fdcf3e",
+  "pair_manifest_sha256": "e3c2e176b1952b402652b19399a77919fa5a477f14786480e7e02beb3c97c6fe",
+  "log": "/data/guanchenhao/ts_bpp/audit/contract_fix_W_CRPA_20261005/real_W_zero_update.log",
+  "log_sha256": "3e6bb64c411db6a5bb832444b5dedc8f93dd40937caef282be58f21cb981cb45",
+  "model_source_changed_for_this_failure": false,
+  "next_action": "await user approval of explicit second/third source binding"
+}

@@ -1,0 +1,15 @@
+{
+  "status": "failed_cuda_BF16_probability_BCE_after_triplet_binding_pass",
+  "optimizer_steps": 0,
+  "triplet_source_validation_passed": true,
+  "total_loss_produced": false,
+  "backward_completed": false,
+  "VAL_calibration_record_verified": false,
+  "short_training_started": false,
+  "source_root": "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_contract_zero_20261005_tripletfix",
+  "config_sha256": "ef0ad2977e9869d725bf24b7ab8bed1582122d6736b6fc6bf7db03c88b6443de",
+  "log": "/data/guanchenhao/ts_bpp/audit/contract_fix_W_CRPA_20261005/triplet_fix_real_W_zero_update.log",
+  "log_sha256": "23346d5ba0a6239001d9686b73827c2ab6061099f1de6f8a64387a3f42b5fe0f",
+  "source_receipt_sha256": "729b4aa4db567599e7a4af1e5d3ad6cebb919a76b02b9abd7b04082f54acc3a9",
+  "proposed_boundary_autocast_fix_applied": false
+}

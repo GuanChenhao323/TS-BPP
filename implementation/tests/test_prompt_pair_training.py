@@ -324,12 +324,12 @@ class PairManifestTests(unittest.TestCase):
         policy.approved_prompt_pairs = {digest: 'auto-pair'}
         encodings = (batch['steps'][0].context.encoding, batch['paired_training_prompt_encoding'])
         weights = reviewed_pair_weights(pair, batch, encodings,
-            approved_pairs=policy.approved_prompt_pairs, supervision_mode='weak_obs')
+            approved_pairs=policy.approved_prompt_pairs, supervision_mode='weak_obs', alternate_role='paired')
         torch.testing.assert_close(weights, torch.full_like(weights, .75))
         bad = replace(pair, provenance=replace(pair.provenance, task_uid='other-task'))
         with self.assertRaisesRegex(ValueError, 'task/source/time'):
             reviewed_pair_weights(bad, batch, encodings,
-                approved_pairs=policy.approved_prompt_pairs, supervision_mode='weak_obs')
+                approved_pairs=policy.approved_prompt_pairs, supervision_mode='weak_obs', alternate_role='paired')
 
     def test_rehashed_duplicate_truthy_flag_clock_and_source_changes_refuse(self):
         with self.assertRaisesRegex(ValueError, 'Duplicate'):

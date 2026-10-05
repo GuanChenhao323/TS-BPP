@@ -1,0 +1,37 @@
+{
+  "authorization": "user explicitly requested termination of obsolete original run",
+  "terminated": [
+    {
+      "pid": 3435342,
+      "command": "/data/guanchenhao/envs/bpp-cu128/bin/python -u -m torch.distributed.run --standalone --nproc_per_node=6 /home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/tools/train_ts_joint_fullscale.py worker --output /data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu "
+    },
+    {
+      "pid": 3435362,
+      "command": "/data/guanchenhao/envs/bpp-cu128/bin/python -u /home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/tools/train_ts_joint_fullscale.py worker --output /data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu "
+    },
+    {
+      "pid": 3435363,
+      "command": "/data/guanchenhao/envs/bpp-cu128/bin/python -u /home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/tools/train_ts_joint_fullscale.py worker --output /data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu "
+    },
+    {
+      "pid": 3435364,
+      "command": "/data/guanchenhao/envs/bpp-cu128/bin/python -u /home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/tools/train_ts_joint_fullscale.py worker --output /data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu "
+    },
+    {
+      "pid": 3435365,
+      "command": "/data/guanchenhao/envs/bpp-cu128/bin/python -u /home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/tools/train_ts_joint_fullscale.py worker --output /data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu "
+    },
+    {
+      "pid": 3435366,
+      "command": "/data/guanchenhao/envs/bpp-cu128/bin/python -u /home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/tools/train_ts_joint_fullscale.py worker --output /data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu "
+    },
+    {
+      "pid": 3435367,
+      "command": "/data/guanchenhao/envs/bpp-cu128/bin/python -u /home/guanchenhao/TS_BPP/run_sources/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu/tools/train_ts_joint_fullscale.py worker --output /data/guanchenhao/ts_bpp/runs/ts_bpp_P_I_chain311_7epochs_seed0_20261004_v11_6gpu "
+    }
+  ],
+  "still_running_after_SIGTERM": [
+    3435342
+  ],
+  "checkpoints_and_logs_preserved": true
+}

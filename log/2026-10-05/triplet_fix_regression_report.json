@@ -1,0 +1,61 @@
+{
+  "status": "all_passed_actual_source_modules",
+  "suites": [
+    {
+      "suite": "test_triplet_source_binding",
+      "exit_code": 0,
+      "test_count": 7
+    },
+    {
+      "suite": "test_prompt_pair_training",
+      "exit_code": 0,
+      "test_count": 11
+    },
+    {
+      "suite": "test_progress_alignment",
+      "exit_code": 0,
+      "test_count": 13
+    },
+    {
+      "suite": "test_structured_training",
+      "exit_code": 0,
+      "test_count": 29
+    },
+    {
+      "suite": "test_alignment_precision_review",
+      "exit_code": 0,
+      "test_count": 5
+    },
+    {
+      "suite": "test_crpa_loss_contracts_review",
+      "exit_code": 0,
+      "test_count": 22
+    },
+    {
+      "suite": "test_evaluation_receipts_review",
+      "exit_code": 0,
+      "test_count": 6
+    },
+    {
+      "suite": "test_weak_auxiliary_contracts_review",
+      "exit_code": 0,
+      "test_count": 6
+    },
+    {
+      "suite": "test_calibration_candidate_domain",
+      "exit_code": 0,
+      "test_count": 9
+    },
+    {
+      "suite": "test_runtime_calibration",
+      "exit_code": 0,
+      "test_count": 11
+    },
+    {
+      "suite": "test_libero_joint_runner",
+      "exit_code": 0,
+      "test_count": 14
+    }
+  ],
+  "total_test_count": 133
+}
