@@ -197,6 +197,9 @@ class StepVisualBatch:
         if 'paired_prompt' in self.batch:
             self._prompt('paired_', self.batch['paired_prompt_uid'], self.batch['paired_prompt'],
                          diagnostics['paired_prompt_visual_sources'])
+        if 'third_prompt' in self.batch:
+            self._prompt('third_', self.batch['third_prompt_uid'], self.batch['third_prompt'],
+                         diagnostics['third_prompt_visual_sources'])
 
     def _prompt(self, prefix, uid, prompt, diagnostics):
         selected = prompt['chunk_valid'].nonzero().flatten()
@@ -338,7 +341,7 @@ class StepVisualBatch:
             batch['comparison_reference'] = dict(reference, history=dict(reference['history'],
                 rgb_features=(gather_pool(reference['history']['frame_pool_indices']) if pool is not None else
                     {key:self._gather(('reference', key)) for key in self.policy.obs_encoder.current_rgb_keys})))
-        for prefix in ('', 'paired_'):
+        for prefix in ('', 'paired_', 'third_'):
             name = prefix + 'prompt'
             if name in batch:
                 batch[name] = dict(batch[name], visual_tokens={key:self._gather((name, key))[0]
