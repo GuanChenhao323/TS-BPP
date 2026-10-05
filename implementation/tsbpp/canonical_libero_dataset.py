@@ -17,8 +17,16 @@ from tsbpp.causal_replay import CausalReplayContract, TIME_PROTOCOLS
 
 
 def select_experiment_episodes(refs, *, task_uids, train_episode_uids,
-                               expected_train_demos, expected_val_demos):
-    """Validate explicit task/demo selection and fixed per-task quotas."""
+                               expected_train_demos, expected_val_demos,
+                               additional_train_episode_uids=None,
+                               additional_val_episode_uids=None):
+    """Validate fixed normal demos plus explicit error-correction episodes.
+
+    The original 20/5 normal-demo contract remains unchanged. Additional
+    recovery episodes must be explicitly marked is_error_correction in their
+    published manifests and named in the additional UID allowlists. They may be
+    query data but native/BPP prompt sampling excludes them.
+    """
     if isinstance(task_uids, str) or not task_uids or len(set(task_uids)) != len(task_uids):
         raise ValueError("task_uids must be a nonempty sequence of distinct task UIDs")
     if any(isinstance(n, bool) or not isinstance(n, int) or n < 1
@@ -32,26 +40,52 @@ def select_experiment_episodes(refs, *, task_uids, train_episode_uids,
         raise ValueError("Duplicate episode UID across manifest partitions")
     if len({(e.path, e.demo_key) for e in refs}) != len(refs):
         raise ValueError("A physical demonstration appears in multiple manifest entries")
+
+    normal = tuple(e for e in refs if not e.is_error_correction)
+    recovery = tuple(e for e in refs if e.is_error_correction)
     if train_episode_uids is not None:
         if isinstance(train_episode_uids, str) or len(set(train_episode_uids)) != len(train_episode_uids):
             raise ValueError("train_episode_uids must be a sequence of distinct episode UIDs or None")
         allowed = set(train_episode_uids)
-        if not allowed <= {e.episode_uid for e in refs if e.role == "train"}:
-            raise ValueError("Training filter contains an unknown, unselected-task, val, or test episode")
-        refs = tuple(e for e in refs if e.role != "train" or e.episode_uid in allowed)
+        if not allowed <= {e.episode_uid for e in normal if e.role == "train"}:
+            raise ValueError("Training filter contains an unknown, EC, val, or test episode")
+        normal = tuple(e for e in normal if e.role != "train" or e.episode_uid in allowed)
+
+    extras = {}
+    for role, values in (("train", additional_train_episode_uids),
+                         ("val", additional_val_episode_uids)):
+        values = () if values is None else tuple(values)
+        if isinstance(values, str) or len(set(values)) != len(values):
+            raise ValueError("Additional recovery UIDs must be distinct sequences")
+        allowed = set(values)
+        available = {e.episode_uid for e in recovery if e.role == role}
+        if not allowed <= available:
+            raise ValueError(f"Additional {role} recovery filter contains an unknown or wrong-role episode")
+        extras[role] = allowed
+    selected_recovery = tuple(e for e in recovery if e.episode_uid in extras.get(e.role, set()))
+    selected = normal + selected_recovery
+
     for uid in task_uids:
-        task_refs = [e for e in refs if e.task_uid == uid]
-        if len({e.path for e in task_refs}) != 1 or len({e.language for e in task_refs}) != 1:
-            raise ValueError("Each task UID must have one canonical file and one source language")
-        roles = {e.role for e in task_refs}
+        task_normal = [e for e in normal if e.task_uid == uid]
+        task_all = [e for e in selected if e.task_uid == uid]
+        if not task_normal:
+            raise ValueError("Each task must retain its normal behavior-prompt demonstrations")
+        if len({e.path for e in task_normal}) != 1:
+            raise ValueError("Normal demonstrations for one task must share one canonical file")
+        languages = {e.language for e in task_all}
+        if len(languages) != 1:
+            raise ValueError("Normal/recovery episodes of a task must share one source language")
+        roles = {e.role for e in task_normal}
         if "test" in roles and roles != {"test"}:
             raise ValueError("A task UID cannot belong to both training and held-out test partitions")
         if roles != {"test"}:
             for role, count in (("train", expected_train_demos), ("val", expected_val_demos)):
-                actual = sum(e.role == role for e in task_refs)
+                actual = sum(e.role == role for e in task_normal)
                 if actual != count:
-                    raise ValueError(f"{uid}: expected {count} {role} episodes, found {actual}")
-    return refs
+                    raise ValueError(f"{uid}: expected {count} normal {role} episodes, found {actual}")
+        if any(e.role not in {"train", "val"} for e in task_all if e.is_error_correction):
+            raise ValueError("Recovery episodes are training/validation query data only")
+    return selected
 
 
 def replay_options_from_shape_meta(shape_meta, max_open_files=8):
@@ -143,6 +177,8 @@ def _distinct_episode_prompt_indices(sampler, *, role, seed):
 class CanonicalLiberoDataset(LiberoReplayImageDataset):
     def __init__(self, *, manifest_paths, task_uids, role, train_episode_uids,
                  shape_meta, expected_train_demos=20, expected_val_demos=5,
+                 additional_manifest_paths=None, additional_train_episode_uids=None,
+                 additional_val_episode_uids=None,
                  path_overrides=None, max_open_files=8, replay_buffer=None,
                  training_split_info=None, val_ratio=0.0,
                  strict_distinct_episode=False, time_protocol="r0_native",
@@ -173,10 +209,13 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
                 )
         if role not in {"train", "val"}:
             raise ValueError("Training dataset role must be train or val; runner owns test prompts")
+        all_manifests = tuple(manifest_paths) + tuple(additional_manifest_paths or ())
         refs = select_experiment_episodes(
-            episode_refs_from_manifests(manifest_paths, path_overrides=path_overrides),
+            episode_refs_from_manifests(all_manifests, path_overrides=path_overrides),
             task_uids=task_uids, train_episode_uids=train_episode_uids,
-            expected_train_demos=expected_train_demos, expected_val_demos=expected_val_demos)
+            expected_train_demos=expected_train_demos, expected_val_demos=expected_val_demos,
+            additional_train_episode_uids=additional_train_episode_uids,
+            additional_val_episode_uids=additional_val_episode_uids)
         if any(e.role == "test" for e in refs):
             raise ValueError("Held-out task UIDs must not appear in a training dataset")
         sample_type = native_args.get("sample_type", "episode")
@@ -210,7 +249,11 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
         self._constructor = dict(manifest_paths=manifest_paths, task_uids=task_uids,
                                  train_episode_uids=train_episode_uids, shape_meta=shape_meta,
                                  expected_train_demos=expected_train_demos,
-                                 expected_val_demos=expected_val_demos, path_overrides=path_overrides,
+                                 expected_val_demos=expected_val_demos,
+                                 additional_manifest_paths=additional_manifest_paths,
+                                 additional_train_episode_uids=additional_train_episode_uids,
+                                 additional_val_episode_uids=additional_val_episode_uids,
+                                 path_overrides=path_overrides,
                                  max_open_files=max_open_files,
                                  time_protocol=time_protocol, causal_sidecar_manifest=causal_sidecar_manifest,
                                  causal_sidecar_sha256=causal_sidecar_sha256,
