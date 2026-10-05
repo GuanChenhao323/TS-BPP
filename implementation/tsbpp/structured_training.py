@@ -396,6 +396,15 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             scores["located"]["logits"], scores["effect"]["logits"], targets,
             locator_valid=scores["state_valid"],
             effect_valid=scores["effect"]["valid"])
+        locator_probability = scores["located"]["probabilities"].detach().float()
+        locator_target = targets["locator_target"]
+        locator_prediction = locator_probability.argmax(-1)
+        locator_truth = locator_target.argmax(-1)
+        locator_known = (targets["locator_weight"] > 0) & scores["state_valid"].any(-1)
+        valid_count = scores["state_valid"].sum(-1).clamp_min(1)
+        entropy = -(locator_probability * locator_probability.clamp_min(1e-8).log()).sum(-1)
+        entropy = entropy / valid_count.float().log().clamp_min(1.0)
+
         diagnostics = {
             "source": "learned_cross_realization_progress",
             "locator_weight_sum": denominators["locator"],
@@ -405,7 +414,32 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                                    float(targets["effect_target"].mean().detach())),
             "target_stop_gradient": True,
             "uses_simulator_predicate": False,
+            "locator_calibration": {
+                "condition_compatible": (locator_prediction[locator_known]
+                                          == locator_truth[locator_known]).cpu().tolist(),
+                "max_probability": locator_probability[locator_known].max(-1).values.cpu().tolist(),
+                "normalized_entropy": entropy[locator_known].cpu().tolist(),
+                "weights": targets["locator_weight"][locator_known].detach().float().cpu().tolist(),
+                "target_semantics": "argmax_of_detached_CRPA_soft_state_target",
+            },
         }
+        if "effect_target" in targets:
+            y = targets["effect_target"]
+            w = targets["effect_weight"]
+            eligible = scores["effect"]["valid"] & (w > 0)
+            # CRPA crossing is a soft probability. Runtime calibration receives
+            # a binary weak decision only where it has distance from 0.5; the
+            # continuous distance becomes sample weight rather than a hidden
+            # threshold tuned on TEST success.
+            weak_binary = y >= .5
+            calibration_weight = w * (2 * (y - .5).abs())
+            eligible &= calibration_weight > 0
+            diagnostics["admitted_effect_predictions"] = {
+                "targets": weak_binary[eligible].detach().long().cpu().tolist(),
+                "probabilities": scores["effect"]["logits"][eligible].detach().float().sigmoid().cpu().tolist(),
+                "weights": calibration_weight[eligible].detach().float().cpu().tolist(),
+                "target_semantics": "detached_CRPA_crossing>=0.5_weighted_by_distance_from_ambiguity",
+            }
         return losses, denominators, diagnostics
 
     def _validate_batch(self, batch):
