@@ -39,6 +39,7 @@ class PromptTokens:
     source_chunk_indices: Tensor     # original chunk indices; terminal uses input J
     source_ids: list[Tensor] | None = None  # camera/proprio key IDs; action=-1
     source_names: tuple[str, ...] = ()      # source_ids index these stable native keys
+    progress_chunks: list[Tensor] | None = None  # state-only content; no action/chunk ordinal/time leakage
 
 
 def _position_encoding(positions: Tensor, dim: int, dtype: torch.dtype) -> Tensor:
@@ -240,7 +241,7 @@ class LocalPromptTokenizer(nn.Module):
             raise ValueError('Explicit prompt visual tokens must cover the real packed camera frames')
         proprio = {key: self.proprio_mlps[key](packed_obs[key]) for key in self.proprio_keys}
         original_indices = torch.cat((selected, torch.tensor([count], device=device)))
-        chunks, modalities, token_times, action_indices, source_ids = [], [], [], [], []
+        chunks, modalities, token_times, action_indices, source_ids, progress_chunks = [], [], [], [], [], []
         source_by_key = {key: index for index, key in enumerate(self.obs_keys)}
         action_offset = 0
         for output_idx, source_idx in enumerate(original_indices.tolist()):
@@ -259,6 +260,11 @@ class LocalPromptTokenizer(nn.Module):
                 stamps.append(packed_times[key][output_idx:output_idx + 1])
                 indices.append(torch.full((1,), -1, device=device, dtype=torch.long))
                 sources.append(torch.full((1,), source_by_key[key], device=device, dtype=torch.long))
+            # CRPA progress content is observation/proprio only.  Capture it
+            # before action tokens and before the whole-prompt chunk ordinal is
+            # added.  Modality/camera identity remains available, but neither
+            # source time nor episode-progress index is embedded in this path.
+            progress_chunks.append(torch.cat(parts))
             if source_idx < count:
                 slots = torch.nonzero(action_valid[source_idx], as_tuple=False).flatten()
                 n_actions = len(slots)
@@ -278,4 +284,5 @@ class LocalPromptTokenizer(nn.Module):
             action_indices.append(torch.cat(indices))
             source_ids.append(torch.cat(sources))
         return PromptTokens(chunks, modalities, token_times, action_indices, times,
-                            len(chunks) - 1, original_indices, source_ids, self.obs_keys)
+                            len(chunks) - 1, original_indices, source_ids, self.obs_keys,
+                            progress_chunks=progress_chunks)
