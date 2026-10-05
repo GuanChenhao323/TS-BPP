@@ -9,6 +9,8 @@ from tsbpp.progress_alignment import (
     ProgressStateEncoder, SoftMonotoneAligner, alignment_weighted_infonce,
     cycle_consistency_loss, effect_crossing_target, pair_progress_loss,
     project_current_to_states, shared_transition_score,
+    progress_boundary_loss, requirement_consistency_loss,
+    weak_progress_targets, weak_locator_effect_loss,
 )
 
 
@@ -113,6 +115,59 @@ class ProgressAlignmentTests(unittest.TestCase):
         self.assertEqual(current.shape, (4, 7))
         progress.sum().backward()
         self.assertTrue(all(chunk.grad is not None for chunk in chunks))
+
+
+    def test_requirement_consistency_uses_detached_alignment_affinity(self):
+        a = torch.eye(3, 5, requires_grad=True)
+        b = torch.eye(3, 5, requires_grad=True)
+        align = SoftMonotoneAligner(.05, -1.)(a, b)
+        support = torch.eye(3)
+        ta = a[:2, None, :].expand(-1, 2, -1)
+        tb = b[:2, None, :].expand(-1, 2, -1)
+        loss, mass = requirement_consistency_loss(
+            a, b, ta, tb, support, support, support[:2], support[:2], align)
+        loss.backward()
+        self.assertGreater(mass["state_mass"], 0)
+        self.assertGreater(mass["transition_mass"], 0)
+        self.assertIsNotNone(a.grad)
+        self.assertIsNotNone(b.grad)
+
+    def test_progress_boundary_loss_supervises_interval_not_exact_frame(self):
+        logits = torch.tensor([-4., 2., -4., -4., -3., 1.], requires_grad=True)
+        masks = torch.tensor([
+            [True, True, True, False, False, False],
+            [False, False, False, True, True, True],
+            [False, False, False, False, False, False],
+        ])
+        target = torch.tensor([1., 0.])
+        loss, denom = progress_boundary_loss(logits, masks, target)
+        self.assertEqual(denom, 2.)
+        loss.backward()
+        self.assertGreater(logits.grad[:3].abs().sum().item(), 0)
+        self.assertGreater(logits.grad[3:].abs().sum().item(), 0)
+
+    def test_weak_targets_are_detached_and_losses_use_no_stage_id(self):
+        prompt = torch.eye(3, requires_grad=True)
+        current = torch.stack((prompt[0].detach(), prompt[2].detach())).requires_grad_()
+        reference = torch.stack((prompt[0].detach(), prompt[0].detach())).requires_grad_()
+        support = torch.eye(3)
+        targets = weak_progress_targets(
+            current, prompt, support, temperature=.02,
+            reference_progress=reference, reference_valid=torch.tensor([True, True]))
+        self.assertFalse(targets["locator_target"].requires_grad)
+        self.assertFalse(targets["effect_target"].requires_grad)
+        locator_logits = torch.randn(2, 3, requires_grad=True)
+        effect_logits = torch.randn(2, 2, requires_grad=True)
+        losses, denom = weak_locator_effect_loss(
+            locator_logits, effect_logits, targets,
+            locator_valid=torch.ones(2, 3, dtype=torch.bool),
+            effect_valid=torch.ones(2, 2, dtype=torch.bool))
+        total = losses["locator"] + losses["match"]
+        total.backward()
+        self.assertGreater(locator_logits.grad.abs().sum().item(), 0)
+        self.assertGreater(effect_logits.grad.abs().sum().item(), 0)
+        self.assertGreater(denom["locator"], 0)
+        self.assertGreater(denom["match"], 0)
 
     def test_current_projection_and_effect_crossing(self):
         prompt = torch.eye(3)
