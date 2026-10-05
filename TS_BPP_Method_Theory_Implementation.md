@@ -259,6 +259,21 @@ chunk 内相机/模态标识与 horizon 内局部顺序允许保留；这些不�
 \[
 M^{ab}=\operatorname{SoftMonoAlign}(Z^a,Z^b).
 \]
+
+pair-HMM 的 match emission **不能直接使用 raw cosine/temperature 加固定 drop penalty**。这样即使两个序列内容完全常量或无关，只要 cosine 不低，monotone DP 也会被迫走近对角 match，等价于偷偷使用“相对时间顺序”制造对应。最终默认先计算
+\[
+S_{ij}=\frac{\langle z_i^a,z_j^b\rangle}{\tau_p},
+\]
+再使用双向 distinctiveness：
+\[
+e_{ij}^{match}
+=
+\log\operatorname{softmax}_j S_{ij}
++
+\log\operatorname{softmax}_i S_{ij}.
+\]
+只有一个 chunk 同时是对方行、列中相对突出的候选时，match emission 才高。raw_cosine 仅保留为显式负控/消融，不属于最终默认。drop-left/drop-right 仍有显式有限分数，因此无稳定对应时允许保持 unmatched。
+
 它是一个 pair-HMM / soft monotone DP 后验，不要求两个 realization 等长，也不要求每个 chunk 都配对。匹配路径保持顺序，drop 用于速度差、额外接近动作和 realization-specific 片段。**被 drop 不等于“因果冗余”**；它只表示该片段没有获得跨实现稳定对应。
 
 CRPA 自身由四类信号训练：
@@ -1026,16 +1041,23 @@ DEFAULT `n_min=1`（每有效状态/交互窗口至少有证据可读），不�
 `Mhat` 是行归一化且 stop-gradient 的 match posterior，`m_i` 是有效 match mass。这样 constant embedding 不能同时把正确 centroid 与其它时刻区分开。
 
 **Cycle/transitivity**
+
+cycle 不能只对 match matrix 做行归一化；若某一行实际 99% 是 drop，强行把剩余1%归一成概率1会把“几乎没有对应”伪装成高置信循环。因此每个方向使用带显式 DROP 状态的行分布：
 \[
-\mathcal L_{\mathrm{prog\text{-}cyc}}
-=
-D_{\mathrm{sym}}
-\left(
-\hat M^{ab}\hat M^{bc},
-\operatorname{sg}[\hat M^{ac}]
-\right)
-+\text{cyclic permutations}.
+P^{ab}_i=[M^{ab}_{i,:},d^{ab}_i],\qquad
+\sum_jM^{ab}_{ij}+d^{ab}_i=1.
 \]
+组合时
+\[
+M^{a\rightarrow b\rightarrow c}=M^{ab}M^{bc},
+\]
+\[
+d^{a\rightarrow b\rightarrow c}
+=
+d^{ab}+M^{ab}d^{bc}.
+\]
+再与 direct a→c 的 [M,d] 做 symmetric stop-target CE，并对 A/B/C 三个方向平均。这样 all-drop 可以是“循环一致但无对应”，它不会被 cycle loss 本身误判成好 alignment；L_mass 负责明确惩罚这种退化。
+
 只有三条独立 realization 都存在时启用；两条时只用 pair losses。
 
 **All-drop prevention**
@@ -1108,6 +1130,8 @@ lambda_i = 0.05
 lambda_r = 0.05
 
 # L_prog 内部首版：
+score_mode = dual_softmax       # raw_cosine 仅作负控
+drop_score = -1.0
 content_anchor_weight = 0.1
 ```
 若实际梯度范数差数个数量级，先按每项有效样本归一化和实现错误审计，再讨论权重；不能因为某项难学就私自设0。
