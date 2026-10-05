@@ -1064,18 +1064,30 @@ LIBERO独立evaluation的准确rollout config组先通过本地`config/rollout`�
 
 ## E7. 新方法实现验收与训练启动规范
 
-### E7.1 当前哪些命令不是现成的
+### E7.1 当前仓库已经存在什么，什么仍需 SSH 验证
 
-M15里的`model/tsbpp`、`policy/ts_bpp_policy.py`、sidecarwrapper、NEW配置目前不在官方仓库。以下名字是**计划新增**，不是已可以运行的命令：
+截至 review branch review/effect-progress-contract-20261005，TS-BPP 不再只是文档中的计划目录。当前 GitHub 已存在：
 
-```text
-draw_policy_tsbpp.yaml
-libero_policy_tsbpp.yaml
-scripts/tsbpp/build_sidecars.py
-scripts/tsbpp/evaluate.py
-```
+- implementation/tsbpp/prompt_tokenizer.py
+- implementation/tsbpp/selection.py
+- implementation/tsbpp/prompt_structure.py
+- implementation/tsbpp/progress_alignment.py
+- implementation/tsbpp/evidence.py
+- implementation/tsbpp/belief.py
+- implementation/tsbpp/stage_lookup.py
+- implementation/tsbpp/structured_obs_encoder.py
+- implementation/tsbpp/structured_training.py
+- implementation/tsbpp/canonical_joint_batch.py
+- implementation/tsbpp/prompt_pair_supervision.py
+- implementation/tsbpp/structured_runtime.py
+- implementation/tsbpp/libero_joint_runner.py
+- recovery collectors / validators / registration tools
+- fixed-final EMA BPP/TS-BPP launch/evaluation tools。
 
-执行AI先实现并测试，输出`implemented_interfaces.md`及`--help`结果。不能把一个未创建配置写进日志声称训练已开始。
+这表示方法已有实际实现骨架和大量契约代码，但不等于服务器已验证运行。执行AI接手后的第一任务是从该 branch/commit 同步后做真实 import、unit test、单batch forward/backward、LIBERO smoke 和运行时 profile；发现接口不一致先按源码修 bug，不把“GitHub文件存在”写成“实验已通过”。
+
+特别检查当前 CRPA 链路：PromptTokens.progress_chunks → ProgressStateEncoder → SoftMonotoneAligner → W targets → JointStructuredDiffusionPolicy。任何一处只是文档接口、没有真实 tensor 路径，都必须标为 blocker。
+
 
 ### E7.2 新配置必须如何继承
 
@@ -1156,20 +1168,31 @@ tsbpp:
 
 DDP因某batch缺少match标签可能unusedparams：使用明确masked零和梯度规则/正确DDP设置，并报告有效样本比例，不为了避免DDP报错自动给假标签。
 
-### E7.5 训练命令模板的合法使用
+### E7.5 当前正式 launcher 与使用边界
 
-实现后，命令应仍通过原`train.py`与workspace系统运行：
+当前项目不应再编造 draw_policy_tsbpp.yaml 或假设原 train.py 自动认识所有 TS 字段。LIBERO 主线使用当前仓库已经实现的封装 launcher，并先以 --help / prepare-only 方式核对参数：
 
-```bash
-# 只有当 NEW config/model/dataset 已实现并验收后才合法
-accelerate launch --gpu_ids 0,1,2,3 --num_processes=4 train.py \
-  --config-name=draw_policy_tsbpp \
-  exp_name=tsbpp_draw_full_seed0 \
-  group_tag=tsbpp_main_r1 \
-  training.seed=0
-```
+    python tools/train_bpp_formal.py --help
+    python tools/train_ts_joint_fullscale.py --help
+    python tools/evaluate_bpp_final_ema.py --help
+    python tools/evaluate_ts_final_ema.py --help
 
-tsbppsidecar等参数应写在已实现config中，保存resolvedconfig，不根据本文placeholder推断上游有任意kwargs。实际脚本返回错误时读源码处理，禁止用`+`不断绕过Hydra结构检查来掩盖拼写错误。
+W-CRPA 正式 run 必须满足：
+
+- supervision_mode = weak_progress；
+- privileged label provider 为空；
+- progress alignment config 明确写入 resolved config；
+- pair/triple prompt provider 已 hash-pinned；
+- sparse reference/current visual protocol开启；
+- full native epoch count；
+- checkpoint.topk.k = 0；
+- training rollout selection关闭；
+- final evaluator只读取最终 EMA checkpoint。
+
+P-I fullscale launcher可继续作为 privileged diagnostic，但 experiment name、preparation receipt和论文表格必须明确 P，不能把其结果填入 W 主表。
+
+实际 SSH 命令只有在参数、数据路径、SHA 和GPU编号由执行AI从服务器真实文件解析后才写入run receipt；本文不硬编码不存在的绝对路径。
+
 
 ---
 
@@ -1187,19 +1210,28 @@ tsbppsidecar等参数应写在已实现config中，保存resolvedconfig，不根
 
 **完成条件：**源版本、数据、输出与指标可复现，视频任务行为合理，日志没有泄漏/异常；baseline异常不得进入主方法成绩比较。
 
-### X1｜监督质量与模块可学习性
+### X1｜W-CRPA progress 学习与辅助目标是否成立
 
-**问题：**中间标签是否可靠？网络能否在正确监督下学到matching/locator？
+**问题：**learned cross-realization progress 是否真正依赖观测状态，而不是时间/index shortcut？它产生的 boundary / locator / effect soft target 是否有辨别力？
 
-**数据：**E5的独立质量核查集；从train/val构建W和批准的P诊断，不能用test生成标签。
+**数据：**E5固定的TRAIN/VAL task集合；same-task独立成功prompt pair/triple。P-I/P-S与物理predicate仅作独立reference evaluation，不进入W loss。
 
-**训练：**保持M网络结构，动作、匹配、定位联合做短程试验；允许为debug单模块loss检查，标为debug。fullforward不喂GTstage。
+**训练：**先真实单batch，再短程W-CRPA联合训练。actor仍是single-query；CRPA与structure共用prompt视觉。允许单独冻结actor做debug forward，但不能把debug模型称完整方法。
 
-**指标：**对应precision/coverage、boundary误差、Locator准确率、完成PR/AUROC/固定低FPR下TPR、unknowncoverage。阈值只在val选。
+**指标：**
+- match/drop mass、entropy、cycle error、terminal retrieval；
+- same-task vs wrong-task separation；
+- time-only / normalized-index baseline；
+- W-static frozen descriptor baseline；
+- CRPA boundary对P event interval的reference误差；
+- W locator target对P condition support的soft NLL/coverage；
+- W effect target在failed/retry/no-change上的AUROC、AUPRC、Brier；
+- L_prog、L_req、boundary/locator/verifier真实梯度覆盖。
 
-**成功：**模型明显优于多数类/时间百分比/末帧相似等简单对照，且不是只在训练集；高置信标签满足E5门槛。
+**失败标准：**若 time-only 与CRPA等价、wrong-task同样高match、constant embedding不受惩罚、或核心primitive的effect target近似常量，则W方法当前不成立；不能通过改completion threshold或混入P标签宣布通过。
 
-**排错：**标签错先不改网络。P明显优于W时报告弱监督瓶颈；P也不行先查损失与接口。
+**P对照：**P显著优于W说明weak progress仍是主要瓶颈；P也失败则优先查结构、梯度、时间和effect encoder。
+
 
 ### X2｜a′：结构选择究竟是否有用
 
@@ -1317,8 +1349,9 @@ tsbppsidecar等参数应写在已实现config中，保存resolvedconfig，不根
 8. 共享g vs分别控制/核验g；
 9. 无L_inv；
 10. 4/8/更高g容量与视觉token预算；
-11. W vs获批P标签、O定位上界（明确诊断）；
-12. 关闭特定prompt模态的机制检查，不能全部当完整方法。
+11. W-CRPA vs W-static frozen matcher vs获批P标签、O定位上界（明确诊断）；
+12. CRPA去掉cycle / 去掉mass / 允许time-index shortcut 的负控；
+13. 关闭特定prompt模态的机制检查，不能全部当完整方法。
 
 每个消融都说明是否改变参数量/compute。Ablation在validation确定后只评固定测试一次；不能根据test选择“最漂亮的消融结论”。
 
@@ -1354,7 +1387,7 @@ D(A,B)=\frac1{|A|}\sum_{a\in A}\min_{b\in B}\|a-b\|_2
 | Realization sensitivity | 同query不同合法prompt realization造成的任务目标/过程变化与success波动 |
 | Token retention | 实際保留token数、分模态比例、随复杂度变化；不是因果解释准确率 |
 | Throughput | prompt编码一次时间、每次b′时间、每个diffusion动作块延迟、总controlrate、峰值显存 |
-| Label quality | 对应precision、boundaryerror、coverage、每task/primitive可用率 |
+| W progress quality | CRPA same-vs-wrong task separation、match/drop mass、cycle error、boundary/locator/effect reference quality与coverage |
 
 ### E9.3 Drawing 的附加指标
 
@@ -1387,11 +1420,32 @@ D(A,B)=\frac1{|A|}\sum_{a\in A}\min_{b\in B}\|a-b\|_2
 
 内部go信号10pp等是优先级参考，不是为了得到10pp可删任务/改扰动强度。所有测试协议冻结后才跑正式成绩。
 
-### E9.7 checkpoint选择
+### E9.7 checkpoint选择：已固定 final-epoch EMA
 
-R1推荐只按validation联合准则选模型：首先满足正常任务非劣约束，再比较validation恢复/适应与核验；确切公式和权重预先写入`selection_rule.json`。不能三组test各选不同最佳checkpoint而称一个通用模型。
+2026-10-05 已由用户明确固定 CVPR R1：
 
-也可固定训练步数/最后EMA作为主选择，需先批准。原生monitor沿用只出现在R0复现轨道，报告其选择方式。无论哪条轨道，所有模型同规则。
+\[
+\boxed{\text{不根据 TEST 或 VAL recovery 选择 epoch；使用最后一个 EMA checkpoint}}
+\]
+
+因此：
+
+- Chain 完整 7 epochs；Combination 完整 13 epochs；
+- R1 BPP 与 TS-BPP 同规则；
+- checkpoint.topk.k=0，训练期不发布“best success checkpoint”；
+- VAL loss/CRPA quality/recovery metric可以监控训练健康，但不决定最终epoch；
+- 对 TS-BPP，runtime calibration只对已经固定的 final EMA 在VAL拟合；
+- calibration若无判别力则该final模型记 not_deployable，不能回退到默认threshold，更不能改选前一个epoch；
+- TEST在checkpoint SHA固定后执行一次正式评估；
+- R0原生复现可保留上游原checkpoint规则，但必须和R1分表。
+
+每个正式run receipt必须写：
+
+    checkpoint_policy = fixed_final_epoch_ema
+    epoch_selection_metric = null
+    test_used_for_epoch_selection = false
+    validation_recovery_used_for_epoch_selection = false
+
 
 ---
 
@@ -1495,7 +1549,7 @@ NEW：sidecar构建、门控/belief诊断、interventionwrapper、统一case run
 | S0 | 仓库/数据/环境完整审计 | source/data/time报告 | 关键输入与索引明确 |
 | S1 | 原生checkpoint和seed0复现 | 原metrics/视频/配置 | 无系统性错误 |
 | S2 | 完整NEW网络和接口tests | M16测试清单 | 无oracle输入/shape/mask错误 |
-| S3 | collector与弱标签审计 | D/E5质量和coverage | 监督可用；否则讨论A03 |
+| S3 | recovery collector + CRPA真实数据审计 | D4/E5 progress质量、anti-shortcut、coverage | W有辨别力；P只作诊断，不自动兜底 |
 | S4 | 完整模型少量task过拟合/短训 | loss与闭环诊断 | 各模块有信号、非平凡前向 |
 | S5 | X2/X3/短X4pilot | 机制可行性报告 | 不是依赖真值或新资源 |
 | S6 | 完整3seed主实验与公平baseline | 正式表格+统计 | 按预注册评估 |
