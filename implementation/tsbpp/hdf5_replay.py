@@ -37,6 +37,7 @@ class EpisodeRef:
     role: str
     length: int
     language: str | None = None
+    is_error_correction: bool = False
 
     def __post_init__(self):
         if self.role not in ROLES:
@@ -49,6 +50,8 @@ class EpisodeRef:
             raise ValueError("demo_key must be a single HDF5 group name")
         if self.language is not None and not isinstance(self.language, str):
             raise TypeError("language must be text or None")
+        if type(self.is_error_correction) is not bool:
+            raise TypeError("is_error_correction must be an explicit bool")
 
 
 def episode_refs_from_manifests(manifests, *, path_overrides=None) -> tuple[EpisodeRef, ...]:
@@ -80,7 +83,8 @@ def episode_refs_from_manifests(manifests, *, path_overrides=None) -> tuple[Epis
         for item in record["episodes"]:
             refs.append(EpisodeRef(str(path.resolve()), task_uid, item["demo_key"],
                                    item["episode_uid"], item["role"], item["length"],
-                                   record.get("language")))
+                                   record.get("language"),
+                                   bool(item.get("is_error_correction", False))))
     return tuple(refs)
 
 
@@ -324,7 +328,11 @@ class Hdf5ReplayView(ReplayBuffer):
                     episode_uids=np.array([e.episode_uid for e in chosen]),
                     task_uids=np.array([e.task_uid for e in chosen]),
                     task_languages=np.array([e.language for e in chosen], dtype=object),
-                    episode_roles=np.array([e.role for e in chosen]))
+                    episode_roles=np.array([e.role for e in chosen]),
+                    is_episode_error_correction=np.array(
+                        [e.is_error_correction for e in chosen], dtype=np.bool_),
+                    is_task_error_correction=np.array(
+                        [e.is_error_correction for e in chosen], dtype=np.bool_))
         if self._causal_indices is not None:
             meta.update(raw_episode_lengths=np.array([e.length for e in chosen], dtype=np.int64),
                         terminal_obs_source_indices=np.array(
