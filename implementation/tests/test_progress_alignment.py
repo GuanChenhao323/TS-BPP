@@ -8,7 +8,7 @@ import torch
 from tsbpp.progress_alignment import (
     ProgressStateEncoder, SoftMonotoneAligner, alignment_weighted_infonce,
     cycle_consistency_loss, effect_crossing_target, pair_progress_loss,
-    project_current_to_states, shared_transition_score,
+    project_current_to_states, shared_transition_score, shared_transition_weights,
     progress_boundary_loss, requirement_consistency_loss,
     weak_progress_targets, weak_locator_effect_loss,
 )
@@ -160,6 +160,35 @@ class ProgressAlignmentTests(unittest.TestCase):
         self.assertGreater(mass["transition_mass"], 0)
         self.assertIsNotNone(a.grad)
         self.assertIsNotNone(b.grad)
+
+    def test_transition_support_allows_skipped_chunks_and_unknown_boundary_rows(self):
+        # left0 matches right0, left1 matches right2; right1 is an extra/dropped
+        # realization-specific chunk. The left transition is still shared.
+        alignment = SoftAlignment(
+            torch.tensor([[.95, .00, .00], [.00, .00, .95]]),
+            torch.tensor([.05, .05]),
+            torch.tensor([.05, .90, .05]),
+            torch.zeros(()), torch.zeros(2, 3))
+        score = shared_transition_score(alignment)
+        weight, _ = shared_transition_weights(alignment)
+        self.assertGreater(float(score[0]), .8)
+        self.assertGreater(float(weight[0]), .8)
+
+        logits = torch.tensor([1., 1., 1., 1.], requires_grad=True)
+        masks = torch.tensor([
+            [True, True, False, False],
+            [False, False, True, True],
+            [False, False, False, False],
+        ])
+        target = torch.tensor([1., 0.])
+        # second row has no reliable CRPA support: it must be unknown, not a
+        # negative BCE target.
+        loss, denominator = progress_boundary_loss(
+            logits, masks, target, target_weight=torch.tensor([1., 0.]))
+        self.assertAlmostEqual(denominator, 1., places=6)
+        loss.backward()
+        self.assertGreater(float(logits.grad[:2].abs().sum()), 0.)
+        self.assertEqual(float(logits.grad[2:].abs().sum()), 0.)
 
     def test_progress_boundary_loss_supervises_interval_not_exact_frame(self):
         logits = torch.tensor([-4., 2., -4., -4., -3., 1.], requires_grad=True)
