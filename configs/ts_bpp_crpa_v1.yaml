@@ -1,0 +1,42 @@
+schema: tsbpp-crpa-method-config-1
+method_id: learned-cross-realization-progress-v1
+
+# This file contains only method-level additions/replacements to the reviewed
+# sparse single-query TS-BPP execution recipe. The launcher reads the native
+# structure/evidence/runtime/clock settings from the pinned base method config
+# and refuses to reinterpret missing fields.
+progress_encoder:
+  progress_dim: 256
+  heads: 4
+  hidden_dim: 768
+
+progress_alignment:
+  temperature: 0.1
+  drop_score: -1.0
+  contrastive_temperature: 0.1
+  min_match_mass: 0.4
+  nce_weight: 1.0
+  mass_weight: 1.0
+  terminal_weight: 0.25
+  cycle_weight: 1.0
+  target_temperature: 0.1
+
+loss_weights:
+  progress: 0.1
+  match: 0.1
+  boundary: 0.1
+  locator: 0.1
+  selection: 0.001
+  invariance: 0.05
+  requirement_consistency: 0.05
+
+contracts:
+  supervision_mode: weak_progress
+  actor_query_unroll_steps: 1
+  visual_history: sparse_reference_current
+  forbid_progress_chunk_index: true
+  forbid_progress_source_time: true
+  forbid_progress_action_tokens: true
+  privileged_training_targets: false
+  recovery_episode_prompt_eligible: false
+  checkpoint_policy: fixed_final_epoch_ema
