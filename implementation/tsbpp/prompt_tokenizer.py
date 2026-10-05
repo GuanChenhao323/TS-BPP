@@ -39,6 +39,7 @@ class PromptTokens:
     source_chunk_indices: Tensor     # original chunk indices; terminal uses input J
     source_ids: list[Tensor] | None = None  # camera/proprio key IDs; action=-1
     source_names: tuple[str, ...] = ()      # source_ids index these stable native keys
+    progress_chunks: list[Tensor] | None = None  # state-only CRPA tokens: no action/time/chunk ordinal
     progress_chunks: list[Tensor] | None = None  # state-only content; no action/chunk ordinal/time leakage
 
 
@@ -246,16 +247,24 @@ class LocalPromptTokenizer(nn.Module):
         action_offset = 0
         for output_idx, source_idx in enumerate(original_indices.tolist()):
             parts, modes, stamps, indices, sources = [], [], [], [], []
+            progress_parts = []
             for camera_idx, key in enumerate(self.rgb_keys):
-                part = visual[key][output_idx]
-                part = part + self.modality_embedding.weight[PromptModality.VISION] + self.camera_embedding.weight[camera_idx]
+                # One shared visual value is used by both branches.  The normal
+                # structure branch later receives global chunk ordinal encoding;
+                # the CRPA branch deliberately never receives action tokens,
+                # source time, or episode/chunk ordinal.
+                content = visual[key][output_idx]
+                part = content + self.modality_embedding.weight[PromptModality.VISION] + self.camera_embedding.weight[camera_idx]
                 parts.append(part)
+                progress_parts.append(part)
                 modes.append(torch.full((len(part),), PromptModality.VISION, device=device, dtype=torch.long))
                 stamps.append(packed_times[key][output_idx].expand(len(part)))
                 indices.append(torch.full((len(part),), -1, device=device, dtype=torch.long))
                 sources.append(torch.full((len(part),), source_by_key[key], device=device, dtype=torch.long))
             for key in self.proprio_keys:
-                parts.append(proprio[key][output_idx:output_idx + 1] + self.modality_embedding.weight[PromptModality.PROPRIO])
+                part = proprio[key][output_idx:output_idx + 1] + self.modality_embedding.weight[PromptModality.PROPRIO]
+                parts.append(part)
+                progress_parts.append(part)
                 modes.append(torch.full((1,), PromptModality.PROPRIO, device=device, dtype=torch.long))
                 stamps.append(packed_times[key][output_idx:output_idx + 1])
                 indices.append(torch.full((1,), -1, device=device, dtype=torch.long))
@@ -279,6 +288,7 @@ class LocalPromptTokenizer(nn.Module):
             tokens = torch.cat(parts)
             tokens = tokens + _position_encoding(original_indices[output_idx], self.n_emb, tokens.dtype)
             chunks.append(tokens)
+            progress_chunks.append(torch.cat(progress_parts))
             modalities.append(torch.cat(modes))
             token_times.append(torch.cat(stamps).detach())
             action_indices.append(torch.cat(indices))
