@@ -36,6 +36,9 @@ def load_recovery_augmented_selection(path, expected_sha256, *, base_selection):
     candidate = json.loads(path.read_text())
 
     base_keys = set(base_selection)
+    unexpected_added = set(candidate) - base_keys - _ALLOWED_CHANGED
+    if unexpected_added:
+        raise ValueError("Augmented selection added unreviewed fields: " + repr(sorted(unexpected_added)))
     unexpected_removed = base_keys - set(candidate)
     if unexpected_removed:
         raise ValueError("Augmented selection removed base fields: " + repr(sorted(unexpected_removed)))
