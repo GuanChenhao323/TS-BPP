@@ -77,12 +77,16 @@ def fit_locator_thresholds(targets, confidence, entropy, weights):
         return dict(result, status='undefined_without_both_correctness_classes',
                     operating_point=None, settings=None)
     candidates = []
-    for minimum in PROBABILITY_GRID:
-        for maximum in ENTROPY_GRID:
+    minimums = sorted(set(PROBABILITY_GRID) | set(float(value) for value in confidence))
+    maximums = sorted(set(ENTROPY_GRID) | set(float(value) for value in entropy))
+    for minimum in minimums:
+        for maximum in maximums:
             point = _operating_point(y, weight, (confidence >= minimum) & (entropy <= maximum))
             if point['accepted_weight'] > 0:
-                candidates.append(dict(point, min_locator_probability=minimum,
-                                       max_locator_entropy=maximum))
+                candidates.append(dict(point, min_locator_probability=float(minimum),
+                                       max_locator_entropy=float(maximum)))
+    result['candidate_probability_count'] = len(minimums)
+    result['candidate_entropy_count'] = len(maximums)
     return _finalize(result, candidates,
         ('min_locator_probability', 'max_locator_entropy'),
         undefined_status='undefined_without_supported_grid_point')
