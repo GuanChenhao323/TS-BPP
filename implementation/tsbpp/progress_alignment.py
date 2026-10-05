@@ -53,8 +53,8 @@ class SoftAlignment:
     right_drop_posterior: Tensor     # [Nb]
     log_partition: Tensor            # scalar
     pair_scores: Tensor              # [Na,Nb]
-    left_transition_posterior: Tensor  # [Na-1,Nb,Nb], exact j<k joint posterior
-    right_transition_posterior: Tensor # [Nb-1,Na,Na], exact i<k joint posterior
+    left_transition_posterior: Tensor | None = None  # [Na-1,Nb,Nb], exact j<k joint posterior
+    right_transition_posterior: Tensor | None = None # [Nb-1,Na,Na], exact i<k joint posterior
 
     @property
     def left_match_mass(self):
@@ -406,6 +406,8 @@ def shared_transition_scores(alignment: SoftAlignment, left: Tensor, right: Tens
     stretches therefore remain low-boundary evidence.
     """
     n, m = alignment.match_posterior.shape
+    if alignment.left_transition_posterior is None or alignment.right_transition_posterior is None:
+        raise ValueError("Shared boundary targets require exact transition joint posteriors")
     if (left.ndim != 2 or right.ndim != 2
             or left.shape[0] != n or right.shape[0] != m
             or left.shape[1] != right.shape[1]
@@ -443,6 +445,8 @@ def shared_transition_weights(alignment: SoftAlignment):
     Exact joint endpoint-match mass is the observability/confidence weight;
     salience above says whether a shared state change actually occurred.
     """
+    if alignment.left_transition_posterior is None or alignment.right_transition_posterior is None:
+        raise ValueError("Shared boundary weights require exact transition joint posteriors")
     left = alignment.left_transition_posterior.sum(dim=(-1, -2)).detach().clamp(0, 1)
     right = alignment.right_transition_posterior.sum(dim=(-1, -2)).detach().clamp(0, 1)
     return left, right
