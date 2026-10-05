@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import math
 
 import torch
 from torch import Tensor
@@ -189,7 +190,7 @@ class ReviewedPromptPairManifest:
         return min(eligible, key=lambda uid: (-counts[uid], uid)) if eligible else None
 
 
-def reviewed_pair_weights(pair, batch, encodings, *, approved_pairs, supervision_mode):
+def _reviewed_window_pair_weights(pair, batch, encodings, *, approved_pairs, supervision_mode):
     """Return [U,B] weights only after checking the full current-source binding."""
     if not isinstance(pair, TrustedPromptPair):
         raise TypeError('Prompt compatibility requires TrustedPromptPair')
@@ -254,3 +255,211 @@ def reviewed_pair_weights(pair, batch, encodings, *, approved_pairs, supervision
                 or (selected[:, 1] > boundaries[-1]).any())):
             raise ValueError('Reviewed pair process window escapes the complete prompt source')
     return weights
+
+
+@dataclass(frozen=True)
+class EquivalentPromptPairProvenance:
+    """Episode-level semantic equivalence for counterfactual prompt replacement.
+
+    Exact task identity and independently successful prompt sources establish
+    that the two complete behavior prompts specify the same task. This does not
+    assert that their latent stages, timings, or paths correspond one-to-one.
+    """
+    prompt_uids: tuple[str, str]
+    prompt_source_sha256: tuple[str, str]
+    query_uids: tuple[str, ...]
+    query_source_sha256: tuple[str, ...]
+    manifest_sha256: str
+    time_audit_sha256: str
+    approval_id: str
+    split: str
+    task_uid: str
+    equivalence_basis: str
+    realization_distance: float
+
+
+@dataclass(frozen=True)
+class EquivalentPromptPair:
+    provenance: EquivalentPromptPairProvenance
+    observation_indices: Tensor
+    observation_times: Tensor
+    confidence: Tensor
+
+    def rows(self, rows):
+        p = self.provenance
+        return replace(self, provenance=replace(p,
+            query_uids=tuple(p.query_uids[i] for i in rows),
+            query_source_sha256=tuple(p.query_source_sha256[i] for i in rows)),
+            observation_indices=self.observation_indices[:, rows],
+            observation_times=self.observation_times[:, rows],
+            confidence=self.confidence[:, rows])
+
+
+class EquivalentPromptPairManifest:
+    """Frozen automatic same-task successful-realization pairs.
+
+    This provider is deliberately weaker than ReviewedPromptPairManifest: it
+    never claims aligned stages or current-condition correspondence. Instead it
+    supports the distributional invariance statement used by L_inv: for the
+    same actual query state and same exact task, replacing one successful
+    behavior prompt with another should not change the conditional action
+    distribution solely because their incidental realization paths differ.
+
+    The manifest is generated offline from source-bound successful prompt
+    episodes. Realization distance is used only to prefer informative pairs; it
+    is not a redundancy label and never enters the policy input.
+    """
+    SCHEMA = 'tsbpp-equivalent-prompt-pair-1'
+    BASIS = 'same_exact_task_successful_demonstrations'
+
+    def __init__(self, path, sha256, approval_id):
+        self.path, self.sha256, self.approval_id = Path(path), sha256, approval_id
+        if not approval_id or re.fullmatch('[0-9a-f]{64}', sha256) is None:
+            raise ValueError('Equivalent pair manifest needs an approved SHA256 receipt')
+        raw = self.path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != sha256:
+            raise ValueError('Equivalent pair manifest digest mismatch')
+        payload = json.loads(raw)
+        if (payload.get('schema') != self.SCHEMA or payload.get('approval_id') != approval_id
+                or payload.get('equivalence_basis') != self.BASIS
+                or payload.get('status') != 'complete'):
+            raise ValueError('Require a complete approved equivalent-prompt manifest')
+        self.rows = payload.get('pairs')
+        if not isinstance(self.rows, list) or not self.rows:
+            raise ValueError('Equivalent prompt manifest requires at least one pair')
+        self.by_source = {}
+        seen = set()
+        required = {'prompt_uids', 'prompt_source_sha256', 'task_uid', 'split',
+                    'confidence', 'realization_distance', 'success_evidence'}
+        for row in self.rows:
+            if not isinstance(row, dict) or set(row) != required:
+                raise ValueError('Malformed equivalent prompt pair row')
+            uids = row['prompt_uids']
+            hashes = row['prompt_source_sha256']
+            if (not isinstance(uids, list) or len(uids) != 2 or len(set(uids)) != 2
+                    or any(not isinstance(uid, str) or not uid for uid in uids)
+                    or not isinstance(hashes, list) or len(hashes) != 2
+                    or any(re.fullmatch('[0-9a-f]{64}', value or '') is None for value in hashes)
+                    or not isinstance(row['task_uid'], str) or not row['task_uid']
+                    or row['split'] not in {'train', 'validation'}
+                    or type(row['confidence']) not in (int, float)
+                    or not 0 < row['confidence'] <= 1
+                    or type(row['realization_distance']) not in (int, float)
+                    or not math.isfinite(float(row['realization_distance']))
+                    or float(row['realization_distance']) < 0
+                    or not isinstance(row['success_evidence'], list)
+                    or len(row['success_evidence']) != 2
+                    or any(not isinstance(value, str) or not value for value in row['success_evidence'])):
+                raise ValueError('Invalid equivalent prompt pair provenance')
+            key = tuple(uids)
+            if key in seen:
+                raise ValueError('Duplicate equivalent prompt pair')
+            seen.add(key)
+            self.by_source.setdefault(uids[0], []).append(row)
+        for rows in self.by_source.values():
+            rows.sort(key=lambda row: (-float(row['confidence']),
+                                       -float(row['realization_distance']),
+                                       row['prompt_uids'][1]))
+
+    def _check_unchanged(self):
+        if hashlib.sha256(self.path.read_bytes()).hexdigest() != self.sha256:
+            raise ValueError('Equivalent pair manifest changed')
+
+    def candidate_prompt_uids(self, prompt_uid):
+        return tuple(row['prompt_uids'][1] for row in self.by_source.get(prompt_uid, ()))
+
+    def choose_prompt_uid(self, prompt_uid, query_indices, eligible_prompt_uids):
+        del query_indices
+        eligible = set(eligible_prompt_uids)
+        for row in self.by_source.get(prompt_uid, ()):
+            if row['prompt_uids'][1] in eligible:
+                return row['prompt_uids'][1]
+        return None
+
+    def __call__(self, request):
+        if not isinstance(request, PromptPairRequest):
+            raise TypeError('Equivalent pair provider receives only frozen source/query metadata')
+        self._check_unchanged()
+        eligible = set(request.eligible_prompt_uids)
+        row = next((item for item in self.by_source.get(request.prompt_uid, ())
+                    if item['prompt_uids'][1] in eligible), None)
+        if row is None:
+            return None
+        a, b = row['prompt_uids']
+        if (request.split != row['split']
+                or tuple(row['prompt_source_sha256']) !=
+                   (request.source_sha256[a], request.source_sha256[b])):
+            raise ValueError('Equivalent pair source/split differs from the current batch')
+        shape = (len(request.observation_indices), len(request.query_uids))
+        indices = torch.tensor(request.observation_indices, dtype=torch.long)
+        times = torch.tensor(request.observation_times, dtype=torch.float64)
+        if indices.shape != shape or times.shape != shape or not torch.isfinite(times).all():
+            raise ValueError('Equivalent pair request needs finite query source clocks')
+        provenance = EquivalentPromptPairProvenance(
+            (a, b), tuple(row['prompt_source_sha256']), request.query_uids,
+            tuple(request.source_sha256[q] for q in request.query_uids),
+            self.sha256, request.time_audit_sha256, self.approval_id,
+            request.split, row['task_uid'], self.BASIS,
+            float(row['realization_distance']))
+        confidence = torch.full(shape, float(row['confidence']), dtype=torch.float32)
+        return EquivalentPromptPair(provenance, indices, times, confidence)
+
+
+def _equivalent_pair_weights(pair, batch, *, approved_pairs):
+    p, steps, uids = pair.provenance, batch['steps'], tuple(batch['query_uids'])
+    if not isinstance(p, EquivalentPromptPairProvenance):
+        raise TypeError('Equivalent pair provenance must be explicit')
+    if (len(p.prompt_uids) != 2 or len(set(p.prompt_uids)) != 2
+            or any(uid in uids for uid in p.prompt_uids)
+            or p.prompt_uids != (batch['prompt_uid'], batch['paired_prompt_uid'])
+            or p.query_uids != uids
+            or len(p.prompt_source_sha256) != 2
+            or len(p.query_source_sha256) != len(uids)):
+        raise ValueError('Equivalent pair must bind two prompt sources and distinct query episodes')
+    hashes = (*p.prompt_source_sha256, *p.query_source_sha256,
+              p.manifest_sha256, p.time_audit_sha256)
+    if any(re.fullmatch('[0-9a-f]{64}', value or '') is None for value in hashes):
+        raise ValueError('Equivalent pair provenance requires SHA256 sources')
+    if (approved_pairs.get(p.manifest_sha256) != p.approval_id
+            or p.split not in {'train', 'validation'}
+            or p.equivalence_basis != EquivalentPromptPairManifest.BASIS
+            or not math.isfinite(p.realization_distance) or p.realization_distance < 0):
+        raise ValueError('Equivalent prompt pair is not an approved fixed training source')
+    source = batch['adapter_diagnostics']
+    if (source['role'] not in {'train', 'val'}
+            or p.split != {'train': 'train', 'val': 'validation'}[source['role']]
+            or p.time_audit_sha256 != source['time_contract_sha256']
+            or p.task_uid != source['task_uid']
+            or p.prompt_source_sha256 != (source['prompt_source_sha256'],
+                                         source['paired_prompt_source_sha256'])
+            or p.query_source_sha256 != tuple(source['query_source_sha256'])):
+        raise ValueError('Equivalent pair task/source/time binding differs from this batch')
+    shape = (len(steps), len(uids))
+    if (pair.observation_indices.shape != shape or pair.observation_indices.dtype != torch.long
+            or pair.observation_times.shape != shape or not pair.observation_times.is_floating_point()
+            or not torch.isfinite(pair.observation_times).all()
+            or pair.confidence.shape != shape or not pair.confidence.is_floating_point()
+            or not torch.isfinite(pair.confidence).all()
+            or ((pair.confidence <= 0) | (pair.confidence > 1)).any()):
+        raise ValueError('Equivalent pair tensors do not match the current query batch')
+    valid = torch.stack([step.query_valid for step in steps])
+    indices = torch.stack([step.observation_index for step in steps])
+    times = torch.stack([step.observation_time for step in steps])
+    if (not torch.equal(pair.observation_indices.to(indices.device), indices)
+            or not torch.equal(pair.observation_times.to(times.device).double(), times.double())):
+        raise ValueError('Equivalent pair supervision is bound to different query indices/clocks')
+    return pair.confidence.detach().to(valid.device) * valid
+
+
+def reviewed_pair_weights(pair, batch, encodings, *, approved_pairs, supervision_mode):
+    """Return invariant-prompt weights under one of two explicit contracts.
+
+    ReviewedPromptPair supports fine window/process correspondence. The
+    EquivalentPromptPair contract is stage-agnostic and is used only for the
+    counterfactual statement that two successful prompts of the same exact task
+    should induce the same action distribution for the same query state.
+    """
+    if isinstance(pair, EquivalentPromptPair):
+        return _equivalent_pair_weights(pair, batch, approved_pairs=approved_pairs)
+    return _reviewed_window_pair_weights(pair, batch, encodings,
+        approved_pairs=approved_pairs, supervision_mode=supervision_mode)
