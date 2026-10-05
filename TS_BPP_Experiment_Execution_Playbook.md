@@ -775,57 +775,201 @@ unsupported
 
 ---
 
-## E5. 中间监督构建与质量验收
+## E5. Learned W：Cross-Realization Progress Alignment 的训练与验收
 
-### E5.1 本实验的目的
+### E5.1 研究问题
 
-先确认能够为M文档中的boundary、Locator和Verifier提供可信监督，而不是先训练大模型再发现标签循环自证。这里不是增加人工命名谓词，是建立“哪些窗口彼此对应/是否完成要求”的数据事实。
+2026-10-05起，最终 W 不再是“冻结CLIP描述子 → 离线DTW → 固定stage/effect sidecar”。旧路线保留为 `W-static` diagnostic/baseline；正式主线记为 `W-CRPA`。
 
-### E5.2 两份完全分开的标签集
+W-CRPA 要回答：
 
-`labels_weak_train/`：方法真正用于训练的弱观测标签；只来自批准输入、训练task grouping和重试metadata。
+> **同一 exact task 的多条成功 behavior demonstrations 中，哪些状态变化跨不同 realization 稳定存在？这些共享 progress evidence 能否在不读取 simulator predicate / GT stage 的情况下，监督当前定位与实际 effect 核验？**
 
-`labels_eval_reference/`：独立人工核查或仿真记录的参考真值，用于评价弱标签质量。不能因它方便，就拷贝到weaktrain。若批准特权监督，则另建`labels_privileged_train/`并记录A03。
+它不是一个通用“视频进度百分比”模块。训练时 progress encoder 禁止读取 chunk absolute index、normalized episode time、task UID、stage ID 和 action tokens；否则最容易学到“越靠后越完成”的shortcut。
 
-所有标签都带sourceUID、time convention、生成代码commit、置信、来源、split。参考真值与模型预测独立。
+### E5.2 数据单元与采样
 
-### E5.3 W 路径的可实现候选算法
+每个 TRAIN task 原有20条 normal successful demonstrations。对一个 actor query batch：
 
-以下是NEW监督预处理，不是声称原生BPP已包含：
+1. 选 `D_actor`：实际供actor条件化的一条成功 prompt；
+2. 再选 `D_b`；若启用cycle，再选 `D_c`；
+3. 三者必须：
+   - exact task identity一致；
+   - episode UID不同；
+   - source_group/fingerprint独立；
+   - 全部role=TRAIN；
+   - 不含query episode；
+   - 不是同一轨迹的复制/view；
+4. actor query仍按原BPP task-balanced采样；额外 prompt只用于CRPA/`L_req/L_inv`，不增加policy推理输入。
 
-1. 固定BPP现有视觉backbone初始预训练权重与deterministic图像预处理，提取每观测的局部特征；不先用测试任务微调。
-2. 基于前后若干已观察窗口计算局部特征变化、低维变化和短持续性，产生候选区间。相机运动/pen/gripper变化仅作proposal，不能直接给完成1。
-3. 对同任务多demo的候选构造代价：before相似、变化方向相似、after相似、顺序资格。高维视觉先标准化；不同相机的特征不未经对齐直接混作一个位置真值。
-4. 使用允许drop的单调匹配。若采用Drop-DTW代码，先查实际仓库API并锁版本；未读前只把它作为数学算法名。不能想象有现成`effect_align()`函数。
-5. 初始候选代价可采用余弦距离及其线性加权；权重在train内部独立核查集确定，记录全表，不利用test结果反调。
-6. 只保留双向匹配一致、至少另一条成功realization支持、且可见证据充分的配对；输出边界范围而非虚假精确毫秒。
-7. 对未匹配、歧义策略或过程不一致的窗口，输出unknown和原因。不得为了coverage强制全sequence对应。
-8. 把stage索引映射回每条源episode的真实时间轴，构建state与g间隔sidecar；预测J不同用M11的窗口assignment，而不是直接数字对齐。
+Recovery correction episode始终是query-only，不进入这三个成功prompt池。它可以作为 `reference/current` 状态供CRPA progress projector产生soft locator/effect target。
 
-这里的算法是候选bootstrap，不具有“发现essential”的保证。唯一合理的下一步是E5.4量化它，而不是把它藏在数据处理脚本中不报告。
+如果一个task可用独立成功realization不足3：
+- 两条时仍可做pair NCE/mass/terminal；
+- cycle loss权重为0并记录coverage；
+- 不复制一条demo冒充第三票。
 
-### E5.4 质量评估方案
+### E5.3 必须实现的 anti-shortcut 接口测试
 
-训练域内抽检：Draw至少30任务，LIBERO至少30任务，覆盖短长段、不同原语、视角、成功/抓空/遮挡；每类至少100个有向窗口对。标注工作若由人做，明确是独立audit不是在线标签。
+在任何真实大训练前，执行AI必须证明：
 
-报告：
+1. `progress_chunks` 不含action token；
+2. 不含chunk ordinal / raw timestamp / normalized episode length；
+3. 不含task UID、stage、predicate、reward/done；
+4. 与正常 `chunks` 共用**同一次**视觉backbone输出，不额外编码RGB；
+5. current query progress readout不读取训练source observation index；
+6. CRPA target进入Locator/Verifier/boundary loss前detach；
+7. P label consumer与W-CRPA consumer互斥，不能P为空时自动fallback；
+8. TEST prompt/task不能进入CRPA pair/triplet sampler。
 
-- transition配对precision/coverage；
-- boundary区间包含真实事件的比例与时间误差分布；
-- state对应准确率（按prompt局部节点，不按全局技能词）；
-- 完成/未完成标签的precision和confusion；
-- 角色错误、动作像成功但实际失败、遮挡导致的误标率；
-- task和primitive分层结果，不只报告平均。
+另做四个负控：
 
-DEFAULT内部验收候选：高置信配对precision≥95%，完成正标签precision≥95%，同时有效coverage≥50%且每个计划训练任务族都有覆盖。阈值是项目管理标准，不是文献公认标准；需要预先确认。coverage低不能通过只挑几个容易任务满足precision。
+- **time-only probe**：只给时间/index不允许接入主模型；单独统计它作为cheap baseline能达到多少对应，防止OURS只是复现时间比例；
+- **shuffled-order**：同demo chunk随机打乱后cycle/monotonic质量应明显恶化；
+- **wrong-task equal-length**：长度接近但task不同，不得产生与same-task同等match mass；
+- **constant-embedding synthetic**：InfoNCE必须拒绝/产生高loss，不能因monotone DP仍能走一条路径就判“学会”。
 
-若不达标：先诊断时间错位、图像flip、对齐代价、taskgroup/角色/视角；固定方法内改善数据质量。仍不能可靠产生监督，报告A03的W/P对比与成本，请用户决定是否批准更强标签或改方法，不自行跳过。
+### E5.4 SoftMonotoneAligner 数学验收
 
-### E5.5 P/O诊断如何做
+对小矩阵穷举所有合法 match/drop monotone paths，与forward-backward实现比较：
 
-P路径可使用已经存在的taskmetadata、generator executionsteps、sim object/contact/goal检查，产生offline labels。必须通过实际物理效果检查，而非只读controller的phase计数。抽屉开度等阈值从任务定义/原predicate读取，不能任意手写新成功标准。
+- log partition；
+- 每个match edge posterior；
+- left/right drop posterior；
+- posterior总概率；
+- 极端high similarity、all-drop、不同长度、单元素、重复相似状态。
 
-O路径只在诊断评估中直接喂正确stage/完成给lookup，测下游actor是否有能力。O明显提升但W无提升，说明问题更可能在表征/标签/定位；不能把O结果称TS-BPP最终性能。
+要求float64 synthetic reference误差在明确数值容差内；bf16/fp32 production只与fp32 reference比较，不用逐元素bitwise要求掩盖数值稳定性。
+
+检查复杂度实际由1Hz prompt chunk数决定，而不是20Hz raw frame数。不得把所有raw frames送入O(T²) aligner。
+
+### E5.5 真实数据质量审计：不把P参照偷回W训练
+
+在TRAIN/VAL内部预先固定至少30个Chain任务，按first-requirement primitive分层：
+
+```text
+pick/place
+open
+turnon
+push
+multi-step continuation
+```
+
+其中P-I/P-S、物理predicate和人工审阅只做**独立reference evaluation**，不进入W-CRPA target。
+
+对每个task至少抽3条独立成功demo，报告：
+
+**Progress alignment**
+- pairwise match mass；
+- row/column entropy；
+- cycle/transitivity error；
+- terminal retrieval；
+- dropped fraction；
+- same-task vs wrong-task separation；
+- 与raw normalized-time alignment baseline比较；
+- 与旧W-static frozen-CLIP matcher比较。
+
+**Boundary**
+- CRPA shared-transition soft target对独立物理event window的包含率、峰值偏差；
+- realization-specific大运动是否被误报为task boundary；
+- 完成事件靠近末端时是否仍可产生非零支持。
+
+**Locator**
+- CRPA-derived `bar p_t` 对独立P state support的准确率/soft NLL；
+- entropy/coverage；
+- 同一物理condition下多个latent state时单独报告歧义，不强行判错一个固定stage。
+
+**Effect**
+- W crossing target对P effect reference的ROC-AUC / PR-AUC / Brier；
+- failed attempt、successful retry、normal no-change分别分层；
+- 不能只报告正例召回；
+- 不用TEST closed-loop success调temperature/drop cost。
+
+这些reference metric只用于判断W是否有科学可行性、选择预登记的开发超参；正式训练target仍是W本身。
+
+### E5.6 W-static / W-CRPA / P 的角色必须分开
+
+至少保留三条：
+
+| 轨道 | target来源 | 目的 | 可作为最终方法？ |
+|---|---|---|---|
+| W-static | frozen generic vision +离线monotone matcher | 旧弱监督baseline/失败分析 | 否 |
+| W-CRPA | learned cross-realization progress posterior | 最终主线 | **是** |
+| P-I/P-S | simulator predicate/physical state | privileged diagnostic / upper bound | 否，除非论文明确改成privileged方法 |
+
+如果W-CRPA不如P，说明weak progress仍是瓶颈，不允许把P悄悄混进去把结果补高。
+
+### E5.7 Requirement–realization separation 的直接实验
+
+仅看alignment loss下降不能证明“关键/冗余分离”。需要 same-query prompt swap：
+
+1. 固定query observation/history和diffusion noise；
+2. 两条same exact-task successful prompts具有可测的EEF/path差异；
+3. 比较BPP、BPP+same recovery data、TS-BPP w/o CRPA、full TS-BPP；
+4. 测：
+   - action prediction sensitivity；
+   - `s/g` cross-realization consistency；
+   - selector retained-token overlap；
+   - native task success；
+   - 对真正task-defining对象/效果/顺序的保持；
+5. wrong-task或必要过程不同的prompt swap作为反例：模型不应被L_inv拉成相同。
+
+关键结论必须是：
+
+\[
+\text{对可替换 realization 更不敏感}
+\quad\text{同时}\quad
+\text{对真正 requirement 差异仍敏感}.
+\]
+
+单独“attention更像”或“gate更稀疏”不够。
+
+### E5.8 Recovery如何进入W-CRPA训练
+
+Recovery collector的sim predicate仍只做数据合法性审计。训练时：
+
+- actor BC target = correction-only真实动作；
+- current/reference RGB+proprio/history进入CRPA/Locator/Verifier；
+- failed attempt后若progress posterior没有跨过当前transition，形成soft effect negative；
+- correction后posterior跨越当前transition，形成soft positive；
+- 不输入failure family、retry marker、source-action index。
+
+这样recovery数据同时提供：
+1. actor从失败状态执行纠正的能力；
+2. “动作发生但effect没发生”的关键反事实。
+
+必须与 `BPP + same recovery query BC` 对比，才能把收益归因到effect-grounded progress，而不是新增数据。
+
+### E5.9 计算预算与训练速度
+
+CRPA不允许把训练重新放大到十天级：
+
+- RGB backbone每个真实frame一次；
+- progress分支复用已编码prompt/current tokens；
+- actor仍以BPP-style单query计算一次diffusion loss；
+- pair/triplet prompt可共享视觉编码并batch；
+- soft monotone DP工作在1Hz chunk embedding上；
+- recovery/query history保持sparse reference+current视觉，长历史优先低维action/proprio摘要。
+
+正式开训前在同一硬件、同batch做至少50个真实optimizer steps profile。用户的资源上限是：**完整TS-BPP训练时间原则上不超过同设置BPP的3倍**。超过时先排查重复backbone、逐样本Transformer、Python循环、DDP同步和prompt重复编码；禁止通过删CRPA/Verifier/Locator、缩短epoch或减少数据伪装满足预算。
+
+### E5.10 Go / No-Go
+
+进入完整R1 W训练前至少满足：
+
+```text
+[ ] CRPA数学单测通过
+[ ] anti-time/anti-UID泄漏测试通过
+[ ] same-task三demo真实forward/backward有非零L_prog梯度
+[ ] constant embedding不会被判为好alignment
+[ ] final W不读取P字段
+[ ] 30-task reference audit完成，按primitive分层
+[ ] same-task alignment优于wrong-task和time-only shortcut
+[ ] boundary/locator/effect均有非零有效coverage
+[ ] 单步训练速度在可接受预算内
+```
+
+不要求这些reference指标“完美”才开训，但如果一个核心primitive的W target基本无辨别力，必须先报告而不是用大训练掩盖。
 
 ---
 
