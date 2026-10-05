@@ -51,6 +51,37 @@ def _gradient_coverage(policy):
     return result
 
 
+def _effect_gradient_diagnostics(policy, *, detailed=False):
+    """Summarize effect-verifier/evidence gradients after the real logical backward."""
+    prefixes = ('obs_encoder.verifier.', 'obs_encoder.evidence_encoder.')
+    summary, details = {}, {}
+    for prefix in prefixes:
+        rows, trainable, nonzero = [], 0, 0
+        squared, maximum, finite = 0.0, 0.0, True
+        for name, parameter in policy.named_parameters():
+            if not name.startswith(prefix) or not parameter.requires_grad:
+                continue
+            trainable += 1
+            gradient = parameter.grad
+            present, norm = gradient is not None, 0.0
+            if present:
+                finite &= bool(torch.isfinite(gradient).all())
+                if torch.isfinite(gradient).all():
+                    value = gradient.detach().float()
+                    norm = float(value.norm())
+                    squared += norm * norm
+                    maximum = max(maximum, float(value.abs().max()))
+                    nonzero += int(norm > 0)
+            if detailed:
+                rows.append(dict(name=name, grad_present=present, grad_l2=norm))
+        summary[prefix[:-1]] = dict(trainable=trainable, nonzero=nonzero,
+                                   finite=finite, grad_l2=squared ** .5,
+                                   grad_abs_max=maximum)
+        if detailed:
+            details[prefix[:-1]] = rows
+    return dict(summary=summary, parameters=details if detailed else None)
+
+
 class JointTrainPolicyWorkspace(TrainPolicyWorkspace):
     include_keys = TrainPolicyWorkspace.include_keys + ['inference_runtime_state']
     def __init__(self, cfg, output_dir=None):
@@ -207,7 +238,14 @@ class JointTrainPolicyWorkspace(TrainPolicyWorkspace):
         coverage = _gradient_coverage(policy)
         if not all(value['finite'] for value in coverage.values()):
             raise ValueError('Nonfinite TS gradients before optimizer update')
-        self._last_joint_batch = {**report, 'gradient_groups': coverage}
+        effect_gradients = None
+        if report['denominators'].get('match', 0) > 0:
+            effect_gradients = _effect_gradient_diagnostics(
+                policy, detailed=(self.num_grad_steps % 100 == 0))
+            if not all(item['finite'] for item in effect_gradients['summary'].values()):
+                raise ValueError('Nonfinite effect-path gradients before optimizer update')
+        self._last_joint_batch = {**report, 'gradient_groups': coverage,
+                                  'effect_gradient_diagnostics': effect_gradients}
         return torch.tensor(report['loss'], device=accelerator.device)
 
     def validation_batch_loss(self, accelerator, batch):
@@ -253,6 +291,7 @@ class JointTrainPolicyWorkspace(TrainPolicyWorkspace):
             task_uid=batch['adapter_diagnostics']['task_uid'],
             supervision_mode=accelerator.unwrap_model(self.model).supervision_mode,
             loss_denominators=record['denominators'], gradient_groups=record['gradient_groups'],
+            effect_gradient_diagnostics=record.get('effect_gradient_diagnostics'),
             actor_conditioning='predicted_soft_stage_training',\n            inference_conditioning='soft_progress_guidance_with_calibrated_discrete_commit',
             invariance_status=('reviewed_pair_active' if record['denominators']['invariance'] > 0 else
                 'reviewed_pair_without_supported_query' if 'pair_supervision' in batch else
