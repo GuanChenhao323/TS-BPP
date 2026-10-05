@@ -128,12 +128,17 @@ def prepare(args):
             args.data_selection, args.data_selection_sha256, base_selection=base_selection)
 
     EvalCausalReplayContract(args.eval_contract, expected_sha256=sha(args.eval_contract))
+    pair_payload = load_bound_json(args.equivalent_pairs, args.equivalent_pairs_sha256)
     pairs = EquivalentPromptPairManifest(
         args.equivalent_pairs, args.equivalent_pairs_sha256, args.equivalent_pairs_approval_id)
     if {row["split"] for row in pairs.rows} != {"train", "validation"}:
         raise ValueError("Equivalent prompt pairs must cover TRAIN and validation")
-    if max((len(pairs.candidate_prompt_uids(uid)) for uid in pairs.by_source), default=0) < 1:
-        raise ValueError("No independent successful prompt pairs are available")
+    if pair_payload.get("pairs_per_prompt", 0) < 2:
+        raise ValueError("Formal W-CRPA manifest must request two alternates per primary for cycle supervision")
+    if max((len(pairs.candidate_prompt_uids(uid)) for uid in pairs.by_source), default=0) < 2:
+        raise ValueError("No triplet-capable independent successful prompt source is available")
+    if pair_payload.get("triplet_capable_prompt_count", 0) < 1:
+        raise ValueError("Pair manifest reports no triplet-capable prompt")
     pair_config = dict(
         _target_="tsbpp.prompt_pair_supervision.EquivalentPromptPairManifest",
         path=str(args.equivalent_pairs.resolve()),
@@ -281,6 +286,8 @@ def prepare(args):
         config_sha256=sha(args.output / "resolved_config.yaml"),
         crpa_config_sha256=sha(args.crpa_config),
         pair_manifest_sha256=args.equivalent_pairs_sha256,
+        triplet_capable_prompt_count=pair_payload.get("triplet_capable_prompt_count"),
+        triplet_capable_task_count=pair_payload.get("triplet_capable_task_count"),
         world_size=args.world_size, seed=args.seed, epochs=7, tasks=311,
         train_episodes=len(selection["train_episode_uids"])
                        + len(selection.get("additional_train_episode_uids", [])),
