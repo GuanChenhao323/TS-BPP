@@ -1085,16 +1085,30 @@ runner负责切执行prefix；不要policy和runner各切一次造成错位。LI
 
 文档不能用P/O悄悄填W的漏洞。W覆盖率不足时，报告并讨论是否批准P，而不是自行修改主张。
 
-### M13.2 W 侧的初始对应怎么构造
+### M13.2 W 主线：learned cross-realization progress，不再固定伪阶段
 
-1. 用已审阅的BPP/CLIP视觉特征在**固定、deterministic预处理**下提取每步或chunk特征；结合实际proprio，不将action相似当唯一标准。
-2. 候选变化使用多个前后窗口的特征差、可见性、持续性、夹爪/pen切换作为proposal。切换不是完成标签。
-3. 在同task/同规定过程下进行before/change/after联合的单调、允许跳过匹配。可借Drop-DTW；若要直接引入其库，必须先核对实际仓库与API，不能假设存在`drop_dtw.align_events`之类函数。
-4. 做双向一致性与至少两条独立realization的匹配支持；取高置信边界区间，不强行生成每帧标签。阈值在训练内部验证集校准。
-5. 若不同成功策略中间过程不一致，不强凑同一条链：该组标为ambiguous，报告给用户；当前方法不自行扩为分支图，也不删除困难任务。
-6. 分离配对置信度与模型当前预测。不能只因为当前g相似就刷新“同一个effect”标签。保存初始固定描述、代价矩阵与匹配结果供审计。
+**2026-10-05 方法级修改。** 原 `extract_weak_window_features.py + weak_alignment.py` 路线保留为 diagnostic/baseline，用于回答“冻结 generic descriptor 能否做对应”；它不再提供最终 W 的 Locator/Verifier target。
 
-这是一条可实现的弱监督流程，**不保证自动发现所有关键节点**。没有成功的质量审计，不进入使用其标签的正式训练。尤其抓住但尚未移动、画线自交、手遮挡等容易误配。
+正式 W 在训练图内执行 CRPA：
+
+1. 一个 task-batch 固定一条 actor prompt，同时额外抽同 exact task 的1–2条独立成功 prompt，仅用于 progress/requirement consistency；不得和 query UID相同，也不得只是同一轨迹的另一个view/copy。
+2. 每条 prompt 的 native vision/proprio 只编码一次；`progress_chunks` 复用这些值，不执行第二套视觉模型。
+3. `ProgressStateEncoder` 不接 action、chunk ordinal、source time，输出 state/effect content embedding。
+4. pair-HMM soft monotone aligner计算 match/drop posterior；2条demo启用 pair NCE/mass/terminal，3条demo再启用cycle/transitivity。
+5. posterior产生 stop-gradient soft boundary target，并通过 `state_chunk_support / transition_chunk_support` 约束两条 prompt 的 `s/g` 表示。
+6. 当前 query/ref observation 用同一 progress projector得到 prompt-relative progress posterior；据 M8/M9公式生成 `L_loc^W` 与 `L_match^W`。
+7. posterior高熵、support不足、来源不独立时全部保持 unknown/weight0。不得退回 frozen CLIP label 或 P predicate“补齐”W coverage。
+8. recovery query也可读取 CRPA progress posterior；failure→current没有推进自然形成soft negative，correction后跨越 requirement形成soft positive。collector的failure type与predicate只用于离线审计，不输入 target公式。
+
+**anti-shortcut必须实测：**
+- 打乱同一demo chunk顺序后 alignment质量应显著下降；
+- 只给 normalized index/time 的 probe应禁止作为主模型输入；
+- 去掉RGB只剩time/UID时CRPA不能维持高质量对应；
+- 相同长度但不同task prompt不可因位置相似而自动对齐；
+- 对同task不同速度/路径，progress posterior应比raw chunk index更稳定。
+
+若模型仍仅学习“越靠后越完成”，这是方法失败，不允许用更强time prior掩盖。
+
 
 ### M13.3 Sidecar 文件格式（NEW-SPEC）
 
@@ -1116,26 +1130,27 @@ runner负责切执行prefix；不要policy和runner各切一次造成错位。LI
 }
 ```
 
-NPZ至少包括：
+静态 sidecar 不再需要存 final-W 的 `state_target/match_target` 真值。R1 W 只保存 source/time/independence/recovery provenance；CRPA soft target在训练时由固定模型版本实时产生并记录诊断摘要。P diagnostic 可另存物理标签。若保留兼容schema，target字段必须注明来源且 W 不得读取 P 字段。
+
+NPZ/manifest至少应能提供：
 
 ```text
 obs_source_index[T]          原始观测索引
 act_source_index[T]          监督动作索引
 history_end_index[T]         截至当前最后可用索引
-boundary_target[T]           soft目标
-boundary_weight[T]           0表示不监督
-state_alignment[...]        源/目标窗口对应，不是全局技能ID
-transition_intervals[J,2]    候选起止
-interval_confidence[J]
-completion_windows[R,2]     实际执行证据窗口
-completion_target[R]        0/1/soft，仅有效窗口
-completion_weight[R]
-required_transition_id[R]   只用于匹配监督索引
-attempt_id[T]
-retry_marker[T]              离线元数据，禁止在线读
-valid_imitation_action[T]   正确正常/纠正动作
+source_group_id / independence_evidence
+attempt_id[T]                离线审计；禁止在线输入
+retry_marker[T]              离线审计；禁止在线输入
+valid_imitation_action[T]    正常/纠正可模仿动作
 manual_reset_mask[T]
 visible_evidence_mask[T]
+
+# 只有P或diagnostic namespace允许固定物理target：
+boundary_target[T]
+boundary_weight[T]
+completion_target[R]
+completion_weight[R]
+label_source = privileged_offline | diagnostic_only
 ```
 
 同一query不同prompt需存`pair_map.jsonl`：两UID、对应源/目标区间、角色/过程兼容标记、置信、来源hash。不能用同一个stage数字假定跨task语义相同。
