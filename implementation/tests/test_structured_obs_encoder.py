@@ -330,8 +330,16 @@ class StructuredObsEncoderTests(unittest.TestCase):
         self.assertEqual(group["lr"], 1e-4)
         self.assertEqual(group["weight_decay"], 0)
         for module in (self.adapter.tokenizer, self.adapter.structure_encoder,
-                       self.adapter.evidence_encoder, self.adapter.locator, self.adapter.verifier):
+                       self.adapter.evidence_encoder, self.adapter.locator, self.adapter.verifier,
+                       self.adapter.progress_encoder, self.adapter.progress_encoder.content_decoder):
             self.assertTrue({id(p) for p in module.parameters()} <= {id(p) for p in grouped})
+        # CRPA state/content parameters are ordinary NEW parameters at the main
+        # learning rate, never silently left out of AdamW or EMA.
+        for parameter in self.adapter.progress_encoder.parameters():
+            groups = [group for group in optimizer.param_groups
+                      if any(p is parameter for p in group["params"])]
+            self.assertEqual(len(groups), 1)
+            self.assertEqual(groups[0]["lr"], 1e-3)
 
     def test_original_scalar_diffusion_loss_unchanged_and_native_prediction_smoke(self):
         policy = make_policy(self.meta, self.adapter)
