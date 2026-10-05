@@ -166,8 +166,10 @@ class StructuredObsEncoder(BaseObsEncoder):
         if tokens.progress_chunks is None or len(tokens.progress_chunks) != len(tokens.chunks):
             raise ValueError("CRPA requires state-only progress chunks for every prompt chunk")
         progress = self.progress_encoder.encode_chunks(tokens.progress_chunks)
+        progress_targets = self.progress_encoder.content_targets(tokens.progress_chunks)
         diagnostics = dict(encoded.diagnostics)
         diagnostics["progress_embeddings"] = progress.unsqueeze(0)
+        diagnostics["progress_content_targets"] = progress_targets.unsqueeze(0)
         diagnostics["progress_embedding_semantics"] = (
             "observation/proprio content only; no prompt action/chunk ordinal/source time")
         diagnostics["progress_source_chunk_indices"] = tokens.source_chunk_indices.detach().clone()
