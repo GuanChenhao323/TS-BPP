@@ -37,10 +37,18 @@ class NativeInstantaneousConditionSupervision:
         if request.role not in {'train', 'val'} or request.time_contract_sha256 != self.source.time_sha256:
             raise ValueError('P-I requires the exact actual TRAIN/VAL physical source clock')
         records = self.source.records
-        if request.prompt_uid not in records or any(uid not in records for uid in request.query_uids):
+        if request.prompt_uid not in records:
             return None
         source = records[request.prompt_uid]
-        for uid in (request.prompt_uid, *request.query_uids):
+        if source['role'] != request.role:
+            raise ValueError('P-I prompt role differs from the requested split')
+        # Recovery/error-correction query episodes can be present in the fair
+        # BC dataset without a normal-demo P-I physical source.  Such rows are
+        # explicitly unknown for P losses rather than suppressing supervision
+        # for the other normal rows in the same task batch.
+        for uid in request.query_uids:
+            if uid not in records:
+                continue
             if (records[uid]['role'] != request.role or records[uid]['task_uid'] != source['task_uid']
                     or records[uid]['atoms'] != source['atoms']):
                 raise ValueError('P-I physical requirement or source-role binding differs')
@@ -54,6 +62,8 @@ class NativeInstantaneousConditionSupervision:
         effects, weights = torch.zeros(count, events), torch.zeros(count, events)
         for row, (uid, index, reference) in enumerate(zip(request.query_uids,
                 request.observation_indices, request.comparison_references)):
+            if uid not in records:
+                continue
             arrays = self.source.arrays[uid]
             times, values = arrays['observation_time'], arrays['predicate_values']
             if not 0 <= index < len(times):
@@ -75,7 +85,9 @@ class NativeInstantaneousConditionSupervision:
                     values, anchor, index, patterns[annotation['before'][event]],
                     patterns[annotation['after'][event]])
         provenance = PrivilegedObservationProvenance(request.prompt_uid, request.query_uids,
-            source['source_sha256'], tuple(records[uid]['source_sha256'] for uid in request.query_uids),
+            source['source_sha256'], tuple(
+                records[uid]['source_sha256'] if uid in records else request.query_source_sha256[row]
+                for row, uid in enumerate(request.query_uids)),
             self.sha256, request.time_contract_sha256, self.approval,
             {'train': 'train', 'val': 'validation'}[request.role], 'obs_after_action',
             physical_reference_sha256=self.source.sha256, annotation_protocol_sha256=self.sha256,
