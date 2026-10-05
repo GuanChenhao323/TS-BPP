@@ -31,6 +31,7 @@ def build_structured_encoder(native_pair_encoder, *, region_grid=(4, 4),
 def build_joint_policy(native_model_config, *, encoder_config, runtime_config,
                        loss_weights, supervision_mode, unroll_steps,
                        approved_sidecars, approved_prompt_pairs,
+                       progress_alignment_config=None,
                        loss_supervision_provider=None):
     """Hydra entry point that constructs one native backbone and the full TS model.
 
@@ -59,4 +60,5 @@ def build_joint_policy(native_model_config, *, encoder_config, runtime_config,
         runtime_config=runtime, loss_weights=weights,
         supervision_mode=supervision_mode, unroll_steps=unroll_steps,
         approved_sidecars=approved_sidecars, approved_prompt_pairs=approved_prompt_pairs,
+        progress_alignment_config=progress_alignment_config,
         loss_supervision_provider=labels, **native)
