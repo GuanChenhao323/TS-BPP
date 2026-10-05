@@ -208,6 +208,13 @@ def build_pairs(selection, selection_path: Path, *, pairs_per_prompt: int, appro
         pair_count=len(pairs),
         train_pair_count=sum(row["split"] == "train" for row in pairs),
         validation_pair_count=sum(row["split"] == "validation" for row in pairs),
+        # Cycle supervision needs two independent alternates for one primary.
+        # Keep exact source-level coverage visible rather than silently falling
+        # back to pair-only CRPA for an entire task family.
+        prompt_candidate_counts={
+            uid: sum(row["prompt_uids"][0] == uid for row in pairs)
+            for uid in sorted({row["prompt_uids"][0] for row in pairs})
+        },
         realization_metric=(
             "64-sample normalized-elapsed-time RMS distance between start-relative "
             "observed EEF xyz paths; selection diagnostic only, never a semantic label"
@@ -234,7 +241,7 @@ def main():
     parser.add_argument("--selection-sha256", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--approval-id", required=True)
-    parser.add_argument("--pairs-per-prompt", type=int, default=1)
+    parser.add_argument("--pairs-per-prompt", type=int, default=2)
     args = parser.parse_args()
     if args.output.exists():
         raise ValueError("Refuse to overwrite a pair manifest")
