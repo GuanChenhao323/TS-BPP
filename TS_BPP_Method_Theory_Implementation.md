@@ -1077,7 +1077,7 @@ runner负责切执行prefix；不要policy和runner各切一次造成错位。LI
 
 ### M13.1 默认研究路径与批准的诊断路径
 
-**W（weak observation）主研究候选：**利用已有taskgroup、完整成功示范、可见观测与稀疏retry位置，产生有置信度的状态/转变对应；不使用在线语义谓词。
+**W-CRPA（weak observation）最终主线：**利用同 exact task 的多条独立成功示范学习跨 realization progress posterior，再用真实 current/reference 观测产生 soft Locator/Effect/Boundary target；不使用 simulator predicate、GT stage 或人工操作阶段。旧 frozen-descriptor W-static 仅作 diagnostic/baseline。
 
 **P（privileged supervision）单列路径：**用仿真物体、generator phase或predicate产生离线标签，但网络推理不读它们。它仍是更强监督，必须A03批准并单列，不能称“从纯示范自动发现”。
 
@@ -1155,11 +1155,19 @@ label_source = privileged_offline | diagnostic_only
 
 同一query不同prompt需存`pair_map.jsonl`：两UID、对应源/目标区间、角色/过程兼容标记、置信、来源hash。不能用同一个stage数字假定跨task语义相同。
 
-### M13.4 实际“未完成”标签的来源
+### M13.4 W 中“未推进/已推进”的来源
 
-成功episode的早期窗口只在参考转变尚未发生有明确证据时标未完成；不靠“前半段=负后半段=正”。重试metadata只定位候选；需要确认前一次尝试未完成和后续纠正针对同一要求。
+W-CRPA 不再把成功episode前半段自动标0、后半段自动标1。对 reference/current：
+- `bar p_r` 与 `bar p_t` 均由当前模型的CRPA state posterior产生并detach；
+- 当前 transition 的crossing probability按 M9.2计算；
+- posterior高熵、prompt state support不足或reference不可见时weight=0；
+- failed attempt后current仍对齐到相同/更早progress，得到soft negative；
+- correction后current跨过当前requirement，得到soft positive。
 
-BPP LIBERO `create_dataset.py` 对每episode末步无条件写rewards/dones=1的转换行为尤其危险：**失败HDF5即使保留，末步也可能被写成成功形式。** 一律用独立采集status、真实predicate日志与观测核查，而不是这个末端1。详见实验文档E1/D3。
+Recovery的 `attempt_id/retry_marker` 只用来审计采集连续性和BC mask，**不直接决定W target**。这避免模型通过“现在被标成retry”猜到应当重试。
+
+BPP LIBERO `create_dataset.py` 对episode末端的reward/done转换仍不能当W effect标签。P诊断可以读取独立physical predicate，但W consumer和P consumer必须互斥。
+
 
 ### M13.5 不能避免的决策点
 
@@ -1169,62 +1177,87 @@ BPP LIBERO `create_dataset.py` 对每episode末步无条件写rewards/dones=1的
 
 ## M14. 一次训练与部署的可执行伪代码
 
-以下全是**NEW-SPEC伪代码**，不是声称上游函数存在。原生函数与新的接口见M18。
+以下对应2026-10-05批准后的W-CRPA主线。实际实现位于 `implementation/tsbpp`；伪代码用于固定数据流和stop-gradient职责，不替代源码。
 
 ```python
-# training: all enabled losses jointly optimized
-for batch in structured_loader:
-    native, aux = separate_native_and_tsbpp(batch)
-    obs_n = normalize_with_native_bpp_rules(native['obs'])
-    action_n = native_action_normalizer(native['action'])
+# training: one BPP-style query batch + 2/3 independent successful prompts
+for batch in task_balanced_loader:
+    D_a = batch.actor_prompt
+    D_b = batch.independent_success_prompt_b
+    D_c = batch.independent_success_prompt_c_or_none
+    Q   = batch.query_rows                       # recovery rows remain query-only
 
-    structure = a_prime.encode_single_prompt(obs_n['prompt'])
-    # predicted boundaries, never replaced by GT boundaries in main forward
-    runtime = initialize_predicted_state_for_each_unroll(aux)
-    records = []
-    for t in causal_unroll_steps(aux):
-        current = native_current_tokens(obs_n, t)       # still native Nc
-        hist = verified_past_only_history(aux, t)
-        observed_evidence, current_state = encode_history(hist)
-        p = locator(current_state, structure.states)
-        u = verifier(structure.interactions, observed_evidence)
-        runtime = update_belief(runtime, p, u, hist.quality)
-        bias = stage_bias(runtime.beta.detach(), structure.token_map)
-        h = native_style_transformer_lookup(current, structure.memory, bias)
-        cond = native_current_plus_lookup_flatten(current, h)
-        records.append((cond, p, u, runtime))
+    # ---------- a': one visual pass per real prompt frame ----------
+    S_a, Z_a = encode_prompt_and_progress(D_a)   # Z has no action/time/chunk ordinal
+    S_b, Z_b = encode_prompt_and_progress(D_b)
+    S_c, Z_c = encode_prompt_and_progress(D_c) if D_c else (None, None)
 
-    L_act = masked_native_diffusion_loss(action_n, records, aux.action_valid)
-    L_match = prompt_effect_pair_loss(structure, aux.match_windows)
-    L_state = weighted_boundary_and_locator_loss(structure, records, aux)
-    L_select = expected_gate_budget_and_coverage(structure)
-    L_inv = matched_query_same_noise_consistency_if_valid(batch, records)
-    loss = weighted_sum(L_act, L_match, L_state, L_select, L_inv)
-    accelerator.backward(loss)
-    clip_and_step_existing_optimizer_scheduler()
-    update_ema_and_log_each_term()
+    # ---------- learned cross-realization W ----------
+    M_ab = soft_monotone_pair_hmm(Z_a, Z_b)
+    L_prog = pair_progress_loss(Z_a, Z_b, M_ab)
+    L_req  = requirement_consistency(S_a, S_b, stopgrad(M_ab))
+    L_boundary = interval_boundary_loss(S_a.boundary_logits,
+                                        D_a.real_action_intervals,
+                                        stopgrad(shared_transition(M_ab)))
+
+    if D_c is not None:
+        M_ac, M_bc = align(Z_a,Z_c), align(Z_b,Z_c)
+        L_prog += cycle_and_other_pair_progress(M_ab,M_ac,M_bc)
+        L_req, L_boundary = average_all_reviewed_pairs(...)
+
+    # ---------- one native actor query; no U=4 repeated diffusion ----------
+    current_tokens = native_current_encoder(Q.current_obs)       # horizon=2
+    z_t = progress_projector(current_tokens)
+    z_r = progress_projector(Q.causal_reference_obs)
+
+    pbar_t = stopgrad(project_to_predicted_states(z_t, Z_a, S_a.state_chunk_support))
+    pbar_r = stopgrad(project_to_predicted_states(z_r, Z_a, S_a.state_chunk_support))
+
+    history_evidence = change_encoder(Q.causal_history)
+    p = locator(current_tokens, S_a.states)
+    u = verifier(S_a.interactions, history_evidence)
+
+    L_loc   = soft_locator_loss(p, pbar_t)
+    y_cross = stopgrad(progress_crossing(pbar_r, pbar_t))
+    L_match = weighted_effect_loss(u, y_cross)
+
+    # actor uses prediction-owned soft progress; W/P target never enters lookup
+    beta = predicted_soft_progress_for_training(p, u).detach()
+    h = stage_aware_lookup(current_tokens, S_a.memory, beta)
+    L_act = native_BPP_diffusion_loss(Q.action_chunk, h)
+
+    # same query + exact same diffusion noise, compatible prompt B
+    L_inv = same_query_same_noise_prompt_swap(S_a, S_b, Q)
+
+    L = L_act + .1*L_prog + .1*L_match + .1*L_boundary + .1*L_loc \
+        + .001*L_select + .05*L_inv + .05*L_req
+    backward_exact_logical_batch(L)
+    native_clip_optimizer_scheduler_ema_step()
 ```
 
 ```python
-# inference: one successful prompt, no gradients, no oracle fields
+# inference: one successful behavior prompt, no P/GT stage/failure marker
 policy.reset_episode()
-policy.set_prompt(successful_prompt)   # a' once; structure cached
-while budget_remaining:
-    H = append_only_observed_history(env_obs, executed_actions)
-    p, u = policy.locate_and_verify(H)
-    runtime = policy.update_belief(p, u, observed_quality)
-    if runtime.status in ('completed', 'stopped'):
+cached = policy.set_prompt(successful_prompt)   # structure + prompt progress once
+while action_budget_remaining:
+    H = append_only_real_history(obs, executed_actions)
+    current = encode_native_current(obs)
+    z_t = progress_projector(current)            # evidence for re-anchoring
+    p = locator(current, cached.states)
+    u = verifier(cached.interactions, encode_effect_history(H))
+
+    belief = update_soft_progress_belief(p, u, H.quality)
+    if belief.status in ("completed", "stopped"):
         break
-    if runtime.status == 'uncertain' and timeout_reached:
-        safe_pause()
-        break
-    h = policy.stage_aware_lookup(H, cached_structure, runtime.beta)
-    A = policy.native_diffusion_predict(H, h)
-    env_obs = execute_first_native_n_action_steps(A)
-    # update H and b; DO NOT return to prompt encoding or reset it
+
+    # disagreement => do not commit progress, but do not automatically block actor
+    beta = uncommitted_requirement_distribution(belief)
+    h = stage_aware_lookup(current, cached.memory, beta)
+    A = native_BPP_diffusion_predict(obs, h)
+    obs = execute_first_native_12_steps(A)
 ```
 
-真正采集、safe_pause和envstep由现有runner适配，必须写接口测试。辅助未知策略不得使用评估真值来决定何时暂停。
+关键契约：**effect证据决定何时commit progress；learned-head disagreement本身不是hard action veto。** hard stop只用于输入/历史无效、明确不可恢复、无合法transition payload、预算耗尽或任务结束。
 
 ---
 
