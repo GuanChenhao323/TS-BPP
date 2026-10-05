@@ -375,8 +375,12 @@ class CanonicalJointBatchAdapter:
                 for index,time,valid in zip(indices,times,present)),
             source_uids=tuple(query.episode_uid for query in queries))
 
-    def build_batch(self, prompt_uid, queries, *, paired_prompt_uid=None):
+    def build_batch(self, prompt_uid, queries, *, paired_prompt_uid=None, third_prompt_uid=None):
         queries = tuple(queries)
+        if third_prompt_uid is not None and (paired_prompt_uid is None
+                or third_prompt_uid in {prompt_uid, paired_prompt_uid}
+                or any(q.episode_uid == third_prompt_uid for q in queries)):
+            raise ValueError('Third CRPA prompt must be distinct from primary, pair and queries')
         allowed = self._allowed(prompt_uid, queries)
         loaded = {uid: self._clock(uid) for uid in dict.fromkeys([prompt_uid, *(q.episode_uid for q in queries)])}
         comparison = self._comparison_reference(queries, loaded)
@@ -458,7 +462,65 @@ class CanonicalJointBatchAdapter:
                 self.replay.causal_contract.validate_episode(self.refs[alternate])
         elif paired_prompt_uid is not None:
             raise ValueError('Alternate sampling requires a reviewed pair provider')
+
+        if third_prompt_uid is not None:
+            if self.pair_provider is None:
+                raise ValueError('Third CRPA prompt requires the reviewed equivalent-pair provider')
+            from .prompt_pair_supervision import PromptPairRequest, EquivalentPromptPair
+            mask = self.dataset.sampler.mask
+            ec = self.replay.is_task_error_correction
+            if (third_prompt_uid not in self.refs
+                    or self.refs[third_prompt_uid].task_uid != self.refs[prompt_uid].task_uid
+                    or self.refs[third_prompt_uid].role != self.dataset.role
+                    or not mask[self.positions[third_prompt_uid]]
+                    or (ec is not None and ec[self.positions[third_prompt_uid]])):
+                raise ValueError('Third CRPA prompt is not an eligible same-task successful source')
+            source_hashes = {uid: record.source['canonical_sha256_recorded']
+                             for uid, record in self.replay.causal_contract.episodes.items()}
+            request = PromptPairRequest(
+                prompt_uid, batch['query_uids'], (third_prompt_uid,),
+                MappingProxyType(dict(source_hashes)),
+                tuple(tuple(step['meta']['observation_index'].tolist()) for step in batch['steps']),
+                tuple(tuple(step['meta']['observation_time'].tolist()) for step in batch['steps']),
+                self.replay.causal_contract.sha256,
+                {'train': 'train', 'val': 'validation'}[self.dataset.role],
+                {'weak_obs': 'weak_obs', 'weak_progress': 'weak_progress',
+                 'privileged_diagnostic': 'privileged_offline'}[self.supervision_mode])
+            third_pair = self.pair_provider(request)
+            if (not isinstance(third_pair, EquivalentPromptPair)
+                    or third_pair.provenance.prompt_uids != (prompt_uid, third_prompt_uid)):
+                raise ValueError('Third CRPA prompt must be backed by an equivalent successful-prompt pair')
+            _, third_clock, third_indices = self._clock(third_prompt_uid)
+            batch.update(
+                third_prompt_uid=third_prompt_uid,
+                third_prompt=self._prompt(third_prompt_uid, third_clock, third_indices),
+                third_pair_supervision=third_pair)
+            batch['adapter_diagnostics'].update(
+                third_prompt_source_sha256=source_hashes[third_prompt_uid],
+                third_prompt_visual_sources=dict(
+                    prompt_raw_obs_indices=third_indices.obs_source_index[::20].tolist(),
+                    prompt_terminal_raw_obs_index=third_indices.terminal_obs_source_index))
+            self.replay.causal_contract.validate_episode(self.refs[third_prompt_uid])
         return batch
+
+    def progress_prompt_uids_for_query(self, prompt_uid, query, *, count=2):
+        """Metadata-only deterministic CRPA pair/triplet reservation for validation."""
+        if self.pair_provider is None:
+            return ()
+        self._allowed(prompt_uid, (query,))
+        mask, ec = self.dataset.sampler.mask, self.replay.is_task_error_correction
+        eligible = tuple(uid for uid, ref in self.refs.items()
+            if ref.role == self.dataset.role and ref.task_uid == self.refs[prompt_uid].task_uid
+            and uid not in {prompt_uid, query.episode_uid} and mask[self.positions[uid]]
+            and (ec is None or not ec[self.positions[uid]]))
+        chooser = getattr(self.pair_provider, 'choose_independent_prompt_uids', None)
+        if not callable(chooser):
+            chosen = self.pair_provider.choose_prompt_uid(prompt_uid, (), eligible)
+            return () if chosen is None else (chosen,)
+        selected = tuple(chooser(prompt_uid, eligible, count=count))
+        if len(set(selected)) != len(selected) or any(uid not in eligible for uid in selected):
+            raise ValueError('Progress prompt reservation returned ineligible/duplicate sources')
+        return selected
 
     def paired_prompt_uid_for_query(self, prompt_uid, query):
         """Metadata-only reservation; fixed per-query pairing precedes VAL batching."""
