@@ -38,6 +38,8 @@ def brute_paths(scores, drop):
     match = torch.zeros(n, m, dtype=torch.float64)
     left = torch.zeros(n, dtype=torch.float64)
     right = torch.zeros(m, dtype=torch.float64)
+    left_transition = torch.zeros(max(n - 1, 0), m, m, dtype=torch.float64)
+    right_transition = torch.zeros(max(m - 1, 0), n, n, dtype=torch.float64)
     for weight, row in zip(weights, rows):
         for i, j in row[1]:
             match[i, j] += weight
@@ -45,7 +47,16 @@ def brute_paths(scores, drop):
             left[i] += weight
         for j in row[3]:
             right[j] += weight
-    return math.log(float(z)), match / z, left / z, right / z
+        matched = dict(row[1])
+        for i in range(n - 1):
+            if i in matched and i + 1 in matched and matched[i] < matched[i + 1]:
+                left_transition[i, matched[i], matched[i + 1]] += weight
+        reverse = {j:i for i,j in row[1]}
+        for j in range(m - 1):
+            if j in reverse and j + 1 in reverse and reverse[j] < reverse[j + 1]:
+                right_transition[j, reverse[j], reverse[j + 1]] += weight
+    return (math.log(float(z)), match / z, left / z, right / z,
+            left_transition / z, right_transition / z)
 
 
 class ProgressAlignmentTests(unittest.TestCase):
@@ -64,6 +75,8 @@ class ProgressAlignmentTests(unittest.TestCase):
         torch.testing.assert_close(result.match_posterior.double(), expected[1], rtol=3e-6, atol=3e-6)
         torch.testing.assert_close(result.left_drop_posterior.double(), expected[2], rtol=3e-6, atol=3e-6)
         torch.testing.assert_close(result.right_drop_posterior.double(), expected[3], rtol=3e-6, atol=3e-6)
+        torch.testing.assert_close(result.left_transition_posterior.double(), expected[4], rtol=3e-6, atol=3e-6)
+        torch.testing.assert_close(result.right_transition_posterior.double(), expected[5], rtol=3e-6, atol=3e-6)
         torch.testing.assert_close(result.left_match_mass + result.left_drop_posterior,
                                    torch.ones(2), rtol=3e-5, atol=3e-5)
         torch.testing.assert_close(result.right_match_mass + result.right_drop_posterior,
