@@ -183,8 +183,10 @@ class LiberoEpochEvaluation:
         self.active_shape = {**self.shape, 'obs': {key: self.shape['obs'][key] for key in POLICY_KEYS}}
         validation = dataset.get_validation_dataset()
         clock = hydra.utils.instantiate(cfg.joint_data.clock_provider, dataset=validation)
+        pair_provider = (None if cfg.joint_data.pair_provider is None else
+                         hydra.utils.instantiate(cfg.joint_data.pair_provider))
         adapter = CanonicalJointBatchAdapter(validation, clock_provider=clock,
-            quality_provider=None, supervision_provider=None, pair_provider=None,
+            quality_provider=None, supervision_provider=None, pair_provider=pair_provider,
             model_version='epoch_EMA_VAL_calibration', unroll_steps=cfg.joint_data.unroll_steps,
             history_size=cfg.joint_data.history_size, max_history_seconds=cfg.joint_data.max_history_seconds,
             query_stride=cfg.joint_data.query_stride, supervision_mode=cfg.joint_data.supervision_mode,
@@ -218,9 +220,19 @@ class LiberoEpochEvaluation:
             reports = [report for part in gathered for report in part]
         raw_calibration = collect_runtime_calibration_rows(reports)
         result = fit_runtime_thresholds(reports)
+        if policy.supervision_mode == 'weak_progress':
+            label_source_sha256 = self.cfg.training_state.protocol.equivalent_prompt_pair_sha256
+            calibration_target_source = 'learned_CRPA_VAL_soft_targets_no_simulator_predicate'
+        else:
+            provider = policy.loss_supervision_provider
+            if provider is None:
+                raise ValueError('Non-CRPA runtime calibration requires its explicit label provider')
+            label_source_sha256 = provider.sha256
+            calibration_target_source = 'explicit_loss_supervision_provider'
         result.update(epoch=epoch, evaluated_weights_sha256=policy_state_sha256(policy),
             weights='complete_model_EMA' if self.cfg.training.use_ema else 'raw',
-            source_role='val', label_source_sha256=policy.loss_supervision_provider.sha256,
+            source_role='val', label_source_sha256=label_source_sha256,
+            calibration_target_source=calibration_target_source,
             calibration_batches=len(self.calibration_indices),
             calibration_selection='fixed_seed0_validation_plans_sorted_by_SHA256_then_native_max_val_steps',
             sensor_quality='numeric_range_clock_integrity_not_certified_semantic_visibility',
