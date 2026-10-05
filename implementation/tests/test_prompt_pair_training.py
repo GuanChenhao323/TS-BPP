@@ -292,6 +292,8 @@ class PairManifestTests(unittest.TestCase):
             'pairs': [{
                 'prompt_uids': ['p', 'p2'],
                 'prompt_source_sha256': ['b' * 64, 'f' * 64],
+                'source_group_ids': ['motion-group-p', 'motion-group-p2'],
+                'independence_evidence_ids': ['fingerprint-p', 'fingerprint-p2'],
                 'task_uid': 'task-A',
                 'split': 'train',
                 'confidence': .75,
@@ -305,6 +307,7 @@ class PairManifestTests(unittest.TestCase):
         pair = provider(self.request)
         self.assertIsInstance(pair, EquivalentPromptPair)
         self.assertEqual(pair.provenance.task_uid, 'task-A')
+        self.assertEqual(pair.provenance.source_group_ids, ('motion-group-p', 'motion-group-p2'))
         self.assertEqual(pair.confidence.tolist(), [[.75], [.75]])
         meta, policy = make_joint()
         batch = paired_batch(meta, policy)
