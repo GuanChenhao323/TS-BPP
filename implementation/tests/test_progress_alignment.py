@@ -100,8 +100,8 @@ class ProgressAlignmentTests(unittest.TestCase):
         aligner = SoftMonotoneAligner(.08, -1.)
         ordered = aligner(base, base)
         reversed_result = aligner(base, base.flip(0))
-        self.assertGreater(float(shared_transition_score(ordered).mean()),
-                           float(shared_transition_score(reversed_result).mean()))
+        self.assertGreater(float(shared_transition_score(ordered, base, base).mean()),
+                           float(shared_transition_score(reversed_result, base, base.flip(0)).mean()))
 
     def test_cycle_loss_is_drop_aware_and_backpropagates(self):
         identity = torch.eye(3)
@@ -164,14 +164,20 @@ class ProgressAlignmentTests(unittest.TestCase):
     def test_transition_support_allows_skipped_chunks_and_unknown_boundary_rows(self):
         # left0 matches right0, left1 matches right2; right1 is an extra/dropped
         # realization-specific chunk. The left transition is still shared.
+        left_transition = torch.zeros(1, 3, 3)
+        left_transition[0, 0, 2] = .90
+        right_transition = torch.zeros(2, 2, 2)
         alignment = SoftAlignment(
             torch.tensor([[.95, .00, .00], [.00, .00, .95]]),
             torch.tensor([.05, .05]),
             torch.tensor([.05, .90, .05]),
-            torch.zeros(()), torch.zeros(2, 3))
-        score = shared_transition_score(alignment)
+            torch.zeros(()), torch.zeros(2, 3),
+            left_transition, right_transition)
+        left = torch.tensor([[1., 0.], [0., 1.]])
+        right = torch.tensor([[1., 0.], [.7, .7], [0., 1.]])
+        score = shared_transition_score(alignment, left, right)
         weight, _ = shared_transition_weights(alignment)
-        self.assertGreater(float(score[0]), .8)
+        self.assertGreater(float(score[0]), .5)
         self.assertGreater(float(weight[0]), .8)
 
         logits = torch.tensor([1., 1., 1., 1.], requires_grad=True)
@@ -189,6 +195,12 @@ class ProgressAlignmentTests(unittest.TestCase):
         loss.backward()
         self.assertGreater(float(logits.grad[:2].abs().sum()), 0.)
         self.assertEqual(float(logits.grad[2:].abs().sum()), 0.)
+
+    def test_shared_change_salience_rejects_unchanged_aligned_states(self):
+        constant = torch.tensor([[1., 0.], [1., 0.], [1., 0.]])
+        alignment = SoftMonotoneAligner(.2, -.6)(constant, constant)
+        score = shared_transition_score(alignment, constant, constant)
+        torch.testing.assert_close(score, torch.zeros_like(score), rtol=0, atol=1e-7)
 
     def test_progress_boundary_loss_supervises_interval_not_exact_frame(self):
         logits = torch.tensor([-4., 2., -4., -4., -3., 1.], requires_grad=True)
