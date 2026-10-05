@@ -20,6 +20,7 @@ progress_alignment:
   terminal_weight: 0.25
   cycle_weight: 1.0
   target_temperature: 0.1
+  content_anchor_weight: 0.1
 
 loss_weights:
   progress: 0.1
