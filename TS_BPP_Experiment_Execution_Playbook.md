@@ -335,27 +335,54 @@ Draw `labels/drawing_image`、`boundary_angle`、LIBERO `states`等仅用于离�
 
 ### E4.1 两条实验轨道，不混成绩
 
-**R0：原论文/官方代码忠实复现。** 保持官方task views、normalizer、输入、checkpoint metric与训练budget，明确其checkpoint选取方式。这个轨道回答“我们能否跑回原基线”。
+**R0：原论文/官方代码忠实复现。** 保持官方task views、normalizer、输入、checkpoint metric与训练budget，明确原BPP配置可能使用 `unseen_test_mean_score` 等test-side指标选checkpoint。R0只回答“能否忠实复现原基线”，不能据此声称严格TEST隔离。
 
-**R1：本研究严格评估。** 从训练资源划出独立validation，所有阈值、伪标签、超参、checkpoint选择只使用train/val；官方held-out views及人工drawings只作固定final test。这个轨道的BPP基线也重新按相同规则训练/选择。
+**R1：CVPR正式比较。** 2026-10-05用户已固定以下协议：
 
-官方基线配置中确有以`eval_test_mean_score`或`unseen_test_mean_score`作为monitor的路径。不可一边沿用它选最好testcheckpoint，一边在文中称严格无测试接触。A05批准后执行R1，不要私自改变R0结果。
+[
+\boxed{\text{训练完整跑完规定epoch，最终只使用最后一个EMA checkpoint}}
+]
+
+- Chain固定7 epochs；Combination固定13 epochs。
+- **没有epoch selection。** validation loss、validation recovery、TEST/unseen success都不能选择epoch。
+- native workspace最后一轮先把EMA权重copy到policy，再写 `checkpoints/latest.ckpt`；R1的唯一正式checkpoint就是这个final-epoch EMA文件。
+- `checkpoint.topk.k=0`，训练期间不根据val/test生成“best epoch”。
+- TEST task rollout从训练loop移出，在训练结束、checkpoint hash固定后单独执行。
+- 对TS-BPP，VAL只允许对这个**已经固定的final model**拟合runtime score calibration；它不能决定checkpoint。如果final model的Locator/Verifier在VAL上没有可部署判别点，则结果必须明确为`not_deployable`，不能回退到0/0.5/1等默认阈值再跑TEST。
+- BPP与TS-BPP均使用同一个fixed-final-EMA规则。新增recovery data、path variants也不能改变checkpoint选取规则。
+
+实现入口已经在review branch中分开：
+- `tools/train_bpp_formal.py` / `tools/train_ts_joint_fullscale.py`：完整训练，最后EMA，训练内不以rollout success选epoch；
+- `tools/evaluate_bpp_final_ema.py` / `tools/evaluate_ts_final_ema.py`：固定final checkpoint之后的正式evaluation。
+
+执行AI必须核对 `preparation.json`：
+```text
+checkpoint_policy = fixed_final_epoch_ema
+epoch_selection_metric = null
+test_used_for_epoch_selection = false
+validation_recovery_used_for_epoch_selection = false
+```
+任何不满足这些字段的旧run不能混入R1主表。
 
 ### E4.2 split单位
 
-- 同一原始示范派生的重渲染、速度变体、左右路径变体、失败分支必须同split。
-- 同一任务的query与prompt可来自不同episode，但不允许UID相同。若做held-out任务验证，按task分组切分而不是只切帧。
-- 新增数据只能由train任务生成用于训练。officialselected测试组合和handmade测试图形不进入teacher、gate训练、伪标签阈值选择或纠正采集。
-- 所有可恢复性验证用独立执行脚本/指标；不根据ours表现挑选testcase。
-- LIBERO-Gen views可能同任务/同源trajectory跨目录引用，按规范化task定义和episodefingerprint查重复，不以路径不同就认为独立。
+- 同一原始示范派生的重渲染、成功路径变体、失败分支和纠正suffix必须同split。
+- 同一任务的query与prompt可来自不同episode，但不允许UID相同；error-correction/recovery episode始终是**query-only**，禁止进入behavior prompt pool。
+- 新增recovery/variant数据只能由TRAIN任务生成并进入TRAIN；VAL任务只用于模型质量/阈值诊断；official held-out TEST不进入teacher、gate训练、伪标签阈值选择或纠正采集。
+- final TEST清单/causal contract应在训练前hash固定，但不在训练期读取结果。
+- 所有可恢复性验证用独立执行脚本/指标；不得根据OURS结果挑成功case。
+- LIBERO-Gen views可能同任务/同源trajectory跨目录引用，按task UID、source manifest和episode UID查重，不以路径不同就认为独立。
 
-### E4.3 默认推荐划分（待A06确认）
+### E4.3 R1 validation的职责
 
-保持官方final test。训练tasks内固定seed42抽10%任务做validation，优先保持对象/子技能覆盖；有必要另设5% within-task episodeval用于训练loss监测。这是R1的新划分，不能伪称官方原值。
+R1保留固定TRAIN/VAL 20/5 normal-demo划分，另加的recovery TRAIN query不改变normal prompt pool。VAL职责只有：
 
-Draw官方2000train tasks：按taskUID分层抽200validation，其余1800train；test仍50handmade。每任务最多5原生trainingdemos；release另外5条仅按预登记用于同task验证或新增变式评估，不混入训练却仍声称5demo。
+1. 训练过程的loss/coverage健康检查；
+2. final EMA固定后，对Locator/Verifier进行runtime calibration；
+3. W标签质量、P-I诊断及机制指标；
+4. 不参与epoch选择。
 
-LIBERO-Gen按实际有HDF5的trainviews采样，确保validation任务所需原语在剩余train内有覆盖。划分脚本输出任务列表及近邻统计，用户审阅后固定。不得为了更好分数取消难的validation任务。
+Recovery validation若后续采集，也只能评价fixed model的恢复判别/泛化；不能反向选择epoch。若需调超参数，必须在独立开发run中完成并冻结后重新开始正式R1 seeds。
 
 ### E4.4 不同泛化主张分开
 
@@ -363,8 +390,9 @@ LIBERO-Gen按实际有HDF5的trainviews采样，确保validation任务所需原�
 - unseen configuration：同要求、新初始位置/角度。
 - unseen combination/order：已知元素的新组合。
 - unseen primitive：训练未见动作技能，本方案不承诺。
+- recovery generalization：失败类型/幅度/对象或任务不同于TRAIN recovery collector，需要单独分层报告。
 
-原LIBERO常见四suite并非专门的单示范未见任务设计且成功率较高，不能仅在它上面的小幅提升就声称广义新任务能力。LIBERO-Gen和Draw人工新图形是本项目核心评估。[P1 Appendix D]
+LIBERO-Gen总体success提升不能单独证明“关键/冗余分离”或“恢复”。这两个headline claim必须再由D3/D4对应的counterfactual和recovery实验直接支持。
 
 ---
 
@@ -558,39 +586,161 @@ python generate_demonstrations.py --suffix staging \
 
 ## D4. LIBERO-Gen：未完成—纠正—成功
 
-### D4.1 `--keep-failures` 能提供什么
+### D4.1 科学目标与统一约束
 
-它允许保留部分失败采集结果，**不等于自动生成连续恢复轨迹，也不保证HDF5末标记正确**。必须检查保存status、回放及converter处理。
+Recovery数据不是一个新的task ID，也不向policy输入“现在失败了”。每条有效数据必须是：
 
-### D4.2 首轮支持范围
+[
+\boxed{\text{真实失败/部分效果状态}\rightarrow\text{真实执行纠正动作}\rightarrow\text{最终native task成功}}
+]
 
-首轮选择容易验证、已有collector可完成的pick/place局部失败：偏离抓取位点、小幅末端偏置、闭爪时机偏移、物体轻微位置扰动后重新对齐。先获得用户批准的幅度与安全边界，不让机器人或仿真状态进入不可恢复配置。
+统一约束：
 
-DEFAULT仿真试探范围：水平抓取偏移1–3cm，持续0.2–0.5s的局部动作干预；这些只是起始collector参数，必须实际分出“仍成功/未完成/不可恢复”，不能按注入意图强行标失败。
+- 轨迹内部禁止reset、teleport、直接写sim state；
+- simulator predicate/contact/state只用于离线collector审计与P/eval标签，不进入policy observation；
+- attempt ID、retry trigger、source action index、intervention amplitude均不进入policy；
+- failed/under-act动作不作为BC target；仅实际执行的correction suffix进入query-only imitation data；
+- recovery episode不能作为prompt；
+- BPP、BPP+aux与TS-BPP得到**完全相同**的recovery query数据与normal prompt pool；
+- collector失败、效果未知或最终goal不稳定的episode保留审计，但不得注册为BC。
 
-### D4.3 连续采集流程
+### D4.2 Chain主要原语的实际源码能力
 
-1. 加载一个train任务和真实初始state，执行到指定交互之前。
-2. 保存reference状态与观测，用于无干预配对对照。
-3. 执行一次有记录的受控干预或保留自然失败；采集真实命令、实际状态、RGB与本体。
-4. **不reset/teleport**，判断当前任务是否仍可完成；若不可恢复记录并停止该episode。
-5. 从实际失败状态继续：重新张开、退让、对准，再用经验证的原grasp/place专家完成当前和后续任务。复用原对象相对控制逻辑，不编造`recover_grasp()`原生函数。
-6. 在成功完成后保存整条轨迹及attempt/retry索引、validactionmask、真实goalchecks、是否含人工/脚本复位。
-7. 无干预/有干预分支保持parentUID关联、同split；只在评估需要时配对reset到相同初态，轨迹内部不重置。
+已核对BPP `generate_demonstrations.py` 与Chain `task_metadata.yaml`。主要first requirement分为：
 
-### D4.4 other primitives
+1. **Grasp X → Place X Y**：原生成器有当前状态可调用的 `move_and_grasp_object` / `move_and_place_grasped_object`；
+2. **Open X**：原 `complete_stage` 不实现open；
+3. **TurnOn X**：原 `complete_stage` 不实现turnon；
+4. **Touch X → Place X Y**：对应push类任务，原 `complete_stage` 不实现touch，主要依赖已有successful action replay。
 
-Drawer open、stove、push可能无法用`complete_stage`在任意失败状态直接完成。如果已有replay不能纠正，需要先向用户报告：原始实现覆盖、缺失控制能力、拟新增controller和数据数量。**不能偷偷只评估grasp，却把结论写成所有chain task恢复。**
+因此禁止虚构一个通用 `recover_open/recover_stove/recover_push` controller。2026-10-05已批准扩展到主要Chain primitives，采用两套真实执行协议。
 
-若用户批准新离线controller，可以用simGT进行专家控制收集；在线policy仍只看批准输入，所有方法共享收集结果。新增controller不变成ours专属在线planner。
+### D4.3 Pick/place：missed grasp 与 transport drop
 
-### D4.5 标签产生
+复用 `tools/collect_libero_recovery.py`：
 
-- 成功窗口必须有实际稳定effect，而非只看gripperclose。
-- grasp确认可用离线sim contact/相对运动作为P或评估真值；若W主线不允许则仅用于核查，不直接训练。
-- `未完成`含正常接近与失败尝试；actmask分别判断，不能y0全部过滤。
-- 合法纠正动作是对应g_i的新realization，不建立独立recoverytaskID给模型。
-- attemptmarker/干预方向不输入神经网络，防止其知道“现在该重试”。
+**Missed grasp retry**
+- 由同任务TRAIN canonical demo恢复初始状态；
+- 用原grasp expert接近，在真实EEF上施加小水平偏置；
+- 真正闭爪/抬升；
+- contact、object motion、relative drift离线审计确认“EEF动了但物体未被稳定控制”；
+- 不reset，从实际miss状态张开/重试；
+- 原grasp/place专家完成后续任务；
+- 最终稳定goal才可注册。
+
+**Transport drop retry**
+- 先确认stable grasp；
+- 实际执行导致抓持丢失的控制过程；
+- contact消失、object–EEF relative separation及goal未满足共同确认；
+- 从真实drop状态重抓并完成place。
+
+工程幅度（如1–3cm抓取偏移、0.2–0.5s局部干预）只是collector初始设置，不是失败定义。注入后仍成功则归入“未形成failure”，不能改标签。
+
+### D4.4 Open / TurnOn / Push：under-act → replay retry
+
+新增 `tools/collect_libero_chain_primitive_recovery.py`，协议ID：
+
+`chain-primitive-underact-retry-v1`
+
+设计依据：这些primitive没有经源码验证的任意失败状态scripted expert，但已有成功TRAIN action trace可重放。因此使用**连续真实执行的弱化交互 + 原trace重试**，不杜撰planner。
+
+流程：
+
+1. 选择exact task的一条verified TRAIN successful demo及其真实初始state。
+2. 读取native `execution_steps`只用于collector规划：
+   - `Open X` → open；
+   - `TurnOn X` → turnon；
+   - `Touch X, Place X Y` → push；
+   - `Grasp, Place`明确交给D4.3，不走此协议。
+3. 在独立audit环境沿原source states定位**first requirement第一次由false变true且之后保持true**的区间；这不是模型stage label。
+4. 新建live env，从同一初始state开始连续执行；先真实replay source prefix。
+5. 在first-effect前的固定source interaction window，将源动作的EEF motion维缩放（首版 `motion_scale=0.25`，gripper命令保留），逐step真实 `env.step`。只有native requirement在整个attempt结束后仍为false，才接受为under-act failure/partial-effect。
+6. **不reset**，从这个真实状态重放未缩放source interaction window；可在固定小次数内重复。只有实际native requirement变true才接受retry。
+7. 从实际观察到effect对应的source index以后继续原source suffix，避免重复已经重放过的source进展。
+8. 最终额外真实control steps内native full task goal持续成立，才标 `primitive_underact_then_recovered`。
+9. 未恢复、under-act反而直接成功、最终goal不稳定等全部保留manifest，但禁止进入BC。
+
+这一协议验证的是**受控partial-effect failure后的恢复**，不是“任意机械故障均能恢复”。正式论文必须按failure family报告，不可扩大表述。
+
+### D4.5 Postflight、注册和公平数据接入
+
+每条collector输出必须通过对应CPU/read-only validator：
+
+- pick/place：`tools/validate_libero_recovery_trial.py`
+- Open/TurnOn/Push：`tools/validate_libero_chain_primitive_recovery.py`
+
+validator至少重新检查：
+
+- 连续20Hz真实时钟；
+- T actions / T+1 observations；
+- 无reset；
+- under-act/retry动作与source action+scale provenance一致；
+- failure时requirement确实未实现；
+- retry后requirement确实实现；
+- full native task goal稳定；
+- manifest/event索引一致。
+
+通过后：
+
+1. `tools/register_libero_recovery_training.py` 发布 correction-only canonical HDF5；
+2. row0 predecessor只用于R1 post-action对齐，不是BC target；
+3. `tools/merge_causal_time_bundles.py` 合并normal与recovery causal contracts；
+4. `tools/augment_selection_with_recovery.py` 生成hash-pinned recovery-augmented selection；
+5. `implementation/tsbpp/recovery_selection.py`验证只有允许的数据字段发生变化；
+6. **同一个augmented selection同时传给BPP和TS-BPP launcher。**
+
+P-I物理标签源仍只覆盖原normal demos时，recovery query的P supervision必须保持unknown/mask=0；不能为了让match loss非零给它复制父episode标签。它仍通过真实correction action训练actor。
+
+### D4.6 先做coverage audit，再决定采集规模
+
+运行 `tools/audit_chain_recovery_primitive_coverage.py` 对实际Chain task metadata统计：
+
+```text
+open
+turnon
+push
+pick_place
+unsupported
+```
+
+任何 `unsupported` first-requirement模式必须列出来讨论，不能自动映射到最相近primitive。
+
+正式大规模采集前，SSH agent先做**每类至少1个真实collector smoke**，再做每类3–5个task×若干seed的yield audit。报告：
+
+- attempted trials；
+- valid failure/partial-effect形成率；
+- retry requirement realization率；
+- stable final success率；
+- final registered correction count；
+- median/分位数 correction length；
+- 失败原因分布。
+
+只有collector yield和物理审计成立后才扩大数据量。不能为了达到预设样本数降低failure判据。
+
+### D4.7 Recovery训练与评测必须拆成三层
+
+最终至少报告：
+
+1. **Re-localization**：干预后模型是否把progress重新指向仍未满足requirement；
+2. **Correction competence**：给定正确requirement情况下，actor是否能从失败状态生成有效动作；
+3. **End-to-end recovery success**：完整TS-BPP闭环是否最终获得native reward。
+
+公平baseline：
+
+- BPP normal data；
+- BPP + same recovery queries；
+- BPP + same recovery queries + ordinary effect/completion auxiliary control；
+- TS-BPP w/o effect-grounded re-anchor；
+- full TS-BPP。
+
+只有full相对“BPP + same recovery data”仍提高，才能支持effect-grounded progress机制贡献；否则收益主要可能来自新增纠正BC数据。
+
+### D4.8 不可恢复与失败处理
+
+- 如果某primitive的source-action retry在真实partial state系统性失败，先报告：它说明现有BPP/LIBERO数据没有可复用的generic recovery expert。不得用sim state teleport把它修成成功。
+- 可新增更强离线expert/controller只能在再次批准后实施，并且所有方法共享其数据。
+- TEST failure的干预参数/seed必须预注册，TRAIN collector不得根据TEST表现回调。
+- policy不能读取collector family或failure type；模型必须从RGB/proprio/history推断当前task progress。
 
 ---
 
@@ -811,7 +961,9 @@ tsbpp:
     gamma: -0.1
     zeta: 1.1
   evidence:
-    sampled_frames: 8
+    visual_history: sparse_reference_current
+    native_current_horizon: 2
+    lowdim_history_samples: 8
     max_window_seconds: 2.0
     temporal_layers: 2
     output_tokens: 4
