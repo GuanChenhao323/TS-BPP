@@ -1,10 +1,9 @@
-"""Joint TS-BPP objectives on the native diffusion model, with causal U=4.
+"""Joint TS-BPP objectives on the native diffusion model.
 
-This is an explicit model interface, not a formal experiment launcher. A data
-wrapper must supply audited source indices, full native query action chunks,
-and reviewed sidecars in an explicit W or separate P diagnostic mode. Missing
-labels stay unknown and are reported. No shortened
-epoch schedule, pretrained checkpoint, or simulation success is provided here.
+Final W uses one BPP-style actor query plus sparse causal evidence and
+cross-realization prompt progress. Multi-step sequence mode remains a diagnostic,
+not a requirement to repeat the diffusion actor loss. P supervision is a
+separately named privileged diagnostic; missing evidence stays unknown.
 """
 from dataclasses import dataclass, replace
 from contextlib import contextmanager
@@ -27,7 +26,8 @@ from .instantaneous_condition_events import (InstantaneousConditionEventSupervis
     map_instantaneous_events)
 from .progress_alignment import (
     ProgressAlignmentConfig, SoftMonotoneAligner, pair_progress_loss,
-    requirement_consistency_loss, shared_transition_scores, progress_boundary_loss,
+    requirement_consistency_loss, shared_transition_scores, shared_transition_weights,
+    progress_boundary_loss,
     weak_progress_targets, weak_locator_effect_loss, cycle_consistency_loss,
 )
 
@@ -318,14 +318,15 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             alignment)
 
         shared_a, shared_b = shared_transition_scores(alignment)
+        weight_a, weight_b = shared_transition_weights(alignment)
         boundary_a, boundary_den_a = progress_boundary_loss(
             primary.diagnostics["boundary_logits"],
             primary.diagnostics["chunk_action_masks"],
-            shared_a)
+            shared_a, target_weight=weight_a)
         boundary_b, boundary_den_b = progress_boundary_loss(
             paired.diagnostics["boundary_logits"],
             paired.diagnostics["chunk_action_masks"],
-            shared_b)
+            shared_b, target_weight=weight_b)
         boundary_den = boundary_den_a + boundary_den_b
         boundary = ((boundary_a * boundary_den_a + boundary_b * boundary_den_b)
                     / boundary_den if boundary_den > 0 else
