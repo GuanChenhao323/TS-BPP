@@ -880,11 +880,23 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                                    for item, record in zip(losses, records)) / max(total_actions, 1)
         total = components["action"] + sum(getattr(self.loss_weights, k) * v
                                            for k, v in components.items() if k != "action")
+        final_denominators = {
+            key: sum(record['supervision_weight_sums'][key] for record in records)
+            for key in ('match', 'boundary', 'locator', 'invariance')}
+        if self.supervision_mode == 'weak_progress':
+            final_denominators['boundary'] = progress_pair_report['boundary']
+            final_denominators['progress'] = progress_pair_report['progress']
+            final_denominators['requirement_consistency'] = progress_pair_report['requirement_consistency']
+        else:
+            final_denominators.update(progress=0., requirement_consistency=0.)
+        final_denominators.update(action=float(total_actions), selection=1.)
+
         self._training_report = {"supervision_mode": self.supervision_mode,
                                  "actor_conditioning": "predicted_soft_stage_training",
                                  'training_organization': ('single_query_sparse_causal' if pointwise else 'sequence_diagnostic'),
                                  "inference_conditioning": "soft_progress_guidance_with_calibrated_discrete_commit",
                                  "losses": {k: float(v.detach()) for k, v in components.items()},
+                                 "denominators": final_denominators,
                                  "progress_alignment": progress_pair_report,
                                  "steps": records, "valid_action_steps": total_actions,
                                  "action_steps_without_lookup": actions_without_lookup,
@@ -897,17 +909,8 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                                  'paired_prompt_uid': batch.get('paired_prompt_uid'),
                                  'third_prompt_uid': batch.get('third_prompt_uid')}
         if self._objective_receiver is not None:
-            denominators = {key: sum(record['supervision_weight_sums'][key] for record in records)
-                            for key in ('match', 'boundary', 'locator', 'invariance')}
-            if self.supervision_mode == 'weak_progress':
-                denominators['boundary'] = progress_pair_report['boundary']
-                denominators['progress'] = progress_pair_report['progress']
-                denominators['requirement_consistency'] = progress_pair_report['requirement_consistency']
-            else:
-                denominators.update(progress=0., requirement_consistency=0.)
-            denominators.update(action=float(total_actions), selection=1.)
             weights = {'action': 1., **vars(self.loss_weights)}
-            self._objective_receiver(JointObjective(components, denominators, weights))
+            self._objective_receiver(JointObjective(components, final_denominators, weights))
         return total
 
     def get_training_report(self):
