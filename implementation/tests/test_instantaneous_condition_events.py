@@ -115,5 +115,30 @@ class InstantaneousTests(unittest.TestCase):
         self.assertFalse(labels.effect_weights.any())
 
 
+    def test_recovery_query_without_P_source_is_unknown_without_masking_normal_row(self):
+        times = np.array([0., 1., 2.])
+        arrays = dict(observation_time=times,
+                      predicate_values=np.array([[False], [False], [True]]),
+                      predicate_known=np.ones((3, 1), dtype=bool))
+        record = dict(role='train', task_uid='drawer', atoms=[['open', 'drawer']],
+                      source_sha256='b' * 64)
+        provider = NativeInstantaneousConditionSupervision.__new__(NativeInstantaneousConditionSupervision)
+        provider.source = SimpleNamespace(records={'p': record, 'q': record},
+            arrays={'p': arrays, 'q': arrays}, time_sha256='e' * 64, sha256='f' * 64)
+        provider.sha256, provider.approval = 'a' * 64, 'synthetic-P-I'
+        provider.annotations = {uid: compile_instantaneous_events(a['observation_time'],
+            a['predicate_values'], a['predicate_known']) for uid, a in provider.source.arrays.items()}
+        reference = SimpleNamespace(observation_index=0, observation_time=0.)
+        request = SimpleNamespace(role='train', time_contract_sha256='e' * 64, prompt_uid='p',
+            query_uids=('q', 'recovery'), observation_indices=(2, 1),
+            query_windows=((0., 2.), (0., 1.)), comparison_references=(reference, reference),
+            query_source_sha256=('b' * 64, 'c' * 64))
+        labels = provider(request)
+        self.assertEqual(labels.query_condition_weight.tolist(), [1., 0.])
+        self.assertTrue(labels.effect_weights[0].any())
+        self.assertFalse(labels.effect_weights[1].any())
+        self.assertEqual(labels.provenance.query_source_sha256, ('b' * 64, 'c' * 64))
+
+
 if __name__ == '__main__':
     unittest.main()
