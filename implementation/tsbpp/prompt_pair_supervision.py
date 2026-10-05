@@ -276,6 +276,8 @@ class EquivalentPromptPairProvenance:
     task_uid: str
     equivalence_basis: str
     realization_distance: float
+    source_group_ids: tuple[str, str]
+    independence_evidence_ids: tuple[str, str]
 
 
 @dataclass(frozen=True)
@@ -329,7 +331,8 @@ class EquivalentPromptPairManifest:
             raise ValueError('Equivalent prompt manifest requires at least one pair')
         self.by_source = {}
         seen = set()
-        required = {'prompt_uids', 'prompt_source_sha256', 'task_uid', 'split',
+        required = {'prompt_uids', 'prompt_source_sha256', 'source_group_ids',
+                    'independence_evidence_ids', 'task_uid', 'split',
                     'confidence', 'realization_distance', 'success_evidence'}
         for row in self.rows:
             if not isinstance(row, dict) or set(row) != required:
@@ -349,7 +352,15 @@ class EquivalentPromptPairManifest:
                     or float(row['realization_distance']) < 0
                     or not isinstance(row['success_evidence'], list)
                     or len(row['success_evidence']) != 2
-                    or any(not isinstance(value, str) or not value for value in row['success_evidence'])):
+                    or any(not isinstance(value, str) or not value for value in row['success_evidence'])
+                    or not isinstance(row['source_group_ids'], list)
+                    or len(row['source_group_ids']) != 2
+                    or len(set(row['source_group_ids'])) != 2
+                    or any(not isinstance(value, str) or not value for value in row['source_group_ids'])
+                    or not isinstance(row['independence_evidence_ids'], list)
+                    or len(row['independence_evidence_ids']) != 2
+                    or any(not isinstance(value, str) or not value
+                           for value in row['independence_evidence_ids'])):
                 raise ValueError('Invalid equivalent prompt pair provenance')
             key = tuple(uids)
             if key in seen:
@@ -368,13 +379,33 @@ class EquivalentPromptPairManifest:
     def candidate_prompt_uids(self, prompt_uid):
         return tuple(row['prompt_uids'][1] for row in self.by_source.get(prompt_uid, ()))
 
+    def choose_independent_prompt_uids(self, prompt_uid, eligible_prompt_uids, *, count=2):
+        """Choose deterministic target prompts from distinct verified source groups."""
+        if type(count) is not int or count < 1:
+            raise ValueError('Independent prompt count must be a positive integer')
+        eligible = set(eligible_prompt_uids)
+        selected, groups = [], set()
+        primary_group = None
+        for row in self.by_source.get(prompt_uid, ()):
+            if primary_group is None:
+                primary_group = row['source_group_ids'][0]
+            elif row['source_group_ids'][0] != primary_group:
+                raise ValueError('One prompt UID is bound to conflicting source groups')
+            target = row['prompt_uids'][1]
+            group = row['source_group_ids'][1]
+            if target not in eligible or group in groups or group == primary_group:
+                continue
+            selected.append(target)
+            groups.add(group)
+            if len(selected) == count:
+                break
+        return tuple(selected)
+
     def choose_prompt_uid(self, prompt_uid, query_indices, eligible_prompt_uids):
         del query_indices
-        eligible = set(eligible_prompt_uids)
-        for row in self.by_source.get(prompt_uid, ()):
-            if row['prompt_uids'][1] in eligible:
-                return row['prompt_uids'][1]
-        return None
+        chosen = self.choose_independent_prompt_uids(
+            prompt_uid, eligible_prompt_uids, count=1)
+        return chosen[0] if chosen else None
 
     def __call__(self, request):
         if not isinstance(request, PromptPairRequest):
@@ -400,7 +431,8 @@ class EquivalentPromptPairManifest:
             tuple(request.source_sha256[q] for q in request.query_uids),
             self.sha256, request.time_audit_sha256, self.approval_id,
             request.split, row['task_uid'], self.BASIS,
-            float(row['realization_distance']))
+            float(row['realization_distance']),
+            tuple(row['source_group_ids']), tuple(row['independence_evidence_ids']))
         confidence = torch.full(shape, float(row['confidence']), dtype=torch.float32)
         return EquivalentPromptPair(provenance, indices, times, confidence)
 
@@ -423,6 +455,9 @@ def _equivalent_pair_weights(pair, batch, *, approved_pairs):
     if (approved_pairs.get(p.manifest_sha256) != p.approval_id
             or p.split not in {'train', 'validation'}
             or p.equivalence_basis != EquivalentPromptPairManifest.BASIS
+            or len(p.source_group_ids) != 2 or len(set(p.source_group_ids)) != 2
+            or len(p.independence_evidence_ids) != 2
+            or any(not value for value in (*p.source_group_ids, *p.independence_evidence_ids))
             or not math.isfinite(p.realization_distance) or p.realization_distance < 0):
         raise ValueError('Equivalent prompt pair is not an approved fixed training source')
     source = batch['adapter_diagnostics']
