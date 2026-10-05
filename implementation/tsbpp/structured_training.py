@@ -317,7 +317,7 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             paired.diagnostics["transition_chunk_support"][0],
             alignment)
 
-        shared_a, shared_b = shared_transition_scores(alignment)
+        shared_a, shared_b = shared_transition_scores(alignment, za, zb)
         weight_a, weight_b = shared_transition_weights(alignment)
         boundary_a, boundary_den_a = progress_boundary_loss(
             primary.diagnostics["boundary_logits"],
