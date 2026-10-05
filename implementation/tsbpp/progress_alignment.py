@@ -87,8 +87,8 @@ class ProgressStateEncoder(nn.Module):
             rows.append(self._pool(chunk.unsqueeze(0))[0])
         return torch.stack(rows)
 
-    def encode_current(self, current_tokens: Tensor) -> Tensor:
-        return self._pool(current_tokens)
+    def encode_current(self, current_tokens: Tensor, padding_mask: Tensor | None = None) -> Tensor:
+        return self._pool(current_tokens, padding_mask=padding_mask)
 
 
 class SoftMonotoneAligner(nn.Module):
