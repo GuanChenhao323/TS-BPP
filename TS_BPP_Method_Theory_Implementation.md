@@ -234,6 +234,8 @@ H4：增益超过同输入、同容量、同纠正数据的强基线，而非仅
 
 ### M3.9 Learned Cross-Realization Progress Alignment（CRPA）
 
+> **方法决策记录 — 2026-10-05：** 用户已批准将最终 W 从“冻结 generic CLIP/DTW 生成固定伪阶段/效果标签”改为 **learned Cross-Realization Progress Alignment (W-CRPA)**。旧 W-static 保留为诊断和弱监督 baseline；P-I/P-S 保留为 privileged diagnostic/upper bound。此修改直接属于最终方法，不允许后续执行 AI 因结果不佳自行退回 P 或固定伪标签。
+
 最终 W 不再先用一个冻结外部描述子生成“阶段真值”。对同一 exact task 的独立成功示范
 \[
 D^a,D^b,D^c\sim \mathcal D_{\text{same-task-success}},
@@ -259,11 +261,12 @@ M^{ab}=\operatorname{SoftMonoAlign}(Z^a,Z^b).
 \]
 它是一个 pair-HMM / soft monotone DP 后验，不要求两个 realization 等长，也不要求每个 chunk 都配对。匹配路径保持顺序，drop 用于速度差、额外接近动作和 realization-specific 片段。**被 drop 不等于“因果冗余”**；它只表示该片段没有获得跨实现稳定对应。
 
-CRPA 自身由三类信号训练：
+CRPA 自身由四类信号训练：
 
-1. **alignment-weighted contrastive consistency**：匹配后验定义跨 demo 正样本，远离其它候选，防止所有 `z` 坍缩为常量；
+1. **alignment-weighted contrastive consistency**：匹配后验定义跨 demo 正样本，远离其它候选；
 2. **cycle/transitivity consistency**：`a→b→c` 与 `a→c` 的进度对应应一致，避免任意局部配对；
-3. **match-mass / terminal anchoring**：防止 all-drop，并让同任务成功终态在 progress space 中可对应；不强迫不同初始配置的起点完全相同。
+3. **match-mass / terminal anchoring**：防止 all-drop，并让同任务成功终态在 progress space 中可对应；不强迫不同初始配置的起点完全相同；
+4. **state-content anchor**：由 progress embedding 通过一个小 MLP 重建**detach 的、position-free state-content summary**。它不提供时间/阶段标签，只用于阻止“所有 progress embedding 完全相同”成为无梯度的退化驻点。target 只来自同一批已经编码的视觉/本体内容，不运行第二个视觉模型。
 
 记为
 \[
@@ -271,7 +274,8 @@ CRPA 自身由三类信号训练：
 =\lambda_{\mathrm{nce}}\mathcal L_{\mathrm{prog\text{-}nce}}
 +\lambda_{\mathrm{cyc}}\mathcal L_{\mathrm{prog\text{-}cyc}}
 +\lambda_{\mathrm{mass}}\mathcal L_{\mathrm{prog\text{-}mass}}
-+\lambda_{\mathrm{term}}\mathcal L_{\mathrm{prog\text{-}term}}.
++\lambda_{\mathrm{term}}\mathcal L_{\mathrm{prog\text{-}term}}
++\lambda_{\mathrm{anchor}}\mathcal L_{\mathrm{content\text{-}anchor}}.
 \]
 
 CRPA 后验生成 W soft target 时必须 `stop_gradient`。Locator/Verifier 不能反过来把 CRPA 伪标签改到更容易拟合自己的方向。CRPA 参数只由其自身跨 realization objective、共享视觉梯度以及经审阅的结构一致性损失更新。
@@ -398,7 +402,7 @@ CRPA 增加的是同 task 的 prompt 表示计算，不是把每条 query 展开
 3. DEFAULT 使用 4×4 的空间区域聚合（16 tokens/相机）加 1 个 CLS。16 是容量默认，不是只允许最低分辨率的功能裁剪；必须配 7×7/原 patch grid 容量消融。若小接触/细线信息不足，先报告证据，再按批准的配置升容量，不能换任务避开问题。
 4. 每个有效 action step 经过 `Linear(Da,256)→GELU→Linear(256,768)`，得到 Ca 个动作 tokens；不将整段 action 展平成唯一 token。
 5. 每个 proprio key 使用独立两层 MLP `dim→256→768`。维度和 key 顺序来自真实 shape_meta，不手写混用。
-6. 加入：模态 embedding、相机 embedding、chunk 序号 encoding、chunk 内动作相对序号 encoding。episode 坐标平移/旋转不能破坏 goal 关系；默认不做未经验证的 SE(3) 数据增强。
+6. 正常 structure 路径加入：模态 embedding、相机 embedding、chunk 序号 encoding、chunk 内动作相对序号 encoding。**CRPA 的 progress view 例外：只保留视觉/本体内容及模态/相机标识，不含 action token、chunk 序号、source timestamp。** 两条 view 必须来自同一次视觉/本体前向，不能复制第二个 backbone。episode 坐标平移/旋转不能破坏 goal 关系；默认不做未经验证的 SE(3) 数据增强。
 
 每 chunk 的 token 数 DEFAULT：Draw 为 `17 visual +2 proprio +10 action=29`；LIBERO 为 `34 visual +3 proprio +20 action=57`。如实际相机/shape_meta不同，运行前重新打印 shape，不将这里的值当隐藏常数。
 
@@ -1044,6 +1048,19 @@ D_{\mathrm{sym}}
 
 **Terminal semantic anchor**：同task真实 terminal observation 由 source contract 明确提供。只对 terminal progress embedding做同task一致性，不强迫起点一致，因为初始配置可不同。
 
+**State-content anti-collapse anchor**：对每个 progress chunk 的 position-free vision/proprio tokens (X_j^{state})，构造
+\[
+c_j=\operatorname{sg}\left(\operatorname{Norm}\left(\frac{1}{|X_j|}\sum_{x\in X_j}\operatorname{LN}(x)\right)\right),
+\]
+并用一个仅属于 CRPA 的小 decoder (R_\psi)：
+\[
+\mathcal L_{\mathrm{content\text{-}anchor}}
+=
+\frac1N\sum_j
+\left(1-\cos(R_\psi(z_j),c_j)\right).
+\]
+它不是新的语义监督，不读取动作/时间/阶段；作用只是保证 progress code 必须保留足够的当前状态内容，从而让 exact constant-collapse 具有非零纠正梯度。该 decoder 不用于推理。
+
 此外由 alignment posterior产生跨 realization **shared-transition score**：
 \[
 a_j^{ab}
@@ -1089,6 +1106,9 @@ lambda_q = 0.1
 lambda_z = 0.001
 lambda_i = 0.05
 lambda_r = 0.05
+
+# L_prog 内部首版：
+content_anchor_weight = 0.1
 ```
 若实际梯度范数差数个数量级，先按每项有效样本归一化和实现错误审计，再讨论权重；不能因为某项难学就私自设0。
 
