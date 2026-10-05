@@ -44,7 +44,7 @@ import numpy as np
 
 from collect_libero_recovery import (
     ContinuousRecorder, close_render_environment, initialize_state, native_import,
-    relocate_libero_assets, sha256,
+    sha256,
 )
 
 PROTOCOL = "chain-primitive-underact-retry-v1"
@@ -340,6 +340,7 @@ def main(argv=None):
                 raise ValueError("Source action/state arrays must be finite")
 
             from libero.libero.utils.utils import postprocess_model_xml
+            from libero_alignment_probe import relocate_libero_assets
             xml = postprocess_model_xml(xml, {})
             xml, remaps = relocate_libero_assets(
                 xml, args.bpp_root / "deps/LIBERO/libero/libero/assets", [])
