@@ -152,6 +152,27 @@ class PromptTokenizerTests(unittest.TestCase):
                 inputs["obs_times"][key][0].expand(int((first == source).sum())), rtol=0, atol=0)
         self.assertTrue((result.token_times[-1] == inputs["terminal_time"]).all())
 
+
+    def test_progress_chunks_exclude_action_and_global_chunk_ordinal(self):
+        inputs = make_inputs(self.tokenizer, poison=False)
+        result = self.tokenizer(**inputs)
+        self.assertIsNotNone(result.progress_chunks)
+        self.assertEqual(len(result.progress_chunks), len(result.chunks))
+        # Two cameras x (CLS + 4x4 regions) plus three proprio tokens.
+        self.assertEqual([len(chunk) for chunk in result.progress_chunks], [37, 37, 37])
+        for progress, full, modes in zip(result.progress_chunks, result.chunks, result.modality_ids):
+            self.assertTrue(torch.isfinite(progress).all())
+            self.assertEqual(len(progress), int((modes != PromptModality.ACTION).sum()))
+            self.assertLessEqual(len(progress), len(full))
+        # Action contents/times are forbidden inputs to CRPA progress chunks.
+        changed = make_inputs(self.tokenizer, poison=False)
+        keep = changed["action_valid"] & changed["chunk_valid"][:, None]
+        changed["actions"][keep] = 17.
+        changed["action_times"][keep] += .25
+        other = self.tokenizer(**changed)
+        for left, right in zip(result.progress_chunks, other.progress_chunks):
+            torch.testing.assert_close(left, right, rtol=0, atol=0)
+
     def test_preprocessing_reuses_native_prompt_train_and_eval_paths(self):
         key = self.tokenizer.rgb_keys[0]
         train, evaluation, nonprompt = AddConstant(.03), AddConstant(.07), AddConstant(1.)
