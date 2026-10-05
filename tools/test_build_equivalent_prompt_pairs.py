@@ -35,6 +35,22 @@ class EquivalentPromptPairBuilderTests(unittest.TestCase):
                  "demo_3": "val", "demo_4": "val"}
         self.task_uid = "dataset::task.hdf5"
         self.manifest = self.root / "task.manifest.json"
+        arrays = {}
+        fingerprint_group = {
+            "demo_0": "1", "demo_1": "1", "demo_2": "2",
+            "demo_3": "3", "demo_4": "4",
+        }
+        for demo in roles:
+            for field, width in (("actions", 7), ("obs/ee_pos", 3), ("obs/ee_ori", 3),
+                                 ("obs/gripper_states", 2), ("obs/joint_states", 7)):
+                digest = hashlib.sha256(
+                    (fingerprint_group[demo] + ":" + field).encode()).hexdigest()
+                arrays[f"/data/{demo}/{field}"] = {
+                    "shape": [3, width], "dtype": "float32",
+                    "bitwise_verified": True,
+                    "canonical_sha256": digest,
+                    "source_sha256": digest,
+                }
         payload = {
             "status": "success",
             "verified": True,
@@ -42,6 +58,7 @@ class EquivalentPromptPairBuilderTests(unittest.TestCase):
             "task_uid": self.task_uid,
             "canonical_path": str(self.canonical),
             "canonical": {"sha256": "a" * 64},
+            "arrays": arrays,
             "selection": {
                 "partitions": {
                     "train": [k for k, v in roles.items() if v == "train"],
@@ -79,6 +96,11 @@ class EquivalentPromptPairBuilderTests(unittest.TestCase):
         self.assertTrue(row["prompt_uids"][1].endswith("demo_2"))
         self.assertGreater(row["realization_distance"], 0)
         self.assertEqual(row["confidence"], 1.0)
+        self.assertEqual(len(set(row["source_group_ids"])), 2)
+        self.assertTrue(all(row["independence_evidence_ids"]))
+        # demo_1 is an exact motion-fingerprint duplicate of demo_0 and cannot
+        # be selected as its independent CRPA partner.
+        self.assertFalse(row["prompt_uids"][1].endswith("demo_1"))
 
     def test_output_loads_as_stage_agnostic_pair_manifest(self):
         result = build_pairs(self.selection, self.selection_path,
