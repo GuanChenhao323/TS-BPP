@@ -309,7 +309,7 @@ class PairManifestTests(unittest.TestCase):
         meta, policy = make_joint()
         batch = paired_batch(meta, policy)
         batch['adapter_diagnostics']['task_uid'] = 'task-A'
-        batch['pair_supervision'] = pair.rows([0])
+        batch['adapter_diagnostics']['query_source_sha256'] = ('c' * 64,)
         # Match the one-query typed batch to the provider request.
         batch['query_uids'] = ('q',)
         batch['steps'] = [replace(step,
