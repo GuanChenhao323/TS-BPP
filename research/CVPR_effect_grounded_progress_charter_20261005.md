@@ -114,7 +114,28 @@ Required controls:
 
 This prevents "more recovery data" or "one extra classifier" from being mistaken for the structured-progress contribution.
 
-## 8. Runtime design boundary requiring user discussion
+## 8. Approved experimental protocol updates (2026-10-05)
+
+### Fixed final EMA
+
+CVPR R1 no longer selects epochs from `unseen_test_mean_score`, validation recovery, or any TEST success metric. Chain runs all 7 epochs and Combination all 13 epochs; the only publishable model for a seed is the final-epoch EMA `latest.ckpt`. Validation remains available for loss/coverage reporting and, for the already-fixed TS model, runtime score calibration. TEST is evaluated once after the checkpoint hash is fixed.
+
+R0 may still reproduce the original BPP checkpoint-selection protocol, but R0 and R1 results must never be mixed.
+
+### Recovery coverage over Chain primitives
+
+Recovery-data collection targets the major native first-requirement families rather than only grasp:
+
+- Grasp->Place: existing continuous missed-grasp / transport-drop retry collector.
+- Open: continuous under-act -> source-action retry.
+- TurnOn: continuous under-act -> source-action retry.
+- Touch->Place (push): continuous under-act -> source-action retry.
+
+The replay-based protocols are necessary because BPP's native `complete_stage` implements scripted current-state completion only for grasp/place.  Open/TurnOn/Touch recovery therefore must not be described as a generic expert.  A trial is admitted to BC only when the weakened attempt truly leaves the requirement unsatisfied, retry is executed without reset, the requirement is then realized, and the full native task reaches a stable success state.
+
+Every registered recovery suffix is query-only; it cannot become a prompt. BPP and TS-BPP controls consume the identical augmented selection.
+
+## 9. Runtime design boundary requiring user discussion
 
 Do not silently modify the current runtime to make rollouts move.
 
@@ -124,7 +145,7 @@ Open question:
 
 A valid resolution may use a reviewed observation/hold control that consumes the native action budget, or a different non-hard-gating progress update. It must be tested in the actual LIBERO controller. Reusing the same frame, setting an arbitrary threshold, or interpreting "uncertain" as "completed" is forbidden.
 
-## 9. Immediate engineering work that does not require a method decision
+## 10. Immediate engineering work that does not require a method decision
 
 1. reject non-discriminative calibration rather than emitting a runtime threshold;
 2. save raw calibration logits/labels/weights and provenance, not only aggregate operating points;
@@ -133,7 +154,7 @@ A valid resolution may use a reviewed observation/hold control that consumes the
 5. audit all same-task prompt-pair/recovery data plumbing without activating unapproved labels;
 6. add tests proving labels change losses but never actor inputs or predicted structure directly.
 
-## 10. Handoff criterion before remote experiments
+## 11. Handoff criterion before remote experiments
 
 The code/research audit is ready for the SSH execution agent only when:
 
