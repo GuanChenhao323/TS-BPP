@@ -839,10 +839,13 @@ Recovery correction episode始终是query-only，不进入这三个成功prompt�
 - log partition；
 - 每个match edge posterior；
 - left/right drop posterior；
-- posterior总概率；
-- 极端high similarity、all-drop、不同长度、单元素、重复相似状态。
+- 对每个left/right item验证 match-mass + drop = 1；
+- 极端high similarity、all-drop、不同长度、单元素、重复相似状态；
+- dual-softmax与raw_cosine负控：无辨别内容时default不能被fixed drop penalty强迫match。
 
-要求float64 synthetic reference误差在明确数值容差内；bf16/fp32 production只与fp32 reference比较，不用逐元素bitwise要求掩盖数值稳定性。
+Cycle另外做显式 DROP 状态验收。构造“A→B全drop、B→C identity、A→C identity”的合成例，cycle必须判不一致；不能把tiny match posterior行归一化后错误得到perfect cycle。三方向composition都要测。
+
+要求DP内部使用fp32 reference几何；即使BPP主训练为bf16，也不能让长序列log-partition在bf16累积。float64 brute-force只作为tiny matrix测试oracle，production输出不要求float64。
 
 检查复杂度实际由1Hz prompt chunk数决定，而不是20Hz raw frame数。不得把所有raw frames送入O(T²) aligner。
 
