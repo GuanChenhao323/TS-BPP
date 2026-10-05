@@ -297,6 +297,16 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             nce_weight=cfg.nce_weight,
             mass_weight=cfg.mass_weight,
             terminal_weight=cfg.terminal_weight)
+        target_a = primary.diagnostics.get("progress_content_targets")
+        target_b = paired.diagnostics.get("progress_content_targets")
+        if (target_a is None or target_b is None
+                or target_a.shape[0] != 1 or target_b.shape[0] != 1):
+            raise ValueError("CRPA content-anchor targets are missing")
+        anchor = .5 * (
+            self.obs_encoder.progress_encoder.content_anchor_loss(za, target_a[0])
+            + self.obs_encoder.progress_encoder.content_anchor_loss(zb, target_b[0]))
+        progress = progress + cfg.content_anchor_weight * anchor
+        parts["content_anchor"] = anchor
 
         requirement, req_mass = requirement_consistency_loss(
             primary.structure.states[0], paired.structure.states[0],
@@ -335,6 +345,7 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             "nce": float(parts["nce"].detach()),
             "mass": float(parts["mass"].detach()),
             "terminal": float(parts["terminal"].detach()),
+            "content_anchor": float(parts["content_anchor"].detach()),
         }
 
     def _progress_triplet_objective(self, primary, paired, third):
