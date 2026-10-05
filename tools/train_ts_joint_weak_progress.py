@@ -95,16 +95,16 @@ def _pair_coverage(provider, selection):
     for uid in sorted(selected):
         candidates = tuple(x for x in provider.candidate_prompt_uids(uid) if x in selected)
         chosen = provider.choose_independent_prompt_uids(uid, candidates, count=2)
-        if not chosen:
+        if len(chosen) < 2:
             missing.append(uid)
-        elif len(chosen) == 1:
-            pair_only += 1
+            pair_only += int(len(chosen) == 1)
         else:
             triplet += 1
     if missing:
         raise ValueError(
-            f"CRPA equivalent-prompt manifest lacks independent support for {len(missing)} selected prompts; "
-            f"examples={missing[:5]}")
+            "CRPA needs two independent alternate successful prompts per selected prompt "
+            "so TRAIN can form triplets and VAL can still form a pair after excluding its query; "
+            f"insufficient={len(missing)}, examples={missing[:5]}")
     return dict(selected_prompts=len(selected), pair_only_prompts=pair_only,
                 triplet_prompts=triplet, triplet_fraction=triplet / len(selected))
 
