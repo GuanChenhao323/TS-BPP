@@ -340,10 +340,11 @@ def main(argv=None):
                 raise ValueError("Source action/state arrays must be finite")
 
             from libero.libero.utils.utils import postprocess_model_xml
-            from libero_alignment_probe import relocate_libero_assets
+            from libero_alignment_probe import relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
             xml = postprocess_model_xml(xml, {})
             xml, remaps = relocate_libero_assets(
-                xml, args.bpp_root / "deps/LIBERO/libero/libero/assets", [])
+                xml, args.bpp_root / "deps/LIBERO/libero/libero/assets",
+                [DEFAULT_LIBERO_ASSET_MARKER])
             report["asset_remaps"] = remaps
 
             reference_env, _, _ = native.get_environment(
