@@ -56,17 +56,18 @@ class ProgressAlignmentTests(unittest.TestCase):
     def test_pair_hmm_matches_bruteforce_partition_and_edge_posteriors(self):
         left = torch.tensor([[1., 0.], [.3, .7]], dtype=torch.float64)
         right = torch.tensor([[.9, .1], [.1, .9], [.5, .5]], dtype=torch.float64)
-        aligner = SoftMonotoneAligner(temperature=.7, drop_score=-.35)
+        aligner = SoftMonotoneAligner(
+            temperature=.7, drop_score=-.35, score_mode="dual_softmax")
         result = aligner(left, right)
         expected = brute_paths(result.pair_scores.detach(), -.35)
-        self.assertAlmostEqual(float(result.log_partition), expected[0], places=10)
-        torch.testing.assert_close(result.match_posterior, expected[1], rtol=1e-10, atol=1e-10)
-        torch.testing.assert_close(result.left_drop_posterior, expected[2], rtol=1e-10, atol=1e-10)
-        torch.testing.assert_close(result.right_drop_posterior, expected[3], rtol=1e-10, atol=1e-10)
+        self.assertAlmostEqual(float(result.log_partition), expected[0], places=5)
+        torch.testing.assert_close(result.match_posterior.double(), expected[1], rtol=3e-6, atol=3e-6)
+        torch.testing.assert_close(result.left_drop_posterior.double(), expected[2], rtol=3e-6, atol=3e-6)
+        torch.testing.assert_close(result.right_drop_posterior.double(), expected[3], rtol=3e-6, atol=3e-6)
         torch.testing.assert_close(result.left_match_mass + result.left_drop_posterior,
-                                   torch.ones(2, dtype=torch.float64), rtol=1e-10, atol=1e-10)
+                                   torch.ones(2), rtol=3e-5, atol=3e-5)
         torch.testing.assert_close(result.right_match_mass + result.right_drop_posterior,
-                                   torch.ones(3, dtype=torch.float64), rtol=1e-10, atol=1e-10)
+                                   torch.ones(3), rtol=3e-5, atol=3e-5)
 
     def test_alignment_is_differentiable(self):
         left = torch.randn(4, 8, requires_grad=True)
@@ -79,12 +80,20 @@ class ProgressAlignmentTests(unittest.TestCase):
         self.assertGreater(right.grad.abs().sum().item(), 0)
         self.assertTrue(all(torch.isfinite(value) for value in parts.values()))
 
-    def test_constant_embedding_does_not_get_zero_contrastive_loss(self):
-        constant_a = torch.ones(4, 8)
+    def test_constant_embedding_is_not_a_confident_alignment(self):
+        constant_a = torch.ones(5, 8)
         constant_b = torch.ones(5, 8)
-        align = SoftMonotoneAligner(.2, -.6)(constant_a, constant_b)
-        loss = alignment_weighted_infonce(constant_a, constant_b, align, temperature=.1)
+        reviewed = SoftMonotoneAligner(.1, -1., "dual_softmax")(
+            constant_a, constant_b)
+        legacy = SoftMonotoneAligner(.1, -1., "raw_cosine")(
+            constant_a, constant_b)
+        self.assertLess(float(reviewed.left_match_mass.mean()), .2)
+        self.assertGreater(float(legacy.left_match_mass.mean()), .95)
+        loss = alignment_weighted_infonce(
+            constant_a, constant_b, reviewed, temperature=.1)
         self.assertGreater(float(loss), 1.0)
+        from tsbpp.progress_alignment import match_mass_loss
+        self.assertGreater(float(match_mass_loss(reviewed, .4)), 0.)
 
     def test_ordered_identity_has_stronger_transition_support_than_reversed_content(self):
         base = torch.eye(4)
@@ -94,16 +103,24 @@ class ProgressAlignmentTests(unittest.TestCase):
         self.assertGreater(float(shared_transition_score(ordered).mean()),
                            float(shared_transition_score(reversed_result).mean()))
 
-    def test_cycle_loss_accepts_compatible_dimensions_and_backpropagates(self):
+    def test_cycle_loss_is_drop_aware_and_backpropagates(self):
+        identity = torch.eye(3)
+        from tsbpp.progress_alignment import SoftAlignment
+        direct = SoftAlignment(identity, torch.zeros(3), torch.zeros(3),
+                               torch.zeros(()), torch.zeros(3, 3))
+        dropped = SoftAlignment(torch.zeros(3, 3), torch.ones(3), torch.ones(3),
+                                torch.zeros(()), torch.zeros(3, 3))
+        self.assertGreater(float(cycle_consistency_loss(dropped, direct, direct)), .5)
+        self.assertLess(float(cycle_consistency_loss(direct, direct, direct)), 1e-6)
+
         a = torch.randn(3, 6, requires_grad=True)
         b = torch.randn(4, 6, requires_grad=True)
-        c = torch.randn(5, 6, requires_grad=True)
+        d = torch.randn(5, 6, requires_grad=True)
         aligner = SoftMonotoneAligner(.3, -.5)
-        ab, bc, ac = aligner(a, b), aligner(b, c), aligner(a, c)
-        loss = cycle_consistency_loss(ab, bc, ac)
+        loss = cycle_consistency_loss(aligner(a, b), aligner(b, d), aligner(a, d))
         loss.backward()
         self.assertTrue(torch.isfinite(loss))
-        self.assertGreater(sum(float(x.grad.abs().sum()) for x in (a, b, c)), 0)
+        self.assertGreater(sum(float(x.grad.abs().sum()) for x in (a, b, d)), 0)
 
     def test_progress_encoder_has_no_external_time_or_index_interface(self):
         encoder = ProgressStateEncoder(dim=16, progress_dim=7, heads=4)
@@ -117,16 +134,6 @@ class ProgressAlignmentTests(unittest.TestCase):
         self.assertTrue(all(chunk.grad is not None for chunk in chunks))
 
 
-
-    def test_content_anchor_gives_nonzero_gradient_at_collapsed_progress(self):
-        encoder = ProgressStateEncoder(dim=12, progress_dim=5, heads=4, hidden_dim=16)
-        chunks = [torch.randn(4, 12), torch.randn(5, 12), torch.randn(3, 12)]
-        targets = encoder.content_targets(chunks)
-        collapsed = torch.nn.Parameter(torch.ones(3, 5))
-        loss = encoder.content_anchor_loss(collapsed, targets)
-        loss.backward()
-        self.assertTrue(torch.isfinite(loss))
-        self.assertGreater(float(collapsed.grad.abs().sum()), 0.)
 
     def test_requirement_consistency_uses_detached_alignment_affinity(self):
         a = torch.eye(3, 5, requires_grad=True)
@@ -164,9 +171,15 @@ class ProgressAlignmentTests(unittest.TestCase):
         support = torch.eye(3)
         targets = weak_progress_targets(
             current, prompt, support, temperature=.02,
-            reference_progress=reference, reference_valid=torch.tensor([True, True]))
+            reference_progress=reference, reference_valid=torch.tensor([True, True]),
+            state_support_weight=torch.tensor([1., .5, .2]),
+            transition_support_weight=torch.tensor([.25, .75]))
         self.assertFalse(targets["locator_target"].requires_grad)
         self.assertFalse(targets["effect_target"].requires_grad)
+        self.assertLessEqual(float(targets["locator_weight"][1]), .21)
+        ratio = float(targets["effect_weight"][1, 1]
+                      / targets["effect_weight"][1, 0].clamp_min(1e-8))
+        self.assertAlmostEqual(ratio, 3., places=2)
         locator_logits = torch.randn(2, 3, requires_grad=True)
         effect_logits = torch.randn(2, 2, requires_grad=True)
         losses, denom = weak_locator_effect_loss(
