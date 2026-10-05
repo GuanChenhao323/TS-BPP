@@ -1,6 +1,8 @@
 # TS-BPP：研究动机、理论建模与完整算法实现规范
 
 > **2026-09-30 会话更新：实验主线仅 LIBERO / LIBERO-Gen；“降低对训练任务多样性的依赖”是核心待验证假设。下文绘图实例保留为历史设计，不再执行。最新范围、资源约束和实现状态见 [当前执行入口](README.md)。**
+>
+> **2026-10-05 方法级修订：最终 W 主线不再把 frozen CLIP + 固定单调匹配产生的窗口对应当作 Locator/Verifier 的训练真值。该旧 W 仅保留为离线 diagnostic/baseline。正式方法新增 Learned Cross-Realization Progress Alignment（下文简称 CRPA）：从同一 exact task 的多条成功 behavior demonstrations 联合学习“跨实现稳定的任务进度”，再用其 stop-gradient 软后验产生 boundary / locator / effect 的弱监督。P-I/P-S simulator predicate 继续只作 privileged diagnostic/upper bound，不进入最终 W 推理。R1 checkpoint 已固定为最后一个 EMA checkpoint，不再由 TEST/VAL recovery 选 epoch。**
 
 > 文档 ID：TSBPP-METHOD-20260930-v1.0  
 > 配套文档：`TS_BPP_Experiment_Execution_Playbook.md`  
@@ -43,9 +45,9 @@
 |---|---|---|
 | A01 | 本地 BPP commit、子模块 commit、数据路径/清单、GPU 和存储预算 | 先核对 M1；不能认为仓库 URL 等于不可变版本 |
 | A02 | 原生 RGB 仿真输入与此前 RGB-D 设想的差异 | **建议主比较使用原生 RGB+proprio/action；深度另做批准后的同输入对照。** 不虚构深度、不 silently 新增传感器 |
-| A03 | 训练阶段是否允许 simulator privileged state / generator phase 作为标签 | 默认弱观测监督为研究主线；oracle/privileged 只作单列诊断，未经批准不替换主线 |
+| A03 | 训练阶段是否允许 simulator privileged state / generator phase 作为标签 | **已固定：最终主线为 learned weak-observation CRPA；P-I/P-S/O 只作单列 privileged diagnostic/upper bound，不进入最终 W 推理。** 禁止把 P 成绩改名为 W |
 | A04 | LIBERO 保存的 obs/action/state 时间索引可能不同步 | 保持原 BPP 基线；先验证真实偏移，书面确认新方法侧时间适配，不能擅自整体移位 |
-| A05 | 原生 checkpoint 常按 unseen-test rollout 指标选择 | “忠实复现”与“严格 train/val/test 主实验”分轨；禁止一边偷看测试选模型一边声称严格 held-out |
+| A05 | 原生 checkpoint 常按 unseen-test rollout 指标选择 | **已固定：R0可忠实复现原规则；CVPR R1完整训练后只使用最后一个 EMA checkpoint，VAL/TEST/recovery success均不选 epoch。** |
 | A06 | 本文具体容量、选择预算、标签置信门槛与正式搜索预算 | 初始值均是 DEFAULT，先用户审阅，再固定配置；不因显存不足私自减少核心模块 |
 
 A02–A05 不妨碍只读核查、原生复现与接口测试；它们阻止的是含糊口径下的完整正式成绩声明。
@@ -132,7 +134,7 @@ BPP 通过单条完整示范条件化闭环控制。它把 observation/proprio �
 - Chunk/Global attention 提供上下文交互能力，不自动识别关键任务。
 - 可学习 gate 提供可检验的证据选择，不保证因果独立。
 - completion BCE 是常规监督，不是创新本身。
-- 新颖性候选是：**由单条新行为提示产生一份可执行、可核验的有序证据结构；跨实现控制与提示条件的效果核验共同约束选择，并通过状态信念影响在线提示检索。**
+- 新颖性候选是：**同一任务的多条成功 behavior demonstrations 不是用来定义人工阶段，而是用来学习一个跨 realization 稳定的 task-progress space；单条测试 prompt 再被编码成可执行、可核验的有序 requirement 结构。实际执行是否推进，由 requirement-conditioned effect evidence 决定。**
 - 需要打败相同数据、感知与纠正经验的 BPP＋普通辅助头。不能把更多参数、深度、历史或数据的收益误归因于结构。
 
 ---
@@ -229,6 +231,52 @@ H1：选择后的 prompt 在不损害必要过程的条件下，对无关 realiz
 H2：同一个 g 支持的效果核验比普通完成头更能泛化到新 prompt。
 H3：效果证据驱动的检索减少错误推进和恢复后误读提示，并转化为实际控制成功。
 H4：增益超过同输入、同容量、同纠正数据的强基线，而非仅来自额外资源。
+
+### M3.9 Learned Cross-Realization Progress Alignment（CRPA）
+
+最终 W 不再先用一个冻结外部描述子生成“阶段真值”。对同一 exact task 的独立成功示范
+\[
+D^a,D^b,D^c\sim \mathcal D_{\text{same-task-success}},
+\]
+学习进度编码器
+\[
+z_j^a=P_\rho(X^{a,\text{state}}_j),\qquad \|z_j^a\|_2=1.
+\]
+
+这里 `X_state` 只含**观测/本体的内容 token**，禁止含：
+
+- prompt chunk 的绝对/归一化序号；
+- source timestamp / episode progress fraction；
+- task ID / stage ID；
+- action token 本身；
+- simulator predicate / reward / done。
+
+chunk 内相机/模态标识与 horizon 内局部顺序允许保留；这些不能直接告诉网络“当前是整条任务的第几成”。这样若学到跨 demo 对应，至少必须依赖实际状态/效果证据，而不能读 normalized time 作弊。
+
+对两条成功示范定义可丢弃的 soft monotone alignment：
+\[
+M^{ab}=\operatorname{SoftMonoAlign}(Z^a,Z^b).
+\]
+它是一个 pair-HMM / soft monotone DP 后验，不要求两个 realization 等长，也不要求每个 chunk 都配对。匹配路径保持顺序，drop 用于速度差、额外接近动作和 realization-specific 片段。**被 drop 不等于“因果冗余”**；它只表示该片段没有获得跨实现稳定对应。
+
+CRPA 自身由三类信号训练：
+
+1. **alignment-weighted contrastive consistency**：匹配后验定义跨 demo 正样本，远离其它候选，防止所有 `z` 坍缩为常量；
+2. **cycle/transitivity consistency**：`a→b→c` 与 `a→c` 的进度对应应一致，避免任意局部配对；
+3. **match-mass / terminal anchoring**：防止 all-drop，并让同任务成功终态在 progress space 中可对应；不强迫不同初始配置的起点完全相同。
+
+记为
+\[
+\mathcal L_{\mathrm{prog}}
+=\lambda_{\mathrm{nce}}\mathcal L_{\mathrm{prog\text{-}nce}}
++\lambda_{\mathrm{cyc}}\mathcal L_{\mathrm{prog\text{-}cyc}}
++\lambda_{\mathrm{mass}}\mathcal L_{\mathrm{prog\text{-}mass}}
++\lambda_{\mathrm{term}}\mathcal L_{\mathrm{prog\text{-}term}}.
+\]
+
+CRPA 后验生成 W soft target 时必须 `stop_gradient`。Locator/Verifier 不能反过来把 CRPA 伪标签改到更容易拟合自己的方向。CRPA 参数只由其自身跨 realization objective、共享视觉梯度以及经审阅的结构一致性损失更新。
+
+这提供的是**数据支持的 task-progress abstraction**，不是因果必要性的数学证明。最终“关键/冗余”主张仍由 same-task different-realization 的行为反事实和 selector ablation 验证。
 
 ---
 
