@@ -366,13 +366,37 @@ def pair_progress_loss(left: Tensor, right: Tensor, alignment: SoftAlignment, *,
 
 
 def shared_transition_scores(alignment: SoftAlignment):
-    """Posterior support for adjacent progress changes on both prompt axes."""
+    """Ordered support for adjacent source changes on both prompt axes.
+
+    A source transition i->i+1 can correspond across demonstrations even when
+    the other realization contains extra dropped chunks between its two matched
+    states. Requiring k->k+1 exactly would incorrectly punish speed/path
+    differences, so the second matched index only needs to be strictly later.
+    """
     posterior = alignment.match_posterior
-    if posterior.shape[0] < 2 or posterior.shape[1] < 2:
-        return (posterior.new_zeros(max(posterior.shape[0] - 1, 0)),
-                posterior.new_zeros(max(posterior.shape[1] - 1, 0)))
-    pair = posterior[:-1, :-1] * posterior[1:, 1:]
-    return pair.sum(-1), pair.sum(-2)
+    n, m = posterior.shape
+    if n < 2 or m < 2:
+        return (posterior.new_zeros(max(n - 1, 0)),
+                posterior.new_zeros(max(m - 1, 0)))
+    later_right = (posterior[1:].flip(-1).cumsum(-1).flip(-1)
+                   - posterior[1:])
+    left = (posterior[:-1] * later_right).sum(-1)
+    later_left = (posterior[:, 1:].flip(0).cumsum(0).flip(0)
+                  - posterior[:, 1:])
+    right = (posterior[:, :-1] * later_left).sum(0)
+    return left.clamp(0, 1), right.clamp(0, 1)
+
+
+def shared_transition_weights(alignment: SoftAlignment):
+    """Confidence that both endpoints of a source transition are match-supported.
+
+    Low match mass means CRPA has no reliable correspondence. That is UNKNOWN
+    for W boundary supervision, not evidence for a negative boundary.
+    """
+    left_mass = alignment.left_match_mass.detach().clamp(0, 1)
+    right_mass = alignment.right_match_mass.detach().clamp(0, 1)
+    return (torch.minimum(left_mass[:-1], left_mass[1:]),
+            torch.minimum(right_mass[:-1], right_mass[1:]))
 
 
 def shared_transition_score(alignment: SoftAlignment):
@@ -467,7 +491,8 @@ def requirement_consistency_loss(states_a: Tensor, states_b: Tensor,
 
 
 def progress_boundary_loss(boundary_logits: Tensor, chunk_action_masks: Tensor,
-                           shared_transition: Tensor, *, eps=1e-6):
+                           shared_transition: Tensor, *, target_weight: Tensor | None = None,
+                           eps=1e-6):
     """Interval-level W boundary objective from shared progress transitions.
 
     A CRPA transition only says that a shared progress change occurred between
@@ -481,24 +506,35 @@ def progress_boundary_loss(boundary_logits: Tensor, chunk_action_masks: Tensor,
             or shared_transition.ndim != 1
             or len(shared_transition) != chunk_action_masks.shape[0] - 1):
         raise ValueError("Boundary logits/chunk intervals/shared transitions disagree")
-    target = shared_transition.detach().clamp(0, 1)
-    predictions, weights = [], []
+    target = shared_transition.detach().float().clamp(0, 1)
+    if target_weight is None:
+        target_weight = torch.ones_like(target)
+    else:
+        if (target_weight.shape != target.shape or not torch.isfinite(target_weight).all()
+                or (target_weight < 0).any()):
+            raise ValueError("Boundary target weights must be finite nonnegative [N-1]")
+        target_weight = target_weight.detach().float().clamp(max=1)
+    predictions, observable = [], []
     for index in range(len(target)):
         logits = boundary_logits[chunk_action_masks[index]]
         if not len(logits):
             predictions.append(boundary_logits.new_zeros(()))
-            weights.append(False)
+            observable.append(False)
             continue
         # Stable noisy-OR in log space: p(any)=1-prod(1-sigmoid(l)).
         log_none = F.logsigmoid(-logits).sum()
         predictions.append((1 - log_none.exp()).clamp(eps, 1 - eps))
-        weights.append(True)
+        observable.append(True)
     prediction = torch.stack(predictions)
-    valid = torch.tensor(weights, dtype=torch.bool, device=prediction.device)
-    if not bool(valid.any()):
+    observable = torch.tensor(observable, dtype=torch.bool, device=prediction.device)
+    weight = target_weight.to(prediction.device) * observable.to(target_weight.dtype)
+    if not bool((weight > 0).any()):
         return boundary_logits[:0].sum(), 0.
-    loss = F.binary_cross_entropy(prediction[valid], target[valid], reduction="mean")
-    return loss, float(valid.sum())
+    per_interval = F.binary_cross_entropy(
+        prediction, target.to(prediction.device), reduction="none")
+    denominator = weight.sum()
+    loss = (per_interval * weight).sum() / denominator.clamp_min(eps)
+    return loss, float(denominator.detach())
 
 
 def weak_progress_targets(current_progress: Tensor, prompt_progress: Tensor,
