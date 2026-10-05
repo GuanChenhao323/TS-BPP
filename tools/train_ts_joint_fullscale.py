@@ -109,8 +109,29 @@ def prepare(args):
         joint_training['visual_protocol'] = dict(name='episode-camera-view-temporally-consistent-v1',
             deduplicate=True, checkpoint_frames=args.visual_chunk_size)
     joint_data = OmegaConf.to_container(candidate.joint_data, resolve=True)
+    approved_pairs = {}
+    pair_config = None
+    if args.equivalent_pairs is not None:
+        if args.equivalent_pairs_sha256 is None or args.equivalent_pairs_approval_id is None:
+            raise ValueError('Equivalent prompt pairs require exact SHA256 and approval/protocol ID')
+        if sha(args.equivalent_pairs) != args.equivalent_pairs_sha256:
+            raise ValueError('Equivalent prompt-pair manifest changed')
+        from tsbpp.prompt_pair_supervision import EquivalentPromptPairManifest
+        pairs = EquivalentPromptPairManifest(args.equivalent_pairs,
+            args.equivalent_pairs_sha256, args.equivalent_pairs_approval_id)
+        # Require both train and validation pair coverage so L_inv can be trained
+        # and evaluated without silently changing the contract by split.
+        pair_splits = {row['split'] for row in pairs.rows}
+        if pair_splits != {'train', 'validation'}:
+            raise ValueError('Equivalent prompt pairs must cover both train and validation roles')
+        pair_config = dict(
+            _target_='tsbpp.prompt_pair_supervision.EquivalentPromptPairManifest',
+            path=str(args.equivalent_pairs),
+            sha256=args.equivalent_pairs_sha256,
+            approval_id=args.equivalent_pairs_approval_id)
+        approved_pairs[args.equivalent_pairs_sha256] = args.equivalent_pairs_approval_id
     joint_data.update(supervision_mode='privileged_diagnostic', model_version=args.output.name,
-        quality_provider=None, supervision_provider=None, pair_provider=None)
+        quality_provider=None, supervision_provider=None, pair_provider=pair_config)
     labels_config = dict(_target_='tsbpp.native_instantaneous_conditions.NativeInstantaneousConditionSupervision',
         manifest_path=str(args.ontology), expected_sha256=labels.sha256, approval_id=APPROVAL_ID)
     evaluation = dict(_target_='tsbpp.libero_epoch_evaluation.LiberoEpochEvaluation',
@@ -126,7 +147,11 @@ def prepare(args):
             causal_sidecar_sha256=selection['causal_sidecar_sha256'],
             official_config_tree_sha256=official.provenance['config_tree_sha256'],
             approval_id=APPROVAL_ID, approval_evidence_sha256=APPROVAL_SHA256,
-            experiment_name='TS-BPP(P-I) privileged normal-data full-scale diagnostic'))
+            experiment_name='TS-BPP(P-I) privileged normal-data full-scale diagnostic',
+            equivalent_prompt_pair_sha256=(None if args.equivalent_pairs is None
+                else args.equivalent_pairs_sha256),
+            equivalent_prompt_pair_approval_id=(None if args.equivalent_pairs is None
+                else args.equivalent_pairs_approval_id)))
     if args.temporal_visual:
         state['protocol']['temporal_visual_approval_sha256'] = TEMPORAL_VISUAL_APPROVAL_SHA256
     if joint_data.get('visual_history') == 'sparse_reference_current':
@@ -140,7 +165,7 @@ def prepare(args):
         runtime_config=OmegaConf.to_container(candidate.model.runtime_config, resolve=True),
         loss_weights=OmegaConf.to_container(candidate.model.loss_weights, resolve=True), joint_data=joint_data,
         joint_training=joint_training, training_state=state,
-        approved_sidecars={labels.sha256: APPROVAL_ID}, approved_prompt_pairs={},
+        approved_sidecars={labels.sha256: APPROVAL_ID}, approved_prompt_pairs=approved_pairs,
         loss_supervision_provider=labels_config, joint_evaluation=evaluation, workers=args.loader_workers)
     with open_dict(cfg):
         cfg.logging.mode = 'disabled'
@@ -176,6 +201,7 @@ def prepare(args):
         libero_config_path=str(args.output / 'libero_config' / 'config.yaml'),
         libero_config_sha256=sha(native_config),
         name='TS-BPP(P-I)', final_W_method=False, P_inference_inputs=False, recovery_trained=False,
+        requirement_realization_invariance=(args.equivalent_pairs is not None),
         calibrated_runtime='fit_existing_thresholds_on_exact_evaluated_EMA_VAL; undefined_stays_explicit',
         differences=dict(supervision='extra_offline_native_predicates', unroll=joint_data['unroll_steps'],
             execution_query_microbatch=joint_training['microbatch_size'],
@@ -191,7 +217,10 @@ def prepare(args):
             baseline_native_scaled_lr=cfg.optimizer.lr * 6,
             current_nominal_global_query_batch=cfg.dataloader.batch_size * args.world_size,
             baseline_nominal_global_query_batch=cfg.dataloader.batch_size * 6,
-            same_world_size_auxiliary_control_required=args.world_size != 6)))
+            same_world_size_auxiliary_control_required=args.world_size != 6,
+            equivalent_prompt_pairs=(None if args.equivalent_pairs is None else
+                dict(path=str(args.equivalent_pairs), sha256=args.equivalent_pairs_sha256,
+                     approval_id=args.equivalent_pairs_approval_id)))))
     print(json.dumps(dict(status='prepared_not_optimizer_started', output=str(args.output),
         frozen_source=str(frozen), epochs=7, world_size=args.world_size)), flush=True)
 
@@ -337,6 +366,10 @@ def main():
     parser.add_argument('--visual-chunk-size', type=int, default=64)
     parser.add_argument('--loader-workers', type=int, default=0,
                         help='Background readers per rank; workers use the native four-thread image resize')
+    parser.add_argument('--equivalent-pairs', type=Path,
+                        help='Approved same-task successful-prompt pair manifest for L_inv')
+    parser.add_argument('--equivalent-pairs-sha256')
+    parser.add_argument('--equivalent-pairs-approval-id')
     args = parser.parse_args()
     if args.mode == 'prepare' and any(value is None for value in
             (args.ontology, args.eval_contract, args.method_config, args.bpp_root, args.world_size, args.libero_config)):
