@@ -299,3 +299,159 @@ def effect_crossing_target(reference_state: Tensor, current_state: Tensor):
     before = reference_state.cumsum(-1)[:, :-1]
     after = current_state.flip(-1).cumsum(-1).flip(-1)[:, 1:]
     return (before * after).clamp(0, 1)
+
+
+def requirement_consistency_loss(states_a: Tensor, states_b: Tensor,
+                                 transitions_a: Tensor, transitions_b: Tensor,
+                                 state_support_a: Tensor, state_support_b: Tensor,
+                                 transition_support_a: Tensor, transition_support_b: Tensor,
+                                 alignment: SoftAlignment, eps=1e-8):
+    """Align final s/g content through detached CRPA chunk correspondence.
+
+    Supports are model-predicted expected selector mass, not labels.  CRPA
+    posterior is detached here so this objective shapes the requirement
+    representation rather than letting s/g choose easier progress targets.
+    """
+    if (states_a.ndim != 2 or states_b.ndim != 2
+            or transitions_a.ndim != 3 or transitions_b.ndim != 3
+            or state_support_a.shape != (states_a.shape[0], alignment.match_posterior.shape[0])
+            or state_support_b.shape != (states_b.shape[0], alignment.match_posterior.shape[1])
+            or transition_support_a.shape != (transitions_a.shape[0], alignment.match_posterior.shape[0])
+            or transition_support_b.shape != (transitions_b.shape[0], alignment.match_posterior.shape[1])):
+        raise ValueError("Requirement tensors/supports do not match CRPA chunk axes")
+    posterior = alignment.match_posterior.detach()
+
+    def weighted_cosine(left, right, support_left, support_right):
+        affinity = support_left @ posterior @ support_right.transpose(0, 1)
+        if left.ndim == 3:
+            left = left.mean(1)
+            right = right.mean(1)
+        similarity = F.normalize(left, dim=-1, eps=eps) @ F.normalize(
+            right, dim=-1, eps=eps).transpose(0, 1)
+        weight = affinity.detach()
+        denominator = weight.sum()
+        if not bool(denominator > eps):
+            return similarity.reshape(-1)[:0].sum(), 0.
+        return ((1 - similarity) * weight).sum() / denominator, float(denominator.detach())
+
+    state_loss, state_mass = weighted_cosine(
+        states_a, states_b, state_support_a, state_support_b)
+    transition_loss, transition_mass = weighted_cosine(
+        transitions_a, transitions_b, transition_support_a, transition_support_b)
+    total_mass = state_mass + transition_mass
+    if total_mass <= 0:
+        return state_loss + transition_loss, {
+            "state_mass": state_mass, "transition_mass": transition_mass}
+    total = (state_loss * state_mass + transition_loss * transition_mass) / total_mass
+    return total, {"state_mass": state_mass, "transition_mass": transition_mass}
+
+
+def progress_boundary_loss(boundary_logits: Tensor, chunk_action_masks: Tensor,
+                           shared_transition: Tensor, *, eps=1e-6):
+    """Interval-level W boundary objective from shared progress transitions.
+
+    A CRPA transition only says that a shared progress change occurred between
+    two prompt observations.  It does not invent an exact 20Hz event frame.
+    For each nonterminal source chunk, supervise the probability that *at least
+    one* predicted boundary occurs in that real action interval.
+    """
+    if (boundary_logits.ndim != 1 or chunk_action_masks.ndim != 2
+            or chunk_action_masks.shape[1] != len(boundary_logits)
+            or chunk_action_masks.dtype != torch.bool
+            or shared_transition.ndim != 1
+            or len(shared_transition) != chunk_action_masks.shape[0] - 1):
+        raise ValueError("Boundary logits/chunk intervals/shared transitions disagree")
+    target = shared_transition.detach().clamp(0, 1)
+    predictions, weights = [], []
+    for index in range(len(target)):
+        logits = boundary_logits[chunk_action_masks[index]]
+        if not len(logits):
+            predictions.append(boundary_logits.new_zeros(()))
+            weights.append(False)
+            continue
+        # Stable noisy-OR in log space: p(any)=1-prod(1-sigmoid(l)).
+        log_none = F.logsigmoid(-logits).sum()
+        predictions.append((1 - log_none.exp()).clamp(eps, 1 - eps))
+        weights.append(True)
+    prediction = torch.stack(predictions)
+    valid = torch.tensor(weights, dtype=torch.bool, device=prediction.device)
+    if not bool(valid.any()):
+        return boundary_logits[:0].sum(), 0.
+    loss = F.binary_cross_entropy(prediction[valid], target[valid], reduction="mean")
+    return loss, float(valid.sum())
+
+
+def weak_progress_targets(current_progress: Tensor, prompt_progress: Tensor,
+                          state_chunk_support: Tensor, *, temperature=.1,
+                          reference_progress: Tensor | None = None,
+                          reference_valid: Tensor | None = None, eps=1e-8):
+    """Detached W state/effect targets plus continuous uncertainty weights."""
+    current = project_current_to_states(
+        current_progress, prompt_progress, state_chunk_support,
+        temperature=temperature, eps=eps)
+    result = {
+        "locator_target": current["state_posterior"].detach(),
+        "locator_weight": (current["confidence"] * current["valid"].to(
+            current["confidence"].dtype)).detach(),
+        "current_chunk_posterior": current["chunk_posterior"].detach(),
+    }
+    if reference_progress is None:
+        return result
+    if reference_valid is None or reference_valid.shape != current["valid"].shape:
+        raise ValueError("Reference progress requires explicit row validity")
+    reference = project_current_to_states(
+        reference_progress, prompt_progress, state_chunk_support,
+        temperature=temperature, eps=eps)
+    crossing = effect_crossing_target(
+        reference["state_posterior"], current["state_posterior"])
+    confidence = reference["confidence"] * current["confidence"]
+    effect_valid = reference["valid"] & current["valid"] & reference_valid
+    result.update(
+        reference_state_posterior=reference["state_posterior"].detach(),
+        effect_target=crossing.detach(),
+        effect_weight=(confidence[:, None] * effect_valid[:, None].to(
+            confidence.dtype)).detach())
+    return result
+
+
+def weak_locator_effect_loss(locator_logits: Tensor, effect_logits: Tensor,
+                             targets: dict, *, locator_valid: Tensor,
+                             effect_valid: Tensor, eps=1e-8):
+    """Consume only detached CRPA W targets; no P/GT stage is accepted."""
+    target = targets["locator_target"]
+    weight = targets["locator_weight"]
+    if (locator_logits.shape != target.shape or locator_valid.shape != target.shape
+            or locator_valid.dtype != torch.bool or weight.shape != target.shape[:1]):
+        raise ValueError("Locator W target/validity shapes disagree")
+    masked_logits = locator_logits.masked_fill(~locator_valid, float("-inf"))
+    # Rows with no valid state are explicitly unsupervised.
+    locator_rows = locator_valid.any(-1) & (weight > 0)
+    if bool(locator_rows.any()):
+        logp = F.log_softmax(masked_logits[locator_rows], dim=-1)
+        ptarget = target[locator_rows] * locator_valid[locator_rows].to(target.dtype)
+        ptarget = ptarget / ptarget.sum(-1, keepdim=True).clamp_min(eps)
+        locator = (-(ptarget * logp).sum(-1) * weight[locator_rows]).sum() / weight[
+            locator_rows].sum().clamp_min(eps)
+        locator_den = float(weight[locator_rows].sum())
+    else:
+        locator = locator_logits.reshape(-1)[:0].sum()
+        locator_den = 0.
+
+    if "effect_target" not in targets:
+        return {"locator": locator, "match": effect_logits.reshape(-1)[:0].sum()}, {
+            "locator": locator_den, "match": 0.}
+    y, w = targets["effect_target"], targets["effect_weight"]
+    if (effect_logits.shape != y.shape or effect_valid.shape != y.shape
+            or effect_valid.dtype != torch.bool or w.shape != y.shape):
+        raise ValueError("Effect W target/validity shapes disagree")
+    active = effect_valid & (w > 0)
+    if bool(active.any()):
+        per = F.binary_cross_entropy_with_logits(
+            effect_logits[active], y[active], reduction="none")
+        match = (per * w[active]).sum() / w[active].sum().clamp_min(eps)
+        match_den = float(w[active].sum())
+    else:
+        match = effect_logits.reshape(-1)[:0].sum()
+        match_den = 0.
+    return {"locator": locator, "match": match}, {
+        "locator": locator_den, "match": match_den}
