@@ -277,12 +277,19 @@ def pair_progress_loss(left: Tensor, right: Tensor, alignment: SoftAlignment, *,
     return total, parts
 
 
-def shared_transition_score(alignment: SoftAlignment):
-    """Posterior support that adjacent left states map to adjacent right states."""
+def shared_transition_scores(alignment: SoftAlignment):
+    """Posterior support for adjacent progress changes on both prompt axes."""
     posterior = alignment.match_posterior
     if posterior.shape[0] < 2 or posterior.shape[1] < 2:
-        return posterior.new_zeros(max(posterior.shape[0] - 1, 0))
-    return (posterior[:-1, :-1] * posterior[1:, 1:]).sum(-1)
+        return (posterior.new_zeros(max(posterior.shape[0] - 1, 0)),
+                posterior.new_zeros(max(posterior.shape[1] - 1, 0)))
+    pair = posterior[:-1, :-1] * posterior[1:, 1:]
+    return pair.sum(-1), pair.sum(-2)
+
+
+def shared_transition_score(alignment: SoftAlignment):
+    """Backward-compatible left-axis shorthand."""
+    return shared_transition_scores(alignment)[0]
 
 
 def normalized_entropy(distribution: Tensor, eps=1e-8):
