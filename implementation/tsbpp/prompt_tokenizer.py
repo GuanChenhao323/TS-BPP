@@ -240,6 +240,13 @@ class LocalPromptTokenizer(nn.Module):
                 or not torch.isfinite(value).all() for value in visual.values()):
             raise ValueError('Explicit prompt visual tokens must cover the real packed camera frames')
         proprio = {key: self.proprio_mlps[key](packed_obs[key]) for key in self.proprio_keys}
+        # CRPA prompt states must live in the SAME native observation-token
+        # space as query/reference states.  Reuse the native low-dimensional
+        # projection rather than the TS structure-specific proprio MLP.
+        progress_proprio = {
+            key: self.shared_obs_encoder.key_projection_map[key](packed_obs[key])
+            for key in self.proprio_keys
+        }
         original_indices = torch.cat((selected, torch.tensor([count], device=device)))
         chunks, modalities, token_times, action_indices, source_ids, progress_chunks = [], [], [], [], [], []
         source_by_key = {key: index for index, key in enumerate(self.obs_keys)}
@@ -255,7 +262,9 @@ class LocalPromptTokenizer(nn.Module):
                 content = visual[key][output_idx]
                 part = content + self.modality_embedding.weight[PromptModality.VISION] + self.camera_embedding.weight[camera_idx]
                 parts.append(part)
-                progress_parts.append(part)
+                # State-progress branch uses the exact native camera CLS token,
+                # with no TS modality/camera embedding or spatial-region tokens.
+                progress_parts.append(content[:1])
                 modes.append(torch.full((len(part),), PromptModality.VISION, device=device, dtype=torch.long))
                 stamps.append(packed_times[key][output_idx].expand(len(part)))
                 indices.append(torch.full((len(part),), -1, device=device, dtype=torch.long))
@@ -263,7 +272,7 @@ class LocalPromptTokenizer(nn.Module):
             for key in self.proprio_keys:
                 part = proprio[key][output_idx:output_idx + 1] + self.modality_embedding.weight[PromptModality.PROPRIO]
                 parts.append(part)
-                progress_parts.append(part)
+                progress_parts.append(progress_proprio[key][output_idx:output_idx + 1])
                 modes.append(torch.full((1,), PromptModality.PROPRIO, device=device, dtype=torch.long))
                 stamps.append(packed_times[key][output_idx:output_idx + 1])
                 indices.append(torch.full((1,), -1, device=device, dtype=torch.long))
