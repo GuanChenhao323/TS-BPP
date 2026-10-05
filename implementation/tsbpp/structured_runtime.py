@@ -344,9 +344,9 @@ class StructuredRuntime:
                 history_sufficient=prediction.history_sufficient, valid_states=env.state_valid,
                 recoverable=prediction.recoverable)
             # Even before a discrete state is committed, a usable locator may
-            # provide soft prompt-reading guidance. Hard input failures are
-            # filtered from actor permission below rather than replaced by GT.
-            belief = p
+            # provide soft prompt-reading guidance. A truly empty/tiny locator
+            # remains zero exactly as in the detached registry.
+            belief = (p if sum(new.belief) > self.config.min_candidate_mass else p * 0)
         else:
             new = self.registry.update(
                 env_id, registry_p, observation_index=prediction.observation_index,
