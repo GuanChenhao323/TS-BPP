@@ -7,12 +7,13 @@ scheduler/configuration and provides audited data/runtime calibration separately
 from .evidence import ExecutionEvidenceEncoder, PromptEffectVerifier, PromptStateLocator
 from .prompt_structure import OrderedPromptStructureEncoder
 from .prompt_tokenizer import LocalPromptTokenizer
+from .progress_alignment import ProgressStateEncoder
 from .structured_obs_encoder import StructuredObsEncoder
 
 
 def build_structured_encoder(native_pair_encoder, *, region_grid=(4, 4),
-                             structure_config=None, evidence_config=None,
-                             locator_config=None, verifier_config=None,
+                             structure_config=None, progress_config=None,
+                             evidence_config=None, locator_config=None, verifier_config=None,
                              stage_strength=1.0, stop_gradient_beta=True, locator_source='history'):
     native = native_pair_encoder.obs_encoder.receding_obs_encoder
     dim = native.n_emb
@@ -23,6 +24,7 @@ def build_structured_encoder(native_pair_encoder, *, region_grid=(4, 4),
         ExecutionEvidenceEncoder(dim=dim, **(evidence_config or {})),
         PromptStateLocator(dim=dim, **(locator_config or {})),
         PromptEffectVerifier(dim=dim, **(verifier_config or {})),
+        progress_encoder=ProgressStateEncoder(dim=dim, **(progress_config or {})),
         stage_strength=stage_strength, stop_gradient_beta=stop_gradient_beta, locator_source=locator_source)
 
 
