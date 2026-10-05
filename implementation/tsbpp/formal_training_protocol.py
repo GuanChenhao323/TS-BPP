@@ -191,12 +191,15 @@ def validate_formal_training_config(candidate, protocol, *, world_size, debug=Fa
         errors.append("training.val_every: require the original validation cadence")
     topk = actual.get("checkpoint", {}).get("topk", {})
     if topk.get("monitor_key") == "val_loss":
-        if topk.get("mode") != "min" or type(topk.get("k")) is not int or topk["k"] < 1:
-            errors.append("Validation selection requires min val_loss and k>=1")
+        if topk.get("mode") != "min" or type(topk.get("k")) is not int or topk["k"] < 0:
+            errors.append("Validation monitor requires min val_loss and k>=0")
+        # k==0 is the CVPR R1 fixed-final protocol: validation is reported
+        # during training but never selects an epoch. The native workspace still
+        # publishes latest.ckpt on the final epoch with EMA weights copied in.
     elif any(not _same(topk.get(key), expected["checkpoint"]["topk"][key]) for key in ("monitor_key", "mode", "k")):
         errors.append("Checkpoint selection may only retain the official rule or use min val_loss")
     if training.get("rollout_every") == -1 and topk.get("monitor_key") != "val_loss":
-        errors.append("Disabling in-training rollouts requires validation-loss checkpoint selection")
+        errors.append("Disabling in-training rollouts requires the val_loss monitor namespace")
     if errors:
         raise ValueError("Formal BPP protocol rejected:\n" + "\n".join(errors))
     batch = expected["dataloader"]["batch_size"]
