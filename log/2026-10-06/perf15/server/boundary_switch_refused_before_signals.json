@@ -1,0 +1,6 @@
+{
+  "status": "switch_failed_no_fallback",
+  "failed_phase": null,
+  "error_type": "ValueError",
+  "error": "Helper/rank process group binding differs"
+}

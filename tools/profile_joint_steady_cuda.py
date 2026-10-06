@@ -1,4 +1,4 @@
-"""One post-warmup rank-zero trace in the actual six-rank training lifecycle."""
+"""One post-warmup rank-zero trace in the actual native NCCL training lifecycle."""
 import hashlib
 from pathlib import Path
 
@@ -26,7 +26,8 @@ class TraceWorkspace(benchmark.BoundedJointWorkspace):
                     for event in profiler.key_averages()]
             benchmark.save_json(root / 'rank0.update61.operators.json', dict(
                 source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-                scope='rank-zero backward_training_batch at update61; other five ranks unprofiled',
+                scope='rank-zero backward_training_batch at update61; other ranks unprofiled',
+                world_size=accelerator.num_processes,
                 caveat='profiler overhead and trace export affect intervals; not normal throughput',
                 rows=rows))
             return result

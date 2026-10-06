@@ -1,0 +1,106 @@
+{
+  "scope": "Synthetic mathematical checks only; no actual model, checkpoint, CUDA, optimizer or historical spike replay.",
+  "python": "3.13.5",
+  "torch": "2.10.0+cpu",
+  "cases": [
+    {
+      "seed": 1,
+      "weight_scale": 1.0,
+      "supported_entries": 108,
+      "weight_sum": 53.733818062109734,
+      "weighted_loss": 1.542487348472552,
+      "logit_gradient_l1": 0.053652629261495444,
+      "final_bias_gradient": 0.009241804266424816,
+      "identity_max_error": 2.168404344971009e-19
+    },
+    {
+      "seed": 1,
+      "weight_scale": 0.001,
+      "supported_entries": 108,
+      "weight_sum": 0.05373381806210974,
+      "weighted_loss": 1.5424873484725523,
+      "logit_gradient_l1": 0.05365262926149546,
+      "final_bias_gradient": 0.009241804266424817,
+      "identity_max_error": 4.336808689942018e-19
+    },
+    {
+      "seed": 1,
+      "weight_scale": 1e-12,
+      "supported_entries": 108,
+      "weight_sum": 5.373381806210974e-11,
+      "weighted_loss": 0.008288373454593018,
+      "logit_gradient_l1": 0.0002882960619291021,
+      "final_bias_gradient": 4.9659742901770056e-05,
+      "identity_max_error": 1.6940658945086007e-21
+    },
+    {
+      "seed": 17,
+      "weight_scale": 1.0,
+      "supported_entries": 108,
+      "weight_sum": 50.204912366253645,
+      "weighted_loss": 1.4324003121628015,
+      "logit_gradient_l1": 0.054619932411283184,
+      "final_bias_gradient": 0.005210116080834597,
+      "identity_max_error": 2.168404344971009e-19
+    },
+    {
+      "seed": 17,
+      "weight_scale": 0.001,
+      "supported_entries": 108,
+      "weight_sum": 0.05020491236625366,
+      "weighted_loss": 1.4324003121628017,
+      "logit_gradient_l1": 0.054619932411283184,
+      "final_bias_gradient": 0.005210116080834597,
+      "identity_max_error": 4.336808689942018e-19
+    },
+    {
+      "seed": 17,
+      "weight_scale": 1e-12,
+      "supported_entries": 108,
+      "weight_sum": 5.020491236625365e-11,
+      "weighted_loss": 0.007191353214552782,
+      "logit_gradient_l1": 0.00027421889201591687,
+      "final_bias_gradient": 2.6157342125630998e-05,
+      "identity_max_error": 1.6940658945086007e-21
+    },
+    {
+      "seed": 93,
+      "weight_scale": 1.0,
+      "supported_entries": 108,
+      "weight_sum": 55.44760269716175,
+      "weighted_loss": 0.928493067965581,
+      "logit_gradient_l1": 0.04434392673888357,
+      "final_bias_gradient": -0.0014820558520180125,
+      "identity_max_error": 2.168404344971009e-19
+    },
+    {
+      "seed": 93,
+      "weight_scale": 0.001,
+      "supported_entries": 108,
+      "weight_sum": 0.05544760269716176,
+      "weighted_loss": 0.928493067965581,
+      "logit_gradient_l1": 0.04434392673888357,
+      "final_bias_gradient": -0.0014820558520180142,
+      "identity_max_error": 2.168404344971009e-19
+    },
+    {
+      "seed": 93,
+      "weight_scale": 1e-12,
+      "supported_entries": 108,
+      "weight_sum": 5.544760269716176e-11,
+      "weighted_loss": 0.005148271473962434,
+      "logit_gradient_l1": 0.0002458764431849664,
+      "final_bias_gradient": -8.21764440576984e-06,
+      "identity_max_error": 1.6940658945086007e-21
+    }
+  ],
+  "constant_half_loss": 0.6931471805599454,
+  "large_feature_counterexample": {
+    "synthetic_hidden_value": 100000.0,
+    "logit": 10.0,
+    "coefficient": 0.1,
+    "weight_gradient": 9999.546021312977,
+    "bias_gradient": 0.09999546021312977,
+    "interpretation": "Counterexample: bounded dL/dlogit does not bound dL/dweight without a feature/Jacobian bound."
+  }
+}

@@ -1,0 +1,23 @@
+test_cache_bound_and_eviction_are_real (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_cache_only_contains_nongrad_integer_boolean_tensors (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_corrupt_duplicate_pixels_are_still_rejected (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_crpa_cache_built_in_eval_is_safe_for_later_training (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_crpa_gradcheck (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_cuda_bf16_real_visual_source_and_crpa (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_empty_routes_have_zero_output_and_no_fake_observations (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_exact_crpa_outputs_and_gradients_across_shapes (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_exact_source_visual_pipeline_with_triplet_and_missing_reference (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_feature_graph_has_one_gather_instead_of_per_frame_selects (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_hidden_backbone_checkpoint_flag_is_rejected (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_invalid_routing_and_shape_are_rejected (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_no_trainable_visual_features_are_reused_across_updates (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_repeated_and_deduplicated_modes_keep_legacy_read_only_debug_view (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_sparse_feature_rows_and_duplicate_gradients_double_precision (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_visual_forward_and_backward_never_call_checkpoint_wrapper (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_warm_cache_has_no_arange_or_clamp_dispatch (test_perf15_execution.Perf15ExecutionTests) ... ok
+test_warm_cache_reuses_topology_but_not_posteriors (test_perf15_execution.Perf15ExecutionTests) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 2.104s
+
+OK

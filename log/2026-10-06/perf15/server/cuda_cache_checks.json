@@ -1,0 +1,14 @@
+{
+  "status": "cuda_inference_to_train_device_and_stream_cache_checks_passed",
+  "cache": {
+    "entries": 2,
+    "bytes": 4198,
+    "hits": 1,
+    "misses": 2,
+    "max_entries": 32,
+    "max_bytes": 33554432,
+    "cached_content": "integer_boolean_topology_only"
+  },
+  "device": "NVIDIA A100-SXM4-80GB",
+  "scope": "one physical GPU6; concrete/current-device identity and distinct CUDA streams; not multi-device test"
+}

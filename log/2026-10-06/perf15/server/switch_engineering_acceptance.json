@@ -1,0 +1,21 @@
+{
+  "status": "approved_engineering_checks_passed",
+  "authorization": "User requested the committed PERF15 trial and current-run migration without progress loss; no 15-percent adoption gate.",
+  "checked_files": {
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_source/tools/check_perf15_saved_state.py": "d6178b02270c7a213257ab786c59869ef096b7a4b5183f8b5156851b5c521fbf",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_source/tools/migrate_perf15_state.py": "021a037a35a26fb021771c3509c825ec39e95cc5c87f6cec8d6513324dd51dbf",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_source/tools/switch_perf15_at_boundary.py": "2480e9f26e2cc1619b48a348bc10d4580b0785ae3facf52aa7cc5bd262ed1756",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_epoch1_batch100_v3/acceptance.json": "d7edadfd3bf0d7c34b86dd43f6a595cb2b33630ec84875791b6ad4c65b7d188e",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_epoch1_longest_batch100/acceptance.json": "59ac8ccef0f72ec96886c73e9c87ba1788cdf38cd3f0b99f3d22bf80056db397",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_2gpu_batch100_100/benchmark_summary.json": "948998bf6eb610189124e51280c868c475a6f6d272edff529270c34613659328",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_cuda_regression/tests.log": "7c7ac179133538f1d95e8a8dd9d1236ade859c6414e9054080c25c234c8a4700",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_migration_tests.log": "4430c16d37a45998461af04040bc700a45fd76269aeeb5f309e34854455949d3",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_boundary_tests.log": "8b0a8182b4e7d7b2090aaa2315c8f26002a1dd1f8d2f62c925164c56f2b5246b",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_cuda_cache_checks.json": "8579948b33454797eb9c8af9516587e00f532a077359efd9a6ac10b65a74a4ac"
+  },
+  "scope": "Single-GPU same-batch numerical/update checks plus two-GPU native timing. Actual six-rank restoration remains to be verified after dispatch.",
+  "mean_seconds": 3.00773488227278,
+  "p90_seconds": 3.500082664191723,
+  "maximum_seconds": 3.9288732251152396,
+  "total_epochs": 7
+}

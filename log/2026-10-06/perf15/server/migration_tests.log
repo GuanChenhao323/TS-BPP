@@ -1,0 +1,8 @@
+test_new_run_and_source_are_disjoint (test_perf15_migration.Perf15MigrationTests) ... ok
+test_only_execution_binding_fields_are_ignored (test_perf15_migration.Perf15MigrationTests) ... ok
+test_state_and_original_source_cannot_receive_migration_outputs (test_perf15_migration.Perf15MigrationTests) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.009s
+
+OK

@@ -1,0 +1,1137 @@
+{
+  "scope": "Same real batch100 at saved raw parameters, AdamW/EMA and rank-zero RNG. Isolated CUDA process; not six-rank resume or historical spike replay.",
+  "state_identity": "c38ac7dc350edd70577dea9a7b99214de0a4598acaa8ac4e6f5f4d619360beb3",
+  "restored_counters": {
+    "global_step": 4354,
+    "num_grad_steps": 4354,
+    "epoch": 1,
+    "num_rollout_completed": 0
+  },
+  "reference_blobs": {
+    "temporal_visual": "4acfba81268c2b5578eca4b8cd1bd4477de87847",
+    "crpa_execution": "bc2e3c92103cb1cde1557e8fb64fc13c5db3b1b4"
+  },
+  "scanned_batches": [
+    {
+      "batch": 0,
+      "unique_augmented_frame_count": 730,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 1,
+      "unique_augmented_frame_count": 726,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 2,
+      "unique_augmented_frame_count": 728,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 3,
+      "unique_augmented_frame_count": 726,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 4,
+      "unique_augmented_frame_count": 722,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 5,
+      "unique_augmented_frame_count": 726,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 6,
+      "unique_augmented_frame_count": 718,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 7,
+      "unique_augmented_frame_count": 724,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 8,
+      "unique_augmented_frame_count": 726,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 9,
+      "unique_augmented_frame_count": 728,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 10,
+      "unique_augmented_frame_count": 728,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 11,
+      "unique_augmented_frame_count": 726,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 12,
+      "unique_augmented_frame_count": 722,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 13,
+      "unique_augmented_frame_count": 730,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 14,
+      "unique_augmented_frame_count": 722,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    },
+    {
+      "batch": 15,
+      "unique_augmented_frame_count": 726,
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+      "prompt_chunks": [
+        24,
+        23,
+        20
+      ]
+    }
+  ],
+  "cases": {
+    "reference": {
+      "loss": 0.3158698479435989,
+      "losses": {
+        "selection": 0.3671875,
+        "boundary": 0.468414306640625,
+        "progress": 1.2869834899902344,
+        "requirement_consistency": 0.0,
+        "action": 0.02368505857884884,
+        "locator": 0.9110498428344727,
+        "match": 0.2516728937625885,
+        "invariance": 0.00011097083915956318
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 10.788760662078857,
+        "progress": 1.0,
+        "requirement_consistency": 0.9503987630208334,
+        "action": 1567.0,
+        "locator": 47.91457748413086,
+        "match": 41.62282943725586,
+        "invariance": 1567.0
+      },
+      "end_rng": {
+        "torch_cpu": "883af43a9d312b278b390febdd2515320d10e6cdb5dd86b8c862bcbcea971a2b",
+        "torch_cuda": "05e01d053919357cd6aa785081bb96fe162812a5c1fee39eee1b7c8a4377d8ac",
+        "python": "58ae6fb433941c12f62693dbc475e5d07ed8e961a2ee47986acad525f9defd02",
+        "numpy": "b7a5b53832e32aa9cbe9972fc70a83c749083c89e8a876d0d0bd88a06adb3a52"
+      },
+      "visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 4354,
+        "deduplicated": true,
+        "visual_activation_storage": "retained",
+        "forward_frame_references": 730,
+        "unique_augmented_frames": 730,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_45",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c224c74a70388fc6bcfcef23f49e22a9b265b8b6a25e2177f6a8608f25e9712d",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_2",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "e4c2678896cc2f2b72eabee902a6304f6748374b5faadc5ce437b8efcba9adcc",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_44",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "b6196c3a35159396c4d3e1a2c6aeb32f17035ee097b01b43ffbb0c37a103de98",
+            "references": 33,
+            "unique_frames": 33
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_20",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "b0da662c17cf4a020e0bdf56e6b04a279b12133d6bdc2d50406063e869767e2a",
+            "references": 26,
+            "unique_frames": 26
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_14",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "2a2b3451c33f8268aad213957f0d1cf0d6c48bafeb2da6a287147110457f34d4",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_6",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "cf1e600fb76d71a5f9e7f6efc31f467b5d2ff464f79d7bfeda8e1d9de84fe500",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_21",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "59c43eeb5338af4e6285d6e6bf8515bede5739256deed6ffe5b23137471c18b9",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_19",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "a8661598b09c7d47ba19f6e4d0a349e824270c57cbcd66e789de513d6234cdaf",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_48",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "904668998f868c2288c35f45ae383fcca7a58f425dee97c08e1cef2e76a8b018",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_15",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "dcd0b9785aad676bfc66f2d36f466c3969105ec96a04b23fb1472cfd33680e37",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_12",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "3e7fb3b129b365892d52b5d596ac5bb848612589f4b562f7571efad617bc964b",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_37",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "75aee4a7ba6c17bbb9659693831b7b7273830e0519ba25163ce3c9c6f49d8a09",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_43",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c001fca503c7fd1d51595f600ef219e979b0721419e874bd046eaa45851f0e4a",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_32",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "4fcf6d989d1f63499486e6b68ddc33482798d9fc34c0c37e6f16a5d22feb61a9",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_49",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "27b924aaaa63960200b5ae944ce82de9cef031ed9082493a82f6a1a9210f3c17",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_4",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "42d460e4bc891168c967592fe115df4a85667f6e563482bff3b347d464049f9f",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_18",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "53b6463713d0900dc5c26f6041545dfcd63be98c36ec288c94ae2d4acc05ca2b",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_45",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a31838c4f452c9a1c6ebc08229be85c71d796c53d59aba00afbf1b8ab80d71bf",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_2",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "784a3c62063d5504b6d758e457cfc3b129b3f64ca1cc883ee87b995afd262302",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_44",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "ef49b3a778a4a502ccd0cebf4baf6b20e5c30f18bdfee92faaee8b493871d25b",
+            "references": 33,
+            "unique_frames": 33
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_20",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "34cb9b5676be829deac0cdf47350476d6990e2efb0e1b9af83a0303b2415f0c0",
+            "references": 26,
+            "unique_frames": 26
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_14",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "8fa044328b775e5b0835bb4dc75855c712d0fb45d31afa28d75f244165dac1b8",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_6",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e65c94ed437c80ec1b0919d2a2f3fdfa0da19e9b780bb33ead60b0e7630dfeb0",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_21",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "909cd4a99dc3d016b763a2d40ab26a58f2a5e69be989892dc04ffdaa1eb2761c",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_19",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a1ca6d32b41964b7cb731a1dde883a6b2b9c6866c2db6d2756d23e5ad5f314b1",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_48",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "cb83178b81bbbb68a58f7baf459bb908a16a0c1186c68fb93299f7fffe3bb14f",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_15",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "fb6c7d1120aef878e189de823569ac585ef5570640fd31ec4899c19baac77804",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_12",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "2cd2b825494da6140bd5f6cbb76d40f8693f8990fc60eb4a15d7b92cab68722d",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_37",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "0d93950b5736c17911e44586a0cea4519ca3958625221b8f8d40a8dd08742382",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_43",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a6b760595ef5c828919d7c464a058df01292b7cd74dcf81ebd9466d6f67bed4b",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_32",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "32f6a0af44b20f390e01e8bfd40f304401aac7778496f0cf107b8f0e7f8b483e",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_49",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "d2c32b46de50e5b301456dea1deea72107525ce62045786ba54192926ded33ab",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_4",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "9aa603b85548d4e693291305442d401110315275a901e0e54ffba48d30f4335b",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_18",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "68bfa4b8e78de8b4fa92d40fc70b2bab469748a19c184868b69dfc37641612db",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "2c92b8bd56e36d6938126014bb830e782150fb193cd57a16b01e82f953905660",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "5559ccbb79b45f8d4e88e3b9c5b2270fef43f17a6a7e161e62aaf5540f0f4cf6",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_10",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "ff27e1da6fac2ea611826f6467eb194ca0484080194b5553c9aae9bf9669474a",
+            "references": 24,
+            "unique_frames": 24
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_10",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "8f8425acc40fb0f5a9751d196bd556ce3a54463ebc9b418ddbf228ffb0745485",
+            "references": 24,
+            "unique_frames": 24
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_33",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "406dea68f14970c765098689096cd27aac8f51b501aa57191104c4d34a02d200",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_33",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "8dfa92c1dc32dd9e7d535e79007b870d1c94303c3f5aaff38f64f32b3388b871",
+            "references": 21,
+            "unique_frames": 21
+          }
+        ],
+        "branches": {
+          "pool": {
+            "references": 590,
+            "unique_frames": 590
+          },
+          "prompt": {
+            "references": 50,
+            "unique_frames": 50
+          },
+          "paired_prompt": {
+            "references": 48,
+            "unique_frames": 48
+          },
+          "third_prompt": {
+            "references": 42,
+            "unique_frames": 42
+          }
+        },
+        "backbone_batches": [
+          {
+            "camera": "agentview_rgb",
+            "view": "query",
+            "images": 295,
+            "forward_calls": 3
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "images": 295,
+            "forward_calls": 3
+          },
+          {
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "images": 70,
+            "forward_calls": 1
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "images": 70,
+            "forward_calls": 1
+          }
+        ],
+        "deduplication_ratio": 1.0,
+        "cross_unroll": {
+          "scope": "current_and_history; union cameras by physical key",
+          "unique_per_row_step": 0,
+          "unique_per_row": 0,
+          "ratio": null
+        },
+        "cross_query_rows": {
+          "scope": "all_query_views_including_comparison_reference",
+          "unique_per_row": 590,
+          "unique_across_rows": 590,
+          "ratio": 1.0
+        }
+      },
+      "visual_forward_calls": {
+        "eye_in_hand_rgb": 4,
+        "agentview_rgb": 4
+      },
+      "pre_clip_gradient_norm": 53.26445007324219,
+      "ema_step": 4355,
+      "peak_allocated": 64014670848,
+      "peak_reserved": 66152562688
+    },
+    "candidate": {
+      "loss": 0.3158698479435989,
+      "losses": {
+        "selection": 0.3671875,
+        "boundary": 0.468414306640625,
+        "progress": 1.2869834899902344,
+        "requirement_consistency": 0.0,
+        "action": 0.02368505857884884,
+        "locator": 0.9110498428344727,
+        "match": 0.2516728937625885,
+        "invariance": 0.00011097083915956318
+      },
+      "denominators": {
+        "selection": 1.0,
+        "boundary": 10.788760662078857,
+        "progress": 1.0,
+        "requirement_consistency": 0.9503987630208334,
+        "action": 1567.0,
+        "locator": 47.91457748413086,
+        "match": 41.62282943725586,
+        "invariance": 1567.0
+      },
+      "end_rng": {
+        "torch_cpu": "883af43a9d312b278b390febdd2515320d10e6cdb5dd86b8c862bcbcea971a2b",
+        "torch_cuda": "05e01d053919357cd6aa785081bb96fe162812a5c1fee39eee1b7c8a4377d8ac",
+        "python": "58ae6fb433941c12f62693dbc475e5d07ed8e961a2ee47986acad525f9defd02",
+        "numpy": "b7a5b53832e32aa9cbe9972fc70a83c749083c89e8a876d0d0bd88a06adb3a52"
+      },
+      "visual": {
+        "protocol": "episode-camera-view-temporally-consistent-v1",
+        "optimizer_step": 4354,
+        "deduplicated": true,
+        "visual_activation_storage": "retained",
+        "visual_activation_checkpointing": false,
+        "feature_routing": "batched-index-v1",
+        "forward_frame_references": 730,
+        "unique_augmented_frames": 730,
+        "groups": [
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_45",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c224c74a70388fc6bcfcef23f49e22a9b265b8b6a25e2177f6a8608f25e9712d",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_2",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "e4c2678896cc2f2b72eabee902a6304f6748374b5faadc5ce437b8efcba9adcc",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_44",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "b6196c3a35159396c4d3e1a2c6aeb32f17035ee097b01b43ffbb0c37a103de98",
+            "references": 33,
+            "unique_frames": 33
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_20",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "b0da662c17cf4a020e0bdf56e6b04a279b12133d6bdc2d50406063e869767e2a",
+            "references": 26,
+            "unique_frames": 26
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_14",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "2a2b3451c33f8268aad213957f0d1cf0d6c48bafeb2da6a287147110457f34d4",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_6",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "cf1e600fb76d71a5f9e7f6efc31f467b5d2ff464f79d7bfeda8e1d9de84fe500",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_21",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "59c43eeb5338af4e6285d6e6bf8515bede5739256deed6ffe5b23137471c18b9",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_19",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "a8661598b09c7d47ba19f6e4d0a349e824270c57cbcd66e789de513d6234cdaf",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_48",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "904668998f868c2288c35f45ae383fcca7a58f425dee97c08e1cef2e76a8b018",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_15",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "dcd0b9785aad676bfc66f2d36f466c3969105ec96a04b23fb1472cfd33680e37",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_12",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "3e7fb3b129b365892d52b5d596ac5bb848612589f4b562f7571efad617bc964b",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_37",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "75aee4a7ba6c17bbb9659693831b7b7273830e0519ba25163ce3c9c6f49d8a09",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_43",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "c001fca503c7fd1d51595f600ef219e979b0721419e874bd046eaa45851f0e4a",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_32",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "4fcf6d989d1f63499486e6b68ddc33482798d9fc34c0c37e6f16a5d22feb61a9",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_49",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "27b924aaaa63960200b5ae944ce82de9cef031ed9082493a82f6a1a9210f3c17",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_4",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "42d460e4bc891168c967592fe115df4a85667f6e563482bff3b347d464049f9f",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_18",
+            "camera": "agentview_rgb",
+            "view": "query",
+            "parameter_sha256": "53b6463713d0900dc5c26f6041545dfcd63be98c36ec288c94ae2d4acc05ca2b",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_45",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a31838c4f452c9a1c6ebc08229be85c71d796c53d59aba00afbf1b8ab80d71bf",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_2",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "784a3c62063d5504b6d758e457cfc3b129b3f64ca1cc883ee87b995afd262302",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_44",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "ef49b3a778a4a502ccd0cebf4baf6b20e5c30f18bdfee92faaee8b493871d25b",
+            "references": 33,
+            "unique_frames": 33
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_20",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "34cb9b5676be829deac0cdf47350476d6990e2efb0e1b9af83a0303b2415f0c0",
+            "references": 26,
+            "unique_frames": 26
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_14",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "8fa044328b775e5b0835bb4dc75855c712d0fb45d31afa28d75f244165dac1b8",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_6",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "e65c94ed437c80ec1b0919d2a2f3fdfa0da19e9b780bb33ead60b0e7630dfeb0",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_21",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "909cd4a99dc3d016b763a2d40ab26a58f2a5e69be989892dc04ffdaa1eb2761c",
+            "references": 9,
+            "unique_frames": 9
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_19",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a1ca6d32b41964b7cb731a1dde883a6b2b9c6866c2db6d2756d23e5ad5f314b1",
+            "references": 15,
+            "unique_frames": 15
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_48",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "cb83178b81bbbb68a58f7baf459bb908a16a0c1186c68fb93299f7fffe3bb14f",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_15",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "fb6c7d1120aef878e189de823569ac585ef5570640fd31ec4899c19baac77804",
+            "references": 27,
+            "unique_frames": 27
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_12",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "2cd2b825494da6140bd5f6cbb76d40f8693f8990fc60eb4a15d7b92cab68722d",
+            "references": 6,
+            "unique_frames": 6
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_37",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "0d93950b5736c17911e44586a0cea4519ca3958625221b8f8d40a8dd08742382",
+            "references": 20,
+            "unique_frames": 20
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_43",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "a6b760595ef5c828919d7c464a058df01292b7cd74dcf81ebd9466d6f67bed4b",
+            "references": 17,
+            "unique_frames": 17
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_32",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "32f6a0af44b20f390e01e8bfd40f304401aac7778496f0cf107b8f0e7f8b483e",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_49",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "d2c32b46de50e5b301456dea1deea72107525ce62045786ba54192926ded33ab",
+            "references": 14,
+            "unique_frames": 14
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_4",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "9aa603b85548d4e693291305442d401110315275a901e0e54ffba48d30f4335b",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_18",
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "parameter_sha256": "68bfa4b8e78de8b4fa92d40fc70b2bab469748a19c184868b69dfc37641612db",
+            "references": 12,
+            "unique_frames": 12
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "2c92b8bd56e36d6938126014bb830e782150fb193cd57a16b01e82f953905660",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "5559ccbb79b45f8d4e88e3b9c5b2270fef43f17a6a7e161e62aaf5540f0f4cf6",
+            "references": 25,
+            "unique_frames": 25
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_10",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "ff27e1da6fac2ea611826f6467eb194ca0484080194b5553c9aae9bf9669474a",
+            "references": 24,
+            "unique_frames": 24
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_10",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "8f8425acc40fb0f5a9751d196bd556ce3a54463ebc9b418ddbf228ffb0745485",
+            "references": 24,
+            "unique_frames": 24
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_33",
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "parameter_sha256": "406dea68f14970c765098689096cd27aac8f51b501aa57191104c4d34a02d200",
+            "references": 21,
+            "unique_frames": 21
+          },
+          {
+            "source_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_33",
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "parameter_sha256": "8dfa92c1dc32dd9e7d535e79007b870d1c94303c3f5aaff38f64f32b3388b871",
+            "references": 21,
+            "unique_frames": 21
+          }
+        ],
+        "branches": {
+          "pool": {
+            "references": 590,
+            "unique_frames": 590
+          },
+          "prompt": {
+            "references": 50,
+            "unique_frames": 50
+          },
+          "paired_prompt": {
+            "references": 48,
+            "unique_frames": 48
+          },
+          "third_prompt": {
+            "references": 42,
+            "unique_frames": 42
+          }
+        },
+        "backbone_batches": [
+          {
+            "camera": "agentview_rgb",
+            "view": "query",
+            "images": 295,
+            "forward_calls": 3
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "query",
+            "images": 295,
+            "forward_calls": 3
+          },
+          {
+            "camera": "agentview_rgb",
+            "view": "prompt",
+            "images": 70,
+            "forward_calls": 1
+          },
+          {
+            "camera": "eye_in_hand_rgb",
+            "view": "prompt",
+            "images": 70,
+            "forward_calls": 1
+          }
+        ],
+        "deduplication_ratio": 1.0,
+        "cross_unroll": {
+          "scope": "current_and_history; union cameras by physical key",
+          "unique_per_row_step": 0,
+          "unique_per_row": 0,
+          "ratio": null
+        },
+        "cross_query_rows": {
+          "scope": "all_query_views_including_comparison_reference",
+          "unique_per_row": 590,
+          "unique_across_rows": 590,
+          "ratio": 1.0
+        }
+      },
+      "visual_forward_calls": {
+        "eye_in_hand_rgb": 4,
+        "agentview_rgb": 4
+      },
+      "pre_clip_gradient_norm": 53.26445007324219,
+      "ema_step": 4355,
+      "peak_allocated": 64017394688,
+      "peak_reserved": 66047705088
+    }
+  },
+  "longest_native_triplet": [
+    67,
+    "austinpatel/libero_gen_goal_chain_hdf5%3A%3Ademonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_38",
+    [
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_10",
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5::demo_33"
+    ]
+  ],
+  "query_unique_frame_scope": "maximum observed among declared inspected batches; not exhaustive all query combinations",
+  "diagnostic_sha256": "d6178b02270c7a213257ab786c59869ef096b7a4b5183f8b5156851b5c521fbf",
+  "executed_candidate_package": {
+    "schema": "tsbpp-executed-package-1",
+    "files": {
+      "__init__.py": "945f3480d4f69dec41a7c6cbfadf03f9c742e6b64b0e803281cea54eb189419f",
+      "belief.py": "261bb1051368e0132b1af7dd49de66242323ad175e3a76cd969a55bc7302b60d",
+      "canonical_clock_registry.py": "a488a574102d9d8c5c046da1d1bca016fcacd29667cf85da4d7d8aa9d10afc6d",
+      "canonical_joint_batch.py": "d77d18c16706c69e032e5be5c6dbbcb29c33394818e0c90608da93e9cc4083a5",
+      "canonical_libero_dataset.py": "ae27b803b6dd8b78d57a006c613fb74429307573bef8a674d9dc2e2e22daeaaa",
+      "canonical_libero_runner.py": "b09c71ad6266a378c11df082183966c4f29069c2d1d8cf7ff2106ba8b5709dbb",
+      "causal_eval_replay.py": "2930e9541e88f3695dbea4a88af7b59317fb7322c38f5371a3cd518629951443",
+      "causal_history.py": "e883c2128efc104585773bec7dde6928b912cd0450404071d50d47164a8a938b",
+      "causal_replay.py": "1e920fb663f32b36a21276c3cfbd8354bca2bc7ef63a262e0588e5fe0abe47d0",
+      "condition_event_supervision.py": "f8a3e1d5accf06e6657480ff3d62c3565fdf2155de503f0360b493f08e7bcd87",
+      "cross_episode_batching.py": "ec6ba522a909bb03430b25721bc0179143ab339157d3ae3481eecb7f44c54f22",
+      "cross_episode_workspace.py": "f48cfa8db24819153a8c0a3ffc9c76e54d40a12c715fe7e947c7b8642a543f7e",
+      "crpa_execution.py": "c848c035a09745160855e6300d702c50a8501e080e5039a4208830f5381eb002",
+      "crpa_index_cache.py": "cdca63360c6688f48060e0053788a63ed3717fd1d555966b11ee512dad9ae7be",
+      "epoch_resume.py": "0962bc957cbaae12c766d08b138748c0b73f23c58d4f881efd9ef39924a039a8",
+      "evaluation_receipts.py": "4a32bfd03e4808908fed90383f154a865e61bdd3980ebbaedcd260e3d07273c6",
+      "evidence.py": "459f0466e22d335e4b70d72e8d225d2d343d7edac844910f6d8e88a69b9fa30e",
+      "formal_training_protocol.py": "05841c2193e0078ff0ddc40e66431a25167d3ddc71c2daeaef0eb6dd89c43510",
+      "gradient_diagnostics.py": "0602d1a6b90f8fcdd70954601cf09380d435dcbb5e55871347d1aa508a728a8f",
+      "hdf5_replay.py": "a702abdc66ac4c16e7435510dfef99c9e4005d11c866af6b0ea5bc1b7a3a1222",
+      "history_features.py": "88363b3b0556fe46f56f46763c020af48f64f5716ea2d3273e289c7a66219c3f",
+      "instantaneous_condition_events.py": "a4b975ddd9679de430a9960c6ceff7dbfe728558feeddcc54d20b5715a848aa6",
+      "joint_configuration.py": "9f81887854738b156cf135419110ccfbbe8fa591b4f004ee949fba452602031c",
+      "joint_task_batching.py": "e76b74bbb0b38487aecac80e2efe7913af042a2de9346cb8be667fcaa5e0e3d3",
+      "joint_workspace.py": "6dc7d434475abf8361290dc7fff7a8b2bf274eb730f89f2aedcd55d2c0ba4810",
+      "libero_epoch_evaluation.py": "552fc6e5d6815b44139fbe45203a2cc650b5dcc23ab7b6e7ef00690fd58c6b57",
+      "libero_joint_runner.py": "8539d0f9561f23fd8bfbf069454e2136d66396ec11a351a8033cb6b0117b718e",
+      "logical_batch_gradients.py": "fab1317bd6376c16bc9aed98f1af76824a34874ab12c45916314388f318431d6",
+      "losses.py": "57649daaf9103228cd190afb784af688b7a60664739aae65c54e92b1d87686c0",
+      "native_condition_events.py": "83ef483e0f17e33454bc2d0c1a1c31b503d5ddcf7b1b3d391356da1be730320f",
+      "native_instantaneous_conditions.py": "262724fadd0447bb24cb7733a00e3adf9e6ae1dda293320539d105e6a9bf27e3",
+      "native_training_workspace.py": "14ee8787a425a2df18305524eba88ce066eb60f40ece75c8cafeffdfc78e9c8c",
+      "observation_checks.py": "7ee4ba0af3aed9eb1ac64697118fff71a021ad53e83193ed174edc229dee15f3",
+      "predicate_supervision.py": "ff6caae9615050b05a125a58b26a6b2950997a497b8544c9919fa4a28b5a0bc6",
+      "progress_alignment.py": "e58a42c89bb14e6c35554aaa929a9d15b7bb01c69632a22c6e53634c515caca2",
+      "prompt_pair_supervision.py": "a049f1d585f5deadf7cf4cb35b59304393f39918854c659c60dfa429416bbc79",
+      "prompt_structure.py": "b86d1de1f6a79c7c84e0226cfe4990d0a898fbceb3dc4c2b0ebd0a19f3c01f1c",
+      "prompt_tokenizer.py": "74be58c23932727c157d907b75e4c099a25a67fb272c5696182a07aab43957bf",
+      "recovery_selection.py": "5012a7bde5fc58436ec578765e9bc5e33543f144c50ebc723713aac897d161d7",
+      "resumable_workspace.py": "6ddf8a94aa99aedd4a4d5f4b565c9ef5946caf80cbceb1ccffbb16a7d7fe800a",
+      "runtime_calibration.py": "049ad23f194909914aa3d62631851267bc75d5c21c9454cf5a71cf8efdf77cd4",
+      "selection.py": "aae5464d5021a105ef54c0f216782aa4649e24d0a6a0e6afd0db6c634eeca13f",
+      "source_stratum_contract.py": "8afb13354197a320c8149f44befcea16168b87df1c37160e2d31285ac6f95f4b",
+      "sparse_visual_data.py": "355c49faa46a7985c03a4701bd6730980bed8e00797581b9c7beca0c63846384",
+      "stage_lookup.py": "95a11240ff4d2c284c4309399e2832869c93cbd029d7c28ae6358d35ad5a1499",
+      "state_evidence_windows.py": "af4929afb62725abc58bebbeb5914efadd6665a3308dd30c6e8be2d8c457f34d",
+      "structured_batching.py": "b3332e8a6665eb88ead7468298a539ef5488513007c145728998b9f2cd6f4f71",
+      "structured_factory.py": "e261084b36bbb694ae1d6c8e61f77239df0d45ef9ae7050488126b8315e3d57d",
+      "structured_inference.py": "0901007ae69f6bba0bffdd3a2dc334f889e822ef09c2fcdc743c8b601ead4e72",
+      "structured_obs_encoder.py": "9988060b39d1f9756071fffa895c48c034513aeef90bb2cdbaba4dc446e115c2",
+      "structured_runtime.py": "20c759efcdebc296132149df2acea71613e810dde97be66dc50f70e471d0e4dd",
+      "structured_supervision.py": "94f46693980e4cad6e7353d86e92208a7251e565156e0a85714e6a10c723fa74",
+      "structured_training.py": "846a3e22c61bf866a7f23fd462e86a801a850a781ad69acc472bce84aa9590b2",
+      "temporal_visual.py": "1f6fcbf6e19f874feec31e4e0cc6ad11ef25e0f92e82ea10c4771954af2f5f84",
+      "training_reference.py": "c513bddb96692c7913c950855d6ea3dfd2f1d549a1951ce37703d838494664c9",
+      "training_support.py": "ad9afa86744e62a71b40671578918a4b4001c198720edfd6108046ebe3b9a7c4",
+      "types.py": "f69d48ee8328005d89ef404f55c65652b66a97d6c4fb9caa5026926f629a5290",
+      "vendor/vggt_layers/__init__.py": "1866908b871ba54666ae28b1124e85687abf601d214512bd8f50a6922a0019b1",
+      "vendor/vggt_layers/attention.py": "883b82b8fd1d833e4b7060a97cff44aa677288e2f91415763d0deac48d111469",
+      "vendor/vggt_layers/block.py": "4f2303fb83b63655d17aac7d4937772093dcc5b27c73b6ea2f727a4068131b51",
+      "vendor/vggt_layers/drop_path.py": "b9f8236e86054b9d9a71275efcad2a9ecaa1f86b529d4b8d6109ddb5e806f67a",
+      "vendor/vggt_layers/layer_scale.py": "83586eaa81ef11828b1001f3dd85747ba362df23ddb57c8454b2eba279f5a558",
+      "vendor/vggt_layers/mlp.py": "255825c73b60a916dd00eb1e38aacbcdbf316e40d6a005efb46e245b7edb43aa",
+      "visual_feature_store.py": "5f95a55fe7e6142e74ae3621f98c31a712787fecccae183f6803214a1a9663ab",
+      "weak_alignment.py": "b7acce2ca5cea9f642eb94a46a7450bf7ba4b9aff202bdead01fe0df542716b8"
+    }
+  },
+  "production_scheduler_updated": false,
+  "comparisons": {
+    "raw": {
+      "mismatching_coordinates": 0,
+      "max_abs": 6.103515625e-05,
+      "relative_l2": 1.0409498469071005e-05,
+      "coordinates": 639952270
+    },
+    "clipped": {
+      "mismatching_coordinates": 0,
+      "max_abs": 3.437671693973243e-07,
+      "relative_l2": 1.0409500416653344e-05,
+      "coordinates": 639952270
+    },
+    "params": {
+      "mismatching_coordinates": 0,
+      "max_abs": 1.341104507446289e-07,
+      "relative_l2": 2.9023291352930306e-09,
+      "coordinates": 639952546
+    },
+    "ema": {
+      "mismatching_coordinates": 0,
+      "max_abs": 7.450580596923828e-09,
+      "relative_l2": 1.0398436206019092e-10,
+      "coordinates": 639952546
+    }
+  },
+  "status": "saved_raw_state_batch100_execution_equivalence_passed"
+}

@@ -1,0 +1,11 @@
+test_all_live_ranks_must_match_saved_update_boundary (test_perf15_boundary_switch.BoundarySwitchTest) ... ok
+test_older_and_unpublished_states_do_not_become_successors (test_perf15_boundary_switch.BoundarySwitchTest) ... ok
+test_real_process_identity_and_stale_identity (test_perf15_boundary_switch.BoundarySwitchTest) ... ok
+test_successor_full_state_is_rejected (test_perf15_boundary_switch.BoundarySwitchTest) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.005s
+
+OK
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html

@@ -1,0 +1,9 @@
+test_real_weighted_bce_gradient_and_small_scale (test_epoch1_effect_diagnostic_math.DiagnosticMathTest) ... ok
+test_unknown_rows_have_no_derivative (test_epoch1_effect_diagnostic_math.DiagnosticMathTest) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.008s
+
+OK
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html

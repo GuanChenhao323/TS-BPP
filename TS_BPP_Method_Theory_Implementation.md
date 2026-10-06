@@ -1097,3 +1097,8 @@ seconds per early distributed update), distinct from the single-device
 bounded profile and including native pipeline/DDP overhead. No completed
 epoch, final checkpoint, calibration reliability or closed-loop success
 is claimed at this stage. Training remains in the background.
+
+
+### ENG-20261006-PERF15-SERVER: measured execution acceptance
+
+The CUDA and real epoch-one batch100 execution checks passed; see `log/2026-10-06/perf15/SERVER_VALIDATION.md` and its raw receipts. Two-rank steady mean/median were 3.008/2.960 seconds; this does not certify six-rank continuation. Retained visual activation, batched feature routing and static CRPA index caching are approved for subsequent runs. The current frozen PERF12 process was not switched or rewound; gradient diagnosis now has priority. No W semantic correction, loss coefficient or final-EMA rule was changed by this engineering acceptance.
