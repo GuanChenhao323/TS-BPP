@@ -99,6 +99,31 @@ Receipts: log/2026-10-06/perf08/real_batch100_acceptance.json and
 log/2026-10-06/perf08/six_gpu_benchmark_summary.json. These are engineering
 acceptance results, not evidence of learned weak targets or rollout success.
 
+### ENG-20261006-PERF13: retained-activation candidate not deployed
+
+On spare GPUs6/7, visual activation retention passed the unchanged real TRAIN
+batch100 numerical, source, augmentation and end-RNG checks against the frozen
+PERF12 checkpoint implementation. Each version completed 100 actual updates
+on two NCCL ranks; after 60 warmup updates, median time decreased from
+3.29748 to 3.00978 seconds (8.72 percent), mean from 3.31411 to 3.00941
+(9.19 percent), and P90 from 3.89731 to 3.56716 seconds. Peak allocated
+memory increased from 26.96 to 68.80 GiB. All 200 aligned rank updates used
+identical prompt/query sources, target counts and visual augmentation/frame counts.
+
+This misses the predeclared 15 percent median/mean reduction criterion, so
+the candidate is not deployed. The running six-GPU PERF12 training was not
+interrupted and had 1,867 updates per rank at the decision snapshot. The main
+visual source retains checkpointing; the tested candidate is isolated as
+evidence. Two-rank global batch200 timing is not six-rank production speed.
+No scientific module, supervision, threshold, coefficient or epoch changed.
+
+The expanded regression invocation had 90 passes and two errors in the same
+legacy two-prompt fixture. Both errors reproduce on the frozen original;
+the entire repository is not claimed test-clean. Full results and failed
+setup receipts are retained. Details:
+log/2026-10-06/perf08/PERF13_visual_activation_storage.md and
+perf13_visual_storage_comparison.png.
+
 ### ENG-20261006-PERF12-SOURCE-02: bounded CPU materialization concurrency
 
 The canonical one-worker/visual-chunks128 benchmark completed 100 updates per

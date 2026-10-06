@@ -1,0 +1,42 @@
+......E........TEMPORAL_VISUAL_EQUIVALENCE {"device": "cuda:0", "precision": "torch.bfloat16", "checked_parameters": 345, "maximum_gradient_absolute_error": 6.103515625e-05, "global_gradient_relative_l2": 7.622079025601603e-05, "losses": [0.17701656740903854, 0.17701656740903854], "visual": {"protocol": "episode-camera-view-temporally-consistent-v1", "optimizer_step": 2, "deduplicated": true, "visual_activation_storage": "retained", "forward_frame_references": 90, "unique_augmented_frames": 18, "groups": [{"source_uid": "source_A", "camera": "agentview_rgb", "view": "query", "parameter_sha256": "f89664d17ed6e699e2f7b753cd0aa758f3e9523935d28d5f771e303f06b3cc7d", "references": 42, "unique_frames": 6}, {"source_uid": "source_A", "camera": "eye_in_hand_rgb", "view": "query", "parameter_sha256": "3811fdc5288cf32ac156f2b129f7b4633b9be4cc014b269e2ea44309c4102586", "references": 42, "unique_frames": 6}, {"source_uid": "train_prompt", "camera": "agentview_rgb", "view": "prompt", "parameter_sha256": "b640537b40e2905368774114e4ee94746196358661c62524303dae23880a8074", "references": 3, "unique_frames": 3}, {"source_uid": "train_prompt", "camera": "eye_in_hand_rgb", "view": "prompt", "parameter_sha256": "89ab1cecbd6a81446eceb5d222550e7058345d11dfacf9c50ce6ae07564995a0", "references": 3, "unique_frames": 3}], "branches": {"current": {"references": 32, "unique_frames": 10}, "history": {"references": 48, "unique_frames": 12}, "reference": {"references": 4, "unique_frames": 2}, "prompt": {"references": 6, "unique_frames": 6}}, "backbone_batches": [{"camera": "agentview_rgb", "view": "query", "images": 6, "forward_calls": 2}, {"camera": "eye_in_hand_rgb", "view": "query", "images": 6, "forward_calls": 2}, {"camera": "agentview_rgb", "view": "prompt", "images": 3, "forward_calls": 1}, {"camera": "eye_in_hand_rgb", "view": "prompt", "images": 3, "forward_calls": 1}], "deduplication_ratio": 5.0, "cross_unroll": {"scope": "current_and_history; union cameras by physical key", "unique_per_row_step": 48, "unique_per_row": 24, "ratio": 2.0}, "cross_query_rows": {"scope": "all_query_views_including_comparison_reference", "unique_per_row": 24, "unique_across_rows": 12, "ratio": 2.0}}}
+TEMPORAL_VISUAL_EQUIVALENCE {"device": "cuda:0", "precision": "None", "checked_parameters": 345, "maximum_gradient_absolute_error": 2.9802322387695312e-08, "global_gradient_relative_l2": 6.070983458045345e-08, "losses": [0.17726700907945633, 0.17726700907945633], "visual": {"protocol": "episode-camera-view-temporally-consistent-v1", "optimizer_step": 2, "deduplicated": true, "visual_activation_storage": "retained", "forward_frame_references": 90, "unique_augmented_frames": 18, "groups": [{"source_uid": "source_A", "camera": "agentview_rgb", "view": "query", "parameter_sha256": "f89664d17ed6e699e2f7b753cd0aa758f3e9523935d28d5f771e303f06b3cc7d", "references": 42, "unique_frames": 6}, {"source_uid": "source_A", "camera": "eye_in_hand_rgb", "view": "query", "parameter_sha256": "3811fdc5288cf32ac156f2b129f7b4633b9be4cc014b269e2ea44309c4102586", "references": 42, "unique_frames": 6}, {"source_uid": "train_prompt", "camera": "agentview_rgb", "view": "prompt", "parameter_sha256": "b640537b40e2905368774114e4ee94746196358661c62524303dae23880a8074", "references": 3, "unique_frames": 3}, {"source_uid": "train_prompt", "camera": "eye_in_hand_rgb", "view": "prompt", "parameter_sha256": "89ab1cecbd6a81446eceb5d222550e7058345d11dfacf9c50ce6ae07564995a0", "references": 3, "unique_frames": 3}], "branches": {"current": {"references": 32, "unique_frames": 10}, "history": {"references": 48, "unique_frames": 12}, "reference": {"references": 4, "unique_frames": 2}, "prompt": {"references": 6, "unique_frames": 6}}, "backbone_batches": [{"camera": "agentview_rgb", "view": "query", "images": 6, "forward_calls": 2}, {"camera": "eye_in_hand_rgb", "view": "query", "images": 6, "forward_calls": 2}, {"camera": "agentview_rgb", "view": "prompt", "images": 3, "forward_calls": 1}, {"camera": "eye_in_hand_rgb", "view": "prompt", "images": 3, "forward_calls": 1}], "deduplication_ratio": 5.0, "cross_unroll": {"scope": "current_and_history; union cameras by physical key", "unique_per_row_step": 48, "unique_per_row": 24, "ratio": 2.0}, "cross_query_rows": {"scope": "all_query_views_including_comparison_reference", "unique_per_row": 24, "unique_across_rows": 12, "ratio": 2.0}}}
+...../data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/gym/envs/registration.py:250: DeprecationWarning: SelectableGroups dict interface is deprecated. Use select.
+  for plugin in metadata.entry_points().get(entry_point, []):
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/skimage/util/dtype.py:27: DeprecationWarning: `np.bool8` is a deprecated alias for `np.bool_`.  (Deprecated NumPy 1.24)
+  np.bool8: (False, True),
+................/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/__init__.py:7: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+  ROBOSUITE_DEFAULT_LOGGER.warn("No private macro file found!")
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/__init__.py:8: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+  ROBOSUITE_DEFAULT_LOGGER.warn("It is recommended to use a private macro file")
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/__init__.py:9: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+  ROBOSUITE_DEFAULT_LOGGER.warn("To setup, run: python {}/scripts/setup_macros.py".format(robosuite.__path__[0]))
+[robosuite WARNING] To setup, run: python /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+..............................E........pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+.................
+======================================================================
+ERROR: test_actual_pair_adapter_loads_complete_alternate_and_reserves_two_train_UIDs (test_canonical_joint_batch.CanonicalJointBatchTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/implementation/tests/test_canonical_joint_batch.py", line 265, in test_actual_pair_adapter_loads_complete_alternate_and_reserves_two_train_UIDs
+    joint = JointBatchedByTaskDataset(adapter, dict(batch_size=2, drop_last=True), balanced=True)
+  File "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf13_retained_visual_source/implementation/tsbpp/joint_task_batching.py", line 177, in __init__
+    raise ValueError('Reviewed paired training has no independent alternate prompt')
+ValueError: Reviewed paired training has no independent alternate prompt
+
+======================================================================
+ERROR: test_actual_pair_adapter_loads_complete_alternate_and_reserves_two_train_UIDs (test_sparse_training.SparseReaderTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/implementation/tests/test_canonical_joint_batch.py", line 265, in test_actual_pair_adapter_loads_complete_alternate_and_reserves_two_train_UIDs
+    joint = JointBatchedByTaskDataset(adapter, dict(batch_size=2, drop_last=True), balanced=True)
+  File "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf13_retained_visual_source/implementation/tsbpp/joint_task_batching.py", line 177, in __init__
+    raise ValueError('Reviewed paired training has no independent alternate prompt')
+ValueError: Reviewed paired training has no independent alternate prompt
+
+----------------------------------------------------------------------
+Ran 92 tests in 232.125s
+
+FAILED (errors=2)

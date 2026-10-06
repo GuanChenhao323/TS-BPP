@@ -1,4 +1,4 @@
-"""Bounded six-rank timing using the complete native TS training lifecycle."""
+"""Bounded NCCL timing using the complete native TS training lifecycle."""
 import argparse
 import json
 import math
@@ -91,6 +91,7 @@ def main():
     parser.add_argument("--updates",type=int,default=40)
     parser.add_argument("--warmup",type=int,default=10)
     parser.add_argument("--checkpoint-frames",type=int)
+    parser.add_argument("--expected-world-size",type=int,choices=(2,6),default=6)
     args=parser.parse_args()
     if args.warmup<1 or args.updates<=args.warmup:
         raise ValueError("Require a positive warmup and at least one measured update")
@@ -100,8 +101,8 @@ def main():
     torch.set_num_threads(4)
     rank=int(os.environ["RANK"])
     world=int(os.environ["WORLD_SIZE"])
-    if world!=6:
-        raise ValueError("Require exactly six actual NCCL ranks")
+    if world!=args.expected_world_size:
+        raise ValueError("Actual NCCL world size differs from the explicit benchmark budget")
     cfg=OmegaConf.load(args.run/"resolved_config.yaml")
     if sha(args.run/"resolved_config.yaml")!=original["config_sha256"]:
         raise ValueError("Original full training config changed")
@@ -112,7 +113,7 @@ def main():
     root=Path(__file__).resolve().parents[1]
     for relative in cfg.training_state.protocol.implementation_files:
         cfg.training_state.protocol.implementation_files[relative]=sha(root/relative)
-    cfg.logging.name=f"ts_bpp_W_CRPA_6gpu_benchmark{args.updates}_20261006"
+    cfg.logging.name=f"ts_bpp_W_CRPA_{world}gpu_benchmark{args.updates}_20261006"
     cfg.training_state.from_state=None
     if rank==0:
         args.out.mkdir(parents=True,exist_ok=False)
@@ -121,7 +122,7 @@ def main():
         save_json(args.out/"benchmark_protocol.json",dict(
             original_config_sha256=original["config_sha256"],source_root=str(root),
             executed_ts_package=joint_execution_source_receipt(),world_size=world,
-            per_rank_batch=100,global_batch=600,epochs=7,
+            per_rank_batch=100,global_batch=100*world,epochs=7,
             updates=args.updates,warmup=args.warmup,measured=args.updates-args.warmup,
             production_scheduler=True,production_optimizer=True,production_ema=True,
             original_visual_checkpoint_frames=original_visual_chunk,
@@ -148,8 +149,8 @@ def main():
             measured=maximums[args.warmup:]
             ordered=sorted(measured)
             p90=ordered[math.ceil(.9*len(ordered))-1]
-            summary=dict(status="six_rank_nccl_bounded_updates_completed",updates=args.updates,
-                warmup_updates=args.warmup,measured_updates=len(measured),per_rank_batch=100,global_batch=600,
+            summary=dict(status="nccl_bounded_updates_completed",world_size=world,updates=args.updates,
+                warmup_updates=args.warmup,measured_updates=len(measured),per_rank_batch=100,global_batch=100*world,
                 max_rank_update_seconds=maximums,p50=statistics.median(measured),
                 p90=p90,mean=statistics.mean(measured),
                 maximum=max(measured),minimum=min(measured),
@@ -160,7 +161,7 @@ def main():
                 optimizer_step_counts_by_rank=[r["optimizer_step_counts"] for r in ranks],
                 formal_training_started=False,completed_epochs=0)
             save_json(args.out/"benchmark_summary.json",summary)
-            print("SIX_RANK_SUMMARY",json.dumps(summary),flush=True)
+            print("NCCL_BENCHMARK_SUMMARY",json.dumps(summary),flush=True)
         workspace.benchmark_accelerator.end_training()
 
 if __name__=="__main__":

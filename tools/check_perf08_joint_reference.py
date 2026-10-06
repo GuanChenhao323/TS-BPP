@@ -2,10 +2,12 @@
 import argparse
 import copy
 import hashlib
+import importlib.util
 import json
 import os
 import pickle
 import random
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -60,9 +62,9 @@ def rng_receipt():
         ("python",pickle.dumps(random.getstate())),
         ("numpy",pickle.dumps(np.random.get_state())))}
 
-def direct_joint(policy,batch,visual):
+def direct_joint(policy,batch,visual,visual_class):
     with torch.autocast("cuda",dtype=torch.bfloat16):
-        raw,visual_report=StepVisualBatch(policy,batch,**visual).encode()
+        raw,visual_report=visual_class(policy,batch,**visual).encode()
         encodings={prefix:policy.encode_training_prompt(raw[prefix+"prompt"])
                    for prefix in ("","paired_","third_")}
         typed=policy.prepare_training_batch(raw,encoding=encodings[""])
@@ -87,10 +89,21 @@ def main():
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--world-size",type=int,default=6)
     parser.add_argument("--candidate-checkpoint-frames",type=int)
+    parser.add_argument("--reference-visual-source",type=Path)
     args=parser.parse_args()
     if args.candidate_checkpoint_frames is not None and args.candidate_checkpoint_frames < 1:
         raise ValueError("Candidate visual execution chunks must be positive")
     record=prepared_record(args.run)
+    reference_visual_class=StepVisualBatch
+    reference_visual_sha256=sha(Path(__file__).resolve().parents[1]/"implementation/tsbpp/temporal_visual.py")
+    if args.reference_visual_source is not None:
+        source=args.reference_visual_source.resolve(strict=True)
+        spec=importlib.util.spec_from_file_location("tsbpp_reference_temporal_visual",source)
+        module=importlib.util.module_from_spec(spec)
+        sys.modules[spec.name]=module
+        spec.loader.exec_module(module)
+        reference_visual_class=module.StepVisualBatch
+        reference_visual_sha256=sha(source)
     if args.out.exists():
         raise ValueError("Require fresh acceptance output")
     args.out.mkdir(parents=True)
@@ -132,6 +145,9 @@ def main():
     summary={"scope":"Real native batch100 triplet. Isolated nominal process-scaled optimizer update; production scheduler is exercised separately in the six-rank benchmark.",
              "config_sha256":record["config_sha256"],"source_root":str(Path(__file__).resolve().parents[1]),
              "source_sha256":sha(Path(__file__)),"optimizer_config":optimizer_cfg,
+             "reference_visual_source_sha256":reference_visual_sha256,
+             "reference_visual_source":str(args.reference_visual_source.resolve()) if args.reference_visual_source else None,
+             "candidate_visual_source_sha256":sha(Path(__file__).resolve().parents[1]/"implementation/tsbpp/temporal_visual.py"),
              "reference":"independent_full_graph_weighted_joint_backward",
              "scheduler_exercised":False,"cases":{}}
     for mode in ("direct_joint","fast"):
@@ -150,7 +166,7 @@ def main():
         torch.cuda.synchronize()
         started=time.perf_counter()
         if mode=="direct_joint":
-            result=direct_joint(policy,batch,executed_visual)
+            result=direct_joint(policy,batch,executed_visual,reference_visual_class)
         else:
             result=backward_joint_logical_batch(policy,policy,batch,microbatch_size=100,
                 autocast=lambda:torch.autocast("cuda",dtype=torch.bfloat16),visual_protocol=executed_visual)
