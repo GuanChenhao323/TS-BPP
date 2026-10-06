@@ -1,0 +1,63 @@
+{
+  "status": "server_main_perf09_source_applied",
+  "baseline": "c80a695b56f442ea430044f89ce2856e3defe6ad",
+  "files": [
+    {
+      "path": "TS_BPP_Method_Theory_Implementation.md",
+      "expected_sha256": "e51c9feefc54b31b144362e6ec18674be76a8874d7f64a2abe1061e092d28737",
+      "sha256": "f7734e98c523732b19c2567905a1682a4d5d10165c74f65285737c29676e3bc5"
+    },
+    {
+      "path": "TS_BPP_Experiment_Execution_Playbook.md",
+      "expected_sha256": "1e48fba66d256eb3018be9927c7c80d01db855003e7b20265fcf25e548a463fd",
+      "sha256": "f8e43f2d96793618a98e03dab47ffcadb43770478f5af0363061f4327c922f9e"
+    },
+    {
+      "path": "implementation/tsbpp/canonical_joint_batch.py",
+      "expected_sha256": "46919ee2fd2ea2fbc51d9b99a205f3439926a0397170722c504baa8a731542de",
+      "sha256": "d77d18c16706c69e032e5be5c6dbbcb29c33394818e0c90608da93e9cc4083a5"
+    },
+    {
+      "path": "implementation/tsbpp/joint_task_batching.py",
+      "expected_sha256": "db36c5077e2402709f9f64386ef7aa107e298f38cc8be69cbe6050e63f0bb487",
+      "sha256": "cc0c9a24037c79a09fa9bd14e0e77b3eaae0c619f919ab5f2bf1e859eccff118"
+    },
+    {
+      "path": "implementation/tsbpp/selection.py",
+      "expected_sha256": "09ce48de90f7a460ec36ad62d9a19f5e87f9e5bbe118785b68a2e41512dfb3d6",
+      "sha256": "aae5464d5021a105ef54c0f216782aa4649e24d0a6a0e6afd0db6c634eeca13f"
+    },
+    {
+      "path": "implementation/tsbpp/joint_workspace.py",
+      "expected_sha256": "a8d38243ba0c91a7ff37341f2cc48c9995ab7c22ef7627f5d4640161851c08fc",
+      "sha256": "6dc7d434475abf8361290dc7fff7a8b2bf274eb730f89f2aedcd55d2c0ba4810"
+    },
+    {
+      "path": "implementation/tests/test_grouped_reference_reads.py",
+      "expected_sha256": null,
+      "sha256": "514dc4b36bf6a10120253db93a45dad4ed21c623fd8c777007b6f45dc122cab4"
+    },
+    {
+      "path": "implementation/tests/test_independent_chunk_batching.py",
+      "expected_sha256": null,
+      "sha256": "ebe9bf3d5a70dbd87552f42513e07d14bff5ec95266caa2c5170639eaa00418e"
+    },
+    {
+      "path": "tools/benchmark_perf08_full_lifecycle.py",
+      "expected_sha256": "317b61f28d8cc6031214ef89290dbf525b3533812179debf2a267ebccccbcdb8",
+      "sha256": "9beedd2e2c4def0a8c7671773f689a57ddd11c28f145d6809c7412065551950e"
+    },
+    {
+      "path": "tools/check_perf08_joint_reference.py",
+      "expected_sha256": "e94aa4ded0e1428e30e32b7857fed15c7e0e7c856e41b2e60c0742f4234caa2c",
+      "sha256": "5c66bfe203b0fa15048fb9da322964cd0ef85b8e1fd321c58003ddbec15a18dd"
+    },
+    {
+      "path": "tools/check_joint_loader_nccl.py",
+      "expected_sha256": null,
+      "sha256": "eec3a322ef52974c5efcad67dcc2af75bfbd3a05cce10a8c9cc59e11b034b559"
+    }
+  ],
+  "benchmark_source": "/home/guanchenhao/TS_BPP_perf08_review",
+  "formal_training_started": false
+}

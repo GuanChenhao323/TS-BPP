@@ -36,19 +36,27 @@ class AlternatingChunkGlobalEncoder(nn.Module):
             return checkpoint(block, tokens, use_reentrant=False)
         return block(tokens)
 
+    def _encode_independent_chunks(self, chunks, blocks):
+        groups = {}
+        for index, chunk in enumerate(chunks):
+            groups.setdefault(len(chunk), []).append(index)
+        outputs = [None] * len(chunks)
+        for indices in groups.values():
+            encoded = torch.stack([chunks[index] for index in indices])
+            for block in blocks:
+                encoded = self._apply_block(block, encoded)
+            for index, value in zip(indices, encoded.unbind(0)):
+                outputs[index] = value
+        return outputs
+
     def forward(self, chunks: list[Tensor]):
         if not chunks or any(x.ndim != 2 or x.shape[1] != self.dim or len(x) == 0 for x in chunks):
             raise ValueError("Supply nonempty, unpadded [Pj,D] chunks for one prompt")
-        payload = []
-        for chunk in chunks:
-            encoded = chunk.unsqueeze(0)
-            for block in self.local:
-                encoded = self._apply_block(block, encoded)
-            payload.append(encoded[0])
+        payload = self._encode_independent_chunks(chunks, self.local)
         contextual = payload
         lengths = [len(x) for x in payload]
         for local_block, global_block in zip(self.chunk, self.global_blocks):
-            contextual = [self._apply_block(local_block, x.unsqueeze(0))[0] for x in contextual]
+            contextual = self._encode_independent_chunks(contextual, (local_block,))
             joined = self._apply_block(global_block, torch.cat(contextual).unsqueeze(0))[0]
             contextual = list(joined.split(lengths))
         return torch.cat(payload), torch.cat(contextual)

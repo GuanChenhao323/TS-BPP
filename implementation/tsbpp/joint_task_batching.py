@@ -3,14 +3,82 @@
 This data entry point supplies all native task batches in an epoch. It does not
 certify labels, calibration, workspace persistence, or benchmark readiness.
 Prompt and query selection use torch RNG; outer distributed loaders own rank
-sharding. No tensors are encoded, normalized, or moved to a device here.
+sharding. Source readers do not encode or normalize inputs. The prepared-loader
+resolver retains configured memory pinning and moves the completed batch.
 """
+from dataclasses import dataclass
+from concurrent.futures import Future, ThreadPoolExecutor
+
 import numpy as np
 import torch
 
 from behavior_prompting.train_network.dataset.batched_dataset import BatchedByTaskDataset
 
 from .canonical_joint_batch import CanonicalJointBatchAdapter, QueryStart
+
+
+@dataclass(frozen=True)
+class JointSourcePlan:
+    task_name: str
+    prompt_uid: str
+    queries: tuple[QueryStart, ...]
+    paired_prompt_uid: str | None
+    third_prompt_uid: str | None
+    selected_indices: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class JointMaterialization:
+    payload: Future
+
+
+class JointMaterializationDataset(torch.utils.data.Dataset):
+    """Keep planning on the loader thread; the worker only reads fixed sources."""
+
+    def __init__(self, source):
+        if not isinstance(source, JointBatchedByTaskDataset):
+            raise TypeError('Require the native causal task dataset')
+        self.source = source
+        self.executor = None
+
+    def __len__(self):
+        return len(self.source)
+
+    def __getitem__(self, index):
+        plan = self.source.plan_batch(index)
+        if self.executor is None:
+            self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='joint-source-reader')
+        return JointMaterialization(self.executor.submit(self.source.materialize_plan, plan))
+
+    def close(self):
+        if self.executor is not None:
+            self.executor.shutdown(wait=True)
+            self.executor = None
+
+
+class MaterializedJointLoader:
+    """Resolve the prepared loader's own lookahead, without advancing its iterator."""
+
+    def __init__(self, loader, source, device, *, pin_memory=False):
+        self.loader, self.source, self.device = loader, source, device
+        self.pin_memory = pin_memory
+
+    def __len__(self):
+        return len(self.loader)
+
+    def __iter__(self):
+        from accelerate.utils import send_to_device
+        from torch.utils.data._utils.pin_memory import pin_memory
+        try:
+            for pending in self.loader:
+                if not isinstance(pending, JointMaterialization):
+                    raise TypeError('Prepared training loader must yield a fixed-source materialization')
+                batch = pending.payload.result()
+                if self.pin_memory:
+                    batch = pin_memory(batch)
+                yield send_to_device(batch, self.device, non_blocking=True)
+        finally:
+            self.source.close()
 
 
 def take_single_joint_batch(items):
@@ -102,7 +170,7 @@ class JointBatchedByTaskDataset(BatchedByTaskDataset):
                 or not np.array_equal(self._error_correction_mask(), self._ec)):
             raise ValueError('Native epoch selection changed; rebuild the joint task dataset')
 
-    def __getitem__(self, index):
+    def plan_batch(self, index):
         self._check_snapshot()
         task_name = self.dataset_index_to_task_name[index]
         positions, episodes, prompts = self._plans[task_name]
@@ -128,9 +196,28 @@ class JointBatchedByTaskDataset(BatchedByTaskDataset):
         selected = eligible[torch.randperm(len(eligible))[:size].numpy()]
         queries = [QueryStart(self._episode_uids[int(row[1])], int(row[0]))
                    for row in self._indices[selected]]
+        return JointSourcePlan(task_name, prompt_uid, tuple(queries), alternate_uid, third_uid,
+                               tuple(int(position) for position in selected))
+
+    def materialize_plan(self, plan):
+        self._check_snapshot()
+        if not isinstance(plan, JointSourcePlan) or plan.task_name not in self._plans:
+            raise ValueError('Require a source plan from the current native task dataset')
+        selected = np.asarray(plan.selected_indices, dtype=np.int64)
+        positions = self._plans[plan.task_name][0]
+        if (not len(selected) or len(np.unique(selected)) != len(selected)
+                or not np.isin(selected, positions).all()):
+            raise ValueError('Source plan query indices must belong to the selected native task')
+        queries = tuple(QueryStart(self._episode_uids[int(row[1])], int(row[0]))
+                        for row in self._indices[selected])
+        if queries != plan.queries:
+            raise ValueError('Source plan query identities disagree with the native source indices')
+        prompt_uid, alternate_uid, third_uid = (plan.prompt_uid, plan.paired_prompt_uid,
+                                               plan.third_prompt_uid)
+        excluded = {uid for uid in (prompt_uid, alternate_uid, third_uid) if uid is not None}
         batch = self.adapter.build_batch(
             prompt_uid, queries, paired_prompt_uid=alternate_uid, third_prompt_uid=third_uid)
-        batch['sampling'] = dict(task_name=task_name, native_epoch_batches=len(self),
+        batch['sampling'] = dict(task_name=plan.task_name, native_epoch_batches=len(self),
                                  native_query_indices=selected.tolist(),
                                  prompt_first=True, distinct_episode=True,
                                  paired_prompt_reserved=alternate_uid,
@@ -141,6 +228,9 @@ class JointBatchedByTaskDataset(BatchedByTaskDataset):
                                  valid_action_targets=sum(int(step['action_valid'].sum())
                                                           for step in batch['steps']))
         return batch
+
+    def __getitem__(self, index):
+        return self.materialize_plan(self.plan_batch(index))
 
 
 class JointValidationDataset(torch.utils.data.Dataset):

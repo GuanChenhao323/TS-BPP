@@ -211,7 +211,8 @@ def _logical_denominators(items):
 
 
 def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autocast, backward=None,
-                                no_sync=None, visual_protocol=None):
+                                no_sync=None, visual_protocol=None,
+                                single_microbatch_fast_path=True):
     """Accumulate one exact logical batch with shared prompt graphs.
 
     Query-dependent W-CRPA locator/effect support and invariance support are
@@ -219,6 +220,8 @@ def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autoc
     first, then divided by the true whole-logical-batch denominator. Prompt-only
     CRPA/selection/boundary/requirement objectives are evaluated on every
     microbatch leaf graph but scaled by 1/N so they contribute exactly once.
+    A single-microbatch fast path combines all components in one backward and
+    preserves the same shared-frontier VJP, AMP scaling and rank-mean reduction.
     """
     size = len(batch['query_uids'])
     if type(microbatch_size) is not int or microbatch_size < 1 or not size:
@@ -276,22 +279,33 @@ def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autoc
     if policy.supervision_mode == 'weak_progress':
         dynamic_keys.update(('locator', 'match'))
     shared_keys = {'selection', 'boundary', 'progress', 'requirement_consistency'}
+    if type(single_microbatch_fast_path) is not bool:
+        raise ValueError('single_microbatch_fast_path must be bool')
+    # When one microbatch is the complete local logical batch, its detached
+    # denominators are already final. Separate VJPs and gradient re-injection
+    # are unnecessary. Keep the general path for actual multi-microbatch runs
+    # and for direct equivalence regression (flag=False).
+    single_microbatch = single_microbatch_fast_path and len(parts) == 1
+    dynamic_gradient_calls = 0
+    gradient_injection_backward_calls = 0
 
     targets = [parameter for parameter in policy.parameters() if parameter.requires_grad]
     targets.extend(frontier.leaves.values())
-    dynamic_gradients = {
+    dynamic_gradients = ({} if single_microbatch else {
         key: [None] * len(targets) for key in dynamic_keys
-    }
+    })
     dynamic_numerators = {key: 0. for key in dynamic_keys}
     shared_denominators_initialized = False
 
     def accumulate_dynamic(key, component, count):
+        nonlocal dynamic_gradient_calls
         if count <= 0:
             return
         dynamic_numerators[key] += float(component.detach()) * count
-        if weights[key] <= 0:
+        if weights[key] <= 0 or single_microbatch:
             return
         numerator = component * count
+        dynamic_gradient_calls += 1
         gradients = torch.autograd.grad(
             numerator, targets, retain_graph=True, allow_unused=True)
         slots = dynamic_gradients[key]
@@ -349,9 +363,17 @@ def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autoc
             weighted = []
             for key, component in objective.components.items():
                 if key in dynamic_keys:
-                    # Its exact whole-batch gradient is injected after the true
-                    # neural denominator is known.
-                    weighted.append(component * 0)
+                    if single_microbatch:
+                        # The component already includes the exact local-batch
+                        # denominator. Preserve the original zero-support graph
+                        # touch; do not turn an unknown target into supervision.
+                        supported = objective.denominators[key] > 0
+                        logical_components[key] = float(component.detach()) if supported else 0.
+                        weighted.append(component * (weights[key] if supported else 0.))
+                    else:
+                        # Its whole-batch gradient is injected only after all
+                        # microbatch denominators are known.
+                        weighted.append(component * 0)
                     continue
                 if key in shared_keys:
                     factor = 1. / len(parts)
@@ -369,6 +391,8 @@ def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autoc
             reports.append(policy.get_training_report())
 
         for key in dynamic_keys:
+            if single_microbatch:
+                continue
             denominator = totals[key]
             if denominator <= 0:
                 continue
@@ -377,6 +401,7 @@ def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autoc
                      for target, gradient in zip(targets, dynamic_gradients[key])
                      if gradient is not None]
             if terms and weights[key] > 0:
+                gradient_injection_backward_calls += 1
                 backward(sum(terms) * (weights[key] / denominator))
                 frontier.accumulate()
         prompt_backwards = frontier.backward()
@@ -390,7 +415,10 @@ def backward_joint_logical_batch(model, policy, batch, *, microbatch_size, autoc
         full_model_support_prepass=False, query_forward_calls=len(parts),
         prompt_forward_calls=int(prompt_is_raw) * (
             1 + int(paired_encoding is not None) + int(third_encoding is not None)),
-        prompt_backward_calls=prompt_backwards, temporal_visual=visual_report)
+        prompt_backward_calls=prompt_backwards, temporal_visual=visual_report,
+        backward_execution=('single_microbatch_joint' if single_microbatch else 'general_dynamic_vjp'),
+        dynamic_gradient_calls=dynamic_gradient_calls,
+        gradient_injection_backward_calls=gradient_injection_backward_calls)
 
 
 def evaluate_joint_logical_batch(model, policy, batch, *, microbatch_size, autocast):

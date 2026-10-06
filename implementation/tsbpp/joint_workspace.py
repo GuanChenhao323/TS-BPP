@@ -21,7 +21,10 @@ from accelerate.data_loader import prepare_data_loader
 
 from .canonical_joint_batch import CanonicalJointBatchAdapter
 from .epoch_resume import EpochResumeMixin
-from .joint_task_batching import JointBatchedByTaskDataset, JointValidationDataset, take_single_joint_batch
+from .joint_task_batching import (
+    JointBatchedByTaskDataset, JointValidationDataset, take_single_joint_batch,
+    JointMaterializationDataset, MaterializedJointLoader,
+)
 from .logical_batch_gradients import backward_joint_logical_batch, evaluate_joint_logical_batch
 from .native_training_workspace import TrainPolicyWorkspace
 from .structured_training import JointStructuredDiffusionPolicy
@@ -40,46 +43,13 @@ def joint_execution_source_receipt():
 
 
 def _gradient_coverage(policy):
-    result = {}
-    for name, parameter in policy.named_parameters():
-        module = '.'.join(name.split('.')[:2]) if name.startswith('obs_encoder.') else name.split('.')[0]
-        item = result.setdefault(module, dict(trainable=0, finite=True, nonzero=0))
-        item['trainable'] += int(parameter.requires_grad)
-        if parameter.grad is not None:
-            item['finite'] &= bool(torch.isfinite(parameter.grad).all())
-            item['nonzero'] += int(bool(parameter.grad.any()))
-    return result
+    from .gradient_diagnostics import gradient_coverage
+    return gradient_coverage(policy)
 
 
 def _effect_gradient_diagnostics(policy, *, detailed=False):
-    """Summarize effect-verifier/evidence gradients after the real logical backward."""
-    prefixes = ('obs_encoder.verifier.', 'obs_encoder.evidence_encoder.')
-    summary, details = {}, {}
-    for prefix in prefixes:
-        rows, trainable, nonzero = [], 0, 0
-        squared, maximum, finite = 0.0, 0.0, True
-        for name, parameter in policy.named_parameters():
-            if not name.startswith(prefix) or not parameter.requires_grad:
-                continue
-            trainable += 1
-            gradient = parameter.grad
-            present, norm = gradient is not None, 0.0
-            if present:
-                finite &= bool(torch.isfinite(gradient).all())
-                if torch.isfinite(gradient).all():
-                    value = gradient.detach().float()
-                    norm = float(value.norm())
-                    squared += norm * norm
-                    maximum = max(maximum, float(value.abs().max()))
-                    nonzero += int(norm > 0)
-            if detailed:
-                rows.append(dict(name=name, grad_present=present, grad_l2=norm))
-        summary[prefix[:-1]] = dict(trainable=trainable, nonzero=nonzero,
-                                   finite=finite, grad_l2=squared ** .5,
-                                   grad_abs_max=maximum)
-        if detailed:
-            details[prefix[:-1]] = rows
-    return dict(summary=summary, parameters=details if detailed else None)
+    from .gradient_diagnostics import effect_gradient_diagnostics
+    return effect_gradient_diagnostics(policy, detailed=detailed)
 
 
 class JointTrainPolicyWorkspace(TrainPolicyWorkspace):
@@ -150,7 +120,11 @@ class JointTrainPolicyWorkspace(TrainPolicyWorkspace):
     def prepare_epoch_dataloaders(self, accelerator, training, validation):
         if len(validation) < accelerator.num_processes:
             raise ValueError('Require at least one validation batch per rank for native epoch reductions')
-        training = accelerator.prepare(training)
+        source = training.dataset
+        if not isinstance(source, JointMaterializationDataset):
+            raise TypeError('Training requires main-process source planning')
+        training = MaterializedJointLoader(accelerator.prepare(training), source, accelerator.device,
+            pin_memory=bool(training.pin_memory) and accelerator.device.type == 'cuda')
         # Keep native equal-sized training shards/optimizer steps. Validation
         # must not pad by repeating leading batches; it has no DDP backward.
         validation = prepare_data_loader(validation, device=accelerator.device,
@@ -205,9 +179,11 @@ class JointTrainPolicyWorkspace(TrainPolicyWorkspace):
             visual_history=settings.get('visual_history', 'dense'))
 
     def make_train_batch_dataset(self, cfg, dataset, dataloader_config, prompt_dataset):
+        if dataloader_config.get('num_workers', 0) != 0:
+            raise ValueError('Source planning must run in the training process, not DataLoader workers')
         data = JointBatchedByTaskDataset(self._adapter(dataset), dataloader_config,
                                         balanced=cfg.training.group_dataloader_by_task.balanced)
-        return data, {**dataloader_config, 'batch_size': 1, 'collate_fn': take_single_joint_batch,
+        return JointMaterializationDataset(data), {**dataloader_config, 'batch_size': 1, 'collate_fn': take_single_joint_batch,
                       'worker_init_fn': initialize_joint_loader_worker}
 
     def make_validation_batch_dataset(self, cfg, dataset, dataloader_config):
@@ -298,6 +274,9 @@ class JointTrainPolicyWorkspace(TrainPolicyWorkspace):
                 'reviewed_pair_without_supported_query' if 'pair_supervision' in batch else
                 'no_reviewed_pair_supplied'),
             paired_prompt_uid=batch.get('paired_prompt_uid'), formal_ready=False)
+        output['backward_execution'] = record.get('backward_execution')
+        output['dynamic_gradient_calls'] = record.get('dynamic_gradient_calls')
+        output['gradient_injection_backward_calls'] = record.get('gradient_injection_backward_calls')
         output['temporal_visual'] = record.get('temporal_visual')
         path = Path(self.output_dir) / f'joint_updates_rank{accelerator.process_index}.jsonl'
         with path.open('a', encoding='ascii', newline='\n') as stream:

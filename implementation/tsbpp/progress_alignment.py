@@ -114,14 +114,11 @@ class ProgressStateEncoder(nn.Module):
         return F.normalize(encoded.float(), dim=-1, eps=1e-8)
 
     def encode_chunks(self, chunks: list[Tensor]) -> Tensor:
-        if not chunks:
-            raise ValueError("Progress prompt needs nonempty chunks")
-        rows = []
-        for chunk in chunks:
-            if chunk.ndim != 2:
-                raise ValueError("Each progress chunk must be [N,D]")
-            rows.append(self._pool(chunk.unsqueeze(0))[0])
-        return torch.stack(rows)
+        from .crpa_execution import pack_progress_chunks
+        tokens, padding = pack_progress_chunks(chunks, self.dim)
+        # Readouts remain independent across chunks. The existing _pool checks
+        # finiteness/nonempty support; padding carries no source evidence.
+        return self._pool(tokens, padding_mask=padding)
 
     def encode_current(self, current_tokens: Tensor, padding_mask: Tensor | None = None) -> Tensor:
         return self._pool(current_tokens, padding_mask=padding_mask)
@@ -130,18 +127,19 @@ class ProgressStateEncoder(nn.Module):
         """Detached per-chunk state-content summaries for anti-collapse anchoring."""
         if not chunks:
             raise ValueError("Progress prompt needs nonempty chunks")
-        targets = []
-        for chunk in chunks:
-            if (chunk.ndim != 2 or chunk.shape[-1] != self.dim
-                    or not chunk.is_floating_point() or not torch.isfinite(chunk).all()
-                    or len(chunk) < 1):
-                raise ValueError("Progress content target chunks must be finite [N,D]")
-            # Functional LN keeps the reconstruction target independent of the
-            # trainable pooling LayerNorm parameters; target-side gradients are
-            # stopped below, including to the shared visual backbone.
-            summary = F.layer_norm(chunk, (self.dim,)).mean(0)
-            targets.append(F.normalize(summary, dim=-1, eps=1e-8))
-        return torch.stack(targets).detach()
+        from .crpa_execution import pack_progress_chunks
+        tokens, padding = pack_progress_chunks(chunks, self.dim)
+        if not torch.isfinite(tokens).all():
+            raise ValueError("Progress content target chunks must be finite [N,D]")
+        # Functional LN and target-side detach are unchanged. Reduce each
+        # chunk's real tokens, excluding shape-only padding from its mean.
+        content = F.layer_norm(tokens, (self.dim,))
+        if padding is None:
+            summary = content.mean(1)
+        else:
+            content = content.masked_fill(padding[..., None], 0)
+            summary = content.sum(1) / (~padding).sum(1, keepdim=True).to(content.dtype)
+        return F.normalize(summary, dim=-1, eps=1e-8).detach()
 
     def content_anchor_loss(self, progress: Tensor, targets: Tensor) -> Tensor:
         """Prevent a constant progress code without imposing a time/stage label."""
@@ -204,80 +202,9 @@ class SoftMonotoneAligner(nn.Module):
         n, m = scores.shape
         drop = scores.new_tensor(self.drop_score)
 
-        # Forward log partition at lattice vertices.
-        alpha = [[None for _ in range(m + 1)] for _ in range(n + 1)]
-        alpha[0][0] = scores.new_zeros(())
-        for i in range(1, n + 1):
-            alpha[i][0] = alpha[i - 1][0] + drop
-        for j in range(1, m + 1):
-            alpha[0][j] = alpha[0][j - 1] + drop
-        for i in range(1, n + 1):
-            for j in range(1, m + 1):
-                alpha[i][j] = self._logsumexp((
-                    alpha[i - 1][j] + drop,
-                    alpha[i][j - 1] + drop,
-                    alpha[i - 1][j - 1] + scores[i - 1, j - 1],
-                ))
-        log_z = alpha[n][m]
-
-        # Backward suffix partition from lattice vertices.
-        beta = [[None for _ in range(m + 1)] for _ in range(n + 1)]
-        beta[n][m] = scores.new_zeros(())
-        for i in range(n - 1, -1, -1):
-            beta[i][m] = beta[i + 1][m] + drop
-        for j in range(m - 1, -1, -1):
-            beta[n][j] = beta[n][j + 1] + drop
-        for i in range(n - 1, -1, -1):
-            for j in range(m - 1, -1, -1):
-                beta[i][j] = self._logsumexp((
-                    drop + beta[i + 1][j],
-                    drop + beta[i][j + 1],
-                    scores[i, j] + beta[i + 1][j + 1],
-                ))
-
-        matches = []
-        for i in range(n):
-            row = []
-            for j in range(m):
-                value = alpha[i][j] + scores[i, j] + beta[i + 1][j + 1] - log_z
-                row.append(value.exp())
-            matches.append(torch.stack(row))
-        match = torch.stack(matches)
-
-        left_drop = torch.stack([
-            torch.stack([
-                (alpha[i][j] + drop + beta[i + 1][j] - log_z).exp()
-                for j in range(m + 1)
-            ]).sum()
-            for i in range(n)
-        ])
-        right_drop = torch.stack([
-            torch.stack([
-                (alpha[i][j] + drop + beta[i][j + 1] - log_z).exp()
-                for i in range(n + 1)
-            ]).sum()
-            for j in range(m)
-        ])
-
-        # Exact joint posterior for two consecutive chunks on one axis both
-        # being matched, while any number of chunks on the other axis may be
-        # dropped between their matched endpoints.
-        left_transition = scores.new_zeros(max(n - 1, 0), m, m)
-        for i in range(n - 1):
-            for j in range(m - 1):
-                for k in range(j + 1, m):
-                    log_p = (alpha[i][j] + scores[i, j]
-                             + (k - j - 1) * drop + scores[i + 1, k]
-                             + beta[i + 2][k + 1] - log_z)
-                    left_transition[i, j, k] = log_p.exp()
-        right_transition = scores.new_zeros(max(m - 1, 0), n, n)
-        for j in range(m - 1):
-            for i in range(n - 1):
-                for k in range(i + 1, n):
-                    log_p = (alpha[i][j] + scores[i, j]
-                             + (k - i - 1) * drop + scores[k, j + 1]
-                             + beta[k + 1][j + 2] - log_z)
-                    right_transition[j, i, k] = log_p.exp()
+        from .crpa_execution import exact_alignment_posteriors
+        match, left_drop, right_drop, log_z, left_transition, right_transition = (
+            exact_alignment_posteriors(scores, drop))
         return SoftAlignment(match, left_drop, right_drop, log_z, scores,
                              left_transition, right_transition)
 

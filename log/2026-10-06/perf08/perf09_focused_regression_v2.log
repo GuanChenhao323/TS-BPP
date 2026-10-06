@@ -1,0 +1,12 @@
+test_dense_mixed_missing_reference_and_shuffled_sources (test_grouped_reference_reads.GroupedReferenceReadTests) ... ok
+test_prepared_loader_preserves_sources_rng_and_last_batch_state (test_grouped_reference_reads.GroupedReferenceReadTests) ... ok
+test_source_plan_materialization_is_rng_free_and_thread_order_independent (test_grouped_reference_reads.GroupedReferenceReadTests) ... ok
+test_sparse_mixed_missing_reference_and_shuffled_sources (test_grouped_reference_reads.GroupedReferenceReadTests) ... ok
+test_cuda_bf16_ragged_checkpointed (test_independent_chunk_batching.IndependentChunkBatchingTests) ... ok
+test_double_ragged_checkpointed (test_independent_chunk_batching.IndependentChunkBatchingTests) ... ok
+test_double_ragged_uncheckpointed (test_independent_chunk_batching.IndependentChunkBatchingTests) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 9.180s
+
+OK

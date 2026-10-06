@@ -1,6 +1,6 @@
 # TS-BPP：研究动机、理论建模与完整算法实现规范
 
-> 版本：**TSBPP-METHOD-20261005-CRPA-2.1**。配套主文档：[`TS_BPP_Experiment_Execution_Playbook.md`](TS_BPP_Experiment_Execution_Playbook.md)。
+> 版本：**TSBPP-METHOD-20261005-CRPA-2.2**。配套主文档：[`TS_BPP_Experiment_Execution_Playbook.md`](TS_BPP_Experiment_Execution_Playbook.md)。
 > 方法变更记录：**MCR-20261005-CRPA-02**。用户已批准 Learned Cross-Realization Progress Alignment（CRPA）作为最终 W 研究路线，并要求方法级修改直接同步这两份主文档。
 > 本次核对基线：`48cf6bef40ec2e1ba297b2be14f402b6726f4b7b`，分支 `review/effect-progress-contract-20261005`。这是**研究规范与实现审查**，不是训练成功或恢复能力报告。
 > 范围：LIBERO / LIBERO-Gen；Chain 优先，Combination 保留。DrawAnything 已停止执行。旧主文档的全部内容按原 blob 无损保存在 [`research/archive/20261005_before_crpa_contract_sync/TS_BPP_Method_Theory_Implementation.md`](research/archive/20261005_before_crpa_contract_sync/TS_BPP_Method_Theory_Implementation.md)。旧内容不是第二套并行生效规范。
@@ -34,6 +34,107 @@
 不明白、缺来源、代码与规范冲突时，先报告受影响文件、实际输入输出和备选处理；不得自己换方法。结果不好先审查数据、实现、优化、评测，不删模块、难任务、失败样本或改变成功判据。新数据写新目录，保留所有失败回执，不覆盖官方数据或运行冻结源码。禁止编造命令、API、测试通过数、成功率和训练 ETA。任何新增标签/输入、损失定义、对齐拓扑、容量、数据或预算变化须在两份主文档同步记录，再按授权执行。
 
 主研究不人工添加操作阶段标签。离线物理审计可以使用已批准的 P 证据，但必须与 W 的特征、目标、阈值拟合和推理隔离；仅仅“没有送到推理输入”不足以证明没有使用特权监督。
+
+### M0.4 ENG-20261005-PERF-08：等价计算优化，不改研究目标
+
+本轮源码锁：`c80a695b56f442ea430044f89ce2856e3defe6ad`。交付是可核对原 blob 的源补丁，不是已推送 commit 或已测 GPU 吞吐。改动直接进入本方法文档与实验文档；旧工程回执保留历史，不回填成功状态。
+
+**已经写入本补丁的执行修改：**
+
+1. `logical_batch_gradients.py`：单个微批已覆盖整卡 logical batch 时，全部真实分母已经获得，将 locator/match/invariance 与其他损失联合反传；不再逐项 `autograd.grad(retain_graph=True)`、保存全参数梯度、再逐项注入。共享 prompt/visual frontier 的 VJP、AMP loss scaling、rank-mean 同步保留。多微批仍走旧通用路径，`single_microbatch_fast_path=False` 可作同方法旧执行参照，不是消融 loss。
+2. `structured_training.py`：A–B、A–C、B–C 每个 alignment 计算一次，在 pair/boundary/requirement/cycle 间共享可微结果。保持原三组 pair 平均及全部 cycle 方向，不做跨 update 缓存。
+3. `progress_alignment.py` 与新 `crpa_execution.py`：前向/后向 lattice 按反对角线批量执行；匹配与 drop 后验向量化；精确端点联合后验按源行分块计算。它仍是原 match/drop pair-HMM、同 log-sum-exp 与 FP32 契约，绝非用边缘概率乘积近似 joints。联合输出的总大小依旧是 `O(N*M*(N+M))`，优化不消除这个方法成本。
+4. prompt progress pooling 与 detached content targets 按 chunk batch 计算，保留独立 readout、真实 token mask、token-order、native 内容与 target detach。没有减少结构区域、动作或历史输入。
+5. `joint_workspace.py` 与新 `gradient_diagnostics.py`：每个参数仍逐项检查有限性和是否有梯度，但把标量留在设备端汇成表，再按设备一次回传。效果梯度的统计和 detailed 输出字段保留；不靠取消检查提高利用率。
+
+**本轮刻意未改：** DataLoader worker/RNG 协议、DDP reducer/归约顺序、逐 rank mean 目标定义、loss 系数/软目标/阈值、三提示数量、第二次动作条件预测、正式 epoch/final EMA，以及数据/推理输入。非零更新、真实 GPU/NCCL 吞吐和成功率必须由 SSH 执行后单列回执。
+
+### ENG-20261006-PERF08-JOINT-REF-01: approved numerical acceptance reference
+
+The user approved ordinary weighted joint backward as the reference for the
+single-full-local-microbatch fast path on 2026-10-06. Gradient and update tolerances
+are unchanged. Old-general-versus-fast drift is retained as measured execution
+drift, not claimed to preserve the old finite-precision update trajectory.
+The original BF16 comparison failed at 52 parameter coordinates; the independent
+small native direct-joint comparison passed with max parameter difference 1.86e-9.
+The two imported native CPU/CUDA BF16 acceptance tests now pass against the direct
+reference. A real LIBERO TRAIN batch100 also passed loss/support, raw and clipped
+gradient, AdamW parameter and production EMA checks with the same tolerances.
+Maximum parameter/EMA difference was 5.89109e-5; no coordinates failed.
+Six NCCL ranks on GPUs 0-5 each completed 40 optimizer/scheduler/EMA updates.
+After ten warmup updates, thirty measured maximum-rank update intervals had
+median 7.96424 s, mean 8.36849 s and P90 9.90890 s. This misses the user's
+2-3.5 s/update requirement; formal long training remains stopped.
+A separate single-GPU phase profile measured serial CPU data assembly at
+3.05-3.34 s and logical forward/backward at 4.15-5.11 s for three post-warmup
+updates. Inclusive module CUDA event spans contain host-induced idle gaps and
+must not be summed or called GPU kernel busy time. Progress encoder parent
+forward hooks do not cover its directly called methods; absent events do not
+mean zero work. Single-GPU profiling does not measure distributed communication.
+Receipts: log/2026-10-06/perf08/real_batch100_acceptance.json and
+log/2026-10-06/perf08/six_gpu_benchmark_summary.json. These are engineering
+acceptance results, not evidence of learned weak targets or rollout success.
+
+### ENG-20261006-PERF09-SOURCE-EXECUTION-01: bounded loading and chunk execution
+
+Grouped comparison-reference reads use the existing native grouped reader,
+preserving source identities, row order, masks and causal reference plans.
+Equal-length prompt chunks are stacked only along the independent batch axis;
+local attention still operates within each chunk and global attention retains
+the original joined topology. No chunk, layer, history, prompt or loss is removed.
+
+Training source selection remains on the prepared-loader thread in the original
+RNG order. An immutable source plan is materialized by one CPU reader thread.
+The resolver uses the Accelerate loader's existing lookahead without advancing
+extra indices. It pins the resolved tensor tree using the configured native
+CUDA pinning rule before device transfer. Worker count for planning remains zero;
+augmentation and model execution remain on the training thread. Pending work is
+closed on iterator completion; exact mid-epoch resume is not claimed.
+
+Seven focused CPU/CUDA regressions passed, including checkpointed chunk loss,
+input/parameter gradients and optimizer updates, grouped dense/sparse references,
+RNG-free materialization and prepared-loader source/RNG/end flags. A real TRAIN
+batch100 passed the independent ordinary joint-backward reference at unchanged
+tolerances: zero mismatching raw/clipped gradient, parameter and production EMA
+coordinates; maximum parameter/EMA difference 5.90575e-5. Actual CUDA transfer
+checks found all 67 tensor leaves pinned in each of two resolved batches.
+
+Six NCCL ranks on GPUs 0-5 each completed forty full optimizer/scheduler/EMA
+updates. After ten warmup updates, thirty maximum-rank intervals had median
+5.10721 s, mean 5.46701 s and P90 6.81604 s; range 4.11058-7.92827 s.
+Intervals decreased during the run, so this is not claimed settled throughput.
+The requested 2-3.5 s/update budget remains unmet and formal training is stopped.
+A fresh bounded 100-update measurement (60 warmup, 40 measured) is running.
+Six-rank uneven-loader regression also passed on synthetic native source data:
+thirteen outer batches padded to eighteen across six ranks, two full epochs,
+exact source/input and CPU/CUDA RNG comparison with intervening training draws,
+real pinned tensor leaves, original last-batch flags and executor close/recreate.
+This fixture does not itself validate real A/B/C supervision or model backward.
+Existing broader fixture failures are retained; the repository is not claimed
+globally test-clean. No method, target, loss coefficient, threshold, epoch,
+three-prompt rule or final-EMA protocol changes are part of this revision.
+
+### M0.5 核心问题与辅助训练机制的再审查
+
+核心仍是：从单条行为提示中保留任务要求、允许可替换的执行方式；失败后根据当前世界与本次执行证据重新选择尚未满足的要求。**三提示、pair-HMM 或第二次去噪预测本身不是核心贡献。**
+
+| 机制 | 实际作用 | 能支持的结论与限制 |
+|---|---|---|
+| A–B 跨实现对应 | 给没有人工阶段标签的 W 提供内容对应/弱进度训练信号 | 是当前 W 的一个实现选择；对应不是真实效果，更不是因果必要性 |
+| 同 query/同噪声的 A/B 去噪预测一致性 | 对“换成同要求另一合法示范”施加行为层面的不变性约束 | 比单纯 sparse gate 更贴近 replaceability；但 actor 忽略 prompt 也能降低此损失，必须有 wrong-requirement 对照 |
+| C 与三向 cycle | 检查跨示范对应的传递一致性 | 额外正则，不是单示范部署的必要条件；三方一致也可能一致地错误 |
+| 历史比较起点 r 与当前 t | 为“本次实际前后变化”提供因果时间内的观测证据 | 不等于证明机器人动作是变化的唯一原因；缺 r 不妨碍当前定位/动作训练 |
+| recovery correction BC | 教 actor 从实际失败状态采取可执行纠正 | 正确定位不自动等于会恢复；只截 correction suffix 还需确认保留失败前缀的观测可读性 |
+
+BPP 原论文 §3.3 已利用同任务其他示范的 query 做训练，没有显式跨示范对应标签，并非没有任何跨实现泛化压力。其 prompt lookup 是当前观测驱动的注意力，不是强制按时钟单向推进的程序；不得把“原 BPP 必然按动作时间推进、不能重新定位”当作已证明前提。它还指出 task grouping 决定策略能否保留示范指定的抓取方式；因此不能把所有路径差异都标成冗余。
+
+**独立方法判断：** 单提示部署没有因多提示训练而改变，但把 C、全三组 alignment、两次 actor 预测都视为不可撤回的理论必需，会造成设计膨胀。当前保留已批准配置，先消除等价冗余；后续若在配套实验中 C 不能产生独立收益，应提出“pair 核心、triplet 辅助消融”的方法修订，不能凭性能预算静默删掉它。第二次动作预测则需以真实 prompt 敏感性而非仅 L_inv 下降证明价值。
+
+**关键可辨识性风险：** 当前 W effect target 是两个状态后验的 crossing 近似。若参考与当前实际相同、两边后验均为 `[0.5,0.5]`，该式仍给 crossing=0.25；confidence 可能将其屏蔽，但这不能使 crossing 在一般情况下成为物理真值。与 teacher 一致的 Verifier 可能只是复制同一 progress 空间的偏差。三提示 cycle 不能自动解决这一点。必须分别验证内容对应、真实效果辨别、失败后动作，而非把三者称作一个已验证概率。
+
+**新增数值风险（只登记，未改 loss）：** 对20个 logit=0的区间，noisy-OR 给 `1-2^-20`，现有 eps=1e-6 clamp 可使区间概率处于上限，从而全部边界梯度为0。CPU 合成复现不证明实际训练已发生同样饱和。SSH 在既定真实 batch 上记录未截断概率及截断比例即可核实；本补丁不修改 clamp、初始化或目标。若真实出现大面积饱和，应单列数值/目标审查，不能提高/降低标签来制造梯度。
+
+外部依据（已阅读，不是本方法有效性证明）：BPP §3.3/§4.1（https://arxiv.org/html/2606.30457v1）；TCC（https://arxiv.org/abs/1904.07846，经典两视频往返不要求三个独立提示）；XIRL（https://proceedings.mlr.press/v164/zakka22a.html）；GTCC（https://openaccess.thecvf.com/content/CVPR2024/html/Donahue_Learning_to_Predict_Activity_Progress_by_Self-Supervised_Video_Alignment_CVPR_2024_paper.html）。这些工作说明跨视频表征/进度研究已有基础，因此创新必须由提示替代性与真实失败下的重新读取带来的控制收益支撑。
 
 ## M1. 固定来源与原代码复用
 

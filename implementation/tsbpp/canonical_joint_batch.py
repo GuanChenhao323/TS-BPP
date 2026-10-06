@@ -26,7 +26,7 @@ import h5py
 import numpy as np
 import torch
 
-from .causal_history import build_causal_unroll, read_native_history, read_native_histories
+from .causal_history import build_causal_unroll, read_native_histories
 from .hdf5_replay import _local_dataset, _native_lowdim_values
 from .structured_batching import collate_causal_unroll
 
@@ -335,7 +335,7 @@ class CanonicalJointBatchAdapter:
 
     def _comparison_reference(self, queries, loaded):
         from .training_reference import sample_past_reference
-        histories, indices, times, present = [], [], [], []
+        histories, indices, times, present, plans, episode_refs = [], [], [], [], [], []
         for query in queries:
             _, clock, source = loaded[query.episode_uid]
             current = int(source.obs_source_index[query.start_query])
@@ -348,9 +348,15 @@ class CanonicalJointBatchAdapter:
                 manual_reset=clock['manual_reset'], query_obs_index=source.obs_source_index,
                 query_action_index=source.act_source_index, start_query=logical, unroll=1,
                 history_size=1, max_history_seconds=self.max_history_seconds)
-            sample = read_native_history(self.refs[query.episode_uid], plan,
-                rgb_keys=(() if self.visual_history == 'sparse_reference_current' else self.rgb_keys),
-                lowdim_keys=self.lowdim_keys)
+            plans.append(plan)
+            episode_refs.append(self.refs[query.episode_uid])
+            indices.append(chosen if valid else -1)
+            times.append(float(clock['obs_time'][chosen]) if valid else 0.)
+            present.append(valid)
+        samples = read_native_histories(episode_refs, plans,
+            rgb_keys=(() if self.visual_history == 'sparse_reference_current' else self.rgb_keys),
+            lowdim_keys=self.lowdim_keys)
+        for sample, valid in zip(samples, present):
             history = {name: sample[name][0] for name in ('history_obs', 'history_pair_valid',
                 'history_offsets', 'history_action_exec', 'history_action_valid', 'history_action_offsets')
                 if name != 'history_obs'}
@@ -362,9 +368,6 @@ class CanonicalJointBatchAdapter:
                 history['history_action_exec'] = torch.zeros_like(history['history_action_exec'])
                 history['history_obs'] = {key: torch.zeros_like(value) for key, value in history['history_obs'].items()}
             histories.append(history)
-            indices.append(chosen if valid else -1)
-            times.append(float(clock['obs_time'][chosen]) if valid else 0.)
-            present.append(valid)
         keys = histories[0].keys()
         history = {key: ({name: torch.stack([item[key][name] for item in histories])
             for name in histories[0][key]} if isinstance(histories[0][key], dict) else

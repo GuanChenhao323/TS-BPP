@@ -1,6 +1,6 @@
 # TS-BPP：数据、训练与实验执行手册
 
-> 版本：**TSBPP-EXPERIMENTS-20261005-CRPA-2.1**。配套规范：[`TS_BPP_Method_Theory_Implementation.md`](TS_BPP_Method_Theory_Implementation.md)。
+> 版本：**TSBPP-EXPERIMENTS-20261005-CRPA-2.2**。配套规范：[`TS_BPP_Method_Theory_Implementation.md`](TS_BPP_Method_Theory_Implementation.md)。
 > 与方法文档共同变更 ID：**MCR-20261005-CRPA-02**。用户已批准 W-CRPA、固定最后一个 EMA checkpoint、扩展主要 Chain primitives 的 recovery data collection。
 > 基线源码：`48cf6bef40ec2e1ba297b2be14f402b6726f4b7b`，review 分支 `review/effect-progress-contract-20261005`。本版是执行规范，不是已完成训练/采集报告。
 > 当前仅执行 LIBERO / LIBERO-Gen；DrawAnything 为停止执行的历史设计。旧完整主文档按原 blob 保存至 [`research/archive/20261005_before_crpa_contract_sync/TS_BPP_Experiment_Execution_Playbook.md`](research/archive/20261005_before_crpa_contract_sync/TS_BPP_Experiment_Execution_Playbook.md)。归档保留全部细节，但与本版冲突的旧指令不再生效。
@@ -51,6 +51,111 @@ SSH代理有限执行顺序：
 6. 以上工程项通过后进入原计划的短健康训练和step-time测量，不追加“先胜过SOTA”等开训前置条件。不因本轮测试通过就直接宣布最终方法交付或恢复成功。
 
 本轮不改：final-EMA、Chain7/Combination13、单query与稀疏视觉、完整模块、loss系数、CRPA对齐拓扑、P/W分离、控制状态机。失败前缀DATA-01和weak crossing的科学有效性SCI-01仍待真实数据/实验核验，不能用数值修复替代。
+
+### E0.5 ENG-20261005-PERF-08：性能修复与有限验收
+
+源基线 `c80a695b56f442ea430044f89ce2856e3defe6ad`，补丁包 `TSBPP_perf_exact_c80a695_20261005.zip`。优化单微批联合反传、三对齐复用、反对角线 DP/精确 joint 分块、progress pooling/content target batching、梯度诊断合并回传；保持三提示/全部损失/现有分母与 rank-mean 语义。不要把本包当作新的方法消融或已测服务器速度。
+
+**本地已执行与未执行分开：** 本包提供精确 posterior 新内核的独立路径枚举、scalar 参照及梯度检查；原 logical/triplet 路径采用锁定源函数摘录配合显式小模型/数据替身；新的诊断模块直接执行。另有真实两进程 CPU/Gloo、不同 rank 效果支持及两次 optimizer 更新对照。它们不是完整 BPP/LIBERO 训练。CUDA 专项在本地无设备，明确 skip；完整 native 小模型测试已提供，但本地缺原 BPP 依赖，未运行。精确数量以包内 JSON/stdout 为准，不把旧133项或服务器结果累加为本轮通过数。
+
+执行顺序：
+
+1. 保存当前完整可恢复状态，在独立干净 worktree 检出锁定基线；不要热改后台训练冻结目录。本包默认 `--check` 只读；全部 blob 与锚点通过才 `--apply`。
+2. 清除 `TSBPP_PERF_LOGICAL_EXCERPT`、`TSBPP_PERF_POOL_EXCERPT`、`TSBPP_PERF_TRIPLET_ORIGINAL`、`TSBPP_PERF_TRIPLET_PATCHED`。在已建立 BPP 环境中执行 `implementation/tests/*performance*review.py` 及交接文档中的精确测试命令；服务器不使用本地摘录模式冒充真实源模块。
+3. Fixed real A/B/C + query batch: compare fast execution against independent full-graph weighted joint backward using identical inputs, augmentation, noise and initialization. Keep the original gradient/update tolerances. Check complete losses, effective denominators, gradient support, raw/clipped gradients, optimizer and production EMA. Preserve the old fast-off comparison as recorded numerical drift; it is not a requirement to reproduce that finite-precision trajectory. Confirm one query forward, zero dynamic VJPs/injections and exactly three triplet alignments. Keep all source, valid/unknown and causal checks.
+4. 实际 CUDA BF16+DDP 小规模等价测试，随后有限长度的无 profiler 稳态计时（例如10步预热后30步，记录每步及 p50/p90，prompt 长度分布必须相同）。再只抓少量 CPU/CUDA profiler trace 定位，不把 profiler 开销加成正式步速。
+5. 对照原BPP时匹配硬件、实际world size/global batch、数据、epoch、最后EMA，以及是否包含初始化/验证/最终rollout。新增recovery数据同时给予所有same-data对照。相对原normal BPP及same-data BPP两种时间都报告。
+
+**不是全部瓶颈已经修完：**
+
+- `num_workers=0` 的数据读取仍未重构。本代码的 `__getitem__` 使用 torch RNG 选择 prompt/query；直接加 workers 会改变随机序列，HDF5句柄生命周期和epoch重建也必须审查。应先固定同一批source计划比较 workers0与workers>0 materialization，原采样分布和来源不变。正式采用前明确worker种子/epoch/rank策略；不能声称任意worker调度下与旧全局RNG逐位相同。当前workspace拒绝persistent workers，不能仅为了速度把该保护删除。
+- DDP 仍保留已测的完整反向后rank-mean。新单微批路径减少图遍历，但没有自动恢复通信与反向重叠。直接打开native同步而保留手工all-reduce会重复归约；共享frontier外部VJP也会影响unused参数判断。后续应独立比较原归约与经验证的全图/分桶重叠方式，不能只开 `async_op=True` 就称为问题已解决。
+- 六卡更慢不等于纯通信慢。记录各rank的数据等待、prompt长度、对齐耗时、backward结束时刻、通信开始/结束；同步等待可能来自最慢rank的数据或较长示范。
+- 本补丁没有承诺15.54秒降为2秒。用户的完整训练≤BPP3倍仍是预算约束；未实测达标不能开一轮数天的“正式训练”。若等价优化后算法本身仍超预算，再提出改变C/辅助频率等方法级方案。
+
+### ENG-20261006-PERF08-JOINT-REF-01: approved numerical acceptance reference
+
+The user approved ordinary weighted joint backward as the reference for the
+single-full-local-microbatch fast path on 2026-10-06. Gradient and update tolerances
+are unchanged. Old-general-versus-fast drift is retained as measured execution
+drift, not claimed to preserve the old finite-precision update trajectory.
+The original BF16 comparison failed at 52 parameter coordinates; the independent
+small native direct-joint comparison passed with max parameter difference 1.86e-9.
+The two imported native CPU/CUDA BF16 acceptance tests now pass against the direct
+reference. A real LIBERO TRAIN batch100 also passed loss/support, raw and clipped
+gradient, AdamW parameter and production EMA checks with the same tolerances.
+Maximum parameter/EMA difference was 5.89109e-5; no coordinates failed.
+Six NCCL ranks on GPUs 0-5 each completed 40 optimizer/scheduler/EMA updates.
+After ten warmup updates, thirty measured maximum-rank update intervals had
+median 7.96424 s, mean 8.36849 s and P90 9.90890 s. This misses the user's
+2-3.5 s/update requirement; formal long training remains stopped.
+A separate single-GPU phase profile measured serial CPU data assembly at
+3.05-3.34 s and logical forward/backward at 4.15-5.11 s for three post-warmup
+updates. Inclusive module CUDA event spans contain host-induced idle gaps and
+must not be summed or called GPU kernel busy time. Progress encoder parent
+forward hooks do not cover its directly called methods; absent events do not
+mean zero work. Single-GPU profiling does not measure distributed communication.
+Receipts: log/2026-10-06/perf08/real_batch100_acceptance.json and
+log/2026-10-06/perf08/six_gpu_benchmark_summary.json. These are engineering
+acceptance results, not evidence of learned weak targets or rollout success.
+
+### ENG-20261006-PERF09-SOURCE-EXECUTION-01: bounded loading and chunk execution
+
+Grouped comparison-reference reads use the existing native grouped reader,
+preserving source identities, row order, masks and causal reference plans.
+Equal-length prompt chunks are stacked only along the independent batch axis;
+local attention still operates within each chunk and global attention retains
+the original joined topology. No chunk, layer, history, prompt or loss is removed.
+
+Training source selection remains on the prepared-loader thread in the original
+RNG order. An immutable source plan is materialized by one CPU reader thread.
+The resolver uses the Accelerate loader's existing lookahead without advancing
+extra indices. It pins the resolved tensor tree using the configured native
+CUDA pinning rule before device transfer. Worker count for planning remains zero;
+augmentation and model execution remain on the training thread. Pending work is
+closed on iterator completion; exact mid-epoch resume is not claimed.
+
+Seven focused CPU/CUDA regressions passed, including checkpointed chunk loss,
+input/parameter gradients and optimizer updates, grouped dense/sparse references,
+RNG-free materialization and prepared-loader source/RNG/end flags. A real TRAIN
+batch100 passed the independent ordinary joint-backward reference at unchanged
+tolerances: zero mismatching raw/clipped gradient, parameter and production EMA
+coordinates; maximum parameter/EMA difference 5.90575e-5. Actual CUDA transfer
+checks found all 67 tensor leaves pinned in each of two resolved batches.
+
+Six NCCL ranks on GPUs 0-5 each completed forty full optimizer/scheduler/EMA
+updates. After ten warmup updates, thirty maximum-rank intervals had median
+5.10721 s, mean 5.46701 s and P90 6.81604 s; range 4.11058-7.92827 s.
+Intervals decreased during the run, so this is not claimed settled throughput.
+The requested 2-3.5 s/update budget remains unmet and formal training is stopped.
+A fresh bounded 100-update measurement (60 warmup, 40 measured) is running.
+Six-rank uneven-loader regression also passed on synthetic native source data:
+thirteen outer batches padded to eighteen across six ranks, two full epochs,
+exact source/input and CPU/CUDA RNG comparison with intervening training draws,
+real pinned tensor leaves, original last-batch flags and executor close/recreate.
+This fixture does not itself validate real A/B/C supervision or model backward.
+Existing broader fixture failures are retained; the repository is not claimed
+globally test-clean. No method, target, loss coefficient, threshold, epoch,
+three-prompt rule or final-EMA protocol changes are part of this revision.
+
+### E0.6 科研验收：不让辅助机制替代核心问题
+
+核心结果必须回答两个问题：A/B是同要求不同合法实现时，替换提示是否不再强迫原路径；当前动作没有产生预期结果时，是否正确重新读取未满足要求并完成纠正。
+
+固定最小研究对照表，不把它们全变成首次更新前置条件：
+
+| 对照 | 隔离什么 |
+|---|---|
+| 原BPP，同正常数据 | 新机制相对原输入组织的价值 |
+| BPP+同recovery数据/同额外监督 | 排除新增数据或普通完成头的收益 |
+| TS pair对应 + A/B行为一致性 | 核心跨实现约束 |
+| 上项再加第三提示cycle | 测C的独立贡献与计算代价；需要批准后才执行消融配置 |
+| 相同要求换路径；相同场景换真实不同要求 | 排除actor忽略prompt使L_inv虚假下降 |
+| 同类动作成功/失败；未见幅度与自然失败 | 排除“动作做了=效果发生”及collector模板捷径 |
+
+不要把“BPP一定按示范时间推进”写成基线缺陷；原BPP已经是当前观测驱动cross-attention，而且同任务跨示范BC本身有泛化压力。我们的可证伪增量应是失败与路径变式下的读取/执行准确率，而非首次发明跨示范学习。
+
+本次数学风险附注：20个零boundary logits的noisy-OR在原clamp下可出现全部零梯度，CPU合成记录在包内 `tests/cpu_kernel_measurements.json`。仅在既定真实batch检查实际截断率，不改公式，不把该合成例当作旧训练失败根因。若实际存在大面积饱和，另行提出保持区间事件目标的数值修订，不采用固定阈值补丁。
 
 ## E1. 源码、环境和开工记录
 

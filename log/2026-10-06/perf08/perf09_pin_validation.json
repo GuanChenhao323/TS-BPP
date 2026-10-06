@@ -1,0 +1,10 @@
+{
+  "status": "actual_cuda_payload_pin_and_device_transfer_passed",
+  "physical_gpu": 6,
+  "batches": 2,
+  "pinned_tensor_leaves": [
+    67,
+    67
+  ],
+  "executor_closed": true
+}

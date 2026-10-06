@@ -291,14 +291,17 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         weights = pair_weights.detach()[rows, None].expand_as(action_valid[rows])[mask[rows]]
         return ((pred_a[mask[rows]] - pred_b[mask[rows]]).square().mean(-1) * weights).sum() / weights.sum()
 
-    def _progress_pair_objective(self, primary, paired):
+    def _progress_pair_objective(self, primary, paired, *, alignment=None):
         """CRPA + requirement/boundary consistency for two reviewed success prompts."""
         za = primary.diagnostics.get("progress_embeddings")
         zb = paired.diagnostics.get("progress_embeddings")
         if (za is None or zb is None or za.shape[0] != 1 or zb.shape[0] != 1):
             raise ValueError("CRPA requires one unpadded progress embedding sequence per prompt")
         za, zb = za[0], zb[0]
-        alignment = self.progress_aligner(za, zb)
+        if alignment is None:
+            alignment = self.progress_aligner(za, zb)
+        # A supplied alignment is the same-step differentiable result owned by
+        # the triplet caller. Never cache it across updates or detach it here.
         cfg = self.progress_alignment_config
         progress, parts = pair_progress_loss(
             za, zb, alignment,
@@ -361,15 +364,17 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
 
     def _progress_triplet_objective(self, primary, paired, third):
         """Average all pair objectives and add transitive CRPA cycle consistency."""
-        pair_ab, report_ab = self._progress_pair_objective(primary, paired)
-        pair_ac, report_ac = self._progress_pair_objective(primary, third)
-        pair_bc, report_bc = self._progress_pair_objective(paired, third)
         za = primary.diagnostics["progress_embeddings"][0]
         zb = paired.diagnostics["progress_embeddings"][0]
         zc = third.diagnostics["progress_embeddings"][0]
+        # Exactly three pair-HMM calls, shared by pair losses and cycle. This
+        # keeps all original objectives and all their gradient contributions.
         ab = self.progress_aligner(za, zb)
-        bc = self.progress_aligner(zb, zc)
         ac = self.progress_aligner(za, zc)
+        bc = self.progress_aligner(zb, zc)
+        pair_ab, report_ab = self._progress_pair_objective(primary, paired, alignment=ab)
+        pair_ac, report_ac = self._progress_pair_objective(primary, third, alignment=ac)
+        pair_bc, report_bc = self._progress_pair_objective(paired, third, alignment=bc)
         cycle = cycle_consistency_loss(ab, bc, ac)
         cfg = self.progress_alignment_config
         return {

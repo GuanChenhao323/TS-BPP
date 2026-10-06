@@ -50,6 +50,7 @@ def main():
         raise ValueError('Profile imports must match the explicit source root')
     cfg_path = args.run / 'resolved_config.yaml'
     cfg = OmegaConf.load(cfg_path)
+    optimizer_world_size = int(json.loads((args.run / 'preparation.json').read_text())['world_size'])
     microbatch_size = int(cfg.joint_training.microbatch_size) if args.microbatch_size is None else args.microbatch_size
     if microbatch_size < 1 or args.visual_chunk_size < 1:
         raise ValueError('Require positive execution-only query and visual chunk sizes')
@@ -65,7 +66,7 @@ def main():
                   started_utc=datetime.now(timezone.utc).isoformat(), steps=[], optimizer_updates=0,
                   configuration_sha256=hashlib.sha256(cfg_path.read_bytes()).hexdigest(),
                   logical_source=str(source), logical_source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
-                  physical_world_size=1, optimizer_world_size=4, distributed_communication_measured=False,
+                  physical_world_size=1, optimizer_world_size=optimizer_world_size, distributed_communication_measured=False,
                   temporal_unroll=int(cfg.joint_data.unroll_steps), history_size=8, query_rows=100,
                   microbatch_size=microbatch_size)
     write_json(report_path, report)
@@ -78,7 +79,7 @@ def main():
         optimizer_cfg = OmegaConf.to_container(cfg.optimizer, resolve=True)
         for key in ('lr', 'obs_encoder_lr'):
             if key in optimizer_cfg:
-                optimizer_cfg[key] *= 4
+                optimizer_cfg[key] *= optimizer_world_size
         optimizer = policy.get_optimizer(**optimizer_cfg)
         validate_optimizer_parameters(optimizer, policy)
         dataset = hydra.utils.instantiate(cfg.task.dataset)
@@ -116,6 +117,10 @@ def main():
         recorder = ModuleEvents(torch)
         for module, phase in ((native.obs_encoder.tokenizer, 'prompt_local_tokenization'),
                               (native.obs_encoder.structure_encoder, 'prompt_structure'),
+                              (native.obs_encoder.progress_encoder.attention, 'progress_attention_partial'),
+                              (native.obs_encoder.progress_encoder.mlp, 'progress_mlp_partial'),
+                              (native.obs_encoder.progress_encoder.content_decoder, 'progress_content_decoder_partial'),
+                              (native.progress_aligner, 'prompt_progress_alignment'),
                               (native.obs_encoder.current_encoder, 'history_and_current_native_vision'),
                               (native.obs_encoder.history_features, 'history_features_inclusive'),
                               (native.obs_encoder.evidence_encoder, 'execution_evidence'),
