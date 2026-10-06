@@ -1,0 +1,18 @@
+{
+  "status": "guarded_main_commit_sync_passed",
+  "previous_head": "282a80826392159a9a7cf01f02039fc3f18b3635",
+  "head": "de35cf56231335b002f02528ad1ea51213f65504",
+  "files": {
+    "TS_BPP_Experiment_Execution_Playbook.md": "e349ab6c25bab18ebac36325804733eab177a52ddde1db23ec4202af9d3627a4",
+    "TS_BPP_Method_Theory_Implementation.md": "766351e8e60350a2e4d3e1cc54c335f80116f3169407864269a5d3d09f6e258e",
+    "implementation/tsbpp/joint_task_batching.py": "e76b74bbb0b38487aecac80e2efe7913af042a2de9346cb8be667fcaa5e0e3d3",
+    "log/2026-10-06/perf08/PERF12_two_source_execution.md": "1fc305e1cd743002dafd7048239e52434afd0995b56c4802275ba33fef611340",
+    "log/2026-10-06/perf08/perf11_server_commit_sync.json": "d7ea3a352993f2e4c23795947f67b2a610a2c212102322ebdf8d83d054869f8b",
+    "log/2026-10-06/perf08/six_gpu_canonical_process_visual128_benchmark100_v1_summary.json": "f2c9a486ee4b40cd4aa1d76385be7b62b45c0695867c8cc9929d461f6ecbf5bc",
+    "log/2026-10-06/perf08/six_rank_canonical_two_source_fixture_v4_summary.json": "e529fe465c27d97d0472bad1706e826bf8010e3bf65c6c5683d9cc346e989ff5",
+    "log/2026-10-06/perf08/two_source_visual128_benchmark100_v1_launch.json": "d67fb75503b8601a04d9f358d1e113b4007a6fa0de1919f38324af222fdf6362",
+    "tools/benchmark_perf08_full_lifecycle.py": "fc32bb0466786f764d54b345f7574700679aadc7021b479d941295f8db86e71a",
+    "tools/check_joint_loader_spawn_nccl.py": "80664c7d8b21f515d4ffe1e90b921b0eddf7e49f739d2c03c48d7b932c907b5b"
+  },
+  "unrelated_files_preserved": true
+}

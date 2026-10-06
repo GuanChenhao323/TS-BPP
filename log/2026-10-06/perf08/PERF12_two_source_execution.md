@@ -21,7 +21,7 @@ pinning, padded-end-state, two freshly rebuilt native epochs and explicit
 partial-close fixture. Every captured worker exited with code zero. The test
 asserts pool capacity two while permitting lazy creation of one or two children.
 
-A separate full-model six-rank 100-update normal benchmark is running with
+A separate full-model six-rank 100-update normal benchmark completed with
 60 excluded warmup updates and the validated 128-frame visual execution chunks.
 Three perf_counter host intervals are recorded without extra CUDA fences:
 batch-ready, logical backward and post-backward. They exactly partition the
@@ -29,11 +29,36 @@ existing update interval, but are not pure GPU stage or network timings.
 The backward interval includes existing gradient reduction and diagnostics;
 asynchronous GPU work can cross host timestamp boundaries.
 
-Formal training remains stopped pending the normal-throughput result. This
-candidate doubles per-rank CPU source copies and may contend for CPU/memory;
-it has no assumed speed guarantee.
+Selected execution completed all 100 optimizer/scheduler/EMA updates per
+rank. After 60 warmup updates, maximum-rank median was 3.198761297855526 s,
+mean 3.2062272738548927 s, P90 3.4369530538097024 s, minimum
+2.7564095919951797 s and maximum 3.6766807879321277 s.
+Three of forty measured intervals exceeded 3.5 s. The P90 budget passes,
+with those excursions disclosed; every-update compliance is not claimed.
+
+Fresh formal seven-epoch W-CRPA Chain training started in the background on
+physical GPUs 0--5 at 2026-10-06T06:40:25Z (launcher PID 178703), using frozen
+source de35cf56231335b002f02528ad1ea51213f65504. At
+2026-10-06T06:44:25Z all six ranks had completed 16 actual optimizer updates,
+with finite losses and no completed epoch. The successful benchmark's entire
+executed implementation package matches the frozen formal package. The
+model, training, optimizer and selection configs are unchanged. CPU source
+workers2 and visual execution chunks128 are recorded execution choices.
+Final full-model EMA, three training prompts, all losses and sparse causal
+history remain intact. The original full gradient checks are retained;
+an untested further diagnostic optimization was not adopted.
+
+Run: /data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu.
+Frozen source: /home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu.
+This is a fresh initialization, not a continuation of the killed old job or
+the bounded benchmark weights. The earlier PERF11 prepared run did not train.
+Formal steady-state timing and scientific effectiveness remain separate
+from the successful bounded benchmark and verified startup.
 
 Evidence root: /data/guanchenhao/ts_bpp/audit/perf08_20261006.
 Receipts: six_gpu_canonical_process_visual128_benchmark100_v1_summary.json,
 six_rank_canonical_two_source_fixture_v4_summary.json and
-two_source_visual128_benchmark100_v1_launch.json.
+two_source_visual128_benchmark100_v1_launch.json,
+six_gpu_two_source_visual128_benchmark100_v1_summary.json,
+perf12_formal_config_diff.json, perf12_formal_start_receipt.json and
+perf12_timing100.png.

@@ -1,0 +1,121 @@
+{
+  "status": "six_rank_actual_optimizer_training_verified",
+  "observed_at_utc": "2026-10-06T06:44:25.294165+00:00",
+  "run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+  "source_commit": "de35cf56231335b002f02528ad1ea51213f65504",
+  "gpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "epochs": 7,
+  "fresh_initialization": true,
+  "progress_by_rank": [
+    {
+      "status": "optimizer_training",
+      "pid": 178713,
+      "rank": 0,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 16,
+      "global_step": 15,
+      "observed_loss": 2.9234867095947266
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178714,
+      "rank": 1,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 16,
+      "global_step": 15,
+      "observed_loss": 2.8367984294891357
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178715,
+      "rank": 2,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 16,
+      "global_step": 15,
+      "observed_loss": 2.8219645023345947
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178716,
+      "rank": 3,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 16,
+      "global_step": 15,
+      "observed_loss": 3.011282205581665
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178717,
+      "rank": 4,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 16,
+      "global_step": 15,
+      "observed_loss": 2.866058349609375
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178718,
+      "rank": 5,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 0,
+      "optimizer_steps": 16,
+      "global_step": 15,
+      "observed_loss": 2.7616522312164307
+    }
+  ],
+  "formal_launch": {
+    "status": "background_formal_training_launched",
+    "pid": 178703,
+    "process_group": 178703,
+    "command": [
+      "/data/guanchenhao/envs/bpp-cu128/bin/torchrun",
+      "--standalone",
+      "--nproc_per_node=6",
+      "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu/tools/train_ts_crpa_fullscale.py",
+      "worker",
+      "--output",
+      "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu"
+    ],
+    "cuda_visible_devices": "0,1,2,3,4,5",
+    "source_root": "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+    "config_sha256": "5e102f8440f27c4f8a6d6a135065dead5dd5afe98fcf98347bfacd54c2ad52cd",
+    "source_commit": "de35cf56231335b002f02528ad1ea51213f65504",
+    "created_utc": "2026-10-06T06:40:25.478487+00:00",
+    "fresh_run": true,
+    "resumed_previous_run": false,
+    "epochs": 7,
+    "per_rank_batch": 100,
+    "world_size": 6,
+    "final_checkpoint_policy": "fixed_final_epoch_full_model_EMA",
+    "normal_benchmark": {
+      "p50": 3.198761297855526,
+      "p90": 3.4369530538097024,
+      "maximum": 3.6766807879321277,
+      "above_3p5": 3,
+      "measured_updates": 40,
+      "warmup_updates": 60
+    },
+    "log_path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu/training.log",
+    "training_updates_confirmed": false
+  },
+  "benchmark_summary": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/six_gpu_two_source_visual128_benchmark100_v1/benchmark_summary.json",
+  "timing_scope": "100 bounded real updates; last40 measured; not yet formal-run steady-state timing"
+}

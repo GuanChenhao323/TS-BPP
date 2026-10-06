@@ -80,20 +80,43 @@ acceptance results, not evidence of learned weak targets or rollout success.
 The canonical one-worker/visual-chunks128 benchmark completed 100 updates per
 rank, with 60 warmup and 40 measured intervals: median 3.21629 s, mean 3.30109 s,
 P90 3.57532 s and range 2.81894-4.56177 s. Nine measured intervals exceeded
-3.5 s; normal-throughput acceptance is still pending. The validated numerical
-reference remains original chunks64, with candidate chunks128 and unchanged
-loss/support/gradient/AdamW/EMA tolerances, physical evidence and end RNG.
+3.5 s. This historical execution candidate missed the P90 budget.
 
-The next main-module execution candidate uses two spawned CPU workers per rank
-and epoch to serve only the existing prepared-loader lookahead. Parent source
+The selected main-module execution uses two spawned CPU workers per rank and
+epoch to serve only the existing prepared-loader lookahead. Parent source
 selection, RNG sequence, iterator advancement and future-result order remain
 unchanged. Each worker has an independent source snapshot/HDF5 pool; CPU context,
 pinning/H2D, CPU-only guards and shutdown are retained. A six-rank canonical
 fixture passed exact GPU payload and CPU/CUDA RNG, pinning, padded end flags,
-two refreshed native epochs and explicit partial-iterator closure. A normal
-100-update six-rank benchmark is running. Host timestamp partitions add no CUDA
-fences and must not be described as isolated GPU stages. No scientific input,
-objective, supervision, threshold, loss coefficient or epoch is changed.
+two refreshed native epochs and explicit partial-iterator closure. The validated
+numerical comparison uses original chunks64 and selected chunks128, preserving
+loss/support/gradient/AdamW/EMA tolerances, physical evidence, augmentation and
+end RNG. Host timestamp partitions add no CUDA fences and are not isolated
+GPU stages.
+
+The complete selected six-rank benchmark performed 100 optimizer, scheduler and
+EMA updates per rank. Excluding 60 warmup updates, maximum-rank update median was
+3.1987613 s, mean 3.2062273 s, P90 3.4369531 s and range 2.7564096-3.6766808 s.
+Three of forty measured intervals exceeded 3.5 s. P90 is within the requested
+budget; this is not a guarantee that every update is below 3.5 s.
+
+Fresh formal W-CRPA Chain training started in the background on physical GPUs
+0--5 at 2026-10-06T06:40:25Z, using frozen source de35cf5, per-rank batch100,
+seven native epochs and the fixed final full-model EMA protocol. At
+2026-10-06T06:44:25Z, all six ranks had completed 16 actual optimizer updates
+with finite losses, in epoch zero. Benchmark parameters were not resumed.
+The successful benchmark and frozen formal implementation package hashes
+match. Model, optimizer, training and selection configurations match the prior
+formal configuration; execution chunks, source version and run paths are
+recorded separately. No scientific input, objective, supervision, threshold,
+loss coefficient or epoch changed. Formal steady-state speed, convergence,
+calibration and closed-loop success are not established by this startup receipt.
+
+Evidence: log/2026-10-06/perf08/PERF12_two_source_execution.md,
+six_gpu_two_source_visual128_benchmark100_v1_summary.json,
+perf12_formal_config_diff.json, perf12_formal_start_receipt.json and
+perf12_timing100.png. Run:
+ /data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu.
 
 ### ENG-20261006-PERF11-SOURCE-01: separate CPU source execution
 

@@ -1,0 +1,54 @@
+{
+  "status": "formal_execution_only_config_diff_passed",
+  "changes": [
+    "exp_name",
+    "joint_data.model_version",
+    "joint_training.visual_protocol.checkpoint_frames",
+    "logging.name",
+    "multi_run.run_dir",
+    "multi_run.wandb_name_base",
+    "task.dataset.cache_dir",
+    "training_state.protocol.executed_ts_package.files.canonical_joint_batch.py",
+    "training_state.protocol.executed_ts_package.files.crpa_execution.py",
+    "training_state.protocol.executed_ts_package.files.gradient_diagnostics.py",
+    "training_state.protocol.executed_ts_package.files.joint_task_batching.py",
+    "training_state.protocol.executed_ts_package.files.joint_workspace.py",
+    "training_state.protocol.executed_ts_package.files.logical_batch_gradients.py",
+    "training_state.protocol.executed_ts_package.files.progress_alignment.py",
+    "training_state.protocol.executed_ts_package.files.prompt_structure.py",
+    "training_state.protocol.executed_ts_package.files.selection.py",
+    "training_state.protocol.executed_ts_package.files.structured_training.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/canonical_joint_batch.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/crpa_execution.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/gradient_diagnostics.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/joint_task_batching.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/joint_workspace.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/logical_batch_gradients.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/progress_alignment.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/prompt_structure.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/selection.py",
+    "training_state.protocol.implementation_files.implementation/tsbpp/structured_training.py",
+    "training_state.protocol.implementation_files.tools/train_ts_crpa_fullscale.py",
+    "training_state.protocol.native_libero_config.path"
+  ],
+  "unexpected": [],
+  "model_identical": true,
+  "training_identical": true,
+  "optimizer_identical": true,
+  "selection_identical": true,
+  "old_run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261005_contract07_6gpu",
+  "new_run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+  "actual_visual_checkpoint_frames": 128,
+  "new_config_sha256": "5e102f8440f27c4f8a6d6a135065dead5dd5afe98fcf98347bfacd54c2ad52cd",
+  "source_workers_per_rank": 2,
+  "run_metadata": {
+    "old": {
+      "run_dir": "runs/2026.10.05/13.09.09_default_policy_liberogen_goal_chain_prompt_diffusion_unet",
+      "wandb_name_base": "2026.10.05-13.09.09_default_policy_liberogen_goal_chain_prompt_diffusion_unet"
+    },
+    "new": {
+      "run_dir": "runs/2026.10.06/06.33.28_default_policy_liberogen_goal_chain_prompt_diffusion_unet",
+      "wandb_name_base": "2026.10.06-06.33.28_default_policy_liberogen_goal_chain_prompt_diffusion_unet"
+    }
+  }
+}
