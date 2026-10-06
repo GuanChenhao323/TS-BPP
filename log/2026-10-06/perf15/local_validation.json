@@ -1,0 +1,41 @@
+{
+  "revision": "ENG-20261006-PERF15",
+  "base_commit": "9676e942e42aa433f4b24999a981bfe7f3b95e18",
+  "scope": "Actual modified source modules; exact baseline Git blobs; toy visual encoder and tensor fixtures. Not native BPP/LIBERO/NCCL/production throughput.",
+  "environment": {
+    "python": "3.13.5",
+    "torch": "2.10.0+cpu",
+    "cuda_available": false
+  },
+  "tests_run": 18,
+  "passed": 17,
+  "failures": 0,
+  "errors": 0,
+  "skipped": [
+    {
+      "test": "test_cuda_bf16_real_visual_source_and_crpa (test_perf15_execution.Perf15ExecutionTests.test_cuda_bf16_real_visual_source_and_crpa)",
+      "reason": "CUDA unavailable in this environment"
+    }
+  ],
+  "evidence": {
+    "visual_reference": "4acfba81268c2b5578eca4b8cd1bd4477de87847",
+    "crpa_reference": "bc2e3c92103cb1cde1557e8fb64fc13c5db3b1b4",
+    "crpa_comparisons": "7 shapes x float32/float64: exact tensor outputs and score/drop gradients",
+    "gradient_check": "Double-precision CRPA and sparse/repeated visual-routing gradcheck passed",
+    "visual_comparison": "Real StepVisualBatch source with two toy cameras, A/B/C, sparse reference, real torchvision augmentation; outputs/RNG/group identity exact; gradients and AdamW update within test tolerances",
+    "graph_example": {
+      "source_references": 120,
+      "old_SelectBackward_nodes": 120,
+      "new_IndexSelectBackward_nodes": 1
+    },
+    "production_speed_measured": false,
+    "server_execution_changed": false
+  },
+  "source_blobs": {
+    "implementation/tsbpp/crpa_index_cache.py": "c03980c3dd32cf49287072d06c5ea96bf36ed710",
+    "implementation/tsbpp/crpa_execution.py": "86678c5d120e33dac66f7a320475f05dbc0c5b03",
+    "implementation/tsbpp/temporal_visual.py": "ead8d630298ee5c137de3b21bdf7279fb91e478d",
+    "implementation/tsbpp/visual_feature_store.py": "e9d6a71080bebb9ebee97eaedf79c9e642a32be7",
+    "implementation/tests/test_perf15_execution.py": "e622bb9b7a26b300399c57d909cc0a8ff1517096"
+  }
+}

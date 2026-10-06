@@ -11,6 +11,8 @@ import torch
 from torch import Tensor
 from torch.nn.utils.rnn import pad_sequence
 
+from .crpa_index_cache import lattice_plan, endpoint_plan
+
 
 def pack_progress_chunks(chunks: list[Tensor], dim: int) -> tuple[Tensor, Tensor | None]:
     """Batch independent content readouts; padding never becomes a real token."""
@@ -35,43 +37,20 @@ def pack_progress_chunks(chunks: list[Tensor], dim: int) -> tuple[Tensor, Tensor
 
 
 def _forward_lattice(scores: Tensor, drop: Tensor) -> Tensor:
-    """Inclusive (N+1)x(M+1) forward log partitions, with live autograd."""
+    """Same recurrence; shape-only indices/masks are reused across updates."""
     n, m = scores.shape
-    # Bands store vertices at i+j=d, ordered by i. Every vertex in a band
-    # depends only on the two preceding bands. No tensor is mutated in-place.
+    plan = lattice_plan(n, m, scores.device)
     bands = [scores.new_zeros(1)]
-    starts = [0]
-    offsets = [0]
-    for diagonal in range(1, n + m + 1):
-        start, stop = max(0, diagonal - m), min(n, diagonal)
-        i = torch.arange(start, stop + 1, device=scores.device)
-        j = diagonal - i
+    for diagonal, (li, ri, mi, si, sj, invalid_l, invalid_r, invalid_m) in enumerate(plan.bands, 1):
         previous = bands[-1]
-        previous_start = starts[-1]
-        left_index = (i - 1 - previous_start).clamp(0, len(previous) - 1)
-        right_index = (i - previous_start).clamp(0, len(previous) - 1)
-        left = (previous[left_index] + drop).masked_fill(i == 0, -torch.inf)
-        right = (previous[right_index] + drop).masked_fill(j == 0, -torch.inf)
+        left = (previous[li] + drop).masked_fill(invalid_l, -torch.inf)
+        right = (previous[ri] + drop).masked_fill(invalid_r, -torch.inf)
         if diagonal >= 2:
-            prior = bands[-2]
-            match_index = (i - 1 - starts[-2]).clamp(0, len(prior) - 1)
-            match = (prior[match_index] + scores[(i - 1).clamp(0, n - 1),
-                                                   (j - 1).clamp(0, m - 1)])
-            match = match.masked_fill((i == 0) | (j == 0), -torch.inf)
+            match = (bands[-2][mi] + scores[si, sj]).masked_fill(invalid_m, -torch.inf)
         else:
-            match = scores.new_full(i.shape, -torch.inf)
-        value = torch.logsumexp(torch.stack((left, right, match)), dim=0)
-        offsets.append(offsets[-1] + len(previous))
-        starts.append(start)
-        bands.append(value)
-    # Reassemble without a Python operation per cell or a CopySlices chain.
-    i = torch.arange(n + 1, device=scores.device)[:, None]
-    j = torch.arange(m + 1, device=scores.device)[None, :]
-    diagonal = i + j
-    base = torch.tensor(offsets, device=scores.device)[diagonal]
-    start = torch.tensor(starts, device=scores.device)[diagonal]
-    index = base + i - start
-    return torch.cat(bands)[index]
+            match = scores.new_full(li.shape, -torch.inf)
+        bands.append(torch.logsumexp(torch.stack((left, right, match)), dim=0))
+    return torch.cat(bands)[plan.reassemble]
 
 
 def _left_endpoint_joints(scores: Tensor, alpha: Tensor, beta: Tensor,
@@ -79,11 +58,9 @@ def _left_endpoint_joints(scores: Tensor, alpha: Tensor, beta: Tensor,
     """Exact P((i,j) matched AND (i+1,k) matched), allowing right drops."""
     n, m = scores.shape
     if n < 2 or m < 2:
-        return scores.new_zeros(max(n - 1, 0), m, m)
-    j = torch.arange(m, device=scores.device)[:, None]
-    k = torch.arange(m, device=scores.device)[None, :]
-    upper = j < k
-    gaps = (k - j - 1) * drop
+        return scores.new_zeros(max(n - 1, 0),  m, m)
+    upper, gap_indices = endpoint_plan(m, scores.device)
+    gaps = gap_indices * drop
     pieces = []
     for lo in range(0, n - 1, block_rows):
         hi = min(lo + block_rows, n - 1)

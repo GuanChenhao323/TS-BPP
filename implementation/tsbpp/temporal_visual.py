@@ -2,7 +2,8 @@
 
 Scientific protocol: parameters depend on seed, optimizer step, source episode,
 camera and prompt/query view. Implementation: repeated encoding and deduplicated
-encoding consume the same explicit parameters. No activation survives a call.
+encoding consume the same explicit parameters. Visual activations are retained
+until backward. No trainable feature is cached across optimizer steps.
 """
 from dataclasses import dataclass
 import hashlib
@@ -12,6 +13,8 @@ import torch
 from torch import nn
 from torchvision.transforms import RandomCrop, Resize, ColorJitter, CenterCrop
 from torchvision.transforms import functional as functional
+
+from .visual_feature_store import register_feature_table
 
 
 @dataclass(frozen=True)
@@ -133,6 +136,13 @@ class StepVisualBatch:
             if not isinstance(self.encoder.key_non_prompt_train_image_transform_map[key], nn.Identity):
                 raise ValueError('Additional native query augmentation needs an explicit temporal protocol')
         for model in self.encoder.key_model_map.values():
+            # The historical checkpoint_frames argument now controls batching
+            # only. Never silently re-enable recomputation, including inside a
+            # timm backbone, when a retained-activation run is requested.
+            if any(getattr(module, 'grad_checkpointing', False)
+                   or getattr(module, 'gradient_checkpointing', False)
+                   for module in model.modules()):
+                raise ValueError('Visual activation recomputation must be disabled in the backbone')
             if any((isinstance(module, nn.Dropout) and module.p > 0)
                    or (hasattr(module, 'drop_prob') and module.drop_prob > 0)
                    or isinstance(module, nn.modules.batchnorm._BatchNorm) for module in model.modules()):
@@ -215,6 +225,8 @@ class StepVisualBatch:
         report = dict(protocol='episode-camera-view-temporally-consistent-v1',
             optimizer_step=self.optimizer_step, deduplicated=self.deduplicate,
             visual_activation_storage='retained',
+            visual_activation_checkpointing=False,
+            feature_routing='batched-index-v1',
             forward_frame_references=0, unique_augmented_frames=0, groups=[], branches={})
         per_unroll, per_row_unroll, per_row_query, query_keys = {}, {}, {}, set()
         camera_batches = {}
@@ -288,13 +300,9 @@ class StepVisualBatch:
                 for start in range(0, len(images), self.chunk_size)])
             report['backbone_batches'].append(dict(camera=camera, view=view, images=len(images),
                 forward_calls=(len(images) + self.chunk_size - 1) // self.chunk_size))
-            offset = 0
-            for _, chosen, members in groups:
-                positions = {member[2]: index for index, member in enumerate(chosen)} if self.deduplicate else None
-                for occurrence, (branch, position, index, _) in enumerate(members):
-                    self.features.setdefault(branch, {})[position] = encoded[
-                        offset + (positions[index] if self.deduplicate else occurrence)]
-                offset += len(chosen)
+            # Integer routing, not one differentiable Select per frame.
+            register_feature_table(self.features, encoded, groups,
+                                   deduplicate=self.deduplicate)
         for value in report['branches'].values():
             value['unique_frames'] = len(value.pop('keys'))
         report['deduplication_ratio'] = report['forward_frame_references'] / report['unique_augmented_frames']
@@ -313,11 +321,7 @@ class StepVisualBatch:
         shape, positions, values = self.registrations[branch]
         entries = self.features.get(branch, {})
         if entries:
-            sample = entries[positions[0]]
-            output = sample.new_zeros((*shape, *sample.shape))
-            flat = output.reshape(-1, *sample.shape)
-            flat[torch.tensor(positions, device=output.device)] = torch.stack([entries[p] for p in positions])
-            return output
+            return entries.gather(tuple(shape), positions)
         return values.new_zeros((*shape, self.encoder.n_emb))
 
     def _prepared(self):
