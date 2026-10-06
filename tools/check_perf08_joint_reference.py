@@ -1,6 +1,7 @@
 """Real LIBERO PERF08 acceptance; no method or production schedule changes."""
 import argparse
 import copy
+import hashlib
 import json
 import os
 import pickle
@@ -51,6 +52,14 @@ def snapshot_gradients(policy):
     return {n:None if p.grad is None else p.grad.detach().cpu().clone()
             for n,p in policy.named_parameters()}
 
+
+def rng_receipt():
+    return {name:hashlib.sha256(payload).hexdigest() for name,payload in (
+        ("torch_cpu",torch.get_rng_state().numpy().tobytes()),
+        ("torch_cuda",torch.cuda.get_rng_state().cpu().numpy().tobytes()),
+        ("python",pickle.dumps(random.getstate())),
+        ("numpy",pickle.dumps(np.random.get_state())))}
+
 def direct_joint(policy,batch,visual):
     with torch.autocast("cuda",dtype=torch.bfloat16):
         raw,visual_report=StepVisualBatch(policy,batch,**visual).encode()
@@ -77,7 +86,10 @@ def main():
     parser.add_argument("--run",type=Path,required=True)
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--world-size",type=int,default=6)
+    parser.add_argument("--candidate-checkpoint-frames",type=int)
     args=parser.parse_args()
+    if args.candidate_checkpoint_frames is not None and args.candidate_checkpoint_frames < 1:
+        raise ValueError("Candidate visual execution chunks must be positive")
     record=prepared_record(args.run)
     if args.out.exists():
         raise ValueError("Require fresh acceptance output")
@@ -123,6 +135,9 @@ def main():
              "reference":"independent_full_graph_weighted_joint_backward",
              "scheduler_exercised":False,"cases":{}}
     for mode in ("direct_joint","fast"):
+        executed_visual=dict(visual)
+        if mode=="fast" and args.candidate_checkpoint_frames is not None:
+            executed_visual["checkpoint_frames"]=args.candidate_checkpoint_frames
         policy.load_state_dict(initial)
         policy.cuda().train()
         policy.zero_grad(set_to_none=True)
@@ -135,14 +150,15 @@ def main():
         torch.cuda.synchronize()
         started=time.perf_counter()
         if mode=="direct_joint":
-            result=direct_joint(policy,batch,visual)
+            result=direct_joint(policy,batch,executed_visual)
         else:
             result=backward_joint_logical_batch(policy,policy,batch,microbatch_size=100,
-                autocast=lambda:torch.autocast("cuda",dtype=torch.bfloat16),visual_protocol=visual)
+                autocast=lambda:torch.autocast("cuda",dtype=torch.bfloat16),visual_protocol=executed_visual)
             if result["query_forward_calls"]!=1 or result["dynamic_gradient_calls"]!=0 or result["gradient_injection_backward_calls"]!=0:
                 raise AssertionError("Fast execution organization differs from approval")
         torch.cuda.synchronize()
         forward_backward_seconds=time.perf_counter()-started
+        end_rng=rng_receipt()
         grads=snapshot_gradients(policy)
         norm=torch.nn.utils.clip_grad_norm_(policy.parameters(),float(cfg.training.clip_grad_norm))
         clipped=snapshot_gradients(policy)
@@ -152,6 +168,8 @@ def main():
         shadows={str(i):p.detach().cpu().clone() for i,p in enumerate(ema.shadow_params)}
         current=dict(raw=grads,clipped=clipped,params=params,ema=shadows)
         summary["cases"][mode]=dict(loss=result["loss"],losses=result["losses"],
+            visual_execution_protocol=executed_visual,
+            end_rng_sha256=end_rng,
             denominators=result["denominators"],raw_gradient_norm=float(norm),
             forward_backward_seconds=forward_backward_seconds,ema_optimization_step=ema.optimization_step,
             reference_support=[step.get("supervision",{}).get("reference_support")
@@ -159,6 +177,12 @@ def main():
             temporal_visual=result["temporal_visual"])
         save_json(args.out/(mode+"_report.json"),summary["cases"][mode])
         if prior is not None:
+            reference_case=summary["cases"]["direct_joint"]
+            if reference_case["end_rng_sha256"]!=end_rng:
+                raise AssertionError("Execution chunks changed end CPU/CUDA RNG states")
+            for key in ("forward_frame_references","unique_augmented_frames","groups","branches"):
+                if reference_case["temporal_visual"][key]!=result["temporal_visual"][key]:
+                    raise AssertionError("Execution chunks changed physical evidence or augmentation: "+key)
             comparisons={key:check_arrays(prior[key],current[key],.02,.02) for key in ("raw","clipped")}
             comparisons.update({key:check_arrays(prior[key],current[key],3e-4,.02) for key in ("params","ema")})
             if prior_denominators!=result["denominators"]:

@@ -1,0 +1,228 @@
+{
+  "status": "diagnostic_fenced_phases_complete",
+  "updates": 75,
+  "warmup": 60,
+  "measured": 15,
+  "normal_throughput": false,
+  "rank_selection": "maximum whole-step rank for each aligned update; retain that rank phase timeline",
+  "whole_step_median": 4.447888352908194,
+  "phase_mean_seconds": {
+    "callback_tail_loader_wait_pin_and_h2d": 0.13819057683770855,
+    "forward_backward_before_gradient_mean": 3.8734359233950575,
+    "gradient_mean_packing_nccl_and_rank_wait": 0.31166075992708403,
+    "post_mean_gradient_diagnostics": 0.1650156715263923,
+    "clip_optimizer_scheduler_ema_and_native_metrics": 0.07038484898706278
+  },
+  "selected_rows": [
+    {
+      "update": 61,
+      "rank": 4,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.721248794812709,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.15547775803133845,
+        "forward_backward_before_gradient_mean": 4.0660939938388765,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.2585175773128867,
+        "post_mean_gradient_diagnostics": 0.16940020956099033,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.0717592560686171
+      }
+    },
+    {
+      "update": 62,
+      "rank": 0,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 5.189544307999313,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.15354055538773537,
+        "forward_backward_before_gradient_mean": 4.263569005765021,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.53623520815745,
+        "post_mean_gradient_diagnostics": 0.16350232670083642,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.07269721198827028
+      }
+    },
+    {
+      "update": 63,
+      "rank": 1,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.447888352908194,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.14525852957740426,
+        "forward_backward_before_gradient_mean": 4.018003952223808,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.04896089993417263,
+        "post_mean_gradient_diagnostics": 0.16484146704897285,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.07082350412383676
+      }
+    },
+    {
+      "update": 64,
+      "rank": 5,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.480561201926321,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.12169914599508047,
+        "forward_backward_before_gradient_mean": 4.078889776952565,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.04629271198064089,
+        "post_mean_gradient_diagnostics": 0.16442468483000994,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.06925488216802478
+      }
+    },
+    {
+      "update": 65,
+      "rank": 3,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.206556770019233,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.11062766099348664,
+        "forward_backward_before_gradient_mean": 3.744984576944262,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.11813266202807426,
+        "post_mean_gradient_diagnostics": 0.15980338398367167,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.07300848606973886
+      }
+    },
+    {
+      "update": 66,
+      "rank": 0,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.596287013031542,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.1595029360614717,
+        "forward_backward_before_gradient_mean": 3.660378147382289,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.5352485128678381,
+        "post_mean_gradient_diagnostics": 0.1710370467044413,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.07012037001550198
+      }
+    },
+    {
+      "update": 67,
+      "rank": 5,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.423195607028902,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.13191107707098126,
+        "forward_backward_before_gradient_mean": 4.020074525848031,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.04694300377741456,
+        "post_mean_gradient_diagnostics": 0.15563961723819375,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.06862738309428096
+      }
+    },
+    {
+      "update": 68,
+      "rank": 5,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.812788899987936,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.12719321809709072,
+        "forward_backward_before_gradient_mean": 3.7122290767729282,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.7343087890185416,
+        "post_mean_gradient_diagnostics": 0.16895884228870273,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.07009897381067276
+      }
+    },
+    {
+      "update": 69,
+      "rank": 0,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.2981658997014165,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.1574200657196343,
+        "forward_backward_before_gradient_mean": 3.504215811379254,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.40068806568160653,
+        "post_mean_gradient_diagnostics": 0.16579772206023335,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.07004423486068845
+      }
+    },
+    {
+      "update": 70,
+      "rank": 1,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.293167565949261,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.16384495003148913,
+        "forward_backward_before_gradient_mean": 3.458293333183974,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.44339419389143586,
+        "post_mean_gradient_diagnostics": 0.15855278493836522,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.06908230390399694
+      }
+    },
+    {
+      "update": 71,
+      "rank": 4,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.431508224923164,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.13636877620592713,
+        "forward_backward_before_gradient_mean": 4.001187594141811,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.048196276649832726,
+        "post_mean_gradient_diagnostics": 0.17290377290919423,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.07285180501639843
+      }
+    },
+    {
+      "update": 72,
+      "rank": 5,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.501371284946799,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.10662713227793574,
+        "forward_backward_before_gradient_mean": 4.1292831427417696,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.045241544023156166,
+        "post_mean_gradient_diagnostics": 0.152952685020864,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.0672667808830738
+      }
+    },
+    {
+      "update": 73,
+      "rank": 5,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 5.254276688210666,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.10835550725460052,
+        "forward_backward_before_gradient_mean": 3.7959392117336392,
+        "gradient_mean_packing_nccl_and_rank_wait": 1.12157291918993,
+        "post_mean_gradient_diagnostics": 0.1602269639261067,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.06818208610638976
+      }
+    },
+    {
+      "update": 74,
+      "rank": 4,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.28145560901612,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.13905042223632336,
+        "forward_backward_before_gradient_mean": 3.837258937768638,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.04848198825493455,
+        "post_mean_gradient_diagnostics": 0.18412850890308619,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.07253575185313821
+      }
+    },
+    {
+      "update": 75,
+      "rank": 0,
+      "gradient_mean_calls": 1,
+      "warmup": false,
+      "seconds": 4.442300489638001,
+      "phases": {
+        "callback_tail_loader_wait_pin_and_h2d": 0.15598091762512922,
+        "forward_backward_before_gradient_mean": 3.811137764248997,
+        "gradient_mean_packing_nccl_and_rank_wait": 0.2426970461383462,
+        "post_mean_gradient_diagnostics": 0.16306505678221583,
+        "clip_optimizer_scheduler_ema_and_native_metrics": 0.0694197048433125
+      }
+    }
+  ]
+}

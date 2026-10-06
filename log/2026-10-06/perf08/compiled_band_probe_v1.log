@@ -1,0 +1,63 @@
+/usr/bin/ld: cannot find -lcuda: No such file or directory
+collect2: error: ld returned 1 exit status
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_compiled_lattice_band.py", line 113, in <module>
+    main()
+  File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_compiled_lattice_band.py", line 76, in main
+    actual = candidate(scores, drop, compiled)
+  File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_compiled_lattice_band.py", line 42, in candidate
+    value = operation(previous, bands[-2], scores, drop, i, j, starts[-1], starts[-2])
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_dynamo/eval_frame.py", line 749, in compile_wrapper
+    raise e.remove_dynamo_frames() from None  # see TORCHDYNAMO_VERBOSE=1
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/compile_fx.py", line 923, in _compile_fx_inner
+    raise InductorError(e, currentframe()).with_traceback(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/compile_fx.py", line 907, in _compile_fx_inner
+    mb_compiled_graph = fx_codegen_and_compile(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/compile_fx.py", line 1578, in fx_codegen_and_compile
+    return scheme.codegen_and_compile(gm, example_inputs, inputs_to_check, graph_kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/compile_fx.py", line 1456, in codegen_and_compile
+    compiled_module = graph.compile_to_module()
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/graph.py", line 2293, in compile_to_module
+    return self._compile_to_module()
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/graph.py", line 2299, in _compile_to_module
+    self.codegen_with_cpp_wrapper() if self.cpp_wrapper else self.codegen()
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/graph.py", line 2238, in codegen
+    self.scheduler.codegen()
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/scheduler.py", line 4598, in codegen
+    else self._codegen(self.nodes)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/scheduler.py", line 4750, in _codegen
+    self.get_backend(device).codegen_node(node)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/codegen/cuda_combined_scheduling.py", line 107, in codegen_node
+    return self._triton_scheduling.codegen_node(node)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/codegen/simd.py", line 1371, in codegen_node
+    return self.codegen_node_schedule(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/codegen/simd.py", line 1424, in codegen_node_schedule
+    src_code = kernel.codegen_kernel()
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/codegen/triton.py", line 3677, in codegen_kernel
+    **self.inductor_meta_common(),
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/_inductor/codegen/triton.py", line 3501, in inductor_meta_common
+    "backend_hash": torch.utils._triton.triton_hash_with_backend(),
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/utils/_triton.py", line 165, in triton_hash_with_backend
+    backend = triton_backend()
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/utils/_triton.py", line 157, in triton_backend
+    target = driver.active.get_current_target()
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/triton/runtime/driver.py", line 30, in __getattr__
+    return getattr(self._initialize_obj(), name)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/triton/runtime/driver.py", line 26, in _initialize_obj
+    self._obj = self._init_fn()
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/triton/runtime/driver.py", line 12, in _create_driver
+    return active_drivers[0]()
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/triton/backends/nvidia/driver.py", line 715, in __init__
+    self.utils = CudaUtils()  # TODO: make static
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/triton/backends/nvidia/driver.py", line 62, in __init__
+    mod = compile_module_from_src(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/triton/runtime/build.py", line 88, in compile_module_from_src
+    so = _build(name, src_path, tmpdir, library_dirs or [], include_dirs or [], libraries or [])
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/triton/runtime/build.py", line 51, in _build
+    subprocess.check_call(cc_cmd, stdout=subprocess.DEVNULL)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/subprocess.py", line 369, in check_call
+    raise CalledProcessError(retcode, cmd)
+torch._inductor.exc.InductorError: CalledProcessError: Command '['/usr/bin/gcc', '/tmp/tmp9rm_pate/cuda_utils.c', '-O3', '-shared', '-fPIC', '-Wno-psabi', '-o', '/tmp/tmp9rm_pate/cuda_utils.cpython-310-x86_64-linux-gnu.so', '-lcuda', '-L/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/triton/backends/nvidia/lib', '-L/lib/x86_64-linux-gnu', '-I/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/triton/backends/nvidia/include', '-I/tmp/tmp9rm_pate', '-I/data/guanchenhao/envs/bpp-cu128/include/python3.10']' returned non-zero exit status 1.
+
+Set TORCHDYNAMO_VERBOSE=1 for the internal stack trace (please do this especially if you're reporting a bug to PyTorch). For even more developer context, set TORCH_LOGS="+dynamo"
+

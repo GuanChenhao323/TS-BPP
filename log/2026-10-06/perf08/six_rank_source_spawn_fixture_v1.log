@@ -1,0 +1,180 @@
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 104, in <module>
+[rank0]:     main()
+[rank0]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 85, in main
+[rank0]:     compare.assert_tree_equal(expected, actual)
+[rank0]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank0]:     self.assert_tree_equal(a, b, path)
+[rank0]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank0]:     self.assert_tree_equal(a, b, path)
+[rank0]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank0]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank0]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank0]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank0]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank0]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank0]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 36, in assert_tree_equal
+[rank0]:     torch.testing.assert_close(left, right, rtol=0, atol=0,
+[rank0]:   File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/testing/_comparison.py", line 1587, in assert_close
+[rank0]:     raise error_metas[0].to_error(msg)
+[rank0]: AssertionError: Tensor-likes are not equal!
+
+[rank0]: Mismatched elements: 4497 / 150528 (3.0%)
+[rank0]: Greatest absolute difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank0]: Greatest relative difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank3]: Traceback (most recent call last):
+[rank3]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 104, in <module>
+[rank3]:     main()
+[rank3]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 85, in main
+[rank3]:     compare.assert_tree_equal(expected, actual)
+[rank3]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank3]:     self.assert_tree_equal(a, b, path)
+[rank3]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank3]:     self.assert_tree_equal(a, b, path)
+[rank3]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank3]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank3]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank3]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank3]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank3]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank3]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 36, in assert_tree_equal
+[rank3]:     torch.testing.assert_close(left, right, rtol=0, atol=0,
+[rank3]:   File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/testing/_comparison.py", line 1587, in assert_close
+[rank3]:     raise error_metas[0].to_error(msg)
+[rank3]: AssertionError: Tensor-likes are not equal!
+
+[rank3]: Mismatched elements: 4497 / 150528 (3.0%)
+[rank3]: Greatest absolute difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank3]: Greatest relative difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank1]: Traceback (most recent call last):
+[rank1]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 104, in <module>
+[rank1]:     main()
+[rank1]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 85, in main
+[rank1]:     compare.assert_tree_equal(expected, actual)
+[rank1]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank1]:     self.assert_tree_equal(a, b, path)
+[rank1]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank1]:     self.assert_tree_equal(a, b, path)
+[rank1]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank1]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank1]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank1]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank1]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank1]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank1]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 36, in assert_tree_equal
+[rank1]:     torch.testing.assert_close(left, right, rtol=0, atol=0,
+[rank1]:   File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/testing/_comparison.py", line 1587, in assert_close
+[rank1]:     raise error_metas[0].to_error(msg)
+[rank1]: AssertionError: Tensor-likes are not equal!
+
+[rank1]: Mismatched elements: 4497 / 150528 (3.0%)
+[rank1]: Greatest absolute difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank1]: Greatest relative difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank4]: Traceback (most recent call last):
+[rank4]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 104, in <module>
+[rank4]:     main()
+[rank4]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 85, in main
+[rank4]:     compare.assert_tree_equal(expected, actual)
+[rank4]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank4]:     self.assert_tree_equal(a, b, path)
+[rank4]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank4]:     self.assert_tree_equal(a, b, path)
+[rank4]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank4]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank4]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank4]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank4]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank4]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank4]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 36, in assert_tree_equal
+[rank4]:     torch.testing.assert_close(left, right, rtol=0, atol=0,
+[rank4]:   File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/testing/_comparison.py", line 1587, in assert_close
+[rank4]:     raise error_metas[0].to_error(msg)
+[rank4]: AssertionError: Tensor-likes are not equal!
+
+[rank4]: Mismatched elements: 4497 / 150528 (3.0%)
+[rank4]: Greatest absolute difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank4]: Greatest relative difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank2]: Traceback (most recent call last):
+[rank2]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 104, in <module>
+[rank2]:     main()
+[rank2]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 85, in main
+[rank2]:     compare.assert_tree_equal(expected, actual)
+[rank2]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank2]:     self.assert_tree_equal(a, b, path)
+[rank2]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank2]:     self.assert_tree_equal(a, b, path)
+[rank2]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank2]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank2]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank2]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank2]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank2]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank2]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 36, in assert_tree_equal
+[rank2]:     torch.testing.assert_close(left, right, rtol=0, atol=0,
+[rank2]:   File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/testing/_comparison.py", line 1587, in assert_close
+[rank2]:     raise error_metas[0].to_error(msg)
+[rank2]: AssertionError: Tensor-likes are not equal!
+
+[rank2]: Mismatched elements: 4497 / 150528 (3.0%)
+[rank2]: Greatest absolute difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank2]: Greatest relative difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank0]:[W1006 05:52:32.249530609 ProcessGroupNCCL.cpp:1538] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+[rank5]: Traceback (most recent call last):
+[rank5]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 104, in <module>
+[rank5]:     main()
+[rank5]:   File "/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py", line 85, in main
+[rank5]:     compare.assert_tree_equal(expected, actual)
+[rank5]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank5]:     self.assert_tree_equal(a, b, path)
+[rank5]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 49, in assert_tree_equal
+[rank5]:     self.assert_tree_equal(a, b, path)
+[rank5]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank5]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank5]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank5]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank5]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 45, in assert_tree_equal
+[rank5]:     self.assert_tree_equal(left[key], right[key], (*path, key))
+[rank5]:   File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_reference_reads.py", line 36, in assert_tree_equal
+[rank5]:     torch.testing.assert_close(left, right, rtol=0, atol=0,
+[rank5]:   File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/testing/_comparison.py", line 1587, in assert_close
+[rank5]:     raise error_metas[0].to_error(msg)
+[rank5]: AssertionError: Tensor-likes are not equal!
+
+[rank5]: Mismatched elements: 4497 / 150528 (3.0%)
+[rank5]: Greatest absolute difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+[rank5]: Greatest relative difference: 1.1920928955078125e-07 at index (0, 0, 28, 28)
+W1006 05:52:32.759000 16000 site-packages/torch/distributed/elastic/multiprocessing/api.py:900] Sending process 16012 closing signal SIGTERM
+W1006 05:52:32.760000 16000 site-packages/torch/distributed/elastic/multiprocessing/api.py:900] Sending process 16013 closing signal SIGTERM
+W1006 05:52:32.760000 16000 site-packages/torch/distributed/elastic/multiprocessing/api.py:900] Sending process 16014 closing signal SIGTERM
+W1006 05:52:32.761000 16000 site-packages/torch/distributed/elastic/multiprocessing/api.py:900] Sending process 16015 closing signal SIGTERM
+W1006 05:52:32.762000 16000 site-packages/torch/distributed/elastic/multiprocessing/api.py:900] Sending process 16016 closing signal SIGTERM
+E1006 05:52:33.606000 16000 site-packages/torch/distributed/elastic/multiprocessing/api.py:874] failed (exitcode: 1) local_rank: 0 (pid: 16011) of binary: /data/guanchenhao/envs/bpp-cu128/bin/python
+Traceback (most recent call last):
+  File "/data/guanchenhao/envs/bpp-cu128/bin/torchrun", line 8, in <module>
+    sys.exit(main())
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 357, in wrapper
+    return f(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/distributed/run.py", line 901, in main
+    run(args)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/distributed/run.py", line 892, in run
+    elastic_launch(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/distributed/launcher/api.py", line 143, in __call__
+    return launch_agent(self._config, self._entrypoint, list(args))
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/distributed/launcher/api.py", line 277, in launch_agent
+    raise ChildFailedError(
+torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+============================================================
+/home/guanchenhao/TS_BPP_perf08_review/tools/check_joint_loader_spawn_nccl.py FAILED
+------------------------------------------------------------
+Failures:
+  <NO_OTHER_FAILURES>
+------------------------------------------------------------
+Root Cause (first observed failure):
+[0]:
+  time      : 2026-10-06_05:52:32
+  host      : a100-server-123-50.netbird.selfhosted
+  rank      : 0 (local_rank: 0)
+  exitcode  : 1 (pid: 16011)
+  error_file: <N/A>
+  traceback : To enable traceback see: https://pytorch.org/docs/stable/elastic/errors.html
+============================================================

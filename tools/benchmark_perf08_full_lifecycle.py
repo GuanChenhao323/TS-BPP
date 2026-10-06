@@ -81,9 +81,12 @@ def main():
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--updates",type=int,default=40)
     parser.add_argument("--warmup",type=int,default=10)
+    parser.add_argument("--checkpoint-frames",type=int)
     args=parser.parse_args()
     if args.warmup<1 or args.updates<=args.warmup:
         raise ValueError("Require a positive warmup and at least one measured update")
+    if args.checkpoint_frames is not None and args.checkpoint_frames < 1:
+        raise ValueError("Visual execution chunks must be positive")
     original=prepared_record(args.run)
     torch.set_num_threads(4)
     rank=int(os.environ["RANK"])
@@ -94,6 +97,9 @@ def main():
     if sha(args.run/"resolved_config.yaml")!=original["config_sha256"]:
         raise ValueError("Original full training config changed")
     cfg.training_state.protocol.executed_ts_package=joint_execution_source_receipt()
+    original_visual_chunk=int(cfg.joint_training.visual_protocol.checkpoint_frames)
+    if args.checkpoint_frames is not None:
+        cfg.joint_training.visual_protocol.checkpoint_frames=args.checkpoint_frames
     root=Path(__file__).resolve().parents[1]
     for relative in cfg.training_state.protocol.implementation_files:
         cfg.training_state.protocol.implementation_files[relative]=sha(root/relative)
@@ -109,6 +115,8 @@ def main():
             per_rank_batch=100,global_batch=600,epochs=7,
             updates=args.updates,warmup=args.warmup,measured=args.updates-args.warmup,
             production_scheduler=True,production_optimizer=True,production_ema=True,
+            original_visual_checkpoint_frames=original_visual_chunk,
+            executed_visual_checkpoint_frames=int(cfg.joint_training.visual_protocol.checkpoint_frames),
             checkpoint_policy="engineering_only_no_final_epoch_checkpoint",
             heavy_profiler=False,training_long_run=False,step_time_target=[2.,3.5]))
     else:

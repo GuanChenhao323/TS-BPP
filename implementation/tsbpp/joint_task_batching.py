@@ -7,7 +7,8 @@ sharding. Source readers do not encode or normalize inputs. The prepared-loader
 resolver retains configured memory pinning and moves the completed batch.
 """
 from dataclasses import dataclass
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor
+import multiprocessing
 
 import numpy as np
 import torch
@@ -32,8 +33,28 @@ class JointMaterialization:
     payload: Future
 
 
+_worker_source = None
+
+
+def _initialize_source_worker(source, num_threads):
+    global _worker_source
+    if torch.cuda.is_initialized() or torch.distributed.is_initialized():
+        raise RuntimeError('Source worker must remain CPU-only and outside NCCL')
+    torch.set_num_threads(num_threads)
+    _worker_source = source
+
+
+def _materialize_worker_plan(plan):
+    if _worker_source is None:
+        raise RuntimeError('Source worker was not initialized')
+    batch = _worker_source.materialize_plan(plan)
+    if torch.cuda.is_initialized() or torch.distributed.is_initialized():
+        raise RuntimeError('Source materialization initialized CUDA or NCCL')
+    return batch
+
+
 class JointMaterializationDataset(torch.utils.data.Dataset):
-    """Keep planning on the loader thread; the worker only reads fixed sources."""
+    """Keep parent planning/RNG; one spawned CPU worker reads fixed sources."""
 
     def __init__(self, source):
         if not isinstance(source, JointBatchedByTaskDataset):
@@ -47,8 +68,11 @@ class JointMaterializationDataset(torch.utils.data.Dataset):
     def __getitem__(self, index):
         plan = self.source.plan_batch(index)
         if self.executor is None:
-            self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='joint-source-reader')
-        return JointMaterialization(self.executor.submit(self.source.materialize_plan, plan))
+            self.executor = ProcessPoolExecutor(max_workers=1,
+                mp_context=multiprocessing.get_context('spawn'),
+                initializer=_initialize_source_worker,
+                initargs=(self.source, torch.get_num_threads()))
+        return JointMaterialization(self.executor.submit(_materialize_worker_plan, plan))
 
     def close(self):
         if self.executor is not None:

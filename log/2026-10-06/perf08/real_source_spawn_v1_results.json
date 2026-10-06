@@ -1,0 +1,17 @@
+{
+  "status": "real_spawn_source_payload_exact",
+  "pickle_bytes": 314344468,
+  "pickle_seconds": 1.4107608618214726,
+  "first_start_and_materialization_seconds": 13.203509015962481,
+  "repeated_materialization_seconds": 2.7841866659000516,
+  "parent_rng_preserved": true,
+  "query_rows": 100,
+  "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_31",
+  "paired_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_34",
+  "third_prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_39",
+  "model_or_optimizer_updates": 0,
+  "production_source_changed": false,
+  "configuration_sha256": "9c5685dae02f16e72bc8a8ff0b4d79ab08e2f3b9f2816004afdcc86ab747c8b9",
+  "probe_sha256": "78e48c28f9c92e91739971e478b18b6e3f823ab031c36a3aec9d02e5899b2ec7",
+  "source_sha256": "fddec2c031874d8e0335f88723db8a65b7779f765ce5e0801c2e0e1c039bb8d6"
+}

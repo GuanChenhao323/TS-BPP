@@ -1,0 +1,23 @@
+{
+  "pid": 36296,
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/torchrun",
+    "--standalone",
+    "--nproc_per_node=6",
+    "/home/guanchenhao/TS_BPP_perf08_review/tools/benchmark_joint_source_process.py",
+    "--reference-training-dir",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261005_contract07_6gpu",
+    "--out",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/six_gpu_source_process_benchmark100_v1",
+    "--updates",
+    "100",
+    "--warmup",
+    "60"
+  ],
+  "log": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/six_gpu_source_process_benchmark100_v1.log",
+  "scope": "full six-rank bounded native model lifecycle; same objective and source plans; spawned CPU materialization diagnostic only",
+  "tool_sha256": {
+    "benchmark_joint_source_process.py": "94cc3b71fa598431d397bb4f07216ca022fa8d94d59192cc69c4b4a16eda513b",
+    "joint_source_process_probe.py": "d17a1715bb7f5788c9617e682c2328fbcd9ff4133539f4f1771b0599b875fbeb"
+  }
+}

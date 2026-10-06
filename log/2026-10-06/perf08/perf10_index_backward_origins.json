@@ -1,0 +1,11 @@
+{
+  "scope": "temporal origin attribution from autograd sequence IDs; not source file attribution",
+  "counts": {
+    "query_ddp_forward": 848,
+    "before_query_ddp_prompt_and_visual_frontier": 95
+  },
+  "inclusive_cpu_seconds": {
+    "query_ddp_forward": 0.19324283200000011,
+    "before_query_ddp_prompt_and_visual_frontier": 0.28195940399999997
+  }
+}

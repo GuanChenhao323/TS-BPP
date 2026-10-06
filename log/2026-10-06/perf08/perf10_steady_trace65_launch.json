@@ -1,0 +1,20 @@
+{
+  "pid": 4103274,
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/torchrun",
+    "--standalone",
+    "--nproc_per_node=6",
+    "/home/guanchenhao/TS_BPP_perf08_review/tools/profile_joint_steady_cuda.py",
+    "--reference-training-dir",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261005_contract07_6gpu",
+    "--out",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/six_gpu_perf10_steady_trace65_v1",
+    "--updates",
+    "65",
+    "--warmup",
+    "60"
+  ],
+  "log": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/six_gpu_perf10_steady_trace65_v1.log",
+  "source_sha256": "624a3d8b8c3f628cd3603276a4a6197268e75612f69bc4f1c43e3c1777b3fa12",
+  "scope": "one update61 rank-zero trace; diagnostic only; no formal training"
+}

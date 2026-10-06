@@ -1,0 +1,246 @@
+{
+  "status": "all_six_ranks_passed",
+  "ranks": [
+    {
+      "status": "six_rank_spawn_refreshed_epoch_source_rng_pin_contract_passed",
+      "rank": 0,
+      "epochs": [
+        {
+          "epoch": 0,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        },
+        {
+          "epoch": 1,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        }
+      ],
+      "outer_source_batches": 13,
+      "padded_global_batches": 18,
+      "pinned_tensor_leaf_counts": [
+        67,
+        67,
+        67,
+        67,
+        67,
+        67
+      ],
+      "executor_closed": true,
+      "partial_iterator_explicitly_closed": true,
+      "partial_worker_exitcodes": [
+        0
+      ],
+      "native_sampler_snapshot_refreshed": true
+    },
+    {
+      "status": "six_rank_spawn_refreshed_epoch_source_rng_pin_contract_passed",
+      "rank": 1,
+      "epochs": [
+        {
+          "epoch": 0,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        },
+        {
+          "epoch": 1,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        }
+      ],
+      "outer_source_batches": 13,
+      "padded_global_batches": 18,
+      "pinned_tensor_leaf_counts": [
+        67,
+        67,
+        67,
+        67,
+        67,
+        67
+      ],
+      "executor_closed": true,
+      "partial_iterator_explicitly_closed": true,
+      "partial_worker_exitcodes": [
+        0
+      ],
+      "native_sampler_snapshot_refreshed": true
+    },
+    {
+      "status": "six_rank_spawn_refreshed_epoch_source_rng_pin_contract_passed",
+      "rank": 2,
+      "epochs": [
+        {
+          "epoch": 0,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        },
+        {
+          "epoch": 1,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        }
+      ],
+      "outer_source_batches": 13,
+      "padded_global_batches": 18,
+      "pinned_tensor_leaf_counts": [
+        67,
+        67,
+        67,
+        67,
+        67,
+        67
+      ],
+      "executor_closed": true,
+      "partial_iterator_explicitly_closed": true,
+      "partial_worker_exitcodes": [
+        0
+      ],
+      "native_sampler_snapshot_refreshed": true
+    },
+    {
+      "status": "six_rank_spawn_refreshed_epoch_source_rng_pin_contract_passed",
+      "rank": 3,
+      "epochs": [
+        {
+          "epoch": 0,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        },
+        {
+          "epoch": 1,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        }
+      ],
+      "outer_source_batches": 13,
+      "padded_global_batches": 18,
+      "pinned_tensor_leaf_counts": [
+        67,
+        67,
+        67,
+        67,
+        67,
+        67
+      ],
+      "executor_closed": true,
+      "partial_iterator_explicitly_closed": true,
+      "partial_worker_exitcodes": [
+        0
+      ],
+      "native_sampler_snapshot_refreshed": true
+    },
+    {
+      "status": "six_rank_spawn_refreshed_epoch_source_rng_pin_contract_passed",
+      "rank": 4,
+      "epochs": [
+        {
+          "epoch": 0,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        },
+        {
+          "epoch": 1,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        }
+      ],
+      "outer_source_batches": 13,
+      "padded_global_batches": 18,
+      "pinned_tensor_leaf_counts": [
+        67,
+        67,
+        67,
+        67,
+        67,
+        67
+      ],
+      "executor_closed": true,
+      "partial_iterator_explicitly_closed": true,
+      "partial_worker_exitcodes": [
+        0
+      ],
+      "native_sampler_snapshot_refreshed": true
+    },
+    {
+      "status": "six_rank_spawn_refreshed_epoch_source_rng_pin_contract_passed",
+      "rank": 5,
+      "epochs": [
+        {
+          "epoch": 0,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        },
+        {
+          "epoch": 1,
+          "batches": 3,
+          "final_flags": [
+            false,
+            false,
+            true
+          ]
+        }
+      ],
+      "outer_source_batches": 13,
+      "padded_global_batches": 18,
+      "pinned_tensor_leaf_counts": [
+        67,
+        67,
+        67,
+        67,
+        67,
+        67
+      ],
+      "executor_closed": true,
+      "partial_iterator_explicitly_closed": true,
+      "partial_worker_exitcodes": [
+        0
+      ],
+      "native_sampler_snapshot_refreshed": true
+    }
+  ],
+  "source_sha256": "9d4df3de0acb47e3a4ff72abceb5d7eda5318870830bec325750805ef4e9b62b"
+}

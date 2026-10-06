@@ -99,6 +99,29 @@ Receipts: log/2026-10-06/perf08/real_batch100_acceptance.json and
 log/2026-10-06/perf08/six_gpu_benchmark_summary.json. These are engineering
 acceptance results, not evidence of learned weak targets or rollout success.
 
+### ENG-20261006-PERF11-SOURCE-01: separate CPU source execution
+
+The main source now uses one spawned CPU source worker per rank and epoch.
+Native prompt/query planning and RNG draws remain in the parent, using the
+existing Accelerate lookahead; pinning and H2D remain on the parent. The child
+receives the immutable source snapshot once, inherits the actual parent CPU
+thread count, and materializes fixed plans without CUDA/NCCL. Two real batch100
+CPU payload comparisons passed exact equality and unchanged parent RNG checks.
+A six-rank fixture passed two refreshed native epochs, full GPU payload and
+CPU/CUDA RNG equality with zero tolerance, 67 pinned leaves, padded end flags
+and worker closure. Its earlier mismatched-CPU-thread failure is preserved.
+
+The complete 100-update six-rank process probe (60 warmup, 40 measured) had
+median 3.25345 s, mean 3.32128 s, P90 3.76123 s and range 2.77040-3.89744 s.
+Ten measured intervals exceeded 3.5 s; the P90 budget remains unmet. A fresh
+canonical-module fixture additionally proved explicit partial-iterator closure
+and joined exitcode-zero workers on every rank. Four existing focused source
+tests passed. Visual execution chunks128 are undergoing a separate numerical
+comparison against original chunks64, with physical-evidence/augmentation/RNG
+assertions and unchanged loss, gradient, AdamW and EMA bounds. No scientific
+module, supervision, threshold, coefficient or training epoch is changed.
+Formal long training remains stopped until the execution budget is verified.
+
 ### ENG-20261006-PERF10-INDEPENDENT-POOL-01: equal-support evidence readouts
 
 State and transition windows retain the original predicted boundaries, causal
@@ -130,6 +153,17 @@ median belongs to PERF09. This candidate still misses the 3.5 s/update limit.
 A separate 75-update six-rank phase diagnostic uses CUDA fences and is not a
 normal-throughput benchmark. Its reduction interval includes packing and rank
 waiting; its batch interval includes callback tail, loading, pinning and H2D.
+This diagnostic completed 75 updates. In updates 61-75, selecting the maximum
+whole-step rank and retaining that same rank's timeline gives mean phase times
+of 0.13819 s batch-ready/H2D, 3.87344 s forward/backward, 0.31166 s gradient mean
+and rank waiting, 0.16502 s diagnostics and 0.07038 s optimizer/scheduler/EMA.
+The forward/backward span includes host dispatch and waits. A one-update rank-zero
+CPU/CUDA trace after 60 warmup updates completed, with 65 updates on all ranks.
+The profiled update has 75,681 kernels and CUDA activity union 1.23794 s within
+a 5.24164 s first-to-last GPU span. This is profiler-affected diagnostic evidence,
+not normal GPU utilization or a replacement speed measurement. A separate band
+fusion prototype compares original lattice outputs and score/drop gradients;
+it is not production code. The raw 205 MB trace stays on the server.
 Formal training remains stopped pending the remaining execution bottleneck.
 No method, supervision, target, threshold, loss coefficient or epoch is changed.
 

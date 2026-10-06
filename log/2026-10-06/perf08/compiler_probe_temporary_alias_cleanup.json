@@ -1,0 +1,17 @@
+{
+  "status": "temporary_aliases_removed",
+  "records": [
+    {
+      "path": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/compiler_driver_library/libcuda.so",
+      "link_target": "/usr/lib/x86_64-linux-gnu/libcuda.so.580.173.02",
+      "action": "unlink_temporary_alias_only"
+    },
+    {
+      "path": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/compiler_driver_library/libcuda.so.1",
+      "link_target": "/usr/lib/x86_64-linux-gnu/libcuda.so.580.173.02",
+      "action": "unlink_temporary_alias_only"
+    }
+  ],
+  "driver_unchanged": true,
+  "failed_probe_receipts_preserved": true
+}

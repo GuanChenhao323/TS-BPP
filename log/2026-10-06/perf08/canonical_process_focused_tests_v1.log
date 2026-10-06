@@ -1,0 +1,11 @@
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/open3d/__init__.py:80: ImportWarning: Open3D was built with CUDA support, but no suitable CUDA devices found. If your system has CUDA devices, check your CUDA drivers and runtime.
+  warnings.warn(
+test_dense_mixed_missing_reference_and_shuffled_sources (test_grouped_reference_reads.GroupedReferenceReadTests) ... ok
+test_prepared_loader_preserves_sources_rng_and_last_batch_state (test_grouped_reference_reads.GroupedReferenceReadTests) ... ok
+test_source_plan_materialization_is_rng_free_and_thread_order_independent (test_grouped_reference_reads.GroupedReferenceReadTests) ... ok
+test_sparse_mixed_missing_reference_and_shuffled_sources (test_grouped_reference_reads.GroupedReferenceReadTests) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 17.226s
+
+OK

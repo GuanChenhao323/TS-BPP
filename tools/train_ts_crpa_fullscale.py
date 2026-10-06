@@ -188,6 +188,7 @@ def prepare(args):
         joint_training["visual_protocol"] = dict(
             name="episode-camera-view-temporally-consistent-v1",
             deduplicate=True, checkpoint_frames=args.visual_chunk_size)
+    joint_training["visual_protocol"]["checkpoint_frames"] = args.visual_chunk_size
     if args.loader_workers < 0 or args.loader_workers > 8:
         raise ValueError("loader-workers must be 0..8")
 
