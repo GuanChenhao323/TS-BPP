@@ -1,0 +1,25 @@
+test_all_empty_has_no_attention_or_position_contribution (test_grouped_evidence_pooling.GroupedEvidencePoolingTests) ... ok
+test_cuda_bf16_state_and_transition (test_grouped_evidence_pooling.GroupedEvidencePoolingTests) ... ok
+test_double_state_and_transition (test_grouped_evidence_pooling.GroupedEvidencePoolingTests) ... ok
+test_actor_gradient_reaches_payload_and_gate_not_discrete_boundary (test_prompt_structure.PromptStructureTests) ... ok
+test_all_zero_gates_are_invalid_without_query_or_context_fallback (test_prompt_structure.PromptStructureTests) ... ok
+test_boundary_feasibility_uses_actual_nonexclusive_readout_support (test_prompt_structure.PromptStructureTests) ... ok
+test_context_cannot_bypass_fixed_gate_or_boundary_decisions (test_prompt_structure.PromptStructureTests) ... ok
+test_endpoint_near_peaks_require_actual_actions_and_state_evidence (test_prompt_structure.PromptStructureTests) ... ok
+test_forward_batch_matches_independent_unpadded_encoding (test_prompt_structure.PromptStructureTests) ... ok
+test_interaction_preserves_selected_interior_sequence_evidence (test_prompt_structure.PromptStructureTests) ... ok
+test_invalid_action_metadata_or_fake_terminal_is_rejected (test_prompt_structure.PromptStructureTests) ... ok
+test_memory_type_and_order_preserve_matching_head_content (test_prompt_structure.PromptStructureTests) ... ok
+test_nearest_mode_rejects_unknown_sources_before_encoding (test_prompt_structure.PromptStructureTests) ... ok
+test_ordered_memory_states_and_transition_mapping (test_prompt_structure.PromptStructureTests) ... ok
+test_peaks_use_real_seconds_separation_and_detach (test_prompt_structure.PromptStructureTests) ... ok
+test_position_encoding_has_no_learned_node_table_limit (test_prompt_structure.PromptStructureTests) ... ok
+test_terminal_state_requires_selected_independent_terminal_evidence (test_prompt_structure.PromptStructureTests) ... ok
+test_train_and_eval_both_use_predicted_boundaries (test_prompt_structure.PromptStructureTests) ... ok
+test_unselected_payload_does_not_enter_keys_or_values (test_prompt_structure.PromptStructureTests) ... ok
+test_variable_stage_padding_matches_independent_native_lookup (test_prompt_structure.PromptStructureTests) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 3.001s
+
+OK

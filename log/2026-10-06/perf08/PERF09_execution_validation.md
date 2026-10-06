@@ -39,9 +39,16 @@ and global batch600. After 10 warmup updates, the 30 maximum-rank intervals were
 | Maximum | 7.92827 |
 
 The intervals decreased during the run, so these are not claimed stable
-throughput. The 2-3.5 seconds/update target is not met. A fresh 100-update
-measurement with 60 warmup and 40 measured updates is running in the background.
-No formal training restart or completed epoch is claimed.
+throughput. A fresh 100-update measurement also completed on all six ranks.
+After sixty warmup updates, the final forty maximum-rank intervals had median
+4.54479 s, mean 4.56483 s, P90 4.93464 s and range 4.05943-5.09812 s. Every
+optimizer and production EMA reached step100. The later measurement is more
+settled, but still misses the 2-3.5 seconds/update target. No formal training
+restart or completed epoch is claimed.
+
+Source/reference: `six_gpu_perf09_benchmark100_summary.json`.
+The next independent candidate batches equal-support evidence pooling windows;
+it is not included in the PERF09 timing above or claimed validated by that run.
 
 ## Evidence boundaries
 

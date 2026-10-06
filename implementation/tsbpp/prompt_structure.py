@@ -79,10 +79,11 @@ class _EvidenceCrossAttention(nn.Module):
         self.output_norm = nn.LayerNorm(dim)
 
     def forward(self, queries, keys, values, log_gate):
-        bias = log_gate.unsqueeze(0).expand(queries.shape[0], -1).to(queries.dtype)
-        read, _ = self.attention(self.query_norm(queries).unsqueeze(0), keys.unsqueeze(0),
-                                 values.unsqueeze(0), attn_mask=bias, need_weights=False)
-        result = queries + read[0]
+        bias = log_gate[:, None].expand(-1, queries.shape[1], -1).to(queries.dtype)
+        bias = bias.repeat_interleave(self.attention.num_heads, dim=0)
+        read, _ = self.attention(self.query_norm(queries), keys,
+                                 values, attn_mask=bias, need_weights=False)
+        result = queries + read
         return self.output_norm(result + self.ff(self.ff_norm(result)))
 
 
@@ -192,8 +193,42 @@ class OrderedPromptStructureEncoder(nn.Module):
         log_gate = gate[keep].float().log()
         result = queries
         for layer in layers:
-            result = layer(result, keys, values, log_gate)
+            result = layer(result.unsqueeze(0), keys.unsqueeze(0), values.unsqueeze(0),
+                           log_gate.unsqueeze(0))[0]
         return result, True
+
+    def _read_grouped(self, queries, layers, local, gate, masks, positions):
+        """Batch equal-support reads with positions already gathered in token order."""
+        keep = torch.stack(masks) & (gate > 0)[None]
+        counts = keep.sum(-1).tolist()
+        coordinates = keep.nonzero()
+        token_ids = coordinates[:, 1]
+        keys = local[token_ids] + torch.cat(positions)
+        values = gate[token_ids, None] * local[token_ids]
+        log_gate = gate[token_ids].float().log()
+        outputs = [None] * len(masks)
+        groups = {}
+        offset = 0
+        for index, count in enumerate(counts):
+            if count:
+                groups.setdefault(count, []).append((index, offset))
+            else:
+                outputs[index] = queries * 0 + local.reshape(-1)[:0].sum() + gate[:0].sum()
+            offset += count
+        for count, rows in groups.items():
+            selected = torch.tensor([position for _, start in rows
+                                     for position in range(start, start + count)],
+                                    device=local.device, dtype=torch.long)
+            group_keys = keys[selected].reshape(len(rows), count, self.dim)
+            group_values = values[selected].reshape(len(rows), count, self.dim)
+            group_log_gate = log_gate[selected].reshape(len(rows), count)
+            result = queries.unsqueeze(0).expand(len(rows), -1, -1)
+            for layer in layers:
+                result = layer(result, group_keys, group_values, group_log_gate)
+            for (index, _), output in zip(rows, result.unbind(0)):
+                outputs[index] = output
+        valid = torch.tensor([count > 0 for count in counts], device=local.device, dtype=torch.bool)
+        return torch.stack(outputs), valid
 
     def forward(self, chunks, modality_ids, token_times, action_indices, action_times, *,
                 terminal_chunk_index, generator=None, source_ids=None, source_names=()):
@@ -262,7 +297,7 @@ class OrderedPromptStructureEncoder(nn.Module):
             evidence_windows = select_state_evidence_windows(
                 boundaries, times, mods, sources, terminal,
                 max_distance_seconds=self.state_max_distance_seconds)
-        states, state_valid, state_masks, state_windows, selected_time_bounds = [], [], [], [], []
+        state_masks, state_windows, selected_time_bounds, state_positions = [], [], [], []
         modality_position = self.modality_keys(mods).to(local.dtype)
         for i, boundary in enumerate(boundaries):
             if evidence_windows is not None:
@@ -282,14 +317,17 @@ class OrderedPromptStructureEncoder(nn.Module):
                 windows.append(torch.stack((rows[0], rows[-1] + 1)) if len(rows) else torch.full((2,), -1, device=local.device, dtype=torch.long))
             position = (time_encoding(times - boundary, self.dim).to(local.dtype) + modality_position
                         + self.state_side_keys((~before).long()).to(local.dtype))
-            state, valid = self._read(self.state_query, [self.state_pool], local, gate, mask, position)
-            states.append(state[0]); state_valid.append(valid); state_masks.append(mask); state_windows.append(torch.stack(windows))
+            state_positions.append(position[mask & (gate > 0)])
+            state_masks.append(mask); state_windows.append(torch.stack(windows))
             kept_times = times[mask & (gate > 0)]
             # Empty states use an explicitly invalid boundary-point placeholder,
             # never a fictitious interval of observed evidence for W matching.
             selected_time_bounds.append(torch.stack((kept_times.min(), kept_times.max()))
                                         if len(kept_times) else boundary.expand(2))
-        transitions, transition_valid, transition_masks = [], [], []
+        states, state_valid = self._read_grouped(self.state_query, [self.state_pool],
+                                               local, gate, state_masks, state_positions)
+        states = states[:, 0]
+        transition_masks, transition_positions = [], []
         order = torch.linspace(0, 1, self.interaction_queries, device=local.device)
         queries = self.transition_queries + time_encoding(order, self.dim).to(local.dtype)
         for i, (left, right) in enumerate(zip(boundaries[:-1], boundaries[1:])):
@@ -297,10 +335,10 @@ class OrderedPromptStructureEncoder(nn.Module):
             if i == len(boundaries) - 2:
                 mask |= (times == right) & ~terminal
             position = time_encoding((times - left) / (right - left), self.dim).to(local.dtype) + modality_position
-            interaction, valid = self._read(queries, self.transition_pool, local, gate, mask, position)
-            transitions.append(interaction); transition_valid.append(valid); transition_masks.append(mask)
-        states, transitions = torch.stack(states), torch.stack(transitions)
-        state_valid = torch.tensor(state_valid, dtype=torch.bool, device=local.device)
+            transition_positions.append(position[mask & (gate > 0)])
+            transition_masks.append(mask)
+        transitions, transition_valid = self._read_grouped(queries, self.transition_pool,
+            local, gate, transition_masks, transition_positions)
         frame_diagnostics = None
         if sources is not None:
             with torch.no_grad():
@@ -323,7 +361,6 @@ class OrderedPromptStructureEncoder(nn.Module):
                     adjacent_state_payload_cosine_similarity=torch.nn.functional.cosine_similarity(
                         states[:-1].float(), states[1:].float(), dim=-1).cpu().tolist(),
                     adjacent_state_pair_valid=valid_pairs.cpu().tolist())
-        transition_valid = torch.tensor(transition_valid, dtype=torch.bool, device=local.device)
         memory, kinds, ids, nodes, padding = [], [], [], [], []
         for i in range(len(transitions)):
             memory.extend((states[i:i + 1], transitions[i]))

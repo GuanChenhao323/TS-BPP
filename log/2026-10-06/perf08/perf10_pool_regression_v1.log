@@ -1,0 +1,40 @@
+test_all_empty_has_no_attention_or_position_contribution (test_grouped_evidence_pooling.GroupedEvidencePoolingTests) ... ok
+test_cuda_bf16_state_and_transition (test_grouped_evidence_pooling.GroupedEvidencePoolingTests) ... ok
+test_double_state_and_transition (test_grouped_evidence_pooling.GroupedEvidencePoolingTests) ... test_actor_gradient_reaches_payload_and_gate_not_discrete_boundary (test_prompt_structure.PromptStructureTests) ... ok
+test_all_zero_gates_are_invalid_without_query_or_context_fallback (test_prompt_structure.PromptStructureTests) ... ok
+test_boundary_feasibility_uses_actual_nonexclusive_readout_support (test_prompt_structure.PromptStructureTests) ... ok
+test_context_cannot_bypass_fixed_gate_or_boundary_decisions (test_prompt_structure.PromptStructureTests) ... ok
+test_endpoint_near_peaks_require_actual_actions_and_state_evidence (test_prompt_structure.PromptStructureTests) ... ok
+test_forward_batch_matches_independent_unpadded_encoding (test_prompt_structure.PromptStructureTests) ... ok
+test_interaction_preserves_selected_interior_sequence_evidence (test_prompt_structure.PromptStructureTests) ... ok
+test_invalid_action_metadata_or_fake_terminal_is_rejected (test_prompt_structure.PromptStructureTests) ... ok
+test_memory_type_and_order_preserve_matching_head_content (test_prompt_structure.PromptStructureTests) ... ok
+test_nearest_mode_rejects_unknown_sources_before_encoding (test_prompt_structure.PromptStructureTests) ... ok
+test_ordered_memory_states_and_transition_mapping (test_prompt_structure.PromptStructureTests) ... ok
+test_peaks_use_real_seconds_separation_and_detach (test_prompt_structure.PromptStructureTests) ... ok
+test_position_encoding_has_no_learned_node_table_limit (test_prompt_structure.PromptStructureTests) ... ok
+test_terminal_state_requires_selected_independent_terminal_evidence (test_prompt_structure.PromptStructureTests) ... ok
+test_train_and_eval_both_use_predicted_boundaries (test_prompt_structure.PromptStructureTests) ... ok
+test_unselected_payload_does_not_enter_keys_or_values (test_prompt_structure.PromptStructureTests) ... ok
+test_variable_stage_padding_matches_independent_native_lookup (test_prompt_structure.PromptStructureTests) ... ok
+
+======================================================================
+FAIL: test_double_state_and_transition (test_grouped_evidence_pooling.GroupedEvidencePoolingTests) (transition=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_evidence_pooling.py", line 93, in test_double_state_and_transition
+    self.check_route('cpu', torch.float64, transition)
+  File "/home/guanchenhao/TS_BPP_perf08_review/implementation/tests/test_grouped_evidence_pooling.py", line 77, in check_route
+    torch.testing.assert_close(first.grad, second.grad, **tolerance)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/testing/_comparison.py", line 1587, in assert_close
+    raise error_metas[0].to_error(msg)
+AssertionError: Tensor-likes are not close!
+
+Mismatched elements: 5 / 9 (55.6%)
+Greatest absolute difference: 9.31322572880755e-10 at index (4,) (up to 1e-10 allowed)
+Greatest relative difference: 7.194491049818139e-08 at index (4,) (up to 1e-10 allowed)
+
+----------------------------------------------------------------------
+Ran 20 tests in 3.005s
+
+FAILED (failures=1)

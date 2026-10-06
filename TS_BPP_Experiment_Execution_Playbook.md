@@ -99,6 +99,40 @@ Receipts: log/2026-10-06/perf08/real_batch100_acceptance.json and
 log/2026-10-06/perf08/six_gpu_benchmark_summary.json. These are engineering
 acceptance results, not evidence of learned weak targets or rollout success.
 
+### ENG-20261006-PERF10-INDEPENDENT-POOL-01: equal-support evidence readouts
+
+State and transition windows retain the original predicted boundaries, causal
+source masks, selected token order, positional keys, gated local values and
+log-gate attention bias. Only windows with equal selected token counts share
+the independent batch axis. Attention does not mix evidence between windows.
+Positions are gathered before grouping to avoid retaining full window/token
+position arrays. Empty windows preserve the original zero readout and zero
+query/local/gate contribution; no learned-query substitute is introduced.
+
+Twenty focused regressions passed on the server: the original seventeen prompt
+structure contracts and three grouped-pooling cases. The reference uses the
+original serial MHA expression. CPU double and actual CUDA BF16 checks cover
+one-layer state and two-layer transition outputs, losses, input/layer gradients,
+AdamW and entirely empty support. The original log-gate formula casts to FP32,
+so only the CPU double gate-gradient check uses an explicitly declared finite
+precision bound (8*FP32 epsilon, scaled by reference gradient magnitude).
+Other double checks remain at 1e-10 and native CUDA/update tolerances are unchanged.
+The initial test-assumption failure is preserved separately.
+
+A real TRAIN batch100 passed ordinary weighted joint-backward checks: no raw or
+clipped gradient, parameter or production-EMA coordinates failed. Maximum
+parameter/EMA difference was 5.95326e-5. This verifies the complete model update,
+including selector parameters omitted from the local pooling optimizer fixture.
+A fresh six-rank benchmark completed 100 optimizer/scheduler/EMA updates per rank.
+After 60 warmup updates, 40 measured maximum-rank intervals had median 4.40575 s,
+mean 4.45163 s and P90 4.73013 s (range 4.02284-4.91953 s). The previous 4.54479 s
+median belongs to PERF09. This candidate still misses the 3.5 s/update limit.
+A separate 75-update six-rank phase diagnostic uses CUDA fences and is not a
+normal-throughput benchmark. Its reduction interval includes packing and rank
+waiting; its batch interval includes callback tail, loading, pinning and H2D.
+Formal training remains stopped pending the remaining execution bottleneck.
+No method, supervision, target, threshold, loss coefficient or epoch is changed.
+
 ### ENG-20261006-PERF09-SOURCE-EXECUTION-01: bounded loading and chunk execution
 
 Grouped comparison-reference reads use the existing native grouped reader,
@@ -128,7 +162,11 @@ updates. After ten warmup updates, thirty maximum-rank intervals had median
 5.10721 s, mean 5.46701 s and P90 6.81604 s; range 4.11058-7.92827 s.
 Intervals decreased during the run, so this is not claimed settled throughput.
 The requested 2-3.5 s/update budget remains unmet and formal training is stopped.
-A fresh bounded 100-update measurement (60 warmup, 40 measured) is running.
+A fresh bounded 100-update measurement completed on all six ranks. After sixty
+warmup updates, forty maximum-rank intervals had median 4.54479 s, mean 4.56483 s,
+P90 4.93464 s and range 4.05943-5.09812 s. Each optimizer and EMA reached step100.
+This later window is more settled, but remains above the requested speed budget.
+No epoch completed and no formal training restart or task-success claim is made.
 Six-rank uneven-loader regression also passed on synthetic native source data:
 thirteen outer batches padded to eighteen across six ranks, two full epochs,
 exact source/input and CPU/CUDA RNG comparison with intervening training draws,
