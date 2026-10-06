@@ -93,7 +93,8 @@ def main():
     iterator = iter(partial_loader)
     next(iterator)
     worker_processes = tuple(partial_view.executor._processes.values())
-    assert len(worker_processes) == 1
+    assert 1 <= len(worker_processes) <= 2
+    assert partial_view.executor._max_workers == 2
     iterator.close()
     assert partial_view.executor is None
     assert all(not worker.is_alive() and worker.exitcode == 0 for worker in worker_processes)

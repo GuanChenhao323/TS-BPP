@@ -75,6 +75,26 @@ Receipts: log/2026-10-06/perf08/real_batch100_acceptance.json and
 log/2026-10-06/perf08/six_gpu_benchmark_summary.json. These are engineering
 acceptance results, not evidence of learned weak targets or rollout success.
 
+### ENG-20261006-PERF12-SOURCE-02: bounded CPU materialization concurrency
+
+The canonical one-worker/visual-chunks128 benchmark completed 100 updates per
+rank, with 60 warmup and 40 measured intervals: median 3.21629 s, mean 3.30109 s,
+P90 3.57532 s and range 2.81894-4.56177 s. Nine measured intervals exceeded
+3.5 s; normal-throughput acceptance is still pending. The validated numerical
+reference remains original chunks64, with candidate chunks128 and unchanged
+loss/support/gradient/AdamW/EMA tolerances, physical evidence and end RNG.
+
+The next main-module execution candidate uses two spawned CPU workers per rank
+and epoch to serve only the existing prepared-loader lookahead. Parent source
+selection, RNG sequence, iterator advancement and future-result order remain
+unchanged. Each worker has an independent source snapshot/HDF5 pool; CPU context,
+pinning/H2D, CPU-only guards and shutdown are retained. A six-rank canonical
+fixture passed exact GPU payload and CPU/CUDA RNG, pinning, padded end flags,
+two refreshed native epochs and explicit partial-iterator closure. A normal
+100-update six-rank benchmark is running. Host timestamp partitions add no CUDA
+fences and must not be described as isolated GPU stages. No scientific input,
+objective, supervision, threshold, loss coefficient or epoch is changed.
+
 ### ENG-20261006-PERF11-SOURCE-01: separate CPU source execution
 
 The main source now uses one spawned CPU source worker per rank and epoch.

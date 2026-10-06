@@ -54,7 +54,7 @@ def _materialize_worker_plan(plan):
 
 
 class JointMaterializationDataset(torch.utils.data.Dataset):
-    """Keep parent planning/RNG; one spawned CPU worker reads fixed sources."""
+    """Keep parent planning/RNG; two CPU workers serve existing lookahead."""
 
     def __init__(self, source):
         if not isinstance(source, JointBatchedByTaskDataset):
@@ -68,7 +68,7 @@ class JointMaterializationDataset(torch.utils.data.Dataset):
     def __getitem__(self, index):
         plan = self.source.plan_batch(index)
         if self.executor is None:
-            self.executor = ProcessPoolExecutor(max_workers=1,
+            self.executor = ProcessPoolExecutor(max_workers=2,
                 mp_context=multiprocessing.get_context('spawn'),
                 initializer=_initialize_source_worker,
                 initargs=(self.source, torch.get_num_threads()))

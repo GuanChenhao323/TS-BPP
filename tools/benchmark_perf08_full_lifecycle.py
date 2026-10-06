@@ -18,6 +18,12 @@ class BenchmarkComplete(Exception):
     """The explicitly bounded engineering update budget has completed."""
 
 class BoundedJointWorkspace(ResumableJointTrainPolicyWorkspace):
+    def backward_training_batch(self, accelerator, batch):
+        self.benchmark_backward_started=time.perf_counter()
+        result=super().backward_training_batch(accelerator,batch)
+        self.benchmark_backward_ended=time.perf_counter()
+        return result
+
     def on_training_ready(self,*,accelerator,dataset,ema_model,checkpoint_managers):
         super().on_training_ready(accelerator=accelerator,dataset=dataset,
             ema_model=ema_model,checkpoint_managers=checkpoint_managers)
@@ -49,6 +55,9 @@ class BoundedJointWorkspace(ResumableJointTrainPolicyWorkspace):
         end=time.perf_counter()
         row=dict(update=self.num_grad_steps,seconds=end-self.benchmark_previous,
             rank=accelerator.process_index,warmup=self.num_grad_steps<=self.benchmark_warmup,
+            batch_ready_host_interval=self.benchmark_backward_started-self.benchmark_previous,
+            logical_backward_host_interval=self.benchmark_backward_ended-self.benchmark_backward_started,
+            post_backward_host_interval=end-self.benchmark_backward_ended,
             loss=float(metrics["train_loss"]),gradient_norm=float(metrics["grad_norm"]),
             query_rows=report["query_rows"],backend=torch.distributed.get_backend(),
             alignment_calls=self.benchmark_alignments,

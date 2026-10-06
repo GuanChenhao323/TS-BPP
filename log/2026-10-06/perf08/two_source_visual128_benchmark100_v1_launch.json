@@ -1,0 +1,22 @@
+{
+  "pid": 145546,
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/torchrun",
+    "--standalone",
+    "--nproc_per_node=6",
+    "/home/guanchenhao/TS_BPP_perf08_review/tools/benchmark_perf08_full_lifecycle.py",
+    "--reference-training-dir",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261005_contract07_6gpu",
+    "--out",
+    "/data/guanchenhao/ts_bpp/audit/perf08_20261006/six_gpu_two_source_visual128_benchmark100_v1",
+    "--updates",
+    "100",
+    "--warmup",
+    "60",
+    "--checkpoint-frames",
+    "128"
+  ],
+  "scope": "twoCPUworkers perrank; unchangedexistinglookahead; normalcomplete100updates",
+  "tool_sha256": "fc32bb0466786f764d54b345f7574700679aadc7021b479d941295f8db86e71a",
+  "source_sha256": "e76b74bbb0b38487aecac80e2efe7913af042a2de9346cb8be667fcaa5e0e3d3"
+}
