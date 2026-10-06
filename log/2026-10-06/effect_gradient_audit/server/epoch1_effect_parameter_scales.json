@@ -1,0 +1,882 @@
+{
+  "scope": "Read-only epoch-one raw parameter values, not initialization or preceding-step replay",
+  "parameters": [
+    {
+      "name": "obs_encoder.evidence_encoder.queries",
+      "shape": [
+        1,
+        5,
+        768
+      ],
+      "l2": 1.6030539274215698,
+      "rms": 0.02586917020380497,
+      "max_abs": 0.21614697575569153
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.reference_role",
+      "shape": [
+        768
+      ],
+      "l2": 0.9991193413734436,
+      "rms": 0.03605261817574501,
+      "max_abs": 0.09428281337022781
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.self_attn.in_proj_weight",
+      "shape": [
+        2304,
+        768
+      ],
+      "l2": 42.936588287353516,
+      "rms": 0.0322786383330822,
+      "max_abs": 0.15445342659950256
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.self_attn.in_proj_bias",
+      "shape": [
+        2304
+      ],
+      "l2": 0.9290040731430054,
+      "rms": 0.01935425028204918,
+      "max_abs": 0.07078124582767487
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.self_attn.out_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "l2": 20.192453384399414,
+      "rms": 0.02629239857196808,
+      "max_abs": 0.10920871049165726
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.self_attn.out_proj.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.174957737326622,
+      "rms": 0.006313243415206671,
+      "max_abs": 0.022298265248537064
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.linear1.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "l2": 40.240047454833984,
+      "rms": 0.02619890309870243,
+      "max_abs": 0.1125074177980423
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.linear1.bias",
+      "shape": [
+        3072
+      ],
+      "l2": 1.5324627161026,
+      "rms": 0.027648990973830223,
+      "max_abs": 0.07525381445884705
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.linear2.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "l2": 26.880929946899414,
+      "rms": 0.017501289024949074,
+      "max_abs": 0.09571477770805359
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.linear2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.32866767048835754,
+      "rms": 0.011859772726893425,
+      "max_abs": 0.0281023271381855
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.norm1.weight",
+      "shape": [
+        768
+      ],
+      "l2": 27.19340705871582,
+      "rms": 0.9812575578689575,
+      "max_abs": 1.0713160037994385
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.norm1.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.5580947399139404,
+      "rms": 0.020138511434197426,
+      "max_abs": 0.07145867496728897
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.norm2.weight",
+      "shape": [
+        768
+      ],
+      "l2": 26.901769638061523,
+      "rms": 0.9707340002059937,
+      "max_abs": 1.033928394317627
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.0.norm2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.37867292761802673,
+      "rms": 0.013664182275533676,
+      "max_abs": 0.04661855846643448
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.self_attn.in_proj_weight",
+      "shape": [
+        2304,
+        768
+      ],
+      "l2": 38.31010055541992,
+      "rms": 0.028800608590245247,
+      "max_abs": 0.12236348539590836
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.self_attn.in_proj_bias",
+      "shape": [
+        2304
+      ],
+      "l2": 0.5495482087135315,
+      "rms": 0.011448920704424381,
+      "max_abs": 0.05323368310928345
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.self_attn.out_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "l2": 17.327129364013672,
+      "rms": 0.02256144769489765,
+      "max_abs": 0.08753397315740585
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.self_attn.out_proj.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.15841242671012878,
+      "rms": 0.005716216284781694,
+      "max_abs": 0.02016313001513481
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.linear1.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "l2": 37.8338508605957,
+      "rms": 0.02463231235742569,
+      "max_abs": 0.10108371824026108
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.linear1.bias",
+      "shape": [
+        3072
+      ],
+      "l2": 1.5232288837432861,
+      "rms": 0.027482394129037857,
+      "max_abs": 0.07503670454025269
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.linear2.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "l2": 22.720203399658203,
+      "rms": 0.014792270958423615,
+      "max_abs": 0.07329246401786804
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.linear2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.3571092486381531,
+      "rms": 0.01288606971502304,
+      "max_abs": 0.04092036560177803
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.norm1.weight",
+      "shape": [
+        768
+      ],
+      "l2": 27.054174423217773,
+      "rms": 0.9762334227561951,
+      "max_abs": 1.0318785905838013
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.norm1.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.42881670594215393,
+      "rms": 0.015473590232431889,
+      "max_abs": 0.04631590470671654
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.norm2.weight",
+      "shape": [
+        768
+      ],
+      "l2": 26.756908416748047,
+      "rms": 0.9655067920684814,
+      "max_abs": 1.0193901062011719
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.temporal.layers.1.norm2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.45065975189208984,
+      "rms": 0.016261780634522438,
+      "max_abs": 0.055382177233695984
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.self_attn.in_proj_weight",
+      "shape": [
+        2304,
+        768
+      ],
+      "l2": 35.937313079833984,
+      "rms": 0.027016697451472282,
+      "max_abs": 0.10073097795248032
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.self_attn.in_proj_bias",
+      "shape": [
+        2304
+      ],
+      "l2": 0.35086435079574585,
+      "rms": 0.0073096733540296555,
+      "max_abs": 0.02443103678524494
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.self_attn.out_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "l2": 18.26673698425293,
+      "rms": 0.023784928023815155,
+      "max_abs": 0.08676315099000931
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.self_attn.out_proj.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.2048378884792328,
+      "rms": 0.007391450926661491,
+      "max_abs": 0.0322045274078846
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.multihead_attn.in_proj_weight",
+      "shape": [
+        2304,
+        768
+      ],
+      "l2": 39.5620231628418,
+      "rms": 0.02974178083240986,
+      "max_abs": 0.1250075399875641
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.multihead_attn.in_proj_bias",
+      "shape": [
+        2304
+      ],
+      "l2": 0.4669835865497589,
+      "rms": 0.009728824719786644,
+      "max_abs": 0.05603751912713051
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.multihead_attn.out_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "l2": 18.10536766052246,
+      "rms": 0.023574795573949814,
+      "max_abs": 0.10173985362052917
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.multihead_attn.out_proj.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.21479515731334686,
+      "rms": 0.007750751916319132,
+      "max_abs": 0.02501046657562256
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.linear1.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "l2": 34.69649124145508,
+      "rms": 0.02258959226310253,
+      "max_abs": 0.09846746921539307
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.linear1.bias",
+      "shape": [
+        3072
+      ],
+      "l2": 1.9597994089126587,
+      "rms": 0.035359084606170654,
+      "max_abs": 0.08434268832206726
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.linear2.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "l2": 19.168712615966797,
+      "rms": 0.012480097822844982,
+      "max_abs": 0.07619564235210419
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.linear2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.40390744805336,
+      "rms": 0.014574754051864147,
+      "max_abs": 0.043756961822509766
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.norm1.weight",
+      "shape": [
+        768
+      ],
+      "l2": 26.593097686767578,
+      "rms": 0.9595957398414612,
+      "max_abs": 1.0098475217819214
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.norm1.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.9151589274406433,
+      "rms": 0.03302295506000519,
+      "max_abs": 0.08002015948295593
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.norm2.weight",
+      "shape": [
+        768
+      ],
+      "l2": 27.583904266357422,
+      "rms": 0.9953483939170837,
+      "max_abs": 1.0688012838363647
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.norm2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.4509756863117218,
+      "rms": 0.01627318188548088,
+      "max_abs": 0.05522770807147026
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.norm3.weight",
+      "shape": [
+        768
+      ],
+      "l2": 26.623493194580078,
+      "rms": 0.9606925845146179,
+      "max_abs": 1.026169776916504
+    },
+    {
+      "name": "obs_encoder.evidence_encoder.readout.layers.0.norm3.bias",
+      "shape": [
+        768
+      ],
+      "l2": 1.3388147354125977,
+      "rms": 0.04831031709909439,
+      "max_abs": 0.11532683670520782
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.self_attn.in_proj_weight",
+      "shape": [
+        2304,
+        768
+      ],
+      "l2": 34.37187194824219,
+      "rms": 0.02583986707031727,
+      "max_abs": 0.07455022633075714
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.self_attn.in_proj_bias",
+      "shape": [
+        2304
+      ],
+      "l2": 0.2585427463054657,
+      "rms": 0.005386307369917631,
+      "max_abs": 0.020866820588707924
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.self_attn.out_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "l2": 17.017471313476562,
+      "rms": 0.02215825393795967,
+      "max_abs": 0.07618080079555511
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.self_attn.out_proj.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.2158871591091156,
+      "rms": 0.0077901566401124,
+      "max_abs": 0.02915479801595211
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_weight",
+      "shape": [
+        2304,
+        768
+      ],
+      "l2": 39.3103141784668,
+      "rms": 0.02955259568989277,
+      "max_abs": 0.12768495082855225
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_bias",
+      "shape": [
+        2304
+      ],
+      "l2": 0.4100967049598694,
+      "rms": 0.008543682284653187,
+      "max_abs": 0.04240403696894646
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.out_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "l2": 16.96963119506836,
+      "rms": 0.022096000611782074,
+      "max_abs": 0.0845932587981224
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.out_proj.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.19579637050628662,
+      "rms": 0.007065193727612495,
+      "max_abs": 0.029256204143166542
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.linear1.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "l2": 33.534053802490234,
+      "rms": 0.021832721307873726,
+      "max_abs": 0.08518360555171967
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.linear1.bias",
+      "shape": [
+        3072
+      ],
+      "l2": 1.3341134786605835,
+      "rms": 0.024070337414741516,
+      "max_abs": 0.05741780623793602
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.linear2.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "l2": 17.47745704650879,
+      "rms": 0.011378925293684006,
+      "max_abs": 0.05818750336766243
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.linear2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.34335407614707947,
+      "rms": 0.01238972321152687,
+      "max_abs": 0.034481436014175415
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.norm1.weight",
+      "shape": [
+        768
+      ],
+      "l2": 27.337276458740234,
+      "rms": 0.9864489436149597,
+      "max_abs": 1.012157678604126
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.norm1.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.18374371528625488,
+      "rms": 0.0066302805207669735,
+      "max_abs": 0.030035508796572685
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.norm2.weight",
+      "shape": [
+        768
+      ],
+      "l2": 27.611330032348633,
+      "rms": 0.9963380694389343,
+      "max_abs": 1.0685025453567505
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.norm2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.7344181537628174,
+      "rms": 0.02650102972984314,
+      "max_abs": 0.0653853490948677
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.norm3.weight",
+      "shape": [
+        768
+      ],
+      "l2": 27.450754165649414,
+      "rms": 0.9905439019203186,
+      "max_abs": 1.0238182544708252
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.0.norm3.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.3470776677131653,
+      "rms": 0.01252408605068922,
+      "max_abs": 0.033745720982551575
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.self_attn.in_proj_weight",
+      "shape": [
+        2304,
+        768
+      ],
+      "l2": 34.09925842285156,
+      "rms": 0.025634925812482834,
+      "max_abs": 0.0706673264503479
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.self_attn.in_proj_bias",
+      "shape": [
+        2304
+      ],
+      "l2": 0.13553154468536377,
+      "rms": 0.0028235737700015306,
+      "max_abs": 0.014989664778113365
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.self_attn.out_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "l2": 16.15268898010254,
+      "rms": 0.021032221615314484,
+      "max_abs": 0.060018304735422134
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.self_attn.out_proj.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.17249956727027893,
+      "rms": 0.006224541924893856,
+      "max_abs": 0.023648329079151154
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_weight",
+      "shape": [
+        2304,
+        768
+      ],
+      "l2": 39.0301513671875,
+      "rms": 0.029342062771320343,
+      "max_abs": 0.12150222808122635
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_bias",
+      "shape": [
+        2304
+      ],
+      "l2": 0.48572197556495667,
+      "rms": 0.010119209066033363,
+      "max_abs": 0.04777084290981293
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.out_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "l2": 16.533958435058594,
+      "rms": 0.02152867242693901,
+      "max_abs": 0.07622169703245163
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.out_proj.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.17304883897304535,
+      "rms": 0.006244362331926823,
+      "max_abs": 0.023880548775196075
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.linear1.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "l2": 34.181304931640625,
+      "rms": 0.022254174575209618,
+      "max_abs": 0.08715751767158508
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.linear1.bias",
+      "shape": [
+        3072
+      ],
+      "l2": 1.381117582321167,
+      "rms": 0.024918396025896072,
+      "max_abs": 0.06299586594104767
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.linear2.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "l2": 18.2487850189209,
+      "rms": 0.011881140060722828,
+      "max_abs": 0.06036338582634926
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.linear2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.337915301322937,
+      "rms": 0.0121934674680233,
+      "max_abs": 0.03468045964837074
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.norm1.weight",
+      "shape": [
+        768
+      ],
+      "l2": 27.316505432128906,
+      "rms": 0.9856995344161987,
+      "max_abs": 1.0211578607559204
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.norm1.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.3188367784023285,
+      "rms": 0.01150503009557724,
+      "max_abs": 0.03374297916889191
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.norm2.weight",
+      "shape": [
+        768
+      ],
+      "l2": 27.602441787719727,
+      "rms": 0.9960173964500427,
+      "max_abs": 1.0649785995483398
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.norm2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.6250531077384949,
+      "rms": 0.022554662078619003,
+      "max_abs": 0.0816754475235939
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.norm3.weight",
+      "shape": [
+        768
+      ],
+      "l2": 27.54903793334961,
+      "rms": 0.9940903186798096,
+      "max_abs": 1.0298644304275513
+    },
+    {
+      "name": "obs_encoder.verifier.compare.layers.1.norm3.bias",
+      "shape": [
+        768
+      ],
+      "l2": 0.35045427083969116,
+      "rms": 0.012645929120481014,
+      "max_abs": 0.040724657475948334
+    },
+    {
+      "name": "obs_encoder.verifier.score.0.weight",
+      "shape": [
+        256,
+        768
+      ],
+      "l2": 9.78745174407959,
+      "rms": 0.0220734104514122,
+      "max_abs": 0.08734498918056488,
+      "row89_l2": 0.5151416063308716,
+      "row_l2_median": 0.6108453273773193,
+      "largest_row": 115,
+      "row89_max_abs": 0.04209229722619057
+    },
+    {
+      "name": "obs_encoder.verifier.score.0.bias",
+      "shape": [
+        256
+      ],
+      "l2": 0.3627268671989441,
+      "rms": 0.022670429199934006,
+      "max_abs": 0.05482085049152374
+    },
+    {
+      "name": "obs_encoder.verifier.score.2.weight",
+      "shape": [
+        1,
+        256
+      ],
+      "l2": 0.30624306201934814,
+      "rms": 0.01914019137620926,
+      "max_abs": 0.059482142329216,
+      "coordinate89": -0.00047251887735910714
+    },
+    {
+      "name": "obs_encoder.verifier.score.2.bias",
+      "shape": [
+        1
+      ],
+      "l2": 0.04775010049343109,
+      "rms": 0.04775010049343109,
+      "max_abs": 0.04775010049343109
+    },
+    {
+      "name": "obs_encoder.history_features.action_projection.0.weight",
+      "shape": [
+        256,
+        10
+      ],
+      "l2": 10.055919647216797,
+      "rms": 0.19874759018421173,
+      "max_abs": 0.4311790466308594
+    },
+    {
+      "name": "obs_encoder.history_features.action_projection.0.bias",
+      "shape": [
+        256
+      ],
+      "l2": 3.1165623664855957,
+      "rms": 0.19478514790534973,
+      "max_abs": 0.3433741629123688
+    },
+    {
+      "name": "obs_encoder.history_features.action_projection.2.weight",
+      "shape": [
+        768,
+        256
+      ],
+      "l2": 20.628257751464844,
+      "rms": 0.04652244597673416,
+      "max_abs": 0.19176161289215088
+    },
+    {
+      "name": "obs_encoder.history_features.action_projection.2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 1.2456938028335571,
+      "rms": 0.044950105249881744,
+      "max_abs": 0.12073533236980438
+    },
+    {
+      "name": "obs_encoder.history_features.proprio_projection.0.weight",
+      "shape": [
+        256,
+        768
+      ],
+      "l2": 13.498270034790039,
+      "rms": 0.030442340299487114,
+      "max_abs": 0.1263524293899536
+    },
+    {
+      "name": "obs_encoder.history_features.proprio_projection.0.bias",
+      "shape": [
+        256
+      ],
+      "l2": 0.4691648781299591,
+      "rms": 0.029322803020477295,
+      "max_abs": 0.07446315139532089
+    },
+    {
+      "name": "obs_encoder.history_features.proprio_projection.2.weight",
+      "shape": [
+        768,
+        256
+      ],
+      "l2": 18.91438102722168,
+      "rms": 0.042657170444726944,
+      "max_abs": 0.16109497845172882
+    },
+    {
+      "name": "obs_encoder.history_features.proprio_projection.2.bias",
+      "shape": [
+        768
+      ],
+      "l2": 1.148789405822754,
+      "rms": 0.041453368961811066,
+      "max_abs": 0.1236552819609642
+    },
+    {
+      "name": "obs_encoder.history_features.modality_embedding.weight",
+      "shape": [
+        6,
+        768
+      ],
+      "l2": 69.53691864013672,
+      "rms": 1.024375557899475,
+      "max_abs": 4.0881147384643555
+    }
+  ]
+}

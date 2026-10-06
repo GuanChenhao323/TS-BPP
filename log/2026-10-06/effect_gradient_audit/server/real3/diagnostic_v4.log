@@ -1,0 +1,11 @@
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+DIAGNOSIS_BATCH 0 {"effect_bce": 0.22877438366413116, "verifier_maximum": {"name": "obs_encoder.verifier.score.2.weight", "shape": [1, 256], "finite": true, "l2": 48.25, "max_abs": 48.25, "index": [0, 89], "value": -48.25}, "joint_norm": 48.25648640910493}
+DIAGNOSIS_BATCH 1 {"effect_bce": 5.73118782043457, "verifier_maximum": {"name": "obs_encoder.verifier.score.2.weight", "shape": [1, 256], "finite": true, "l2": 1208.0, "max_abs": 1208.0, "index": [0, 89], "value": -1208.0}, "joint_norm": 1208.0292661565275}
+DIAGNOSIS_BATCH 2 {"effect_bce": 12.211169242858887, "verifier_maximum": {"name": "obs_encoder.verifier.score.2.weight", "shape": [1, 256], "finite": true, "l2": 2576.0, "max_abs": 2576.0, "index": [0, 89], "value": -2576.0}, "joint_norm": 2576.304876637186}
+Traceback (most recent call last):
+  File "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_source/tools/diagnose_epoch1_effect_gradient.py", line 477, in <module>
+    main()
+  File "/data/guanchenhao/ts_bpp/audit/perf08_20261006/perf15_source/tools/diagnose_epoch1_effect_gradient.py", line 470, in main
+    diagnostic_sha256=sha(Path(__file__)),original_source_commit=prepared['source_commit'],
+KeyError: 'source_commit'

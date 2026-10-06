@@ -1,0 +1,4082 @@
+{
+  "status": "computation_completed_aggregate_recovered_after_metadata_error",
+  "optimizer_updates": 0,
+  "raw_model_unchanged": true,
+  "raw_model_equality_evidence": "Exact recursive state equality assertion executed and passed; subsequent summary construction failed on absent preparation source_commit field. Preserved executed code and traceback establish ordering. Original summary writer did not succeed.",
+  "diagnostic_sha256": "d40f38c1a177ae7b800d7c04dbe63073acc6bf29ce41529d542cfeb4ffff26b3",
+  "batches": [
+    {
+      "batch": 0,
+      "reference_contract": {
+        "status": "measured_same_observation_same_augmented_visual_features",
+        "supported_rows": 100,
+        "no_additional_backbone_forward": true,
+        "native_current_vs_captured_reference_max_abs": 0.0,
+        "modalities": {
+          "agentview_rgb": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.006588339805603,
+              "mean": 0.19615207612514496,
+              "std": 0.9872915744781494,
+              "max_abs": 4.486151218414307
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.3287235498428345,
+              "mean": 0.21208247542381287,
+              "std": 1.3116886615753174,
+              "max_abs": 4.936033248901367
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.0307945013046265,
+              "mean": 0.01593038998544216,
+              "std": 1.0306713581085205,
+              "max_abs": 4.0881147384643555
+            }
+          },
+          "eye_in_hand_rgb": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.0454068183898926,
+              "mean": 0.19111651182174683,
+              "std": 1.027788758277893,
+              "max_abs": 6.30799674987793
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.6064649820327759,
+              "mean": 0.182748481631279,
+              "std": 1.5960365533828735,
+              "max_abs": 5.714344024658203
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.05884850025177,
+              "mean": -0.008368031121790409,
+              "std": 1.0588154792785645,
+              "max_abs": 3.5757076740264893
+            }
+          },
+          "ee_pos": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 0.4151051938533783,
+              "mean": -0.0194057859480381,
+              "std": 0.4146513342857361,
+              "max_abs": 1.3359375
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 4.137670040130615,
+              "mean": 0.28565433621406555,
+              "std": 4.127797603607178,
+              "max_abs": 15.985013008117676
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 4.170141220092773,
+              "mean": 0.30506008863449097,
+              "std": 4.158967971801758,
+              "max_abs": 16.46743392944336
+            }
+          },
+          "ee_ori": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 0.3721616268157959,
+              "mean": -0.014518775045871735,
+              "std": 0.37187832593917847,
+              "max_abs": 1.5390625
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 5.930245399475098,
+              "mean": 0.019619300961494446,
+              "std": 5.930213451385498,
+              "max_abs": 30.19235610961914
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 5.932115077972412,
+              "mean": 0.03413810953497887,
+              "std": 5.932016372680664,
+              "max_abs": 30.36813735961914
+            }
+          },
+          "gripper_states": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 0.5414417386054993,
+              "mean": 0.012480304576456547,
+              "std": 0.5412979125976562,
+              "max_abs": 1.6875
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 4.419337749481201,
+              "mean": 0.12659449875354767,
+              "std": 4.417524337768555,
+              "max_abs": 16.81862449645996
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 4.44212007522583,
+              "mean": 0.1141141802072525,
+              "std": 4.4406538009643555,
+              "max_abs": 16.48268699645996
+            }
+          }
+        },
+        "counterfactual_scope": "Native reference view only; no change to targets used for loss/backward",
+        "reference_state_posterior_difference": {
+          "shape": [
+            100,
+            2
+          ],
+          "dtype": "torch.float32",
+          "count": 200,
+          "finite": true,
+          "rms": 0.6883248686790466,
+          "mean": 2.7706845706632066e-09,
+          "std": 0.6883248686790466,
+          "max_abs": 0.9926447868347168
+        },
+        "effect_target_difference": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 0.4072929620742798,
+          "mean": 0.2719968259334564,
+          "std": 0.30315884947776794,
+          "max_abs": 0.9919453263282776
+        },
+        "effect_weight_difference": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 0.30690470337867737,
+          "mean": -0.20673125982284546,
+          "std": 0.2268318384885788,
+          "max_abs": 0.7285891771316528
+        }
+      },
+      "checks": {
+        "coefficient": 0.1,
+        "unscaled": true,
+        "clipped": false,
+        "precision": "BF16 forward, FP32 effect BCE, no GradScaler",
+        "logit_gradient_l1": 0.000661224767100066,
+        "analytic_max_abs_error": 3.637978807091713e-12,
+        "logit_bound_pass": true,
+        "final_bias_gradient": 0.000659942626953125,
+        "bf16_bias_bound_tolerance": 0.002,
+        "final_bias_bound_pass": true,
+        "actual_logit_gradient": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 1.2261051779205445e-05,
+          "mean": -6.612247489101719e-06,
+          "std": 1.0325287803425454e-05,
+          "max_abs": 3.3815958886407316e-05
+        },
+        "routes": {
+          "selection": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "match": {
+            "l2": 48.2501653140858,
+            "maximum_coordinate": {
+              "name": "obs_encoder.verifier.score.2.weight",
+              "shape": [
+                1,
+                256
+              ],
+              "finite": true,
+              "l2": 48.25,
+              "max_abs": 48.25,
+              "index": [
+                0,
+                89
+              ],
+              "value": -48.25
+            },
+            "top_parameters": [
+              {
+                "name": "obs_encoder.verifier.score.2.weight",
+                "shape": [
+                  1,
+                  256
+                ],
+                "finite": true,
+                "l2": 48.25,
+                "max_abs": 48.25,
+                "index": [
+                  0,
+                  89
+                ],
+                "value": -48.25
+              },
+              {
+                "name": "obs_encoder.verifier.score.0.weight",
+                "shape": [
+                  256,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.1252657175064087,
+                "max_abs": 0.01434326171875,
+                "index": [
+                  89,
+                  223
+                ],
+                "value": 0.01434326171875
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.012101011350750923,
+                "max_abs": 0.0001277923583984375,
+                "index": [
+                  468,
+                  55
+                ],
+                "value": -0.0001277923583984375
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.0081141022965312,
+                "max_abs": 0.00010442733764648438,
+                "index": [
+                  468,
+                  539
+                ],
+                "value": 0.00010442733764648438
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.005954532418400049,
+                "max_abs": 7.152557373046875e-05,
+                "index": [
+                  2291,
+                  755
+                ],
+                "value": 7.152557373046875e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.003623828524723649,
+                "max_abs": 6.0558319091796875e-05,
+                "index": [
+                  1707,
+                  755
+                ],
+                "value": 6.0558319091796875e-05
+              },
+              {
+                "name": "obs_encoder.verifier.score.2.bias",
+                "shape": [
+                  1
+                ],
+                "finite": true,
+                "l2": 0.000659942626953125,
+                "max_abs": 0.000659942626953125,
+                "index": [
+                  0
+                ],
+                "value": -0.000659942626953125
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.self_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.00018517552234698087,
+                "max_abs": 2.2351741790771484e-06,
+                "index": [
+                  114,
+                  312
+                ],
+                "value": 2.2351741790771484e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.self_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 4.8679037718102336e-05,
+                "max_abs": 8.977949619293213e-07,
+                "index": [
+                  1698,
+                  35
+                ],
+                "value": -8.977949619293213e-07
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.norm2.bias",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 3.494410339044407e-05,
+                "max_abs": 3.5988641684525646e-06,
+                "index": [
+                  114
+                ],
+                "value": 3.5988641684525646e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.norm2.weight",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 3.151372220600024e-05,
+                "max_abs": 5.2452983254625e-06,
+                "index": [
+                  726
+                ],
+                "value": -5.2452983254625e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_bias",
+                "shape": [
+                  2304
+                ],
+                "finite": true,
+                "l2": 2.071012022497598e-05,
+                "max_abs": 5.364418029785156e-06,
+                "index": [
+                  760
+                ],
+                "value": 5.364418029785156e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.linear2.weight",
+                "shape": [
+                  768,
+                  3072
+                ],
+                "finite": true,
+                "l2": 3.486149125819793e-06,
+                "max_abs": 4.7730281949043274e-08,
+                "index": [
+                  468,
+                  462
+                ],
+                "value": 4.7730281949043274e-08
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.self_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 3.1107356335269287e-06,
+                "max_abs": 2.7008354663848877e-08,
+                "index": [
+                  468,
+                  341
+                ],
+                "value": -2.7008354663848877e-08
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.self_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 2.8462777663662564e-06,
+                "max_abs": 3.818422555923462e-08,
+                "index": [
+                  1750,
+                  223
+                ],
+                "value": 3.818422555923462e-08
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.norm1.bias",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 2.8307117645454127e-06,
+                "max_abs": 4.091107257409021e-07,
+                "index": [
+                  107
+                ],
+                "value": -4.091107257409021e-07
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.norm1.weight",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 2.7217618026043056e-06,
+                "max_abs": 6.067949129828776e-07,
+                "index": [
+                  688
+                ],
+                "value": 6.067949129828776e-07
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.norm2.bias",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 2.578591647761641e-06,
+                "max_abs": 2.405276973149739e-07,
+                "index": [
+                  320
+                ],
+                "value": -2.405276973149739e-07
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.linear1.weight",
+                "shape": [
+                  3072,
+                  768
+                ],
+                "finite": true,
+                "l2": 2.1617011043417733e-06,
+                "max_abs": 4.284083843231201e-08,
+                "index": [
+                  2377,
+                  223
+                ],
+                "value": 4.284083843231201e-08
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.linear2.weight",
+                "shape": [
+                  768,
+                  3072
+                ],
+                "finite": true,
+                "l2": 2.144771315215621e-06,
+                "max_abs": 3.4924596548080444e-08,
+                "index": [
+                  468,
+                  1071
+                ],
+                "value": 3.4924596548080444e-08
+              }
+            ],
+            "tensors_with_gradient": 40
+          },
+          "boundary": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "locator": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "invariance": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "progress": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "requirement_consistency": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "action": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          }
+        },
+        "joint_vs_weighted_match_verifier_gradient": {
+          "mismatching_coordinates": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "coordinates": 19100673
+        },
+        "supported_bce": 0.22877438366413116,
+        "constant_half_bce": 0.6931471805599453,
+        "target_entropy_bce": 0.03592660650610924,
+        "active_entries": 100,
+        "weight_sum": 48.26520538330078
+      },
+      "verifier_gradient": {
+        "l2": 48.2501653140858,
+        "maximum_coordinate": {
+          "name": "obs_encoder.verifier.score.2.weight",
+          "shape": [
+            1,
+            256
+          ],
+          "finite": true,
+          "l2": 48.25,
+          "max_abs": 48.25,
+          "index": [
+            0,
+            89
+          ],
+          "value": -48.25
+        },
+        "top_parameters": [
+          {
+            "name": "obs_encoder.verifier.score.2.weight",
+            "shape": [
+              1,
+              256
+            ],
+            "finite": true,
+            "l2": 48.25,
+            "max_abs": 48.25,
+            "index": [
+              0,
+              89
+            ],
+            "value": -48.25
+          },
+          {
+            "name": "obs_encoder.verifier.score.0.weight",
+            "shape": [
+              256,
+              768
+            ],
+            "finite": true,
+            "l2": 0.1252657175064087,
+            "max_abs": 0.01434326171875,
+            "index": [
+              89,
+              223
+            ],
+            "value": 0.01434326171875
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.012101011350750923,
+            "max_abs": 0.0001277923583984375,
+            "index": [
+              468,
+              55
+            ],
+            "value": -0.0001277923583984375
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.0081141022965312,
+            "max_abs": 0.00010442733764648438,
+            "index": [
+              468,
+              539
+            ],
+            "value": 0.00010442733764648438
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.005954532418400049,
+            "max_abs": 7.152557373046875e-05,
+            "index": [
+              2291,
+              755
+            ],
+            "value": 7.152557373046875e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.003623828524723649,
+            "max_abs": 6.0558319091796875e-05,
+            "index": [
+              1707,
+              755
+            ],
+            "value": 6.0558319091796875e-05
+          },
+          {
+            "name": "obs_encoder.verifier.score.2.bias",
+            "shape": [
+              1
+            ],
+            "finite": true,
+            "l2": 0.000659942626953125,
+            "max_abs": 0.000659942626953125,
+            "index": [
+              0
+            ],
+            "value": -0.000659942626953125
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.self_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.00018517552234698087,
+            "max_abs": 2.2351741790771484e-06,
+            "index": [
+              114,
+              312
+            ],
+            "value": 2.2351741790771484e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.self_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 4.8679037718102336e-05,
+            "max_abs": 8.977949619293213e-07,
+            "index": [
+              1698,
+              35
+            ],
+            "value": -8.977949619293213e-07
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.norm2.bias",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 3.494410339044407e-05,
+            "max_abs": 3.5988641684525646e-06,
+            "index": [
+              114
+            ],
+            "value": 3.5988641684525646e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.norm2.weight",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 3.151372220600024e-05,
+            "max_abs": 5.2452983254625e-06,
+            "index": [
+              726
+            ],
+            "value": -5.2452983254625e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_bias",
+            "shape": [
+              2304
+            ],
+            "finite": true,
+            "l2": 2.071012022497598e-05,
+            "max_abs": 5.364418029785156e-06,
+            "index": [
+              760
+            ],
+            "value": 5.364418029785156e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.linear2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 3.486149125819793e-06,
+            "max_abs": 4.7730281949043274e-08,
+            "index": [
+              468,
+              462
+            ],
+            "value": 4.7730281949043274e-08
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.self_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 3.1107356335269287e-06,
+            "max_abs": 2.7008354663848877e-08,
+            "index": [
+              468,
+              341
+            ],
+            "value": -2.7008354663848877e-08
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.self_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 2.8462777663662564e-06,
+            "max_abs": 3.818422555923462e-08,
+            "index": [
+              1750,
+              223
+            ],
+            "value": 3.818422555923462e-08
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.norm1.bias",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 2.8307117645454127e-06,
+            "max_abs": 4.091107257409021e-07,
+            "index": [
+              107
+            ],
+            "value": -4.091107257409021e-07
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.norm1.weight",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 2.7217618026043056e-06,
+            "max_abs": 6.067949129828776e-07,
+            "index": [
+              688
+            ],
+            "value": 6.067949129828776e-07
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.norm2.bias",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 2.578591647761641e-06,
+            "max_abs": 2.405276973149739e-07,
+            "index": [
+              320
+            ],
+            "value": -2.405276973149739e-07
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.linear1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 2.1617011043417733e-06,
+            "max_abs": 4.284083843231201e-08,
+            "index": [
+              2377,
+              223
+            ],
+            "value": 4.284083843231201e-08
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.linear2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 2.144771315215621e-06,
+            "max_abs": 3.4924596548080444e-08,
+            "index": [
+              468,
+              1071
+            ],
+            "value": 3.4924596548080444e-08
+          }
+        ],
+        "tensors_with_gradient": 40
+      },
+      "joint_gradient": {
+        "l2": 48.25648640910493,
+        "maximum_coordinate": {
+          "name": "obs_encoder.verifier.score.2.weight",
+          "shape": [
+            1,
+            256
+          ],
+          "finite": true,
+          "l2": 48.25,
+          "max_abs": 48.25,
+          "index": [
+            0,
+            89
+          ],
+          "value": -48.25
+        },
+        "top_parameters": [
+          {
+            "name": "obs_encoder.verifier.score.2.weight",
+            "shape": [
+              1,
+              256
+            ],
+            "finite": true,
+            "l2": 48.25,
+            "max_abs": 48.25,
+            "index": [
+              0,
+              89
+            ],
+            "value": -48.25
+          },
+          {
+            "name": "obs_encoder.locator.compare.4.weight",
+            "shape": [
+              1,
+              256
+            ],
+            "finite": true,
+            "l2": 0.4288875162601471,
+            "max_abs": 0.1494140625,
+            "index": [
+              0,
+              165
+            ],
+            "value": 0.1494140625
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.readout.layers.0.multihead_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.21886911988258362,
+            "max_abs": 0.00479072704911232,
+            "index": [
+              1082,
+              650
+            ],
+            "value": -0.00479072704911232
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.9.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 0.19160017371177673,
+            "max_abs": 0.00372314453125,
+            "index": [
+              176,
+              2407
+            ],
+            "value": 0.00372314453125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.10.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 0.13928934931755066,
+            "max_abs": 0.003509521484375,
+            "index": [
+              176,
+              2494
+            ],
+            "value": 0.003509521484375
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.9.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 0.13336308300495148,
+            "max_abs": 0.0032501220703125,
+            "index": [
+              988,
+              346
+            ],
+            "value": -0.0032501220703125
+          },
+          {
+            "name": "obs_encoder.verifier.score.0.weight",
+            "shape": [
+              256,
+              768
+            ],
+            "finite": true,
+            "l2": 0.1252657175064087,
+            "max_abs": 0.01434326171875,
+            "index": [
+              89,
+              223
+            ],
+            "value": 0.01434326171875
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.10.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 0.11833133548498154,
+            "max_abs": 0.00372314453125,
+            "index": [
+              1347,
+              23
+            ],
+            "value": -0.00372314453125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.11.attn.proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.11321510374546051,
+            "max_abs": 0.0016021728515625,
+            "index": [
+              176,
+              156
+            ],
+            "value": -0.0016021728515625
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.11.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 0.10931383073329926,
+            "max_abs": 0.00213623046875,
+            "index": [
+              176,
+              147
+            ],
+            "value": 0.00213623046875
+          },
+          {
+            "name": "model.final_conv.1.weight",
+            "shape": [
+              10,
+              256,
+              1
+            ],
+            "finite": true,
+            "l2": 0.10856232792139053,
+            "max_abs": 0.0177001953125,
+            "index": [
+              9,
+              90,
+              0
+            ],
+            "value": 0.0177001953125
+          },
+          {
+            "name": "obs_encoder.locator.compare.2.weight",
+            "shape": [
+              256,
+              768
+            ],
+            "finite": true,
+            "l2": 0.10276459902524948,
+            "max_abs": 0.00830078125,
+            "index": [
+              64,
+              630
+            ],
+            "value": 0.00830078125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.11.attn.qkv.weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.10111424326896667,
+            "max_abs": 0.0018157958984375,
+            "index": [
+              1670,
+              209
+            ],
+            "value": -0.0018157958984375
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.10.attn.proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.09584209322929382,
+            "max_abs": 0.00127410888671875,
+            "index": [
+              176,
+              564
+            ],
+            "value": 0.00127410888671875
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.patch_embed.proj.weight",
+            "shape": [
+              768,
+              3,
+              16,
+              16
+            ],
+            "finite": true,
+            "l2": 0.09191823750734329,
+            "max_abs": 0.005401611328125,
+            "index": [
+              708,
+              1,
+              15,
+              15
+            ],
+            "value": 0.005401611328125
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.readout.layers.0.linear2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 0.09124653041362762,
+            "max_abs": 0.004791259765625,
+            "index": [
+              755,
+              607
+            ],
+            "value": 0.004791259765625
+          },
+          {
+            "name": "obs_encoder.structure_encoder.boundary_head.3.weight",
+            "shape": [
+              1,
+              256
+            ],
+            "finite": true,
+            "l2": 0.09111437201499939,
+            "max_abs": 0.018798828125,
+            "index": [
+              0,
+              179
+            ],
+            "value": -0.018798828125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.9.attn.proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.08929292857646942,
+            "max_abs": 0.00124359130859375,
+            "index": [
+              626,
+              104
+            ],
+            "value": -0.00124359130859375
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.10.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 0.08529652655124664,
+            "max_abs": 0.00225830078125,
+            "index": [
+              57,
+              996
+            ],
+            "value": -0.00225830078125
+          },
+          {
+            "name": "obs_encoder.locator.compare.0.weight",
+            "shape": [
+              768,
+              2304
+            ],
+            "finite": true,
+            "l2": 0.08324255049228668,
+            "max_abs": 0.005615234375,
+            "index": [
+              722,
+              1994
+            ],
+            "value": -0.005615234375
+          }
+        ],
+        "tensors_with_gradient": 867
+      },
+      "production_vs_direct_verifier_gradients": {
+        "mismatching_coordinates": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0,
+        "coordinates": 19100673
+      },
+      "same_input_precision_replay": {
+        "bf16": {
+          "logits": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 35.251861572265625,
+            "mean": -35.19874954223633,
+            "std": 1.9344004392623901,
+            "max_abs": 38.5
+          },
+          "hidden_channel_89": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 74409.0,
+            "mean": 74293.7578125,
+            "std": 4139.654296875,
+            "max_abs": 81408.0
+          }
+        },
+        "production_bf16_replay_exact": true,
+        "fp32": {
+          "logits": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 35.19031524658203,
+            "mean": -35.13617706298828,
+            "std": 1.95118248462677,
+            "max_abs": 38.5140495300293
+          },
+          "hidden_channel_89": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 74372.984375,
+            "mean": 74258.2578125,
+            "std": 4129.32421875,
+            "max_abs": 81406.90625
+          }
+        },
+        "logits_precision_difference": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 0.12448978424072266,
+          "mean": 0.06256984919309616,
+          "std": 0.10762304812669754,
+          "max_abs": 0.2891426086425781
+        },
+        "same_actual_inputs_masks_parameters_and_training_mode": true,
+        "original_input_dtypes": [
+          "torch.float32",
+          "torch.float32",
+          "torch.bool",
+          "torch.bool"
+        ],
+        "rng_unchanged": true
+      }
+    },
+    {
+      "batch": 1,
+      "reference_contract": {
+        "status": "measured_same_observation_same_augmented_visual_features",
+        "supported_rows": 100,
+        "no_additional_backbone_forward": true,
+        "native_current_vs_captured_reference_max_abs": 0.0,
+        "modalities": {
+          "agentview_rgb": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.0065884590148926,
+              "mean": 0.19616734981536865,
+              "std": 0.9872885942459106,
+              "max_abs": 4.5186076164245605
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.3283368349075317,
+              "mean": 0.21209773421287537,
+              "std": 1.311294436454773,
+              "max_abs": 4.923547744750977
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.0307945013046265,
+              "mean": 0.01593038998544216,
+              "std": 1.0306713581085205,
+              "max_abs": 4.0881147384643555
+            }
+          },
+          "eye_in_hand_rgb": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.045688509941101,
+              "mean": 0.19136662781238556,
+              "std": 1.0280288457870483,
+              "max_abs": 6.371923446655273
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.6024651527404785,
+              "mean": 0.1829986274242401,
+              "std": 1.5919816493988037,
+              "max_abs": 5.778270721435547
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 1.05884850025177,
+              "mean": -0.008368031121790409,
+              "std": 1.0588154792785645,
+              "max_abs": 3.5757076740264893
+            }
+          },
+          "ee_pos": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 0.4068329334259033,
+              "mean": -0.012765683233737946,
+              "std": 0.40663260221481323,
+              "max_abs": 1.109375
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 4.600534915924072,
+              "mean": 0.2368965744972229,
+              "std": 4.5944318771362305,
+              "max_abs": 16.04751205444336
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 4.622086524963379,
+              "mean": 0.24966228008270264,
+              "std": 4.6153388023376465,
+              "max_abs": 16.55923080444336
+            }
+          },
+          "ee_ori": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 0.3834575116634369,
+              "mean": -0.00814569927752018,
+              "std": 0.38337093591690063,
+              "max_abs": 1.375
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 5.2788214683532715,
+              "mean": 0.0036108398344367743,
+              "std": 5.278820514678955,
+              "max_abs": 20.46219825744629
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 5.292683124542236,
+              "mean": 0.011756534688174725,
+              "std": 5.292669296264648,
+              "max_abs": 21.02860450744629
+            }
+          },
+          "gripper_states": {
+            "native": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 0.5198013782501221,
+              "mean": 0.012389258481562138,
+              "std": 0.5196536779403687,
+              "max_abs": 1.6796875
+            },
+            "enriched": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 3.8695576190948486,
+              "mean": 0.08596380054950714,
+              "std": 3.8686025142669678,
+              "max_abs": 13.813199043273926
+            },
+            "difference": {
+              "shape": [
+                100,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76800,
+              "finite": true,
+              "rms": 3.9113800525665283,
+              "mean": 0.07357453554868698,
+              "std": 3.9106879234313965,
+              "max_abs": 13.929409980773926
+            }
+          }
+        },
+        "counterfactual_scope": "Native reference view only; no change to targets used for loss/backward",
+        "reference_state_posterior_difference": {
+          "shape": [
+            100,
+            2
+          ],
+          "dtype": "torch.float32",
+          "count": 200,
+          "finite": true,
+          "rms": 0.3992403447628021,
+          "mean": 0.0,
+          "std": 0.3992403745651245,
+          "max_abs": 0.621112585067749
+        },
+        "effect_target_difference": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 0.21456409990787506,
+          "mean": 0.08133366703987122,
+          "std": 0.1985512226819992,
+          "max_abs": 0.6051034927368164
+        },
+        "effect_weight_difference": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 0.42539694905281067,
+          "mean": 0.32234302163124084,
+          "std": 0.27759242057800293,
+          "max_abs": 0.8518862724304199
+        }
+      },
+      "checks": {
+        "coefficient": 0.1,
+        "unscaled": true,
+        "clipped": false,
+        "precision": "BF16 forward, FP32 effect BCE, no GradScaler",
+        "logit_gradient_l1": 0.017037730664014816,
+        "analytic_max_abs_error": 5.820766091346741e-11,
+        "logit_bound_pass": true,
+        "final_bias_gradient": 0.01708984375,
+        "bf16_bias_bound_tolerance": 0.002,
+        "final_bias_bound_pass": true,
+        "actual_logit_gradient": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 0.0003603817895054817,
+          "mean": -0.00017037730140145868,
+          "std": 0.0003175635647494346,
+          "max_abs": 0.0018471380462870002
+        },
+        "routes": {
+          "selection": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "match": {
+            "l2": 1208.004076158544,
+            "maximum_coordinate": {
+              "name": "obs_encoder.verifier.score.2.weight",
+              "shape": [
+                1,
+                256
+              ],
+              "finite": true,
+              "l2": 1208.0,
+              "max_abs": 1208.0,
+              "index": [
+                0,
+                89
+              ],
+              "value": -1208.0
+            },
+            "top_parameters": [
+              {
+                "name": "obs_encoder.verifier.score.2.weight",
+                "shape": [
+                  1,
+                  256
+                ],
+                "finite": true,
+                "l2": 1208.0,
+                "max_abs": 1208.0,
+                "index": [
+                  0,
+                  89
+                ],
+                "value": -1208.0
+              },
+              {
+                "name": "obs_encoder.verifier.score.0.weight",
+                "shape": [
+                  256,
+                  768
+                ],
+                "finite": true,
+                "l2": 3.109612464904785,
+                "max_abs": 0.361328125,
+                "index": [
+                  89,
+                  371
+                ],
+                "value": 0.361328125
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.33600959181785583,
+                "max_abs": 0.0033111572265625,
+                "index": [
+                  468,
+                  55
+                ],
+                "value": -0.0033111572265625
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.18360604345798492,
+                "max_abs": 0.0024261474609375,
+                "index": [
+                  468,
+                  182
+                ],
+                "value": 0.0024261474609375
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.14581841230392456,
+                "max_abs": 0.00173187255859375,
+                "index": [
+                  2291,
+                  755
+                ],
+                "value": 0.00173187255859375
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.10078129917383194,
+                "max_abs": 0.00147247314453125,
+                "index": [
+                  1707,
+                  755
+                ],
+                "value": 0.00147247314453125
+              },
+              {
+                "name": "obs_encoder.verifier.score.2.bias",
+                "shape": [
+                  1
+                ],
+                "finite": true,
+                "l2": 0.01708984375,
+                "max_abs": 0.01708984375,
+                "index": [
+                  0
+                ],
+                "value": -0.01708984375
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.self_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.0004733102105092257,
+                "max_abs": 5.334615707397461e-06,
+                "index": [
+                  270,
+                  312
+                ],
+                "value": -5.334615707397461e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.norm2.weight",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 0.0002599647268652916,
+                "max_abs": 4.0692313632462174e-05,
+                "index": [
+                  92
+                ],
+                "value": 4.0692313632462174e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.norm2.bias",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 0.00020376413885969669,
+                "max_abs": 2.1195330191403627e-05,
+                "index": [
+                  468
+                ],
+                "value": 2.1195330191403627e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.self_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.0001457798498449847,
+                "max_abs": 2.2351741790771484e-06,
+                "index": [
+                  2116,
+                  35
+                ],
+                "value": -2.2351741790771484e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.norm2.weight",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 9.397972462465987e-05,
+                "max_abs": 2.2501812054542825e-05,
+                "index": [
+                  293
+                ],
+                "value": -2.2501812054542825e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_bias",
+                "shape": [
+                  2304
+                ],
+                "finite": true,
+                "l2": 9.057356510311365e-05,
+                "max_abs": 2.491474151611328e-05,
+                "index": [
+                  277
+                ],
+                "value": 2.491474151611328e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.linear2.weight",
+                "shape": [
+                  768,
+                  3072
+                ],
+                "finite": true,
+                "l2": 8.617743151262403e-05,
+                "max_abs": 1.214444637298584e-06,
+                "index": [
+                  468,
+                  462
+                ],
+                "value": 1.214444637298584e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.self_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 8.082911517703906e-05,
+                "max_abs": 7.040798664093018e-07,
+                "index": [
+                  468,
+                  341
+                ],
+                "value": -7.040798664093018e-07
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.norm2.bias",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 7.955454930197448e-05,
+                "max_abs": 7.63795105740428e-06,
+                "index": [
+                  115
+                ],
+                "value": -7.63795105740428e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.self_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 7.343722245423123e-05,
+                "max_abs": 9.909272193908691e-07,
+                "index": [
+                  1750,
+                  223
+                ],
+                "value": 9.909272193908691e-07
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_bias",
+                "shape": [
+                  2304
+                ],
+                "finite": true,
+                "l2": 5.5440319556510076e-05,
+                "max_abs": 1.8715858459472656e-05,
+                "index": [
+                  493
+                ],
+                "value": -1.8715858459472656e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.linear1.weight",
+                "shape": [
+                  3072,
+                  768
+                ],
+                "finite": true,
+                "l2": 5.426803181762807e-05,
+                "max_abs": 8.940696716308594e-07,
+                "index": [
+                  2377,
+                  371
+                ],
+                "value": 8.940696716308594e-07
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.linear2.weight",
+                "shape": [
+                  768,
+                  3072
+                ],
+                "finite": true,
+                "l2": 5.2355087973410264e-05,
+                "max_abs": 8.67992639541626e-07,
+                "index": [
+                  468,
+                  1071
+                ],
+                "value": 8.67992639541626e-07
+              }
+            ],
+            "tensors_with_gradient": 40
+          },
+          "boundary": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "locator": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "invariance": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "progress": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "requirement_consistency": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "action": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          }
+        },
+        "joint_vs_weighted_match_verifier_gradient": {
+          "mismatching_coordinates": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "coordinates": 19100673
+        },
+        "supported_bce": 5.73118782043457,
+        "constant_half_bce": 0.6931471805599453,
+        "target_entropy_bce": 0.28943806886672974,
+        "active_entries": 100,
+        "weight_sum": 4.903417110443115
+      },
+      "verifier_gradient": {
+        "l2": 1208.004076158544,
+        "maximum_coordinate": {
+          "name": "obs_encoder.verifier.score.2.weight",
+          "shape": [
+            1,
+            256
+          ],
+          "finite": true,
+          "l2": 1208.0,
+          "max_abs": 1208.0,
+          "index": [
+            0,
+            89
+          ],
+          "value": -1208.0
+        },
+        "top_parameters": [
+          {
+            "name": "obs_encoder.verifier.score.2.weight",
+            "shape": [
+              1,
+              256
+            ],
+            "finite": true,
+            "l2": 1208.0,
+            "max_abs": 1208.0,
+            "index": [
+              0,
+              89
+            ],
+            "value": -1208.0
+          },
+          {
+            "name": "obs_encoder.verifier.score.0.weight",
+            "shape": [
+              256,
+              768
+            ],
+            "finite": true,
+            "l2": 3.109612464904785,
+            "max_abs": 0.361328125,
+            "index": [
+              89,
+              371
+            ],
+            "value": 0.361328125
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.33600959181785583,
+            "max_abs": 0.0033111572265625,
+            "index": [
+              468,
+              55
+            ],
+            "value": -0.0033111572265625
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.18360604345798492,
+            "max_abs": 0.0024261474609375,
+            "index": [
+              468,
+              182
+            ],
+            "value": 0.0024261474609375
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.14581841230392456,
+            "max_abs": 0.00173187255859375,
+            "index": [
+              2291,
+              755
+            ],
+            "value": 0.00173187255859375
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.10078129917383194,
+            "max_abs": 0.00147247314453125,
+            "index": [
+              1707,
+              755
+            ],
+            "value": 0.00147247314453125
+          },
+          {
+            "name": "obs_encoder.verifier.score.2.bias",
+            "shape": [
+              1
+            ],
+            "finite": true,
+            "l2": 0.01708984375,
+            "max_abs": 0.01708984375,
+            "index": [
+              0
+            ],
+            "value": -0.01708984375
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.self_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.0004733102105092257,
+            "max_abs": 5.334615707397461e-06,
+            "index": [
+              270,
+              312
+            ],
+            "value": -5.334615707397461e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.norm2.weight",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 0.0002599647268652916,
+            "max_abs": 4.0692313632462174e-05,
+            "index": [
+              92
+            ],
+            "value": 4.0692313632462174e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.norm2.bias",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 0.00020376413885969669,
+            "max_abs": 2.1195330191403627e-05,
+            "index": [
+              468
+            ],
+            "value": 2.1195330191403627e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.self_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.0001457798498449847,
+            "max_abs": 2.2351741790771484e-06,
+            "index": [
+              2116,
+              35
+            ],
+            "value": -2.2351741790771484e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.norm2.weight",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 9.397972462465987e-05,
+            "max_abs": 2.2501812054542825e-05,
+            "index": [
+              293
+            ],
+            "value": -2.2501812054542825e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_bias",
+            "shape": [
+              2304
+            ],
+            "finite": true,
+            "l2": 9.057356510311365e-05,
+            "max_abs": 2.491474151611328e-05,
+            "index": [
+              277
+            ],
+            "value": 2.491474151611328e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.linear2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 8.617743151262403e-05,
+            "max_abs": 1.214444637298584e-06,
+            "index": [
+              468,
+              462
+            ],
+            "value": 1.214444637298584e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.self_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 8.082911517703906e-05,
+            "max_abs": 7.040798664093018e-07,
+            "index": [
+              468,
+              341
+            ],
+            "value": -7.040798664093018e-07
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.norm2.bias",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 7.955454930197448e-05,
+            "max_abs": 7.63795105740428e-06,
+            "index": [
+              115
+            ],
+            "value": -7.63795105740428e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.self_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 7.343722245423123e-05,
+            "max_abs": 9.909272193908691e-07,
+            "index": [
+              1750,
+              223
+            ],
+            "value": 9.909272193908691e-07
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_bias",
+            "shape": [
+              2304
+            ],
+            "finite": true,
+            "l2": 5.5440319556510076e-05,
+            "max_abs": 1.8715858459472656e-05,
+            "index": [
+              493
+            ],
+            "value": -1.8715858459472656e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.linear1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 5.426803181762807e-05,
+            "max_abs": 8.940696716308594e-07,
+            "index": [
+              2377,
+              371
+            ],
+            "value": 8.940696716308594e-07
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.linear2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 5.2355087973410264e-05,
+            "max_abs": 8.67992639541626e-07,
+            "index": [
+              468,
+              1071
+            ],
+            "value": 8.67992639541626e-07
+          }
+        ],
+        "tensors_with_gradient": 40
+      },
+      "joint_gradient": {
+        "l2": 1208.0292661565275,
+        "maximum_coordinate": {
+          "name": "obs_encoder.verifier.score.2.weight",
+          "shape": [
+            1,
+            256
+          ],
+          "finite": true,
+          "l2": 1208.0,
+          "max_abs": 1208.0,
+          "index": [
+            0,
+            89
+          ],
+          "value": -1208.0
+        },
+        "top_parameters": [
+          {
+            "name": "obs_encoder.verifier.score.2.weight",
+            "shape": [
+              1,
+              256
+            ],
+            "finite": true,
+            "l2": 1208.0,
+            "max_abs": 1208.0,
+            "index": [
+              0,
+              89
+            ],
+            "value": -1208.0
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.10.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 3.1345536708831787,
+            "max_abs": 0.080078125,
+            "index": [
+              176,
+              996
+            ],
+            "value": -0.080078125
+          },
+          {
+            "name": "obs_encoder.verifier.score.0.weight",
+            "shape": [
+              256,
+              768
+            ],
+            "finite": true,
+            "l2": 3.109612464904785,
+            "max_abs": 0.361328125,
+            "index": [
+              89,
+              371
+            ],
+            "value": 0.361328125
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.temporal.layers.0.self_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 2.9375829696655273,
+            "max_abs": 0.0654296875,
+            "index": [
+              286,
+              723
+            ],
+            "value": -0.0654296875
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.10.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 2.6013286113739014,
+            "max_abs": 0.0693359375,
+            "index": [
+              1951,
+              705
+            ],
+            "value": -0.0693359375
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.9.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 2.064769983291626,
+            "max_abs": 0.078125,
+            "index": [
+              176,
+              174
+            ],
+            "value": -0.078125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.9.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 1.6881566047668457,
+            "max_abs": 0.03564453125,
+            "index": [
+              2879,
+              705
+            ],
+            "value": 0.03564453125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.patch_embed.proj.weight",
+            "shape": [
+              768,
+              3,
+              16,
+              16
+            ],
+            "finite": true,
+            "l2": 1.684523582458496,
+            "max_abs": 0.05517578125,
+            "index": [
+              708,
+              1,
+              15,
+              0
+            ],
+            "value": -0.05517578125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.11.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 1.5399514436721802,
+            "max_abs": 0.0257568359375,
+            "index": [
+              176,
+              3004
+            ],
+            "value": -0.0257568359375
+          },
+          {
+            "name": "obs_encoder.history_features.proprio_projection.2.weight",
+            "shape": [
+              768,
+              256
+            ],
+            "finite": true,
+            "l2": 1.4234939813613892,
+            "max_abs": 0.0439453125,
+            "index": [
+              724,
+              52
+            ],
+            "value": 0.0439453125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.7.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 1.221581220626831,
+            "max_abs": 0.09423828125,
+            "index": [
+              519,
+              2078
+            ],
+            "value": 0.09423828125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.11.attn.qkv.weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 1.1702980995178223,
+            "max_abs": 0.038330078125,
+            "index": [
+              2148,
+              162
+            ],
+            "value": 0.038330078125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.11.attn.proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 1.0527207851409912,
+            "max_abs": 0.01708984375,
+            "index": [
+              176,
+              5
+            ],
+            "value": 0.01708984375
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.10.attn.proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 1.0382046699523926,
+            "max_abs": 0.0233154296875,
+            "index": [
+              176,
+              517
+            ],
+            "value": -0.0233154296875
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.readout.layers.0.multihead_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 1.0243819952011108,
+            "max_abs": 0.02624516189098358,
+            "index": [
+              1355,
+              333
+            ],
+            "value": -0.02624516189098358
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.11.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 1.0229963064193726,
+            "max_abs": 0.0137939453125,
+            "index": [
+              1440,
+              146
+            ],
+            "value": 0.0137939453125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.8.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 1.0021854639053345,
+            "max_abs": 0.025146484375,
+            "index": [
+              176,
+              2295
+            ],
+            "value": -0.025146484375
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.8.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 0.8957554697990417,
+            "max_abs": 0.01953125,
+            "index": [
+              196,
+              27
+            ],
+            "value": -0.01953125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.10.attn.qkv.weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.8879416584968567,
+            "max_abs": 0.0159912109375,
+            "index": [
+              1839,
+              367
+            ],
+            "value": 0.0159912109375
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.7.attn.proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.8613145351409912,
+            "max_abs": 0.012939453125,
+            "index": [
+              176,
+              363
+            ],
+            "value": 0.012939453125
+          }
+        ],
+        "tensors_with_gradient": 867
+      },
+      "production_vs_direct_verifier_gradients": {
+        "mismatching_coordinates": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0,
+        "coordinates": 19100673
+      },
+      "same_input_precision_replay": {
+        "bf16": {
+          "logits": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 35.117088317871094,
+            "mean": -35.03874969482422,
+            "std": 2.3443212509155273,
+            "max_abs": 36.5
+          },
+          "hidden_channel_89": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 74007.6015625,
+            "mean": 73843.1953125,
+            "std": 4930.16064453125,
+            "max_abs": 77312.0
+          }
+        },
+        "production_bf16_replay_exact": true,
+        "fp32": {
+          "logits": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 35.010650634765625,
+            "mean": -34.933387756347656,
+            "std": 2.3246877193450928,
+            "max_abs": 36.67805862426758
+          },
+          "hidden_channel_89": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 73992.828125,
+            "mean": 73829.0859375,
+            "std": 4919.779296875,
+            "max_abs": 77521.3671875
+          }
+        },
+        "logits_precision_difference": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 0.14541862905025482,
+          "mean": 0.10536222159862518,
+          "std": 0.10022664070129395,
+          "max_abs": 0.292510986328125
+        },
+        "same_actual_inputs_masks_parameters_and_training_mode": true,
+        "original_input_dtypes": [
+          "torch.float32",
+          "torch.float32",
+          "torch.bool",
+          "torch.bool"
+        ],
+        "rng_unchanged": true
+      }
+    },
+    {
+      "batch": 2,
+      "reference_contract": {
+        "status": "measured_same_observation_same_augmented_visual_features",
+        "supported_rows": 99,
+        "no_additional_backbone_forward": true,
+        "native_current_vs_captured_reference_max_abs": 0.0,
+        "modalities": {
+          "agentview_rgb": {
+            "native": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 1.006740689277649,
+              "mean": 0.1962030977010727,
+              "std": 0.9874367117881775,
+              "max_abs": 4.574075698852539
+            },
+            "enriched": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 1.3281704187393188,
+              "mean": 0.2121335119009018,
+              "std": 1.3111201524734497,
+              "max_abs": 4.921047210693359
+            },
+            "difference": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 1.0307945013046265,
+              "mean": 0.01593038998544216,
+              "std": 1.0306713581085205,
+              "max_abs": 4.0881147384643555
+            }
+          },
+          "eye_in_hand_rgb": {
+            "native": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 1.04581880569458,
+              "mean": 0.19119957089424133,
+              "std": 1.028192400932312,
+              "max_abs": 6.325067520141602
+            },
+            "enriched": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 1.604537010192871,
+              "mean": 0.1828315556049347,
+              "std": 1.5940866470336914,
+              "max_abs": 5.731414794921875
+            },
+            "difference": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 1.05884850025177,
+              "mean": -0.008368032984435558,
+              "std": 1.0588154792785645,
+              "max_abs": 3.5757076740264893
+            }
+          },
+          "ee_pos": {
+            "native": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 0.41311901807785034,
+              "mean": -0.015293627977371216,
+              "std": 0.41283586621284485,
+              "max_abs": 1.34375
+            },
+            "enriched": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 4.452457427978516,
+              "mean": 0.2546990215778351,
+              "std": 4.44516658782959,
+              "max_abs": 16.36001205444336
+            },
+            "difference": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 4.477704048156738,
+              "mean": 0.2699927091598511,
+              "std": 4.46955680847168,
+              "max_abs": 16.86782455444336
+            }
+          },
+          "ee_ori": {
+            "native": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 0.36426323652267456,
+              "mean": -0.008179139345884323,
+              "std": 0.36417141556739807,
+              "max_abs": 1.3671875
+            },
+            "enriched": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 6.17126989364624,
+              "mean": 0.013611847534775734,
+              "std": 6.171254634857178,
+              "max_abs": 24.96219825744629
+            },
+            "difference": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 6.175929069519043,
+              "mean": 0.02179097570478916,
+              "std": 6.1758904457092285,
+              "max_abs": 25.69657325744629
+            }
+          },
+          "gripper_states": {
+            "native": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 0.5645848512649536,
+              "mean": 0.012411696836352348,
+              "std": 0.5644484162330627,
+              "max_abs": 1.6796875
+            },
+            "enriched": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 4.437689781188965,
+              "mean": 0.11920593678951263,
+              "std": 4.436089038848877,
+              "max_abs": 18.379362106323242
+            },
+            "difference": {
+              "shape": [
+                99,
+                768
+              ],
+              "dtype": "torch.float32",
+              "count": 76032,
+              "finite": true,
+              "rms": 4.463263034820557,
+              "mean": 0.10679423063993454,
+              "std": 4.461985111236572,
+              "max_abs": 18.522916793823242
+            }
+          }
+        },
+        "counterfactual_scope": "Native reference view only; no change to targets used for loss/backward",
+        "reference_state_posterior_difference": {
+          "shape": [
+            99,
+            2
+          ],
+          "dtype": "torch.float32",
+          "count": 198,
+          "finite": true,
+          "rms": 0.399545818567276,
+          "mean": 1.5051677682009768e-09,
+          "std": 0.399545818567276,
+          "max_abs": 0.6511567831039429
+        },
+        "effect_target_difference": {
+          "shape": [
+            99,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 99,
+          "finite": true,
+          "rms": 0.29703420400619507,
+          "mean": -0.041683752089738846,
+          "std": 0.29409486055374146,
+          "max_abs": 0.6478706002235413
+        },
+        "effect_weight_difference": {
+          "shape": [
+            99,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 99,
+          "finite": true,
+          "rms": 0.4342072904109955,
+          "mean": 0.29563695192337036,
+          "std": 0.318016916513443,
+          "max_abs": 0.9881232976913452
+        }
+      },
+      "checks": {
+        "coefficient": 0.1,
+        "unscaled": true,
+        "clipped": false,
+        "precision": "BF16 forward, FP32 effect BCE, no GradScaler",
+        "logit_gradient_l1": 0.03352662920951843,
+        "analytic_max_abs_error": 2.3283064365386963e-10,
+        "logit_bound_pass": true,
+        "final_bias_gradient": 0.033447265625,
+        "bf16_bias_bound_tolerance": 0.002,
+        "final_bias_bound_pass": true,
+        "actual_logit_gradient": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 0.0006120290490798652,
+          "mean": -0.0003352662897668779,
+          "std": 0.0005120313144288957,
+          "max_abs": 0.0020572508219629526
+        },
+        "routes": {
+          "selection": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "match": {
+            "l2": 2576.0083661939752,
+            "maximum_coordinate": {
+              "name": "obs_encoder.verifier.score.2.weight",
+              "shape": [
+                1,
+                256
+              ],
+              "finite": true,
+              "l2": 2576.0,
+              "max_abs": 2576.0,
+              "index": [
+                0,
+                89
+              ],
+              "value": -2576.0
+            },
+            "top_parameters": [
+              {
+                "name": "obs_encoder.verifier.score.2.weight",
+                "shape": [
+                  1,
+                  256
+                ],
+                "finite": true,
+                "l2": 2576.0,
+                "max_abs": 2576.0,
+                "index": [
+                  0,
+                  89
+                ],
+                "value": -2576.0
+              },
+              {
+                "name": "obs_encoder.verifier.score.0.weight",
+                "shape": [
+                  256,
+                  768
+                ],
+                "finite": true,
+                "l2": 6.502030372619629,
+                "max_abs": 0.76171875,
+                "index": [
+                  89,
+                  371
+                ],
+                "value": 0.76171875
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.7127587795257568,
+                "max_abs": 0.00726318359375,
+                "index": [
+                  468,
+                  55
+                ],
+                "value": -0.00726318359375
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.4089794456958771,
+                "max_abs": 0.00567626953125,
+                "index": [
+                  468,
+                  539
+                ],
+                "value": 0.00567626953125
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.31977805495262146,
+                "max_abs": 0.003692626953125,
+                "index": [
+                  2291,
+                  755
+                ],
+                "value": 0.003692626953125
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.21823756396770477,
+                "max_abs": 0.0031280517578125,
+                "index": [
+                  1707,
+                  755
+                ],
+                "value": 0.0031280517578125
+              },
+              {
+                "name": "obs_encoder.verifier.score.2.bias",
+                "shape": [
+                  1
+                ],
+                "finite": true,
+                "l2": 0.033447265625,
+                "max_abs": 0.033447265625,
+                "index": [
+                  0
+                ],
+                "value": -0.033447265625
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.self_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.0024942168965935707,
+                "max_abs": 2.9802322387695312e-05,
+                "index": [
+                  170,
+                  312
+                ],
+                "value": -2.9802322387695312e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.norm2.weight",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 0.0007787143695168197,
+                "max_abs": 0.00014849312719888985,
+                "index": [
+                  293
+                ],
+                "value": -0.00014849312719888985
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.norm2.weight",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 0.000700238801073283,
+                "max_abs": 0.00010609141463646665,
+                "index": [
+                  92
+                ],
+                "value": 0.00010609141463646665
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.norm2.bias",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 0.0006639502244070172,
+                "max_abs": 6.868762284284458e-05,
+                "index": [
+                  417
+                ],
+                "value": -6.868762284284458e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.self_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.0005761050852015615,
+                "max_abs": 9.000301361083984e-06,
+                "index": [
+                  1558,
+                  479
+                ],
+                "value": -9.000301361083984e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.norm2.bias",
+                "shape": [
+                  768
+                ],
+                "finite": true,
+                "l2": 0.00054219423327595,
+                "max_abs": 5.0238799303770065e-05,
+                "index": [
+                  323
+                ],
+                "value": -5.0238799303770065e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_bias",
+                "shape": [
+                  2304
+                ],
+                "finite": true,
+                "l2": 0.00047287269262596965,
+                "max_abs": 0.0001277923583984375,
+                "index": [
+                  256
+                ],
+                "value": 0.0001277923583984375
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_bias",
+                "shape": [
+                  2304
+                ],
+                "finite": true,
+                "l2": 0.00022113237355370075,
+                "max_abs": 6.246566772460938e-05,
+                "index": [
+                  211
+                ],
+                "value": 6.246566772460938e-05
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.linear2.weight",
+                "shape": [
+                  768,
+                  3072
+                ],
+                "finite": true,
+                "l2": 0.00017094843497034162,
+                "max_abs": 2.3543834686279297e-06,
+                "index": [
+                  468,
+                  462
+                ],
+                "value": 2.3543834686279297e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.self_attn.out_proj.weight",
+                "shape": [
+                  768,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.0001582168770255521,
+                "max_abs": 1.3783574104309082e-06,
+                "index": [
+                  468,
+                  341
+                ],
+                "value": -1.3783574104309082e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.self_attn.in_proj_weight",
+                "shape": [
+                  2304,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.00014440141967497766,
+                "max_abs": 1.952052116394043e-06,
+                "index": [
+                  1750,
+                  223
+                ],
+                "value": 1.952052116394043e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.1.linear1.weight",
+                "shape": [
+                  3072,
+                  768
+                ],
+                "finite": true,
+                "l2": 0.00010700277198338881,
+                "max_abs": 1.6689300537109375e-06,
+                "index": [
+                  2377,
+                  371
+                ],
+                "value": 1.6689300537109375e-06
+              },
+              {
+                "name": "obs_encoder.verifier.compare.layers.0.linear2.weight",
+                "shape": [
+                  768,
+                  3072
+                ],
+                "finite": true,
+                "l2": 0.00010313544044038281,
+                "max_abs": 1.7285346984863281e-06,
+                "index": [
+                  468,
+                  1071
+                ],
+                "value": 1.7285346984863281e-06
+              }
+            ],
+            "tensors_with_gradient": 40
+          },
+          "boundary": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "locator": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "invariance": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "progress": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "requirement_consistency": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          },
+          "action": {
+            "l2": 0.0,
+            "maximum_coordinate": null,
+            "top_parameters": [],
+            "tensors_with_gradient": 0
+          }
+        },
+        "joint_vs_weighted_match_verifier_gradient": {
+          "mismatching_coordinates": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "coordinates": 19100673
+        },
+        "supported_bce": 12.211169242858887,
+        "constant_half_bce": 0.6931471805599453,
+        "target_entropy_bce": 0.40681761503219604,
+        "active_entries": 99,
+        "weight_sum": 3.436589479446411
+      },
+      "verifier_gradient": {
+        "l2": 2576.0083661939752,
+        "maximum_coordinate": {
+          "name": "obs_encoder.verifier.score.2.weight",
+          "shape": [
+            1,
+            256
+          ],
+          "finite": true,
+          "l2": 2576.0,
+          "max_abs": 2576.0,
+          "index": [
+            0,
+            89
+          ],
+          "value": -2576.0
+        },
+        "top_parameters": [
+          {
+            "name": "obs_encoder.verifier.score.2.weight",
+            "shape": [
+              1,
+              256
+            ],
+            "finite": true,
+            "l2": 2576.0,
+            "max_abs": 2576.0,
+            "index": [
+              0,
+              89
+            ],
+            "value": -2576.0
+          },
+          {
+            "name": "obs_encoder.verifier.score.0.weight",
+            "shape": [
+              256,
+              768
+            ],
+            "finite": true,
+            "l2": 6.502030372619629,
+            "max_abs": 0.76171875,
+            "index": [
+              89,
+              371
+            ],
+            "value": 0.76171875
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.7127587795257568,
+            "max_abs": 0.00726318359375,
+            "index": [
+              468,
+              55
+            ],
+            "value": -0.00726318359375
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.4089794456958771,
+            "max_abs": 0.00567626953125,
+            "index": [
+              468,
+              539
+            ],
+            "value": 0.00567626953125
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.31977805495262146,
+            "max_abs": 0.003692626953125,
+            "index": [
+              2291,
+              755
+            ],
+            "value": 0.003692626953125
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.21823756396770477,
+            "max_abs": 0.0031280517578125,
+            "index": [
+              1707,
+              755
+            ],
+            "value": 0.0031280517578125
+          },
+          {
+            "name": "obs_encoder.verifier.score.2.bias",
+            "shape": [
+              1
+            ],
+            "finite": true,
+            "l2": 0.033447265625,
+            "max_abs": 0.033447265625,
+            "index": [
+              0
+            ],
+            "value": -0.033447265625
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.self_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.0024942168965935707,
+            "max_abs": 2.9802322387695312e-05,
+            "index": [
+              170,
+              312
+            ],
+            "value": -2.9802322387695312e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.norm2.weight",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 0.0007787143695168197,
+            "max_abs": 0.00014849312719888985,
+            "index": [
+              293
+            ],
+            "value": -0.00014849312719888985
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.norm2.weight",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 0.000700238801073283,
+            "max_abs": 0.00010609141463646665,
+            "index": [
+              92
+            ],
+            "value": 0.00010609141463646665
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.norm2.bias",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 0.0006639502244070172,
+            "max_abs": 6.868762284284458e-05,
+            "index": [
+              417
+            ],
+            "value": -6.868762284284458e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.self_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.0005761050852015615,
+            "max_abs": 9.000301361083984e-06,
+            "index": [
+              1558,
+              479
+            ],
+            "value": -9.000301361083984e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.norm2.bias",
+            "shape": [
+              768
+            ],
+            "finite": true,
+            "l2": 0.00054219423327595,
+            "max_abs": 5.0238799303770065e-05,
+            "index": [
+              323
+            ],
+            "value": -5.0238799303770065e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.multihead_attn.in_proj_bias",
+            "shape": [
+              2304
+            ],
+            "finite": true,
+            "l2": 0.00047287269262596965,
+            "max_abs": 0.0001277923583984375,
+            "index": [
+              256
+            ],
+            "value": 0.0001277923583984375
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.multihead_attn.in_proj_bias",
+            "shape": [
+              2304
+            ],
+            "finite": true,
+            "l2": 0.00022113237355370075,
+            "max_abs": 6.246566772460938e-05,
+            "index": [
+              211
+            ],
+            "value": 6.246566772460938e-05
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.linear2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 0.00017094843497034162,
+            "max_abs": 2.3543834686279297e-06,
+            "index": [
+              468,
+              462
+            ],
+            "value": 2.3543834686279297e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.self_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 0.0001582168770255521,
+            "max_abs": 1.3783574104309082e-06,
+            "index": [
+              468,
+              341
+            ],
+            "value": -1.3783574104309082e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.self_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 0.00014440141967497766,
+            "max_abs": 1.952052116394043e-06,
+            "index": [
+              1750,
+              223
+            ],
+            "value": 1.952052116394043e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.1.linear1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 0.00010700277198338881,
+            "max_abs": 1.6689300537109375e-06,
+            "index": [
+              2377,
+              371
+            ],
+            "value": 1.6689300537109375e-06
+          },
+          {
+            "name": "obs_encoder.verifier.compare.layers.0.linear2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 0.00010313544044038281,
+            "max_abs": 1.7285346984863281e-06,
+            "index": [
+              468,
+              1071
+            ],
+            "value": 1.7285346984863281e-06
+          }
+        ],
+        "tensors_with_gradient": 40
+      },
+      "joint_gradient": {
+        "l2": 2576.304876637186,
+        "maximum_coordinate": {
+          "name": "obs_encoder.verifier.score.2.weight",
+          "shape": [
+            1,
+            256
+          ],
+          "finite": true,
+          "l2": 2576.0,
+          "max_abs": 2576.0,
+          "index": [
+            0,
+            89
+          ],
+          "value": -2576.0
+        },
+        "top_parameters": [
+          {
+            "name": "obs_encoder.verifier.score.2.weight",
+            "shape": [
+              1,
+              256
+            ],
+            "finite": true,
+            "l2": 2576.0,
+            "max_abs": 2576.0,
+            "index": [
+              0,
+              89
+            ],
+            "value": -2576.0
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.temporal.layers.0.self_attn.out_proj.weight",
+            "shape": [
+              768,
+              768
+            ],
+            "finite": true,
+            "l2": 17.450407028198242,
+            "max_abs": 0.400390625,
+            "index": [
+              59,
+              751
+            ],
+            "value": -0.400390625
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.readout.layers.0.multihead_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 16.70334815979004,
+            "max_abs": 0.34764814376831055,
+            "index": [
+              840,
+              680
+            ],
+            "value": -0.34764814376831055
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.temporal.layers.0.self_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 14.696369171142578,
+            "max_abs": 0.162109375,
+            "index": [
+              2225,
+              196
+            ],
+            "value": 0.162109375
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.temporal.layers.0.linear1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 12.35196304321289,
+            "max_abs": 0.1455078125,
+            "index": [
+              55,
+              89
+            ],
+            "value": -0.1455078125
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.temporal.layers.0.linear2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 11.401853561401367,
+            "max_abs": 0.083984375,
+            "index": [
+              99,
+              2532
+            ],
+            "value": 0.083984375
+          },
+          {
+            "name": "obs_encoder.history_features.proprio_projection.2.weight",
+            "shape": [
+              768,
+              256
+            ],
+            "finite": true,
+            "l2": 9.997697830200195,
+            "max_abs": 0.28515625,
+            "index": [
+              273,
+              131
+            ],
+            "value": 0.28515625
+          },
+          {
+            "name": "obs_encoder.verifier.score.0.weight",
+            "shape": [
+              256,
+              768
+            ],
+            "finite": true,
+            "l2": 6.502030372619629,
+            "max_abs": 0.76171875,
+            "index": [
+              89,
+              371
+            ],
+            "value": 0.76171875
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.temporal.layers.1.linear1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 6.084609031677246,
+            "max_abs": 0.109375,
+            "index": [
+              3003,
+              516
+            ],
+            "value": -0.109375
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.10.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 5.118680477142334,
+            "max_abs": 0.11474609375,
+            "index": [
+              65,
+              996
+            ],
+            "value": -0.11474609375
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.temporal.layers.1.self_attn.in_proj_weight",
+            "shape": [
+              2304,
+              768
+            ],
+            "finite": true,
+            "l2": 4.672488689422607,
+            "max_abs": 0.06982421875,
+            "index": [
+              1424,
+              112
+            ],
+            "value": -0.06982421875
+          },
+          {
+            "name": "obs_encoder.history_features.proprio_projection.0.weight",
+            "shape": [
+              256,
+              768
+            ],
+            "finite": true,
+            "l2": 4.598825454711914,
+            "max_abs": 0.11328125,
+            "index": [
+              236,
+              283
+            ],
+            "value": 0.11328125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.10.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 4.04738712310791,
+            "max_abs": 0.08056640625,
+            "index": [
+              2473,
+              705
+            ],
+            "value": 0.08056640625
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.9.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 3.8253040313720703,
+            "max_abs": 0.06640625,
+            "index": [
+              4,
+              2407
+            ],
+            "value": -0.06640625
+          },
+          {
+            "name": "obs_encoder.history_features.action_projection.0.weight",
+            "shape": [
+              256,
+              10
+            ],
+            "finite": true,
+            "l2": 3.742877960205078,
+            "max_abs": 0.359375,
+            "index": [
+              220,
+              9
+            ],
+            "value": -0.359375
+          },
+          {
+            "name": "obs_encoder.evidence_encoder.temporal.layers.1.linear2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 3.6723692417144775,
+            "max_abs": 0.053466796875,
+            "index": [
+              99,
+              1427
+            ],
+            "value": 0.053466796875
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.9.mlp.fc2.weight",
+            "shape": [
+              768,
+              3072
+            ],
+            "finite": true,
+            "l2": 3.2331411838531494,
+            "max_abs": 0.09033203125,
+            "index": [
+              174,
+              174
+            ],
+            "value": 0.09033203125
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.9.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 2.8183608055114746,
+            "max_abs": 0.07958984375,
+            "index": [
+              1767,
+              346
+            ],
+            "value": 0.07958984375
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.eye_in_hand_rgb.blocks.10.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 2.766836166381836,
+            "max_abs": 0.07275390625,
+            "index": [
+              501,
+              23
+            ],
+            "value": 0.07275390625
+          },
+          {
+            "name": "obs_encoder.current_encoder.key_model_map.agentview_rgb.blocks.9.mlp.fc1.weight",
+            "shape": [
+              3072,
+              768
+            ],
+            "finite": true,
+            "l2": 2.7574124336242676,
+            "max_abs": 0.06494140625,
+            "index": [
+              1312,
+              705
+            ],
+            "value": -0.06494140625
+          }
+        ],
+        "tensors_with_gradient": 867
+      },
+      "production_vs_direct_verifier_gradients": {
+        "mismatching_coordinates": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0,
+        "coordinates": 19100673
+      },
+      "same_input_precision_replay": {
+        "bf16": {
+          "logits": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 35.68402862548828,
+            "mean": -35.62624740600586,
+            "std": 2.029816150665283,
+            "max_abs": 38.75
+          },
+          "hidden_channel_89": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 75353.6953125,
+            "mean": 75228.15625,
+            "std": 4347.78466796875,
+            "max_abs": 81920.0
+          }
+        },
+        "production_bf16_replay_exact": true,
+        "fp32": {
+          "logits": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 35.65312576293945,
+            "mean": -35.59369659423828,
+            "std": 2.057753562927246,
+            "max_abs": 38.73134994506836
+          },
+          "hidden_channel_89": {
+            "shape": [
+              100
+            ],
+            "dtype": "torch.float32",
+            "count": 100,
+            "finite": true,
+            "rms": 75352.4609375,
+            "mean": 75226.5078125,
+            "std": 4354.859375,
+            "max_abs": 81866.78125
+          }
+        },
+        "logits_precision_difference": {
+          "shape": [
+            100,
+            1
+          ],
+          "dtype": "torch.float32",
+          "count": 100,
+          "finite": true,
+          "rms": 0.11860186606645584,
+          "mean": 0.03255525603890419,
+          "std": 0.11404629051685333,
+          "max_abs": 0.2754859924316406
+        },
+        "same_actual_inputs_masks_parameters_and_training_mode": true,
+        "original_input_dtypes": [
+          "torch.float32",
+          "torch.float32",
+          "torch.bool",
+          "torch.bool"
+        ],
+        "rng_unchanged": true
+      }
+    }
+  ],
+  "epoch_state_identity": "c38ac7dc350edd70577dea9a7b99214de0a4598acaa8ac4e6f5f4d619360beb3",
+  "scope": "Three local-rank real TRAIN batch100 at epoch-one raw parameters, not historical spike or DDP replay.",
+  "preserved_log": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/epoch1_effect_gradient_3batch_v4.log",
+  "executed_script": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/epoch1_effect_gradient_3batch_v4/executed_diagnostic.py"
+}

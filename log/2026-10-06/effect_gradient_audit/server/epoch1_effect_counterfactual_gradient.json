@@ -1,0 +1,77 @@
+{
+  "scope": "Same frozen logits/evidence/parameters; replace only target reference representation. No optimizer, no restored network health or future training success claim.",
+  "batches": [
+    {
+      "batch": "batch_00",
+      "original": {
+        "bce": 0.22877438366413116,
+        "target_entropy_baseline": 0.03592659905552864,
+        "weight_sum": 48.26520538330078,
+        "active": 100,
+        "weighted_target_mean": 0.006612247321754694,
+        "final_weight89_unrounded_gradient": -48.244842529296875,
+        "final_bias_unrounded_gradient": -0.000661224708892405
+      },
+      "native_reference_counterfactual": {
+        "bce": 8.552732467651367,
+        "target_entropy_baseline": 0.19574731588363647,
+        "weight_sum": 27.592079162597656,
+        "active": 100,
+        "weighted_target_mean": 0.23993656039237976,
+        "final_weight89_unrounded_gradient": -1807.024169921875,
+        "final_bias_unrounded_gradient": -0.023993656039237976
+      },
+      "old_actual_BF16_coordinate_gradient": -48.25,
+      "hidden89_nonzero_count": 100,
+      "other_hidden_channels_positive_count": 0
+    },
+    {
+      "batch": "batch_01",
+      "original": {
+        "bce": 5.73118782043457,
+        "target_entropy_baseline": 0.2894380986690521,
+        "weight_sum": 4.903417110443115,
+        "active": 100,
+        "weighted_target_mean": 0.17037732899188995,
+        "final_weight89_unrounded_gradient": -1207.3095703125,
+        "final_bias_unrounded_gradient": -0.017037730664014816
+      },
+      "native_reference_counterfactual": {
+        "bce": 7.731155872344971,
+        "target_entropy_baseline": 0.18374383449554443,
+        "weight_sum": 37.13772201538086,
+        "active": 100,
+        "weighted_target_mean": 0.22883208096027374,
+        "final_weight89_unrounded_gradient": -1628.77197265625,
+        "final_bias_unrounded_gradient": -0.022883210331201553
+      },
+      "old_actual_BF16_coordinate_gradient": -1208.0,
+      "hidden89_nonzero_count": 100,
+      "other_hidden_channels_positive_count": 0
+    },
+    {
+      "batch": "batch_02",
+      "original": {
+        "bce": 12.21116828918457,
+        "target_entropy_baseline": 0.40681758522987366,
+        "weight_sum": 3.4365897178649902,
+        "active": 99,
+        "weighted_target_mean": 0.33526626229286194,
+        "final_weight89_unrounded_gradient": -2579.896240234375,
+        "final_bias_unrounded_gradient": -0.033526621758937836
+      },
+      "native_reference_counterfactual": {
+        "bce": 9.662121772766113,
+        "target_entropy_baseline": 0.18757829070091248,
+        "weight_sum": 32.70465087890625,
+        "active": 99,
+        "weighted_target_mean": 0.27031707763671875,
+        "final_weight89_unrounded_gradient": -2040.0972900390625,
+        "final_bias_unrounded_gradient": -0.027031708508729935
+      },
+      "old_actual_BF16_coordinate_gradient": -2576.0,
+      "hidden89_nonzero_count": 100,
+      "other_hidden_channels_positive_count": 0
+    }
+  ]
+}

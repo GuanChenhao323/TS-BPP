@@ -1,0 +1,6 @@
+{
+  "exit_code": 0,
+  "stdout": "pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)\nHello from the pygame community. https://www.pygame.org/contribute.html\n",
+  "stderr": "test_real_weighted_bce_gradient_and_small_scale (test_epoch1_effect_diagnostic_math.DiagnosticMathTest) ... ok\ntest_recursive_model_extra_state_is_compared (test_epoch1_effect_diagnostic_math.DiagnosticMathTest) ... ok\ntest_unknown_rows_have_no_derivative (test_epoch1_effect_diagnostic_math.DiagnosticMathTest) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.009s\n\nOK\n",
+  "scope": "Three CPU derivative/state-interface tests; actual GPU attribution is separately recorded."
+}

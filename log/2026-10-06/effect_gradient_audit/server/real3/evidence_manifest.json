@@ -1,0 +1,62 @@
+{
+  "executed_diagnostic.py": {
+    "bytes": 29058,
+    "sha256": "d40f38c1a177ae7b800d7c04dbe63073acc6bf29ce41529d542cfeb4ffff26b3"
+  },
+  "recovered_summary.json": {
+    "bytes": 117693,
+    "sha256": "d6f0fbadd3a0e46c5a35039e394a1a9e963fa6d37fc22aac14d67b1a5578f629"
+  },
+  "counterfactual_gradient.json": {
+    "bytes": 3013,
+    "sha256": "12a2c8d8c0afc76af248cd312ed8b8e0cff7290d5352878f70a9566a4cdfd02a"
+  },
+  "batch_02/readable_effect_tensors.json": {
+    "bytes": 26184,
+    "sha256": "4c3ed8454725be70ddd3f8214d43b56b681d014a2fbed258f80a66920979b8f4"
+  },
+  "batch_02/actual_effect_tensors.npz": {
+    "bytes": 13636,
+    "sha256": "7a4625c219112ab918e8269a6340583106f25d36d13c13ee4f753286ddb4f6ae"
+  },
+  "batch_02/actual_verifier_inputs.pt": {
+    "bytes": 3793759,
+    "sha256": "22abd7de1b280a33245cd4c10cd0798336ef6d98bf5f91ad3378395c3116690d"
+  },
+  "batch_02/diagnosis.json": {
+    "bytes": 312702,
+    "sha256": "30a88c7948b0392115eb86b511c51eb1e2f5a3a0c71fcadf91081878ec430824"
+  },
+  "batch_00/readable_effect_tensors.json": {
+    "bytes": 26325,
+    "sha256": "8b089f405b56d1e5761f0034b6af385064fe6312cad451969d32166b5973ba57"
+  },
+  "batch_00/actual_effect_tensors.npz": {
+    "bytes": 12601,
+    "sha256": "703521c58bd293eb41eca1f793d2eecab2922b721e924ff1b7a70d4b693a37bb"
+  },
+  "batch_00/actual_verifier_inputs.pt": {
+    "bytes": 3793759,
+    "sha256": "70ca6f3ef082ca5cb1f2dab131fa02912692c6bead00b5f871f2f5c5d56973d9"
+  },
+  "batch_00/diagnosis.json": {
+    "bytes": 295139,
+    "sha256": "7d9033bf6666b8d9922c20fd9c5bb59d50797a2336c848161b473efed3a06ca5"
+  },
+  "batch_01/readable_effect_tensors.json": {
+    "bytes": 26301,
+    "sha256": "841960f01a57fe82cc8b63b3a724f66aa322ebe4508e1e6fc0086145e3a02c39"
+  },
+  "batch_01/actual_effect_tensors.npz": {
+    "bytes": 11460,
+    "sha256": "bf3a047987b5416b47179d813ae54f4299b4af875e8b8f9ea5611f0e8dc1a2c1"
+  },
+  "batch_01/actual_verifier_inputs.pt": {
+    "bytes": 3793759,
+    "sha256": "344eea4b0ad12ad3e35b6bd5f4f036b1b146769e4a260cbdfeb259f37401e6a8"
+  },
+  "batch_01/diagnosis.json": {
+    "bytes": 289127,
+    "sha256": "d6b134303a0bdad1b8bbe13685e0ebda7def941d3d4d9ebacdb36ea708237bc5"
+  }
+}
