@@ -75,6 +75,35 @@ Receipts: log/2026-10-06/perf08/real_batch100_acceptance.json and
 log/2026-10-06/perf08/six_gpu_benchmark_summary.json. These are engineering
 acceptance results, not evidence of learned weak targets or rollout success.
 
+### ENG-20261006-PERF13-FUTURE-01: user-approved future execution default
+
+The user approved retained visual activations for subsequent new training on
+2026-10-06. Main-source StepVisualBatch.encode now directly executes the same
+frame chunks without visual activation checkpoint recomputation. Preparation
+freezes this main implementation into each new run and binds its source hashes.
+The adopted file is exactly the tested PERF13 candidate, SHA256
+e8d18de8d6d98f6b6f2efa7b6281cc3dbd3f98def13f2d48a778cc4aed4ebb1c.
+No input, augmentation, module, loss, supervision, training budget or final-EMA
+rule changes. The historical chunk-size setting still controls visual batching.
+
+The earlier 15-percent adoption criterion no longer determines the default for
+future new runs: this is an explicit user decision after the measured 8.72-percent
+median reduction and 68.80-GiB peak allocation were reported. These are two-rank
+measurements; six-rank retained-activation throughput is not yet measured.
+
+The ongoing PERF12 six-rank run remains on its original frozen checkpointed
+visual source (SHA256
+4b172129d5bd9e9566a7d9705878142c849727725fad6237f21121442cd7b2c5).
+Do not change that frozen source or migrate its recovery identity. The previous
+PERF13 rejection below is preserved as historical evidence.
+
+At 2026-10-06 16:46:55 Asia/Shanghai, all six ranks had completed 2,296 of
+4,354 first-epoch updates. The latest 100 aligned maximum-rank intervals averaged
+3.19394 seconds (median 3.17441, P90 3.46112). Remaining optimizer time was
+estimated at 6,573 seconds, with completion near 18:36 Asia/Shanghai.
+Validation and state/checkpoint saving follow; their first-epoch durations have
+not yet been measured and are not included in that optimizer-only ETA.
+
 ### ENG-20261006-PERF13: retained-activation candidate not deployed
 
 On spare GPUs6/7, visual activation retention passed the unchanged real TRAIN

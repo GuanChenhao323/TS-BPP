@@ -10,7 +10,6 @@ import json
 
 import torch
 from torch import nn
-from torch.utils.checkpoint import checkpoint
 from torchvision.transforms import RandomCrop, Resize, ColorJitter, CenterCrop
 from torchvision.transforms import functional as functional
 
@@ -215,6 +214,7 @@ class StepVisualBatch:
     def encode(self):
         report = dict(protocol='episode-camera-view-temporally-consistent-v1',
             optimizer_step=self.optimizer_step, deduplicated=self.deduplicate,
+            visual_activation_storage='retained',
             forward_frame_references=0, unique_augmented_frames=0, groups=[], branches={})
         per_unroll, per_row_unroll, per_row_query, query_keys = {}, {}, {}, set()
         camera_batches = {}
@@ -284,8 +284,7 @@ class StepVisualBatch:
                 encoder = self.encoder
                 function = lambda inputs, model=model, projection=projection, encoder=encoder: projection(
                     encoder.aggregate_feature(model(inputs)))[:, 0]
-            encoded = torch.cat([checkpoint(function, images[start:start + self.chunk_size],
-                use_reentrant=False, preserve_rng_state=True)
+            encoded = torch.cat([function(images[start:start + self.chunk_size])
                 for start in range(0, len(images), self.chunk_size)])
             report['backbone_batches'].append(dict(camera=camera, view=view, images=len(images),
                 forward_calls=(len(images) + self.chunk_size - 1) // self.chunk_size))
