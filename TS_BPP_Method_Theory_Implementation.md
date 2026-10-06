@@ -118,6 +118,26 @@ perf12_formal_config_diff.json, perf12_formal_start_receipt.json and
 perf12_timing100.png. Run:
  /data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu.
 
+### Formal run: first 100 actual updates
+
+All six production ranks completed at least 100 actual optimizer updates;
+training continues in the background. Using the native runner's existing
+wall-clock timing and excluding updates 1--60, the maximum rank across
+updates 61--100 had median 3.1595410 s, mean 3.1863174 s, nearest-rank P90
+3.4261456 s and range 2.8029397--3.6604190 s. Two of forty updates exceeded
+3.5 s. This independent production observation agrees with the bounded
+benchmark's scale; neither result guarantees every update below 3.5 s.
+
+The native timer measures previous optimizer/EMA end to current optimizer/EMA
+end, including the previous callback/logging and current data, forward and
+backward work. It introduces no diagnostic fences. It is distinguished from
+the synchronized bounded benchmark timer. At update100 all six ranks had
+finite model-group gradients and finite losses, from 0.7536221 to 0.8100024.
+No epoch was complete; decreasing training loss is not closed-loop success.
+
+Receipts: log/2026-10-06/perf08/perf12_formal_100_update_observation.json and
+perf12_formal_100_update_observation.png.
+
 ### ENG-20261006-PERF11-SOURCE-01: separate CPU source execution
 
 The main source now uses one spawned CPU source worker per rank and epoch.
