@@ -114,3 +114,7 @@ The final diagnostic command completed all three full backward calls and the exa
 Earlier record-only failures are retained on the server: nested tensor JSON serialization, tensor-only equality on split metadata, and mutation of the comparison baseline because native BPP `load_state_dict` pops split metadata. They do not constitute production model failures or optimizer updates. The future diagnostic tool handles these interfaces; its final metadata correction does not need another model run solely to regenerate a summary.
 
 Three focused CPU derivative/state-comparison tests passed. Code review covered capture, target eligibility, precision replay, RNG and native load-state mutation. No new closed-loop rollout, physical effect accuracy, arbitrary historical spike replay, or corrected-target training has been claimed.
+
+## 8. User decision after reviewing the proposed scope
+
+The user selected: retain the current implementation and hand this report to the other AI for analysis. Reference-view repair and network/optimization changes are deferred. No corrected-target training or restart is authorized by this decision. The unchanged frozen six-rank run was observed at 7,169 optimizer updates, with one completed epoch; this is a timestamped snapshot, not a promise of current progress. Main-source synchronization receipt is `main_sync_receipt.json` and binds commit `722c9d3548469c21863cab8353c541a10b619733`; the running frozen source remains separate.
