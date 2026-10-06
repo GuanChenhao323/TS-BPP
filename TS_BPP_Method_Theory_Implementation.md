@@ -1,5 +1,23 @@
 # TS-BPP：研究动机、理论建模与完整算法实现规范
 
+## ENG-20261006-PERF15：保留视觉激活与等价执行优化
+
+本次用户明确要求关闭视觉重计算，不能再仅把 retained activations 视为未来可选项，也不能以未达到旧 15% 采用门槛为由继续选择重计算。推理与训练的视觉前向不调用 activation-checkpoint 包装；骨干内部的 `grad_checkpointing` / `gradient_checkpointing` 必须关闭。历史字段 `checkpoint_frames` 只表示视觉分块大小，不再表示是否重计算。显存不足时先报告实际批次、峰值和源身份，不得静默重新开启重计算、缩小科学 batch、删除提示或丢弃样本。
+
+当前代码在 `9676e942` 已移除外层视觉重计算；PERF15 新增内部开关防护，以及两项执行优化：
+
+1. `visual_feature_store.py` 保留整个 camera/view 特征表，用整数源映射进行批量 `index_select` / `index_copy`；不再逐帧建立特征切片图。重复物理帧的全部梯度贡献、缺失掩码、增强组、读出形状保持。`features[branch][position]` 保留为只读诊断接口；生产路径不遍历这些单帧张量。
+2. `crpa_index_cache.py` 在最多 32 项 / 32MiB 的进程本地缓存中复用形状、具体设备、CUDA stream 对应的 long/bool 拓扑索引。只缓存索引，不缓存任何图像、可训练特征、参数、对齐分数、后验或标签。FP32 动态规划和精确联合后验的公式、加法顺序及梯度保留；三次提示对齐和第二条件动作预测没有删除。此优化不改变联合后验的立方存储规模。
+
+数据 materializer、随机采样、增强顺序、监督/损失/分母、AMP、global batch、optimizer、EMA、固定最后 epoch checkpoint、P/W 隔离均未改变。本轮没有声称解决增强算子融合、全部诊断小归约或 DDP 通信重叠。
+
+### 方法与计算语义
+
+视觉激活可以活到本步反向完成，但不能跨 optimizer step 缓存可训练视觉特征。拓扑缓存不含学习量，因而不是停止学习/冻结模型。局部测试证明执行关系，不能证明 W crossing 是物理真值、必要信息分离或失败恢复已经成立。
+
+本地实际测试：18 项，17 通过，1 项 CUDA 测试因本环境无 CUDA 明确跳过。实际修改的完整视觉/CRPA模块用真实 PyTorch/torchvision 与小型显式视觉替身运行；独立参照为 `9676e942` 的原 Git blob。不是完整 native BPP、真实 LIBERO、NCCL 或六卡吞吐验收。GPU 接口、真实完整 batch 的梯度/更新/EMA 和最坏形状显存仍须由 SSH 代理复验。
+
+
 > 版本：**TSBPP-METHOD-20261005-CRPA-2.2**。配套主文档：[`TS_BPP_Experiment_Execution_Playbook.md`](TS_BPP_Experiment_Execution_Playbook.md)。
 > 方法变更记录：**MCR-20261005-CRPA-02**。用户已批准 Learned Cross-Realization Progress Alignment（CRPA）作为最终 W 研究路线，并要求方法级修改直接同步这两份主文档。
 > 本次核对基线：`48cf6bef40ec2e1ba297b2be14f402b6726f4b7b`，分支 `review/effect-progress-contract-20261005`。这是**研究规范与实现审查**，不是训练成功或恢复能力报告。

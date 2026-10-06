@@ -1,0 +1,361 @@
+{
+  "inspection_beijing": "2026-10-06T19:31:23.620987+08:00",
+  "scope": "First and last 100 updates in epoch zero on all six ranks; no per-update logits/labels are logged. Group gradient diagnostics are joint-objective parameter gradients, not isolated loss derivatives.",
+  "summary": {
+    "0": {
+      "first100": {
+        "count": 100,
+        "match_denominator_mean": 13.633490100502968,
+        "match_denominator_min": 0.11732301115989685,
+        "verifier_grad_l2_mean": 0.23943388208798017,
+        "all_gradient_groups_finite": true
+      },
+      "last100": {
+        "count": 100,
+        "match_denominator_mean": 26.380610545277595,
+        "match_denominator_min": 0.9734070897102356,
+        "verifier_grad_l2_mean": 946.9368289589967,
+        "all_gradient_groups_finite": true
+      },
+      "largest_last100": [
+        {
+          "step": 4339,
+          "grad_norm": 45127.71875,
+          "effect_loss": 18.87569236755371,
+          "effect_denominator": 11.230377197265625,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 4808.03424658071,
+            "grad_abs_max": 4808.0
+          }
+        },
+        {
+          "step": 4346,
+          "grad_norm": 6105.8662109375,
+          "effect_loss": 25.14473533630371,
+          "effect_denominator": 37.91803741455078,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5920.0139504697945,
+            "grad_abs_max": 5920.0
+          }
+        },
+        {
+          "step": 4340,
+          "grad_norm": 5691.01171875,
+          "effect_loss": 32.92959213256836,
+          "effect_denominator": 13.180883407592773,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5685.3779821097205,
+            "grad_abs_max": 5685.33349609375
+          }
+        }
+      ]
+    },
+    "1": {
+      "first100": {
+        "count": 100,
+        "match_denominator_mean": 13.208901102170348,
+        "match_denominator_min": 0.060155414044857025,
+        "verifier_grad_l2_mean": 0.23943388208798017,
+        "all_gradient_groups_finite": true
+      },
+      "last100": {
+        "count": 100,
+        "match_denominator_mean": 29.06304893553257,
+        "match_denominator_min": 0.2307661771774292,
+        "verifier_grad_l2_mean": 946.9368289589967,
+        "all_gradient_groups_finite": true
+      },
+      "largest_last100": [
+        {
+          "step": 4339,
+          "grad_norm": 45127.71875,
+          "effect_loss": 26.96721076965332,
+          "effect_denominator": 3.505946159362793,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 4808.03424658071,
+            "grad_abs_max": 4808.0
+          }
+        },
+        {
+          "step": 4346,
+          "grad_norm": 6105.8662109375,
+          "effect_loss": 18.83911895751953,
+          "effect_denominator": 3.601731777191162,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5920.0139504697945,
+            "grad_abs_max": 5920.0
+          }
+        },
+        {
+          "step": 4340,
+          "grad_norm": 5691.01171875,
+          "effect_loss": 21.139354705810547,
+          "effect_denominator": 1.944139003753662,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5685.3779821097205,
+            "grad_abs_max": 5685.33349609375
+          }
+        }
+      ]
+    },
+    "2": {
+      "first100": {
+        "count": 100,
+        "match_denominator_mean": 10.217478359341621,
+        "match_denominator_min": 0.6670382618904114,
+        "verifier_grad_l2_mean": 0.23943388208798017,
+        "all_gradient_groups_finite": true
+      },
+      "last100": {
+        "count": 100,
+        "match_denominator_mean": 27.18097629606724,
+        "match_denominator_min": 0.26394063234329224,
+        "verifier_grad_l2_mean": 946.9368289589967,
+        "all_gradient_groups_finite": true
+      },
+      "largest_last100": [
+        {
+          "step": 4339,
+          "grad_norm": 45127.71875,
+          "effect_loss": 13.424752235412598,
+          "effect_denominator": 13.80285930633545,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 4808.03424658071,
+            "grad_abs_max": 4808.0
+          }
+        },
+        {
+          "step": 4346,
+          "grad_norm": 6105.8662109375,
+          "effect_loss": 25.280603408813477,
+          "effect_denominator": 38.27623748779297,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5920.0139504697945,
+            "grad_abs_max": 5920.0
+          }
+        },
+        {
+          "step": 4340,
+          "grad_norm": 5691.01171875,
+          "effect_loss": 36.09297561645508,
+          "effect_denominator": 47.08936309814453,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5685.3779821097205,
+            "grad_abs_max": 5685.33349609375
+          }
+        }
+      ]
+    },
+    "3": {
+      "first100": {
+        "count": 100,
+        "match_denominator_mean": 11.120637158304453,
+        "match_denominator_min": 0.2293577343225479,
+        "verifier_grad_l2_mean": 0.23943388208798017,
+        "all_gradient_groups_finite": true
+      },
+      "last100": {
+        "count": 100,
+        "match_denominator_mean": 25.975231032967567,
+        "match_denominator_min": 0.5198296308517456,
+        "verifier_grad_l2_mean": 946.9368289589967,
+        "all_gradient_groups_finite": true
+      },
+      "largest_last100": [
+        {
+          "step": 4339,
+          "grad_norm": 45127.71875,
+          "effect_loss": 31.95952796936035,
+          "effect_denominator": 54.537200927734375,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 4808.03424658071,
+            "grad_abs_max": 4808.0
+          }
+        },
+        {
+          "step": 4346,
+          "grad_norm": 6105.8662109375,
+          "effect_loss": 25.338275909423828,
+          "effect_denominator": 48.80584716796875,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5920.0139504697945,
+            "grad_abs_max": 5920.0
+          }
+        },
+        {
+          "step": 4340,
+          "grad_norm": 5691.01171875,
+          "effect_loss": 36.553932189941406,
+          "effect_denominator": 52.81304168701172,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5685.3779821097205,
+            "grad_abs_max": 5685.33349609375
+          }
+        }
+      ]
+    },
+    "4": {
+      "first100": {
+        "count": 100,
+        "match_denominator_mean": 10.756156041771174,
+        "match_denominator_min": 0.06885276734828949,
+        "verifier_grad_l2_mean": 0.23943388208798017,
+        "all_gradient_groups_finite": true
+      },
+      "last100": {
+        "count": 100,
+        "match_denominator_mean": 26.958749393075706,
+        "match_denominator_min": 0.11148713529109955,
+        "verifier_grad_l2_mean": 946.9368289589967,
+        "all_gradient_groups_finite": true
+      },
+      "largest_last100": [
+        {
+          "step": 4339,
+          "grad_norm": 45127.71875,
+          "effect_loss": 24.70375633239746,
+          "effect_denominator": 2.4521782398223877,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 4808.03424658071,
+            "grad_abs_max": 4808.0
+          }
+        },
+        {
+          "step": 4346,
+          "grad_norm": 6105.8662109375,
+          "effect_loss": 17.348787307739258,
+          "effect_denominator": 0.9780962467193604,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5920.0139504697945,
+            "grad_abs_max": 5920.0
+          }
+        },
+        {
+          "step": 4340,
+          "grad_norm": 5691.01171875,
+          "effect_loss": 26.290895462036133,
+          "effect_denominator": 5.608369827270508,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5685.3779821097205,
+            "grad_abs_max": 5685.33349609375
+          }
+        }
+      ]
+    },
+    "5": {
+      "first100": {
+        "count": 100,
+        "match_denominator_mean": 12.290997015535831,
+        "match_denominator_min": 0.15631139278411865,
+        "verifier_grad_l2_mean": 0.23943388208798017,
+        "all_gradient_groups_finite": true
+      },
+      "last100": {
+        "count": 100,
+        "match_denominator_mean": 27.78051288604736,
+        "match_denominator_min": 0.5663142204284668,
+        "verifier_grad_l2_mean": 946.9368289589967,
+        "all_gradient_groups_finite": true
+      },
+      "largest_last100": [
+        {
+          "step": 4339,
+          "grad_norm": 45127.71875,
+          "effect_loss": 31.298171997070312,
+          "effect_denominator": 40.52037048339844,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 4808.03424658071,
+            "grad_abs_max": 4808.0
+          }
+        },
+        {
+          "step": 4346,
+          "grad_norm": 6105.8662109375,
+          "effect_loss": 17.228214263916016,
+          "effect_denominator": 0.5663142204284668,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5920.0139504697945,
+            "grad_abs_max": 5920.0
+          }
+        },
+        {
+          "step": 4340,
+          "grad_norm": 5691.01171875,
+          "effect_loss": 36.647457122802734,
+          "effect_denominator": 48.68712615966797,
+          "verifier": {
+            "trainable": 40,
+            "nonzero": 40,
+            "finite": true,
+            "grad_l2": 5685.3779821097205,
+            "grad_abs_max": 5685.33349609375
+          }
+        }
+      ]
+    }
+  },
+  "source_root": "/home/guanchenhao/TS_BPP/run_sources/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+  "source_sha256": {
+    "evidence.py": "459f0466e22d335e4b70d72e8d225d2d343d7edac844910f6d8e88a69b9fa30e",
+    "progress_alignment.py": "e58a42c89bb14e6c35554aaa929a9d15b7bb01c69632a22c6e53634c515caca2",
+    "structured_training.py": "846a3e22c61bf866a7f23fd462e86a801a850a781ad69acc472bce84aa9590b2",
+    "joint_workspace.py": "6dc7d434475abf8361290dc7fff7a8b2bf274eb730f89f2aedcd55d2c0ba4810",
+    "native_training_workspace.py": "14ee8787a425a2df18305524eba88ce066eb60f40ece75c8cafeffdfc78e9c8c",
+    "gradient_diagnostics.py": "0602d1a6b90f8fcdd70954601cf09380d435dcbb5e55871347d1aa508a728a8f",
+    "logical_batch_gradients.py": "fab1317bd6376c16bc9aed98f1af76824a34874ab12c45916314388f318431d6",
+    "temporal_visual.py": "4b172129d5bd9e9566a7d9705878142c849727725fad6237f21121442cd7b2c5",
+    "epoch_resume.py": "0962bc957cbaae12c766d08b138748c0b73f23c58d4f881efd9ef39924a039a8"
+  },
+  "raw_window_path": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/epoch1_gradient_windows.jsonl"
+}

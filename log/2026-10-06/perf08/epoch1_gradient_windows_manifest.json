@@ -1,0 +1,10 @@
+{
+  "rows": 1200,
+  "uncompressed_bytes": 24052219,
+  "uncompressed_sha256": "2ff7cb29dd6d4a3a152e822a553db3a649e0169ee80b7368e3b8c81a48c8d2e2",
+  "compressed_bytes": 645914,
+  "compressed_sha256": "751dcd2c41a8cc40e4e66d87443846e4c67fbc553d0375e0d4e1a88c2209c16e",
+  "source": "six rank joint_updates_rank*.jsonl; first 100 and last 100 updates of epoch zero",
+  "fields": "Original diagnostic and metrics values with rank/window added. Unrelated visual frame tables omitted.",
+  "per_update_logits_labels_available": false
+}
