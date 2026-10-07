@@ -1,0 +1,33 @@
+{
+  "status": "background_formal_training_launched",
+  "pid": 1051413,
+  "process_group": 1051413,
+  "command": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/torchrun",
+    "--standalone",
+    "--nproc_per_node=6",
+    "/home/guanchenhao/TS_BPP/formal_sources/refscale_v2_4eb3547/run_sources/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/tools/train_ts_crpa_fullscale.py",
+    "worker",
+    "--output",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu"
+  ],
+  "cuda_visible_devices": "0,1,2,3,4,5",
+  "source_root": "/home/guanchenhao/TS_BPP/formal_sources/refscale_v2_4eb3547/run_sources/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu",
+  "review_source_commit": "4eb3547461e5f52117c707c5d7a1a21dd0d58780",
+  "config_sha256": "d6269c1f93ef6b2f2406b53423e3682ac6aaf7eeeae1355e8b471f670d44738d",
+  "fresh_run": true,
+  "resumed_previous_run": false,
+  "old_state_loaded": false,
+  "epochs": 7,
+  "per_rank_batch": 100,
+  "world_size": 6,
+  "candidate": "D_native_reference_plus_verifier_layer_norm",
+  "visual_activation_storage": "retained",
+  "visual_activation_checkpointing": false,
+  "final_checkpoint_policy": "fixed_final_epoch_full_model_EMA",
+  "created_utc": "2026-10-07T07:15:15.360068+00:00",
+  "log_path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/training.log",
+  "training_updates_confirmed": true,
+  "startup_validation": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/startup_validation.json",
+  "startup_validation_status": "passed_first_50_plus_updates_continue_training"
+}

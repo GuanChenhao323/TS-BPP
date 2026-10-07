@@ -1164,3 +1164,26 @@ The separately initialized A/B/C/D matrix completed100 optimizer and100 full-mod
 Native-reference B/D have update100 weighted weak-target correlations0.7585/0.7803, versus0.0728/0.0561 for legacy A/C. D's maximum Verifier effect gradient is0.3986 and last-five mean is0.0623; its memory and score-input RMS remain near one, with111--112 active hidden channels and maximum channel energy fraction0.1403. D's predicted probability standard deviation is only0.00743, so the learned signal remains narrow. These are CRPA weak-target diagnostics, not physical effect truth, calibration, recovery or task success. Formal seven-epoch training remains a separate decision.
 
 Server evidence is `/data/guanchenhao/ts_bpp/audit/refscale_20261007/`; the mirrored evidence and visualizations are under `log/2026-10-07/refscale/remote_short100/`. The evidence manifest covers62 files and12,684,146 bytes.
+
+## MCR-20261007-REFSCALE-D-FORMAL: fresh Chain candidate execution
+
+The approved formal candidate is D: the corrected native observation reference
+feeds CRPA, while the Verifier uses the reviewed memory-input and score-input
+LayerNorm interfaces. The prior contract-affected run is archived at its newest
+complete `epoch_000006` boundary and is not resumed. Its partial seventh epoch,
+raw/EMA weights, optimizer, scheduler, and RNG states do not initialize D.
+
+A fresh six-rank Chain run was launched from reviewed source
+`4eb3547461e5f52117c707c5d7a1a21dd0d58780`, with per-rank batch 100, the
+BPP-aligned optimizer configuration, seven complete epochs, retained visual
+activations, and the fixed final full-model EMA endpoint. At the startup
+acceptance snapshot all ranks had completed 81 optimizer updates with finite
+losses and gradients. The post-warmup formal-path timing median was 2.953 seconds
+per update and P90 was 3.387 seconds.
+
+All observed startup updates reached the configured global clipping value. The
+Verifier gradient remained bounded in this window (maximum L2 0.387), so the old
+Verifier-dominated failure did not recur, but global clipping remains monitored.
+This launch evidence is not convergence, calibration, physical-effect, recovery,
+or task-success evidence. Full details and machine-readable receipts are under
+`log/2026-10-07/refscale/formal_chain_D/`.

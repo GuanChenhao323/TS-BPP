@@ -1,0 +1,161 @@
+{
+  "schema": "tsbpp-superseded-run-1",
+  "created_utc": "2026-10-07T07:09:34.398127+00:00",
+  "reason": "superseded_reference_representation_contract",
+  "scientific_status": "archived_contract_affected_not_formal_candidate",
+  "safe_state": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu/training_state/epoch_000006",
+  "safe_state_complete_sha256": "dd7302f6d205d36cd199976a78e3e25bd995aae65c410e8ae273eac043cef990",
+  "safe_state_complete": {
+    "schema": "tsbpp-epoch-training-state-2",
+    "identity": "c38ac7dc350edd70577dea9a7b99214de0a4598acaa8ac4e6f5f4d619360beb3",
+    "created_utc": "2026-10-07T06:41:05.645025+00:00",
+    "output_dir": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+    "world_size": 6,
+    "next_epoch": 6,
+    "boundary": "after_validation_ema_restore_and_counters",
+    "files": {
+      "custom_checkpoint_0.pkl": {
+        "bytes": 1845,
+        "sha256": "e952461e6d9ec96757ca991ff47dae99b0d5d2b92fc7878238857c02077deb27"
+      },
+      "custom_checkpoint_1.pkl": {
+        "bytes": 2560085011,
+        "sha256": "41ba20b4f4471d24c777866c0897618c2ac7e32eda2ee0e548b4bd439e1ae32b"
+      },
+      "optimizer.bin": {
+        "bytes": 5122833520,
+        "sha256": "2b5afe2a2a98fd4e8aeff91916a8806c6a7a0c8069341657f1a4ab8733b4e23b"
+      },
+      "pytorch_model.bin": {
+        "bytes": 2563116955,
+        "sha256": "18a26df9d3044d130f8f5fb18cf69f4293afcb653c055ccefe9467ddde704c5d"
+      },
+      "random_states_0.pkl": {
+        "bytes": 15929,
+        "sha256": "aa9cbbc285f1349942a5536e152fd5505320439fc303644010e5fb44b8950bde"
+      },
+      "random_states_1.pkl": {
+        "bytes": 15929,
+        "sha256": "5d8959dd77d57cea9c1feb348bee4c82f7abc823550a6b0debcb51c0fdbb7a2e"
+      },
+      "random_states_2.pkl": {
+        "bytes": 15929,
+        "sha256": "205f723f32efbde4e1b7826c0e47eb588a44edf50c15af5b7244177797477a7c"
+      },
+      "random_states_3.pkl": {
+        "bytes": 15929,
+        "sha256": "039de2b29b096b5166ba33173c2df2cac427d2443a74b42a300cccd3ed043a45"
+      },
+      "random_states_4.pkl": {
+        "bytes": 15929,
+        "sha256": "b8fecbeaec297267c9d41fb4a0dbf80125b7f1000c196dcfda6b723409e7c2b7"
+      },
+      "random_states_5.pkl": {
+        "bytes": 15929,
+        "sha256": "526bee5d2ada9b8fee69b417189e9570f0fcd24f34d57d5bd289fd22c055fd8f"
+      },
+      "resolved_config.yaml": {
+        "bytes": 1271203,
+        "sha256": "5e102f8440f27c4f8a6d6a135065dead5dd5afe98fcf98347bfacd54c2ad52cd"
+      },
+      "rng_rank_0.pt": {
+        "bytes": 16440,
+        "sha256": "f47dae0be97c3f811159b2c10262cd875926d71ffcdfa6f8aaced633aea6e880"
+      },
+      "rng_rank_1.pt": {
+        "bytes": 16440,
+        "sha256": "d0d0ee55939b5c9473a77ddc771b42c088ca864696a987babe4ead283e4df66d"
+      },
+      "rng_rank_2.pt": {
+        "bytes": 16440,
+        "sha256": "2327180b39384181dff96772d6fd77daff9acfa97ad913b6197df7affc92a970"
+      },
+      "rng_rank_3.pt": {
+        "bytes": 16440,
+        "sha256": "d59a048c7e8ecb686eb58bfd4b555eaf47cf9427d7a8e58a116f146b1a9baf9d"
+      },
+      "rng_rank_4.pt": {
+        "bytes": 16440,
+        "sha256": "789d736041eb5456121285d9ebd27297c65233584e43d9b3e880be3d1918c50f"
+      },
+      "rng_rank_5.pt": {
+        "bytes": 16440,
+        "sha256": "4eb801f399425666ab0359ba540e6d68531ecb5b17a23e05a1e9a6b90665fe30"
+      },
+      "scheduler.bin": {
+        "bytes": 1529,
+        "sha256": "8883bac7c13b885423fbb5dafca59c14fdfaa0a0958b4317881817809485f64e"
+      }
+    }
+  },
+  "observed_partial_progress_before_stop": [
+    {
+      "status": "optimizer_training",
+      "pid": 178713,
+      "rank": 0,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 6,
+      "optimizer_steps": 26615,
+      "global_step": 26614,
+      "observed_loss": 0.24566447734832764
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178714,
+      "rank": 1,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 6,
+      "optimizer_steps": 26615,
+      "global_step": 26614,
+      "observed_loss": 0.2144930511713028
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178715,
+      "rank": 2,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 6,
+      "optimizer_steps": 26615,
+      "global_step": 26614,
+      "observed_loss": 0.254384309053421
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178716,
+      "rank": 3,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 6,
+      "optimizer_steps": 26615,
+      "global_step": 26614,
+      "observed_loss": 0.258867472410202
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178717,
+      "rank": 4,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 6,
+      "optimizer_steps": 26615,
+      "global_step": 26614,
+      "observed_loss": 0.2250109165906906
+    },
+    {
+      "status": "optimizer_training",
+      "pid": 178718,
+      "rank": 5,
+      "world_size": 6,
+      "epochs": 7,
+      "completed_epochs": 6,
+      "optimizer_steps": 26615,
+      "global_step": 26614,
+      "observed_loss": 0.2543447017669678
+    }
+  ],
+  "partial_epoch_disposition": "discarded_not_resumed",
+  "new_run_policy": "fresh_initialization_new_optimizer_scheduler_and_full_model_ema"
+}

@@ -1158,3 +1158,28 @@ The separately initialized A/B/C/D matrix completed100 optimizer and100 full-mod
 Native-reference B/D have update100 weighted weak-target correlations0.7585/0.7803, versus0.0728/0.0561 for legacy A/C. D's maximum Verifier effect gradient is0.3986 and last-five mean is0.0623; its memory and score-input RMS remain near one, with111--112 active hidden channels and maximum channel energy fraction0.1403. D's predicted probability standard deviation is only0.00743, so the learned signal remains narrow. These are CRPA weak-target diagnostics, not physical effect truth, calibration, recovery or task success. Formal seven-epoch training remains a separate decision.
 
 Server evidence is `/data/guanchenhao/ts_bpp/audit/refscale_20261007/`; the mirrored evidence and visualizations are under `log/2026-10-07/refscale/remote_short100/`. The evidence manifest covers62 files and12,684,146 bytes.
+
+## MCR-20261007-REFSCALE-D-FORMAL: Chain seven-epoch run
+
+The contract-affected six-rank run was safely stopped after preserving its newest
+complete `epoch_000006` state and a supersession receipt. The partial seventh
+epoch is discarded. No old checkpoint, optimizer, scheduler, EMA, or RNG state
+is loaded by the replacement run.
+
+The replacement run is
+`/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu`.
+It uses reviewed source `4eb3547461e5f52117c707c5d7a1a21dd0d58780`, candidate
+D, six physical GPUs 0--5, per-rank batch 100, Chain seven epochs, retained
+visual activations, disabled visual activation checkpointing, and the final
+full-model EMA protocol. The first 81 updates on all ranks passed finite-loss,
+finite-gradient, DDP synchronization, supervision-support, parameter-gradient,
+and visual-execution checks. After excluding the first 20 updates, the recorded
+formal-path median was 2.953 seconds per update and P90 was 3.387 seconds.
+
+Training continues in the same background run. Do not restart it after the
+startup check and do not modify learning rate, loss weights, clipping threshold,
+prompt pairing, weak targets, boundary rules, or runtime control. Record
+pre-clipping total and major-module gradients, support denominators, effect-score
+distribution, Verifier activation concentration, and step timing. These health
+records do not select an early checkpoint. The endpoint remains epoch seven full
+EMA, followed by frozen calibration and closed-loop evaluation.
