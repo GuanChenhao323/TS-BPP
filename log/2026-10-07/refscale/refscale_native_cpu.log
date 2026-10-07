@@ -1,0 +1,38 @@
+test_matrix_changes_only_explicit_model_fields (test_refscale_baseline.BaselineTests) ... ok
+test_matrix_does_not_convert_privileged_or_old_static_run (test_refscale_baseline.BaselineTests) ... ok
+test_none_mode_matches_original_verifier_full_backward (test_refscale_baseline.BaselineTests) ... ok
+test_original_history_output_gradients_update_and_rng (test_refscale_baseline.BaselineTests) ... ok
+test_effect_summary_retains_soft_labels_and_unknown_mask (test_refscale_contract.DiagnosticsTests) ... ok
+test_interval_target_does_not_imply_frame_peak (test_refscale_contract.DiagnosticsTests) ... ok
+test_all_observations_missing_never_calls_encoder (test_refscale_contract.HistoryViewsTests) ... ok
+test_execution_tuple_unchanged_rng_and_gradients (test_refscale_contract.HistoryViewsTests) ... ok
+test_native_gradient_does_not_train_history_decorations (test_refscale_contract.HistoryViewsTests) ... ok
+test_native_view_matches_pre_decoration_same_call (test_refscale_contract.HistoryViewsTests) ... ok
+test_sparse_rgb_mask_is_identical_for_both_views (test_refscale_contract.HistoryViewsTests) ... /home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_refscale_contract.py:96: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:835.)
+  self.assertEqual(float(v.native_observations[0,1,0].abs().sum()),0.)
+ok
+test_context_continues_using_enriched_view_and_strict_past (test_refscale_contract.ReferenceTests) ... ok
+test_distinct_views_same_source_rows_and_mask (test_refscale_contract.ReferenceTests) ... ok
+test_legacy_view_requires_explicit_diagnostic_flag (test_refscale_contract.ReferenceTests) ... ok
+test_mismatched_native_mask_or_missing_half_is_rejected (test_refscale_contract.ReferenceTests) ... ok
+test_missing_native_never_falls_back (test_refscale_contract.ReferenceTests) ... ok
+test_source_presence_errors_are_not_masked_away (test_refscale_contract.ReferenceTests) ... ok
+test_supported_native_nan_rejected_padding_nan_allowed (test_refscale_contract.ReferenceTests) ... ok
+test_zero_width_support_placeholder_not_fabricated (test_refscale_contract.ReferenceTests) ... ok
+test_all_invalid_does_not_call_compare_or_norm (test_refscale_contract.VerifierScaleTests) ... ok
+test_cpu_bf16_path (test_refscale_contract.VerifierScaleTests) ... ok
+test_cuda_bf16_path (test_refscale_contract.VerifierScaleTests) ... skipped 'CUDA device unavailable; not a CPU substitute'
+test_invalid_config_refused (test_refscale_contract.VerifierScaleTests) ... ok
+test_large_inputs_are_normalized_not_logits_clipped (test_refscale_contract.VerifierScaleTests) ... ok
+test_masks_survive_affine_bias_and_empty_rows (test_refscale_contract.VerifierScaleTests) ... ok
+test_only_new_affine_parameters_and_common_rng_identical (test_refscale_contract.VerifierScaleTests) ... ok
+test_weighted_bce_bias_bound_and_optimizer_includes_norm (test_refscale_contract.VerifierScaleTests) ... ok
+test_actual_auxiliary_calls_native_view_not_enriched (test_refscale_native_integration.NativeReferenceIntegrationTests) ... ok
+test_actual_native_optimizer_and_ema_include_both_norms (test_refscale_native_integration.NativeReferenceIntegrationTests) ... ok
+test_native_history_view_matches_real_native_current_last_frame (test_refscale_native_integration.NativeReferenceIntegrationTests) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 7.391s
+
+OK (skipped=1)

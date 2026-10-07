@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/data/guanchenhao/ts_bpp/audit/refscale_20261007/run_short100_matrix.py", line 303, in <module>
+    main()
+  File "/data/guanchenhao/ts_bpp/audit/refscale_20261007/run_short100_matrix.py", line 268, in main
+    raise RuntimeError(f"100-update diagnostic failed for arm {arm}")
+RuntimeError: 100-update diagnostic failed for arm A

@@ -1,0 +1,28 @@
+{
+  "schema": "tsbpp-refscale-local-server-source-sync-1",
+  "files": {
+    "TS_BPP_Experiment_Execution_Playbook.md": "e49ad1912f66565be14ae80b0850aee8c0549c8fc8fbfcc72420fdda4852a208",
+    "TS_BPP_Method_Theory_Implementation.md": "0d04a8c9af2a62721a956d5adf83865847c3bd923595b8b015ff72d0182487f2",
+    "configs/ts_bpp_crpa_refscale_v2.yaml": "7a2a537657d5eca90e15162cc376f903261600337f82bc533f496df3e2b039be",
+    "implementation/tests/test_optional_reference_rows.py": "f7a4d06a2a52549b9cc7face5e3c244d5865cef91c36ce28e77a383edf30d74c",
+    "implementation/tests/test_refscale_baseline.py": "ab79f428bb6ad77fcce8785648b6bb0b4eea9f1e56b16777c931907d784496db",
+    "implementation/tests/test_refscale_contract.py": "01075da4a9615a033d76e8e60059c0026f51b1ddfd0d4521fe842e53e18d9f77",
+    "implementation/tests/test_refscale_native_integration.py": "dc9e95d589b1ad9168e089b6353af179f46e45cfb78d2fa52170e750a69c31a4",
+    "implementation/tests/test_structured_training.py": "9209da2e4ae5e25f0708a3740deeb4ba22ce0214d71b813f3b1cceb0c673009a",
+    "implementation/tests/test_training_reference.py": "94d405eb7cee26e0439f88e21f099eadea556e3dc964162dc62c023f0d25e680",
+    "implementation/tests/test_weak_auxiliary_contracts_review.py": "b824eea0d74b6b213effb1dd0bdc16384471e0fca726ac7865d91860b6621dd4",
+    "implementation/tsbpp/evidence.py": "67216ae9b634f941d233fb48b8b78129f138b9dd428200cd04328bafcb73a1c8",
+    "implementation/tsbpp/history_features.py": "1b92d3ec8bd8a608e85f265f3a1c2122aaed7d66dfafde3c95ed793fd1f6792d",
+    "implementation/tsbpp/joint_configuration.py": "0e24c2287598e6df1180c199bdfa6efba84c88ee3b430c5ac156c9670056c4fb",
+    "implementation/tsbpp/refscale_diagnostics.py": "8ae1aa23c57fd919a7f32f52a5322e42ae8a028d4e0376d1a772385136df1d4a",
+    "implementation/tsbpp/refscale_protocol.py": "9de6febe380084a3e63dc58f385f1c6270864432462e4bd864868e47fc1cfc45",
+    "implementation/tsbpp/structured_factory.py": "60562208f45218e8570e8b83c688464cab400f2ecf5d32705634a0f186d600cf",
+    "implementation/tsbpp/structured_training.py": "a9de340561c0d6a0457f69aff89a2b8f0df705e42c42010b644e979ae16b3d2f",
+    "implementation/tsbpp/training_reference.py": "4559335b3960e3003fc39cbdc160dcd2f296da1c5b9034749ffe9a93fe8d9531",
+    "implementation/tsbpp/training_support.py": "bb897b5e4ff4ebcc206ee1322f94189a80b05631788eca6568761eb08cc4e5ea",
+    "tools/prepare_refscale_matrix.py": "b4a0db440d96b020bc77517bd75550a4208443f71ea3928f97108a54c27de80b",
+    "tools/run_refscale_short.py": "58cc0a62b458643f346162d42becff0ded40062bed2c29372dbf1ca70f74b35f",
+    "tools/run_refscale_zero_update.py": "b78febbda18ead4dc580f784c608222dbb54dbebe6567587c180d2647765e9b2",
+    "tools/train_ts_crpa_fullscale.py": "60621a0a27137af777c7c1dfc409f73d74c56903d37aa4e20ba197517f57b193"
+  }
+}

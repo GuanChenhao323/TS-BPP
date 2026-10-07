@@ -1,5 +1,37 @@
 # TS-BPP：研究动机、理论建模与完整算法实现规范
 
+## MCR-20261006-REFSCALE-01：参考双视图修复与 Verifier 尺度候选
+
+**授权与状态。** 用户已批准实现，并要求在需要服务器验证时交接。本修订基于 `ac98053f79cc81c6652fe67214c30e4e66a5745a`。源码补丁已实现；本地直接模块回归使用真实 PyTorch、锁定 BPP decoder 与小型显式观测替身。完整 native BPP/LIBERO、CUDA、NCCL、真实训练和闭环结论仍须单列服务器回执。此处不回填旧实验的成功状态，不宣称旧模型已恢复。GitHub 权限不足时交付 hash-pinned patch；只有实际应用并提交的版本才是服务器运行源码。
+
+这次必须分开记账：
+
+- **REF-VIEW：既有表示契约修复。** W 的参考进度视图来自 native 单帧 CLS / native 本体投影；enriched history 仍用于执行证据。旧 W 目标会因此变化，不能要求修复前后目标/BCE相等，也不能把最大目标差0.992解释为99.2%的标签错误。
+- **SCALE：获准测试的网络候选。** Verifier memory 入口和 pooled score 输入增加各自 LayerNorm；它改变网络函数，不是等价数值补丁。不是 LayerNorm 已被证明修复真实学习，亦不声称输出永远有界。
+
+### 不变项
+
+PERF15 retained-activation 视觉路径、无重复视觉编码、单query/native current2、8低维历史、A/B/C独立提示、三向cycle及第二动作预测、原actor/lookup、CRPA拓扑/公式/软目标/置信权重/detach、loss系数、校准规则、epoch、optimizer与最终EMA协议全部保留。没有增加教师、人工阶段、P训练标签、世界模型或失败标记输入。没有修 noisy-OR 或降低boundary阈值。
+
+### 两条核心职责
+
+一次真实过去观测编码产生 `HistoryFeatureViews`：`tokens/offsets/valid` 是原enriched执行接口；`native_observations/native_valid` 是同源原生观测接口，不含历史MLP、历史模态嵌入或动作token。`encode_history()`仍返回原三元组，online runner不换语义；`encode_history_views()`供明确需要双视图的训练生产者调用。`ObservedTrainingReference`保存同一份identities与两份显式载荷/掩码；rows切片必须同时、同序发生。两种mask完全一致，身份缺失但有token、身份存在却全空、只给一半native字段都拒绝。合法无reference行不编码参考、不参与有向effect loss/校准，当前定位及动作按自身mask继续。零宽layout占位永远不能进入神经progress encoder。
+
+Verifier候选为 `e_hat=LN_memory(e)`、`d=compare(g,e_hat)`、`h_hat=LN_score(mean_K(d))`、`z=原score_MLP(h_hat)`。沿最后特征维归一化，affine=True，eps=1e-5；padding在memory norm前后均清零，mask不变，不给无效行制造载荷。不归一化/裁剪logit，不删除第89通道，不改变GELU。d768时新增3072个可训练量，由原generic optimizer组与全模型EMA覆盖。`score.0/score.2`名字保留。none模式用于显式对照，正式v2 recipe选择layer_norm；载入旧checkpoint到新norm模型时不允许通用strict=False吞掉缺失字段。
+
+### 正式与诊断版本
+
+`configs/ts_bpp_crpa_v1.yaml`保留历史不修改；新增 `configs/ts_bpp_crpa_refscale_v2.yaml`。正式W preparer只接受v2显式native+layer_norm recipe；新config记录reference semantics和normalization。旧run源目录、config、完整state、raw/EMA/optimizer/RNG均不热改，不用旧optimizer继续并冒充纠正后的完整七轮。生产worker不自动启动；修订是否进入正式新run须通过服务器验收。
+
+有界2x2对照单列：A=旧enriched reference/no norm，B=native/no norm，C=旧reference/norm，D=native/norm。A/C必须显式 `allow_legacy_reference_diagnostic=True`，仅用于短归因；不存在找不到native就回退旧view的路径。所有arm仍产生双视图以验证真实源绑定。相同seed与模型共有参数初始化必须一致，norm初始化不消费RNG；数据plan/增强/噪声/目标公式不变，优化器和EMA均从新初始化。对照不是修改正式训练budget或选择最佳epoch的许可。
+
+### 仍未被修复或证明的事项
+
+当前scope不把progress crossing升级为物理真值；没有自动补恢复失败前缀或添加负例。`refscale_diagnostics.py`只读捕获实际loss z/y/w/valid与activation，检查解析导数和通道集中；仅诊断时启用，不放入每步热路径。
+
+边界读取矛盾只做记录：20个p=1-0.5**(1/20)的帧可准确拟合区间p_any=.5，却无单帧p>=.5。应记录真实target、p_any、max frame p与现有提取结果，不强制阶段数或改阈值。低匹配/一致性loss仍不证明必要信息；未来必须分别验证合法路径替换不敏感、不同要求的适当敏感，以及实际失败后重新定位/纠正。
+
+
 ## ENG-20261006-PERF15：保留视觉激活与等价执行优化
 
 本次用户明确要求关闭视觉重计算，不能再仅把 retained activations 视为未来可选项，也不能以未达到旧 15% 采用门槛为由继续选择重计算。推理与训练的视觉前向不调用 activation-checkpoint 包装；骨干内部的 `grad_checkpointing` / `gradient_checkpointing` 必须关闭。历史字段 `checkpoint_frames` 只表示视觉分块大小，不再表示是否重计算。显存不足时先报告实际批次、峰值和源身份，不得静默重新开启重计算、缩小科学 batch、删除提示或丢弃样本。
@@ -18,7 +50,7 @@
 本地实际测试：18 项，17 通过，1 项 CUDA 测试因本环境无 CUDA 明确跳过。实际修改的完整视觉/CRPA模块用真实 PyTorch/torchvision 与小型显式视觉替身运行；独立参照为 `9676e942` 的原 Git blob。不是完整 native BPP、真实 LIBERO、NCCL 或六卡吞吐验收。GPU 接口、真实完整 batch 的梯度/更新/EMA 和最坏形状显存仍须由 SSH 代理复验。
 
 
-> 版本：**TSBPP-METHOD-20261005-CRPA-2.2**。配套主文档：[`TS_BPP_Experiment_Execution_Playbook.md`](TS_BPP_Experiment_Execution_Playbook.md)。
+> 版本：**TSBPP-METHOD-20261006-CRPA-REFSCALE-3.0**。配套主文档：[`TS_BPP_Experiment_Execution_Playbook.md`](TS_BPP_Experiment_Execution_Playbook.md)。
 > 方法变更记录：**MCR-20261005-CRPA-02**。用户已批准 Learned Cross-Realization Progress Alignment（CRPA）作为最终 W 研究路线，并要求方法级修改直接同步这两份主文档。
 > 本次核对基线：`48cf6bef40ec2e1ba297b2be14f402b6726f4b7b`，分支 `review/effect-progress-contract-20261005`。这是**研究规范与实现审查**，不是训练成功或恢复能力报告。
 > 范围：LIBERO / LIBERO-Gen；Chain 优先，Combination 保留。DrawAnything 已停止执行。旧主文档的全部内容按原 blob 无损保存在 [`research/archive/20261005_before_crpa_contract_sync/TS_BPP_Method_Theory_Implementation.md`](research/archive/20261005_before_crpa_contract_sync/TS_BPP_Method_Theory_Implementation.md)。旧内容不是第二套并行生效规范。
@@ -509,6 +541,8 @@ C_s=R_s^a M^{ab}(R_s^b)^T,\qquad C_g=R_g^a M^{ab}(R_g^b)^T.
 
 ## M7. b′：Change / Execution Evidence Encoder
 
+**REFSCALE-v2接口：** W参考的progress编码只消费同次前向得到的native view；以下enriched history仍专供执行证据，不能再次拿它冒充native reference。API、mask和旧消费者兼容约束见页首。
+
 保留 native current 两帧和一份真实过去 reference；长历史主要为8个以内的低维 action/proprio 条目，按实际时间有效性组合，绝不全面展开8份历史RGB。训练时可训练视觉图不可跨 optimizer step 缓存；同一步去重的梯度需累计所有使用方。
 
 Evidence encoder 默认 d768、2层TransformerEncoder、8heads、FFN3072、pre-LN；全部输入已经发生，因此窗口内可双向attention。4个learned queries读出 `[B,4,768]` effect evidence；独立state query读出 `[B,768]` 供Locator。它不是高斯地图，也不必等于简单 after-before 差。
@@ -546,7 +580,7 @@ q_t(j)=\operatorname{softmax}_j(\langle z_t^{cur},z_j^D\rangle/\tau_q),\quad
 
 ### M9.1 网络
 
-对每个 `g_i[8,768]` 与 `e_{r:t}[4,768]`：2层cross-attention（g为queries，e为memory），读出/池化后 MLP `768→256→1`。输出 effect logit `[B,J]`，sigmoid为支持分数。与Locator共享必要底层特征，但不能用Locator概率直接充当Verifier输出。
+对每个 `g_i[8,768]` 与 `e_{r:t}[4,768]`，REFSCALE-v2先做 `e_hat=LN_memory(e)`，再由原2层cross-attention（g为queries，e_hat为memory）比较；池化后先做 `LN_score(mean_K(decoded))`，再由原 MLP `768→256→1` 输出 `[B,J]` logit。两个norm沿特征维、affine=True、eps=1e-5；有效性mask原样，memory padding在norm前后清零。原none模式仅作显式诊断；新增规范见页首MCR-20261006-REFSCALE-01。此为网络候选而非与旧网数值等价；sigmoid仍只是支持分数，不保证物理校准。与Locator共享必要底层特征，但不能用Locator概率直接充当Verifier输出。
 
 ### M9.2 当前 W crossing 定义
 
@@ -1107,3 +1141,26 @@ The CUDA and real epoch-one batch100 execution checks passed; see `log/2026-10-0
 ### ENG-20261006-EFFECT-GRADIENT-REAL3: diagnosis, no production method change
 
 Three real TRAIN batch100 zero-update calls at preserved epoch-one raw weights show dominant `verifier.score.2.weight[0,89]` gradients (48.25, 1208, 2576). Weighted BCE logit derivatives, bias bounds and direct loss routes pass; local production/direct Verifier gradients match exactly. Captured hidden channel89 is about 74,000 RMS and remains large in same-input FP32 Verifier replay. The other 255 hidden channels are zero for these sampled calls. The reference native/history representation contract is incorrect and native-reference counterfactuals change W targets substantially, but do not guarantee restoration of the existing network. See `log/2026-10-06/effect_gradient_audit/REAL_BATCH_GRADIENT_CAUSE_AUDIT.md` and readable actual tensor receipts. The aggregate receipt is explicitly recovered after a post-state-equality metadata error; the original command did not exit successfully. Native-view repair, normalization and corrected experiment restart remain distinct pending decisions. No model, supervision, coefficient, threshold, LR, clipping, or current frozen process changed. Accepted PERF15 execution remains the configuration for subsequent runs.
+
+
+### SSH-20261007-REFSCALE-VALIDATION: actual native and CUDA execution
+
+MCR-20261006-REFSCALE-01 was applied at ac98053f79cc81c6652fe67214c30e4e66a5745a in independent local/server worktrees. The existing six-rank frozen run remains unchanged. Application prechecks, backups, diff and receipts are retained. After explicit dual-view fixture synchronization, the focused actual BPP environment suite completed 124 tests with zero failures and zero skips, including both CUDA BF16 tests and all three native integration tests. This is a focused suite, not a claim that every repository test passes.
+
+Two older reference assertions already disagreed with the baseline's unchanged training_reference_context: a fully masked extra storage slot was confused with a duplicate observation, and retained source identity was confused with valid effect support. Their failures are preserved; tests now assert no duplicate valid support and no support for invalid queries. No production reference-context behavior changed. Optional-reference fixtures explicitly supply independent native tensors and equal source masks; strict missing-native and identity/payload refusal remain.
+
+Real zero-update B and D calls completed three source-bound TRAIN batches of 100 queries each, including 299 present and one legitimately missing reference. All parameter gradients were finite, and the complete parameter/buffer digest remained unchanged. B/D actual loss-side W targets, weights and validity matched exactly. D memory and score-input normalization produced RMS near one at fresh initialization; this is not evidence of restored old weights, training stability or physical effect truth.
+
+Read-only records now include both normalization inputs/outputs and actual extracted boundary indices. The first diagnostic attempt failed in the boundary recording hook because PromptGradientFrontier creates detached Tensor objects sharing storage; the record binding now uses the shared storage address. The loss and extraction formulas are unchanged. Original failure and successful rerun logs are retained.
+
+The bounded A/B/C/D update runner reuses profile_ts_joint_step.py's existing native optimizer, Accelerator, scheduler and full-model EMA convention, fixed audited source plans, and retained visual activations. The common parameter digest excludes only the four additional LayerNorm tensors and is checked before optimizer creation. This is a single-device batch100 diagnostic with the existing optimizer-world6 scaling and original unsharded scheduler horizon, not a six-rank batch600 continuation or scheduler equivalence result. No learning-rate, threshold, loss coefficient, formal epoch count or final-EMA protocol was changed. Twenty-update comparisons are followed by separately identified fresh 100-update comparisons; neither is an epoch-boundary resume. Instrumented diagnostic times are not production throughput.
+
+Evidence root on server: /data/guanchenhao/ts_bpp/audit/refscale_20261007/. Bounded-update launch and results must be read from their actual receipts; launch does not establish completed updates. Closed-loop success and physical accuracy remain unmeasured. No new seven-epoch training is authorized by this validation.
+
+#### SSH-20261007-REFSCALE-100: completed bounded evidence
+
+The separately initialized A/B/C/D matrix completed100 optimizer and100 full-model EMA updates per arm, with all four exit codes0 and no NaN or infinite record. Common parameters, source configuration, normalizer,100-entry TRAIN plan, random actor inputs and complete executed TS package were bound by receipts. No short20 weights were resumed. All400 updates still reached the global clipping threshold; last-five total gradient means are7.12--7.18. Therefore the reference/norm repair removes the old Verifier-dominated scale failure under this bounded path, but does not resolve global clipping suppression.
+
+Native-reference B/D have update100 weighted weak-target correlations0.7585/0.7803, versus0.0728/0.0561 for legacy A/C. D's maximum Verifier effect gradient is0.3986 and last-five mean is0.0623; its memory and score-input RMS remain near one, with111--112 active hidden channels and maximum channel energy fraction0.1403. D's predicted probability standard deviation is only0.00743, so the learned signal remains narrow. These are CRPA weak-target diagnostics, not physical effect truth, calibration, recovery or task success. Formal seven-epoch training remains a separate decision.
+
+Server evidence is `/data/guanchenhao/ts_bpp/audit/refscale_20261007/`; the mirrored evidence and visualizations are under `log/2026-10-07/refscale/remote_short100/`. The evidence manifest covers62 files and12,684,146 bytes.

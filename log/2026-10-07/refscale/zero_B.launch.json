@@ -1,0 +1,29 @@
+{
+  "pid": 402117,
+  "args": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-u",
+    "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_zero_update.py",
+    "--arm",
+    "B",
+    "--gpu",
+    "7",
+    "--seed",
+    "0",
+    "--output",
+    "/data/guanchenhao/ts_bpp/audit/refscale_20261007/zero_B",
+    "--resolved-config",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu/resolved_config.yaml",
+    "--resolved-config-sha256",
+    "5e102f8440f27c4f8a6d6a135065dead5dd5afe98fcf98347bfacd54c2ad52cd",
+    "--normalizer",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu/normalizer.pkl",
+    "--normalizer-sha256",
+    "f1ce0665004c8af7ac19c764353b6f607a618af64673f68abe45aba049e0449c",
+    "--source-plan",
+    "/data/guanchenhao/ts_bpp/audit/refscale_20261007/real_source_plan.json",
+    "--source-plan-sha256",
+    "caed3bffe40b9a1dbeb110347dda41b5f9c66819ac8ab565cbac81378873f73d"
+  ],
+  "executed_cuda": 7
+}

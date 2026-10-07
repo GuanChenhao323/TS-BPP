@@ -8,6 +8,7 @@ import torch
 from tsbpp.canonical_joint_batch import ObservedComparisonReference
 from tsbpp.progress_alignment import weak_progress_targets, weak_locator_effect_loss
 from tsbpp.training_reference import ObservedTrainingReference
+from tsbpp.history_features import HistoryFeatureViews
 from test_structured_training import make_joint, batch_for, prompt_inputs
 from test_triplet_source_binding import triplet_batch
 
@@ -52,7 +53,9 @@ class OptionalReferenceTests(unittest.TestCase):
         tokens = torch.randn(count, modalities, encoder.n_emb, requires_grad=True)
         valid = torch.tensor(presence)[:, None].expand(count, modalities).clone()
         identities = tuple(ObservedComparisonReference(2, .8) if p else None for p in presence)
-        reference = ObservedTrainingReference(identities, tokens, valid)
+        native = torch.randn_like(tokens, requires_grad=True)
+        reference = ObservedTrainingReference(identities, tokens, valid,
+            native_tokens=native, native_valid=valid.clone())
         step = replace(batch['steps'][0], comparison_reference=reference,
             query_valid=torch.ones(count, dtype=torch.bool),
             observation_index=torch.full((count,), 4, dtype=torch.long),
@@ -78,7 +81,7 @@ class OptionalReferenceTests(unittest.TestCase):
         encoder = self.policy.obs_encoder
         z = encoder.encode_current_progress(current, native_horizon=True)
         ref = step.comparison_reference
-        rz = encoder.encode_current_progress(ref.tokens[rows], valid_mask=ref.valid[rows])
+        rz = encoder.encode_current_progress(ref.native_tokens[rows], valid_mask=ref.native_valid[rows])
         diag = encoding.diagnostics
         expected = weak_progress_targets(z[rows], diag['progress_embeddings'][0],
             diag['state_chunk_support'][0], reference_progress=rz,
@@ -90,8 +93,8 @@ class OptionalReferenceTests(unittest.TestCase):
                 'tsbpp.structured_training.weak_locator_effect_loss', wraps=weak_locator_effect_loss) as loss_call:
             losses, den, report = self.policy._weak_progress_auxiliary(step, encoding, scores, current)
         self.assertEqual(calls.call_count, 2)
-        torch.testing.assert_close(calls.call_args.args[0], ref.tokens[rows])
-        torch.testing.assert_close(calls.call_args.kwargs['valid_mask'], ref.valid[rows])
+        torch.testing.assert_close(calls.call_args.args[0], ref.native_tokens[rows])
+        torch.testing.assert_close(calls.call_args.kwargs['valid_mask'], ref.native_valid[rows])
         actual = loss_call.call_args.args[2]
         for key in ('effect_target', 'effect_weight', 'reference_state_posterior'):
             torch.testing.assert_close(actual[key][rows], expected[key])
@@ -105,6 +108,7 @@ class OptionalReferenceTests(unittest.TestCase):
             report['admitted_effect_predictions']['query_transition_indices']))
         (losses['locator'] + losses['match']).backward()
         self.assertIsNone(reference.tokens.grad)
+        self.assertIsNone(reference.native_tokens.grad)
 
     def test_all_missing_and_object_none_keep_locator_without_effect_support(self):
         for object_none in (False, True):
@@ -133,7 +137,7 @@ class OptionalReferenceTests(unittest.TestCase):
                 ref = step.comparison_reference
                 valid = ref.valid.clone()
                 valid[1] = token_valid
-                step = replace(step, comparison_reference=replace(ref, valid=valid))
+                step = replace(step, comparison_reference=replace(ref, valid=valid, native_valid=valid.clone()))
                 with self.assertRaisesRegex(ValueError, "identity/token support mismatch.*'row': 1.*observation_time"):
                     self.policy._weak_progress_auxiliary(step, encoding, scores, current)
 
@@ -143,7 +147,7 @@ class OptionalReferenceTests(unittest.TestCase):
         ref, diag = step.comparison_reference, encoding.diagnostics
         targets = weak_progress_targets(encoder.encode_current_progress(current, native_horizon=True),
             diag['progress_embeddings'][0], diag['state_chunk_support'][0],
-            reference_progress=encoder.encode_current_progress(ref.tokens, valid_mask=ref.valid),
+            reference_progress=encoder.encode_current_progress(ref.native_tokens, valid_mask=ref.native_valid),
             reference_valid=torch.ones(3, dtype=torch.bool),
             temperature=self.policy.progress_alignment_config.target_temperature,
             state_support_weight=diag['state_expected_evidence_count'],
@@ -169,7 +173,7 @@ class OptionalReferenceTests(unittest.TestCase):
         ref = step.comparison_reference
         valid = ref.valid & torch.tensor(presence)[:, None]
         ref = replace(ref, identities=tuple(r if p else None for r, p in zip(ref.identities, presence)),
-                      valid=valid)
+                      valid=valid, native_valid=valid.clone())
         batch['steps'] = [replace(step, comparison_reference=ref)]
         return batch
 
@@ -206,14 +210,15 @@ class OptionalReferenceTests(unittest.TestCase):
                 valid = step.comparison_reference.valid.clone()
                 valid[1] = not present
                 batch['steps'] = [replace(step, comparison_reference=replace(
-                    step.comparison_reference, valid=valid))]
+                    step.comparison_reference, valid=valid, native_valid=valid.clone()))]
                 with self.assertRaisesRegex(ValueError, "identity/token support mismatch.*'row': 1"):
                     self.policy(batch)
 
     def test_zero_valued_tokens_with_real_masks_are_not_missing(self):
         step, encoding, scores, current = self.auxiliary_inputs([True, True])
         step = replace(step, comparison_reference=replace(step.comparison_reference,
-            tokens=torch.zeros_like(step.comparison_reference.tokens)))
+            tokens=torch.zeros_like(step.comparison_reference.tokens),
+            native_tokens=torch.zeros_like(step.comparison_reference.native_tokens)))
         _, _, report = self.policy._weak_progress_auxiliary(step, encoding, scores, current)
         self.assertEqual(report['reference_support'], dict(rows=2, present=2, missing=0))
 
@@ -239,8 +244,9 @@ class OptionalReferenceTests(unittest.TestCase):
                         history=dict(history_pair_valid=torch.ones(2, 1, 2, dtype=torch.bool))))
                 # Controlled observation readout exercises the actual raw-entry
                 # caller, including the former metadata AND that hid bad rows.
-                with patch.object(self.policy, 'encode_history', return_value=(
-                        ref.tokens[:, None], torch.zeros(2, 1), valid[:, None])):
+                with patch.object(self.policy, 'encode_history_views', return_value=HistoryFeatureViews(
+                        tokens=ref.tokens[:, None], offsets=torch.zeros(2, 1), valid=valid[:, None],
+                        native_observations=ref.native_tokens[:, None], native_valid=valid[:, None])):
                     with self.assertRaisesRegex(ValueError, 'Comparison reference.*row'):
                         self.policy.prepare_training_batch(raw, encoding=step.context.encoding)
 

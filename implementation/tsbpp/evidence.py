@@ -122,10 +122,24 @@ class PromptStateLocator(nn.Module):
 
 class PromptEffectVerifier(nn.Module):
     def __init__(self, dim: int = 768, heads: int = 8,
-                 layers: int = 2, hidden: int = 256):
+                 layers: int = 2, hidden: int = 256, *,
+                 interface_normalization: str = "none", normalization_eps: float = 1e-5):
         super().__init__()
+        if interface_normalization not in {"none", "layer_norm"}:
+            raise ValueError('Choose explicit none or layer_norm Verifier interfaces')
+        if not math.isfinite(normalization_eps) or normalization_eps <= 0:
+            raise ValueError('Verifier normalization epsilon must be finite and positive')
+        self.interface_normalization = interface_normalization
+        self.normalization_eps = float(normalization_eps)
         self.compare = make_decoder(dim, heads, layers)
         self.score = nn.Sequential(nn.Linear(dim, hidden), nn.GELU(), nn.Linear(hidden, 1))
+        # A reviewed network candidate, NOT an equivalent numerical patch.
+        # Keeping names outside score preserves score.0 / score.2 provenance.
+        # No logit clipping, hidden-channel deletion, new labels or new teacher.
+        self.memory_norm = (nn.LayerNorm(dim, eps=normalization_eps)
+            if interface_normalization == "layer_norm" else nn.Identity())
+        self.score_input_norm = (nn.LayerNorm(dim, eps=normalization_eps)
+            if interface_normalization == "layer_norm" else nn.Identity())
 
     def forward(self, interactions: Tensor, evidence: Tensor,
                 transition_valid: Tensor, evidence_valid: Tensor):
@@ -147,10 +161,14 @@ class PromptEffectVerifier(nn.Module):
         # Zero placeholders remain explicitly invalid and cannot be used as labels.
         logits = flat.flatten(1)[:, :0].sum(-1)
         if selected.numel():
-            memory = memory.masked_fill(~memory_valid.unsqueeze(-1), 0)
-            decoded = self.compare(flat[selected], memory[selected],
-                                   memory_key_padding_mask=~memory_valid[selected])
-            values = self.score(decoded.mean(1)).squeeze(-1)
+            selected_valid = memory_valid[selected]
+            memory = memory[selected].masked_fill(~selected_valid.unsqueeze(-1), 0)
+            memory = self.memory_norm(memory)
+            # Affine normalization must not turn padded memory into evidence.
+            memory = memory.masked_fill(~selected_valid.unsqueeze(-1), 0)
+            decoded = self.compare(flat[selected], memory,
+                                   memory_key_padding_mask=~selected_valid)
+            values = self.score(self.score_input_norm(decoded.mean(1))).squeeze(-1)
             # CUDA autocast may emit bf16 scores with fp32 residual tokens.
             # Preserve the output contract and gradient path through the cast.
             logits = logits.index_copy(0, selected, values.to(logits.dtype))

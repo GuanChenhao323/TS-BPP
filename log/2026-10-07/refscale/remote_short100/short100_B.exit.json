@@ -1,0 +1,48 @@
+{
+  "arm": "B",
+  "exit_code": 0,
+  "started_at": 1791349589.69628,
+  "finished_at": 1791350242.4699986,
+  "readiness": [
+    {
+      "time": 1791349579.18256,
+      "pids": [],
+      "memory_mib": 0,
+      "utilization_percent": 60
+    },
+    {
+      "time": 1791349584.4389117,
+      "pids": [],
+      "memory_mib": 0,
+      "utilization_percent": 0
+    },
+    {
+      "time": 1791349589.6835985,
+      "pids": [],
+      "memory_mib": 0,
+      "utilization_percent": 0
+    }
+  ],
+  "args": [
+    "/data/guanchenhao/envs/bpp-cu128/bin/python",
+    "-u",
+    "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_short.py",
+    "--run",
+    "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+    "--source-plan",
+    "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short_source_plan.json",
+    "--source-plan-sha256",
+    "b4c67f50d7e0b4940fc2a9d1849090b348120e3113863b218aba221c353e3f6e",
+    "--arm",
+    "B",
+    "--gpu",
+    "7",
+    "--updates",
+    "100",
+    "--out",
+    "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short100_B",
+    "--common-initial-sha256",
+    "fd0bbf8db1c0633e0458c727dd7fb8b7528f2beab5238c601f3f463efe2d5208"
+  ],
+  "weights_resumed": false
+}

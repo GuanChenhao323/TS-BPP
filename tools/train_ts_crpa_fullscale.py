@@ -147,9 +147,15 @@ def prepare(args):
 
     base = OmegaConf.load(args.method_config)
     crpa = OmegaConf.load(args.crpa_config)
-    if (crpa.get("schema") != "tsbpp-crpa-method-config-1"
-            or crpa.get("method_id") != "learned-cross-realization-progress-v1"):
-        raise ValueError("Require the reviewed CRPA method configuration")
+    if (crpa.get("schema") != "tsbpp-crpa-method-config-2"
+            or crpa.get("method_id") != "learned-cross-realization-progress-refscale-v2"):
+        raise ValueError("New W runs require the explicit native-reference/interface-normalization v2 recipe")
+    repair = OmegaConf.to_container(crpa.effect_repair, resolve=True)
+    expected_repair = dict(contract_id="MCR-20261006-REFSCALE-01",
+        reference_progress_view="native", verifier_interface_normalization="layer_norm",
+        normalization_eps=1e-5, legacy_reference_diagnostic=False)
+    if repair != expected_repair:
+        raise ValueError("Formal W requires corrected reference semantics and the reviewed scale candidate; use a bounded diagnostic for other arms")
     contracts = OmegaConf.to_container(crpa.contracts, resolve=True)
     required_contracts = {
         "supervision_mode": "weak_progress",
@@ -169,6 +175,10 @@ def prepare(args):
     encoder_config = OmegaConf.to_container(base.model.encoder_config, resolve=True)
     encoder_config["progress_config"] = OmegaConf.to_container(crpa.progress_encoder, resolve=True)
     encoder_config["locator_source"] = "native_current"
+    verifier_config = dict(encoder_config.get("verifier_config") or {})
+    verifier_config.update(interface_normalization=repair["verifier_interface_normalization"],
+                           normalization_eps=repair["normalization_eps"])
+    encoder_config["verifier_config"] = verifier_config
     runtime_config = OmegaConf.to_container(base.model.runtime_config, resolve=True)
     loss_weights = OmegaConf.to_container(crpa.loss_weights, resolve=True)
     progress_alignment = OmegaConf.to_container(crpa.progress_alignment, resolve=True)
@@ -198,7 +208,9 @@ def prepare(args):
                             reserve_bytes=32_000_000_000),
         protocol=dict(
             experiment_name="TS-BPP(W-CRPA) Chain formal R1",
-            method_id="learned-cross-realization-progress-v1",
+            method_id="learned-cross-realization-progress-refscale-v2",
+            effect_repair=repair,
+            previous_contract_affected_state_loaded=False,
             selection_sha256=(args.data_selection_sha256 if args.data_selection is not None
                               else args.selection_sha256),
             normal_selection_sha256=args.selection_sha256,
@@ -229,6 +241,8 @@ def prepare(args):
         approved_sidecars={},
         approved_prompt_pairs={args.equivalent_pairs_sha256: args.equivalent_pairs_approval_id},
         progress_alignment_config=progress_alignment,
+        reference_progress_view=repair["reference_progress_view"],
+        allow_legacy_reference_diagnostic=False,
         loss_supervision_provider=None, joint_evaluation=None,
         workers=args.loader_workers)
     with open_dict(cfg):
@@ -277,7 +291,9 @@ def prepare(args):
     save_json(args.output / "selection.json", selection)
     save_json(args.output / "preparation.json", dict(
         status="prepared_not_optimizer_started",
-        name="TS-BPP(W-CRPA)",
+        name="TS-BPP(W-CRPA-refscale-v2)",
+        effect_repair=repair,
+        initialization_contract="fresh_full_model_no_legacy_optimizer_or_EMA",
         final_W_method=True,
         P_inference_inputs=False,
         privileged_training_targets=False,
@@ -391,11 +407,18 @@ def interface(args):
             prompt, [query], paired_prompt_uid=pair, third_prompt_uid=third)
         batch = device_batch(batch)
         policy.zero_grad(set_to_none=True)
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            loss = policy(batch)
-        if not torch.isfinite(loss):
+        # Production frame_pool preencoding and shared-frontier backward are
+        # part of the actual interface. Calling policy(raw_batch) bypasses them.
+        from tsbpp.logical_batch_gradients import backward_joint_logical_batch
+        visual = OmegaConf.to_container(cfg.joint_training.visual_protocol, resolve=True)
+        if visual.pop("name") != "episode-camera-view-temporally-consistent-v1":
+            raise ValueError("Unknown visual execution protocol")
+        visual.update(global_seed=int(cfg.training.seed), optimizer_step=0)
+        logical = backward_joint_logical_batch(policy, policy, batch,
+            microbatch_size=cfg.joint_training.microbatch_size,
+            autocast=lambda: torch.autocast("cuda", dtype=torch.bfloat16), visual_protocol=visual)
+        if not __import__("math").isfinite(logical["loss"]):
             raise RuntimeError("Nonfinite W-CRPA interface loss")
-        loss.backward()
         report = policy.get_training_report()
         gradients = gradient_groups(policy)
         if not all(group["finite"] for group in gradients.values()):
@@ -492,7 +515,7 @@ def main():
     parser.add_argument("--eval-contract", type=Path)
     parser.add_argument("--method-config", type=Path)
     parser.add_argument("--crpa-config", type=Path,
-                        default=Path(__file__).resolve().parents[1] / "configs/ts_bpp_crpa_v1.yaml")
+                        default=Path(__file__).resolve().parents[1] / "configs/ts_bpp_crpa_refscale_v2.yaml")
     parser.add_argument("--equivalent-pairs", type=Path)
     parser.add_argument("--equivalent-pairs-sha256")
     parser.add_argument("--equivalent-pairs-approval-id")

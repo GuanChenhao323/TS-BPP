@@ -92,12 +92,20 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
     def __init__(self, *args, runtime_config, loss_weights=None,
                  approved_sidecars=None, approved_prompt_pairs=None,
                  supervision_mode="weak_obs", unroll_steps=4,
-                 loss_supervision_provider=None, progress_alignment_config=None, **kwargs):
+                 loss_supervision_provider=None, progress_alignment_config=None,
+                 reference_progress_view="native", allow_legacy_reference_diagnostic=False, **kwargs):
         super().__init__(*args, **kwargs)
         if unroll_steps < 1:
             raise ValueError("unroll_steps must be positive")
         if supervision_mode not in SUPERVISION_MODES:
             raise ValueError("Choose W or a separately approved P diagnostic training mode")
+        if (reference_progress_view not in {"native", "legacy_history_diagnostic"}
+                or type(allow_legacy_reference_diagnostic) is not bool):
+            raise ValueError("Require an explicit reference-progress view and diagnostic flag")
+        if reference_progress_view == "legacy_history_diagnostic" and not allow_legacy_reference_diagnostic:
+            raise ValueError("Legacy reference space is permitted only in an explicit bounded diagnostic")
+        self.reference_progress_view = reference_progress_view
+        self.allow_legacy_reference_diagnostic = allow_legacy_reference_diagnostic
         self.runtime_config = runtime_config
         self.loss_weights = loss_weights or JointLossWeights()
         self.approved_sidecars = dict(approved_sidecars or {})
@@ -166,6 +174,27 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
             action_offsets=history["history_action_offsets"], rgb_features=history.get('rgb_features'),
             rgb_valid=history.get('history_rgb_valid'))
 
+    def encode_history_views(self, history):
+        """Normalize once and expose both views from one native observation call.
+
+        The original encode_history execution entry remains unchanged, including
+        its module forward hooks. Only this explicit dual-view producer is used
+        to construct a W comparison reference. It does not call encode_history
+        followed by another visual pass.
+        """
+        normalized_obs = self.normalizer.normalize(history["history_obs"])
+        normalized_actions = self.normalizer["action"].normalize(history["history_action_exec"])
+        return self.obs_encoder.history_features.encode_views(
+            self.obs_encoder.current_encoder, normalized_obs,
+            rgb_keys=self.obs_encoder.current_rgb_keys,
+            low_dim_keys=self.obs_encoder.current_low_dim_keys,
+            pair_valid=history["history_pair_valid"],
+            observation_offsets=history["history_offsets"],
+            executed_actions=normalized_actions,
+            action_valid=history["history_action_valid"],
+            action_offsets=history["history_action_offsets"], rgb_features=history.get('rgb_features'),
+            rgb_valid=history.get('history_rgb_valid'))
+
     def prepare_training_batch(self, batch, *, encoding=None):
         """collate_causal_unroll -> shared prompt -> real history -> U steps.
 
@@ -194,13 +223,16 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
                     or any(raw_reference[name].shape != (size,) for name in (
                         'valid', 'observation_index', 'observation_time'))):
                 raise ValueError('Comparison reference metadata must identify each query row')
-            tokens, _, valid = self.encode_history(raw_reference['history'])
+            views = self.encode_history_views(raw_reference['history'])
             if raw_reference['history']['history_pair_valid'].shape[1] != 1:
                 raise ValueError('Require one actual observed comparison anchor per row')
             identities = (raw_reference['identities'] if 'identities' in raw_reference else tuple(ObservedComparisonReference(int(raw_reference['observation_index'][row]),
                 float(raw_reference['observation_time'][row])) if bool(raw_reference['valid'][row]) else None
                 for row in range(size)))
-            reference = ObservedTrainingReference(identities, tokens[:, 0], valid[:, 0])
+            reference = ObservedTrainingReference(identities,
+                views.tokens[:, 0], views.valid[:, 0],
+                native_tokens=views.native_observations[:, 0],
+                native_valid=views.native_valid[:, 0])
             reference_present = validate_reference_support(reference,
                 observation_index=raw_steps[0]['meta']['observation_index'],
                 observation_time=raw_steps[0]['meta']['observation_time'])
@@ -418,13 +450,17 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         if step.comparison_reference is not None:
             reference = step.comparison_reference
             reference_valid = validate_reference_support(reference,
-                observation_index=step.observation_index, observation_time=step.observation_time)
+                observation_index=step.observation_index, observation_time=step.observation_time,
+                require_native=True)
+            progress_tokens, progress_valid = reference.progress_view(
+                mode=self.reference_progress_view,
+                allow_legacy_diagnostic=self.allow_legacy_reference_diagnostic)
             reference_rows = reference_valid.nonzero(as_tuple=True)[0]
             if len(reference_rows):
                 # Encode only actual observations. Absent rows never enter the
                 # progress projector or become synthetic reference posteriors.
                 reference_progress = self.obs_encoder.encode_current_progress(
-                    reference.tokens[reference_rows], valid_mask=reference.valid[reference_rows])
+                    progress_tokens[reference_rows], valid_mask=progress_valid[reference_rows])
                 reference_targets = weak_progress_targets(
                     current_progress[reference_rows], prompt_progress[0], state_support[0],
                     reference_progress=reference_progress,
@@ -462,6 +498,8 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
 
         diagnostics = {
             "source": "learned_cross_realization_progress",
+            "reference_progress_view": self.reference_progress_view,
+            "reference_native_contract": "native_observation_before_history_decoration_v2",
             "locator_weight_sum": denominators["locator"],
             "effect_weight_sum": denominators["match"],
             "mean_locator_confidence": float(targets["locator_weight"].mean().detach()),
@@ -966,6 +1004,10 @@ class JointStructuredDiffusionPolicy(StructuredDiffusionPolicy):
         final_denominators.update(action=float(total_actions), selection=1.)
 
         self._training_report = {"supervision_mode": self.supervision_mode,
+                                 "effect_reference_progress_view": self.reference_progress_view,
+                                 "effect_verifier_interface_normalization":
+                                     self.obs_encoder.verifier.interface_normalization,
+                                 "effect_reference_legacy_diagnostic": self.allow_legacy_reference_diagnostic,
                                  "prompt_uid": batch["prompt_uid"],
                                  "query_uids": list(uids),
                                  "model_version": batch["model_version"],

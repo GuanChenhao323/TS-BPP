@@ -16,6 +16,7 @@ def compose_joint_training_config(protocol, selection, *, run_name, encoder_conf
                                   joint_training, training_state,
                                   approved_sidecars, approved_prompt_pairs,
                                   progress_alignment_config=None,
+                                  reference_progress_view="native", allow_legacy_reference_diagnostic=False,
                                   loss_supervision_provider=None, joint_evaluation=None, workers=0):
     """Preserve native optimization and data shapes, replace model/batch plumbing.
 
@@ -71,6 +72,8 @@ def compose_joint_training_config(protocol, selection, *, run_name, encoder_conf
             approved_sidecars=copy.deepcopy(approved_sidecars),
             approved_prompt_pairs=copy.deepcopy(approved_prompt_pairs),
             progress_alignment_config=copy.deepcopy(progress_alignment_config),
+            reference_progress_view=reference_progress_view,
+            allow_legacy_reference_diagnostic=allow_legacy_reference_diagnostic,
             loss_supervision_provider=copy.deepcopy(loss_supervision_provider))
         cfg.exp_name = run_name
         cfg.logging.name = run_name

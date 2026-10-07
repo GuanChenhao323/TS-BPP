@@ -4,14 +4,18 @@ Sampling uses source clocks and reset boundaries only, with no stage annotations
 physical predicates, future frames or model predictions. Online references stay
 owned by the model's actual execution attempts.
 """
+from __future__ import annotations
+
 from dataclasses import dataclass, replace
 import hashlib
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
 from torch import Tensor
 
-from .canonical_joint_batch import ObservedComparisonReference
+if TYPE_CHECKING:
+    from .canonical_joint_batch import ObservedComparisonReference
 
 
 def sample_past_reference(uid, observation_index, obs_time, manual_reset, *, short_seconds=2.):
@@ -39,15 +43,39 @@ def sample_past_reference(uid, observation_index, obs_time, manual_reset, *, sho
 @dataclass(frozen=True)
 class ObservedTrainingReference:
     identities: tuple[ObservedComparisonReference | None, ...]
-    tokens: Tensor
+    tokens: Tensor  # enriched execution-evidence observation, [B,M,D]
     valid: Tensor
+    # Optional only for legacy/P/layout callers; corrected W requires BOTH.
+    # Never synthesize this view from enriched tokens or substitute the current
+    # observation. The common identities and exactly equal masks bind sources.
+    native_tokens: Tensor | None = None
+    native_valid: Tensor | None = None
 
     def rows(self, rows):
+        if (self.native_tokens is None) != (self.native_valid is None):
+            raise ValueError('Reference native tokens and validity must be supplied together')
         return replace(self, identities=tuple(self.identities[row] for row in rows),
-                       tokens=self.tokens[rows], valid=self.valid[rows])
+                       tokens=self.tokens[rows], valid=self.valid[rows],
+                       native_tokens=None if self.native_tokens is None else self.native_tokens[rows],
+                       native_valid=None if self.native_valid is None else self.native_valid[rows])
+
+    def progress_view(self, *, mode='native', allow_legacy_diagnostic=False):
+        """Choose an explicit already-source-bound progress view; no fallback.
+
+        legacy_history_diagnostic exists ONLY for the approved short 2x2
+        attribution matrix. Production W is native. Both modes still require
+        the independently produced native view for support/provenance checks.
+        """
+        if self.native_tokens is None or self.native_valid is None:
+            raise ValueError('W progress requires explicit native reference observations')
+        if mode == 'native':
+            return self.native_tokens, self.native_valid
+        if mode == 'legacy_history_diagnostic' and allow_legacy_diagnostic is True:
+            return self.tokens, self.valid
+        raise ValueError('Legacy enriched reference view requires explicit diagnostic authorization')
 
 
-def validate_reference_support(reference, *, observation_index, observation_time):
+def validate_reference_support(reference, *, observation_index, observation_time, require_native=False):
     """Require identity presence to agree with real observation-token support."""
     size = len(observation_index)
     if (len(reference.identities) != size or reference.tokens.ndim != 3
@@ -55,6 +83,26 @@ def validate_reference_support(reference, *, observation_index, observation_time
             or reference.valid.shape != reference.tokens.shape[:2]
             or reference.valid.shape[0] != size or observation_time.shape != (size,)):
         raise ValueError('Comparison reference rows and observation-token masks disagree')
+    if (not reference.tokens.is_floating_point()
+            or reference.tokens.device != reference.valid.device):
+        raise ValueError('Reference tokens and masks must share a device and tokens must be floating')
+    if type(require_native) is not bool:
+        raise TypeError('require_native must be bool')
+    if (reference.native_tokens is None) != (reference.native_valid is None):
+        raise ValueError('Reference native tokens and validity must be supplied together')
+    if require_native and reference.native_tokens is None:
+        raise ValueError('Corrected W requires an explicit native reference view')
+    if reference.native_tokens is not None:
+        native, mask = reference.native_tokens, reference.native_valid
+        if (native.shape != reference.tokens.shape or not native.is_floating_point()
+                or mask.shape != reference.valid.shape or mask.dtype != torch.bool
+                or native.device != reference.tokens.device or mask.device != reference.valid.device
+                or not torch.equal(mask, reference.valid)):
+            raise ValueError('Reference native/execution view axes and source masks must agree exactly')
+        if not torch.isfinite(native[mask]).all():
+            raise ValueError('Supported native reference observations must be finite')
+    # Zero-width layout-only placeholders are allowed here, never by a neural
+    # progress encoder. Missing identities must still agree with real masks.
     present = torch.tensor([identity is not None for identity in reference.identities],
         dtype=torch.bool, device=reference.valid.device)
     mismatch = present != reference.valid.any(-1)

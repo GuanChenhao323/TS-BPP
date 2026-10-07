@@ -1,0 +1,17 @@
+{
+  "status": "four_arm_100_updates_complete",
+  "common_initial_parameters_sha256": "fd0bbf8db1c0633e0458c727dd7fb8b7528f2beab5238c601f3f463efe2d5208",
+  "tool_sha256": "58cc0a62b458643f346162d42becff0ded40062bed2c29372dbf1ca70f74b35f",
+  "source_plan_sha256": "b4c67f50d7e0b4940fc2a9d1849090b348120e3113863b218aba221c353e3f6e",
+  "arms": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "updates_per_arm": 100,
+  "physical_gpu": 7,
+  "fresh_process_per_arm": true,
+  "resumed_from_short20": false,
+  "formal_training_started": false
+}

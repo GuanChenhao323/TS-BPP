@@ -1,0 +1,35 @@
+{
+  "contract_id": "MCR-20261006-REFSCALE-01",
+  "status": "recipes_only_no_model_or_optimizer_run",
+  "source_config": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu/resolved_config.yaml",
+  "source_config_sha256": "5e102f8440f27c4f8a6d6a135065dead5dd5afe98fcf98347bfacd54c2ad52cd",
+  "common_initialization": "same original seed; deterministic LayerNorm adds no random draws",
+  "old_states_loaded": false,
+  "epoch_selection": null,
+  "arms": {
+    "A": {
+      "path": "/data/guanchenhao/ts_bpp/audit/refscale_20261007/matrix/A_model.json",
+      "sha256": "bd34731ae121609b9fff5380f64c4a4692aefee6b14ef8f2eb2727340c3db06d",
+      "reference": "legacy_history_diagnostic",
+      "normalization": "none"
+    },
+    "B": {
+      "path": "/data/guanchenhao/ts_bpp/audit/refscale_20261007/matrix/B_model.json",
+      "sha256": "6f7de14d58ba28041dfe04fcdb7db0ceaa79b2ce489f7052ec86e9c34d739ac8",
+      "reference": "native",
+      "normalization": "none"
+    },
+    "C": {
+      "path": "/data/guanchenhao/ts_bpp/audit/refscale_20261007/matrix/C_model.json",
+      "sha256": "aa18c64852f59fe715745770eaa6b62b633206f710fe71debb184c4c2e6a5821",
+      "reference": "legacy_history_diagnostic",
+      "normalization": "layer_norm"
+    },
+    "D": {
+      "path": "/data/guanchenhao/ts_bpp/audit/refscale_20261007/matrix/D_model.json",
+      "sha256": "cce47913f39e88e1da13d54ca3582387a3f3165f417d61efe79851051f6e8500",
+      "reference": "native",
+      "normalization": "layer_norm"
+    }
+  }
+}

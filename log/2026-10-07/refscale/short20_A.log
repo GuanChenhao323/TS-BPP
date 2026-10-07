@@ -1,0 +1,6 @@
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+{"update": 1, "arm": "A", "seconds": 21.826944031286985, "loss": 3.2115303792878986, "gradient_norm_before_clip": 14.302877426147461}
+{"update": 2, "arm": "A", "seconds": 18.28750778315589, "loss": 3.1350460062846546, "gradient_norm_before_clip": 13.50342082977295}
+{"update": 3, "arm": "A", "seconds": 15.623051059897989, "loss": 3.0577762333601712, "gradient_norm_before_clip": 11.392472267150879}
+{"update": 4, "arm": "A", "seconds": 14.550449225120246, "loss": 3.0808636888787153, "gradient_norm_before_clip": 10.121814727783203}

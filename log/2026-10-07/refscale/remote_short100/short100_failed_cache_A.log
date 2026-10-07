@@ -1,0 +1,88 @@
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+Traceback (most recent call last):
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 1546, in _get_metadata_or_catch_error
+    metadata = get_hf_file_metadata(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/utils/_validators.py", line 114, in _inner_fn
+    return fn(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 1463, in get_hf_file_metadata
+    r = _request_wrapper(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 286, in _request_wrapper
+    response = _request_wrapper(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 309, in _request_wrapper
+    response = http_backoff(method=method, url=url, **params)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/utils/_http.py", line 308, in http_backoff
+    response = session.request(method=method, url=url, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/requests/sessions.py", line 651, in request
+    resp = self.send(prep, **send_kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/requests/sessions.py", line 784, in send
+    r = adapter.send(request, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/utils/_http.py", line 106, in send
+    raise OfflineModeIsEnabled(
+huggingface_hub.errors.OfflineModeIsEnabled: Cannot reach https://huggingface.co/timm/vit_base_patch16_clip_224.openai/resolve/main/pytorch_model.bin: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 92, in _call_target
+    return _target_(*args, **kwargs)
+  File "/home/guanchenhao/BPP/behavior_prompting/train_network/model/vision/transformer_obs_encoder.py", line 101, in __init__
+    model = timm.create_model(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/timm/models/_factory.py", line 138, in create_model
+    model = create_fn(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/timm/models/vision_transformer.py", line 3105, in vit_base_patch16_clip_224
+    model = _create_vision_transformer(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/timm/models/vision_transformer.py", line 2713, in _create_vision_transformer
+    return build_model_with_cfg(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/timm/models/_builder.py", line 457, in build_model_with_cfg
+    load_pretrained(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/timm/models/_builder.py", line 226, in load_pretrained
+    state_dict = load_state_dict_from_hf(pretrained_loc, weights_only=True, cache_dir=cache_dir)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/timm/models/_hub.py", line 243, in load_state_dict_from_hf
+    cached_file = hf_hub_download(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/utils/_validators.py", line 114, in _inner_fn
+    return fn(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 1010, in hf_hub_download
+    return _hf_hub_download_to_cache_dir(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 1117, in _hf_hub_download_to_cache_dir
+    _raise_on_head_call_error(head_call_error, force_download, local_files_only)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 1661, in _raise_on_head_call_error
+    raise LocalEntryNotFoundError(
+huggingface_hub.errors.LocalEntryNotFoundError: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 92, in _call_target
+    return _target_(*args, **kwargs)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_factory.py", line 59, in build_joint_policy
+    pair = hydra.utils.instantiate(native.pop('obs_encoder'))
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 222, in instantiate
+    return instantiate_node(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 334, in instantiate_node
+    value = instantiate_node(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 334, in instantiate_node
+    value = instantiate_node(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 339, in instantiate_node
+    return _call_target(_target_, partial, args, kwargs, full_key)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 97, in _call_target
+    raise InstantiationException(msg) from e
+hydra.errors.InstantiationException: Error in call to target 'behavior_prompting.train_network.model.vision.transformer_obs_encoder.TransformerObsEncoder':
+LocalEntryNotFoundError('An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.')
+full_key: obs_encoder.obs_encoder
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_short.py", line 298, in <module>
+    main()
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_short.py", line 92, in main
+    policy = hydra.utils.instantiate(OmegaConf.create(model_for_arm(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 222, in instantiate
+    return instantiate_node(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 339, in instantiate_node
+    return _call_target(_target_, partial, args, kwargs, full_key)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/hydra/_internal/instantiate/_instantiate2.py", line 97, in _call_target
+    raise InstantiationException(msg) from e
+hydra.errors.InstantiationException: Error in call to target 'tsbpp.structured_factory.build_joint_policy':
+InstantiationException("Error in call to target 'behavior_prompting.train_network.model.vision.transformer_obs_encoder.TransformerObsEncoder':\nLocalEntryNotFoundError('An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.')\nfull_key: obs_encoder.obs_encoder")

@@ -1,0 +1,32 @@
+{
+  "scope": "Exact query identities/raw clocks from previous real audit; A/B/C recovered and checked against actual native source maps",
+  "receipts": [
+    {
+      "audit_path": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/epoch1_effect_gradient_3batch_v4/batch_00/diagnosis.json",
+      "audit_sha256": "7d9033bf6666b8d9922c20fd9c5bb59d50797a2336c848161b473efed3a06ca5",
+      "query_rows": 100,
+      "reference_present": 100,
+      "reference_missing": 0,
+      "raw_to_logical_index_verified": true,
+      "alternate_source_visual_indices_match": true
+    },
+    {
+      "audit_path": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/epoch1_effect_gradient_3batch_v4/batch_01/diagnosis.json",
+      "audit_sha256": "d6b134303a0bdad1b8bbe13685e0ebda7def941d3d4d9ebacdb36ea708237bc5",
+      "query_rows": 100,
+      "reference_present": 100,
+      "reference_missing": 0,
+      "raw_to_logical_index_verified": true,
+      "alternate_source_visual_indices_match": true
+    },
+    {
+      "audit_path": "/data/guanchenhao/ts_bpp/audit/perf08_20261006/epoch1_effect_gradient_3batch_v4/batch_02/diagnosis.json",
+      "audit_sha256": "30a88c7948b0392115eb86b511c51eb1e2f5a3a0c71fcadf91081878ec430824",
+      "query_rows": 100,
+      "reference_present": 99,
+      "reference_missing": 1,
+      "raw_to_logical_index_verified": true,
+      "alternate_source_visual_indices_match": true
+    }
+  ]
+}

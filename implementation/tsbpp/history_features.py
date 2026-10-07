@@ -5,8 +5,30 @@ Only the last real frame of each history anchor is encoded; the native two-frame
 CURRENT branch is unchanged. Executed actions have their own actual clock slot,
 not the observation's clock. Target actions are not an input to this module.
 """
+from dataclasses import dataclass
+
 import torch
-from torch import nn
+from torch import Tensor, nn
+
+
+@dataclass(frozen=True)
+class HistoryFeatureViews:
+    """Two views of the SAME observed frames, produced by ONE native encoding.
+
+    tokens/offsets/valid: unchanged enriched execution-history interface,
+        [B,2W,M,D] / [B,2W] / [B,2W,M], including real action slots.
+    native_observations/native_valid: native CLS and native proprio projections,
+        [B,W,M,D] / [B,W,M]. No history MLP, history embedding or action tokens.
+    Invalid entries are zero storage with a false mask, not observations.
+    """
+    tokens: Tensor
+    offsets: Tensor
+    valid: Tensor
+    native_observations: Tensor
+    native_valid: Tensor
+
+    def execution_view(self):
+        return self.tokens, self.offsets, self.valid
 
 
 class NativeHistoryFeatures(nn.Module):
@@ -22,7 +44,22 @@ class NativeHistoryFeatures(nn.Module):
     def forward(self, current_encoder, obs, *, rgb_keys, low_dim_keys,
                 pair_valid, observation_offsets, executed_actions,
                 action_valid, action_offsets, rgb_features=None, rgb_valid=None):
-        """Return tokens[B,2W,M,D], offsets[B,2W], valid[B,2W,M].
+        """Preserve the execution-history tuple used by training and the runner.
+
+        This is not a fallback for progress encoding. Progress consumers must
+        explicitly call encode_views and use native_observations/native_valid.
+        """
+        return self.encode_views(current_encoder, obs, rgb_keys=rgb_keys,
+            low_dim_keys=low_dim_keys, pair_valid=pair_valid,
+            observation_offsets=observation_offsets, executed_actions=executed_actions,
+            action_valid=action_valid, action_offsets=action_offsets,
+            rgb_features=rgb_features, rgb_valid=rgb_valid).execution_view()
+
+    def encode_views(self, current_encoder, obs, *, rgb_keys, low_dim_keys,
+                     pair_valid, observation_offsets, executed_actions,
+                     action_valid, action_offsets, rgb_features=None,
+                     rgb_valid=None) -> HistoryFeatureViews:
+        """Return explicit native-observation and enriched-execution views.
 
         obs fields are [B,W,2,*shape], masks [B,W,2] and [B,W]. The first
         W slots are real observations; the next W hold one executed-action
@@ -64,6 +101,7 @@ class NativeHistoryFeatures(nn.Module):
         if modalities + 1 != self.modality_embedding.num_embeddings:
             raise ValueError("History modalities differ from the registered camera/proprio/action IDs")
         observation_tokens = executed_actions.new_zeros(batch, window, modalities, dim)
+        native_observations = executed_actions.new_zeros(batch, window, modalities, dim)
         if bool(observed.any()):
             if rgb_features is None:
                 features, _ = current_encoder(selected, rgb_keys=rgb_keys, low_dim_keys=low_dim_keys)
@@ -74,6 +112,10 @@ class NativeHistoryFeatures(nn.Module):
                     rgb_keys=rgb_keys, low_dim_keys=low_dim_keys)
             if features.shape != (int(observed.sum()), 1, modalities, dim):
                 raise ValueError("History requires native per-frame CLS and low-dimensional tokens")
+            # Capture before history decorations. This is a live graph view,
+            # not a second visual forward and not a detached cached feature.
+            native_observations = native_observations.to(features.dtype)
+            native_observations[observed] = features[:, 0]
             features = torch.cat((features[:, :, :len(rgb_keys)],
                                   self.proprio_projection(features[:, :, len(rgb_keys):])), dim=2)
             observation_tokens = observation_tokens.to(features.dtype)
@@ -92,4 +134,7 @@ class NativeHistoryFeatures(nn.Module):
         tokens = torch.cat((observation_tokens, action_tokens), dim=1)
         offsets = torch.cat((observation_offsets.masked_fill(~observed, 0),
                              action_offsets.masked_fill(~action_valid, 0)), dim=1)
-        return tokens, offsets, torch.cat((observation_mask, action_mask), dim=1)
+        native_observations = native_observations.masked_fill(~observation_mask[..., None], 0)
+        return HistoryFeatureViews(tokens, offsets,
+            torch.cat((observation_mask, action_mask), dim=1),
+            native_observations, observation_mask.clone())

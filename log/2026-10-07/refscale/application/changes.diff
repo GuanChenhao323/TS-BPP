@@ -1,0 +1,1566 @@
+--- a/implementation/tsbpp/structured_training.py
++++ b/implementation/tsbpp/structured_training.py
+@@ -92,12 +92,20 @@
+     def __init__(self, *args, runtime_config, loss_weights=None,
+                  approved_sidecars=None, approved_prompt_pairs=None,
+                  supervision_mode="weak_obs", unroll_steps=4,
+-                 loss_supervision_provider=None, progress_alignment_config=None, **kwargs):
++                 loss_supervision_provider=None, progress_alignment_config=None,
++                 reference_progress_view="native", allow_legacy_reference_diagnostic=False, **kwargs):
+         super().__init__(*args, **kwargs)
+         if unroll_steps < 1:
+             raise ValueError("unroll_steps must be positive")
+         if supervision_mode not in SUPERVISION_MODES:
+             raise ValueError("Choose W or a separately approved P diagnostic training mode")
++        if (reference_progress_view not in {"native", "legacy_history_diagnostic"}
++                or type(allow_legacy_reference_diagnostic) is not bool):
++            raise ValueError("Require an explicit reference-progress view and diagnostic flag")
++        if reference_progress_view == "legacy_history_diagnostic" and not allow_legacy_reference_diagnostic:
++            raise ValueError("Legacy reference space is permitted only in an explicit bounded diagnostic")
++        self.reference_progress_view = reference_progress_view
++        self.allow_legacy_reference_diagnostic = allow_legacy_reference_diagnostic
+         self.runtime_config = runtime_config
+         self.loss_weights = loss_weights or JointLossWeights()
+         self.approved_sidecars = dict(approved_sidecars or {})
+@@ -156,6 +164,27 @@
+         normalized_obs = self.normalizer.normalize(history["history_obs"])
+         normalized_actions = self.normalizer["action"].normalize(history["history_action_exec"])
+         return self.obs_encoder.history_features(
++            self.obs_encoder.current_encoder, normalized_obs,
++            rgb_keys=self.obs_encoder.current_rgb_keys,
++            low_dim_keys=self.obs_encoder.current_low_dim_keys,
++            pair_valid=history["history_pair_valid"],
++            observation_offsets=history["history_offsets"],
++            executed_actions=normalized_actions,
++            action_valid=history["history_action_valid"],
++            action_offsets=history["history_action_offsets"], rgb_features=history.get('rgb_features'),
++            rgb_valid=history.get('history_rgb_valid'))
++
++    def encode_history_views(self, history):
++        """Normalize once and expose both views from one native observation call.
++
++        The original encode_history execution entry remains unchanged, including
++        its module forward hooks. Only this explicit dual-view producer is used
++        to construct a W comparison reference. It does not call encode_history
++        followed by another visual pass.
++        """
++        normalized_obs = self.normalizer.normalize(history["history_obs"])
++        normalized_actions = self.normalizer["action"].normalize(history["history_action_exec"])
++        return self.obs_encoder.history_features.encode_views(
+             self.obs_encoder.current_encoder, normalized_obs,
+             rgb_keys=self.obs_encoder.current_rgb_keys,
+             low_dim_keys=self.obs_encoder.current_low_dim_keys,
+@@ -194,13 +223,16 @@
+                     or any(raw_reference[name].shape != (size,) for name in (
+                         'valid', 'observation_index', 'observation_time'))):
+                 raise ValueError('Comparison reference metadata must identify each query row')
+-            tokens, _, valid = self.encode_history(raw_reference['history'])
++            views = self.encode_history_views(raw_reference['history'])
+             if raw_reference['history']['history_pair_valid'].shape[1] != 1:
+                 raise ValueError('Require one actual observed comparison anchor per row')
+             identities = (raw_reference['identities'] if 'identities' in raw_reference else tuple(ObservedComparisonReference(int(raw_reference['observation_index'][row]),
+                 float(raw_reference['observation_time'][row])) if bool(raw_reference['valid'][row]) else None
+                 for row in range(size)))
+-            reference = ObservedTrainingReference(identities, tokens[:, 0], valid[:, 0])
++            reference = ObservedTrainingReference(identities,
++                views.tokens[:, 0], views.valid[:, 0],
++                native_tokens=views.native_observations[:, 0],
++                native_valid=views.native_valid[:, 0])
+             reference_present = validate_reference_support(reference,
+                 observation_index=raw_steps[0]['meta']['observation_index'],
+                 observation_time=raw_steps[0]['meta']['observation_time'])
+@@ -418,13 +450,17 @@
+         if step.comparison_reference is not None:
+             reference = step.comparison_reference
+             reference_valid = validate_reference_support(reference,
+-                observation_index=step.observation_index, observation_time=step.observation_time)
++                observation_index=step.observation_index, observation_time=step.observation_time,
++                require_native=True)
++            progress_tokens, progress_valid = reference.progress_view(
++                mode=self.reference_progress_view,
++                allow_legacy_diagnostic=self.allow_legacy_reference_diagnostic)
+             reference_rows = reference_valid.nonzero(as_tuple=True)[0]
+             if len(reference_rows):
+                 # Encode only actual observations. Absent rows never enter the
+                 # progress projector or become synthetic reference posteriors.
+                 reference_progress = self.obs_encoder.encode_current_progress(
+-                    reference.tokens[reference_rows], valid_mask=reference.valid[reference_rows])
++                    progress_tokens[reference_rows], valid_mask=progress_valid[reference_rows])
+                 reference_targets = weak_progress_targets(
+                     current_progress[reference_rows], prompt_progress[0], state_support[0],
+                     reference_progress=reference_progress,
+@@ -462,6 +498,8 @@
+
+         diagnostics = {
+             "source": "learned_cross_realization_progress",
++            "reference_progress_view": self.reference_progress_view,
++            "reference_native_contract": "native_observation_before_history_decoration_v2",
+             "locator_weight_sum": denominators["locator"],
+             "effect_weight_sum": denominators["match"],
+             "mean_locator_confidence": float(targets["locator_weight"].mean().detach()),
+@@ -966,6 +1004,10 @@
+         final_denominators.update(action=float(total_actions), selection=1.)
+
+         self._training_report = {"supervision_mode": self.supervision_mode,
++                                 "effect_reference_progress_view": self.reference_progress_view,
++                                 "effect_verifier_interface_normalization":
++                                     self.obs_encoder.verifier.interface_normalization,
++                                 "effect_reference_legacy_diagnostic": self.allow_legacy_reference_diagnostic,
+                                  "prompt_uid": batch["prompt_uid"],
+                                  "query_uids": list(uids),
+                                  "model_version": batch["model_version"],
+--- a/implementation/tsbpp/training_support.py
++++ b/implementation/tsbpp/training_support.py
+@@ -34,7 +34,8 @@
+                 history_tokens=step.context.history_tokens[..., :0])
+             reference = step.comparison_reference
+             if reference is not None:
+-                reference = replace(reference, tokens=reference.tokens[..., :0])
++                reference = replace(reference, tokens=reference.tokens[..., :0],
++                    native_tokens=(None if reference.native_tokens is None else reference.native_tokens[..., :0]))
+             result.append(replace(step, context=context, comparison_reference=reference))
+         return result
+     modalities = len(policy.obs_encoder.current_keys)
+@@ -46,8 +47,11 @@
+             float(raw['observation_time'][row])) if bool(raw['valid'][row]) else None
+             for row in range(len(batch['query_uids'])))
+         tokens = raw['history']['history_offsets'].new_empty(len(identities), modalities, 0)
+-        reference = ObservedTrainingReference(identities, tokens,
+-                                             valid[:, 0] & raw['valid'][:, None])
++        reference_mask = valid[:, 0] & raw['valid'][:, None]
++        reference = ObservedTrainingReference(identities, tokens, reference_mask,
++            native_tokens=tokens, native_valid=reference_mask.clone())
++        # These are zero-width layout placeholders, never neural observations.
++
+     result = []
+     for index, raw in enumerate(batch['steps']):
+         offsets, valid = _history_layout(raw['history'], modalities)
+--- a/implementation/tsbpp/structured_factory.py
++++ b/implementation/tsbpp/structured_factory.py
+@@ -32,7 +32,8 @@
+                        loss_weights, supervision_mode, unroll_steps,
+                        approved_sidecars, approved_prompt_pairs,
+                        progress_alignment_config=None,
+-                       loss_supervision_provider=None):
++                       loss_supervision_provider=None, reference_progress_view=None,
++                       allow_legacy_reference_diagnostic=False):
+     """Hydra entry point that constructs one native backbone and the full TS model.
+
+     Nested native configuration must remain uninstantiated (_recursive_=False).
+@@ -44,6 +45,8 @@
+     from .belief import BeliefConfig
+     from .structured_training import JointLossWeights, JointStructuredDiffusionPolicy
+
++    if supervision_mode == "weak_progress" and reference_progress_view is None:
++        raise ValueError("W reference semantics must be explicit; prepare the reviewed refscale-v2 configuration")
+     native = (OmegaConf.to_container(native_model_config, resolve=True)
+               if OmegaConf.is_config(native_model_config) else dict(native_model_config))
+     runtime = BeliefConfig(**runtime_config)
+@@ -61,4 +64,6 @@
+         supervision_mode=supervision_mode, unroll_steps=unroll_steps,
+         approved_sidecars=approved_sidecars, approved_prompt_pairs=approved_prompt_pairs,
+         progress_alignment_config=progress_alignment_config,
++        reference_progress_view="native" if reference_progress_view is None else reference_progress_view,
++        allow_legacy_reference_diagnostic=allow_legacy_reference_diagnostic,
+         loss_supervision_provider=labels, **native)
+--- a/implementation/tsbpp/joint_configuration.py
++++ b/implementation/tsbpp/joint_configuration.py
+@@ -16,6 +16,7 @@
+                                   joint_training, training_state,
+                                   approved_sidecars, approved_prompt_pairs,
+                                   progress_alignment_config=None,
++                                  reference_progress_view="native", allow_legacy_reference_diagnostic=False,
+                                   loss_supervision_provider=None, joint_evaluation=None, workers=0):
+     """Preserve native optimization and data shapes, replace model/batch plumbing.
+
+@@ -71,6 +72,8 @@
+             approved_sidecars=copy.deepcopy(approved_sidecars),
+             approved_prompt_pairs=copy.deepcopy(approved_prompt_pairs),
+             progress_alignment_config=copy.deepcopy(progress_alignment_config),
++            reference_progress_view=reference_progress_view,
++            allow_legacy_reference_diagnostic=allow_legacy_reference_diagnostic,
+             loss_supervision_provider=copy.deepcopy(loss_supervision_provider))
+         cfg.exp_name = run_name
+         cfg.logging.name = run_name
+--- a/tools/train_ts_crpa_fullscale.py
++++ b/tools/train_ts_crpa_fullscale.py
+@@ -147,9 +147,15 @@
+
+     base = OmegaConf.load(args.method_config)
+     crpa = OmegaConf.load(args.crpa_config)
+-    if (crpa.get("schema") != "tsbpp-crpa-method-config-1"
+-            or crpa.get("method_id") != "learned-cross-realization-progress-v1"):
+-        raise ValueError("Require the reviewed CRPA method configuration")
++    if (crpa.get("schema") != "tsbpp-crpa-method-config-2"
++            or crpa.get("method_id") != "learned-cross-realization-progress-refscale-v2"):
++        raise ValueError("New W runs require the explicit native-reference/interface-normalization v2 recipe")
++    repair = OmegaConf.to_container(crpa.effect_repair, resolve=True)
++    expected_repair = dict(contract_id="MCR-20261006-REFSCALE-01",
++        reference_progress_view="native", verifier_interface_normalization="layer_norm",
++        normalization_eps=1e-5, legacy_reference_diagnostic=False)
++    if repair != expected_repair:
++        raise ValueError("Formal W requires corrected reference semantics and the reviewed scale candidate; use a bounded diagnostic for other arms")
+     contracts = OmegaConf.to_container(crpa.contracts, resolve=True)
+     required_contracts = {
+         "supervision_mode": "weak_progress",
+@@ -169,6 +175,10 @@
+     encoder_config = OmegaConf.to_container(base.model.encoder_config, resolve=True)
+     encoder_config["progress_config"] = OmegaConf.to_container(crpa.progress_encoder, resolve=True)
+     encoder_config["locator_source"] = "native_current"
++    verifier_config = dict(encoder_config.get("verifier_config") or {})
++    verifier_config.update(interface_normalization=repair["verifier_interface_normalization"],
++                           normalization_eps=repair["normalization_eps"])
++    encoder_config["verifier_config"] = verifier_config
+     runtime_config = OmegaConf.to_container(base.model.runtime_config, resolve=True)
+     loss_weights = OmegaConf.to_container(crpa.loss_weights, resolve=True)
+     progress_alignment = OmegaConf.to_container(crpa.progress_alignment, resolve=True)
+@@ -198,7 +208,9 @@
+                             reserve_bytes=32_000_000_000),
+         protocol=dict(
+             experiment_name="TS-BPP(W-CRPA) Chain formal R1",
+-            method_id="learned-cross-realization-progress-v1",
++            method_id="learned-cross-realization-progress-refscale-v2",
++            effect_repair=repair,
++            previous_contract_affected_state_loaded=False,
+             selection_sha256=(args.data_selection_sha256 if args.data_selection is not None
+                               else args.selection_sha256),
+             normal_selection_sha256=args.selection_sha256,
+@@ -229,6 +241,8 @@
+         approved_sidecars={},
+         approved_prompt_pairs={args.equivalent_pairs_sha256: args.equivalent_pairs_approval_id},
+         progress_alignment_config=progress_alignment,
++        reference_progress_view=repair["reference_progress_view"],
++        allow_legacy_reference_diagnostic=False,
+         loss_supervision_provider=None, joint_evaluation=None,
+         workers=args.loader_workers)
+     with open_dict(cfg):
+@@ -277,7 +291,9 @@
+     save_json(args.output / "selection.json", selection)
+     save_json(args.output / "preparation.json", dict(
+         status="prepared_not_optimizer_started",
+-        name="TS-BPP(W-CRPA)",
++        name="TS-BPP(W-CRPA-refscale-v2)",
++        effect_repair=repair,
++        initialization_contract="fresh_full_model_no_legacy_optimizer_or_EMA",
+         final_W_method=True,
+         P_inference_inputs=False,
+         privileged_training_targets=False,
+@@ -391,11 +407,18 @@
+             prompt, [query], paired_prompt_uid=pair, third_prompt_uid=third)
+         batch = device_batch(batch)
+         policy.zero_grad(set_to_none=True)
+-        with torch.autocast("cuda", dtype=torch.bfloat16):
+-            loss = policy(batch)
+-        if not torch.isfinite(loss):
++        # Production frame_pool preencoding and shared-frontier backward are
++        # part of the actual interface. Calling policy(raw_batch) bypasses them.
++        from tsbpp.logical_batch_gradients import backward_joint_logical_batch
++        visual = OmegaConf.to_container(cfg.joint_training.visual_protocol, resolve=True)
++        if visual.pop("name") != "episode-camera-view-temporally-consistent-v1":
++            raise ValueError("Unknown visual execution protocol")
++        visual.update(global_seed=int(cfg.training.seed), optimizer_step=0)
++        logical = backward_joint_logical_batch(policy, policy, batch,
++            microbatch_size=cfg.joint_training.microbatch_size,
++            autocast=lambda: torch.autocast("cuda", dtype=torch.bfloat16), visual_protocol=visual)
++        if not __import__("math").isfinite(logical["loss"]):
+             raise RuntimeError("Nonfinite W-CRPA interface loss")
+-        loss.backward()
+         report = policy.get_training_report()
+         gradients = gradient_groups(policy)
+         if not all(group["finite"] for group in gradients.values()):
+@@ -492,7 +515,7 @@
+     parser.add_argument("--eval-contract", type=Path)
+     parser.add_argument("--method-config", type=Path)
+     parser.add_argument("--crpa-config", type=Path,
+-                        default=Path(__file__).resolve().parents[1] / "configs/ts_bpp_crpa_v1.yaml")
++                        default=Path(__file__).resolve().parents[1] / "configs/ts_bpp_crpa_refscale_v2.yaml")
+     parser.add_argument("--equivalent-pairs", type=Path)
+     parser.add_argument("--equivalent-pairs-sha256")
+     parser.add_argument("--equivalent-pairs-approval-id")
+--- a/implementation/tests/test_structured_training.py
++++ b/implementation/tests/test_structured_training.py
+@@ -74,7 +74,12 @@
+         if observed_reference is None:
+             observed_reference = ObservedTrainingReference(
+                 (ObservedComparisonReference(2, .8),) * 2,
+-                context.history_tokens[:, 0], context.history_valid[:, 0])
++                context.history_tokens[:, 0], context.history_valid[:, 0],
++                # This synthetic preencoded fixture has identity observation
++                # decoration; real native/enriched equivalence is tested through
++                # NativeHistoryFeatures.encode_views, not asserted by this clone.
++                native_tokens=context.history_tokens[:, 0].clone(),
++                native_valid=context.history_valid[:, 0].clone())
+         valid = torch.tensor([True, not (padding and index >= 2)])
+         obs, actions = make_obs(meta), torch.rand(2, 8, 10)
+         if padding and index >= 2:
+--- a/implementation/tests/test_weak_auxiliary_contracts_review.py
++++ b/implementation/tests/test_weak_auxiliary_contracts_review.py
+@@ -13,6 +13,7 @@
+ import torch
+
+ from tsbpp.canonical_joint_batch import ObservedComparisonReference
++from tsbpp.training_reference import ObservedTrainingReference
+
+ if os.environ.get('TSBPP_REVIEW_AUX_SOURCE'):
+     path = Path(os.environ['TSBPP_REVIEW_AUX_SOURCE']).resolve()
+@@ -29,9 +30,10 @@
+     def make(self, query_valid=None, usable=None):
+         b, s = 3, 3
+         current = torch.eye(s)
+-        ref = SimpleNamespace(identities=[ObservedComparisonReference(2, .8)]*b,
+-                              tokens=torch.eye(s)[0:1,None].expand(b,1,-1),
+-                              valid=torch.ones(b,1,dtype=torch.bool))
++        native = torch.eye(s)[0:1,None].expand(b,1,-1)
++        ref = ObservedTrainingReference(identities=(ObservedComparisonReference(2, .8),)*b,
++                              tokens=native, valid=torch.ones(b,1,dtype=torch.bool),
++                              native_tokens=native.clone(), native_valid=torch.ones(b,1,dtype=torch.bool))
+         step = SimpleNamespace(comparison_reference=ref,
+             query_valid=torch.ones(b,dtype=torch.bool) if query_valid is None else query_valid,
+             observation_index=torch.full((b,), 4, dtype=torch.long),
+@@ -50,7 +52,8 @@
+             'effect': {'logits':eff,'valid':torch.ones(b,s-1,dtype=torch.bool)},
+             'evidence': {'usable':torch.ones(b,dtype=torch.bool) if usable is None else usable},
+         }
+-        holder = SimpleNamespace(training=False, obs_encoder=SimpleNamespace(
++        holder = SimpleNamespace(training=False, reference_progress_view="native",
++                                 allow_legacy_reference_diagnostic=False, obs_encoder=SimpleNamespace(
+             encode_current_progress=lambda value,**kw:value[:,0] if value.ndim == 3 else value),
+                                  progress_alignment_config=SimpleNamespace(target_temperature=.1))
+         return holder,step,encoding,scores,current
+--- a/TS_BPP_Method_Theory_Implementation.md
++++ b/TS_BPP_Method_Theory_Implementation.md
+@@ -1,4 +1,36 @@
+ # TS-BPP：研究动机、理论建模与完整算法实现规范
++
++## MCR-20261006-REFSCALE-01：参考双视图修复与 Verifier 尺度候选
++
++**授权与状态。** 用户已批准实现，并要求在需要服务器验证时交接。本修订基于 `ac98053f79cc81c6652fe67214c30e4e66a5745a`。源码补丁已实现；本地直接模块回归使用真实 PyTorch、锁定 BPP decoder 与小型显式观测替身。完整 native BPP/LIBERO、CUDA、NCCL、真实训练和闭环结论仍须单列服务器回执。此处不回填旧实验的成功状态，不宣称旧模型已恢复。GitHub 权限不足时交付 hash-pinned patch；只有实际应用并提交的版本才是服务器运行源码。
++
++这次必须分开记账：
++
++- **REF-VIEW：既有表示契约修复。** W 的参考进度视图来自 native 单帧 CLS / native 本体投影；enriched history 仍用于执行证据。旧 W 目标会因此变化，不能要求修复前后目标/BCE相等，也不能把最大目标差0.992解释为99.2%的标签错误。
++- **SCALE：获准测试的网络候选。** Verifier memory 入口和 pooled score 输入增加各自 LayerNorm；它改变网络函数，不是等价数值补丁。不是 LayerNorm 已被证明修复真实学习，亦不声称输出永远有界。
++
++### 不变项
++
++PERF15 retained-activation 视觉路径、无重复视觉编码、单query/native current2、8低维历史、A/B/C独立提示、三向cycle及第二动作预测、原actor/lookup、CRPA拓扑/公式/软目标/置信权重/detach、loss系数、校准规则、epoch、optimizer与最终EMA协议全部保留。没有增加教师、人工阶段、P训练标签、世界模型或失败标记输入。没有修 noisy-OR 或降低boundary阈值。
++
++### 两条核心职责
++
++一次真实过去观测编码产生 `HistoryFeatureViews`：`tokens/offsets/valid` 是原enriched执行接口；`native_observations/native_valid` 是同源原生观测接口，不含历史MLP、历史模态嵌入或动作token。`encode_history()`仍返回原三元组，online runner不换语义；`encode_history_views()`供明确需要双视图的训练生产者调用。`ObservedTrainingReference`保存同一份identities与两份显式载荷/掩码；rows切片必须同时、同序发生。两种mask完全一致，身份缺失但有token、身份存在却全空、只给一半native字段都拒绝。合法无reference行不编码参考、不参与有向effect loss/校准，当前定位及动作按自身mask继续。零宽layout占位永远不能进入神经progress encoder。
++
++Verifier候选为 `e_hat=LN_memory(e)`、`d=compare(g,e_hat)`、`h_hat=LN_score(mean_K(d))`、`z=原score_MLP(h_hat)`。沿最后特征维归一化，affine=True，eps=1e-5；padding在memory norm前后均清零，mask不变，不给无效行制造载荷。不归一化/裁剪logit，不删除第89通道，不改变GELU。d768时新增3072个可训练量，由原generic optimizer组与全模型EMA覆盖。`score.0/score.2`名字保留。none模式用于显式对照，正式v2 recipe选择layer_norm；载入旧checkpoint到新norm模型时不允许通用strict=False吞掉缺失字段。
++
++### 正式与诊断版本
++
++`configs/ts_bpp_crpa_v1.yaml`保留历史不修改；新增 `configs/ts_bpp_crpa_refscale_v2.yaml`。正式W preparer只接受v2显式native+layer_norm recipe；新config记录reference semantics和normalization。旧run源目录、config、完整state、raw/EMA/optimizer/RNG均不热改，不用旧optimizer继续并冒充纠正后的完整七轮。生产worker不自动启动；修订是否进入正式新run须通过服务器验收。
++
++有界2x2对照单列：A=旧enriched reference/no norm，B=native/no norm，C=旧reference/norm，D=native/norm。A/C必须显式 `allow_legacy_reference_diagnostic=True`，仅用于短归因；不存在找不到native就回退旧view的路径。所有arm仍产生双视图以验证真实源绑定。相同seed与模型共有参数初始化必须一致，norm初始化不消费RNG；数据plan/增强/噪声/目标公式不变，优化器和EMA均从新初始化。对照不是修改正式训练budget或选择最佳epoch的许可。
++
++### 仍未被修复或证明的事项
++
++当前scope不把progress crossing升级为物理真值；没有自动补恢复失败前缀或添加负例。`refscale_diagnostics.py`只读捕获实际loss z/y/w/valid与activation，检查解析导数和通道集中；仅诊断时启用，不放入每步热路径。
++
++边界读取矛盾只做记录：20个p=1-0.5**(1/20)的帧可准确拟合区间p_any=.5，却无单帧p>=.5。应记录真实target、p_any、max frame p与现有提取结果，不强制阶段数或改阈值。低匹配/一致性loss仍不证明必要信息；未来必须分别验证合法路径替换不敏感、不同要求的适当敏感，以及实际失败后重新定位/纠正。
++
+
+ ## ENG-20261006-PERF15：保留视觉激活与等价执行优化
+
+@@ -18,7 +50,7 @@
+ 本地实际测试：18 项，17 通过，1 项 CUDA 测试因本环境无 CUDA 明确跳过。实际修改的完整视觉/CRPA模块用真实 PyTorch/torchvision 与小型显式视觉替身运行；独立参照为 `9676e942` 的原 Git blob。不是完整 native BPP、真实 LIBERO、NCCL 或六卡吞吐验收。GPU 接口、真实完整 batch 的梯度/更新/EMA 和最坏形状显存仍须由 SSH 代理复验。
+
+
+-> 版本：**TSBPP-METHOD-20261005-CRPA-2.2**。配套主文档：[`TS_BPP_Experiment_Execution_Playbook.md`](TS_BPP_Experiment_Execution_Playbook.md)。
++> 版本：**TSBPP-METHOD-20261006-CRPA-REFSCALE-3.0**。配套主文档：[`TS_BPP_Experiment_Execution_Playbook.md`](TS_BPP_Experiment_Execution_Playbook.md)。
+ > 方法变更记录：**MCR-20261005-CRPA-02**。用户已批准 Learned Cross-Realization Progress Alignment（CRPA）作为最终 W 研究路线，并要求方法级修改直接同步这两份主文档。
+ > 本次核对基线：`48cf6bef40ec2e1ba297b2be14f402b6726f4b7b`，分支 `review/effect-progress-contract-20261005`。这是**研究规范与实现审查**，不是训练成功或恢复能力报告。
+ > 范围：LIBERO / LIBERO-Gen；Chain 优先，Combination 保留。DrawAnything 已停止执行。旧主文档的全部内容按原 blob 无损保存在 [`research/archive/20261005_before_crpa_contract_sync/TS_BPP_Method_Theory_Implementation.md`](research/archive/20261005_before_crpa_contract_sync/TS_BPP_Method_Theory_Implementation.md)。旧内容不是第二套并行生效规范。
+@@ -509,6 +541,8 @@
+
+ ## M7. b′：Change / Execution Evidence Encoder
+
++**REFSCALE-v2接口：** W参考的progress编码只消费同次前向得到的native view；以下enriched history仍专供执行证据，不能再次拿它冒充native reference。API、mask和旧消费者兼容约束见页首。
++
+ 保留 native current 两帧和一份真实过去 reference；长历史主要为8个以内的低维 action/proprio 条目，按实际时间有效性组合，绝不全面展开8份历史RGB。训练时可训练视觉图不可跨 optimizer step 缓存；同一步去重的梯度需累计所有使用方。
+
+ Evidence encoder 默认 d768、2层TransformerEncoder、8heads、FFN3072、pre-LN；全部输入已经发生，因此窗口内可双向attention。4个learned queries读出 `[B,4,768]` effect evidence；独立state query读出 `[B,768]` 供Locator。它不是高斯地图，也不必等于简单 after-before 差。
+@@ -546,7 +580,7 @@
+
+ ### M9.1 网络
+
+-对每个 `g_i[8,768]` 与 `e_{r:t}[4,768]`：2层cross-attention（g为queries，e为memory），读出/池化后 MLP `768→256→1`。输出 effect logit `[B,J]`，sigmoid为支持分数。与Locator共享必要底层特征，但不能用Locator概率直接充当Verifier输出。
++对每个 `g_i[8,768]` 与 `e_{r:t}[4,768]`，REFSCALE-v2先做 `e_hat=LN_memory(e)`，再由原2层cross-attention（g为queries，e_hat为memory）比较；池化后先做 `LN_score(mean_K(decoded))`，再由原 MLP `768→256→1` 输出 `[B,J]` logit。两个norm沿特征维、affine=True、eps=1e-5；有效性mask原样，memory padding在norm前后清零。原none模式仅作显式诊断；新增规范见页首MCR-20261006-REFSCALE-01。此为网络候选而非与旧网数值等价；sigmoid仍只是支持分数，不保证物理校准。与Locator共享必要底层特征，但不能用Locator概率直接充当Verifier输出。
+
+ ### M9.2 当前 W crossing 定义
+
+--- a/TS_BPP_Experiment_Execution_Playbook.md
++++ b/TS_BPP_Experiment_Execution_Playbook.md
+@@ -1,4 +1,50 @@
+ # TS-BPP：数据、训练与实验执行手册
++
++## MCR-20261006-REFSCALE-01：参考双视图修复与 Verifier 尺度候选
++
++**授权与状态。** 用户已批准实现，并要求在需要服务器验证时交接。本修订基于 `ac98053f79cc81c6652fe67214c30e4e66a5745a`。源码补丁已实现；本地直接模块回归使用真实 PyTorch、锁定 BPP decoder 与小型显式观测替身。完整 native BPP/LIBERO、CUDA、NCCL、真实训练和闭环结论仍须单列服务器回执。此处不回填旧实验的成功状态，不宣称旧模型已恢复。GitHub 权限不足时交付 hash-pinned patch；只有实际应用并提交的版本才是服务器运行源码。
++
++这次必须分开记账：
++
++- **REF-VIEW：既有表示契约修复。** W 的参考进度视图来自 native 单帧 CLS / native 本体投影；enriched history 仍用于执行证据。旧 W 目标会因此变化，不能要求修复前后目标/BCE相等，也不能把最大目标差0.992解释为99.2%的标签错误。
++- **SCALE：获准测试的网络候选。** Verifier memory 入口和 pooled score 输入增加各自 LayerNorm；它改变网络函数，不是等价数值补丁。不是 LayerNorm 已被证明修复真实学习，亦不声称输出永远有界。
++
++### 不变项
++
++PERF15 retained-activation 视觉路径、无重复视觉编码、单query/native current2、8低维历史、A/B/C独立提示、三向cycle及第二动作预测、原actor/lookup、CRPA拓扑/公式/软目标/置信权重/detach、loss系数、校准规则、epoch、optimizer与最终EMA协议全部保留。没有增加教师、人工阶段、P训练标签、世界模型或失败标记输入。没有修 noisy-OR 或降低boundary阈值。
++
++### 两条核心职责
++
++一次真实过去观测编码产生 `HistoryFeatureViews`：`tokens/offsets/valid` 是原enriched执行接口；`native_observations/native_valid` 是同源原生观测接口，不含历史MLP、历史模态嵌入或动作token。`encode_history()`仍返回原三元组，online runner不换语义；`encode_history_views()`供明确需要双视图的训练生产者调用。`ObservedTrainingReference`保存同一份identities与两份显式载荷/掩码；rows切片必须同时、同序发生。两种mask完全一致，身份缺失但有token、身份存在却全空、只给一半native字段都拒绝。合法无reference行不编码参考、不参与有向effect loss/校准，当前定位及动作按自身mask继续。零宽layout占位永远不能进入神经progress encoder。
++
++Verifier候选为 `e_hat=LN_memory(e)`、`d=compare(g,e_hat)`、`h_hat=LN_score(mean_K(d))`、`z=原score_MLP(h_hat)`。沿最后特征维归一化，affine=True，eps=1e-5；padding在memory norm前后均清零，mask不变，不给无效行制造载荷。不归一化/裁剪logit，不删除第89通道，不改变GELU。d768时新增3072个可训练量，由原generic optimizer组与全模型EMA覆盖。`score.0/score.2`名字保留。none模式用于显式对照，正式v2 recipe选择layer_norm；载入旧checkpoint到新norm模型时不允许通用strict=False吞掉缺失字段。
++
++### 正式与诊断版本
++
++`configs/ts_bpp_crpa_v1.yaml`保留历史不修改；新增 `configs/ts_bpp_crpa_refscale_v2.yaml`。正式W preparer只接受v2显式native+layer_norm recipe；新config记录reference semantics和normalization。旧run源目录、config、完整state、raw/EMA/optimizer/RNG均不热改，不用旧optimizer继续并冒充纠正后的完整七轮。生产worker不自动启动；修订是否进入正式新run须通过服务器验收。
++
++有界2x2对照单列：A=旧enriched reference/no norm，B=native/no norm，C=旧reference/norm，D=native/norm。A/C必须显式 `allow_legacy_reference_diagnostic=True`，仅用于短归因；不存在找不到native就回退旧view的路径。所有arm仍产生双视图以验证真实源绑定。相同seed与模型共有参数初始化必须一致，norm初始化不消费RNG；数据plan/增强/噪声/目标公式不变，优化器和EMA均从新初始化。对照不是修改正式训练budget或选择最佳epoch的许可。
++
++### 仍未被修复或证明的事项
++
++当前scope不把progress crossing升级为物理真值；没有自动补恢复失败前缀或添加负例。`refscale_diagnostics.py`只读捕获实际loss z/y/w/valid与activation，检查解析导数和通道集中；仅诊断时启用，不放入每步热路径。
++
++边界读取矛盾只做记录：20个p=1-0.5**(1/20)的帧可准确拟合区间p_any=.5，却无单帧p>=.5。应记录真实target、p_any、max frame p与现有提取结果，不强制阶段数或改阈值。低匹配/一致性loss仍不证明必要信息；未来必须分别验证合法路径替换不敏感、不同要求的适当敏感，以及实际失败后重新定位/纠正。
++
++
++### REFSCALE服务器有限验收顺序
++
++1. 在独立干净worktree应用同包代码和两份根文档；应用器对基线/每文件blob/替换计数/完整Python语法先预检，失败不写文件。不修改旧运行冻结目录，不重命名旧run结果。
++2. 清除本地提取/替身环境路径；以原BPP环境运行 `test_refscale_contract.py`、`test_refscale_baseline.py`、`test_refscale_native_integration.py` 与已有reference/history/weak-aux/training/runner回归。服务器独立baseline从固定Git commit读取，不用伪造期望张量；CUDA必须真的运行，不能用CPU通过替代。
++3. 从现有已核对的真实TRAIN batch100来源导出 `tsbpp-refscale-source-plan-1`；包含1..4个batch的A/B/C uid与真实QueryStart列表，无stage或success字段。normalizer须TRAIN-only且hash固定。
++4. `tools/prepare_refscale_matrix.py`只写A/B/C/D模型recipe；`tools/run_refscale_zero_update.py`走生产adapter+retained视觉+logical backward，捕获实际W loss输入，不重建一套伪标签。4个独立进程相同seed/plan/normalizer，每个均0 optimizer更新。脚本不加载训练checkpoint、不改现场进程、不执行TEST。
++5. 真实数据先证实native reference与同观测native current一致、enriched evidence保持不变、backbone调用不增加。B/D目标允许改变；比较实际差异和权重，不要求变小。检查新norm参数进optimizer/EMA、mask和非法reference拒绝、FP32 logits/BCE边界、参数梯度有限；none arm匹配旧网络执行。
++6. 上述通过后，在独立诊断目录用既有已验证的短训框架做同初始化A/B/C/D有界对照。不得把raw/EMA旧权重或旧Adam矩当成fresh arm。先20步接口/更新检查，再固定100步趋势；100步不能证明消除首轮晚期退化，需单列更长训练确认，不能看loss下降便宣布方法成立。
++7. 记录四个arm共有参数初始hash、更新次数、额外norm参数、每batch来源、损失/分母、真实effect soft target统计、activation尺度/有效通道、全局裁剪系数、noisy-OR与峰值读取关系。A/C是旧语义诊断，不做W主表；D也只有验证后才能登记正式候选。
++8. 真实batch/GPU/DDP验证完成后汇报，再决定从干净初始化做修订正式run；当前包不启动/终止/迁移运行。正式仍Chain7/Combination13、最后全模型EMA，无TEST/VAL recovery选epoch。不得在结果不佳时私自加入P/teacher/阈值补丁。
++
++来源：`log/2026-10-06/effect_gradient_audit/REAL_BATCH_GRADIENT_CAUSE_AUDIT.md`。三个旧权重batch确认的是接口错位与单通道幅值放大；不是修订后训练结果。外层0更新脚本不能保证完整native依赖配置已适配，实际失败保存 traceback 和文件版本后按接口问题排查，不重写方法。
++
+
+ ## ENG-20261006-PERF15：保留视觉激活与等价执行优化
+
+@@ -20,7 +66,7 @@
+ 通过后分别记录无profiler连续计时与少量CPU/CUDA trace；逐rank对齐更新区间，报告median/mean/P90、allocated/reserved/peak及kernel间隙，不把主机前后向时间等同于GPU持续计算。正常六卡保留模型、输入和损失。是否达到三倍BPP预算按同基线全程训练时间核算，不能把历史3.5秒门槛自动改称三倍预算。不得承诺已经降到2秒或GPU达到90%。
+
+
+-> 版本：**TSBPP-EXPERIMENTS-20261005-CRPA-2.2**。配套规范：[`TS_BPP_Method_Theory_Implementation.md`](TS_BPP_Method_Theory_Implementation.md)。
++> 版本：**TSBPP-EXPERIMENTS-20261006-CRPA-REFSCALE-3.0**。配套规范：[`TS_BPP_Method_Theory_Implementation.md`](TS_BPP_Method_Theory_Implementation.md)。
+ > 与方法文档共同变更 ID：**MCR-20261005-CRPA-02**。用户已批准 W-CRPA、固定最后一个 EMA checkpoint、扩展主要 Chain primitives 的 recovery data collection。
+ > 基线源码：`48cf6bef40ec2e1ba297b2be14f402b6726f4b7b`，review 分支 `review/effect-progress-contract-20261005`。本版是执行规范，不是已完成训练/采集报告。
+ > 当前仅执行 LIBERO / LIBERO-Gen；DrawAnything 为停止执行的历史设计。旧完整主文档按原 blob 保存至 [`research/archive/20261005_before_crpa_contract_sync/TS_BPP_Experiment_Execution_Playbook.md`](research/archive/20261005_before_crpa_contract_sync/TS_BPP_Experiment_Execution_Playbook.md)。归档保留全部细节，但与本版冲突的旧指令不再生效。
+--- /dev/null
++++ b/configs/ts_bpp_crpa_refscale_v2.yaml
+@@ -0,0 +1,48 @@
++schema: tsbpp-crpa-method-config-2
++method_id: learned-cross-realization-progress-refscale-v2
++
++# New source/config identity. Not a continuation of the contract-affected run.
++# Original v1 CRPA objectives/weights are preserved below.
++progress_encoder:
++  progress_dim: 256
++  heads: 4
++  hidden_dim: 768
++
++progress_alignment:
++  temperature: 0.1
++  drop_score: -1.0
++  contrastive_temperature: 0.1
++  min_match_mass: 0.4
++  nce_weight: 1.0
++  mass_weight: 1.0
++  terminal_weight: 0.25
++  cycle_weight: 1.0
++  target_temperature: 0.1
++  content_anchor_weight: 0.1
++
++loss_weights:
++  progress: 0.1
++  match: 0.1
++  boundary: 0.1
++  locator: 0.1
++  selection: 0.001
++  invariance: 0.05
++  requirement_consistency: 0.05
++
++contracts:
++  supervision_mode: weak_progress
++  actor_query_unroll_steps: 1
++  visual_history: sparse_reference_current
++  forbid_progress_chunk_index: true
++  forbid_progress_source_time: true
++  forbid_progress_action_tokens: true
++  privileged_training_targets: false
++  recovery_episode_prompt_eligible: false
++  checkpoint_policy: fixed_final_epoch_ema
++
++effect_repair:
++  contract_id: MCR-20261006-REFSCALE-01
++  reference_progress_view: native
++  verifier_interface_normalization: layer_norm
++  normalization_eps: 0.00001
++  legacy_reference_diagnostic: false
+--- /dev/null
++++ b/implementation/tests/test_refscale_baseline.py
+@@ -0,0 +1,89 @@
++"""Independent original-source parity tests for unchanged execution behavior."""
++import copy,hashlib,importlib.util,os,subprocess,sys
++from pathlib import Path
++import unittest
++import torch
++from tsbpp.history_features import NativeHistoryFeatures
++from tsbpp.evidence import PromptEffectVerifier
++from tsbpp.refscale_protocol import model_for_arm
++from test_refscale_contract import TinyNativeObservation,history_fixture
++
++BASE='ac98053f79cc81c6652fe67214c30e4e66a5745a'
++SHAS={'history_features.py':'411b2ae46180c5ed0b286421c7fba0b990503a26',
++      'evidence.py':'87f1450f37d1a3c678fc6cb85d58c33a6e9f9b71'}
++
++def original_module(filename):
++    override=os.environ.get('TSBPP_REFSCALE_BASELINE_DIR')
++    if override:
++        raw=(Path(override)/filename).read_bytes()
++    else:
++        root=Path(__file__).resolve().parents[2]
++        raw=subprocess.run(['git','show',f'{BASE}:implementation/tsbpp/{filename}'],cwd=root,
++                           check=True,capture_output=True).stdout
++    observed=hashlib.sha1(f'blob {len(raw)}\0'.encode()+raw).hexdigest()
++    if observed!=SHAS[filename]:raise ValueError('Independent original source hash mismatch')
++    import types
++    name='tsbpp._refscale_original_'+filename[:-3]
++    mod=types.ModuleType(name);mod.__file__=f'{BASE}:{filename}';sys.modules[name]=mod
++    exec(compile(raw,mod.__file__,'exec'),mod.__dict__)
++    return mod
++
++class BaselineTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.old_history=original_module('history_features.py')
++        cls.old_evidence=original_module('evidence.py');torch.set_num_threads(2)
++
++    def test_original_history_output_gradients_update_and_rng(self):
++        torch.manual_seed(401)
++        e=TinyNativeObservation();old=self.old_history.NativeHistoryFeatures(4,8,2,hidden_dim=7)
++        new=NativeHistoryFeatures(4,8,2,hidden_dim=7);new.load_state_dict(old.state_dict(),strict=True)
++        enew=copy.deepcopy(e);obs,kw=history_fixture()
++        oldopt=torch.optim.AdamW(list(old.parameters())+list(e.parameters()),lr=.002)
++        newopt=torch.optim.AdamW(list(new.parameters())+list(enew.parameters()),lr=.002)
++        rng=torch.get_rng_state().clone();a=old(e,obs,**kw);end=torch.get_rng_state().clone()
++        torch.set_rng_state(rng);b=new.encode_views(enew,obs,**kw).execution_view()
++        self.assertTrue(torch.equal(end,torch.get_rng_state()))
++        for left,right in zip(a,b):torch.testing.assert_close(left,right,rtol=0,atol=0)
++        a[0].square().mean().backward();b[0].square().mean().backward()
++        for left,right in zip(list(old.parameters())+list(e.parameters()),list(new.parameters())+list(enew.parameters())):
++            if left.grad is None:self.assertIsNone(right.grad)
++            else:torch.testing.assert_close(left.grad,right.grad,rtol=0,atol=0)
++        oldopt.step();newopt.step()
++        for left,right in zip(list(old.parameters())+list(e.parameters()),list(new.parameters())+list(enew.parameters())):
++            torch.testing.assert_close(left,right,rtol=0,atol=0)
++        self.assertEqual(e.calls,enew.calls)
++
++    def test_none_mode_matches_original_verifier_full_backward(self):
++        torch.manual_seed(9);old=self.old_evidence.PromptEffectVerifier(8,2,2,7)
++        new=PromptEffectVerifier(8,2,2,7,interface_normalization='none');new.load_state_dict(old.state_dict(),strict=True)
++        g=torch.randn(2,3,2,8,requires_grad=True);e=torch.randn(2,4,8,requires_grad=True)
++        gn=g.detach().clone().requires_grad_();en=e.detach().clone().requires_grad_()
++        tv=torch.tensor([[True,True,False],[True,False,False]]);ev=torch.tensor([[True,True,False,False],[True,False,True,False]])
++        a=old(g,e,tv,ev);b=new(gn,en,tv,ev)
++        torch.testing.assert_close(a['logits'],b['logits'],rtol=0,atol=0)
++        self.assertTrue(torch.equal(a['valid'],b['valid']))
++        a['logits'].square().sum().backward();b['logits'].square().sum().backward()
++        torch.testing.assert_close(g.grad,gn.grad,rtol=0,atol=0);torch.testing.assert_close(e.grad,en.grad,rtol=0,atol=0)
++        for x,y in zip(old.parameters(),new.parameters()):torch.testing.assert_close(x.grad,y.grad,rtol=0,atol=0)
++
++    def test_matrix_changes_only_explicit_model_fields(self):
++        model=dict(_target_='tsbpp.structured_factory.build_joint_policy',supervision_mode='weak_progress',unroll_steps=1,
++            approved_sidecars={},loss_supervision_provider=None,loss_weights={'match':.1},
++            encoder_config={'locator_source':'native_current','verifier_config':{'layers':2}},
++            native_model_config={'note':'untouched'},runtime_config={'threshold':.7})
++        original=copy.deepcopy(model)
++        for arm in 'ABCD':
++            c=model_for_arm(model,arm)
++            self.assertEqual(c['loss_weights'],model['loss_weights']);self.assertEqual(c['runtime_config'],model['runtime_config'])
++            self.assertEqual(c['native_model_config'],model['native_model_config'])
++            self.assertEqual(c['encoder_config']['verifier_config']['layers'],2)
++        self.assertEqual(model,original)
++        self.assertTrue(model_for_arm(model,'A')['allow_legacy_reference_diagnostic'])
++        self.assertFalse(model_for_arm(model,'D')['allow_legacy_reference_diagnostic'])
++
++    def test_matrix_does_not_convert_privileged_or_old_static_run(self):
++        with self.assertRaises(ValueError):model_for_arm({'supervision_mode':'privileged_diagnostic'},'D')
++        with self.assertRaises(ValueError):model_for_arm({},'E')
++
++if __name__=='__main__':unittest.main()
+--- /dev/null
++++ b/implementation/tests/test_refscale_contract.py
+@@ -0,0 +1,255 @@
++"""REFSCALE source-module regressions with explicit synthetic observations.
++
++Normal execution imports actual tsbpp modules and pinned BPP attention code.
++The local audit runner supplies only the copied, hash-verified BPP decoder and
++an explicit small native-observation double. No actual LIBERO data are used.
++"""
++import copy
++from dataclasses import replace
++from types import SimpleNamespace
++import unittest
++from unittest.mock import patch
++
++import torch
++from torch import nn
++import torch.nn.functional as F
++
++from tsbpp.history_features import NativeHistoryFeatures, HistoryFeatureViews
++from tsbpp.training_reference import ObservedTrainingReference, validate_reference_support, training_reference_context
++from tsbpp.evidence import PromptEffectVerifier
++from tsbpp.refscale_diagnostics import (VerifierActivationCapture, boundary_readout_summary,
++                                        effect_objective_summary)
++
++
++class TinyNativeObservation(nn.Module):
++    """Explicit test double, not a downloaded BPP backbone."""
++    def __init__(self,dim=8):
++        super().__init__(); self.rgb=nn.Linear(3,dim);self.prop=nn.Linear(2,dim);self.calls=0
++    def forward(self,obs,*,rgb_keys,low_dim_keys):
++        self.calls+=1
++        v=self.rgb(obs['cam'].mean((-2,-1))); p=self.prop(obs['prop'])
++        return torch.stack((v,p),dim=2),None
++
++
++def history_fixture(device='cpu'):
++    b,w=3,2
++    obs={'cam':torch.randn(b,w,2,3,2,2,device=device), 'prop':torch.randn(b,w,2,2,device=device)}
++    observed=torch.tensor([[1,1],[0,0],[1,0]],dtype=torch.bool,device=device)
++    pair=observed[...,None].expand(-1,-1,2).clone()
++    for value in obs.values():
++        value.masked_fill_(~pair.reshape(*pair.shape,*([1]*(value.ndim-3))),float('nan'))
++    actions=torch.randn(b,w,4,device=device)
++    actions[~observed]=float('nan')
++    return obs,dict(rgb_keys=('cam',),low_dim_keys=('prop',),pair_valid=pair,
++        observation_offsets=torch.tensor([[-1.,0.],[0.,0.],[-.5,0.]],device=device),
++        executed_actions=actions,action_valid=observed,
++        action_offsets=torch.tensor([[-1.,0.],[0.,0.],[-.5,0.]],device=device))
++
++
++class HistoryViewsTests(unittest.TestCase):
++    def setUp(self):torch.manual_seed(42);torch.set_num_threads(2)
++
++    def test_native_view_matches_pre_decoration_same_call(self):
++        encoder=TinyNativeObservation();h=NativeHistoryFeatures(4,8,2,hidden_dim=7)
++        obs,kw=history_fixture(); seen=[]
++        with patch.object(encoder,'forward',wraps=encoder.forward) as call:
++            handle=encoder.register_forward_hook(lambda _m,_a,o:seen.append(o[0]))
++            views=h.encode_views(encoder,obs,**kw);handle.remove()
++        self.assertIsInstance(views,HistoryFeatureViews);self.assertEqual(call.call_count,1)
++        observed=kw['pair_valid'][...,-1]
++        torch.testing.assert_close(views.native_observations[observed],seen[0][:,0],rtol=0,atol=0)
++        self.assertFalse(torch.allclose(views.tokens[:,:2][observed],seen[0][:,0]))
++        self.assertTrue(torch.equal(views.native_valid,views.valid[:,:2]))
++        self.assertTrue(torch.isfinite(views.tokens).all());self.assertTrue(torch.isfinite(views.native_observations).all())
++
++    def test_execution_tuple_unchanged_rng_and_gradients(self):
++        encoder=TinyNativeObservation();h=NativeHistoryFeatures(4,8,2,hidden_dim=7)
++        e2=copy.deepcopy(encoder);h2=copy.deepcopy(h);obs,kw=history_fixture()
++        rng=torch.get_rng_state().clone();actual=h(encoder,obs,**kw)
++        after=torch.get_rng_state().clone();torch.set_rng_state(rng)
++        views=h2.encode_views(e2,obs,**kw)
++        for a,b in zip(actual,views.execution_view()):torch.testing.assert_close(a,b,rtol=0,atol=0)
++        self.assertTrue(torch.equal(after,torch.get_rng_state()))
++        actual[0].square().sum().backward();views.tokens.square().sum().backward()
++        for a,b in zip(list(h.parameters())+list(encoder.parameters()),list(h2.parameters())+list(e2.parameters())):
++            if a.grad is None:self.assertIsNone(b.grad)
++            else:torch.testing.assert_close(a.grad,b.grad,rtol=0,atol=0)
++
++    def test_native_gradient_does_not_train_history_decorations(self):
++        e=TinyNativeObservation();h=NativeHistoryFeatures(4,8,2,hidden_dim=7);obs,kw=history_fixture()
++        views=h.encode_views(e,obs,**kw);views.native_observations.square().sum().backward()
++        self.assertTrue(all(p.grad is None for p in h.parameters()))
++        self.assertTrue(any(p.grad is not None and p.grad.any() for p in e.parameters()))
++
++    def test_all_observations_missing_never_calls_encoder(self):
++        e=TinyNativeObservation();h=NativeHistoryFeatures(4,8,2);obs,kw=history_fixture()
++        kw['pair_valid'].zero_();kw['action_valid'].zero_()
++        v=h.encode_views(e,obs,**kw)
++        self.assertEqual(e.calls,0);self.assertFalse(v.valid.any());self.assertFalse(v.native_valid.any())
++        self.assertEqual(float(v.native_observations.abs().sum()),0.)
++
++    def test_sparse_rgb_mask_is_identical_for_both_views(self):
++        e=TinyNativeObservation();h=NativeHistoryFeatures(4,8,2);obs,kw=history_fixture()
++        kw['rgb_valid']=torch.tensor([[True,False],[False,False],[True,False]])
++        v=h.encode_views(e,obs,**kw)
++        self.assertTrue(torch.equal(v.native_valid,v.valid[:,:2]))
++        self.assertEqual(float(v.native_observations[0,1,0].abs().sum()),0.)
++        self.assertEqual(float(v.tokens[0,1,0].abs().sum()),0.)
++        self.assertTrue(v.native_valid[0,1,1])
++
++
++class ReferenceTests(unittest.TestCase):
++    def make(self):
++        tokens=torch.randn(3,2,8);valid=torch.tensor([[1,1],[0,0],[1,1]],dtype=torch.bool)
++        ids=(SimpleNamespace(observation_index=1,observation_time=.05),None,
++             SimpleNamespace(observation_index=3,observation_time=.15))
++        ref=ObservedTrainingReference(ids,tokens,valid,native_tokens=tokens+2,native_valid=valid.clone())
++        return ref,dict(observation_index=torch.tensor([4,4,4]),observation_time=torch.tensor([.2,.2,.2],dtype=torch.double))
++
++    def test_distinct_views_same_source_rows_and_mask(self):
++        ref,k=self.make();p=validate_reference_support(ref,**k,require_native=True)
++        self.assertEqual(p.tolist(),[True,False,True]);r=ref.rows([2,0])
++        self.assertEqual([x.observation_index for x in r.identities],[3,1])
++        torch.testing.assert_close(r.native_tokens,ref.native_tokens[[2,0]])
++        native,_=r.progress_view();self.assertIs(native,r.native_tokens)
++
++    def test_legacy_view_requires_explicit_diagnostic_flag(self):
++        ref,k=self.make()
++        with self.assertRaisesRegex(ValueError,'diagnostic'):ref.progress_view(mode='legacy_history_diagnostic')
++        v,_=ref.progress_view(mode='legacy_history_diagnostic',allow_legacy_diagnostic=True)
++        self.assertIs(v,ref.tokens)
++
++    def test_missing_native_never_falls_back(self):
++        ref,k=self.make();ref=replace(ref,native_tokens=None,native_valid=None)
++        validate_reference_support(ref,**k)
++        with self.assertRaisesRegex(ValueError,'native'):validate_reference_support(ref,**k,require_native=True)
++        with self.assertRaisesRegex(ValueError,'native'):ref.progress_view()
++
++    def test_mismatched_native_mask_or_missing_half_is_rejected(self):
++        ref,k=self.make()
++        with self.assertRaises(ValueError):validate_reference_support(replace(ref,native_valid=~ref.valid),**k)
++        with self.assertRaises(ValueError):validate_reference_support(replace(ref,native_tokens=None),**k)
++        with self.assertRaises(ValueError):replace(ref,native_valid=None).rows([0])
++
++    def test_source_presence_errors_are_not_masked_away(self):
++        ref,k=self.make();valid=ref.valid.clone();valid[0]=False
++        with self.assertRaisesRegex(ValueError,'identity/token'):validate_reference_support(
++            replace(ref,valid=valid,native_valid=valid.clone()),**k)
++
++    def test_supported_native_nan_rejected_padding_nan_allowed(self):
++        ref,k=self.make();native=ref.native_tokens.clone();native[1]=float('nan')
++        validate_reference_support(replace(ref,native_tokens=native),**k)
++        native[0,0,0]=float('nan')
++        with self.assertRaisesRegex(ValueError,'finite'):validate_reference_support(replace(ref,native_tokens=native),**k)
++
++    def test_context_continues_using_enriched_view_and_strict_past(self):
++        ref,k=self.make();x=ref.tokens.clone().requires_grad_();ref=replace(ref,tokens=x)
++        ctx=SimpleNamespace() # use a genuine dataclass for replace()
++        from dataclasses import make_dataclass
++        C=make_dataclass('C',[(n,object) for n in ('history_tokens','history_offsets','history_valid','active_mask','reference_mask')])
++        context=C(torch.zeros(3,1,2,8),torch.zeros(3,1,dtype=torch.double),
++                  torch.ones(3,1,2,dtype=torch.bool),torch.ones(3,dtype=torch.bool),torch.zeros(3,1,dtype=torch.bool))
++        step=SimpleNamespace(comparison_reference=ref,query_valid=torch.ones(3,dtype=torch.bool),**k)
++        out,_,present=training_reference_context(step,context)
++        torch.testing.assert_close(out.history_tokens[present,-1],x[present])
++        out.history_tokens.sum().backward();self.assertTrue(x.grad[present].any())
++        step.observation_time=torch.tensor([.04,.2,.2])
++        with self.assertRaisesRegex(ValueError,'strictly past'):training_reference_context(step,context)
++
++    def test_zero_width_support_placeholder_not_fabricated(self):
++        ref,k=self.make();r=replace(ref,tokens=ref.tokens[...,:0],native_tokens=ref.native_tokens[...,:0])
++        validate_reference_support(r,**k,require_native=True)
++        self.assertEqual(r.native_tokens.shape[-1],0)
++
++
++class VerifierScaleTests(unittest.TestCase):
++    def setUp(self):torch.manual_seed(92);torch.set_num_threads(2)
++    def inputs(self,device='cpu',dtype=torch.float32):
++        g=torch.randn(3,2,2,8,device=device,dtype=dtype,requires_grad=True)
++        e=torch.randn(3,3,8,device=device,dtype=dtype,requires_grad=True)
++        tv=torch.tensor([[1,1],[1,0],[0,0]],dtype=torch.bool,device=device)
++        ev=torch.tensor([[1,1,0],[0,0,0],[1,0,0]],dtype=torch.bool,device=device)
++        return g,e,tv,ev
++
++    def test_only_new_affine_parameters_and_common_rng_identical(self):
++        rng=torch.get_rng_state();old=PromptEffectVerifier(8,2,2,7,interface_normalization='none')
++        end=torch.get_rng_state();torch.set_rng_state(rng)
++        new=PromptEffectVerifier(8,2,2,7,interface_normalization='layer_norm')
++        self.assertTrue(torch.equal(end,torch.get_rng_state()))
++        for key,val in old.state_dict().items():torch.testing.assert_close(val,new.state_dict()[key],rtol=0,atol=0)
++        self.assertEqual(sum(p.numel() for p in new.parameters())-sum(p.numel() for p in old.parameters()),4*8)
++        self.assertIn('score.2.weight',new.state_dict())
++        with self.assertRaises(RuntimeError):new.load_state_dict(old.state_dict(),strict=True)
++
++    def test_masks_survive_affine_bias_and_empty_rows(self):
++        v=PromptEffectVerifier(8,2,2,7,interface_normalization='layer_norm');g,e,tv,ev=self.inputs()
++        with torch.no_grad():v.memory_norm.bias.fill_(9)
++        with VerifierActivationCapture(v,keep_tensors=True) as cap:r=v(g,e,tv,ev)
++        self.assertTrue(torch.equal(r['valid'],tv & ev.any(-1,keepdim=True)))
++        self.assertTrue(torch.equal(r['logits'][~r['valid']],torch.zeros_like(r['logits'][~r['valid']])))
++        self.assertTrue((cap.tensors['compare_memory'][0][:,-1]==0).all())
++        r['logits'].sum().backward();self.assertTrue(torch.isfinite(e.grad).all())
++        self.assertTrue((e.grad[~ev]==0).all())
++
++    def test_all_invalid_does_not_call_compare_or_norm(self):
++        v=PromptEffectVerifier(8,2,2,7,interface_normalization='layer_norm');g,e,tv,ev=self.inputs();tv.zero_()
++        with patch.object(v.compare,'forward',side_effect=AssertionError('invalid forward')):
++            r=v(g,e,tv,ev)
++        self.assertFalse(r['valid'].any());r['logits'].sum().backward()
++        self.assertTrue((g.grad==0).all())
++
++    def test_large_inputs_are_normalized_not_logits_clipped(self):
++        v=PromptEffectVerifier(8,2,2,7,interface_normalization='layer_norm');g,e,tv,ev=self.inputs()
++        with VerifierActivationCapture(v,keep_tensors=True) as cap:r=v(g*1e4,e*1e5,tv,ev)
++        x=cap.tensors['score_input'][0]
++        torch.testing.assert_close(x.mean(-1),torch.zeros(len(x)),atol=2e-6,rtol=0)
++        torch.testing.assert_close(x.square().mean(-1),torch.ones(len(x)),atol=2e-5,rtol=0)
++        r['logits'].sum().backward();self.assertTrue(torch.isfinite(g.grad).all())
++        with torch.no_grad():v.score[2].bias.fill_(100)
++        self.assertTrue((v(g,e,tv,ev)['logits'][r['valid']]>90).all())
++
++    def test_weighted_bce_bias_bound_and_optimizer_includes_norm(self):
++        v=PromptEffectVerifier(8,2,2,7,interface_normalization='layer_norm');g,e,tv,ev=self.inputs()
++        opt=torch.optim.AdamW(v.parameters(),lr=1e-3)
++        before=v.score_input_norm.weight.detach().clone()
++        r=v(g,e,tv,ev);valid=r['valid'];y=torch.rand_like(r['logits']);w=torch.rand_like(y)
++        loss=.1*(F.binary_cross_entropy_with_logits(r['logits'][valid],y[valid],reduction='none')*w[valid]).sum()/w[valid].sum()
++        loss.backward();self.assertLessEqual(v.score[2].bias.grad.abs().item(),.100001)
++        self.assertIsNotNone(v.memory_norm.weight.grad);self.assertIsNotNone(v.score_input_norm.weight.grad)
++        opt.step();self.assertFalse(torch.equal(before,v.score_input_norm.weight))
++
++    def test_cpu_bf16_path(self):
++        v=PromptEffectVerifier(8,2,2,7,interface_normalization='layer_norm');g,e,tv,ev=self.inputs()
++        with torch.autocast('cpu',dtype=torch.bfloat16):r=v(g,e,tv,ev)
++        r['logits'].square().sum().backward()
++        self.assertTrue(torch.isfinite(r['logits']).all());self.assertTrue(torch.isfinite(g.grad).all())
++
++    @unittest.skipUnless(torch.cuda.is_available(),'CUDA device unavailable; not a CPU substitute')
++    def test_cuda_bf16_path(self):
++        v=PromptEffectVerifier(8,2,2,7,interface_normalization='layer_norm').cuda();g,e,tv,ev=self.inputs('cuda')
++        with torch.autocast('cuda',dtype=torch.bfloat16):r=v(g,e,tv,ev)
++        r['logits'].square().sum().backward()
++        self.assertTrue(torch.isfinite(r['logits']).all());self.assertTrue(torch.isfinite(g.grad).all())
++
++    def test_invalid_config_refused(self):
++        with self.assertRaises(ValueError):PromptEffectVerifier(interface_normalization='clip_logits')
++        with self.assertRaises(ValueError):PromptEffectVerifier(normalization_eps=float('nan'))
++
++
++class DiagnosticsTests(unittest.TestCase):
++    def test_interval_target_does_not_imply_frame_peak(self):
++        p=1-.5**(1/20);z=torch.full((20,),torch.logit(torch.tensor(p)))
++        result=boundary_readout_summary(z,torch.ones(1,20,dtype=torch.bool),torch.tensor([.5]),torch.ones(1),
++            threshold=.5,selected_action_indices=torch.zeros(0,dtype=torch.long))
++        row=result['intervals'][0];self.assertAlmostEqual(row['probability_any'],.5,places=5)
++        self.assertEqual(row['above_threshold_count'],0);self.assertEqual(row['extracted_count'],0)
++
++    def test_effect_summary_retains_soft_labels_and_unknown_mask(self):
++        z=torch.tensor([[2.,-2.],[float('nan'),float('nan')]])
++        y=torch.tensor([[.7,.1],[float('nan'),float('nan')]]);w=torch.tensor([[.4,.2],[0.,0.]])
++        d=effect_objective_summary(z,y,w,torch.tensor([[True,True],[False,False]]))
++        self.assertEqual(d['active_entries'],2);self.assertIsNone(d['physical_accuracy'])
++        self.assertLessEqual(d['derivative_l1'],.100001)
++
++
++if __name__=='__main__':unittest.main()
+--- /dev/null
++++ b/implementation/tests/test_refscale_native_integration.py
+@@ -0,0 +1,76 @@
++"""Full-module integrations in the installed pinned BPP environment.
++
++Local CPU-only authoring environment lacks the native package/dependencies; these
++are explicitly skipped there, not replaced by excerpts. SSH must run them with
++native imports and may not accept dependency skips as success.
++"""
++import importlib.util
++import unittest
++from dataclasses import replace
++from unittest.mock import patch
++import torch
++
++NATIVE=all(importlib.util.find_spec(n) is not None for n in ('diffusers','hydra','timm','accelerate'))
++
++@unittest.skipUnless(NATIVE,'Pinned complete BPP dependencies not installed locally')
++class NativeReferenceIntegrationTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        from test_structured_training import make_joint
++        from test_structured_obs_encoder import make_obs
++        from test_weak_auxiliary_contracts_review import WeakAuxiliaryContractReviewTests,auxiliary
++        cls.make_joint=staticmethod(make_joint);cls.make_obs=staticmethod(make_obs)
++        cls.auxiliary=staticmethod(auxiliary);cls.fixture=WeakAuxiliaryContractReviewTests
++        torch.set_num_threads(2)
++
++    def test_native_history_view_matches_real_native_current_last_frame(self):
++        meta,policy=self.make_joint();obs=self.make_obs(meta);b=next(iter(obs.values())).shape[0]
++        history=dict(history_obs={k:v[:,None] for k,v in obs.items()},
++            history_pair_valid=torch.ones(b,1,2,dtype=torch.bool),history_offsets=torch.full((b,1),-.05),
++            history_action_exec=torch.zeros(b,1,policy.action_dim),history_action_valid=torch.ones(b,1,dtype=torch.bool),
++            history_action_offsets=torch.full((b,1),-.05))
++        views=policy.encode_history_views(history)
++        current=policy.obs_encoder.encode_current_observation(policy.normalizer.normalize(obs))
++        m=len(policy.obs_encoder.current_keys)
++        expected=current.reshape(b,2,m,policy.obs_encoder.n_emb)[:,-1]
++        torch.testing.assert_close(views.native_observations[:,0],expected,rtol=2e-5,atol=2e-6)
++        old_api=policy.encode_history(history)
++        for x,y in zip(views.execution_view(),old_api):torch.testing.assert_close(x,y,rtol=2e-5,atol=2e-6)
++
++    def test_actual_auxiliary_calls_native_view_not_enriched(self):
++        f=self.fixture();h,step,enc,scores,current=f.make()
++        ref=step.comparison_reference
++        step.comparison_reference=replace(ref,tokens=ref.tokens+99)
++        seen=[];original=h.obs_encoder.encode_current_progress
++        def record(x,**kw):seen.append(x.detach().clone());return original(x,**kw)
++        h.obs_encoder.encode_current_progress=record
++        self.auxiliary(h,step,enc,scores,current)
++        torch.testing.assert_close(seen[1],ref.native_tokens,rtol=0,atol=0)
++        h.reference_progress_view='legacy_history_diagnostic';h.allow_legacy_reference_diagnostic=True
++        seen.clear();self.auxiliary(h,step,enc,scores,current)
++        torch.testing.assert_close(seen[1],ref.tokens+99,rtol=0,atol=0)
++
++    def test_actual_native_optimizer_and_ema_include_both_norms(self):
++        from tsbpp.evidence import PromptEffectVerifier
++        from diffusers.training_utils import EMAModel
++        meta,policy=self.make_joint();old=policy.obs_encoder.verifier
++        layer=old.compare.layers[0]
++        new=PromptEffectVerifier(policy.obs_encoder.n_emb,layer.self_attn.num_heads,len(old.compare.layers),
++            old.score[0].out_features,interface_normalization='layer_norm')
++        # Explicit fixture initialization transfer only, never a production
++        # checkpoint migration. Assert the exact four expected new tensors.
++        missing=new.load_state_dict(old.state_dict(),strict=False)
++        self.assertEqual(set(missing.missing_keys),{'memory_norm.weight','memory_norm.bias','score_input_norm.weight','score_input_norm.bias'})
++        self.assertEqual(missing.unexpected_keys,[]);policy.obs_encoder.verifier=new
++        optimizer=policy.get_optimizer(lr=1e-4,weight_decay=.01)
++        ids=[id(p) for group in optimizer.param_groups for p in group['params']]
++        self.assertEqual(len(ids),len(set(ids)))
++        for p in list(new.memory_norm.parameters())+list(new.score_input_norm.parameters()):self.assertEqual(ids.count(id(p)),1)
++        parameters=list(policy.parameters());ema=EMAModel(parameters)
++        index=next(i for i,p in enumerate(parameters) if p is new.score_input_norm.weight)
++        before=ema.shadow_params[index].clone()
++        with torch.no_grad():new.score_input_norm.weight.add_(.01)
++        ema.step(parameters)
++        self.assertFalse(torch.equal(before,ema.shadow_params[index]))
++
++if __name__=='__main__':unittest.main()
+--- a/implementation/tsbpp/evidence.py
++++ b/implementation/tsbpp/evidence.py
+@@ -122,10 +122,24 @@
+
+ class PromptEffectVerifier(nn.Module):
+     def __init__(self, dim: int = 768, heads: int = 8,
+-                 layers: int = 2, hidden: int = 256):
++                 layers: int = 2, hidden: int = 256, *,
++                 interface_normalization: str = "none", normalization_eps: float = 1e-5):
+         super().__init__()
++        if interface_normalization not in {"none", "layer_norm"}:
++            raise ValueError('Choose explicit none or layer_norm Verifier interfaces')
++        if not math.isfinite(normalization_eps) or normalization_eps <= 0:
++            raise ValueError('Verifier normalization epsilon must be finite and positive')
++        self.interface_normalization = interface_normalization
++        self.normalization_eps = float(normalization_eps)
+         self.compare = make_decoder(dim, heads, layers)
+         self.score = nn.Sequential(nn.Linear(dim, hidden), nn.GELU(), nn.Linear(hidden, 1))
++        # A reviewed network candidate, NOT an equivalent numerical patch.
++        # Keeping names outside score preserves score.0 / score.2 provenance.
++        # No logit clipping, hidden-channel deletion, new labels or new teacher.
++        self.memory_norm = (nn.LayerNorm(dim, eps=normalization_eps)
++            if interface_normalization == "layer_norm" else nn.Identity())
++        self.score_input_norm = (nn.LayerNorm(dim, eps=normalization_eps)
++            if interface_normalization == "layer_norm" else nn.Identity())
+
+     def forward(self, interactions: Tensor, evidence: Tensor,
+                 transition_valid: Tensor, evidence_valid: Tensor):
+@@ -147,10 +161,14 @@
+         # Zero placeholders remain explicitly invalid and cannot be used as labels.
+         logits = flat.flatten(1)[:, :0].sum(-1)
+         if selected.numel():
+-            memory = memory.masked_fill(~memory_valid.unsqueeze(-1), 0)
+-            decoded = self.compare(flat[selected], memory[selected],
+-                                   memory_key_padding_mask=~memory_valid[selected])
+-            values = self.score(decoded.mean(1)).squeeze(-1)
++            selected_valid = memory_valid[selected]
++            memory = memory[selected].masked_fill(~selected_valid.unsqueeze(-1), 0)
++            memory = self.memory_norm(memory)
++            # Affine normalization must not turn padded memory into evidence.
++            memory = memory.masked_fill(~selected_valid.unsqueeze(-1), 0)
++            decoded = self.compare(flat[selected], memory,
++                                   memory_key_padding_mask=~selected_valid)
++            values = self.score(self.score_input_norm(decoded.mean(1))).squeeze(-1)
+             # CUDA autocast may emit bf16 scores with fp32 residual tokens.
+             # Preserve the output contract and gradient path through the cast.
+             logits = logits.index_copy(0, selected, values.to(logits.dtype))
+--- a/implementation/tsbpp/history_features.py
++++ b/implementation/tsbpp/history_features.py
+@@ -5,8 +5,30 @@
+ CURRENT branch is unchanged. Executed actions have their own actual clock slot,
+ not the observation's clock. Target actions are not an input to this module.
+ """
++from dataclasses import dataclass
++
+ import torch
+-from torch import nn
++from torch import Tensor, nn
++
++
++@dataclass(frozen=True)
++class HistoryFeatureViews:
++    """Two views of the SAME observed frames, produced by ONE native encoding.
++
++    tokens/offsets/valid: unchanged enriched execution-history interface,
++        [B,2W,M,D] / [B,2W] / [B,2W,M], including real action slots.
++    native_observations/native_valid: native CLS and native proprio projections,
++        [B,W,M,D] / [B,W,M]. No history MLP, history embedding or action tokens.
++    Invalid entries are zero storage with a false mask, not observations.
++    """
++    tokens: Tensor
++    offsets: Tensor
++    valid: Tensor
++    native_observations: Tensor
++    native_valid: Tensor
++
++    def execution_view(self):
++        return self.tokens, self.offsets, self.valid
+
+
+ class NativeHistoryFeatures(nn.Module):
+@@ -22,7 +44,22 @@
+     def forward(self, current_encoder, obs, *, rgb_keys, low_dim_keys,
+                 pair_valid, observation_offsets, executed_actions,
+                 action_valid, action_offsets, rgb_features=None, rgb_valid=None):
+-        """Return tokens[B,2W,M,D], offsets[B,2W], valid[B,2W,M].
++        """Preserve the execution-history tuple used by training and the runner.
++
++        This is not a fallback for progress encoding. Progress consumers must
++        explicitly call encode_views and use native_observations/native_valid.
++        """
++        return self.encode_views(current_encoder, obs, rgb_keys=rgb_keys,
++            low_dim_keys=low_dim_keys, pair_valid=pair_valid,
++            observation_offsets=observation_offsets, executed_actions=executed_actions,
++            action_valid=action_valid, action_offsets=action_offsets,
++            rgb_features=rgb_features, rgb_valid=rgb_valid).execution_view()
++
++    def encode_views(self, current_encoder, obs, *, rgb_keys, low_dim_keys,
++                     pair_valid, observation_offsets, executed_actions,
++                     action_valid, action_offsets, rgb_features=None,
++                     rgb_valid=None) -> HistoryFeatureViews:
++        """Return explicit native-observation and enriched-execution views.
+
+         obs fields are [B,W,2,*shape], masks [B,W,2] and [B,W]. The first
+         W slots are real observations; the next W hold one executed-action
+@@ -64,6 +101,7 @@
+         if modalities + 1 != self.modality_embedding.num_embeddings:
+             raise ValueError("History modalities differ from the registered camera/proprio/action IDs")
+         observation_tokens = executed_actions.new_zeros(batch, window, modalities, dim)
++        native_observations = executed_actions.new_zeros(batch, window, modalities, dim)
+         if bool(observed.any()):
+             if rgb_features is None:
+                 features, _ = current_encoder(selected, rgb_keys=rgb_keys, low_dim_keys=low_dim_keys)
+@@ -74,6 +112,10 @@
+                     rgb_keys=rgb_keys, low_dim_keys=low_dim_keys)
+             if features.shape != (int(observed.sum()), 1, modalities, dim):
+                 raise ValueError("History requires native per-frame CLS and low-dimensional tokens")
++            # Capture before history decorations. This is a live graph view,
++            # not a second visual forward and not a detached cached feature.
++            native_observations = native_observations.to(features.dtype)
++            native_observations[observed] = features[:, 0]
+             features = torch.cat((features[:, :, :len(rgb_keys)],
+                                   self.proprio_projection(features[:, :, len(rgb_keys):])), dim=2)
+             observation_tokens = observation_tokens.to(features.dtype)
+@@ -92,4 +134,7 @@
+         tokens = torch.cat((observation_tokens, action_tokens), dim=1)
+         offsets = torch.cat((observation_offsets.masked_fill(~observed, 0),
+                              action_offsets.masked_fill(~action_valid, 0)), dim=1)
+-        return tokens, offsets, torch.cat((observation_mask, action_mask), dim=1)
++        native_observations = native_observations.masked_fill(~observation_mask[..., None], 0)
++        return HistoryFeatureViews(tokens, offsets,
++            torch.cat((observation_mask, action_mask), dim=1),
++            native_observations, observation_mask.clone())
+--- /dev/null
++++ b/implementation/tsbpp/refscale_diagnostics.py
+@@ -0,0 +1,150 @@
++"""Opt-in, detached diagnostics for MCR-20261006-REFSCALE-01.
++
++These functions do NOT produce supervision, add loss terms, change thresholds,
++choose a checkpoint, or run an optimizer. Call only from bounded diagnostic
++code, not every production update. Unknown support is never a negative label.
++"""
++from __future__ import annotations
++import math
++from collections import defaultdict
++from contextlib import AbstractContextManager
++
++import torch
++from torch import Tensor
++import torch.nn.functional as F
++
++
++@torch.no_grad()
++def activation_summary(value: Tensor, valid: Tensor | None = None) -> dict:
++    x = value.detach()
++    if valid is not None:
++        if valid.dtype != torch.bool or valid.shape != x.shape[:-1]:
++            raise ValueError('Activation support must be bool and match all non-feature axes')
++        x = x[valid]
++    x = x.float()
++    out = dict(shape=list(value.shape), supported_values=x.numel(), dtype=str(value.dtype))
++    if not x.numel():
++        return dict(out, finite=True, rms=None, mean=None, std=None, max_abs=None)
++    finite = bool(torch.isfinite(x).all())
++    if not finite:
++        return dict(out, finite=False, rms=None, mean=None, std=None, max_abs=None)
++    return dict(out, finite=True, rms=float(x.square().mean().sqrt()), mean=float(x.mean()),
++                std=float(x.std(unbiased=False)), max_abs=float(x.abs().max()))
++
++
++@torch.no_grad()
++def effect_objective_summary(logits, targets, weights, valid, *, coefficient=.1, eps=1e-8):
++    """Summarize exact loss-side tensors; inputs must be captured at consumption.
++
++    No target rounding and no class-balancing rewrite. 'positive' uses an
++    explicitly diagnostic y>=.5 split, not a physical-success label.
++    """
++    if not (logits.shape == targets.shape == weights.shape == valid.shape) or valid.dtype != torch.bool:
++        raise ValueError('Effect diagnostics need aligned z/y/w/bool validity')
++    if not math.isfinite(coefficient) or coefficient < 0 or not math.isfinite(eps) or eps <= 0:
++        raise ValueError('Invalid loss coefficient or epsilon')
++    if not torch.isfinite(weights).all() or (weights < 0).any():
++        raise ValueError('Weights must be finite nonnegative')
++    active = valid & (weights > 0)
++    z, y, w = logits[active].float(), targets[active].float(), weights[active].float()
++    if not torch.isfinite(z).all() or not torch.isfinite(y).all() or ((y < 0) | (y > 1)).any():
++        raise ValueError('Supported logits/soft targets must be finite and targets in [0,1]')
++    if not z.numel():
++        return dict(active_entries=0, weight_sum=0., loss=None, weighted_target_mean=None,
++                    derivative_l1=0., final_bias_derivative=0., physical_accuracy=None)
++    den = w.sum().clamp_min(eps)
++    grad = coefficient*w/den*(z.sigmoid()-y)
++    loss = (F.binary_cross_entropy_with_logits(z, y, reduction='none')*w).sum()/den
++    return dict(active_entries=z.numel(), weight_sum=float(w.sum()), loss=float(loss),
++                constant_half_bce=math.log(2), weighted_target_mean=float((w*y).sum()/den),
++                effective_sample_size=float(w.sum().square()/w.square().sum().clamp_min(eps)),
++                diagnostic_positive_weight=float(w[y >= .5].sum()),
++                diagnostic_negative_weight=float(w[y < .5].sum()),
++                logit_min=float(z.min()), logit_max=float(z.max()), logit_mean=float(z.mean()),
++                derivative_l1=float(grad.abs().sum()), final_bias_derivative=float(grad.sum()),
++                derivative_bound=coefficient, physical_accuracy=None)
++
++
++@torch.no_grad()
++def boundary_readout_summary(logits, chunk_masks, targets, weights, *, threshold,
++                             selected_action_indices=None, eps=1e-6):
++    """Noisy-OR vs peak readout audit; it does NOT insert or delete boundaries.
++
++    selected_action_indices must be the existing extractor's real output.
++    Raw threshold crossings are not confused with NMS/feasibility acceptance.
++    """
++    if (logits.ndim != 1 or chunk_masks.dtype != torch.bool or chunk_masks.ndim != 2
++            or chunk_masks.shape[1] != len(logits) or len(chunk_masks) != len(targets)
++            or targets.shape != weights.shape or targets.ndim != 1
++            or not 0 <= threshold <= 1 or not 0 < eps < .5):
++        raise ValueError('Boundary diagnostic axes or settings disagree')
++    if not torch.isfinite(weights).all() or (weights < 0).any():
++        raise ValueError('Boundary weights must be finite nonnegative')
++    selected = torch.zeros_like(logits, dtype=torch.bool)
++    if selected_action_indices is not None:
++        if (selected_action_indices.dtype != torch.long or selected_action_indices.ndim != 1
++                or ((selected_action_indices < 0) | (selected_action_indices >= len(logits))).any()):
++            raise ValueError('Extracted boundary indices outside real action axis')
++        selected[selected_action_indices] = True
++    rows=[]
++    with torch.autocast(device_type=logits.device.type, enabled=False):
++        for i, mask in enumerate(chunk_masks):
++            x=logits[mask].detach().float()
++            if not x.numel() or weights[i] <= 0:
++                rows.append(dict(interval=i, supported=False, action_count=x.numel()))
++                continue
++            if not torch.isfinite(x).all() or not torch.isfinite(targets[i]) or not 0 <= targets[i] <= 1:
++                raise ValueError('Invalid supported boundary data')
++            raw=1-F.logsigmoid(-x).sum().exp(); bounded=raw.clamp(eps,1-eps)
++            p=x.sigmoid(); maximum=p.max()
++            rows.append(dict(interval=i,supported=True,action_count=x.numel(),
++                target=float(targets[i]),weight=float(weights[i]),probability_any=float(raw),
++                probability_clamped=float(bounded),maximum_frame_probability=float(maximum),
++                clamp_active=bool(raw < eps or raw > 1-eps),
++                above_threshold_count=int((p >= threshold).sum()),
++                extracted_count=None if selected_action_indices is None else int(selected[mask].sum()),
++                probability_target_abs_error=float((bounded-targets[i]).abs())))
++    return dict(semantics='diagnostic_not_boundary_supervision',threshold=float(threshold),intervals=rows)
++
++
++class VerifierActivationCapture(AbstractContextManager):
++    """Bounded read-only hooks on the actual selected Verifier forward.
++
++    Every stored tensor is detached to CPU. The returned diagnostics may cause
++    synchronization and MUST NOT be enabled in a throughput measurement.
++    """
++    def __init__(self, verifier, *, keep_tensors=False):
++        self.verifier=verifier; self.keep_tensors=bool(keep_tensors)
++        self.records=defaultdict(list); self.tensors=defaultdict(list); self.handles=[]
++
++    def _record(self,name,x):
++        self.records[name].append(activation_summary(x))
++        if self.keep_tensors:self.tensors[name].append(x.detach().cpu().clone())
++
++    def __enter__(self):
++        if self.handles:raise RuntimeError('Capture is non-reentrant')
++        def compare_pre(_m,args,kwargs):
++            valid=~kwargs['memory_key_padding_mask']
++            # memory here is already normalized and re-masked when enabled.
++            x=args[1]
++            self.records['compare_memory'].append(activation_summary(x,valid))
++            if self.keep_tensors:self.tensors['compare_memory'].append(x.detach().cpu().clone())
++        self.handles.append(self.verifier.compare.register_forward_pre_hook(compare_pre,with_kwargs=True))
++        self.handles.append(self.verifier.compare.register_forward_hook(
++            lambda _m,_a,o:self._record('decoded',o)))
++        self.handles.append(self.verifier.score.register_forward_pre_hook(
++            lambda _m,a:self._record('score_input',a[0])))
++        def hidden(_m,_a,o):
++            self._record('score_hidden',o)
++            x=o.detach().float(); energy=x.square().sum(0); total=energy.sum()
++            self.records['hidden_channels'].append(dict(
++                positive_channels=int((x>0).any(0).sum()),
++                maximum_energy_channel=None if not total>0 else int(energy.argmax()),
++                maximum_energy_fraction=None if not total>0 else float(energy.max()/total)))
++        self.handles.append(self.verifier.score[1].register_forward_hook(hidden))
++        return self
++
++    def __exit__(self,*exc):
++        for handle in self.handles:handle.remove()
++        self.handles.clear()
++        return False
+--- /dev/null
++++ b/implementation/tsbpp/refscale_protocol.py
+@@ -0,0 +1,37 @@
++"""Explicit, non-fallback model recipes for the approved 2x2 diagnostic.
++
++No optimizer, data selection, sampling, loss coefficients or inference thresholds
++are changed. A/C reproduce old reference semantics for bounded diagnostics only.
++None of the four arms is a success claim. Formal preparation accepts D only.
++"""
++import copy
++
++CONTRACT_ID='MCR-20261006-REFSCALE-01'
++ARMS={
++    'A':('legacy_history_diagnostic','none'),
++    'B':('native','none'),
++    'C':('legacy_history_diagnostic','layer_norm'),
++    'D':('native','layer_norm'),
++}
++
++
++def model_for_arm(model_config, arm):
++    if arm not in ARMS:
++        raise ValueError('Arm must be A, B, C or D')
++    cfg=copy.deepcopy(model_config)
++    if (cfg.get('_target_')!='tsbpp.structured_factory.build_joint_policy'
++            or cfg.get('supervision_mode')!='weak_progress'
++            or cfg.get('unroll_steps')!=1
++            or cfg.get('loss_supervision_provider') is not None
++            or cfg.get('approved_sidecars')):
++        raise ValueError('Diagnostic requires the existing U1 W policy, no W-static/P provider')
++    view,norm=ARMS[arm]
++    cfg['reference_progress_view']=view
++    cfg['allow_legacy_reference_diagnostic']=view!='native'
++    enc=cfg['encoder_config']
++    if enc.get('locator_source')!='native_current':
++        raise ValueError('Native-current locator contract required')
++    verifier=dict(enc.get('verifier_config') or {})
++    verifier.update(interface_normalization=norm,normalization_eps=1e-5)
++    enc['verifier_config']=verifier
++    return cfg
+--- a/implementation/tsbpp/training_reference.py
++++ b/implementation/tsbpp/training_reference.py
+@@ -4,14 +4,18 @@
+ physical predicates, future frames or model predictions. Online references stay
+ owned by the model's actual execution attempts.
+ """
++from __future__ import annotations
++
+ from dataclasses import dataclass, replace
+ import hashlib
++from typing import TYPE_CHECKING
+
+ import numpy as np
+ import torch
+ from torch import Tensor
+
+-from .canonical_joint_batch import ObservedComparisonReference
++if TYPE_CHECKING:
++    from .canonical_joint_batch import ObservedComparisonReference
+
+
+ def sample_past_reference(uid, observation_index, obs_time, manual_reset, *, short_seconds=2.):
+@@ -39,15 +43,39 @@
+ @dataclass(frozen=True)
+ class ObservedTrainingReference:
+     identities: tuple[ObservedComparisonReference | None, ...]
+-    tokens: Tensor
++    tokens: Tensor  # enriched execution-evidence observation, [B,M,D]
+     valid: Tensor
++    # Optional only for legacy/P/layout callers; corrected W requires BOTH.
++    # Never synthesize this view from enriched tokens or substitute the current
++    # observation. The common identities and exactly equal masks bind sources.
++    native_tokens: Tensor | None = None
++    native_valid: Tensor | None = None
+
+     def rows(self, rows):
++        if (self.native_tokens is None) != (self.native_valid is None):
++            raise ValueError('Reference native tokens and validity must be supplied together')
+         return replace(self, identities=tuple(self.identities[row] for row in rows),
+-                       tokens=self.tokens[rows], valid=self.valid[rows])
++                       tokens=self.tokens[rows], valid=self.valid[rows],
++                       native_tokens=None if self.native_tokens is None else self.native_tokens[rows],
++                       native_valid=None if self.native_valid is None else self.native_valid[rows])
++
++    def progress_view(self, *, mode='native', allow_legacy_diagnostic=False):
++        """Choose an explicit already-source-bound progress view; no fallback.
++
++        legacy_history_diagnostic exists ONLY for the approved short 2x2
++        attribution matrix. Production W is native. Both modes still require
++        the independently produced native view for support/provenance checks.
++        """
++        if self.native_tokens is None or self.native_valid is None:
++            raise ValueError('W progress requires explicit native reference observations')
++        if mode == 'native':
++            return self.native_tokens, self.native_valid
++        if mode == 'legacy_history_diagnostic' and allow_legacy_diagnostic is True:
++            return self.tokens, self.valid
++        raise ValueError('Legacy enriched reference view requires explicit diagnostic authorization')
+
+
+-def validate_reference_support(reference, *, observation_index, observation_time):
++def validate_reference_support(reference, *, observation_index, observation_time, require_native=False):
+     """Require identity presence to agree with real observation-token support."""
+     size = len(observation_index)
+     if (len(reference.identities) != size or reference.tokens.ndim != 3
+@@ -55,6 +83,26 @@
+             or reference.valid.shape != reference.tokens.shape[:2]
+             or reference.valid.shape[0] != size or observation_time.shape != (size,)):
+         raise ValueError('Comparison reference rows and observation-token masks disagree')
++    if (not reference.tokens.is_floating_point()
++            or reference.tokens.device != reference.valid.device):
++        raise ValueError('Reference tokens and masks must share a device and tokens must be floating')
++    if type(require_native) is not bool:
++        raise TypeError('require_native must be bool')
++    if (reference.native_tokens is None) != (reference.native_valid is None):
++        raise ValueError('Reference native tokens and validity must be supplied together')
++    if require_native and reference.native_tokens is None:
++        raise ValueError('Corrected W requires an explicit native reference view')
++    if reference.native_tokens is not None:
++        native, mask = reference.native_tokens, reference.native_valid
++        if (native.shape != reference.tokens.shape or not native.is_floating_point()
++                or mask.shape != reference.valid.shape or mask.dtype != torch.bool
++                or native.device != reference.tokens.device or mask.device != reference.valid.device
++                or not torch.equal(mask, reference.valid)):
++            raise ValueError('Reference native/execution view axes and source masks must agree exactly')
++        if not torch.isfinite(native[mask]).all():
++            raise ValueError('Supported native reference observations must be finite')
++    # Zero-width layout-only placeholders are allowed here, never by a neural
++    # progress encoder. Missing identities must still agree with real masks.
+     present = torch.tensor([identity is not None for identity in reference.identities],
+         dtype=torch.bool, device=reference.valid.device)
+     mismatch = present != reference.valid.any(-1)
+--- /dev/null
++++ b/tools/prepare_refscale_matrix.py
+@@ -0,0 +1,39 @@
++#!/usr/bin/env python3
++"""Prepare explicit A/B/C/D model recipes, without training or changing old runs.
++
++The generated recipes are for run_refscale_zero_update.py / bounded approved
++matrix training only. They are NOT new formal resolved configs and contain no
++forged executed-package receipt. Full training must use the v2 formal preparer.
++"""
++import argparse,hashlib,json
++from pathlib import Path
++from omegaconf import OmegaConf
++from tsbpp.refscale_protocol import ARMS,CONTRACT_ID,model_for_arm
++
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument('--resolved-config',type=Path,required=True)
++    p.add_argument('--config-sha256',required=True)
++    p.add_argument('--output',type=Path,required=True)
++    a=p.parse_args();raw=a.resolved_config.read_bytes()
++    if hashlib.sha256(raw).hexdigest()!=a.config_sha256:raise ValueError('Config hash mismatch')
++    if a.output.exists():raise ValueError('Refuse to overwrite diagnostic matrix')
++    cfg=OmegaConf.load(a.resolved_config)
++    base=OmegaConf.to_container(cfg.model,resolve=True)
++    models={arm:model_for_arm(base,arm) for arm in ARMS}
++    a.output.mkdir(parents=True)
++    receipts={}
++    for arm,model in models.items():
++        path=a.output/f'{arm}_model.json'
++        path.write_text(json.dumps(model,indent=2)+'\n')
++        receipts[arm]=dict(path=str(path.resolve()),sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
++                           reference=ARMS[arm][0],normalization=ARMS[arm][1])
++    report=dict(contract_id=CONTRACT_ID,status='recipes_only_no_model_or_optimizer_run',
++        source_config=str(a.resolved_config.resolve()),source_config_sha256=a.config_sha256,
++        common_initialization='same original seed; deterministic LayerNorm adds no random draws',
++        old_states_loaded=False,epoch_selection=None,arms=receipts)
++    (a.output/'matrix.json').write_text(json.dumps(report,indent=2)+'\n')
++    print(json.dumps(report,indent=2))
++
++if __name__=='__main__':main()
+--- /dev/null
++++ b/tools/run_refscale_zero_update.py
+@@ -0,0 +1,166 @@
++#!/usr/bin/env python3
++"""Read-only real TRAIN integration probe for the approved reference/scale repair.
++
++Uses actual CanonicalJointBatchAdapter, production retained-vision logical
++forward/backward, and captures the z/y/w passed to the REAL effect loss. It NEVER
++constructs an optimizer, loads a trained checkpoint, changes a running job, runs
++TEST or invents a history/label. Source plan identities are checked by the real
++adapter; the plan is not a model input.
++
++Run separate processes for A/B/C/D with identical config, plan, normalizer and
++seed. This is an engineering gate, NOT a short-training or semantics result.
++"""
++from __future__ import annotations
++import argparse,hashlib,json,os,pickle,random
++from pathlib import Path
++from types import SimpleNamespace
++from unittest.mock import patch
++
++
++def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
++
++def bound(path,digest):
++    if sha(path)!=digest:raise ValueError('SHA256 mismatch: '+str(path))
++
++def jsonable(x):
++    import numpy as np,torch
++    if isinstance(x,torch.Tensor):return x.detach().cpu().tolist()
++    if isinstance(x,np.ndarray):return x.tolist()
++    if isinstance(x,np.generic):return x.item()
++    if isinstance(x,dict):return {k:jsonable(v) for k,v in x.items()}
++    if isinstance(x,(tuple,list)):return [jsonable(v) for v in x]
++    return x
++
++def tensor_digest(policy):
++    import torch
++    h=hashlib.sha256()
++    for name,t in list(policy.named_parameters())+list(policy.named_buffers()):
++        v=t.detach().contiguous().cpu()
++        h.update((name+str(v.shape)+str(v.dtype)).encode())
++        h.update(v.reshape(-1).view(torch.uint8).numpy().tobytes())
++    return h.hexdigest()
++
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    for name in ('resolved-config','normalizer','source-plan'):
++        p.add_argument('--'+name,type=Path,required=True);p.add_argument('--'+name+'-sha256',required=True)
++    p.add_argument('--arm',choices=list('ABCD'),required=True)
++    p.add_argument('--gpu',type=int,required=True)
++    p.add_argument('--seed',type=int,default=0)
++    p.add_argument('--output',type=Path,required=True)
++    a=p.parse_args()
++    for name in ('resolved_config','normalizer','source_plan'):bound(getattr(a,name),getattr(a,name+'_sha256'))
++    if a.output.exists():raise ValueError('Refuse to overwrite a diagnostic output')
++    plan=json.loads(a.source_plan.read_text())
++    if (plan.get('schema')!='tsbpp-refscale-source-plan-1' or plan.get('role')!='train'
++            or not isinstance(plan.get('batches'),list) or not 1<=len(plan['batches'])<=4):
++        raise ValueError('Require 1..4 explicit TRAIN batches; never TEST')
++    for item in plan['batches']:
++        if set(item)!={'prompt_uid','paired_prompt_uid','third_prompt_uid','queries'}:
++            raise ValueError('Unexpected source-plan fields')
++        if not 1<=len(item['queries'])<=100:raise ValueError('Probe limited to batch<=100')
++        if any(set(q)!={'episode_uid','start_query'} for q in item['queries']):raise ValueError('Invalid query identity fields')
++    os.environ['CUDA_VISIBLE_DEVICES']=str(a.gpu)
++    os.environ.setdefault('HF_HUB_OFFLINE','1');os.environ.setdefault('TRANSFORMERS_OFFLINE','1')
++    import numpy as np,torch,hydra
++    from omegaconf import OmegaConf
++    cfg=OmegaConf.load(a.resolved_config)
++    lib=cfg.training_state.protocol.get('native_libero_config')
++    if lib is not None:
++        bound(Path(lib.path),lib.sha256)
++        os.environ['LIBERO_CONFIG_PATH']=str(Path(lib.path).parent)
++    from tsbpp.refscale_protocol import CONTRACT_ID,model_for_arm
++    from tsbpp.refscale_diagnostics import VerifierActivationCapture,effect_objective_summary,boundary_readout_summary
++    from tsbpp import structured_training
++    from tsbpp.canonical_joint_batch import QueryStart
++    from tsbpp.joint_workspace import JointTrainPolicyWorkspace,joint_execution_source_receipt
++    from tsbpp.logical_batch_gradients import backward_joint_logical_batch
++    from accelerate.utils import send_to_device
++    if not torch.cuda.is_available():raise RuntimeError('This entry requires a real CUDA GPU')
++    if cfg.joint_data.supervision_mode!='weak_progress' or cfg.joint_data.supervision_provider:
++        raise ValueError('Only the approved W data route is allowed')
++    random.seed(a.seed);np.random.seed(a.seed);torch.manual_seed(a.seed);torch.cuda.manual_seed_all(a.seed)
++    torch.set_num_threads(4)
++    model=model_for_arm(OmegaConf.to_container(cfg.model,resolve=True),a.arm)
++    policy=hydra.utils.instantiate(OmegaConf.create(model))
++    with a.normalizer.open('rb') as f:policy.set_normalizer(pickle.load(f))
++    policy.cuda().train()
++    before=tensor_digest(policy)
++    dataset=hydra.utils.instantiate(cfg.task.dataset)
++    if getattr(dataset,'role',cfg.task.dataset.get('role'))!='train':
++        dataset.replay_buffer.close();raise ValueError('TRAIN dataset required')
++    adapter=JointTrainPolicyWorkspace._adapter(SimpleNamespace(cfg=cfg),dataset)
++    visual=OmegaConf.to_container(cfg.joint_training.visual_protocol,resolve=True)
++    if visual.pop('name')!='episode-camera-view-temporally-consistent-v1':raise ValueError('Unexpected visual protocol')
++    a.output.mkdir(parents=True)
++    summaries=[]
++    original_effect=structured_training.weak_locator_effect_loss
++    original_boundary=structured_training.progress_boundary_loss
++    original_prompt=policy.encode_training_prompt
++    try:
++        for n,item in enumerate(plan['batches']):
++            # Fix per-batch model RNG identically across arms; source plan is fixed.
++            random.seed(a.seed+n);np.random.seed(a.seed+n);torch.manual_seed(a.seed+n);torch.cuda.manual_seed_all(a.seed+n)
++            batch=adapter.build_batch(item['prompt_uid'],[QueryStart(**q) for q in item['queries']],
++                paired_prompt_uid=item['paired_prompt_uid'],third_prompt_uid=item['third_prompt_uid'])
++            batch=send_to_device(batch,torch.device('cuda'))
++            policy.zero_grad(set_to_none=True);effects=[];boundaries=[];prompt_structures=[]
++            def capture_prompt(prompt):
++                result=original_prompt(prompt)
++                prompt_structures.append(dict(
++                    transition_count=int(result.structure.transition_tokens.shape[1]),
++                    state_count=int(result.structure.states.shape[1]),
++                    boundary_times=result.diagnostics['boundary_times'].detach().cpu().tolist(),
++                    transition_valid=result.diagnostics['transition_valid'].detach().cpu().tolist()))
++                return result
++            def capture_effect(locator_logits,effect_logits,targets,**kw):
++                result=original_effect(locator_logits,effect_logits,targets,**kw)
++                if 'effect_target' in targets:
++                    row=dict(logits=effect_logits.detach().cpu().clone(),
++                        targets=targets['effect_target'].detach().cpu().clone(),
++                        weights=targets['effect_weight'].detach().cpu().clone(),valid=kw['effect_valid'].detach().cpu().clone())
++                    effects.append(row)
++                    effect_logits.register_hook(lambda grad,row=row:row.update(actual_logit_gradient=grad.detach().cpu().clone()))
++                return result
++            def capture_boundary(logits,masks,target,**kw):
++                result=original_boundary(logits,masks,target,**kw)
++                weights=kw.get('target_weight')
++                if weights is None:weights=torch.ones_like(target)
++                boundaries.append(boundary_readout_summary(logits,masks[:len(target)],target,weights,
++                    threshold=policy.obs_encoder.structure_encoder.boundary_threshold,eps=kw.get('eps',1e-6)))
++                return result
++            with VerifierActivationCapture(policy.obs_encoder.verifier,keep_tensors=False) as cap,\
++                    patch.object(policy,'encode_training_prompt',side_effect=capture_prompt),\
++                    patch.object(structured_training,'weak_locator_effect_loss',side_effect=capture_effect),\
++                    patch.object(structured_training,'progress_boundary_loss',side_effect=capture_boundary):
++                report=backward_joint_logical_batch(policy,policy,batch,microbatch_size=len(item['queries']),
++                    autocast=lambda:torch.autocast('cuda',dtype=torch.bfloat16),
++                    visual_protocol=dict(visual,global_seed=a.seed,optimizer_step=n))
++            if any(p.grad is not None and not torch.isfinite(p.grad).all() for p in policy.parameters()):
++                raise RuntimeError('Nonfinite parameter gradient')
++            coefficient=policy.loss_weights.match
++            for row in effects:
++                row['summary']=effect_objective_summary(row['logits'],row['targets'],row['weights'],row['valid'],coefficient=coefficient)
++            parent=a.output/f'batch_{n:02d}';parent.mkdir()
++            torch.save(effects,parent/'actual_effect_loss_tensors.pt')
++            summary=dict(arm=a.arm,source_plan=item,optimizer_updates=0,logical_report=report,
++                activations=dict(cap.records),boundary_intervals=boundaries,prompt_structures=prompt_structures,
++                effect_summaries=[row['summary'] for row in effects],
++                verifier_gradient=[dict(name=name,l2=None if par.grad is None else float(par.grad.detach().float().norm()))
++                    for name,par in policy.obs_encoder.verifier.named_parameters()])
++            (parent/'report.json').write_text(json.dumps(jsonable(summary),indent=2,allow_nan=False)+'\n')
++            summaries.append(dict(batch=n,report_sha256=sha(parent/'report.json'),
++                                  tensors_sha256=sha(parent/'actual_effect_loss_tensors.pt')))
++            del batch,effects,report
++        if tensor_digest(policy)!=before:raise RuntimeError('Zero-update probe changed parameters/buffers')
++        result=dict(status='zero_update_probe_complete',contract_id=CONTRACT_ID,arm=a.arm,optimizer_updates=0,
++            initial_final_tensor_sha256=before,model_recipe=model,executed_package=joint_execution_source_receipt(),
++            source_config_sha256=a.resolved_config_sha256,source_plan_sha256=a.source_plan_sha256,
++            normalizer_sha256=a.normalizer_sha256,batches=summaries,
++            scope='real source/graph check at fresh initialization; no training, recovery or final model claim')
++        (a.output/'summary.json').write_text(json.dumps(jsonable(result),indent=2,allow_nan=False)+'\n')
++        print(json.dumps(dict(status=result['status'],arm=a.arm,optimizer_updates=0)))
++    finally:dataset.replay_buffer.close()
++
++if __name__=='__main__':main()

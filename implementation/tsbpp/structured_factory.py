@@ -32,7 +32,8 @@ def build_joint_policy(native_model_config, *, encoder_config, runtime_config,
                        loss_weights, supervision_mode, unroll_steps,
                        approved_sidecars, approved_prompt_pairs,
                        progress_alignment_config=None,
-                       loss_supervision_provider=None):
+                       loss_supervision_provider=None, reference_progress_view=None,
+                       allow_legacy_reference_diagnostic=False):
     """Hydra entry point that constructs one native backbone and the full TS model.
 
     Nested native configuration must remain uninstantiated (_recursive_=False).
@@ -44,6 +45,8 @@ def build_joint_policy(native_model_config, *, encoder_config, runtime_config,
     from .belief import BeliefConfig
     from .structured_training import JointLossWeights, JointStructuredDiffusionPolicy
 
+    if supervision_mode == "weak_progress" and reference_progress_view is None:
+        raise ValueError("W reference semantics must be explicit; prepare the reviewed refscale-v2 configuration")
     native = (OmegaConf.to_container(native_model_config, resolve=True)
               if OmegaConf.is_config(native_model_config) else dict(native_model_config))
     runtime = BeliefConfig(**runtime_config)
@@ -61,4 +64,6 @@ def build_joint_policy(native_model_config, *, encoder_config, runtime_config,
         supervision_mode=supervision_mode, unroll_steps=unroll_steps,
         approved_sidecars=approved_sidecars, approved_prompt_pairs=approved_prompt_pairs,
         progress_alignment_config=progress_alignment_config,
+        reference_progress_view="native" if reference_progress_view is None else reference_progress_view,
+        allow_legacy_reference_diagnostic=allow_legacy_reference_diagnostic,
         loss_supervision_provider=labels, **native)

@@ -1,0 +1,311 @@
+test_empty_retained_target_not_admitted_to_calibration (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_healthy_inputs_are_not_modified_in_place (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_invalid_query_rows_have_no_aux_loss_or_calibration (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_mixed_support_logs_original_row_indices_and_real_logits (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_training_does_not_materialize_extra_raw_calibration_arrays (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_unusable_evidence_rows_have_no_aux_supervision (test_weak_auxiliary_contracts_review.WeakAuxiliaryContractReviewTests) ... ok
+test_actual_batch_source_records_are_the_independent_expectation (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_duplicate_third_primary_second_or_query_are_rejected (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_full_triplet_forward_backward_checks_actual_roles_and_reaches_cycle_loss (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_primary_pair_identity_and_hash_tampering_still_fail (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_task_split_clock_authorization_and_independence_checks_are_preserved (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_third_hash_cannot_be_second_or_self_declared_other_hash (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_third_identity_cannot_be_replaced_by_second (test_triplet_source_binding.TripletSourceBindingTests) ... ok
+test_absent_or_padded_reference_cannot_supervise_directed_effect (test_training_reference.TrainingReferenceTests) ... FAIL
+test_current_and_future_references_are_refused (test_training_reference.TrainingReferenceTests) ... ok
+test_existing_reference_is_replaced_without_duplicate_tokens (test_training_reference.TrainingReferenceTests) ... FAIL
+test_explicit_loss_labels_train_effects_while_runtime_quality_stays_unknown (test_training_reference.TrainingReferenceTests) ... ok
+test_locator_verifier_and_actor_use_one_observed_context (test_training_reference.TrainingReferenceTests) ... ok
+test_long_reference_is_retained_with_actual_clock_and_live_gradient (test_training_reference.TrainingReferenceTests) ... ok
+test_sampling_covers_long_and_short_intervals_without_label_inputs (test_training_reference.TrainingReferenceTests) ... ok
+test_sampling_is_strictly_past_reproducible_and_never_crosses_reset (test_training_reference.TrainingReferenceTests) ... ok
+test_P_diagnostic_loss_trains_heads_without_changing_runtime_conditions (test_structured_training.StructuredTrainingTests) ... ok
+test_attempt_request_rejects_missing_rows_and_malformed_reference_identity (test_structured_training.StructuredTrainingTests) ... ok
+test_dynamic_P_labels_bind_actual_history_after_actor_forward (test_structured_training.StructuredTrainingTests) ... ok
+test_dynamic_labels_require_P_and_reject_dual_sources_or_TEST (test_structured_training.StructuredTrainingTests) ... ok
+test_empty_imitation_mask_skips_diffusion_without_claiming_a_good_loss (test_structured_training.StructuredTrainingTests) ... ok
+test_erroneous_completed_prediction_does_not_drop_valid_actions (test_structured_training.StructuredTrainingTests) ... ok
+test_factory_preserves_native_parameters_and_new_weights_round_trip_with_ema (test_structured_training.StructuredTrainingTests) ... ok
+test_history_uses_shared_backbone_real_clocks_and_normalizes_once (test_structured_training.StructuredTrainingTests) ... ok
+test_invalid_action_padding_is_excluded_even_when_runtime_blocks (test_structured_training.StructuredTrainingTests) ... ok
+test_joint_four_steps_backward_padding_and_unknown_supervision (test_structured_training.StructuredTrainingTests) ... ok
+test_labels_change_losses_but_not_actor_condition_or_runtime_beta (test_structured_training.StructuredTrainingTests) ... ok
+test_later_query_does_not_change_earlier_conditioning (test_structured_training.StructuredTrainingTests) ... ok
+test_logical_batch_refuses_static_graph_DDP_before_forward (test_structured_training.StructuredTrainingTests) ... [Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+ok
+test_logical_batch_rejects_distinct_typed_prompt_encodings_before_slicing (test_structured_training.StructuredTrainingTests) ... ok
+test_logical_microbatches_match_whole_loss_and_gradients_with_unequal_support (test_structured_training.StructuredTrainingTests) ... ok
+test_logical_replay_refuses_mutable_batchnorm_and_clears_objective_capture (test_structured_training.StructuredTrainingTests) ... ok
+test_native_diffusion_parity_with_perturbation_and_shared_rng (test_structured_training.StructuredTrainingTests) ... ok
+test_prompt_frontier_preserves_aliases_and_combines_ancestor_adjoints_once (test_structured_training.StructuredTrainingTests) ... ok
+test_raw_history_to_joint_forward_under_cpu_bfloat16 (test_structured_training.StructuredTrainingTests) ... ok
+test_recent_reference_is_marked_and_ambiguous_batch_refusal_is_atomic (test_structured_training.StructuredTrainingTests) ... ok
+test_reviewed_fixture_trains_boundary_locator_verifier_jointly (test_structured_training.StructuredTrainingTests) ... ok
+test_same_noise_invariance_and_unknown_pair_no_forward (test_structured_training.StructuredTrainingTests) ... ok
+test_sampled_reference_reaches_evidence_with_real_relative_time (test_structured_training.StructuredTrainingTests) ... ok
+test_scored_reference_is_distinct_from_oldest_history_and_isolated_per_runtime (test_structured_training.StructuredTrainingTests) ... ok
+test_unknown_and_stopped_predictions_keep_legal_demonstration_targets (test_structured_training.StructuredTrainingTests) ... ok
+test_unknown_quality_never_creates_attempt_reference_for_P_loss (test_structured_training.StructuredTrainingTests) ... ok
+test_unroll_rejects_discontinuous_or_cross_episode_prompt (test_structured_training.StructuredTrainingTests) ... ok
+test_validation_microbatches_preserve_actual_supervision_denominators_without_gradients (test_structured_training.StructuredTrainingTests) ... ok
+test_zero_weight_nan_pair_cannot_poison_unet_gradients (test_structured_training.StructuredTrainingTests) ... ok
+test_all_missing_and_object_none_keep_locator_without_effect_support (test_optional_reference_rows.OptionalReferenceTests) ... test_all_valid_matches_original_formula_loss_denominators_and_logit_gradients (test_optional_reference_rows.OptionalReferenceTests) ... ERROR
+test_both_identity_token_contradictions_report_row_and_clock (test_optional_reference_rows.OptionalReferenceTests) ... test_cuda_bf16_full_native_triplet_mixed_reference_backward (test_optional_reference_rows.OptionalReferenceTests) ... skipped 'Requires actual CUDA BF16 execution'
+test_full_native_triplet_mixed_missing_and_none_keep_action_locator_gradients (test_optional_reference_rows.OptionalReferenceTests) ... test_mixed_shuffled_rows_preserve_source_order_targets_and_statistics (test_optional_reference_rows.OptionalReferenceTests) ... ERROR
+test_native_triplet_rejects_both_identity_payload_contradictions (test_optional_reference_rows.OptionalReferenceTests) ... test_raw_entry_checks_payload_before_metadata_can_mask_it (test_optional_reference_rows.OptionalReferenceTests) ... test_strict_progress_encoder_still_rejects_all_padding (test_optional_reference_rows.OptionalReferenceTests) ... ok
+test_zero_valued_tokens_with_real_masks_are_not_missing (test_optional_reference_rows.OptionalReferenceTests) ... ERROR
+test_action_budget_and_macro_interior_observations_are_complete (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_blocked_checker_does_not_sample_or_execute_synthetic_hold (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_confirmed_execution_survives_later_trace_persistence_failure (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_execution_error_and_close_error_keep_all_trial_denominators (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_failed_pre_issue_logging_never_claims_an_unissued_action (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_formal_test_role_refuses_fixture_environment_before_controls (test_libero_joint_runner.LiberoJointRunnerTests) ... /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/gym/envs/registration.py:250: DeprecationWarning: SelectableGroups dict interface is deprecated. Use select.
+  for plugin in metadata.entry_points().get(entry_point, []):
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/__init__.py:7: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+  ROBOSUITE_DEFAULT_LOGGER.warn("No private macro file found!")
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/__init__.py:8: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+  ROBOSUITE_DEFAULT_LOGGER.warn("It is recommended to use a private macro file")
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/__init__.py:9: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+  ROBOSUITE_DEFAULT_LOGGER.warn("To setup, run: python {}/scripts/setup_macros.py".format(robosuite.__path__[0]))
+[robosuite WARNING] To setup, run: python /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
+ok
+test_missing_checker_refuses_before_factory_and_shape_mismatch_refuses (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_model_completed_is_not_native_success_and_has_no_actor_action (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_native_absolute_settling_and_rotation_conversion (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_native_raw_done_truncates_prefix_without_padding (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_online_history_has_no_unexecuted_future_or_fabricated_first_pair (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_real_policy_full_prompt_and_native_macro_success_history (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_same_environment_uid_across_runs_has_fresh_runtime (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+test_trial_and_prompt_roles_paths_and_provenance_are_explicit (test_libero_joint_runner.LiberoJointRunnerTests) ... ok
+/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/open3d/__init__.py:80: ImportWarning: Open3D was built with CUDA support, but no suitable CUDA devices found. If your system has CUDA devices, check your CUDA drivers and runtime.
+  warnings.warn(
+test_dense_mixed_missing_reference_and_shuffled_sources (test_grouped_reference_reads.GroupedReferenceReadTests) ... [Warning]: assets path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+ok
+test_prepared_loader_preserves_sources_rng_and_last_batch_state (test_grouped_reference_reads.GroupedReferenceReadTests) ... [Warning]: assets path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+ok
+test_source_plan_materialization_is_rng_free_and_thread_order_independent (test_grouped_reference_reads.GroupedReferenceReadTests) ... [Warning]: assets path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+ok
+test_sparse_mixed_missing_reference_and_shuffled_sources (test_grouped_reference_reads.GroupedReferenceReadTests) ... [Warning]: assets path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/assets does not exist!
+[Warning]: bddl_files path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/bddl_files does not exist!
+[Warning]: benchmark_root path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero does not exist!
+[Warning]: init_states path /home/guanchenhao/TS_BPP/review_sources/BPP/deps/LIBERO/libero/libero/init_files does not exist!
+ok
+test_archive_initial_action_is_executed_but_not_invented_preobs (test_causal_history.CausalHistoryPlanTests) ... ok
+test_explicit_stride_remains_same_episode_and_cannot_jump_over_reset (test_causal_history.CausalHistoryPlanTests) ... ok
+test_irregular_clocks_use_seconds_and_bounded_pair_context (test_causal_history.CausalHistoryPlanTests) ... ok
+test_r1_history_never_contains_current_target_or_future_observations (test_causal_history.CausalHistoryPlanTests) ... ok
+test_reject_wrong_mapping_random_queries_and_unavailable_clocks (test_causal_history.CausalHistoryPlanTests) ... ok
+test_reset_truncates_unroll_and_discards_old_history (test_causal_history.CausalHistoryPlanTests) ... ok
+test_t_plus_one_first_query_has_no_executed_actions (test_causal_history.CausalHistoryPlanTests) ... ok
+test_unknown_actions_are_masked_without_claiming_imitation_quality (test_causal_history.CausalHistoryPlanTests) ... ok
+test_changing_future_inputs_cannot_change_first_query_history (test_causal_history.NativeHistoryReadTests) ... ok
+test_default_reader_does_not_touch_unexecuted_final_target (test_causal_history.NativeHistoryReadTests) ... ok
+test_grouped_reads_exact_native_indices_once_without_cross_query_history (test_causal_history.NativeHistoryReadTests) ... ok
+test_grouped_sources_preserve_interleaved_row_order_and_reject_aliases_before_io (test_causal_history.NativeHistoryReadTests) ... ok
+test_real_native_preprocessing_and_encoder_ready_shapes (test_causal_history.NativeHistoryReadTests) ... ok
+test_reject_test_role_wrong_uid_and_privileged_observation_before_io (test_causal_history.NativeHistoryReadTests) ... ok
+test_t_plus_one_read_and_end_padding_never_reads_terminal_future (test_causal_history.NativeHistoryReadTests) ... ok
+
+======================================================================
+ERROR: test_all_missing_and_object_none_keep_locator_without_effect_support (test_optional_reference_rows.OptionalReferenceTests) (object_none=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 117, in test_all_missing_and_object_none_keep_locator_without_effect_support
+    losses, den, report = self.policy._weak_progress_auxiliary(step, encoding, scores, current)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 452, in _weak_progress_auxiliary
+    reference_valid = validate_reference_support(reference,
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/training_reference.py", line 94, in validate_reference_support
+    raise ValueError('Corrected W requires an explicit native reference view')
+ValueError: Corrected W requires an explicit native reference view
+
+======================================================================
+ERROR: test_all_valid_matches_original_formula_loss_denominators_and_logit_gradients (test_optional_reference_rows.OptionalReferenceTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 156, in test_all_valid_matches_original_formula_loss_denominators_and_logit_gradients
+    actual, actual_den, _ = self.policy._weak_progress_auxiliary(step, encoding, scores, current)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 452, in _weak_progress_auxiliary
+    reference_valid = validate_reference_support(reference,
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/training_reference.py", line 94, in validate_reference_support
+    raise ValueError('Corrected W requires an explicit native reference view')
+ValueError: Corrected W requires an explicit native reference view
+
+======================================================================
+ERROR: test_full_native_triplet_mixed_missing_and_none_keep_action_locator_gradients (test_optional_reference_rows.OptionalReferenceTests) (mode='mixed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 183, in test_full_native_triplet_mixed_missing_and_none_keep_action_locator_gradients
+    loss = self.policy(batch)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1773, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1784, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/guanchenhao/BPP/behavior_prompting/train_network/policy/diffusion_unet_policy.py", line 233, in forward
+    return self.compute_loss(batch)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 847, in compute_loss
+    comparison_context, comparison_references, effect_changed = training_reference_context(step, step.context)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/training_reference.py", line 134, in training_reference_context
+    present_identity = validate_reference_support(reference,
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/training_reference.py", line 101, in validate_reference_support
+    raise ValueError('Reference native/execution view axes and source masks must agree exactly')
+ValueError: Reference native/execution view axes and source masks must agree exactly
+
+======================================================================
+ERROR: test_full_native_triplet_mixed_missing_and_none_keep_action_locator_gradients (test_optional_reference_rows.OptionalReferenceTests) (mode='missing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 183, in test_full_native_triplet_mixed_missing_and_none_keep_action_locator_gradients
+    loss = self.policy(batch)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1773, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1784, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/guanchenhao/BPP/behavior_prompting/train_network/policy/diffusion_unet_policy.py", line 233, in forward
+    return self.compute_loss(batch)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 847, in compute_loss
+    comparison_context, comparison_references, effect_changed = training_reference_context(step, step.context)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/training_reference.py", line 134, in training_reference_context
+    present_identity = validate_reference_support(reference,
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/training_reference.py", line 101, in validate_reference_support
+    raise ValueError('Reference native/execution view axes and source masks must agree exactly')
+ValueError: Reference native/execution view axes and source masks must agree exactly
+
+======================================================================
+ERROR: test_mixed_shuffled_rows_preserve_source_order_targets_and_statistics (test_optional_reference_rows.OptionalReferenceTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 91, in test_mixed_shuffled_rows_preserve_source_order_targets_and_statistics
+    losses, den, report = self.policy._weak_progress_auxiliary(step, encoding, scores, current)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 452, in _weak_progress_auxiliary
+    reference_valid = validate_reference_support(reference,
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/training_reference.py", line 94, in validate_reference_support
+    raise ValueError('Corrected W requires an explicit native reference view')
+ValueError: Corrected W requires an explicit native reference view
+
+======================================================================
+ERROR: test_raw_entry_checks_payload_before_metadata_can_mask_it (test_optional_reference_rows.OptionalReferenceTests) (identity=False, token=True, metadata=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 245, in test_raw_entry_checks_payload_before_metadata_can_mask_it
+    self.policy.prepare_training_batch(raw, encoding=step.context.encoding)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 226, in prepare_training_batch
+    views = self.encode_history_views(raw_reference['history'])
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 185, in encode_history_views
+    normalized_obs = self.normalizer.normalize(history["history_obs"])
+KeyError: 'history_obs'
+
+======================================================================
+ERROR: test_raw_entry_checks_payload_before_metadata_can_mask_it (test_optional_reference_rows.OptionalReferenceTests) (identity=True, token=False, metadata=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 245, in test_raw_entry_checks_payload_before_metadata_can_mask_it
+    self.policy.prepare_training_batch(raw, encoding=step.context.encoding)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 226, in prepare_training_batch
+    views = self.encode_history_views(raw_reference['history'])
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 185, in encode_history_views
+    normalized_obs = self.normalizer.normalize(history["history_obs"])
+KeyError: 'history_obs'
+
+======================================================================
+ERROR: test_raw_entry_checks_payload_before_metadata_can_mask_it (test_optional_reference_rows.OptionalReferenceTests) (identity=True, token=True, metadata=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 245, in test_raw_entry_checks_payload_before_metadata_can_mask_it
+    self.policy.prepare_training_batch(raw, encoding=step.context.encoding)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 226, in prepare_training_batch
+    views = self.encode_history_views(raw_reference['history'])
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 185, in encode_history_views
+    normalized_obs = self.normalizer.normalize(history["history_obs"])
+KeyError: 'history_obs'
+
+======================================================================
+ERROR: test_raw_entry_checks_payload_before_metadata_can_mask_it (test_optional_reference_rows.OptionalReferenceTests) (identity=False, token=False, metadata=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 245, in test_raw_entry_checks_payload_before_metadata_can_mask_it
+    self.policy.prepare_training_batch(raw, encoding=step.context.encoding)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 226, in prepare_training_batch
+    views = self.encode_history_views(raw_reference['history'])
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 185, in encode_history_views
+    normalized_obs = self.normalizer.normalize(history["history_obs"])
+KeyError: 'history_obs'
+
+======================================================================
+ERROR: test_zero_valued_tokens_with_real_masks_are_not_missing (test_optional_reference_rows.OptionalReferenceTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 217, in test_zero_valued_tokens_with_real_masks_are_not_missing
+    _, _, report = self.policy._weak_progress_auxiliary(step, encoding, scores, current)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 452, in _weak_progress_auxiliary
+    reference_valid = validate_reference_support(reference,
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/training_reference.py", line 94, in validate_reference_support
+    raise ValueError('Corrected W requires an explicit native reference view')
+ValueError: Corrected W requires an explicit native reference view
+
+======================================================================
+FAIL: test_absent_or_padded_reference_cannot_supervise_directed_effect (test_training_reference.TrainingReferenceTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_training_reference.py", line 74, in test_absent_or_padded_reference_cannot_supervise_directed_effect
+    self.assertIsNone(identities[1])
+AssertionError: ObservedComparisonReference(observation_index=2, observation_time=0.8) is not None
+
+======================================================================
+FAIL: test_existing_reference_is_replaced_without_duplicate_tokens (test_training_reference.TrainingReferenceTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_training_reference.py", line 63, in test_existing_reference_is_replaced_without_duplicate_tokens
+    self.assertEqual(context.history_tokens.shape, step.context.history_tokens.shape)
+AssertionError: torch.Size([2, 4, 5, 32]) != torch.Size([2, 3, 5, 32])
+
+======================================================================
+FAIL: test_both_identity_token_contradictions_report_row_and_clock (test_optional_reference_rows.OptionalReferenceTests) (present=True)
+----------------------------------------------------------------------
+ValueError: Corrected W requires an explicit native reference view
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 137, in test_both_identity_token_contradictions_report_row_and_clock
+    with self.assertRaisesRegex(ValueError, "identity/token support mismatch.*'row': 1.*observation_time"):
+AssertionError: "identity/token support mismatch.*'row': 1.*observation_time" does not match "Corrected W requires an explicit native reference view"
+
+======================================================================
+FAIL: test_both_identity_token_contradictions_report_row_and_clock (test_optional_reference_rows.OptionalReferenceTests) (present=False)
+----------------------------------------------------------------------
+ValueError: Corrected W requires an explicit native reference view
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 137, in test_both_identity_token_contradictions_report_row_and_clock
+    with self.assertRaisesRegex(ValueError, "identity/token support mismatch.*'row': 1.*observation_time"):
+AssertionError: "identity/token support mismatch.*'row': 1.*observation_time" does not match "Corrected W requires an explicit native reference view"
+
+======================================================================
+FAIL: test_native_triplet_rejects_both_identity_payload_contradictions (test_optional_reference_rows.OptionalReferenceTests) (present=True)
+----------------------------------------------------------------------
+ValueError: Reference native/execution view axes and source masks must agree exactly
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tests/test_optional_reference_rows.py", line 210, in test_native_triplet_rejects_both_identity_payload_contradictions
+    with self.assertRaisesRegex(ValueError, "identity/token support mismatch.*'row': 1"):
+AssertionError: "identity/token support mismatch.*'row': 1" does not match "Reference native/execution view axes and source masks must agree exactly"
+
+----------------------------------------------------------------------
+Ran 93 tests in 32.560s
+
+FAILED (failures=5, errors=10, skipped=1)

@@ -1,0 +1,254 @@
+{
+  "schema": "tsbpp-refscale-short100-evidence-manifest-1",
+  "root": "/data/guanchenhao/ts_bpp/audit/refscale_20261007",
+  "files": {
+    "short100_A/actual_effect_tensors.update001.pt": {
+      "bytes": 59041,
+      "sha256": "918661937f0290df224a37078d419c7a39703cea5ad1247654450b15a99223e7"
+    },
+    "short100_A/actual_effect_tensors.update020.pt": {
+      "bytes": 77857,
+      "sha256": "7cbd6a8a0cf6d287890d9442a94c28aca6d231f3d91e263cd221f88ac3b83f75"
+    },
+    "short100_A/actual_effect_tensors.update100.pt": {
+      "bytes": 4577,
+      "sha256": "cc73ed306ae925b836733f9f846f2f9e2c1974ffe1c8e18b114e7e4e5c925a52"
+    },
+    "short100_A/diagnostic.update001.json": {
+      "bytes": 394364,
+      "sha256": "7a98876d5f5b40ff5a36258be6bb86b6cd38bc4a85d6de46a5e71e48385074d2"
+    },
+    "short100_A/diagnostic.update020.json": {
+      "bytes": 496688,
+      "sha256": "cf1b9325dc2a7cf7f19ea62a01e45235482ff3d1a3dbedf6746540b173151281"
+    },
+    "short100_A/diagnostic.update100.json": {
+      "bytes": 86914,
+      "sha256": "5d666c33535b26ce974fd76380210a52f30796c6b5d54f26d55f04084befbcc0"
+    },
+    "short100_A/protocol.json": {
+      "bytes": 8306,
+      "sha256": "fb99db81b27c4dec5c440b1cdee26843118d8463581e59a6b7043f4fbbe6a4c2"
+    },
+    "short100_A/summary.json": {
+      "bytes": 354,
+      "sha256": "c8efaf297241ea2218063d95ee469e388b68340bf94cb37ffc950f0ff2fb994e"
+    },
+    "short100_A/updates.jsonl": {
+      "bytes": 1884997,
+      "sha256": "e7ad7134840b75821621d81f7161fb4500e3c7661b5f33ebd704d7aa7a60a712"
+    },
+    "short100_A.exit.json": {
+      "bytes": 1127,
+      "sha256": "f15eafdc567fe13978720585c5b00ece11831f5e0e5721652e2a5cab72140904"
+    },
+    "short100_A.log": {
+      "bytes": 13354,
+      "sha256": "6fc1a6fb24572ff37a0f7332667532984aee417636f0a30777600e42e6287df5"
+    },
+    "short100_B/actual_effect_tensors.update001.pt": {
+      "bytes": 59041,
+      "sha256": "ae5dce4418fe06b697f2ecab6107f5fcfc566c6f1b8a5be8ec54ab6281130b9e"
+    },
+    "short100_B/actual_effect_tensors.update020.pt": {
+      "bytes": 77857,
+      "sha256": "8f2705907a6ea14cdc3983b89fd22ec249670e15c1f504bb297e119f9bdd5102"
+    },
+    "short100_B/actual_effect_tensors.update100.pt": {
+      "bytes": 4577,
+      "sha256": "145981cf87f36b6d761cd4b02e9d92f8c7742f8adf7fa14315541fdf693aa134"
+    },
+    "short100_B/diagnostic.update001.json": {
+      "bytes": 392026,
+      "sha256": "d0023048bc506930c7726274da76c3304fc9f900bd35d66d2957d6c23e01ac71"
+    },
+    "short100_B/diagnostic.update020.json": {
+      "bytes": 491327,
+      "sha256": "16620e8b8297435971466cdf23fca92cd19a12cf193dc06b2af75f757aaac357"
+    },
+    "short100_B/diagnostic.update100.json": {
+      "bytes": 86787,
+      "sha256": "b37679a4c7a1ee1de330804ee4f95413e3829ff0b43feb6f43f700e53486e0aa"
+    },
+    "short100_B/protocol.json": {
+      "bytes": 8306,
+      "sha256": "3aa55529550a44a1c66a01a974bac5f51c5647b88e59db2857943fccb7db63de"
+    },
+    "short100_B/summary.json": {
+      "bytes": 354,
+      "sha256": "d42b0ecd8301cadfb2cf2b50b299ed2b4cb38de95f85caf156ce76b681382d41"
+    },
+    "short100_B/updates.jsonl": {
+      "bytes": 1885046,
+      "sha256": "2db3c250474a4e63d522c2ac5c8e97b2dc7a0b406257cfb80328443531c20a37"
+    },
+    "short100_B.exit.json": {
+      "bytes": 1244,
+      "sha256": "1c576f374f6441251dcd91c907c54a2511199d35102f952efae7c122318ea0ae"
+    },
+    "short100_B.log": {
+      "bytes": 13344,
+      "sha256": "52c6b09871fa963924a3bca6bdf0cd3c6e9dbec972ed89433b53639022025910"
+    },
+    "short100_C/actual_effect_tensors.update001.pt": {
+      "bytes": 59041,
+      "sha256": "be8b15f7bb44a375dc43989226ed83c7958a6b607e7eeedeca1b99aaed63ef31"
+    },
+    "short100_C/actual_effect_tensors.update020.pt": {
+      "bytes": 77857,
+      "sha256": "ea1d8ec36163058fcbee1efe583ac3820cd6291e4896c766aa11228e373f7026"
+    },
+    "short100_C/actual_effect_tensors.update100.pt": {
+      "bytes": 4577,
+      "sha256": "b5a2aabba46cae23b0fdc08f5546ed7e6bfa6eeb0da025ee90d19a54ab6cc0a6"
+    },
+    "short100_C/diagnostic.update001.json": {
+      "bytes": 395228,
+      "sha256": "bcd68a411fa254f8f4518fb015e293346cb91e45d2496b39a6e0aa82affb85be"
+    },
+    "short100_C/diagnostic.update020.json": {
+      "bytes": 497078,
+      "sha256": "ff3d79760b990125d1cb7a38453a518026e39502fa7c7f91924a0544fdbc0799"
+    },
+    "short100_C/diagnostic.update100.json": {
+      "bytes": 87443,
+      "sha256": "b3f69cc068ce23adc474f3bf55e901e74befc39dcc87acfb09033edc55daaa05"
+    },
+    "short100_C/protocol.json": {
+      "bytes": 8309,
+      "sha256": "dba1037ff07dccb0aa8045bbbdc600c2294136d85f2a18232b2dc044ab07bf34"
+    },
+    "short100_C/summary.json": {
+      "bytes": 354,
+      "sha256": "05631ea9d36daf01df559b793db0867df973ebd2227c76f7abdc0b9350a54379"
+    },
+    "short100_C/updates.jsonl": {
+      "bytes": 1884951,
+      "sha256": "770021318baf16f878b01bff3c80ad2f5e78e11b45d7f9a417a7ce3e0d3edbf0"
+    },
+    "short100_C.exit.json": {
+      "bytes": 1248,
+      "sha256": "eae3516daf0f8135309e210f1b2c4b27c3a24bcfac625ecc5e78f2044f6f0261"
+    },
+    "short100_C.log": {
+      "bytes": 13345,
+      "sha256": "3b02e0703e6c71de07e1839fe7c964e242f5911c773cb28ce1d0fd9920be0a55"
+    },
+    "short100_D/actual_effect_tensors.update001.pt": {
+      "bytes": 59041,
+      "sha256": "1e48ab3483ba0612a0968e554b900c773d2713266c67181ed81e7e1457816caa"
+    },
+    "short100_D/actual_effect_tensors.update020.pt": {
+      "bytes": 79457,
+      "sha256": "6835ba14083c06855351f38fe887c71a173457a39e1eda9dd23e57187d634d59"
+    },
+    "short100_D/actual_effect_tensors.update100.pt": {
+      "bytes": 4577,
+      "sha256": "7b1809bb50fb7370457534c68f4b228eaa8d9aed988ca68e755348f153d2da4b"
+    },
+    "short100_D/diagnostic.update001.json": {
+      "bytes": 392886,
+      "sha256": "b219a55305235b969a6dcd8e3e70fcef64f6e789f081475ea2fe0e8358dbf93c"
+    },
+    "short100_D/diagnostic.update020.json": {
+      "bytes": 501195,
+      "sha256": "af7089b2f914d901f27116ed82abec247d23267c4425ba4e7311ba01cff43667"
+    },
+    "short100_D/diagnostic.update100.json": {
+      "bytes": 87434,
+      "sha256": "070d5a63bbfb09dbb71e4661521b327ce8f649c0273a19b9682428f8512f83a1"
+    },
+    "short100_D/protocol.json": {
+      "bytes": 8309,
+      "sha256": "53cad302f69f4f816f81bc50733a31638054f6f4ebb1c3114f8b06cd6f8788f6"
+    },
+    "short100_D/summary.json": {
+      "bytes": 354,
+      "sha256": "d24bcdb36c5cffca930c7c94c42d9cbc934aac01048a9b6be4424514c20f9c33"
+    },
+    "short100_D/updates.jsonl": {
+      "bytes": 1885151,
+      "sha256": "42c2963df13c2c1eca02607859a9e134e94a26c18191bf4f70dd30383ede090f"
+    },
+    "short100_D.exit.json": {
+      "bytes": 1248,
+      "sha256": "9bd6a9e002602f6ab76fefa7a591363c8bb53833b18cdcd40a7c0ab5fe2952ef"
+    },
+    "short100_D.log": {
+      "bytes": 13367,
+      "sha256": "71cc136c7dbf88eb6a0928594aae47233a6be98e6e187d97c11b093400c507d4"
+    },
+    "short100_ablation_diagnostics.png": {
+      "bytes": 449239,
+      "sha256": "4de82ebeaa6f61f8d888741fcc9749228d549e2e87bb588150725ef9ce649960"
+    },
+    "short100_analysis.exit": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "short100_analysis.json": {
+      "bytes": 15213,
+      "sha256": "5bce5e7ceb5eb3a4e8e64d7fa65251061280ba5f152703e452105fc14479824a"
+    },
+    "short100_effect_score_statistics.json": {
+      "bytes": 4820,
+      "sha256": "d444397adf30a63602436f3f8c18d2dcb95e51afe485ade0afe263ca7ae4e8ae"
+    },
+    "short100_effect_signal.png": {
+      "bytes": 82904,
+      "sha256": "91968b580c94626924f58b5cd93b4cab97620a9710cb257e8ab35521633c47f0"
+    },
+    "short100_failed_cache_A.exit.json": {
+      "bytes": 1128,
+      "sha256": "fd510e16a402bfcea2223bc8ab07e6adbf404244c257fd934e80ed8dd5faf283"
+    },
+    "short100_failed_cache_A.log": {
+      "bytes": 7779,
+      "sha256": "a5c28bf6a797cd43bf63c257c187a501f5bf3b3ee9debb598fb5909d080a9b04"
+    },
+    "short100_failed_cache_matrix.log": {
+      "bytes": 373,
+      "sha256": "f95f526e92644015efaab084a9d990e90e332c87bed892fe41451b9288967742"
+    },
+    "short100_failed_cache_progress.json": {
+      "bytes": 2007,
+      "sha256": "dd681890d6d36fc09bf6260fb3106257c90a7820313a36fa405e6475e22376de"
+    },
+    "short100_failed_import_A.exit.json": {
+      "bytes": 1127,
+      "sha256": "8dfcff9e1991c7f4f8aaa7a685bf79404727fa4d11f0e4e347dd597627c69f53"
+    },
+    "short100_failed_import_A.log": {
+      "bytes": 377,
+      "sha256": "6a8ffc909ecb5ccb210c5a3bb471937584a48a7599cae746fd0ba6552d34754e"
+    },
+    "short100_failed_import_matrix.log": {
+      "bytes": 373,
+      "sha256": "90570fca357bc44a95ac42a685985a8726574ab1ddb8a357899b670133f2b5a1"
+    },
+    "short100_failed_import_progress.json": {
+      "bytes": 1773,
+      "sha256": "1c43f797009bb6c6e7532bf5324759e87e18b3924c1bd2e627fbb4701942993e"
+    },
+    "short100_manual_model_preflight.log": {
+      "bytes": 10,
+      "sha256": "138d566d57da54f15f57098d57173f95fef65ed05a9cbb9b9977a7676df1f767"
+    },
+    "short100_matrix.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "short100_matrix_summary.json": {
+      "bytes": 532,
+      "sha256": "57167a785262edb582693a6846c7633056f60143a5fa6593a84b35e3ad37f351"
+    },
+    "short100_model_preflight.log": {
+      "bytes": 10,
+      "sha256": "138d566d57da54f15f57098d57173f95fef65ed05a9cbb9b9977a7676df1f767"
+    },
+    "short100_progress.json": {
+      "bytes": 6541,
+      "sha256": "b723f8ff92d76a07d69bcd3598c12bba0bbba069f8c6189102ecb19b1da9248d"
+    }
+  }
+}

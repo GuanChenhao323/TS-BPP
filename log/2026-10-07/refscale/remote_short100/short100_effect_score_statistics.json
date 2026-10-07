@@ -1,0 +1,134 @@
+{
+  "schema": "tsbpp-refscale-effect-score-statistics-1",
+  "physical_accuracy": null,
+  "arms": {
+    "A": {
+      "1": [
+        {
+          "active_entries": 3300,
+          "weight_sum": 1.81336102730711,
+          "logit_mean": 0.1704216730111467,
+          "logit_std": 0.0520193102496834,
+          "probability_mean": 0.5424760387756797,
+          "probability_std": 0.012920633814932315,
+          "target_mean": 0.12331106524405185,
+          "target_std": 0.07424187299348363,
+          "weighted_logit_target_correlation": 0.20893187133765037,
+          "target_over_half_weight_fraction": 0.0,
+          "effective_sample_size": 2585.576382016296
+        }
+      ],
+      "100": [
+        {
+          "active_entries": 99,
+          "weight_sum": 0.606531550192102,
+          "logit_mean": -0.09044125717775789,
+          "logit_std": 0.015588902481225981,
+          "probability_mean": 0.4774064255861078,
+          "probability_std": 0.0038896384079950453,
+          "target_mean": 0.28044334400214976,
+          "target_std": 0.08285873485109546,
+          "weighted_logit_target_correlation": 0.07283824300865914,
+          "target_over_half_weight_fraction": 0.0,
+          "effective_sample_size": 23.006711251244162
+        }
+      ]
+    },
+    "B": {
+      "1": [
+        {
+          "active_entries": 3300,
+          "weight_sum": 12.55824782140553,
+          "logit_mean": 0.17042545325551986,
+          "logit_std": 0.051964705959053156,
+          "probability_mean": 0.5424770294099681,
+          "probability_std": 0.012907062162866469,
+          "target_mean": 0.17986227588282683,
+          "target_std": 0.11479608795680983,
+          "weighted_logit_target_correlation": 0.3065053573160665,
+          "target_over_half_weight_fraction": 0.017340042709806217,
+          "effective_sample_size": 2219.6090505057123
+        }
+      ],
+      "100": [
+        {
+          "active_entries": 99,
+          "weight_sum": 8.370794675536985,
+          "logit_mean": -0.9663428457678098,
+          "logit_std": 0.02861738876538215,
+          "probability_mean": 0.2756465218004196,
+          "probability_std": 0.0057609311992570375,
+          "target_mean": 0.15527125933860567,
+          "target_std": 0.15706466958614865,
+          "weighted_logit_target_correlation": 0.7585497526903718,
+          "target_over_half_weight_fraction": 0.0763286396738827,
+          "effective_sample_size": 32.428815840966294
+        }
+      ]
+    },
+    "C": {
+      "1": [
+        {
+          "active_entries": 3300,
+          "weight_sum": 1.81336102730711,
+          "logit_mean": 0.027897994096677065,
+          "logit_std": 0.027252018240497354,
+          "probability_mean": 0.5069729579360266,
+          "probability_std": 0.0068109107375490825,
+          "target_mean": 0.12331106524405185,
+          "target_std": 0.07424187299348363,
+          "weighted_logit_target_correlation": 0.17963568693171508,
+          "target_over_half_weight_fraction": 0.0,
+          "effective_sample_size": 2585.576382016296
+        }
+      ],
+      "100": [
+        {
+          "active_entries": 98,
+          "weight_sum": 0.5798182627252899,
+          "logit_mean": -0.36205496716432545,
+          "logit_std": 0.020064191813502334,
+          "probability_mean": 0.4104708650247932,
+          "probability_std": 0.00485873279679579,
+          "target_mean": 0.28279143160232806,
+          "target_std": 0.08338969286815337,
+          "weighted_logit_target_correlation": 0.05607631119552682,
+          "target_over_half_weight_fraction": 0.0,
+          "effective_sample_size": 22.630792790318985
+        }
+      ]
+    },
+    "D": {
+      "1": [
+        {
+          "active_entries": 3300,
+          "weight_sum": 12.55824782140553,
+          "logit_mean": 0.0279496448284815,
+          "logit_std": 0.027199401022404653,
+          "probability_mean": 0.5069858689992853,
+          "probability_std": 0.006797758637929428,
+          "target_mean": 0.17986227588282683,
+          "target_std": 0.11479608795680983,
+          "weighted_logit_target_correlation": 0.2823247876186862,
+          "target_over_half_weight_fraction": 0.017340042709806217,
+          "effective_sample_size": 2219.6090505057123
+        }
+      ],
+      "100": [
+        {
+          "active_entries": 99,
+          "weight_sum": 8.48238129265988,
+          "logit_mean": -1.0829348367276688,
+          "logit_std": 0.03874916706139053,
+          "probability_mean": 0.2530206935447541,
+          "probability_std": 0.007429249088944746,
+          "target_mean": 0.15663874394710045,
+          "target_std": 0.15934268745079364,
+          "weighted_logit_target_correlation": 0.7802593080393845,
+          "target_over_half_weight_fraction": 0.07988827361155838,
+          "effective_sample_size": 32.654081326415735
+        }
+      ]
+    }
+  }
+}

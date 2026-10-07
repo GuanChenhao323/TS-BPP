@@ -1,0 +1,30 @@
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+Traceback (most recent call last):
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_zero_update.py", line 184, in <module>
+    if __name__=='__main__':main()
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_zero_update.py", line 154, in main
+    report=backward_joint_logical_batch(policy,policy,batch,microbatch_size=len(item['queries']),
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/logical_batch_gradients.py", line 327, in backward_joint_logical_batch
+    model(sliced)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1773, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1784, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/guanchenhao/BPP/behavior_prompting/train_network/policy/diffusion_unet_policy.py", line 233, in forward
+    return self.compute_loss(batch)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 832, in compute_loss
+    progress_pair, progress_pair_report = self._progress_triplet_objective(
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 407, in _progress_triplet_objective
+    pair_ab, report_ab = self._progress_pair_objective(primary, paired, alignment=ab)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation/tsbpp/structured_training.py", line 367, in _progress_pair_objective
+    boundary_a, boundary_den_a = progress_boundary_loss(
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/unittest/mock.py", line 1114, in __call__
+    return self._mock_call(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/unittest/mock.py", line 1118, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+  File "/data/guanchenhao/envs/bpp-cu128/lib/python3.10/unittest/mock.py", line 1179, in _execute_mock_call
+    result = effect(*args, **kwargs)
+  File "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_zero_update.py", line 147, in capture_boundary
+    selected_action_indices=boundary_indices[id(logits)],eps=kw.get('eps',1e-6)))
+KeyError: 129262168830608

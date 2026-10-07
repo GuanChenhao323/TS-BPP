@@ -1,0 +1,107 @@
+{
+  "status": "applied_not_committed_not_trained",
+  "base_commit": "ac98053f79cc81c6652fe67214c30e4e66a5745a",
+  "time_utc": "2026-10-07T03:51:20.587662+00:00",
+  "files": [
+    {
+      "path": "implementation/tsbpp/structured_training.py",
+      "before_sha256": "846a3e22c61bf866a7f23fd462e86a801a850a781ad69acc472bce84aa9590b2",
+      "after_sha256": "a9de340561c0d6a0457f69aff89a2b8f0df705e42c42010b644e979ae16b3d2f"
+    },
+    {
+      "path": "implementation/tsbpp/training_support.py",
+      "before_sha256": "ad9afa86744e62a71b40671578918a4b4001c198720edfd6108046ebe3b9a7c4",
+      "after_sha256": "bb897b5e4ff4ebcc206ee1322f94189a80b05631788eca6568761eb08cc4e5ea"
+    },
+    {
+      "path": "implementation/tsbpp/structured_factory.py",
+      "before_sha256": "e261084b36bbb694ae1d6c8e61f77239df0d45ef9ae7050488126b8315e3d57d",
+      "after_sha256": "60562208f45218e8570e8b83c688464cab400f2ecf5d32705634a0f186d600cf"
+    },
+    {
+      "path": "implementation/tsbpp/joint_configuration.py",
+      "before_sha256": "9f81887854738b156cf135419110ccfbbe8fa591b4f004ee949fba452602031c",
+      "after_sha256": "0e24c2287598e6df1180c199bdfa6efba84c88ee3b430c5ac156c9670056c4fb"
+    },
+    {
+      "path": "tools/train_ts_crpa_fullscale.py",
+      "before_sha256": "1490324d506bf07de7c650dbe17e5b387788d582e50068cd7375c57b59e93d1f",
+      "after_sha256": "60621a0a27137af777c7c1dfc409f73d74c56903d37aa4e20ba197517f57b193"
+    },
+    {
+      "path": "implementation/tests/test_structured_training.py",
+      "before_sha256": "3e31b6793444bbc55d1875a4c4103313826086cac24300ae8bb24739259b3712",
+      "after_sha256": "9209da2e4ae5e25f0708a3740deeb4ba22ce0214d71b813f3b1cceb0c673009a"
+    },
+    {
+      "path": "implementation/tests/test_weak_auxiliary_contracts_review.py",
+      "before_sha256": "71a165c6d5df8b792e3990c8862c6d048d630d256bb0a1ce1200b7c5c9210147",
+      "after_sha256": "b824eea0d74b6b213effb1dd0bdc16384471e0fca726ac7865d91860b6621dd4"
+    },
+    {
+      "path": "TS_BPP_Method_Theory_Implementation.md",
+      "before_sha256": "57d29b2bdcd34e55a196622bd3053f140e11629391acc0ea63ada0dc4be56a93",
+      "after_sha256": "5895ced5d2c6223eecfcd0845f49cc7702070e834dce3c3b90fcad9dcfbd958f"
+    },
+    {
+      "path": "TS_BPP_Experiment_Execution_Playbook.md",
+      "before_sha256": "16f1b2f8b2b7061164f3e2c0242d34fcbd9f45f3042ca28d7e1fb70529dc738e",
+      "after_sha256": "aa54c59212af0acad93378f82749f29be1c237b75f9dfde655ee89daf6ae3b2e"
+    },
+    {
+      "path": "configs/ts_bpp_crpa_refscale_v2.yaml",
+      "before_sha256": null,
+      "after_sha256": "7a2a537657d5eca90e15162cc376f903261600337f82bc533f496df3e2b039be"
+    },
+    {
+      "path": "implementation/tests/test_refscale_baseline.py",
+      "before_sha256": null,
+      "after_sha256": "ab79f428bb6ad77fcce8785648b6bb0b4eea9f1e56b16777c931907d784496db"
+    },
+    {
+      "path": "implementation/tests/test_refscale_contract.py",
+      "before_sha256": null,
+      "after_sha256": "09e8b8c1f8c9d643a99f4c480d58b5b659869bbb3bc0dbe70907d196c73dfc2f"
+    },
+    {
+      "path": "implementation/tests/test_refscale_native_integration.py",
+      "before_sha256": null,
+      "after_sha256": "dc9e95d589b1ad9168e089b6353af179f46e45cfb78d2fa52170e750a69c31a4"
+    },
+    {
+      "path": "implementation/tsbpp/evidence.py",
+      "before_sha256": "459f0466e22d335e4b70d72e8d225d2d343d7edac844910f6d8e88a69b9fa30e",
+      "after_sha256": "67216ae9b634f941d233fb48b8b78129f138b9dd428200cd04328bafcb73a1c8"
+    },
+    {
+      "path": "implementation/tsbpp/history_features.py",
+      "before_sha256": "88363b3b0556fe46f56f46763c020af48f64f5716ea2d3273e289c7a66219c3f",
+      "after_sha256": "1b92d3ec8bd8a608e85f265f3a1c2122aaed7d66dfafde3c95ed793fd1f6792d"
+    },
+    {
+      "path": "implementation/tsbpp/refscale_diagnostics.py",
+      "before_sha256": null,
+      "after_sha256": "7aa5a57c704a457d704918010601b0aff0befb8cd5b0c925ccc6bd30ac35636a"
+    },
+    {
+      "path": "implementation/tsbpp/refscale_protocol.py",
+      "before_sha256": null,
+      "after_sha256": "9de6febe380084a3e63dc58f385f1c6270864432462e4bd864868e47fc1cfc45"
+    },
+    {
+      "path": "implementation/tsbpp/training_reference.py",
+      "before_sha256": "c513bddb96692c7913c950855d6ea3dfd2f1d549a1951ce37703d838494664c9",
+      "after_sha256": "4559335b3960e3003fc39cbdc160dcd2f296da1c5b9034749ffe9a93fe8d9531"
+    },
+    {
+      "path": "tools/prepare_refscale_matrix.py",
+      "before_sha256": null,
+      "after_sha256": "b4a0db440d96b020bc77517bd75550a4208443f71ea3928f97108a54c27de80b"
+    },
+    {
+      "path": "tools/run_refscale_zero_update.py",
+      "before_sha256": null,
+      "after_sha256": "8db609ad5a88b3dd12d328a25c993585f44f316f99085db89d5c878eb3655827"
+    }
+  ]
+}

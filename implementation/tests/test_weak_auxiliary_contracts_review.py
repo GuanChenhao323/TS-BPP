@@ -13,6 +13,7 @@ from unittest.mock import patch
 import torch
 
 from tsbpp.canonical_joint_batch import ObservedComparisonReference
+from tsbpp.training_reference import ObservedTrainingReference
 
 if os.environ.get('TSBPP_REVIEW_AUX_SOURCE'):
     path = Path(os.environ['TSBPP_REVIEW_AUX_SOURCE']).resolve()
@@ -29,9 +30,10 @@ class WeakAuxiliaryContractReviewTests(unittest.TestCase):
     def make(self, query_valid=None, usable=None):
         b, s = 3, 3
         current = torch.eye(s)
-        ref = SimpleNamespace(identities=[ObservedComparisonReference(2, .8)]*b,
-                              tokens=torch.eye(s)[0:1,None].expand(b,1,-1),
-                              valid=torch.ones(b,1,dtype=torch.bool))
+        native = torch.eye(s)[0:1,None].expand(b,1,-1)
+        ref = ObservedTrainingReference(identities=(ObservedComparisonReference(2, .8),)*b,
+                              tokens=native, valid=torch.ones(b,1,dtype=torch.bool),
+                              native_tokens=native.clone(), native_valid=torch.ones(b,1,dtype=torch.bool))
         step = SimpleNamespace(comparison_reference=ref,
             query_valid=torch.ones(b,dtype=torch.bool) if query_valid is None else query_valid,
             observation_index=torch.full((b,), 4, dtype=torch.long),
@@ -50,7 +52,8 @@ class WeakAuxiliaryContractReviewTests(unittest.TestCase):
             'effect': {'logits':eff,'valid':torch.ones(b,s-1,dtype=torch.bool)},
             'evidence': {'usable':torch.ones(b,dtype=torch.bool) if usable is None else usable},
         }
-        holder = SimpleNamespace(training=False, obs_encoder=SimpleNamespace(
+        holder = SimpleNamespace(training=False, reference_progress_view="native",
+                                 allow_legacy_reference_diagnostic=False, obs_encoder=SimpleNamespace(
             encode_current_progress=lambda value,**kw:value[:,0] if value.ndim == 3 else value),
                                  progress_alignment_config=SimpleNamespace(target_temperature=.1))
         return holder,step,encoding,scores,current

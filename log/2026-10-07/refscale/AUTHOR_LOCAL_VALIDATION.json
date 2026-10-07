@@ -1,0 +1,46 @@
+{
+  "tests": 36,
+  "passed": 32,
+  "failures": 0,
+  "errors": 0,
+  "skips": [
+    {
+      "test": "test_cuda_bf16_path (test_refscale_contract.VerifierScaleTests.test_cuda_bf16_path)",
+      "reason": "CUDA device unavailable; not a CPU substitute"
+    },
+    {
+      "test": "test_actual_auxiliary_calls_native_view_not_enriched (test_refscale_native_integration.NativeReferenceIntegrationTests.test_actual_auxiliary_calls_native_view_not_enriched)",
+      "reason": "Pinned complete BPP dependencies not installed locally"
+    },
+    {
+      "test": "test_actual_native_optimizer_and_ema_include_both_norms (test_refscale_native_integration.NativeReferenceIntegrationTests.test_actual_native_optimizer_and_ema_include_both_norms)",
+      "reason": "Pinned complete BPP dependencies not installed locally"
+    },
+    {
+      "test": "test_native_history_view_matches_real_native_current_last_frame (test_refscale_native_integration.NativeReferenceIntegrationTests.test_native_history_view_matches_real_native_current_last_frame)",
+      "reason": "Pinned complete BPP dependencies not installed locally"
+    }
+  ],
+  "python": "3.13.5",
+  "torch": "2.10.0+cpu",
+  "cuda_available": false,
+  "actual_scope": [
+    "direct modified history/reference/verifier modules",
+    "actual pinned BPP decoder source",
+    "explicit small synthetic native observation double",
+    "original source output/gradient/AdamW/RNG comparisons",
+    "diagnostic math and recipe isolation",
+    "synthetic application transaction tests"
+  ],
+  "not_run": [
+    "complete BPP vision/FiLM actor forward",
+    "real LIBERO TRAIN/VAL data",
+    "CUDA BF16 integration",
+    "multi-GPU DDP/NCCL",
+    "learned semantic discrimination",
+    "corrected-target training or recovery rollout"
+  ],
+  "decoder_git_blob": "c4ed4c362a79c05b5a99ab42f794ffefc0258334",
+  "remote_base_commit": "ac98053f79cc81c6652fe67214c30e4e66a5745a",
+  "source_patch_scope": "Full baseline Python compile/anchor check requires applying to the actual pinned repository; local original-source copies cover history/reference/evidence only."
+}

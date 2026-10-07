@@ -74,7 +74,12 @@ def batch_for(meta, policy, *, supervised=False, padding=False):
         if observed_reference is None:
             observed_reference = ObservedTrainingReference(
                 (ObservedComparisonReference(2, .8),) * 2,
-                context.history_tokens[:, 0], context.history_valid[:, 0])
+                context.history_tokens[:, 0], context.history_valid[:, 0],
+                # This synthetic preencoded fixture has identity observation
+                # decoration; real native/enriched equivalence is tested through
+                # NativeHistoryFeatures.encode_views, not asserted by this clone.
+                native_tokens=context.history_tokens[:, 0].clone(),
+                native_valid=context.history_valid[:, 0].clone())
         valid = torch.tensor([True, not (padding and index >= 2)])
         obs, actions = make_obs(meta), torch.rand(2, 8, 10)
         if padding and index >= 2:

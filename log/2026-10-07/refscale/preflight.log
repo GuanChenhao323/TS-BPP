@@ -1,0 +1,25 @@
+{
+  "status": "all_files_preflight_passed_no_files_written",
+  "files": [
+    "implementation/tsbpp/structured_training.py",
+    "implementation/tsbpp/training_support.py",
+    "implementation/tsbpp/structured_factory.py",
+    "implementation/tsbpp/joint_configuration.py",
+    "tools/train_ts_crpa_fullscale.py",
+    "implementation/tests/test_structured_training.py",
+    "implementation/tests/test_weak_auxiliary_contracts_review.py",
+    "TS_BPP_Method_Theory_Implementation.md",
+    "TS_BPP_Experiment_Execution_Playbook.md",
+    "configs/ts_bpp_crpa_refscale_v2.yaml",
+    "implementation/tests/test_refscale_baseline.py",
+    "implementation/tests/test_refscale_contract.py",
+    "implementation/tests/test_refscale_native_integration.py",
+    "implementation/tsbpp/evidence.py",
+    "implementation/tsbpp/history_features.py",
+    "implementation/tsbpp/refscale_diagnostics.py",
+    "implementation/tsbpp/refscale_protocol.py",
+    "implementation/tsbpp/training_reference.py",
+    "tools/prepare_refscale_matrix.py",
+    "tools/run_refscale_zero_update.py"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "status": "bounded_updates_complete",
+  "arm": "B",
+  "optimizer_updates": 100,
+  "ema_updates": 100,
+  "common_initial_parameters_sha256": "fd0bbf8db1c0633e0458c727dd7fb8b7528f2beab5238c601f3f463efe2d5208",
+  "optimizer_step_counts": [
+    100
+  ],
+  "closed_loop_evaluated": false,
+  "physical_accuracy": null,
+  "formal_training_started": false
+}

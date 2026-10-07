@@ -34,7 +34,8 @@ def _layout_steps(policy, batch, encoding):
                 history_tokens=step.context.history_tokens[..., :0])
             reference = step.comparison_reference
             if reference is not None:
-                reference = replace(reference, tokens=reference.tokens[..., :0])
+                reference = replace(reference, tokens=reference.tokens[..., :0],
+                    native_tokens=(None if reference.native_tokens is None else reference.native_tokens[..., :0]))
             result.append(replace(step, context=context, comparison_reference=reference))
         return result
     modalities = len(policy.obs_encoder.current_keys)
@@ -46,8 +47,11 @@ def _layout_steps(policy, batch, encoding):
             float(raw['observation_time'][row])) if bool(raw['valid'][row]) else None
             for row in range(len(batch['query_uids'])))
         tokens = raw['history']['history_offsets'].new_empty(len(identities), modalities, 0)
-        reference = ObservedTrainingReference(identities, tokens,
-                                             valid[:, 0] & raw['valid'][:, None])
+        reference_mask = valid[:, 0] & raw['valid'][:, None]
+        reference = ObservedTrainingReference(identities, tokens, reference_mask,
+            native_tokens=tokens, native_valid=reference_mask.clone())
+        # These are zero-width layout placeholders, never neural observations.
+
     result = []
     for index, raw in enumerate(batch['steps']):
         offsets, valid = _history_layout(raw['history'], modalities)

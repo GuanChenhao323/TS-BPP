@@ -1,0 +1,210 @@
+{
+  "schema": "tsbpp-refscale-short100-launch-1",
+  "status": "complete",
+  "gpu": 7,
+  "updates_per_arm": 100,
+  "fresh_process_per_arm": true,
+  "resumed_from_short20": false,
+  "common_initial_parameters_sha256": "fd0bbf8db1c0633e0458c727dd7fb8b7528f2beab5238c601f3f463efe2d5208",
+  "source_plan_sha256": "b4c67f50d7e0b4940fc2a9d1849090b348120e3113863b218aba221c353e3f6e",
+  "tool_sha256": "58cc0a62b458643f346162d42becff0ded40062bed2c29372dbf1ca70f74b35f",
+  "launcher_sha256": "bd86c0b6a0359c94c577cbebb8bc3803629cb4f0955c145cef52fc22ea1c5a6f",
+  "child_pythonpath_prefix": [
+    "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/implementation",
+    "/home/guanchenhao/BPP"
+  ],
+  "child_cache_paths": {
+    "HF_HOME": "/data/guanchenhao/hf_cache",
+    "TORCH_HOME": "/data/guanchenhao/torch_cache",
+    "XDG_CACHE_HOME": "/data/guanchenhao/xdg_cache"
+  },
+  "steps": [
+    {
+      "arm": "A",
+      "exit_code": 0,
+      "started_at": 1791348923.4743981,
+      "finished_at": 1791349578.9702878,
+      "readiness": [
+        {
+          "time": 1791348918.220407,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 0
+        },
+        {
+          "time": 1791348923.4615052,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 0
+        }
+      ],
+      "args": [
+        "/data/guanchenhao/envs/bpp-cu128/bin/python",
+        "-u",
+        "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_short.py",
+        "--run",
+        "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+        "--source-plan",
+        "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short_source_plan.json",
+        "--source-plan-sha256",
+        "b4c67f50d7e0b4940fc2a9d1849090b348120e3113863b218aba221c353e3f6e",
+        "--arm",
+        "A",
+        "--gpu",
+        "7",
+        "--updates",
+        "100",
+        "--out",
+        "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short100_A",
+        "--common-initial-sha256",
+        "fd0bbf8db1c0633e0458c727dd7fb8b7528f2beab5238c601f3f463efe2d5208"
+      ],
+      "weights_resumed": false
+    },
+    {
+      "arm": "B",
+      "exit_code": 0,
+      "started_at": 1791349589.69628,
+      "finished_at": 1791350242.4699986,
+      "readiness": [
+        {
+          "time": 1791349579.18256,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 60
+        },
+        {
+          "time": 1791349584.4389117,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 0
+        },
+        {
+          "time": 1791349589.6835985,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 0
+        }
+      ],
+      "args": [
+        "/data/guanchenhao/envs/bpp-cu128/bin/python",
+        "-u",
+        "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_short.py",
+        "--run",
+        "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+        "--source-plan",
+        "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short_source_plan.json",
+        "--source-plan-sha256",
+        "b4c67f50d7e0b4940fc2a9d1849090b348120e3113863b218aba221c353e3f6e",
+        "--arm",
+        "B",
+        "--gpu",
+        "7",
+        "--updates",
+        "100",
+        "--out",
+        "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short100_B",
+        "--common-initial-sha256",
+        "fd0bbf8db1c0633e0458c727dd7fb8b7528f2beab5238c601f3f463efe2d5208"
+      ],
+      "weights_resumed": false
+    },
+    {
+      "arm": "C",
+      "exit_code": 0,
+      "started_at": 1791350253.1724935,
+      "finished_at": 1791350909.1475785,
+      "readiness": [
+        {
+          "time": 1791350242.6866481,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 65
+        },
+        {
+          "time": 1791350247.9220757,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 0
+        },
+        {
+          "time": 1791350253.1590939,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 0
+        }
+      ],
+      "args": [
+        "/data/guanchenhao/envs/bpp-cu128/bin/python",
+        "-u",
+        "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_short.py",
+        "--run",
+        "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+        "--source-plan",
+        "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short_source_plan.json",
+        "--source-plan-sha256",
+        "b4c67f50d7e0b4940fc2a9d1849090b348120e3113863b218aba221c353e3f6e",
+        "--arm",
+        "C",
+        "--gpu",
+        "7",
+        "--updates",
+        "100",
+        "--out",
+        "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short100_C",
+        "--common-initial-sha256",
+        "fd0bbf8db1c0633e0458c727dd7fb8b7528f2beab5238c601f3f463efe2d5208"
+      ],
+      "weights_resumed": false
+    },
+    {
+      "arm": "D",
+      "exit_code": 0,
+      "started_at": 1791350919.8526409,
+      "finished_at": 1791351572.1962502,
+      "readiness": [
+        {
+          "time": 1791350909.3679676,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 56
+        },
+        {
+          "time": 1791350914.6063988,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 0
+        },
+        {
+          "time": 1791350919.8395824,
+          "pids": [],
+          "memory_mib": 0,
+          "utilization_percent": 0
+        }
+      ],
+      "args": [
+        "/data/guanchenhao/envs/bpp-cu128/bin/python",
+        "-u",
+        "/home/guanchenhao/TS_BPP/review_sources/refscale_20261007/tools/run_refscale_short.py",
+        "--run",
+        "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_chain311_7epochs_seed0_20261006_perf12_6gpu",
+        "--source-plan",
+        "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short_source_plan.json",
+        "--source-plan-sha256",
+        "b4c67f50d7e0b4940fc2a9d1849090b348120e3113863b218aba221c353e3f6e",
+        "--arm",
+        "D",
+        "--gpu",
+        "7",
+        "--updates",
+        "100",
+        "--out",
+        "/data/guanchenhao/ts_bpp/audit/refscale_20261007/short100_D",
+        "--common-initial-sha256",
+        "fd0bbf8db1c0633e0458c727dd7fb8b7528f2beab5238c601f3f463efe2d5208"
+      ],
+      "weights_resumed": false
+    }
+  ],
+  "formal_training_started": false
+}

@@ -60,8 +60,13 @@ class TrainingReferenceTests(unittest.TestCase):
     def test_existing_reference_is_replaced_without_duplicate_tokens(self):
         step = self.batch['steps'][0]
         context, _, _ = training_reference_context(step, step.context)
-        self.assertEqual(context.history_tokens.shape, step.context.history_tokens.shape)
+        self.assertEqual(context.history_tokens.shape[1], step.context.history_tokens.shape[1] + 1)
+        self.assertEqual(int(context.history_valid.sum()), int(step.context.history_valid.sum()))
+        self.assertFalse(context.history_valid[:, -1].any())
+        self.assertFalse(context.reference_mask[:, -1].any())
+        self.assertEqual(float(context.history_tokens[:, -1].abs().sum()), 0.)
         self.assertTrue(context.reference_mask[:, 0].all())
+        torch.testing.assert_close(context.history_tokens[:, 0], step.comparison_reference.tokens)
 
     def test_absent_or_padded_reference_cannot_supervise_directed_effect(self):
         step = self.batch['steps'][0]
@@ -71,9 +76,11 @@ class TrainingReferenceTests(unittest.TestCase):
         self.assertFalse(context.reference_mask.any())
         padded = replace(step, query_valid=torch.tensor([True, False]))
         context, identities, changed = training_reference_context(padded, padded.context)
-        self.assertIsNone(identities[1])
+        self.assertEqual(identities, step.comparison_reference.identities)
         self.assertFalse(changed[1])
         self.assertFalse(context.history_valid[1].any())
+        self.assertFalse(context.reference_mask[1].any())
+        self.assertFalse(context.active_mask[1])
 
     def test_current_and_future_references_are_refused(self):
         step = self.batch['steps'][0]
