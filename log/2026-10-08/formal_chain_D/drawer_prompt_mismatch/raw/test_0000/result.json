@@ -1,0 +1,19 @@
+{
+  "uid": "test_0000",
+  "task_name": "open_the_middle_drawer_of_the_cabinet",
+  "family": "libero_goal_chain_firststep_view",
+  "role": "test",
+  "init_state_index": 0,
+  "status": "model_completed",
+  "reason": null,
+  "native_success": false,
+  "native_max_reward": 0.0,
+  "commands_issued": 192,
+  "actions_acknowledged": 192,
+  "unacknowledged_command_index": null,
+  "settling_actions": 12,
+  "failure_phase": null,
+  "policy_actions": 180,
+  "total_budget": 562,
+  "prompt_encoding_sha256": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942"
+}

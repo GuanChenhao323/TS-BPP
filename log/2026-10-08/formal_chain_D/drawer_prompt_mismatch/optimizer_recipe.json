@@ -1,0 +1,18 @@
+{
+  "optimizer": {
+    "lr": 5e-05,
+    "weight_decay": 1e-06,
+    "betas": [
+      0.95,
+      0.999
+    ]
+  },
+  "ema": {
+    "_target_": "diffusers.training_utils.EMAModel",
+    "inv_gamma": 1.0,
+    "decay": 0.9999,
+    "min_decay": 0.0,
+    "power": 0.75,
+    "update_after_step": 0
+  }
+}

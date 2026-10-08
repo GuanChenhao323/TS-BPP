@@ -1,0 +1,3516 @@
+{
+  "created_utc": "2026-10-08T11:11:55.671592+00:00",
+  "scope": "read_only_evidence_collection_no_training_or_policy_changes",
+  "run": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu",
+  "preparation": {
+    "status": "prepared_not_optimizer_started",
+    "name": "TS-BPP(W-CRPA-refscale-v2)",
+    "effect_repair": {
+      "contract_id": "MCR-20261006-REFSCALE-01",
+      "reference_progress_view": "native",
+      "verifier_interface_normalization": "layer_norm",
+      "normalization_eps": 1e-05,
+      "legacy_reference_diagnostic": false
+    },
+    "initialization_contract": "fresh_full_model_no_legacy_optimizer_or_EMA",
+    "final_W_method": true,
+    "P_inference_inputs": false,
+    "privileged_training_targets": false,
+    "static_W_targets": false,
+    "source_root": "/home/guanchenhao/TS_BPP/formal_sources/refscale_v2_4eb3547/run_sources/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu",
+    "bpp_root": "/home/guanchenhao/BPP",
+    "config_sha256": "d6269c1f93ef6b2f2406b53423e3682ac6aaf7eeeae1355e8b471f670d44738d",
+    "crpa_config_sha256": "7a2a537657d5eca90e15162cc376f903261600337f82bc533f496df3e2b039be",
+    "pair_manifest_sha256": "e3c2e176b1952b402652b19399a77919fa5a477f14786480e7e02beb3c97c6fe",
+    "triplet_capable_prompt_count": 7775,
+    "triplet_capable_task_count": 311,
+    "world_size": 6,
+    "seed": 0,
+    "epochs": 7,
+    "tasks": 311,
+    "train_episodes": 6220,
+    "validation_episodes": 1555,
+    "recovery_trained": false,
+    "recovery_query_episodes": 0,
+    "checkpoint_policy": "fixed_final_epoch_ema",
+    "epoch_selection_metric": null,
+    "test_used_for_epoch_selection": false,
+    "validation_recovery_used_for_epoch_selection": false,
+    "libero_config_path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/libero_config/config.yaml",
+    "libero_config_sha256": "1380eee5b2d29a20ae30f88bc9e7aef4f7f0d348334e0f48607ef3290ccfbbc4",
+    "created_utc": "2026-10-07T07:14:44.599822+00:00",
+    "differences": {
+      "supervision": "learned_cross_realization_progress_no_static_targets",
+      "actor_query_unroll_steps": 1,
+      "progress_prompts": "same_exact_task_independent_success_pair_or_triplet",
+      "visual_history": "sparse_reference_current",
+      "execution_query_microbatch": 100,
+      "loader_workers_per_rank": 0
+    }
+  },
+  "config_sha256_actual": "d6269c1f93ef6b2f2406b53423e3682ac6aaf7eeeae1355e8b471f670d44738d",
+  "training": {
+    "max_train_steps": null,
+    "max_val_steps": 64,
+    "sample_size": 64,
+    "sample_max_tasks": 5,
+    "seed": 0,
+    "tqdm_interval_sec": 1.0,
+    "repeat_dataset_n_times": 1,
+    "use_cached_normalizer": false,
+    "override_cached_normalizer": false,
+    "rollout": {
+      "enable_expensive_vis_every": 1,
+      "enable_expensive_vis_last_epoch": true,
+      "intermediate_max_tasks": 20,
+      "intermediate_init_runner_kwargs": {
+        "n_test": 5,
+        "n_train": 5,
+        "n_test_vis": 5,
+        "n_train_vis": 5
+      }
+    },
+    "compilation_plugin": {
+      "_target_": "accelerate.utils.TorchDynamoPlugin",
+      "backend": "inductor",
+      "mode": "default",
+      "fullgraph": false,
+      "dynamic": true,
+      "disable": true
+    },
+    "group_dataloader_by_task": {
+      "enabled": true,
+      "balanced": true,
+      "log_frequency": false
+    },
+    "gradient_accumulate_every": 1,
+    "lr_scheduler": "cosine",
+    "lr_warmup_proportion": 0.05,
+    "use_ema": true,
+    "freeze_encoder": false,
+    "mixed_precision": "bf16",
+    "clip_grad_norm": 0.3,
+    "num_epochs": 7,
+    "rollout_every": -1,
+    "sample_every": -1,
+    "val_every": 1
+  },
+  "joint_data": {
+    "clock_provider": {
+      "_target_": "tsbpp.canonical_clock_registry.ReviewedCanonicalClockProvider",
+      "registry_path": "/data/guanchenhao/ts_bpp/audit/canonical_clock_registry_20261002_v1/chain311_clock_registry.json",
+      "registry_sha256": "cc223433a252c70daa4fa83e244bb627448887100cc1f52d26fc315b37d44337"
+    },
+    "quality_provider": null,
+    "supervision_provider": null,
+    "pair_provider": {
+      "_target_": "tsbpp.prompt_pair_supervision.EquivalentPromptPairManifest",
+      "path": "/data/guanchenhao/ts_bpp/audit/contract_fix_W_CRPA_20261005/equivalent_prompt_pairs.json",
+      "sha256": "e3c2e176b1952b402652b19399a77919fa5a477f14786480e7e02beb3c97c6fe",
+      "approval_id": "MCR-20261005-CRPA-02"
+    },
+    "model_version": "ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu",
+    "unroll_steps": 1,
+    "history_size": 8,
+    "max_history_seconds": 2.0,
+    "query_stride": 1,
+    "supervision_mode": "weak_progress",
+    "visual_history": "sparse_reference_current"
+  },
+  "joint_training": {
+    "microbatch_size": 100,
+    "validation_microbatch_size": 1,
+    "visual_protocol": {
+      "name": "episode-camera-view-temporally-consistent-v1",
+      "deduplicate": true,
+      "checkpoint_frames": 128
+    }
+  },
+  "model": {
+    "_target_": "tsbpp.structured_factory.build_joint_policy",
+    "_recursive_": false,
+    "native_model_config": {
+      "_target_": "behavior_prompting.train_network.policy.diffusion_unet_policy.DiffusionUnetPolicy",
+      "name": "prompt_diffusion_unet",
+      "shape_meta": {
+        "image_resolution": 224,
+        "prompt_sequence_length": 768,
+        "max_prompt_full_demos": 1,
+        "prompt_chunk_n_actions": 20,
+        "pad_end_prompt_actions": "zeros",
+        "max_sequence_length": 1000,
+        "use_prompting": true,
+        "prompt_sample_mode": "pair",
+        "action": {
+          "horizon": 16,
+          "down_sample_steps": 1,
+          "type": "low_dim",
+          "shape": [
+            10
+          ],
+          "rep": "delta",
+          "components": [
+            {
+              "type": "pos",
+              "size": 3
+            },
+            {
+              "type": "rot",
+              "size": 6
+            },
+            {
+              "type": "gripper_open_close",
+              "size": 1
+            }
+          ]
+        },
+        "obs": {
+          "agentview_rgb": {
+            "horizon": 2,
+            "down_sample_steps": 1,
+            "shape": [
+              3,
+              224,
+              224
+            ],
+            "type": "rgb",
+            "ignore_by_policy": false,
+            "prompt_type": "observation",
+            "include_in_prompt_current_obs": true
+          },
+          "eye_in_hand_rgb": {
+            "horizon": 2,
+            "down_sample_steps": 1,
+            "shape": [
+              3,
+              224,
+              224
+            ],
+            "type": "rgb",
+            "ignore_by_policy": false,
+            "prompt_type": "observation",
+            "include_in_prompt_current_obs": true
+          },
+          "ee_pos": {
+            "shape": [
+              3
+            ],
+            "type": "low_dim",
+            "horizon": 2,
+            "down_sample_steps": 1,
+            "ignore_by_policy": false,
+            "prompt_type": "proprioception",
+            "include_in_prompt_current_obs": true
+          },
+          "ee_ori": {
+            "shape": [
+              6
+            ],
+            "type": "low_dim",
+            "horizon": 2,
+            "down_sample_steps": 1,
+            "ignore_by_policy": false,
+            "prompt_type": "proprioception",
+            "include_in_prompt_current_obs": true
+          },
+          "gripper_states": {
+            "shape": [
+              2
+            ],
+            "type": "low_dim",
+            "horizon": 2,
+            "down_sample_steps": 1,
+            "ignore_by_policy": false,
+            "prompt_type": "proprioception",
+            "include_in_prompt_current_obs": true
+          },
+          "task_language": {
+            "shape": [
+              77
+            ],
+            "type": "low_dim",
+            "horizon": 1,
+            "is_language": true,
+            "in_replay_buffer": false,
+            "prompt_type": "ignore",
+            "repeat_n_times": 8,
+            "ignore_by_policy": true
+          },
+          "goal_image": {
+            "key": "agentview_rgb",
+            "share_rgb_model": "agentview_rgb",
+            "horizon": 1,
+            "down_sample_steps": 1,
+            "shape": [
+              3,
+              224,
+              224
+            ],
+            "type": "rgb",
+            "in_replay_buffer": false,
+            "ignore_by_policy": true,
+            "prompt_type": "ignore",
+            "include_in_prompt_current_obs": false
+          }
+        }
+      },
+      "noise_scheduler": {
+        "_target_": "diffusers.DDIMScheduler",
+        "num_train_timesteps": 50,
+        "beta_start": 0.0001,
+        "beta_end": 0.02,
+        "beta_schedule": "squaredcos_cap_v2",
+        "clip_sample": true,
+        "set_alpha_to_one": true,
+        "steps_offset": 0,
+        "prediction_type": "epsilon"
+      },
+      "num_inference_steps": 16,
+      "obs_as_global_cond": true,
+      "diffusion_step_embed_dim": 128,
+      "down_dims": [
+        256,
+        512,
+        1024
+      ],
+      "kernel_size": 5,
+      "n_groups": 8,
+      "cond_predict_scale": true,
+      "input_pertub": 0.1,
+      "train_diffusion_n_samples": 1,
+      "obs_encoder": {
+        "_target_": "behavior_prompting.train_network.model.prompt.prompt_obs_encoder.PairPromptObsEncoder",
+        "shape_meta": {
+          "image_resolution": 224,
+          "prompt_sequence_length": 768,
+          "max_prompt_full_demos": 1,
+          "prompt_chunk_n_actions": 20,
+          "pad_end_prompt_actions": "zeros",
+          "max_sequence_length": 1000,
+          "use_prompting": true,
+          "prompt_sample_mode": "pair",
+          "action": {
+            "horizon": 16,
+            "down_sample_steps": 1,
+            "type": "low_dim",
+            "shape": [
+              10
+            ],
+            "rep": "delta",
+            "components": [
+              {
+                "type": "pos",
+                "size": 3
+              },
+              {
+                "type": "rot",
+                "size": 6
+              },
+              {
+                "type": "gripper_open_close",
+                "size": 1
+              }
+            ]
+          },
+          "obs": {
+            "agentview_rgb": {
+              "horizon": 2,
+              "down_sample_steps": 1,
+              "shape": [
+                3,
+                224,
+                224
+              ],
+              "type": "rgb",
+              "ignore_by_policy": false,
+              "prompt_type": "observation",
+              "include_in_prompt_current_obs": true
+            },
+            "eye_in_hand_rgb": {
+              "horizon": 2,
+              "down_sample_steps": 1,
+              "shape": [
+                3,
+                224,
+                224
+              ],
+              "type": "rgb",
+              "ignore_by_policy": false,
+              "prompt_type": "observation",
+              "include_in_prompt_current_obs": true
+            },
+            "ee_pos": {
+              "shape": [
+                3
+              ],
+              "type": "low_dim",
+              "horizon": 2,
+              "down_sample_steps": 1,
+              "ignore_by_policy": false,
+              "prompt_type": "proprioception",
+              "include_in_prompt_current_obs": true
+            },
+            "ee_ori": {
+              "shape": [
+                6
+              ],
+              "type": "low_dim",
+              "horizon": 2,
+              "down_sample_steps": 1,
+              "ignore_by_policy": false,
+              "prompt_type": "proprioception",
+              "include_in_prompt_current_obs": true
+            },
+            "gripper_states": {
+              "shape": [
+                2
+              ],
+              "type": "low_dim",
+              "horizon": 2,
+              "down_sample_steps": 1,
+              "ignore_by_policy": false,
+              "prompt_type": "proprioception",
+              "include_in_prompt_current_obs": true
+            },
+            "task_language": {
+              "shape": [
+                77
+              ],
+              "type": "low_dim",
+              "horizon": 1,
+              "is_language": true,
+              "in_replay_buffer": false,
+              "prompt_type": "ignore",
+              "repeat_n_times": 8,
+              "ignore_by_policy": true
+            },
+            "goal_image": {
+              "key": "agentview_rgb",
+              "share_rgb_model": "agentview_rgb",
+              "horizon": 1,
+              "down_sample_steps": 1,
+              "shape": [
+                3,
+                224,
+                224
+              ],
+              "type": "rgb",
+              "in_replay_buffer": false,
+              "ignore_by_policy": true,
+              "prompt_type": "ignore",
+              "include_in_prompt_current_obs": false
+            }
+          }
+        },
+        "obs_encoder": {
+          "_target_": "behavior_prompting.train_network.model.prompt.prompt_obs_encoder.PairPromptTransformerTokenizer",
+          "shape_meta": {
+            "image_resolution": 224,
+            "prompt_sequence_length": 768,
+            "max_prompt_full_demos": 1,
+            "prompt_chunk_n_actions": 20,
+            "pad_end_prompt_actions": "zeros",
+            "max_sequence_length": 1000,
+            "use_prompting": true,
+            "prompt_sample_mode": "pair",
+            "action": {
+              "horizon": 16,
+              "down_sample_steps": 1,
+              "type": "low_dim",
+              "shape": [
+                10
+              ],
+              "rep": "delta",
+              "components": [
+                {
+                  "type": "pos",
+                  "size": 3
+                },
+                {
+                  "type": "rot",
+                  "size": 6
+                },
+                {
+                  "type": "gripper_open_close",
+                  "size": 1
+                }
+              ]
+            },
+            "obs": {
+              "agentview_rgb": {
+                "horizon": 2,
+                "down_sample_steps": 1,
+                "shape": [
+                  3,
+                  224,
+                  224
+                ],
+                "type": "rgb",
+                "ignore_by_policy": false,
+                "prompt_type": "observation",
+                "include_in_prompt_current_obs": true
+              },
+              "eye_in_hand_rgb": {
+                "horizon": 2,
+                "down_sample_steps": 1,
+                "shape": [
+                  3,
+                  224,
+                  224
+                ],
+                "type": "rgb",
+                "ignore_by_policy": false,
+                "prompt_type": "observation",
+                "include_in_prompt_current_obs": true
+              },
+              "ee_pos": {
+                "shape": [
+                  3
+                ],
+                "type": "low_dim",
+                "horizon": 2,
+                "down_sample_steps": 1,
+                "ignore_by_policy": false,
+                "prompt_type": "proprioception",
+                "include_in_prompt_current_obs": true
+              },
+              "ee_ori": {
+                "shape": [
+                  6
+                ],
+                "type": "low_dim",
+                "horizon": 2,
+                "down_sample_steps": 1,
+                "ignore_by_policy": false,
+                "prompt_type": "proprioception",
+                "include_in_prompt_current_obs": true
+              },
+              "gripper_states": {
+                "shape": [
+                  2
+                ],
+                "type": "low_dim",
+                "horizon": 2,
+                "down_sample_steps": 1,
+                "ignore_by_policy": false,
+                "prompt_type": "proprioception",
+                "include_in_prompt_current_obs": true
+              },
+              "task_language": {
+                "shape": [
+                  77
+                ],
+                "type": "low_dim",
+                "horizon": 1,
+                "is_language": true,
+                "in_replay_buffer": false,
+                "prompt_type": "ignore",
+                "repeat_n_times": 8,
+                "ignore_by_policy": true
+              },
+              "goal_image": {
+                "key": "agentview_rgb",
+                "share_rgb_model": "agentview_rgb",
+                "horizon": 1,
+                "down_sample_steps": 1,
+                "shape": [
+                  3,
+                  224,
+                  224
+                ],
+                "type": "rgb",
+                "in_replay_buffer": false,
+                "ignore_by_policy": true,
+                "prompt_type": "ignore",
+                "include_in_prompt_current_obs": false
+              }
+            }
+          },
+          "separate_prompt_and_receding_obs_encoders": false,
+          "obs_encoder": {
+            "_target_": "behavior_prompting.train_network.model.vision.transformer_obs_encoder.TransformerObsEncoder",
+            "shape_meta": {
+              "image_resolution": 224,
+              "prompt_sequence_length": 768,
+              "max_prompt_full_demos": 1,
+              "prompt_chunk_n_actions": 20,
+              "pad_end_prompt_actions": "zeros",
+              "max_sequence_length": 1000,
+              "use_prompting": true,
+              "prompt_sample_mode": "pair",
+              "action": {
+                "horizon": 16,
+                "down_sample_steps": 1,
+                "type": "low_dim",
+                "shape": [
+                  10
+                ],
+                "rep": "delta",
+                "components": [
+                  {
+                    "type": "pos",
+                    "size": 3
+                  },
+                  {
+                    "type": "rot",
+                    "size": 6
+                  },
+                  {
+                    "type": "gripper_open_close",
+                    "size": 1
+                  }
+                ]
+              },
+              "obs": {
+                "agentview_rgb": {
+                  "horizon": 2,
+                  "down_sample_steps": 1,
+                  "shape": [
+                    3,
+                    224,
+                    224
+                  ],
+                  "type": "rgb",
+                  "ignore_by_policy": false,
+                  "prompt_type": "observation",
+                  "include_in_prompt_current_obs": true
+                },
+                "eye_in_hand_rgb": {
+                  "horizon": 2,
+                  "down_sample_steps": 1,
+                  "shape": [
+                    3,
+                    224,
+                    224
+                  ],
+                  "type": "rgb",
+                  "ignore_by_policy": false,
+                  "prompt_type": "observation",
+                  "include_in_prompt_current_obs": true
+                },
+                "ee_pos": {
+                  "shape": [
+                    3
+                  ],
+                  "type": "low_dim",
+                  "horizon": 2,
+                  "down_sample_steps": 1,
+                  "ignore_by_policy": false,
+                  "prompt_type": "proprioception",
+                  "include_in_prompt_current_obs": true
+                },
+                "ee_ori": {
+                  "shape": [
+                    6
+                  ],
+                  "type": "low_dim",
+                  "horizon": 2,
+                  "down_sample_steps": 1,
+                  "ignore_by_policy": false,
+                  "prompt_type": "proprioception",
+                  "include_in_prompt_current_obs": true
+                },
+                "gripper_states": {
+                  "shape": [
+                    2
+                  ],
+                  "type": "low_dim",
+                  "horizon": 2,
+                  "down_sample_steps": 1,
+                  "ignore_by_policy": false,
+                  "prompt_type": "proprioception",
+                  "include_in_prompt_current_obs": true
+                },
+                "task_language": {
+                  "shape": [
+                    77
+                  ],
+                  "type": "low_dim",
+                  "horizon": 1,
+                  "is_language": true,
+                  "in_replay_buffer": false,
+                  "prompt_type": "ignore",
+                  "repeat_n_times": 8,
+                  "ignore_by_policy": true
+                },
+                "goal_image": {
+                  "key": "agentview_rgb",
+                  "share_rgb_model": "agentview_rgb",
+                  "horizon": 1,
+                  "down_sample_steps": 1,
+                  "shape": [
+                    3,
+                    224,
+                    224
+                  ],
+                  "type": "rgb",
+                  "in_replay_buffer": false,
+                  "ignore_by_policy": true,
+                  "prompt_type": "ignore",
+                  "include_in_prompt_current_obs": false
+                }
+              }
+            },
+            "global_pool": "",
+            "n_emb": 768,
+            "model_name": "vit_base_patch16_clip_224.openai",
+            "pretrained": true,
+            "frozen": false,
+            "feature_aggregation": "cls",
+            "downsample_ratio": 32,
+            "train_image_transforms": {
+              "_target_": "behavior_prompting.train_network.common.augmentation.ImageAugmentation",
+              "shape_meta": {
+                "image_resolution": 224,
+                "prompt_sequence_length": 768,
+                "max_prompt_full_demos": 1,
+                "prompt_chunk_n_actions": 20,
+                "pad_end_prompt_actions": "zeros",
+                "max_sequence_length": 1000,
+                "use_prompting": true,
+                "prompt_sample_mode": "pair",
+                "action": {
+                  "horizon": 16,
+                  "down_sample_steps": 1,
+                  "type": "low_dim",
+                  "shape": [
+                    10
+                  ],
+                  "rep": "delta",
+                  "components": [
+                    {
+                      "type": "pos",
+                      "size": 3
+                    },
+                    {
+                      "type": "rot",
+                      "size": 6
+                    },
+                    {
+                      "type": "gripper_open_close",
+                      "size": 1
+                    }
+                  ]
+                },
+                "obs": {
+                  "agentview_rgb": {
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "shape": [
+                      3,
+                      224,
+                      224
+                    ],
+                    "type": "rgb",
+                    "ignore_by_policy": false,
+                    "prompt_type": "observation",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "eye_in_hand_rgb": {
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "shape": [
+                      3,
+                      224,
+                      224
+                    ],
+                    "type": "rgb",
+                    "ignore_by_policy": false,
+                    "prompt_type": "observation",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "ee_pos": {
+                    "shape": [
+                      3
+                    ],
+                    "type": "low_dim",
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "ignore_by_policy": false,
+                    "prompt_type": "proprioception",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "ee_ori": {
+                    "shape": [
+                      6
+                    ],
+                    "type": "low_dim",
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "ignore_by_policy": false,
+                    "prompt_type": "proprioception",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "gripper_states": {
+                    "shape": [
+                      2
+                    ],
+                    "type": "low_dim",
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "ignore_by_policy": false,
+                    "prompt_type": "proprioception",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "task_language": {
+                    "shape": [
+                      77
+                    ],
+                    "type": "low_dim",
+                    "horizon": 1,
+                    "is_language": true,
+                    "in_replay_buffer": false,
+                    "prompt_type": "ignore",
+                    "repeat_n_times": 8,
+                    "ignore_by_policy": true
+                  },
+                  "goal_image": {
+                    "key": "agentview_rgb",
+                    "share_rgb_model": "agentview_rgb",
+                    "horizon": 1,
+                    "down_sample_steps": 1,
+                    "shape": [
+                      3,
+                      224,
+                      224
+                    ],
+                    "type": "rgb",
+                    "in_replay_buffer": false,
+                    "ignore_by_policy": true,
+                    "prompt_type": "ignore",
+                    "include_in_prompt_current_obs": false
+                  }
+                }
+              },
+              "transforms": [
+                {
+                  "type": "RandomCrop",
+                  "ratio": 0.95
+                },
+                {
+                  "_target_": "torchvision.transforms.ColorJitter",
+                  "brightness": 0.3,
+                  "contrast": 0.4,
+                  "saturation": 0.5,
+                  "hue": 0.08
+                }
+              ]
+            },
+            "non_prompt_train_image_transforms": null,
+            "eval_image_transforms": {
+              "_target_": "behavior_prompting.train_network.common.augmentation.ImageAugmentation",
+              "shape_meta": {
+                "image_resolution": 224,
+                "prompt_sequence_length": 768,
+                "max_prompt_full_demos": 1,
+                "prompt_chunk_n_actions": 20,
+                "pad_end_prompt_actions": "zeros",
+                "max_sequence_length": 1000,
+                "use_prompting": true,
+                "prompt_sample_mode": "pair",
+                "action": {
+                  "horizon": 16,
+                  "down_sample_steps": 1,
+                  "type": "low_dim",
+                  "shape": [
+                    10
+                  ],
+                  "rep": "delta",
+                  "components": [
+                    {
+                      "type": "pos",
+                      "size": 3
+                    },
+                    {
+                      "type": "rot",
+                      "size": 6
+                    },
+                    {
+                      "type": "gripper_open_close",
+                      "size": 1
+                    }
+                  ]
+                },
+                "obs": {
+                  "agentview_rgb": {
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "shape": [
+                      3,
+                      224,
+                      224
+                    ],
+                    "type": "rgb",
+                    "ignore_by_policy": false,
+                    "prompt_type": "observation",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "eye_in_hand_rgb": {
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "shape": [
+                      3,
+                      224,
+                      224
+                    ],
+                    "type": "rgb",
+                    "ignore_by_policy": false,
+                    "prompt_type": "observation",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "ee_pos": {
+                    "shape": [
+                      3
+                    ],
+                    "type": "low_dim",
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "ignore_by_policy": false,
+                    "prompt_type": "proprioception",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "ee_ori": {
+                    "shape": [
+                      6
+                    ],
+                    "type": "low_dim",
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "ignore_by_policy": false,
+                    "prompt_type": "proprioception",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "gripper_states": {
+                    "shape": [
+                      2
+                    ],
+                    "type": "low_dim",
+                    "horizon": 2,
+                    "down_sample_steps": 1,
+                    "ignore_by_policy": false,
+                    "prompt_type": "proprioception",
+                    "include_in_prompt_current_obs": true
+                  },
+                  "task_language": {
+                    "shape": [
+                      77
+                    ],
+                    "type": "low_dim",
+                    "horizon": 1,
+                    "is_language": true,
+                    "in_replay_buffer": false,
+                    "prompt_type": "ignore",
+                    "repeat_n_times": 8,
+                    "ignore_by_policy": true
+                  },
+                  "goal_image": {
+                    "key": "agentview_rgb",
+                    "share_rgb_model": "agentview_rgb",
+                    "horizon": 1,
+                    "down_sample_steps": 1,
+                    "shape": [
+                      3,
+                      224,
+                      224
+                    ],
+                    "type": "rgb",
+                    "in_replay_buffer": false,
+                    "ignore_by_policy": true,
+                    "prompt_type": "ignore",
+                    "include_in_prompt_current_obs": false
+                  }
+                }
+              },
+              "transforms": [
+                {
+                  "type": "CenterCrop",
+                  "ratio": 0.95
+                }
+              ]
+            },
+            "use_group_norm": true,
+            "share_rgb_model": false,
+            "use_vision_norm": true,
+            "concat_time_dimension": false
+          },
+          "n_emb": 768,
+          "concat_prompt_and_receding": false,
+          "only_use_last_step_of_prompt": false,
+          "cut_first_n_steps_of_prompt": 0,
+          "ignore_prompt_obs": false,
+          "ignore_prompt_proprio": false,
+          "ignore_prompt_action": false,
+          "merge_prompt_tokens": "obs_and_action",
+          "use_pool_modality_pos_embed": false,
+          "prompt_attention_pool": {
+            "_target_": "timm.layers.AttentionPoolLatent",
+            "in_features": 768,
+            "num_heads": 8,
+            "mlp_ratio": 4.0,
+            "pool_type": "token"
+          }
+        },
+        "prompt_encoder_enabled": false,
+        "prompt_encoder_n_layer": 6,
+        "prompt_encoder_n_head": 8,
+        "prompt_with_obs_decoder_enabled": true,
+        "prompt_with_obs_decoder_n_layer": 6,
+        "prompt_with_obs_decoder_n_head": 8,
+        "ignore_prompt": false,
+        "flatten_output": true,
+        "n_emb": 768,
+        "p_drop_attn": 0.1,
+        "p_drop_prompt_tokens": 0.0,
+        "use_attention_sink": true,
+        "num_attention_sink_tokens": 4
+      }
+    },
+    "encoder_config": {
+      "region_grid": [
+        4,
+        4
+      ],
+      "structure_config": {
+        "heads": 8,
+        "local_layers": 2,
+        "alternating_pairs": 3,
+        "interaction_queries": 8,
+        "gradient_checkpointing": true,
+        "state_window_mode": "nearest_observed",
+        "state_max_distance_seconds": 1.0
+      },
+      "evidence_config": {
+        "heads": 8,
+        "layers": 2,
+        "evidence_queries": 4
+      },
+      "locator_config": {
+        "hidden": 256
+      },
+      "verifier_config": {
+        "heads": 8,
+        "layers": 2,
+        "hidden": 256,
+        "interface_normalization": "layer_norm",
+        "normalization_eps": 1e-05
+      },
+      "stage_strength": 1.0,
+      "stop_gradient_beta": true,
+      "locator_source": "native_current",
+      "progress_config": {
+        "progress_dim": 256,
+        "heads": 4,
+        "hidden_dim": 768
+      }
+    },
+    "runtime_config": {
+      "min_quality": 1,
+      "min_locator_probability": 1,
+      "max_locator_entropy": 0,
+      "min_completion_support": 1,
+      "min_candidate_mass": 1e-06,
+      "max_uncertain_steps": 10,
+      "max_attempt_steps": 100,
+      "max_elapsed_observations": 1000,
+      "retry_budget": 0,
+      "confirmation_steps": 2,
+      "epsilon": 1e-06
+    },
+    "loss_weights": {
+      "progress": 0.1,
+      "match": 0.1,
+      "boundary": 0.1,
+      "locator": 0.1,
+      "selection": 0.001,
+      "invariance": 0.05,
+      "requirement_consistency": 0.05
+    },
+    "supervision_mode": "weak_progress",
+    "unroll_steps": 1,
+    "approved_sidecars": {},
+    "approved_prompt_pairs": {
+      "e3c2e176b1952b402652b19399a77919fa5a477f14786480e7e02beb3c97c6fe": "MCR-20261005-CRPA-02"
+    },
+    "progress_alignment_config": {
+      "temperature": 0.1,
+      "drop_score": -1.0,
+      "contrastive_temperature": 0.1,
+      "min_match_mass": 0.4,
+      "nce_weight": 1.0,
+      "mass_weight": 1.0,
+      "terminal_weight": 0.25,
+      "cycle_weight": 1.0,
+      "target_temperature": 0.1,
+      "content_anchor_weight": 0.1
+    },
+    "reference_progress_view": "native",
+    "allow_legacy_reference_diagnostic": false,
+    "loss_supervision_provider": null
+  },
+  "dataset_summary": {
+    "task_count": 311,
+    "train_episode_count": 6220,
+    "training_episode_count_per_task_distribution": {
+      "20": 311
+    },
+    "task_names_containing_wine_bottle": 164,
+    "task_names_containing_drawer": 22,
+    "task_names_containing_glass_cup_mug": 0,
+    "interpretation": "Task-name counts overlap. A wine-containing chain is not necessarily a wine-grasp action at every frame. Absence from task names does not imply absence of an object in images.",
+    "tasks": [
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_top_drawer_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/push_the_plate_to_the_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_rack_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_in_front_of_the_stove_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_cream_cheese_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_cream_cheese_12_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_cream_cheese_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_cream_cheese_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_cream_cheese_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_cream_cheese_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_cream_cheese_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_cream_cheese_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_cream_cheese_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_plate_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_plate_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_plate_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_plate_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_plate_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_plate_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_plate_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_plate_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_plate_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_the_stove_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_bowl_on_top_of_the_cabinet_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_front_of_the_stove_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_front_of_the_stove_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_front_of_the_stove_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_front_of_the_stove_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_front_of_the_stove_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_front_of_the_stove_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_front_of_the_stove_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_front_of_the_stove_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_front_of_the_stove_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_the_bowl_12_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_the_bowl_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_the_bowl_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_the_bowl_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_the_bowl_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_the_bowl_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_in_the_bowl_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_plate_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_plate_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_plate_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_plate_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_plate_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_stove_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_stove_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_stove_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_stove_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_stove_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_stove_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_the_stove_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_cream_cheese_on_top_of_the_cabinet_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_front_of_the_stove_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_12_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_13_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_bowl_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_in_the_top_drawer_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_12_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_13_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_cream_cheese_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_12_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_plate_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_12_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_the_stove_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_10_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_11_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_12_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_2_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_3_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_4_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_5_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_6_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_7_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_8_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_secondstep_view/put_the_wine_bottle_on_top_of_the_cabinet_9_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_middle_drawer_of_the_cabinet_and_put_the_cream_cheese_inside_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_middle_drawer_of_the_cabinet_and_put_the_wine_bottle_inside_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_bowl_inside_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_put_the_wine_bottle_inside_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_bowl_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_cream_cheese_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_in_front_of_the_stove_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_in_front_of_the_stove_and_then_put_the_wine_bottle_on_the_bowl_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_in_front_of_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_in_front_of_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_in_front_of_the_stove_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_in_front_of_the_stove_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_cream_cheese_and_then_put_the_wine_bottle_on_the_bowl_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_cream_cheese_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_cream_cheese_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_on_the_bowl_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_wine_bottle_on_the_bowl_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_plate_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_cream_cheese_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_cream_cheese_on_the_bowl_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_wine_bottle_on_the_bowl_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_the_stove_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_bowl_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_bowl_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_front_of_the_stove_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_the_bowl_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_the_bowl_and_then_put_the_wine_bottle_on_the_cream_cheese_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_the_bowl_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_the_bowl_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_in_the_bowl_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_wine_bottle_on_the_cream_cheese_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_plate_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_bowl_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_the_stove_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_cream_cheese_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_cream_cheese_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_wine_bottle_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_in_the_bowl_and_then_put_the_cream_cheese_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_in_the_bowl_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_in_the_bowl_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_in_the_bowl_and_then_put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_on_the_plate_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_on_the_plate_and_then_put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_the_wine_bottle_region_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_bowl_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_cream_cheese_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_cream_cheese_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_wine_bottle_in_front_of_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_wine_bottle_on_the_cream_cheese_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_wine_bottle_on_the_plate_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_wine_bottle_on_the_stove_demo.hdf5",
+        "training_episode_count": 20
+      },
+      {
+        "task_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_inverse_view/turn_on_the_stove_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+        "training_episode_count": 20
+      }
+    ]
+  },
+  "pair_manifest": {
+    "path": "/data/guanchenhao/ts_bpp/audit/contract_fix_W_CRPA_20261005/equivalent_prompt_pairs.json",
+    "sha256_actual": "e3c2e176b1952b402652b19399a77919fa5a477f14786480e7e02beb3c97c6fe",
+    "sha256_preparation": "e3c2e176b1952b402652b19399a77919fa5a477f14786480e7e02beb3c97c6fe",
+    "total_pair_records": 15550,
+    "train_pair_count": 12440,
+    "validation_pair_count": 3110,
+    "task_uid_mismatch_indices": [],
+    "scope": "Identity-string audit of all manifest pairs plus frozen caller source. Not an exhaustive physical-content or actual-batch audit."
+  },
+  "frozen_source_files": {
+    "canonical_joint_batch.py": {
+      "path": "/home/guanchenhao/TS_BPP/formal_sources/refscale_v2_4eb3547/run_sources/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/implementation/tsbpp/canonical_joint_batch.py",
+      "sha256": "d77d18c16706c69e032e5be5c6dbbcb29c33394818e0c90608da93e9cc4083a5"
+    },
+    "joint_task_batching.py": {
+      "path": "/home/guanchenhao/TS_BPP/formal_sources/refscale_v2_4eb3547/run_sources/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/implementation/tsbpp/joint_task_batching.py",
+      "sha256": "e76b74bbb0b38487aecac80e2efe7913af042a2de9346cb8be667fcaa5e0e3d3"
+    },
+    "structured_training.py": {
+      "path": "/home/guanchenhao/TS_BPP/formal_sources/refscale_v2_4eb3547/run_sources/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/implementation/tsbpp/structured_training.py",
+      "sha256": "a9de340561c0d6a0457f69aff89a2b8f0df705e42c42010b644e979ae16b3d2f"
+    },
+    "prompt_pair_supervision.py": {
+      "path": "/home/guanchenhao/TS_BPP/formal_sources/refscale_v2_4eb3547/run_sources/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/implementation/tsbpp/prompt_pair_supervision.py",
+      "sha256": "a049f1d585f5deadf7cf4cb35b59304393f39918854c659c60dfa429416bbc79"
+    },
+    "libero_epoch_evaluation.py": {
+      "path": "/home/guanchenhao/TS_BPP/formal_sources/refscale_v2_4eb3547/run_sources/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/implementation/tsbpp/libero_epoch_evaluation.py",
+      "sha256": "552fc6e5d6815b44139fbe45203a2cc650b5dcc23ab7b6e7ef00690fd58c6b57"
+    },
+    "libero_joint_runner.py": {
+      "path": "/home/guanchenhao/TS_BPP/formal_sources/refscale_v2_4eb3547/run_sources/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/implementation/tsbpp/libero_joint_runner.py",
+      "sha256": "8539d0f9561f23fd8bfbf069454e2136d66396ec11a351a8033cb6b0117b718e"
+    }
+  },
+  "source_excerpts": {
+    "canonical_joint_batch.py": [
+      {
+        "start_line": 245,
+        "end_line": 280,
+        "text": "245:     def _allowed(self, prompt_uid, queries):\n246:         if prompt_uid not in self.refs or not queries or any(not isinstance(q, QueryStart) for q in queries):\n247:             raise ValueError(\"Select a permitted prompt UID and explicit nonempty QueryStart sequence\")\n248:         prompt = self.refs[prompt_uid]\n249:         sampler = self.dataset.sampler\n250:         mask = np.asarray(sampler.mask)\n251:         if mask.dtype != np.bool_ or mask.shape != (self.replay.n_tasks,):\n252:             raise ValueError(\"Native task mask changed or is invalid\")\n253:         if not mask[self.positions[prompt_uid]]:\n254:             raise ValueError(\"Prompt is excluded by the native task mask\")\n255:         ec = self.replay.is_task_error_correction\n256:         if ec is not None and bool(ec[self.positions[prompt_uid]]):\n257:             raise ValueError(\"An error-correction segment cannot be the complete shared prompt\")\n258:         indices = np.asarray(sampler.indices)\n259:         if indices.ndim != 2 or indices.shape[1] != 3:\n260:             raise ValueError(\"Require the native query sampler index table\")\n261:         allowed = {}\n262:         for q in queries:\n263:             if q.episode_uid not in self.refs or q.episode_uid == prompt_uid:\n264:                 raise ValueError(\"Prompt/query must be different permitted episode UIDs\")\n265:             ref, position = self.refs[q.episode_uid], self.positions[q.episode_uid]\n266:             if ref.task_uid != prompt.task_uid or ref.role != prompt.role or not mask[position]:\n267:                 raise ValueError(\"Prompt and all query rows must share the permitted task and role\")\n268:             if type(q.start_query) is not int or q.start_query < 0:\n269:                 raise ValueError(\"start_query must be a nonnegative logical integer\")\n270:             if q.episode_uid not in allowed:\n271:                 rows = indices[indices[:, 1] == position]\n272:                 if len(rows) and not (rows[:, 2] == position).all():\n273:                     raise ValueError(\"Native query task/episode mapping is inconsistent\")\n274:                 allowed[q.episode_uid] = set(rows[:, 0].astype(int))\n275:             if q.start_query not in allowed[q.episode_uid]:\n276:                 raise ValueError(\"Query start is absent from the native sampler mask/padding selection\")\n277:         return allowed\n278: \n279:     def _clock(self, uid):\n280:         ref = self.refs[uid]"
+      },
+      {
+        "start_line": 381,
+        "end_line": 426,
+        "text": "381:     def build_batch(self, prompt_uid, queries, *, paired_prompt_uid=None, third_prompt_uid=None):\n382:         queries = tuple(queries)\n383:         if third_prompt_uid is not None and (paired_prompt_uid is None\n384:                 or third_prompt_uid in {prompt_uid, paired_prompt_uid}\n385:                 or any(q.episode_uid == third_prompt_uid for q in queries)):\n386:             raise ValueError('Third CRPA prompt must be distinct from primary, pair and queries')\n387:         allowed = self._allowed(prompt_uid, queries)\n388:         loaded = {uid: self._clock(uid) for uid in dict.fromkeys([prompt_uid, *(q.episode_uid for q in queries)])}\n389:         comparison = self._comparison_reference(queries, loaded)\n390:         plans, episode_refs, targets, valid, ids, clocks = [], [], [], [], [], {}\n391:         for q in queries:\n392:             _, clock, indices = loaded[q.episode_uid]\n393:             clocks[q.episode_uid] = dict(obs_time=clock[\"obs_time\"], action_end_time=clock[\"action_end_time\"],\n394:                 action_valid=clock[\"execution_valid\"], manual_reset=clock[\"manual_reset\"])\n395:             plan = build_causal_unroll(q.episode_uid, **clocks[q.episode_uid],\n396:                 query_obs_index=indices.obs_source_index, query_action_index=indices.act_source_index,\n397:                 start_query=q.start_query, unroll=self.unroll_steps, history_size=self.history_size,\n398:                 max_history_seconds=self.max_history_seconds, query_stride=self.query_stride)\n399:             if self.visual_history == 'sparse_reference_current':\n400:                 from .sparse_visual_data import interval_plan\n401:                 plan = interval_plan(plan, clock, int(comparison['observation_index'][len(plans)]))\n402:             if any(int(i) not in allowed[q.episode_uid] for i in plan.query_obs_source_index[plan.query_valid]):\n403:                 raise ValueError(\"A continuous unroll would leave the native sampler's allowed query indices\")\n404:             ref = self.refs[q.episode_uid]\n405:             plans.append(plan)\n406:             episode_refs.append(ref)\n407:             chunk, mask, index = self._actions(ref, plan, clock)\n408:             targets.append(chunk); valid.append(mask); ids.append(index)\n409:         samples = read_native_histories(episode_refs, plans,\n410:             rgb_keys=(() if self.visual_history == 'sparse_reference_current' else self.rgb_keys),\n411:             lowdim_keys=self.lowdim_keys)\n412:         batch = collate_causal_unroll(samples, action_chunks=torch.stack(targets), action_valid=torch.stack(valid),\n413:             action_source_indices=torch.stack(ids), action_uids=[q.episode_uid for q in queries], clocks_by_uid=clocks,\n414:             query_stride=self.query_stride, expected_unroll=self.unroll_steps, action_horizon=self.action_horizon)\n415:         _, prompt_clock, prompt_indices = loaded[prompt_uid]\n416:         batch.update(prompt=self._prompt(prompt_uid, prompt_clock, prompt_indices), prompt_uid=prompt_uid,\n417:                      model_version=self.model_version,\n418:                      comparison_reference=comparison)\n419:         self._providers(batch)\n420:         for uid in loaded:\n421:             self.replay.causal_contract.validate_episode(self.refs[uid])  # source stat stable throughout reads\n422:         batch[\"adapter_diagnostics\"].update(clock_receipts={uid: item[0].receipt_sha256 for uid, item in loaded.items()},\n423:             time_contract_sha256=self.replay.causal_contract.sha256, role=self.dataset.role,\n424:             task_uid=self.refs[prompt_uid].task_uid, prompt_raw_obs_indices=prompt_indices.obs_source_index[::20].tolist(),\n425:             prompt_terminal_raw_obs_index=prompt_indices.terminal_obs_source_index,\n426:             endpoint_input_difference=\"TS includes independent real terminal; shared BPP endpoint control remains required\")"
+      },
+      {
+        "start_line": 469,
+        "end_line": 506,
+        "text": "469:         if third_prompt_uid is not None:\n470:             if self.pair_provider is None:\n471:                 raise ValueError('Third CRPA prompt requires the reviewed equivalent-pair provider')\n472:             from .prompt_pair_supervision import PromptPairRequest, EquivalentPromptPair\n473:             mask = self.dataset.sampler.mask\n474:             ec = self.replay.is_task_error_correction\n475:             if (third_prompt_uid not in self.refs\n476:                     or self.refs[third_prompt_uid].task_uid != self.refs[prompt_uid].task_uid\n477:                     or self.refs[third_prompt_uid].role != self.dataset.role\n478:                     or not mask[self.positions[third_prompt_uid]]\n479:                     or (ec is not None and ec[self.positions[third_prompt_uid]])):\n480:                 raise ValueError('Third CRPA prompt is not an eligible same-task successful source')\n481:             source_hashes = {uid: record.source['canonical_sha256_recorded']\n482:                              for uid, record in self.replay.causal_contract.episodes.items()}\n483:             request = PromptPairRequest(\n484:                 prompt_uid, batch['query_uids'], (third_prompt_uid,),\n485:                 MappingProxyType(dict(source_hashes)),\n486:                 tuple(tuple(step['meta']['observation_index'].tolist()) for step in batch['steps']),\n487:                 tuple(tuple(step['meta']['observation_time'].tolist()) for step in batch['steps']),\n488:                 self.replay.causal_contract.sha256,\n489:                 {'train': 'train', 'val': 'validation'}[self.dataset.role],\n490:                 {'weak_obs': 'weak_obs', 'weak_progress': 'weak_progress',\n491:                  'privileged_diagnostic': 'privileged_offline'}[self.supervision_mode])\n492:             third_pair = self.pair_provider(request)\n493:             if (not isinstance(third_pair, EquivalentPromptPair)\n494:                     or third_pair.provenance.prompt_uids != (prompt_uid, third_prompt_uid)):\n495:                 raise ValueError('Third CRPA prompt must be backed by an equivalent successful-prompt pair')\n496:             _, third_clock, third_indices = self._clock(third_prompt_uid)\n497:             batch.update(\n498:                 third_prompt_uid=third_prompt_uid,\n499:                 third_prompt=self._prompt(third_prompt_uid, third_clock, third_indices),\n500:                 third_pair_supervision=third_pair)\n501:             batch['adapter_diagnostics'].update(\n502:                 third_prompt_source_sha256=source_hashes[third_prompt_uid],\n503:                 third_prompt_visual_sources=dict(\n504:                     prompt_raw_obs_indices=third_indices.obs_source_index[::20].tolist(),\n505:                     prompt_terminal_raw_obs_index=third_indices.terminal_obs_source_index))\n506:             self.replay.causal_contract.validate_episode(self.refs[third_prompt_uid])"
+      }
+    ],
+    "structured_training.py": [
+      {
+        "start_line": 835,
+        "end_line": 907,
+        "text": "835:         for step_index, step in enumerate(steps):\n836:             required = (self.obs_encoder.current_low_dim_keys if step.current_tokens is not None\n837:                         else self.obs_encoder.current_keys)\n838:             if (not set(required).issubset(step.obs)\n839:                     or set(step.obs) - set(self.obs_encoder.current_keys) - self.obs_encoder.ignored_keys):\n840:                 raise ValueError('Only declared native observation inputs may enter training')\n841:             clean_obs = {key:value.masked_fill((~step.query_valid).reshape(\n842:                 -1, *([1] * (value.ndim - 1))), 0) for key,value in step.obs.items()\n843:                 if key in self.obs_encoder.current_keys}\n844:             normalized_obs = self.normalizer.normalize(clean_obs)\n845:             current_tokens = (self.obs_encoder.encode_current_observation(normalized_obs)\n846:                 if step.current_tokens is None else step.current_tokens)\n847:             comparison_context, comparison_references, effect_changed = training_reference_context(step, step.context)\n848:             if pointwise:\n849:                 context = comparison_context\n850:                 scores = self.obs_encoder.score_context(context, current_tokens=current_tokens)\n851:                 decisions, runtime_active = [None] * len(uids), step.query_valid\n852:                 attempt_references = (None,) * len(uids)\n853:             else:\n854:                 context, scores, decisions, runtime_active, attempt_references = self._training_step_scores(\n855:                     runtime, step, comparison_context, sampled_reference=step.comparison_reference is not None)\n856:             # One observed comparison context feeds locator, verifier and lookup.\n857:             # An absent past reference cannot supervise a directed event.\n858:             effect_context = context\n859:             scores = {**scores, 'effect': {**scores['effect'],\n860:                 'valid': scores['effect']['valid'] & effect_changed[:, None]}}\n861:             p, effect = scores[\"located\"][\"probabilities\"], scores[\"effect\"]\n862:             # Offline learning uses the model's own soft stage distribution.\n863:             # Deployment confidence decisions are still recorded, but cannot\n864:             # cut off the prompt-to-action learning route. No label enters here.\n865:             # Mask before normalization/vision: NaN padding can otherwise poison\n866:             # shared weight gradients even when its final loss weight is zero.\n867:             condition, metadata = self._soft_training_condition(\n868:                 step, context, scores, normalized_obs, current_tokens)\n869:             paired_condition, paired_metadata, paired_decisions = None, None, None\n870:             if paired_runtime is not None:\n871:                 # Same actual Hq, separate prediction-owned attempts/references.\n872:                 # Never reuse primary prior, stage IDs, effect scores or cache.\n873:                 paired_context = replace(comparison_context, encoding=paired_encoding)\n874:                 if pointwise:\n875:                     paired_scores = self.obs_encoder.score_context(paired_context, current_tokens=current_tokens)\n876:                     paired_scores = {**paired_scores, 'effect': {**paired_scores['effect'],\n877:                         'valid': paired_scores['effect']['valid'] & effect_changed[:, None]}}\n878:                     paired_decisions = [None] * len(uids)\n879:                 else:\n880:                     paired_context, paired_scores, paired_decisions, _, _ = self._training_step_scores(\n881:                         paired_runtime, step, paired_context, sampled_reference=step.comparison_reference is not None)\n882:                 paired_condition, paired_metadata = self._soft_training_condition(\n883:                     step, paired_context, paired_scores, normalized_obs, current_tokens)\n884:             # M11.1: a prediction that blocks ONLINE execution cannot erase a\n885:             # valid OFFLINE demonstration target. Soft lookup is learning-only;\n886:             # it does not change runtime decisions or online execution permission.\n887:             mask = step.action_valid & step.query_valid[:, None]\n888:             rows = mask.any(-1)\n889:             count = int(mask.sum())\n890:             invariance_denominator = 0.\n891:             invariance = condition.flatten()[:0].sum()\n892:             if bool(rows.any()):\n893:                 actions = self.normalizer[\"action\"].normalize(step.action.masked_fill(~mask[..., None], 0))\n894:                 actions = actions.masked_fill(~mask[..., None], 0)\n895:                 repeats = self.train_diffusion_n_samples\n896:                 prediction, target, randomness = self.diffusion_prediction(\n897:                     condition[rows].repeat_interleave(repeats, dim=0),\n898:                     actions[rows].repeat_interleave(repeats, dim=0))\n899:                 action_loss = masked_diffusion_mse(prediction, target, mask[rows].repeat_interleave(repeats, dim=0))\n900:                 if paired_condition is not None:\n901:                     # Compatibility is loss-only. Unsupported prompt lookup\n902:                     # cannot become a spurious all-zero conditioning target.\n903:                     eligible = metadata['valid_rows'] & paired_metadata['valid_rows']\n904:                     weights = (pair_weights[step_index] * eligible)[rows].repeat_interleave(repeats)\n905:                     supported = weights > 0\n906:                     paired_mask = mask[rows].repeat_interleave(repeats, dim=0)\n907:                     invariance_denominator = float((weights[:, None] * paired_mask).sum())"
+      }
+    ],
+    "prompt_pair_supervision.py": [
+      {
+        "start_line": 438,
+        "end_line": 479,
+        "text": "438: \n439: \n440: def _equivalent_pair_weights(pair, batch, *, approved_pairs, alternate_role):\n441:     p, steps, uids = pair.provenance, batch['steps'], tuple(batch['query_uids'])\n442:     alternate_uid = batch[alternate_role + '_prompt_uid']\n443:     source = batch['adapter_diagnostics']\n444:     alternate_sha256 = source[alternate_role + '_prompt_source_sha256']\n445:     if alternate_role == 'third' and alternate_uid == batch['paired_prompt_uid']:\n446:         raise ValueError('Third prompt must differ from the second prompt')\n447:     if not isinstance(p, EquivalentPromptPairProvenance):\n448:         raise TypeError('Equivalent pair provenance must be explicit')\n449:     if (len(p.prompt_uids) != 2 or len(set(p.prompt_uids)) != 2\n450:             or any(uid in uids for uid in p.prompt_uids)\n451:             or p.prompt_uids != (batch['prompt_uid'], alternate_uid)\n452:             or p.query_uids != uids\n453:             or len(p.prompt_source_sha256) != 2\n454:             or len(p.query_source_sha256) != len(uids)):\n455:         raise ValueError('Equivalent pair must bind two prompt sources and distinct query episodes')\n456:     hashes = (*p.prompt_source_sha256, *p.query_source_sha256,\n457:               p.manifest_sha256, p.time_audit_sha256)\n458:     if any(re.fullmatch('[0-9a-f]{64}', value or '') is None for value in hashes):\n459:         raise ValueError('Equivalent pair provenance requires SHA256 sources')\n460:     if (approved_pairs.get(p.manifest_sha256) != p.approval_id\n461:             or p.split not in {'train', 'validation'}\n462:             or p.equivalence_basis != EquivalentPromptPairManifest.BASIS\n463:             or len(p.source_group_ids) != 2 or len(set(p.source_group_ids)) != 2\n464:             or len(p.independence_evidence_ids) != 2\n465:             or any(not value for value in (*p.source_group_ids, *p.independence_evidence_ids))\n466:             or not math.isfinite(p.realization_distance) or p.realization_distance < 0):\n467:         raise ValueError('Equivalent prompt pair is not an approved fixed training source')\n468:     if (source['role'] not in {'train', 'val'}\n469:             or p.split != {'train': 'train', 'val': 'validation'}[source['role']]\n470:             or p.time_audit_sha256 != source['time_contract_sha256']\n471:             or p.task_uid != source['task_uid']\n472:             or p.prompt_source_sha256 != (source['prompt_source_sha256'],\n473:                                          alternate_sha256)\n474:             or p.query_source_sha256 != tuple(source['query_source_sha256'])):\n475:         raise ValueError('Equivalent pair task/source/time binding differs from this batch')\n476:     shape = (len(steps), len(uids))\n477:     if (pair.observation_indices.shape != shape or pair.observation_indices.dtype != torch.long\n478:             or pair.observation_times.shape != shape or not pair.observation_times.is_floating_point()\n479:             or not torch.isfinite(pair.observation_times).all()"
+      }
+    ]
+  },
+  "trials": {
+    "test_0000": {
+      "result": {
+        "uid": "test_0000",
+        "task_name": "open_the_middle_drawer_of_the_cabinet",
+        "family": "libero_goal_chain_firststep_view",
+        "role": "test",
+        "init_state_index": 0,
+        "status": "model_completed",
+        "reason": null,
+        "native_success": false,
+        "native_max_reward": 0.0,
+        "commands_issued": 192,
+        "actions_acknowledged": 192,
+        "unacknowledged_command_index": null,
+        "settling_actions": 12,
+        "failure_phase": null,
+        "policy_actions": 180,
+        "total_budget": 562,
+        "prompt_encoding_sha256": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942"
+      },
+      "plan_entry": {
+        "uid": "test_0000",
+        "task_name": "open_the_middle_drawer_of_the_cabinet",
+        "family": "libero_goal_chain_firststep_view",
+        "role": "test",
+        "init_state_index": 0,
+        "init_state_sha256": "5a8f40221c0b59dfaa1061b36a49d4b10b0b47ffb82a1ac0b10080a2aa466ec4",
+        "prompt": {
+          "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+          "model_version": "epoch_6_evaluated_weights",
+          "normalizer_version": "run_fixed_training_normalizer",
+          "token_budget": "\"{'region_grid': [4, 4], 'structure_config': {'heads': 8, 'local_layers': 2, 'alternating_pairs': 3, 'interaction_queries': 8, 'gradient_checkpointing': True, 'state_window_mode': 'nearest_observed', 'state_max_distance_seconds': 1.0}, 'evidence_config': {'heads': 8, 'layers': 2, 'evidence_queries': 4}, 'locator_config': {'hidden': 256}, 'verifier_config': {'heads': 8, 'layers': 2, 'hidden': 256, 'interface_normalization': 'layer_norm', 'normalization_eps': 1e-05}, 'stage_strength': 1.0, 'stop_gradient_beta': True, 'locator_source': 'native_current', 'progress_config': {'progress_dim': 256, 'heads': 4, 'hidden_dim': 768}}\"",
+          "source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+          "time_contract_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+          "full_source_observations": 138,
+          "full_source_actions": 138,
+          "source_role": "train",
+          "review_receipt": "/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json",
+          "encoding_sha256": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942",
+          "full_source_binding": "caller-reviewed; runner does not reopen source demonstrations"
+        }
+      },
+      "event_count": 417,
+      "decision_count": 16,
+      "decision_timeline": [
+        {
+          "observation_index": 12,
+          "observation_time": 0.6000000000000004,
+          "locator_probabilities": [
+            0.9997225403785706,
+            0.0002774589811451733
+          ],
+          "effect_probabilities": [
+            0.12914495170116425
+          ],
+          "effect_eligible": [
+            false
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999989867210388
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 24,
+          "observation_time": 1.2000000000000008,
+          "locator_probabilities": [
+            0.978381872177124,
+            0.021618075668811798
+          ],
+          "effect_probabilities": [
+            0.1502305120229721
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999989867210388
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 36,
+          "observation_time": 1.8000000000000014,
+          "locator_probabilities": [
+            0.6729734539985657,
+            0.3270265758037567
+          ],
+          "effect_probabilities": [
+            0.195504292845726
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999988675117493
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 48,
+          "observation_time": 2.3999999999999573,
+          "locator_probabilities": [
+            0.2998286485671997,
+            0.7001713514328003
+          ],
+          "effect_probabilities": [
+            0.27930060029029846
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999976754188538
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 60,
+          "observation_time": 2.999999999999891,
+          "locator_probabilities": [
+            0.17855940759181976,
+            0.821440577507019
+          ],
+          "effect_probabilities": [
+            0.36324799060821533
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999870657920837
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 72,
+          "observation_time": 3.599999999999825,
+          "locator_probabilities": [
+            0.8580173850059509,
+            0.14198262989521027
+          ],
+          "effect_probabilities": [
+            0.30700862407684326
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999960064888
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 84,
+          "observation_time": 4.1999999999997595,
+          "locator_probabilities": [
+            0.7580379843711853,
+            0.24196206033229828
+          ],
+          "effect_probabilities": [
+            0.25622889399528503
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.999997615814209
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 96,
+          "observation_time": 4.799999999999693,
+          "locator_probabilities": [
+            0.19195526838302612,
+            0.8080447316169739
+          ],
+          "effect_probabilities": [
+            0.3663599491119385
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999874830245972
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 108,
+          "observation_time": 5.399999999999627,
+          "locator_probabilities": [
+            0.23818454146385193,
+            0.7618154883384705
+          ],
+          "effect_probabilities": [
+            0.31523755192756653
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999436736106873
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 120,
+          "observation_time": 5.999999999999561,
+          "locator_probabilities": [
+            0.4972553253173828,
+            0.5027446150779724
+          ],
+          "effect_probabilities": [
+            0.3582731783390045
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999112486839294
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 132,
+          "observation_time": 6.599999999999495,
+          "locator_probabilities": [
+            0.6283860206604004,
+            0.3716139495372772
+          ],
+          "effect_probabilities": [
+            0.39002150297164917
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999135136604309
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 144,
+          "observation_time": 7.199999999999429,
+          "locator_probabilities": [
+            0.8022628426551819,
+            0.1977372020483017
+          ],
+          "effect_probabilities": [
+            0.38976991176605225
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999642968177795
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 156,
+          "observation_time": 7.799999999999363,
+          "locator_probabilities": [
+            0.7913137674331665,
+            0.2086862176656723
+          ],
+          "effect_probabilities": [
+            0.3013903796672821
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999858140945435
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 168,
+          "observation_time": 8.399999999999475,
+          "locator_probabilities": [
+            0.4975128173828125,
+            0.5024871826171875
+          ],
+          "effect_probabilities": [
+            0.3325161337852478
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999785423278809
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 180,
+          "observation_time": 8.999999999999675,
+          "locator_probabilities": [
+            0.0885157436132431,
+            0.9114842414855957
+          ],
+          "effect_probabilities": [
+            0.3233824372291565
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9996825456619263
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": "awaiting_progress_confirmation"
+        },
+        {
+          "observation_index": 192,
+          "observation_time": 9.599999999999875,
+          "locator_probabilities": [
+            0.0038023407105356455,
+            0.9961976408958435
+          ],
+          "effect_probabilities": [
+            0.3038822114467621
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": false,
+          "actor_beta": [
+            0.0
+          ],
+          "committed_state": 1,
+          "active_transition": null,
+          "status": "completed",
+          "reason": null
+        }
+      ],
+      "raw_files": {
+        "events.jsonl": {
+          "path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/final_evaluation/evaluation/epoch_000006/rank0/seen/fabfffe62f27dbb0/test_0000/events.jsonl",
+          "bytes": 143111,
+          "sha256": "fa70e4549cac296122708ab536ada98213592d2e9d7632c299279b9f4bcae757"
+        },
+        "result.json": {
+          "path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/final_evaluation/evaluation/epoch_000006/rank0/seen/fabfffe62f27dbb0/test_0000/result.json",
+          "bytes": 568,
+          "sha256": "04746504b553b8fa7483b2fa7bb0fefa9135f21ced7e70a9cda16c91cc91a7a0"
+        },
+        "trace.hdf5": {
+          "path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/final_evaluation/evaluation/epoch_000006/rank0/seen/fabfffe62f27dbb0/test_0000/trace.hdf5",
+          "bytes": 4628163,
+          "sha256": "1b1b65591c868f69caabeb5aa38c2eafc556192ef85915d2a3dab7988542afb2"
+        }
+      }
+    },
+    "train_0000": {
+      "result": {
+        "uid": "train_0000",
+        "task_name": "open_the_middle_drawer_of_the_cabinet",
+        "family": "libero_goal_chain_firststep_view",
+        "role": "test",
+        "init_state_index": 0,
+        "status": "blocked",
+        "reason": "awaiting_progress_confirmation",
+        "native_success": false,
+        "native_max_reward": 0.0,
+        "commands_issued": 180,
+        "actions_acknowledged": 180,
+        "unacknowledged_command_index": null,
+        "settling_actions": 12,
+        "failure_phase": null,
+        "policy_actions": 168,
+        "total_budget": 562,
+        "prompt_encoding_sha256": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942"
+      },
+      "plan_entry": {
+        "uid": "train_0000",
+        "task_name": "open_the_middle_drawer_of_the_cabinet",
+        "family": "libero_goal_chain_firststep_view",
+        "role": "test",
+        "init_state_index": 0,
+        "init_state_sha256": "662983d89d2abb8cc80ea6349e252757d6c3b1e19034c28c658a3aea20a027b5",
+        "prompt": {
+          "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+          "model_version": "epoch_6_evaluated_weights",
+          "normalizer_version": "run_fixed_training_normalizer",
+          "token_budget": "\"{'region_grid': [4, 4], 'structure_config': {'heads': 8, 'local_layers': 2, 'alternating_pairs': 3, 'interaction_queries': 8, 'gradient_checkpointing': True, 'state_window_mode': 'nearest_observed', 'state_max_distance_seconds': 1.0}, 'evidence_config': {'heads': 8, 'layers': 2, 'evidence_queries': 4}, 'locator_config': {'hidden': 256}, 'verifier_config': {'heads': 8, 'layers': 2, 'hidden': 256, 'interface_normalization': 'layer_norm', 'normalization_eps': 1e-05}, 'stage_strength': 1.0, 'stop_gradient_beta': True, 'locator_source': 'native_current', 'progress_config': {'progress_dim': 256, 'heads': 4, 'hidden_dim': 768}}\"",
+          "source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+          "time_contract_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+          "full_source_observations": 138,
+          "full_source_actions": 138,
+          "source_role": "train",
+          "review_receipt": "/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json",
+          "encoding_sha256": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942",
+          "full_source_binding": "caller-reviewed; runner does not reopen source demonstrations"
+        }
+      },
+      "event_count": 391,
+      "decision_count": 15,
+      "decision_timeline": [
+        {
+          "observation_index": 12,
+          "observation_time": 0.8500000000000006,
+          "locator_probabilities": [
+            0.9990135431289673,
+            0.0009863906307145953
+          ],
+          "effect_probabilities": [
+            0.11643972247838974
+          ],
+          "effect_eligible": [
+            false
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999989867210388
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 24,
+          "observation_time": 1.450000000000001,
+          "locator_probabilities": [
+            0.9658902287483215,
+            0.03410972282290459
+          ],
+          "effect_probabilities": [
+            0.12047572433948517
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999989867210388
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 36,
+          "observation_time": 2.049999999999996,
+          "locator_probabilities": [
+            0.5697067975997925,
+            0.4302932322025299
+          ],
+          "effect_probabilities": [
+            0.14311283826828003
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999988675117493
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 48,
+          "observation_time": 2.6499999999999297,
+          "locator_probabilities": [
+            0.17172646522521973,
+            0.8282735347747803
+          ],
+          "effect_probabilities": [
+            0.21216551959514618
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999968409538269
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 60,
+          "observation_time": 3.2499999999998637,
+          "locator_probabilities": [
+            0.12889817357063293,
+            0.8711018562316895
+          ],
+          "effect_probabilities": [
+            0.3313961327075958
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999744892120361
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": "awaiting_progress_confirmation"
+        },
+        {
+          "observation_index": 72,
+          "observation_time": 3.8499999999997976,
+          "locator_probabilities": [
+            0.13777336478233337,
+            0.8622266054153442
+          ],
+          "effect_probabilities": [
+            0.34011849761009216
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9997630715370178
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 84,
+          "observation_time": 4.449999999999732,
+          "locator_probabilities": [
+            0.7456777095794678,
+            0.25432226061820984
+          ],
+          "effect_probabilities": [
+            0.3482155501842499
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9998753070831299
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 96,
+          "observation_time": 5.049999999999666,
+          "locator_probabilities": [
+            0.8244751691818237,
+            0.17552481591701508
+          ],
+          "effect_probabilities": [
+            0.26827573776245117
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999629259109497
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 108,
+          "observation_time": 5.6499999999996,
+          "locator_probabilities": [
+            0.22123628854751587,
+            0.7787637114524841
+          ],
+          "effect_probabilities": [
+            0.3341379165649414
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9998066425323486
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 120,
+          "observation_time": 6.249999999999534,
+          "locator_probabilities": [
+            0.07404179871082306,
+            0.9259581565856934
+          ],
+          "effect_probabilities": [
+            0.2989038825035095
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9965725541114807
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": "awaiting_progress_confirmation"
+        },
+        {
+          "observation_index": 132,
+          "observation_time": 6.849999999999468,
+          "locator_probabilities": [
+            0.20880089700222015,
+            0.7911991477012634
+          ],
+          "effect_probabilities": [
+            0.3343687355518341
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9808002710342407
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 144,
+          "observation_time": 7.4499999999994015,
+          "locator_probabilities": [
+            0.30528777837753296,
+            0.6947121620178223
+          ],
+          "effect_probabilities": [
+            0.34850433468818665
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9360018968582153
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 156,
+          "observation_time": 8.049999999999358,
+          "locator_probabilities": [
+            0.38662955164909363,
+            0.6133704781532288
+          ],
+          "effect_probabilities": [
+            0.30440378189086914
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.865096390247345
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 168,
+          "observation_time": 8.649999999999558,
+          "locator_probabilities": [
+            0.24455605447292328,
+            0.7554439306259155
+          ],
+          "effect_probabilities": [
+            0.3802095055580139
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.5626806020736694
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 180,
+          "observation_time": 9.249999999999758,
+          "locator_probabilities": [
+            0.02142735943198204,
+            0.9785726070404053
+          ],
+          "effect_probabilities": [
+            0.37390804290771484
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": false,
+          "actor_beta": [
+            0.0
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": "awaiting_progress_confirmation"
+        }
+      ],
+      "raw_files": {
+        "events.jsonl": {
+          "path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/final_evaluation/evaluation/epoch_000006/rank0/seen/fabfffe62f27dbb0/train_0000/events.jsonl",
+          "bytes": 134109,
+          "sha256": "db70325026b0c619fa33f7e30adc9d0ea85435f42823b2ae47ee331111c1dacc"
+        },
+        "result.json": {
+          "path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/final_evaluation/evaluation/epoch_000006/rank0/seen/fabfffe62f27dbb0/train_0000/result.json",
+          "bytes": 589,
+          "sha256": "e9399387e7890acf347bbf927f601ecc756a9dfaecfb840b09ea4baaa1d045d1"
+        },
+        "trace.hdf5": {
+          "path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/final_evaluation/evaluation/epoch_000006/rank0/seen/fabfffe62f27dbb0/train_0000/trace.hdf5",
+          "bytes": 4138114,
+          "sha256": "df4ba092615c2400f762da67f08f7da05dfccfb908e6e2e2637e1fb4b52b8760"
+        }
+      }
+    },
+    "train_0008": {
+      "result": {
+        "uid": "train_0008",
+        "task_name": "open_the_middle_drawer_of_the_cabinet",
+        "family": "libero_goal_chain_firststep_view",
+        "role": "test",
+        "init_state_index": 18,
+        "status": "native_success",
+        "reason": "native_reward_at_macro_boundary",
+        "native_success": true,
+        "native_max_reward": 1.0,
+        "commands_issued": 145,
+        "actions_acknowledged": 145,
+        "unacknowledged_command_index": null,
+        "settling_actions": 12,
+        "failure_phase": null,
+        "policy_actions": 133,
+        "total_budget": 562,
+        "prompt_encoding_sha256": "2cd68e4590486e4d08c01bc921164cdf81aab708f90cd8eedad53d6a549da100"
+      },
+      "plan_entry": {
+        "uid": "train_0008",
+        "task_name": "open_the_middle_drawer_of_the_cabinet",
+        "family": "libero_goal_chain_firststep_view",
+        "role": "test",
+        "init_state_index": 18,
+        "init_state_sha256": "19035ad8228ff5f2449bc8901e24670162c8e35dfe2d9379fd2a590e6cbe91c9",
+        "prompt": {
+          "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_29",
+          "model_version": "epoch_6_evaluated_weights",
+          "normalizer_version": "run_fixed_training_normalizer",
+          "token_budget": "\"{'region_grid': [4, 4], 'structure_config': {'heads': 8, 'local_layers': 2, 'alternating_pairs': 3, 'interaction_queries': 8, 'gradient_checkpointing': True, 'state_window_mode': 'nearest_observed', 'state_max_distance_seconds': 1.0}, 'evidence_config': {'heads': 8, 'layers': 2, 'evidence_queries': 4}, 'locator_config': {'hidden': 256}, 'verifier_config': {'heads': 8, 'layers': 2, 'hidden': 256, 'interface_normalization': 'layer_norm', 'normalization_eps': 1e-05}, 'stage_strength': 1.0, 'stop_gradient_beta': True, 'locator_source': 'native_current', 'progress_config': {'progress_dim': 256, 'heads': 4, 'hidden_dim': 768}}\"",
+          "source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+          "time_contract_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+          "full_source_observations": 146,
+          "full_source_actions": 146,
+          "source_role": "train",
+          "review_receipt": "/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json",
+          "encoding_sha256": "2cd68e4590486e4d08c01bc921164cdf81aab708f90cd8eedad53d6a549da100",
+          "full_source_binding": "caller-reviewed; runner does not reopen source demonstrations"
+        }
+      },
+      "event_count": 316,
+      "decision_count": 12,
+      "decision_timeline": [
+        {
+          "observation_index": 12,
+          "observation_time": 0.8500000000000006,
+          "locator_probabilities": [
+            0.9994219541549683,
+            0.0005780385690741241
+          ],
+          "effect_probabilities": [
+            0.12071670591831207
+          ],
+          "effect_eligible": [
+            false
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999989867210388
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 24,
+          "observation_time": 1.450000000000001,
+          "locator_probabilities": [
+            0.9662930965423584,
+            0.033706843852996826
+          ],
+          "effect_probabilities": [
+            0.1206381544470787
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999989867210388
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 36,
+          "observation_time": 2.049999999999996,
+          "locator_probabilities": [
+            0.3122749924659729,
+            0.6877250671386719
+          ],
+          "effect_probabilities": [
+            0.12691061198711395
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999986290931702
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 48,
+          "observation_time": 2.6499999999999297,
+          "locator_probabilities": [
+            0.04123063012957573,
+            0.9587693810462952
+          ],
+          "effect_probabilities": [
+            0.15400879085063934
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999856352806091
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": "state_advance_without_effect_support"
+        },
+        {
+          "observation_index": 60,
+          "observation_time": 3.2499999999998637,
+          "locator_probabilities": [
+            0.05028470605611801,
+            0.949715256690979
+          ],
+          "effect_probabilities": [
+            0.22031846642494202
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9996699690818787
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": "state_advance_without_effect_support"
+        },
+        {
+          "observation_index": 72,
+          "observation_time": 3.8499999999997976,
+          "locator_probabilities": [
+            0.6645352244377136,
+            0.33546480536460876
+          ],
+          "effect_probabilities": [
+            0.21374551951885223
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9997876286506653
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 84,
+          "observation_time": 4.449999999999732,
+          "locator_probabilities": [
+            0.8089542388916016,
+            0.19104570150375366
+          ],
+          "effect_probabilities": [
+            0.13995154201984406
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999408721923828
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 96,
+          "observation_time": 5.049999999999666,
+          "locator_probabilities": [
+            0.7696840167045593,
+            0.23031601309776306
+          ],
+          "effect_probabilities": [
+            0.18857477605342865
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999775290489197
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 108,
+          "observation_time": 5.6499999999996,
+          "locator_probabilities": [
+            0.7796496748924255,
+            0.22035032510757446
+          ],
+          "effect_probabilities": [
+            0.15699586272239685
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.999991774559021
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 120,
+          "observation_time": 6.249999999999534,
+          "locator_probabilities": [
+            0.31665974855422974,
+            0.6833401918411255
+          ],
+          "effect_probabilities": [
+            0.13495880365371704
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999805688858032
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 132,
+          "observation_time": 6.849999999999468,
+          "locator_probabilities": [
+            0.1884651482105255,
+            0.8115348815917969
+          ],
+          "effect_probabilities": [
+            0.16589875519275665
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9999029040336609
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": null
+        },
+        {
+          "observation_index": 144,
+          "observation_time": 7.4499999999994015,
+          "locator_probabilities": [
+            0.005778874270617962,
+            0.9942212104797363
+          ],
+          "effect_probabilities": [
+            0.17572811245918274
+          ],
+          "effect_eligible": [
+            true
+          ],
+          "action_allowed": true,
+          "actor_beta": [
+            0.9803040027618408
+          ],
+          "committed_state": 0,
+          "active_transition": 0,
+          "status": "active",
+          "reason": "state_advance_without_effect_support"
+        }
+      ],
+      "raw_files": {
+        "events.jsonl": {
+          "path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/final_evaluation/evaluation/epoch_000006/rank0/seen/fabfffe62f27dbb0/train_0008/events.jsonl",
+          "bytes": 107410,
+          "sha256": "be4cc421b818e05da91b41b2c2581ea5b91f87eb7fdc621c53204eb17f2d9685"
+        },
+        "result.json": {
+          "path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/final_evaluation/evaluation/epoch_000006/rank0/seen/fabfffe62f27dbb0/train_0008/result.json",
+          "bytes": 597,
+          "sha256": "d371a60d77c6e9d62de03f9e898688be14e5987cdda6a0b107e66ee1d7329d31"
+        },
+        "trace.hdf5": {
+          "path": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/final_evaluation/evaluation/epoch_000006/rank0/seen/fabfffe62f27dbb0/train_0008/trace.hdf5",
+          "bytes": 3637662,
+          "sha256": "414a777f44708a0b27acf6a147916e9b9d98ccdc06442749116d15ae38788b01"
+        }
+      }
+    }
+  }
+}

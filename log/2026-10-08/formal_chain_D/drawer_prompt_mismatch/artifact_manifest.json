@@ -1,0 +1,142 @@
+[
+  {
+    "path": "frozen_source_inventory.json",
+    "bytes": 18602,
+    "sha256": "f28c9e6026e88accbbcfdb688daf0d2e5155acbef6fdc7b3b5c030cb681a6b54"
+  },
+  {
+    "path": "optimizer_recipe.json",
+    "bytes": 294,
+    "sha256": "a47b34c45fe6e8283282bc065a54e0771879b209977fcc609c2e71797217f209"
+  },
+  {
+    "path": "package_verification.json",
+    "bytes": 4104,
+    "sha256": "ce9e521304bd1c5b613744ac6f4f19fb20a21b2723108312bb5b150f52204238"
+  },
+  {
+    "path": "README.md",
+    "bytes": 21071,
+    "sha256": "47b0fd1ad7aaa2e50a03ef363a19af8dd4bb6bb64b358ec2fa71a4fe574755b6"
+  },
+  {
+    "path": "training_and_trial_audit.json",
+    "bytes": 167350,
+    "sha256": "071e9336c2732ab2e4994fae03854c8274bacf6a3a555f1f5e5dc6680fe00deb"
+  },
+  {
+    "path": "VAL_runtime_calibration.json",
+    "bytes": 3405,
+    "sha256": "1e3eff5ff919f1a6d8e4755bb35a2f21899acb5f6b984e9ef6ea3b9352f370cf"
+  },
+  {
+    "path": "frozen_source/tsbpp/evidence.py.txt",
+    "bytes": 10362,
+    "sha256": "67216ae9b634f941d233fb48b8b78129f138b9dd428200cd04328bafcb73a1c8"
+  },
+  {
+    "path": "frozen_source/tsbpp/history_features.py.txt",
+    "bytes": 8577,
+    "sha256": "1b92d3ec8bd8a608e85f265f3a1c2122aaed7d66dfafde3c95ed793fd1f6792d"
+  },
+  {
+    "path": "frozen_source/tsbpp/joint_configuration.py.txt",
+    "bytes": 6889,
+    "sha256": "0e24c2287598e6df1180c199bdfa6efba84c88ee3b430c5ac156c9670056c4fb"
+  },
+  {
+    "path": "frozen_source/tsbpp/refscale_diagnostics.py.txt",
+    "bytes": 9262,
+    "sha256": "8ae1aa23c57fd919a7f32f52a5322e42ae8a028d4e0376d1a772385136df1d4a"
+  },
+  {
+    "path": "frozen_source/tsbpp/refscale_protocol.py.txt",
+    "bytes": 1525,
+    "sha256": "9de6febe380084a3e63dc58f385f1c6270864432462e4bd864868e47fc1cfc45"
+  },
+  {
+    "path": "frozen_source/tsbpp/structured_factory.py.txt",
+    "bytes": 4214,
+    "sha256": "60562208f45218e8570e8b83c688464cab400f2ecf5d32705634a0f186d600cf"
+  },
+  {
+    "path": "frozen_source/tsbpp/structured_training.py.txt",
+    "bytes": 67464,
+    "sha256": "a9de340561c0d6a0457f69aff89a2b8f0df705e42c42010b644e979ae16b3d2f"
+  },
+  {
+    "path": "frozen_source/tsbpp/training_reference.py.txt",
+    "bytes": 9303,
+    "sha256": "4559335b3960e3003fc39cbdc160dcd2f296da1c5b9034749ffe9a93fe8d9531"
+  },
+  {
+    "path": "frozen_source/tsbpp/training_support.py.txt",
+    "bytes": 5786,
+    "sha256": "bb897b5e4ff4ebcc206ee1322f94189a80b05631788eca6568761eb08cc4e5ea"
+  },
+  {
+    "path": "raw/test_0000/events.jsonl",
+    "bytes": 143111,
+    "sha256": "fa70e4549cac296122708ab536ada98213592d2e9d7632c299279b9f4bcae757"
+  },
+  {
+    "path": "raw/test_0000/result.json",
+    "bytes": 568,
+    "sha256": "04746504b553b8fa7483b2fa7bb0fefa9135f21ced7e70a9cda16c91cc91a7a0"
+  },
+  {
+    "path": "raw/train_0000/events.jsonl",
+    "bytes": 134109,
+    "sha256": "db70325026b0c619fa33f7e30adc9d0ea85435f42823b2ae47ee331111c1dacc"
+  },
+  {
+    "path": "raw/train_0000/result.json",
+    "bytes": 589,
+    "sha256": "e9399387e7890acf347bbf927f601ecc756a9dfaecfb840b09ea4baaa1d045d1"
+  },
+  {
+    "path": "raw/train_0008/events.jsonl",
+    "bytes": 107410,
+    "sha256": "be4cc421b818e05da91b41b2c2581ea5b91f87eb7fdc621c53204eb17f2d9685"
+  },
+  {
+    "path": "raw/train_0008/result.json",
+    "bytes": 597,
+    "sha256": "d371a60d77c6e9d62de03f9e898688be14e5987cdda6a0b107e66ee1d7329d31"
+  },
+  {
+    "path": "videos/test_0000_model_completed.mp4",
+    "bytes": 2306189,
+    "sha256": "77a34d0119a73947a8c0643db1275223763ddb8cf373cef1d08263d665a1d407"
+  },
+  {
+    "path": "videos/test_0000_model_completed.png",
+    "bytes": 715183,
+    "sha256": "86a96be0649f6e999b0f858ca1a7cd88724241860b5c9c4c652da779cc917c80"
+  },
+  {
+    "path": "videos/train_0000_blocked.mp4",
+    "bytes": 2087087,
+    "sha256": "98740c2a3bd283eb94609190bdda40939184309e9c64dbbb8fb93084269b2e10"
+  },
+  {
+    "path": "videos/train_0000_blocked.png",
+    "bytes": 733434,
+    "sha256": "67434f7a7b88f9e845b02d385af631490489940abd1b1d97c16d147a92d34ad0"
+  },
+  {
+    "path": "videos/train_0008_native_success.mp4",
+    "bytes": 2045781,
+    "sha256": "eeb8d3ffea3ecfa9bfba2bd8c9769cea54198e4dbeb61c32294eba368a35c50b"
+  },
+  {
+    "path": "videos/train_0008_native_success.png",
+    "bytes": 762758,
+    "sha256": "f250ce2ab2c259297b163df55c4514d136561a2e757c5830f2e2892a1306334e"
+  },
+  {
+    "path": "videos/visualization_receipt.json",
+    "bytes": 9125,
+    "sha256": "1e6d9a2ea26d3d486e4f799c5c8fcc02e95b78d82a64135b842523f06c49f2e1"
+  }
+]

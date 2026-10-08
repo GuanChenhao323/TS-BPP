@@ -1,0 +1,106 @@
+{
+  "status": "deployable",
+  "locator": {
+    "rows": 946,
+    "compatible_rows": 827,
+    "incompatible_rows": 119,
+    "semantics": "known_native_condition_set_correctness_not_micro_stage_or_unknown_detection",
+    "candidate_probability_count": 45,
+    "candidate_entropy_count": 44,
+    "status": "defined_discriminative",
+    "operating_point": {
+      "youden": 0.6225697708329629,
+      "accepted_weight": 350.45858757704264,
+      "precision": 0.9898130032028244,
+      "positive_recall": 0.813381902239474,
+      "false_positive_rate": 0.19081213140651107,
+      "min_locator_probability": 0.0,
+      "max_locator_entropy": 0.5568707585334778
+    },
+    "settings": {
+      "min_locator_probability": 0.0,
+      "max_locator_entropy": 0.5568707585334778
+    }
+  },
+  "effect": {
+    "rows": 943,
+    "positive_rows": 202,
+    "negative_rows": 741,
+    "score_min": 0.11124119907617569,
+    "score_max": 0.41063806414604187,
+    "unique_score_count": 296,
+    "candidate_threshold_count": 304,
+    "status": "defined_discriminative",
+    "operating_point": {
+      "youden": 0.4404813423518386,
+      "accepted_weight": 128.23063554913142,
+      "precision": 0.3441377434488978,
+      "positive_recall": 0.9250799743131582,
+      "false_positive_rate": 0.48459863196131964,
+      "min_completion_support": 0.25982561707496643
+    },
+    "settings": {
+      "min_completion_support": 0.25982561707496643
+    }
+  },
+  "settings": {
+    "min_locator_probability": 0.0,
+    "max_locator_entropy": 0.5568707585334778,
+    "min_completion_support": 0.25982561707496643
+  },
+  "denominators": {
+    "query_rows": 946,
+    "effect_source_pairs": 0,
+    "effect_mapped_pairs": 0
+  },
+  "criterion": "weighted_Youden candidate search; deployment requires strictly positive discrimination for both locator admission and effect completion",
+  "probability_grid": [
+    0.0,
+    0.1,
+    0.25,
+    0.5,
+    0.7,
+    0.85,
+    0.95,
+    1.0
+  ],
+  "entropy_grid": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    0.9,
+    1.0
+  ],
+  "unknown_targets_are_negative": false,
+  "test_or_success_used": false,
+  "undefined_settings": "no runtime thresholds emitted when calibration is undefined or non-discriminative",
+  "epoch": 6,
+  "evaluated_weights_sha256": "6fa06a7f3c3eee7f42ccfe6d427f20590a25175918c9694db01e29431393d472",
+  "weights": "complete_model_EMA",
+  "source_role": "val",
+  "label_source_sha256": "e3c2e176b1952b402652b19399a77919fa5a477f14786480e7e02beb3c97c6fe",
+  "calibration_target_source": "learned_CRPA_VAL_soft_targets_no_simulator_predicate",
+  "calibration_batches": 64,
+  "calibration_selection": "fixed_seed0_validation_plans_sorted_by_SHA256_then_native_max_val_steps",
+  "sensor_quality": "numeric_range_clock_integrity_not_certified_semantic_visibility",
+  "physical_recoverability": "unverified",
+  "rollback_support": "not_certified",
+  "runtime_settings": {
+    "min_quality": 1,
+    "min_locator_probability": 0.0,
+    "max_locator_entropy": 0.5568707585334778,
+    "min_completion_support": 0.25982561707496643,
+    "min_candidate_mass": 1e-06,
+    "max_uncertain_steps": 10,
+    "max_attempt_steps": 100,
+    "max_elapsed_observations": 1000,
+    "retry_budget": 0,
+    "confirmation_steps": 2,
+    "epsilon": 1e-06
+  },
+  "raw_rows_receipt": {
+    "path": "VAL_runtime_calibration_rows.json",
+    "sha256": "121f7dfdf5121888467bb0ae766c0fe127b5838c3f6b8c96ac2f9bd7d82c0d40"
+  }
+}

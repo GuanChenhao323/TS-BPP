@@ -1,0 +1,128 @@
+{
+  "verified_utc": "2026-10-08T11:16:58.2339787Z",
+  "status": "passed",
+  "scope": "Artifact identity and report consistency, not a new model experiment",
+  "video_count": 3,
+  "original_events_and_results_count": 6,
+  "exact_frozen_snapshot_count": 9,
+  "config_and_manifest_bindings_match": true,
+  "calibration_receipt_matches": true,
+  "all_json_parses": true,
+  "no_utf8_bom_or_chinese_text": true,
+  "checks": [
+    {
+      "check": "video_and_prompt_encoding",
+      "trial": "train_0008",
+      "passed": true,
+      "movie_sha256": "eeb8d3ffea3ecfa9bfba2bd8c9769cea54198e4dbeb61c32294eba368a35c50b"
+    },
+    {
+      "check": "raw_file_server_hash",
+      "trial": "train_0008",
+      "file": "events.jsonl",
+      "passed": true,
+      "sha256": "be4cc421b818e05da91b41b2c2581ea5b91f87eb7fdc621c53204eb17f2d9685"
+    },
+    {
+      "check": "raw_file_server_hash",
+      "trial": "train_0008",
+      "file": "result.json",
+      "passed": true,
+      "sha256": "d371a60d77c6e9d62de03f9e898688be14e5987cdda6a0b107e66ee1d7329d31"
+    },
+    {
+      "check": "video_and_prompt_encoding",
+      "trial": "test_0000",
+      "passed": true,
+      "movie_sha256": "77a34d0119a73947a8c0643db1275223763ddb8cf373cef1d08263d665a1d407"
+    },
+    {
+      "check": "raw_file_server_hash",
+      "trial": "test_0000",
+      "file": "events.jsonl",
+      "passed": true,
+      "sha256": "fa70e4549cac296122708ab536ada98213592d2e9d7632c299279b9f4bcae757"
+    },
+    {
+      "check": "raw_file_server_hash",
+      "trial": "test_0000",
+      "file": "result.json",
+      "passed": true,
+      "sha256": "04746504b553b8fa7483b2fa7bb0fefa9135f21ced7e70a9cda16c91cc91a7a0"
+    },
+    {
+      "check": "video_and_prompt_encoding",
+      "trial": "train_0000",
+      "passed": true,
+      "movie_sha256": "98740c2a3bd283eb94609190bdda40939184309e9c64dbbb8fb93084269b2e10"
+    },
+    {
+      "check": "raw_file_server_hash",
+      "trial": "train_0000",
+      "file": "events.jsonl",
+      "passed": true,
+      "sha256": "db70325026b0c619fa33f7e30adc9d0ea85435f42823b2ae47ee331111c1dacc"
+    },
+    {
+      "check": "raw_file_server_hash",
+      "trial": "train_0000",
+      "file": "result.json",
+      "passed": true,
+      "sha256": "e9399387e7890acf347bbf927f601ecc756a9dfaecfb840b09ea4baaa1d045d1"
+    },
+    {
+      "check": "frozen_source_server_hash",
+      "file": "evidence.py",
+      "passed": true,
+      "sha256": "67216ae9b634f941d233fb48b8b78129f138b9dd428200cd04328bafcb73a1c8"
+    },
+    {
+      "check": "frozen_source_server_hash",
+      "file": "history_features.py",
+      "passed": true,
+      "sha256": "1b92d3ec8bd8a608e85f265f3a1c2122aaed7d66dfafde3c95ed793fd1f6792d"
+    },
+    {
+      "check": "frozen_source_server_hash",
+      "file": "joint_configuration.py",
+      "passed": true,
+      "sha256": "0e24c2287598e6df1180c199bdfa6efba84c88ee3b430c5ac156c9670056c4fb"
+    },
+    {
+      "check": "frozen_source_server_hash",
+      "file": "refscale_diagnostics.py",
+      "passed": true,
+      "sha256": "8ae1aa23c57fd919a7f32f52a5322e42ae8a028d4e0376d1a772385136df1d4a"
+    },
+    {
+      "check": "frozen_source_server_hash",
+      "file": "refscale_protocol.py",
+      "passed": true,
+      "sha256": "9de6febe380084a3e63dc58f385f1c6270864432462e4bd864868e47fc1cfc45"
+    },
+    {
+      "check": "frozen_source_server_hash",
+      "file": "structured_factory.py",
+      "passed": true,
+      "sha256": "60562208f45218e8570e8b83c688464cab400f2ecf5d32705634a0f186d600cf"
+    },
+    {
+      "check": "frozen_source_server_hash",
+      "file": "structured_training.py",
+      "passed": true,
+      "sha256": "a9de340561c0d6a0457f69aff89a2b8f0df705e42c42010b644e979ae16b3d2f"
+    },
+    {
+      "check": "frozen_source_server_hash",
+      "file": "training_reference.py",
+      "passed": true,
+      "sha256": "4559335b3960e3003fc39cbdc160dcd2f296da1c5b9034749ffe9a93fe8d9531"
+    },
+    {
+      "check": "frozen_source_server_hash",
+      "file": "training_support.py",
+      "passed": true,
+      "sha256": "bb897b5e4ff4ebcc206ee1322f94189a80b05631788eca6568761eb08cc4e5ea"
+    }
+  ]
+}
