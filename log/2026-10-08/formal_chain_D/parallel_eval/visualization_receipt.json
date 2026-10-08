@@ -1,0 +1,158 @@
+[
+  {
+    "trial_uid": "train_0008",
+    "result": {
+      "uid": "train_0008",
+      "task_name": "open_the_middle_drawer_of_the_cabinet",
+      "family": "libero_goal_chain_firststep_view",
+      "role": "test",
+      "init_state_index": 18,
+      "status": "native_success",
+      "reason": "native_reward_at_macro_boundary",
+      "native_success": true,
+      "native_max_reward": 1.0,
+      "commands_issued": 145,
+      "actions_acknowledged": 145,
+      "unacknowledged_command_index": null,
+      "settling_actions": 12,
+      "failure_phase": null,
+      "policy_actions": 133,
+      "total_budget": 562,
+      "prompt_encoding_sha256": "2cd68e4590486e4d08c01bc921164cdf81aab708f90cd8eedad53d6a549da100"
+    },
+    "movie": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/visualizations/first_task/train_0008_native_success.mp4",
+    "movie_sha256": "eeb8d3ffea3ecfa9bfba2bd8c9769cea54198e4dbeb61c32294eba368a35c50b",
+    "trace_sha256": "414a777f44708a0b27acf6a147916e9b9d98ccdc06442749116d15ae38788b01",
+    "events_sha256": "be4cc421b818e05da91b41b2c2581ea5b91f87eb7fdc621c53204eb17f2d9685",
+    "prompt": {
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_29",
+      "model_version": "epoch_6_evaluated_weights",
+      "normalizer_version": "run_fixed_training_normalizer",
+      "token_budget": "\"{'region_grid': [4, 4], 'structure_config': {'heads': 8, 'local_layers': 2, 'alternating_pairs': 3, 'interaction_queries': 8, 'gradient_checkpointing': True, 'state_window_mode': 'nearest_observed', 'state_max_distance_seconds': 1.0}, 'evidence_config': {'heads': 8, 'layers': 2, 'evidence_queries': 4}, 'locator_config': {'hidden': 256}, 'verifier_config': {'heads': 8, 'layers': 2, 'hidden': 256, 'interface_normalization': 'layer_norm', 'normalization_eps': 1e-05}, 'stage_strength': 1.0, 'stop_gradient_beta': True, 'locator_source': 'native_current', 'progress_config': {'progress_dim': 256, 'heads': 4, 'hidden_dim': 768}}\"",
+      "source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+      "time_contract_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+      "full_source_observations": 146,
+      "full_source_actions": 146,
+      "source_role": "train",
+      "review_receipt": "/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json",
+      "encoding_sha256": "2cd68e4590486e4d08c01bc921164cdf81aab708f90cd8eedad53d6a549da100",
+      "full_source_binding": "caller-reviewed; runner does not reopen source demonstrations"
+    },
+    "prompt_encoding_sha256_verified": "2cd68e4590486e4d08c01bc921164cdf81aab708f90cd8eedad53d6a549da100",
+    "predicted_boundary_times": [
+      0.30000000000000016,
+      7.549999999999396
+    ],
+    "representative_state_prompt_frame_indices": [
+      0,
+      7
+    ],
+    "recorded_RGB": true,
+    "policy_rollout_repeated": false,
+    "fps": 20
+  },
+  {
+    "trial_uid": "test_0000",
+    "result": {
+      "uid": "test_0000",
+      "task_name": "open_the_middle_drawer_of_the_cabinet",
+      "family": "libero_goal_chain_firststep_view",
+      "role": "test",
+      "init_state_index": 0,
+      "status": "model_completed",
+      "reason": null,
+      "native_success": false,
+      "native_max_reward": 0.0,
+      "commands_issued": 192,
+      "actions_acknowledged": 192,
+      "unacknowledged_command_index": null,
+      "settling_actions": 12,
+      "failure_phase": null,
+      "policy_actions": 180,
+      "total_budget": 562,
+      "prompt_encoding_sha256": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942"
+    },
+    "movie": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/visualizations/first_task/test_0000_model_completed.mp4",
+    "movie_sha256": "77a34d0119a73947a8c0643db1275223763ddb8cf373cef1d08263d665a1d407",
+    "trace_sha256": "1b1b65591c868f69caabeb5aa38c2eafc556192ef85915d2a3dab7988542afb2",
+    "events_sha256": "fa70e4549cac296122708ab536ada98213592d2e9d7632c299279b9f4bcae757",
+    "prompt": {
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+      "model_version": "epoch_6_evaluated_weights",
+      "normalizer_version": "run_fixed_training_normalizer",
+      "token_budget": "\"{'region_grid': [4, 4], 'structure_config': {'heads': 8, 'local_layers': 2, 'alternating_pairs': 3, 'interaction_queries': 8, 'gradient_checkpointing': True, 'state_window_mode': 'nearest_observed', 'state_max_distance_seconds': 1.0}, 'evidence_config': {'heads': 8, 'layers': 2, 'evidence_queries': 4}, 'locator_config': {'hidden': 256}, 'verifier_config': {'heads': 8, 'layers': 2, 'hidden': 256, 'interface_normalization': 'layer_norm', 'normalization_eps': 1e-05}, 'stage_strength': 1.0, 'stop_gradient_beta': True, 'locator_source': 'native_current', 'progress_config': {'progress_dim': 256, 'heads': 4, 'hidden_dim': 768}}\"",
+      "source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+      "time_contract_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+      "full_source_observations": 138,
+      "full_source_actions": 138,
+      "source_role": "train",
+      "review_receipt": "/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json",
+      "encoding_sha256": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942",
+      "full_source_binding": "caller-reviewed; runner does not reopen source demonstrations"
+    },
+    "prompt_encoding_sha256_verified": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942",
+    "predicted_boundary_times": [
+      0.30000000000000016,
+      7.14999999999944
+    ],
+    "representative_state_prompt_frame_indices": [
+      0,
+      6
+    ],
+    "recorded_RGB": true,
+    "policy_rollout_repeated": false,
+    "fps": 20
+  },
+  {
+    "trial_uid": "train_0000",
+    "result": {
+      "uid": "train_0000",
+      "task_name": "open_the_middle_drawer_of_the_cabinet",
+      "family": "libero_goal_chain_firststep_view",
+      "role": "test",
+      "init_state_index": 0,
+      "status": "blocked",
+      "reason": "awaiting_progress_confirmation",
+      "native_success": false,
+      "native_max_reward": 0.0,
+      "commands_issued": 180,
+      "actions_acknowledged": 180,
+      "unacknowledged_command_index": null,
+      "settling_actions": 12,
+      "failure_phase": null,
+      "policy_actions": 168,
+      "total_budget": 562,
+      "prompt_encoding_sha256": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942"
+    },
+    "movie": "/data/guanchenhao/ts_bpp/runs/ts_bpp_W_CRPA_refscaleD_chain311_7epochs_seed0_20261007_6gpu/visualizations/first_task/train_0000_blocked.mp4",
+    "movie_sha256": "98740c2a3bd283eb94609190bdda40939184309e9c64dbbb8fb93084269b2e10",
+    "trace_sha256": "df4ba092615c2400f762da67f08f7da05dfccfb908e6e2e2637e1fb4b52b8760",
+    "events_sha256": "db70325026b0c619fa33f7e30adc9d0ea85435f42823b2ae47ee331111c1dacc",
+    "prompt": {
+      "prompt_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/open_the_middle_drawer_of_the_cabinet_demo.hdf5::demo_0",
+      "model_version": "epoch_6_evaluated_weights",
+      "normalizer_version": "run_fixed_training_normalizer",
+      "token_budget": "\"{'region_grid': [4, 4], 'structure_config': {'heads': 8, 'local_layers': 2, 'alternating_pairs': 3, 'interaction_queries': 8, 'gradient_checkpointing': True, 'state_window_mode': 'nearest_observed', 'state_max_distance_seconds': 1.0}, 'evidence_config': {'heads': 8, 'layers': 2, 'evidence_queries': 4}, 'locator_config': {'hidden': 256}, 'verifier_config': {'heads': 8, 'layers': 2, 'hidden': 256, 'interface_normalization': 'layer_norm', 'normalization_eps': 1e-05}, 'stage_strength': 1.0, 'stop_gradient_beta': True, 'locator_source': 'native_current', 'progress_config': {'progress_dim': 256, 'heads': 4, 'hidden_dim': 768}}\"",
+      "source_sha256": "25a449c4b04d57b454b428db2df92e019d8f8e5e42a11a9a2b22ceb8dc3510ba",
+      "time_contract_sha256": "a851de0daedec09aec3cfa0f401ac972b9cce60be9ed4a374ae58c479239e9ef",
+      "full_source_observations": 138,
+      "full_source_actions": 138,
+      "source_role": "train",
+      "review_receipt": "/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json",
+      "encoding_sha256": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942",
+      "full_source_binding": "caller-reviewed; runner does not reopen source demonstrations"
+    },
+    "prompt_encoding_sha256_verified": "d1106d4347af2217cd10e3f30f0250da8e2b271e1121d65fc5462e67f5414942",
+    "predicted_boundary_times": [
+      0.30000000000000016,
+      7.14999999999944
+    ],
+    "representative_state_prompt_frame_indices": [
+      0,
+      6
+    ],
+    "recorded_RGB": true,
+    "policy_rollout_repeated": false,
+    "fps": 20
+  }
+]

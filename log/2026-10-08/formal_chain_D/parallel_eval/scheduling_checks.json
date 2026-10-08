@@ -1,0 +1,21 @@
+{
+  "status": "pass",
+  "checks": [
+    "complete_disjoint_331_task_coverage",
+    "preserved_task_excluded",
+    "complete_retained_task_accepted",
+    "missing_result_rejected",
+    "tampered_result_rejected",
+    "task_seed_independent_of_absolute_root"
+  ],
+  "count": 6,
+  "shard_sizes": [
+    55,
+    55,
+    55,
+    55,
+    55,
+    55
+  ],
+  "scope": "standalone scheduling and retained-result validation, not simulator throughput"
+}

@@ -1,0 +1,68 @@
+{
+  "created_utc": "2026-10-08T10:56:11.468054+00:00",
+  "shards": [
+    {
+      "shard": "shard_0",
+      "completed_trials": 5,
+      "created_trials": 6,
+      "status_counts": {
+        "blocked": 1,
+        "model_completed": 4
+      },
+      "errors": []
+    },
+    {
+      "shard": "shard_1",
+      "completed_trials": 4,
+      "created_trials": 5,
+      "status_counts": {
+        "blocked": 1,
+        "model_completed": 3
+      },
+      "errors": []
+    },
+    {
+      "shard": "shard_2",
+      "completed_trials": 7,
+      "created_trials": 8,
+      "status_counts": {
+        "model_completed": 6,
+        "blocked": 1
+      },
+      "errors": []
+    },
+    {
+      "shard": "shard_3",
+      "completed_trials": 7,
+      "created_trials": 9,
+      "status_counts": {
+        "blocked": 2,
+        "model_completed": 5
+      },
+      "errors": []
+    },
+    {
+      "shard": "shard_4",
+      "completed_trials": 6,
+      "created_trials": 7,
+      "status_counts": {
+        "model_completed": 4,
+        "blocked": 2
+      },
+      "errors": []
+    },
+    {
+      "shard": "shard_5",
+      "completed_trials": 7,
+      "created_trials": 8,
+      "status_counts": {
+        "model_completed": 7
+      },
+      "errors": []
+    }
+  ],
+  "launcher_sha256": "6cdc2dafab602645de6dfb299a79839b75fae5bc8f8b985b8a44e3f3b0729eab",
+  "gpu_snapshot": "0, 4225 MiB, 0 %\n1, 4171 MiB, 0 %\n2, 4149 MiB, 0 %\n3, 3498 MiB, 1 %\n4, 4157 MiB, 0 %\n5, 4163 MiB, 31 %\n6, 50790 MiB, 100 %\n7, 2732 MiB, 80 %\n",
+  "all_six_have_actual_trials": true,
+  "runtime_error_count": 0
+}

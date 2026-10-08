@@ -1,0 +1,82 @@
+{
+  "status": "in_progress",
+  "created_utc": "2026-10-08T10:54:25.793927+00:00",
+  "exact_assignment_coverage": true,
+  "planned_task_count": 321,
+  "completed_task_count": 1,
+  "completed_trial_count": 80,
+  "native_successes_so_far": 1,
+  "partial_trial_totals_are_not_final_BPP_task_metrics": true,
+  "shards": [
+    {
+      "shard": 0,
+      "physical_gpu": 0,
+      "status": "running",
+      "index": 0,
+      "completed_tasks": 0,
+      "planned_tasks": 54,
+      "group": "unseen",
+      "path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5",
+      "updated_utc": "2026-10-08T10:52:20.503156+00:00"
+    },
+    {
+      "shard": 1,
+      "physical_gpu": 1,
+      "status": "running",
+      "index": 0,
+      "completed_tasks": 0,
+      "planned_tasks": 54,
+      "group": "unseen",
+      "path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5",
+      "updated_utc": "2026-10-08T10:52:32.457408+00:00"
+    },
+    {
+      "shard": 2,
+      "physical_gpu": 2,
+      "status": "running",
+      "index": 0,
+      "completed_tasks": 0,
+      "planned_tasks": 53,
+      "group": "unseen",
+      "path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5",
+      "updated_utc": "2026-10-08T10:52:21.922590+00:00"
+    },
+    {
+      "shard": 3,
+      "physical_gpu": 3,
+      "status": "running",
+      "index": 0,
+      "completed_tasks": 0,
+      "planned_tasks": 53,
+      "group": "unseen",
+      "path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5",
+      "updated_utc": "2026-10-08T10:52:14.895826+00:00"
+    },
+    {
+      "shard": 4,
+      "physical_gpu": 4,
+      "status": "running",
+      "index": 0,
+      "completed_tasks": 0,
+      "planned_tasks": 53,
+      "group": "unseen",
+      "path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5",
+      "updated_utc": "2026-10-08T10:52:20.800765+00:00"
+    },
+    {
+      "shard": 5,
+      "physical_gpu": 5,
+      "status": "running",
+      "index": 0,
+      "completed_tasks": 0,
+      "planned_tasks": 53,
+      "group": "unseen",
+      "path": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5",
+      "updated_utc": "2026-10-08T10:52:15.507031+00:00"
+    }
+  ],
+  "checkpoint_sha256": "455fff6ac21320505d6b31fa275a510d601de8c2e412699c88e740b86562af06",
+  "policy_state_sha256": "6fa06a7f3c3eee7f42ccfe6d427f20590a25175918c9694db01e29431393d472",
+  "calibration_sha256": "1e3eff5ff919f1a6d8e4755bb35a2f21899acb5f6b984e9ef6ea3b9352f370cf",
+  "final_metrics": {}
+}
