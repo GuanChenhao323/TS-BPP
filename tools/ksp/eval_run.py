@@ -1,0 +1,528 @@
+#!/usr/bin/env python3
+"""Evaluate an author BPP checkpoint or a KSP final-EMA checkpoint on LIBERO-Gen tasks with prompt
+transforms, keep-mask pruning, recovery perturbations, wrong-task prompts and attention logging.
+
+Paired design: trial key = (task_uid, init_index, prompt_episode_uid). Init i uses benchmark init state
+init_states[i] (native unseen-task runner) and native prompt slot (i % prompt_slots) % n_prompts
+(the native runner's prompt for env index i with n_envs = prompt_slots = 10). Transforms are seeded per
+(seed, task_uid, prompt episode uid); perturbations per (seed, task_uid, init_index, kind), so the same
+init/prompt pair receives the same transform/perturbation in every condition.
+
+Outputs (under --out, which must not exist):
+    run.json                      configuration, provenance, identity-prompt verification, status
+    trials/<task>/init_XXX.json   per-trial record (success, steps, transform, perturbation, events, ...)
+    trials/<task>/init_XXX.npz    per-step simulator log (+ attention per policy call, first action chunk)
+    summary.json                  success rates with stratified bootstrap 95% CIs
+Never run on import. Server only (torch, robosuite, LIBERO, BPP checkout).
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sys
+import time
+import traceback
+
+ROOT = Path(__file__).resolve().parents[2]
+for _p in (ROOT / "implementation", ROOT / "tools"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+import numpy as np  # noqa: E402
+
+from ksp.eval import oracle_events as oe  # noqa: E402
+from ksp.eval import prompt_transforms as pt  # noqa: E402
+from ksp.eval import stats as st  # noqa: E402
+from ksp.eval.perturbations import PERTURBATIONS, DEFAULT_PARAMS  # noqa: E402
+
+
+def utc():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def parse_kv(items):
+    out = {}
+    for item in items or []:
+        if "=" not in item:
+            raise ValueError(f"expected key=value, got {item}")
+        k, v = item.split("=", 1)
+        try:
+            out[k] = json.loads(v)
+        except json.JSONDecodeError:
+            out[k] = v
+    return out
+
+
+def read_records(paths, split):
+    """Held-out: the strict reader of tools/evaluate_author_bpp.py. Train: verified converter manifests with
+    numeric demo ordering (SHA checked when --verify-train-sha)."""
+    if split == "test":
+        from evaluate_author_bpp import read_test_records
+        return read_test_records([Path(p) for p in paths])
+    records, receipts = [], []
+    for path in paths:
+        rec = json.loads(Path(path).read_text())
+        if rec.get("status") != "success" or not rec.get("verified") or not rec.get("canonical_published"):
+            raise ValueError(f"unverified manifest {path}")
+        rec["episodes"] = sorted(rec["episodes"], key=lambda e: int(e["demo_key"][5:]))
+        records.append(rec)
+        receipts.append(dict(manifest=str(path), task_uid=rec["task_uid"]))
+    parents = {Path(r.get("canonical_path") or r["canonical"]["path"]).parent.parent for r in records}
+    if len(parents) != 1:
+        raise ValueError("one invocation must use one suite's demonstration_data root")
+    return records, receipts, parents.pop()
+
+
+def canonical_path(rec):
+    return str(rec.get("canonical_path") or rec["canonical"]["path"])
+
+
+def bddl_for(bpp_root: Path, hdf5: str) -> Path:
+    h = Path(hdf5)
+    return bpp_root / "behavior_prompting/train_network/env/libero/bddl_files" / h.parent.name / h.name.replace("_demo.hdf5", ".bddl")
+
+
+def condition_label(args):
+    parts = []
+    if args.keep_method:
+        parts.append(f"keep-{args.keep_method}-{args.keep_fraction:g}")
+    elif args.prompt_transform != "identity":
+        parts.append(args.prompt_transform)
+    if args.wrong_task_prompt:
+        parts.append("wrongtask")
+    if args.perturbation != "none":
+        parts.append(args.perturbation)
+    return "+".join(parts) or "clean"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--policy-kind", choices=("bpp", "ksp"), required=True)
+    ap.add_argument("--checkpoint", type=Path, required=True)
+    ap.add_argument("--checkpoint-sha256", help="verified before loading when given (required for --policy-kind bpp)")
+    ap.add_argument("--state-key", default="auto", help="state_dicts key; auto = ema_model (ksp, if present) else model")
+    ap.add_argument("--bpp-root", type=Path, required=True)
+    ap.add_argument("--manifest", type=Path, nargs="+", required=True, help="converter manifests, one per task, one suite")
+    ap.add_argument("--split", choices=("test", "train"), default="test")
+    ap.add_argument("--prompt-roles", nargs="+", help="episode roles used as prompts (default: test / train)")
+    ap.add_argument("--task-filter", nargs="*", help="only tasks whose canonical stem contains one of these")
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--gpu", type=int, required=True)
+    ap.add_argument("--allow-busy-gpu", action="store_true")
+    ap.add_argument("--n-inits", type=int, default=20)
+    ap.add_argument("--n-envs", type=int, default=10)
+    ap.add_argument("--prompt-slots", type=int, default=10, help="native prompt slot count (native n_envs)")
+    ap.add_argument("--seed", type=int, default=2, help="global seed (R0 reference used 2)")
+    ap.add_argument("--max-steps", type=int, help="override checkpoint horizon (smoke tests only)")
+    ap.add_argument("--batching", choices=("auto", "native", "by-prompt"), default="auto")
+    ap.add_argument("--prompt-transform", default="identity", choices=pt.TRANSFORM_NAMES)
+    ap.add_argument("--transform-param", action="append", default=[], help="key=value (JSON value)")
+    ap.add_argument("--keep-method", choices=pt.KEEP_METHODS)
+    ap.add_argument("--keep-fraction", type=float)
+    ap.add_argument("--keep-application", choices=("auto", "delete", "override"), default="auto")
+    ap.add_argument("--keep-scores", type=Path, help="JSON {episode_uid: [per-chunk score]} for bpp_attention")
+    ap.add_argument("--prompt-oracle", type=Path, help="JSON from tools/ksp/eval_oracle_prompts.py")
+    ap.add_argument("--perturbation", choices=("none",) + PERTURBATIONS, default="none")
+    ap.add_argument("--perturbation-param", action="append", default=[], help="key=value (JSON value)")
+    ap.add_argument("--log-attention", action="store_true")
+    ap.add_argument("--attention-layer", type=int, default=-1)
+    ap.add_argument("--wrong-task-prompt", action="store_true",
+                    help="prompt each task with the next task (by sorted task_uid) of --wrong-task-pool")
+    ap.add_argument("--wrong-task-pool", type=Path, nargs="+",
+                    help="manifests defining the wrong-task derangement (default --manifest); pass the full suite "
+                         "when sharding tasks over processes so the mapping does not depend on the shard")
+    ap.add_argument("--overlength", choices=("skip", "truncate", "error"), default="skip")
+    ap.add_argument("--max-prompt-chunks", type=int)
+    ap.add_argument("--label", help="condition label stored in every trial (default derived from options)")
+    ap.add_argument("--n-boot", type=int, default=10000)
+    args = ap.parse_args(argv)
+
+    if args.keep_method and args.keep_fraction is None:
+        ap.error("--keep-method needs --keep-fraction")
+    if args.keep_method and args.prompt_transform != "identity":
+        ap.error("--keep-method replaces --prompt-transform (use identity)")
+    if args.keep_method == "bpp_attention" and not args.keep_scores:
+        ap.error("bpp_attention keep needs --keep-scores")
+    if args.policy_kind == "bpp" and not args.checkpoint_sha256:
+        ap.error("author BPP checkpoints must be pinned with --checkpoint-sha256")
+    if args.n_envs < 1 or args.n_inits < 1 or args.prompt_slots < 1:
+        ap.error("positive counts required")
+    transform = "keep" if args.keep_method else args.prompt_transform
+    tparams = parse_kv(args.transform_param)
+    if args.keep_method:
+        tparams.update(method=args.keep_method, fraction=args.keep_fraction)
+    keep_application = args.keep_application
+    if keep_application == "auto":
+        keep_application = "override" if args.policy_kind == "ksp" else "delete"
+    if transform == "keep":
+        tparams["application"] = keep_application
+    batching = args.batching
+    if batching == "auto":
+        batching = "by-prompt" if args.policy_kind == "ksp" else "native"
+    if transform == "keep" and keep_application == "override" and batching != "by-prompt":
+        ap.error("keep override is per prompt; use --batching by-prompt")
+    needs_oracle = transform in ("delete_transit", "delete_event", "swap_transit", "swap_keys") or \
+        args.keep_method == "gripper_event"
+    if needs_oracle and not args.prompt_oracle:
+        ap.error(f"{transform}/{args.keep_method} needs --prompt-oracle")
+    pparams = parse_kv(args.perturbation_param)
+    label = args.label or condition_label(args)
+
+    args.out.mkdir(parents=True, exist_ok=False)
+    run = dict(status="starting", command=sys.argv, started_utc=utc(), label=label, policy_kind=args.policy_kind,
+               checkpoint=str(args.checkpoint), transform=transform, transform_params=tparams,
+               keep_application=keep_application if transform == "keep" else None, batching=batching,
+               perturbation=args.perturbation, perturbation_params={**DEFAULT_PARAMS.get(args.perturbation, {}), **pparams},
+               wrong_task_prompt=args.wrong_task_prompt, n_inits=args.n_inits, n_envs=args.n_envs,
+               prompt_slots=args.prompt_slots, seed=args.seed, log_attention=args.log_attention,
+               native_environment_seed=7, native_prompt_sampler_seed=0, tasks=[])
+    run_path = args.out / "run.json"
+
+    def save():
+        run_path.write_text(json.dumps(run, indent=2, default=str) + "\n")
+    save()
+    all_rows = []
+    try:
+        records, receipts, dataset_root = read_records(args.manifest, args.split)
+        if args.task_filter:
+            records = [r for r in records if any(f in Path(canonical_path(r)).stem for f in args.task_filter)]
+        if not records:
+            raise ValueError("no tasks selected")
+        run["inputs"] = receipts
+        pool = None
+        if args.wrong_task_prompt:
+            pool, _, _ = read_records(args.wrong_task_pool or args.manifest, args.split)
+            pool = sorted(pool, key=lambda r: r["task_uid"])
+            if len(pool) < 2:
+                raise ValueError("wrong-task prompts need >= 2 tasks in the pool")
+            run["wrong_task_mapping"] = {r["task_uid"]: pool[(k + 1) % len(pool)]["task_uid"] for k, r in enumerate(pool)}
+        if not args.allow_busy_gpu:
+            from check_native_policy import idle_gpu
+            run["gpu_before_import"] = idle_gpu(args.gpu)
+        os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
+        os.environ.update(MUJOCO_GL="egl", MUJOCO_EGL_DEVICE_ID=str(args.gpu), PYOPENGL_PLATFORM="egl",
+                          HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", WANDB_MODE="offline")
+        for p in (args.bpp_root, args.bpp_root / "deps/LIBERO"):
+            if str(p) not in sys.path:
+                sys.path.append(str(p))
+        import yaml
+        lib = args.bpp_root / "deps/LIBERO/libero/libero"
+        native = args.bpp_root / "behavior_prompting/train_network/env/libero"
+        config_dir = args.out / "libero_config"
+        config_dir.mkdir()
+        (config_dir / "config.yaml").write_text(yaml.safe_dump(dict(
+            benchmark_root=str(lib), assets=str(lib / "assets"), bddl_files=str(native / "bddl_files"),
+            init_states=str(native / "init_files"), datasets=str(dataset_root))))
+        os.environ["LIBERO_CONFIG_PATH"] = str(config_dir)
+
+        import random
+        import torch
+        from omegaconf import OmegaConf
+        from evaluate_author_bpp import sha256
+        from behavior_prompting.train_network.utils.libero_util import discover_and_register_benchmarks
+        from ksp.eval import libero_rollout as lr
+        from ksp.eval import libero_state as ls
+
+        torch.set_num_threads(4)
+        random.seed(args.seed)
+        np.random.seed(args.seed)
+        torch.manual_seed(args.seed)
+        OmegaConf.register_new_resolver("eval", eval, replace=True)
+        if args.checkpoint_sha256:
+            observed = sha256(args.checkpoint)
+            if observed != args.checkpoint_sha256:
+                raise ValueError("checkpoint SHA256 differs from --checkpoint-sha256")
+            run["checkpoint_sha256"] = observed
+        policy, cfg, load_info = lr.load_policy(args.policy_kind, args.checkpoint, args.bpp_root, state_key=args.state_key)
+        run["load"] = load_info
+        if load_info["strict_loading"]["missing"] or load_info["strict_loading"]["unexpected"]:
+            raise ValueError("strict loading reported missing/unexpected keys")
+        policy.eval().to("cuda:0")
+        if args.policy_kind == "ksp" and not lr.supports_keep_override(policy):
+            raise ValueError("KSP policy encoder lacks set_keep_override (expected KeyStatePromptObsEncoder)")
+        if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
+            raise ValueError("keep override requested but the encoder has no set_keep_override")
+        shape_meta = cfg.shape_meta
+        if int(shape_meta["prompt_chunk_n_actions"]) != pt.CHUNK or shape_meta.get("pad_end_prompt_actions") != "zeros" \
+                or shape_meta.get("prompt_sample_mode") != "pair":
+            raise ValueError("evaluator assumes pair prompts, 20-action chunks and zero end padding (BPP LIBERO)")
+        horizon = int(args.max_steps if args.max_steps is not None else cfg.task.env_runner.max_steps)
+        exec_h = int(cfg.task.env_runner.exec_action_horizon)
+        max_chunks = args.max_prompt_chunks or lr.max_prompt_chunks(policy)
+        run.update(torch=torch.__version__, python=sys.version.split()[0], max_steps=horizon,
+                   exec_action_horizon=exec_h, max_prompt_chunks=max_chunks, checkpoint_task=str(cfg.task.name))
+        discover_and_register_benchmarks()
+        oracle = oe.load_prompt_oracle(args.prompt_oracle) if args.prompt_oracle else {}
+        keep_scores = json.loads(args.keep_scores.read_text()) if args.keep_scores else {}
+        keep_scores = keep_scores.get("scores", keep_scores)
+        roles = args.prompt_roles or (["test"] if args.split == "test" else ["train"])
+        cache_dir = args.out / "forbidden-replay-cache"
+        save()
+
+        for task_pos, record in enumerate(records):
+            t0 = time.monotonic()
+            hdf5 = canonical_path(record)
+            stem = Path(hdf5).stem
+            bddl = bddl_for(args.bpp_root, hdf5)
+            stages = ls.load_execution_steps(bddl) or []
+            source = lr.PromptSource(record, shape_meta, roles=roles, cache_dir=cache_dir)
+            psource, alt_atoms, prompt_task = source, None, record["task_uid"]
+            if args.wrong_task_prompt:
+                uids = [r["task_uid"] for r in pool]
+                if record["task_uid"] not in uids:
+                    raise ValueError("task missing from --wrong-task-pool")
+                other = pool[(uids.index(record["task_uid"]) + 1) % len(pool)]
+                psource = lr.PromptSource(other, shape_meta, roles=roles, cache_dir=cache_dir)
+                alt_atoms = [list(a) for a in ls.goal_atoms_from_bddl(bddl_for(args.bpp_root, canonical_path(other)))]
+                prompt_task = other["task_uid"]
+            task_info = dict(task_uid=record["task_uid"], canonical=hdf5, stem=stem, bddl=str(bddl), stages=stages,
+                             n_prompts=psource.n_prompts, prompt_task_uid=prompt_task, identity_verification={})
+            run["tasks"].append(task_info)
+            task_dir = args.out / "trials" / stem
+            task_dir.mkdir(parents=True)
+
+            # ---------------- plan trials ----------------
+            cp_cache, plans = {}, []
+            for i in range(args.n_inits):
+                pidx = psource.prompt_index_for_init(i, args.prompt_slots)
+                ep = psource.episode_uid(pidx)
+                plan = dict(init_index=i, prompt_index=pidx, prompt_episode_uid=ep, status="ok", reason=None)
+                if pidx not in cp_cache:
+                    cp_cache[pidx] = build_prompt(psource, pidx, transform, tparams, args, oracle, keep_scores,
+                                                  prompt_task)
+                cp, err, partner = cp_cache[pidx]
+                if pidx not in task_info["identity_verification"]:
+                    task_info["identity_verification"][pidx] = psource.verify_identity(pidx)
+                if err is not None:
+                    plan.update(status="not_applicable", reason=err)
+                elif cp.n_chunks > max_chunks:
+                    if args.overlength == "error":
+                        raise ValueError(f"prompt has {cp.n_chunks} chunks > {max_chunks}")
+                    if args.overlength == "skip":
+                        plan.update(status="not_applicable", reason=f"overlength {cp.n_chunks} > {max_chunks}")
+                    else:
+                        cp = pt.select_chunks(cp, np.arange(max_chunks), dict(truncated_from=cp.n_chunks))
+                plan["cp"], plan["partner"] = cp, partner
+                plans.append(plan)
+            bad = [v for v in task_info["identity_verification"].values() if max(v.values()) > 1e-6]
+            if bad:
+                raise ValueError(f"identity prompt differs from the native dataset prompt: {bad[0]}")
+
+            # ---------------- batches ----------------
+            ok = [p for p in plans if p["status"] == "ok"]
+            if batching == "native":
+                batches = [ok[k:k + args.n_envs] for k in range(0, len(ok), args.n_envs)]
+            else:
+                groups = {}
+                for p in ok:
+                    groups.setdefault(p["prompt_index"], []).append(p)
+                batches = [g[k:k + args.n_envs] for g in groups.values() for k in range(0, len(g), args.n_envs)]
+            n_envs = max([len(b) for b in batches], default=1)
+            runner = None
+            try:
+                if batches:
+                    runner = lr.build_runner(canonical_path=hdf5, shape_meta=shape_meta, out_dir=task_dir,
+                                             n_inits=args.n_inits, n_envs=n_envs, max_steps=horizon,
+                                             exec_action_horizon=exec_h, render_gpu_device_id=args.gpu,
+                                             cache_dir=cache_dir)
+                    engine = lr.RolloutEngine(runner, policy, log_attention=args.log_attention,
+                                              attention_layer=args.attention_layer)
+                for b_idx, batch in enumerate(batches):
+                    items = [psource.build_item(p["cp"], [p["prompt_index"]] + ([p["partner"]] if p["partner"] is not None else []))
+                             for p in batch]
+                    if batching == "by-prompt":
+                        prompt_batch = lr.collate_items(items[:1], policy.device)
+                    else:
+                        items += [items[0]] * (n_envs - len(items))
+                        prompt_batch = lr.collate_items(items, policy.device)
+                    cfgs = [dict(stages=stages, alt_goal_atoms=alt_atoms,
+                                 perturbation=None if args.perturbation == "none" else dict(
+                                     kind=args.perturbation, params=pparams,
+                                     seed=pt.transform_seed(args.seed, record["task_uid"], p["init_index"], args.perturbation)))
+                            for p in batch]
+                    keep_override = batch[0]["cp"].keep_mask if batching == "by-prompt" else None
+                    bseed = pt.transform_seed(args.seed, record["task_uid"], "batch",
+                                              *[p["init_index"] for p in batch])
+                    results = engine.run_batch([p["init_index"] for p in batch], prompt_batch, cfgs,
+                                               n_chunks=[p["cp"].n_chunks for p in batch], batch_seed=bseed,
+                                               keep_override=keep_override)
+                    for p, res in zip(batch, results):
+                        all_rows.append(write_trial(task_dir, record, p, res, args, label, transform, oracle,
+                                                    psource, stages, prompt_task))
+                    run["status"] = "running"
+                    save()
+            finally:
+                if runner is not None:
+                    runner.close()
+            for p in plans:
+                if p["status"] != "ok":
+                    all_rows.append(write_trial(task_dir, record, p, None, args, label, transform, oracle,
+                                                psource, stages, prompt_task))
+            source.close()
+            if psource is not source:
+                psource.close()
+            task_info["elapsed_seconds"] = time.monotonic() - t0
+            save()
+        if cache_dir.exists():
+            raise RuntimeError("unexpected replay cache directory was created")
+        summary = summarize(all_rows, label, args.n_boot)
+        (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        run.update(status="success", summary=summary["overall"])
+    except Exception as exc:
+        run.update(status="failed", error=f"{type(exc).__name__}: {exc}", traceback=traceback.format_exc())
+        raise
+    finally:
+        run["finished_utc"] = utc()
+        save()
+        print(json.dumps({k: run.get(k) for k in ("status", "label", "summary", "error")}, default=str), flush=True)
+
+
+def build_prompt(psource, pidx, transform, tparams, args, oracle, keep_scores, task_uid):
+    """-> (ChunkedPrompt or None, error or None, partner prompt index or None)."""
+    ep = psource.episode_uid(pidx)
+    actions = psource.raw_actions(pidx)
+    seed = pt.transform_seed(args.seed, task_uid, ep)
+    rec = oracle.get(ep)
+    events = rec.get("event_steps") if rec else None
+    if transform == "keep" and tparams.get("method") == "gripper_event":
+        events = rec.get("gripper_event_steps") if rec else None
+    partner = None
+    other_actions = other_events = None
+    if transform in ("swap_transit", "swap_keys"):
+        if psource.n_prompts < 2:
+            return None, "surgery needs >= 2 prompt demos", None
+        partner = (pidx + 1) % psource.n_prompts
+        other_actions = psource.raw_actions(partner)
+        orec = oracle.get(psource.episode_uid(partner))
+        other_events = orec.get("event_steps") if orec else None
+    scores = None
+    if transform == "keep" and tparams.get("method") == "bpp_attention":
+        scores = keep_scores.get(ep)
+        scores = None if scores is None else np.asarray(scores, dtype=np.float64)
+    try:
+        cp = pt.apply_transform(transform, actions, seed=seed, params=tparams, event_steps=events,
+                                other_actions=other_actions, other_event_steps=other_events, keep_scores=scores)
+    except pt.TransformNotApplicable as exc:
+        return None, f"not_applicable: {exc}", partner
+    return cp, None, partner
+
+
+def write_trial(task_dir, record, plan, res, args, label, transform, oracle, psource, stages, prompt_task):
+    i = plan["init_index"]
+    trial_id = f"{task_dir.name}/init_{i:03d}"
+    meta = dict(trial_id=trial_id, condition=label, task_uid=record["task_uid"], init_index=i,
+                prompt_index=plan["prompt_index"], prompt_episode_uid=plan["prompt_episode_uid"],
+                prompt_task_uid=prompt_task, wrong_task_prompt=bool(args.wrong_task_prompt), status=plan["status"],
+                reason=plan["reason"], stages=stages, policy_kind=args.policy_kind, seed=args.seed)
+    cp = plan.get("cp")
+    if cp is not None:
+        meta["transform"] = pt.transform_record(cp)
+        rec = oracle.get(plan["prompt_episode_uid"])
+        if rec:
+            masks = [oe.event_mask(rec["event_steps"], rec["n_chunks"])]
+            if plan.get("partner") is not None:
+                prec = oracle.get(psource.episode_uid(plan["partner"]))
+                masks.append(oe.event_mask(prec["event_steps"], prec["n_chunks"]) if prec else np.zeros(0, bool))
+            meta["prompt_event_mask"] = pt.output_event_mask(cp, masks).astype(int).tolist()
+            meta["prompt_oracle"] = {k: rec.get(k) for k in ("n_chunks", "event_chunks", "gripper_event_chunks",
+                                                               "stage_completion_steps", "stage_segments_chunks", "stages")}
+            if transform == "keep":
+                n0 = int(cp.meta.get("n_original_chunks", rec["n_chunks"]))
+                km = np.zeros(n0, bool)
+                km[np.asarray(cp.meta.get("kept_chunks", []), dtype=np.int64)] = True
+                meta["keep_event_recall"] = oe.event_recall(km, rec["event_steps"])
+                meta["keep_gripper_event_recall"] = oe.event_recall(km, rec.get("gripper_event_steps", []))
+    if res is None:
+        (task_dir / f"init_{i:03d}.json").write_text(json.dumps(meta, indent=2, default=_json) + "\n")
+        return meta
+    log = res["log"] or {}
+    arrays = dict(log.get("arrays") or {})
+    describe = log.get("describe") or {}
+    phase = np.asarray(arrays.get("phase", []))
+    steps = int((phase == 1).sum()) if len(phase) else res["env_steps_total"]
+    meta.update(success=bool(res["success"]), max_reward=res["max_reward"], steps=steps,
+                timeout=not res["success"], perturbation=log.get("perturbation"),
+                predicate_errors=log.get("errors"), ksp_compiled=res.get("ksp_compiled"), **describe)
+    if meta.get("alt_goal_atoms") and "alt_goal_values" in arrays and len(arrays["alt_goal_values"]):
+        alt = np.asarray(arrays["alt_goal_values"], bool)
+        meta["prompt_task_goal_reached"] = bool(alt.all(axis=1).any())
+        meta["prompt_task_goal_at_end"] = bool(alt[-1].all())
+    if res.get("ksp_compiled") and meta.get("prompt_oracle"):
+        kc = res["ksp_compiled"]
+        if kc.get("keep"):
+            meta["ksp_keep_event_recall"] = oe.event_recall(np.asarray(kc["keep"], bool), oracle[plan["prompt_episode_uid"]]["event_steps"])
+    pert = log.get("perturbation")
+    if pert and pert.get("applied") and "stage_values" in arrays and stages:
+        from ksp.eval.perturbations import next_unsatisfied_sequence
+        rows = np.flatnonzero(phase == 1)
+        tvals = np.asarray(arrays["t"])[rows]
+        start = int(np.searchsorted(tvals, pert["trigger_step"]))
+        meta["next_unsatisfied_sequence"] = next_unsatisfied_sequence(np.asarray(arrays["stage_values"])[rows], stages, start)
+    if "attn_chunks" in res:
+        meta["attention_summary"] = attention_summary(res, meta)
+        arrays.update(attn_t=res["attn_t"], attn_chunks=res["attn_chunks"], attn_sink=res["attn_sink"])
+        if "ksp_readout_chunks" in res:
+            arrays["ksp_readout_chunks"] = res["ksp_readout_chunks"]
+    arrays["first_action"] = np.asarray(res["first_action"], np.float32)
+    np.savez_compressed(task_dir / f"init_{i:03d}.npz", **{k: np.asarray(v) for k, v in arrays.items()})
+    (task_dir / f"init_{i:03d}.json").write_text(json.dumps(meta, indent=2, default=_json) + "\n")
+    return meta
+
+
+def attention_summary(res, meta):
+    from ksp.eval.attention import call_summary
+    em = np.asarray(meta["prompt_event_mask"], bool) if meta.get("prompt_event_mask") else None
+    src = np.asarray(meta["transform"]["source_chunks"]) if meta.get("transform") else None
+    rows = [call_summary(a, sink_mass=float(s), event_mask=em, source_chunks=src)
+            for a, s in zip(res["attn_chunks"], res["attn_sink"])]
+    return dict(t=res["attn_t"].tolist(), argmax=[r["argmax"] for r in rows],
+                argmax_source_chunk=[r.get("argmax_source_chunk") for r in rows],
+                sink_mass=[round(r.get("sink_mass", float("nan")), 5) for r in rows],
+                event_mass_frac=[round(r["event_mass_frac"], 5) for r in rows] if em is not None else None,
+                entropy=[round(r["entropy"], 5) for r in rows])
+
+
+def _json(o):
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, (np.floating,)):
+        return float(o)
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    if isinstance(o, (np.bool_,)):
+        return bool(o)
+    return str(o)
+
+
+def summarize(rows, label, n_boot):
+    ok = [r for r in rows if r.get("status") == "ok"]
+    out = dict(label=label, n_planned=len(rows), n_applicable=len(ok), n_not_applicable=len(rows) - len(ok),
+               not_applicable_reasons=dict(Counter(r.get("reason") for r in rows if r.get("status") != "ok")),
+               pair_keys=["task_uid", "init_index", "prompt_episode_uid"])
+    out["overall"] = st.success_summary([r["success"] for r in ok], strata=[r["task_uid"] for r in ok], n_boot=n_boot)
+    # strict: not-applicable trials counted as failures
+    out["overall_strict"] = st.success_summary([bool(r.get("success")) for r in rows],
+                                               strata=[r["task_uid"] for r in rows], n_boot=n_boot)
+    per = {}
+    for uid in sorted({r["task_uid"] for r in rows}):
+        sub = [r for r in ok if r["task_uid"] == uid]
+        per[uid] = st.success_summary([r["success"] for r in sub], n_boot=n_boot) if sub else dict(trials=0)
+    out["per_task"] = per
+    pert = [r.get("perturbation") or {} for r in ok]
+    if any(pert):
+        applied = [r for r, p in zip(ok, pert) if p.get("applied")]
+        out["perturbation"] = dict(triggered=sum(bool(p.get("triggered")) for p in pert),
+                                   applied=len(applied),
+                                   RSR=st.success_summary([r["success"] for r in applied],
+                                                          strata=[r["task_uid"] for r in applied], n_boot=n_boot)
+                                   if applied else None)
+    return out
+
+
+if __name__ == "__main__":
+    main()

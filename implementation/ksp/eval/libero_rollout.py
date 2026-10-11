@@ -1,0 +1,533 @@
+"""Server-only LIBERO rollout machinery for KSP/BPP evaluation (needs torch, robosuite, LIBERO, BPP).
+
+Reuses, unchanged, the native BPP LIBERO pieces:
+    * LiberoImageRunner.__init__ (env construction, AsyncVectorEnv workers, init-state dill functions,
+      seeds: env.seed(7) then set_init_state, open-gripper settling steps, max_steps + settling),
+    * LiberoReplayImageDataset(only_prompt=True, sample_type='task', seed=0, val_ratio=0) over a
+      tsbpp Hdf5ReplayView (the same construction as tsbpp/libero_epoch_evaluation.py) for prompt slots,
+      prepared replay-buffer arrays, and `_receding_rgb_numpy_thwc_to_float_chw` image preprocessing,
+    * collate_prompts, policy.reset/prompt/predict_action, runner.transform_action_for_policy.
+The rollout loop itself mirrors LiberoImageRunner.run (lines "init envs" .. "collect data for this round")
+with three additions: per-trial configuration of an instrumented env (per-step state probe +
+perturbation hook), per-call attention capture, and arbitrary prompts per batch.
+
+The instrumented env is injected by temporarily replacing `libero_image_runner.create_env` while the
+runner (and its forked AsyncVectorEnv workers) is constructed; the subclass keeps
+`isinstance(env, ControlEnvForRunner)` true so native init functions are untouched.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import functools
+import math
+from pathlib import Path
+from typing import List, Optional, Sequence
+
+import numpy as np
+
+from ksp.eval import attention as att
+from ksp.eval import prompt_transforms as pt
+
+# ----------------------------------------------------------------------------
+# instrumented env (defined lazily so this module imports without BPP)
+# ----------------------------------------------------------------------------
+
+_INSTRUMENTED_CLASS = None
+
+
+def instrumented_env_class():
+    global _INSTRUMENTED_CLASS
+    if _INSTRUMENTED_CLASS is not None:
+        return _INSTRUMENTED_CLASS
+    from behavior_prompting.train_network.env.libero.env_wrapper import ControlEnvForRunner
+    from ksp.eval.libero_state import ProbeSpec
+    from ksp.eval.perturbations import Perturber, PerturbationPlan, SimOps
+
+    class InstrumentedControlEnv(ControlEnvForRunner):
+        """ControlEnvForRunner + per-step simulator probe + perturbation hook (one trial at a time)."""
+
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self._trial = None
+            self._rows: List[dict] = []
+            self._phase, self._t = 0, -1
+            self._spec = self._perturber = self._ops = None
+            self._anchor = None
+
+        def configure_trial(self, cfg: Optional[dict]) -> None:
+            self._trial = None if cfg is None else dict(cfg)
+            self._rows = []
+
+        def reset(self):
+            obs = super().reset()
+            self._rows, self._phase, self._t = [], 0, -1
+            self._spec = self._perturber = self._ops = self._anchor = None
+            if self._trial is not None:
+                self._spec = ProbeSpec(self.env, self._trial.get("stages") or [], self._trial.get("alt_goal_atoms"))
+                self._ops = SimOps(self.env, self._spec)
+                plan = self._trial.get("perturbation")
+                if plan:
+                    try:
+                        self._perturber = Perturber(PerturbationPlan(**plan), self._spec.stages, self._spec.objects)
+                        self._anchor = self._perturber.anchor_name()
+                    except Exception as exc:  # e.g. no suitable stage: record, run unperturbed
+                        self._spec.errors["perturbation_setup"] = f"{type(exc).__name__}: {exc}"
+                        self._perturber = None
+                self._record(obs, np.zeros(7), 0.0, False)
+            return obs
+
+        def begin_policy_phase(self) -> None:
+            self._phase, self._t = 1, 0
+
+        def step(self, action):
+            action = np.array(action, dtype=np.float64, copy=True)
+            active = False
+            if self._perturber is not None and self._phase == 1 and self._rows:
+                snap = self._rows[-1]
+                if self._anchor is not None:
+                    snap = dict(snap, anchor_pos=self._ops.entity_position(self._anchor))
+                override = self._perturber.step(self._t, snap, self._ops)
+                if override is not None:
+                    action[-1] = override
+                    active = True
+            obs, reward, done, info = super().step(action)
+            if self._trial is not None:
+                self._record(obs, action, reward, active)
+            if self._phase == 1:
+                self._t += 1
+            return obs, reward, done, info
+
+        def _record(self, obs, action, reward, active) -> None:
+            row = self._spec.probe(self.env, obs)
+            row.update(action=np.asarray(action, np.float64), reward=np.float64(reward),
+                       phase=np.int64(self._phase), t=np.int64(self._t if self._phase == 1 else -1),
+                       perturb_active=np.bool_(active))
+            self._rows.append(row)
+
+        def get_trial_log(self) -> Optional[dict]:
+            if self._trial is None or not self._rows:
+                return None
+            keys = self._rows[0].keys()
+            arrays = {k: np.stack([np.asarray(r[k]) for r in self._rows]) for k in keys}
+            return dict(arrays=arrays, describe=self._spec.describe(), errors=dict(self._spec.errors),
+                        perturbation=None if self._perturber is None else self._perturber.record)
+
+    _INSTRUMENTED_CLASS = InstrumentedControlEnv
+    return InstrumentedControlEnv
+
+
+def instrumented_create_env(bddl_file_name, camera_heights, camera_widths, control_delta, enable_render=True,
+                            render_size=None, render_gpu_device_id=-1):
+    """Drop-in replacement of libero_image_runner.create_env (same signature and settings)."""
+    cls = instrumented_env_class()
+    env = cls(bddl_file_name=bddl_file_name, camera_heights=camera_heights, camera_widths=camera_widths,
+              has_offscreen_renderer=enable_render, has_renderer=False, use_camera_obs=enable_render,
+              control_delta=control_delta, render_size=render_size, render_gpu_device_id=render_gpu_device_id)
+    env.metadata = None  # needed for AsyncVectorEnv
+    return env
+
+
+@contextlib.contextmanager
+def patched_create_env():
+    from behavior_prompting.train_network.env_runner import libero_image_runner as lir
+    original = lir.create_env
+    lir.create_env = instrumented_create_env
+    try:
+        yield
+    finally:
+        lir.create_env = original
+
+
+# functions executed inside the env workers through MultiStepWrapper.run_dill_function
+def _env_configure(env, cfg):
+    env.env.env.configure_trial(cfg)
+
+
+def _env_begin_policy(env):
+    env.env.env.begin_policy_phase()
+
+
+def _env_get_log(env):
+    return env.env.env.get_trial_log()
+
+
+# ----------------------------------------------------------------------------
+# prompt source (native prompt slots + raw full-rate access)
+# ----------------------------------------------------------------------------
+
+
+class PromptSource:
+    """Native prompt pool of one task (one canonical HDF5) with raw full-rate access.
+
+    Slot s of the native runner (prompt for env index s, padded by repetition) is dataset item s % len, i.e.
+    replay-buffer task index `sampler.prompt_indices[s % len]` (native numeric demo order)."""
+
+    def __init__(self, record: dict, shape_meta, *, roles: Sequence[str], cache_dir, max_open_files: int = 8):
+        import torch  # noqa: F401
+        from behavior_prompting.train_network.dataset.libero_replay_image_dataset import (
+            LiberoReplayImageDataset, _receding_rgb_numpy_thwc_to_float_chw)
+        from tsbpp.canonical_libero_dataset import replay_options_from_shape_meta
+        from tsbpp.hdf5_replay import Hdf5ReplayView, episode_refs_from_manifests
+
+        refs = [r for r in episode_refs_from_manifests([record]) if r.role in set(roles)]
+        if not refs:
+            raise ValueError(f"no {roles} episodes for {record['task_uid']}")
+        refs = sorted(refs, key=lambda r: int(r.demo_key[5:]))  # native LIBERO numeric demo order
+        path = Path(refs[0].path)
+        self.task_uid = record["task_uid"]
+        self.hdf5_path = str(path)
+        self.split, self.stem = path.parent.name, path.stem
+        self.view = Hdf5ReplayView(refs, roles=tuple(sorted(set(roles))), task_uids=(self.task_uid,),
+                                   **replay_options_from_shape_meta(shape_meta, max_open_files))
+        self.dataset = LiberoReplayImageDataset(
+            shape_meta=shape_meta, dataset_splits=[self.split], dataset_name=self.split, replay_buffer=self.view,
+            action_padding=False, use_cache=False, overwrite_cache=False, cache_dir=str(cache_dir), seed=0,
+            val_ratio=0, sample_type="task", only_prompt=True, max_segments=-1, name_suffix=self.stem,
+            include_file_filters=[self.stem], training_split_info=None)
+        self.sampler = self.dataset.sampler
+        self._rgb_fn = _receding_rgb_numpy_thwc_to_float_chw
+        if int(self.sampler.key_down_sample_steps["action"]) != 1:
+            raise ValueError("prompt transforms assume full-rate (down_sample_steps == 1) actions")
+        rb = self.sampler.replay_buffer
+        self.task_indices = np.asarray(self.sampler.prompt_indices, dtype=np.int64)
+        self.n_prompts = len(self.task_indices)
+        self.rgb_keys = {k for k, v in shape_meta["obs"].items() if v.get("type", "low_dim") == "rgb"}
+        native0 = self.dataset[0]["obs"]["prompt"]
+        self.prompt_obs_keys = list(native0["obs"].keys())
+        for key in self.prompt_obs_keys:
+            if hasattr(rb, "is_key_upsampled") and rb.is_key_upsampled(key):
+                raise ValueError(f"upsampled replay key {key} unsupported")
+        self._rb = rb
+
+    def close(self):
+        self.view.close()
+
+    # -- slot / episode bookkeeping ---------------------------------------------------------------
+    def prompt_index_for_init(self, init_index: int, prompt_slots: int) -> int:
+        return (init_index % prompt_slots) % self.n_prompts
+
+    def _bounds(self, prompt_index: int):
+        tidx = int(self.task_indices[prompt_index])
+        end = int(self._rb.task_data_ends[tidx])
+        length = int(self._rb.task_lengths[tidx])
+        return tidx, end - length, end
+
+    def episode_uid(self, prompt_index: int) -> str:
+        tidx = int(self.task_indices[prompt_index])
+        pos = int(self.sampler.task_to_episode_idxs[tidx])
+        return self.view.episodes[pos].episode_uid
+
+    def demo_key(self, prompt_index: int) -> str:
+        pos = int(self.sampler.task_to_episode_idxs[int(self.task_indices[prompt_index])])
+        return self.view.episodes[pos].demo_key
+
+    def raw_actions(self, prompt_index: int) -> np.ndarray:
+        _, s, e = self._bounds(prompt_index)
+        return np.asarray(self.sampler.prepared_replay_buffer["action"][s:e], dtype=np.float32)
+
+    def accessor(self, prompt_index: int):
+        _, s, e = self._bounds(prompt_index)
+        prepared = self.sampler.prepared_replay_buffer
+
+        def get(frames):
+            idx = s + np.asarray(frames, dtype=np.int64)
+            if idx.size and (idx.min() < s or idx.max() >= e):
+                raise IndexError("prompt frame outside its episode")
+            out = {}
+            for key in self.prompt_obs_keys:
+                value = np.asarray(prepared[key][idx])
+                out[key] = self._rgb_fn(value) if key in self.rgb_keys else value.astype(np.float32)
+            return out
+        return get
+
+    def raw_lowdim(self, prompt_index: int, key: str) -> np.ndarray:
+        _, s, e = self._bounds(prompt_index)
+        return np.asarray(self.sampler.prepared_replay_buffer[key][s:e])
+
+    # -- prompt construction ----------------------------------------------------------------------
+    def build_item(self, cp: pt.ChunkedPrompt, prompt_indices: Sequence[int]) -> dict:
+        """Dataset-item-shaped prompt {'obs': {'prompt': {...}}, 'metadata': {}} for collate_prompts.
+        prompt_indices[src] = prompt index of source demo src (surgery uses two)."""
+        import torch
+        obs = pt.materialize(cp, [self.accessor(i) for i in prompt_indices])
+        tidx = int(self.task_indices[prompt_indices[0]])
+        prompt = dict(obs={k: torch.from_numpy(np.ascontiguousarray(v)) for k, v in obs.items()},
+                      action=torch.from_numpy(np.ascontiguousarray(cp.actions.astype(np.float32))),
+                      metadata=dict(task_indices=torch.from_numpy(np.array([tidx])),
+                                    episode_indices=torch.from_numpy(np.array([int(self.sampler.task_to_episode_idxs[tidx])]))))
+        return {"obs": {"prompt": prompt}, "metadata": {}}
+
+    def native_item(self, prompt_index: int) -> dict:
+        return self.dataset[int(prompt_index)]
+
+    def verify_identity(self, prompt_index: int) -> dict:
+        """Max abs difference between our identity prompt and the native dataset prompt (expected 0)."""
+        mine = self.build_item(pt.chunk_identity(self.raw_actions(prompt_index)), [prompt_index])["obs"]["prompt"]
+        native = self.native_item(prompt_index)["obs"]["prompt"]
+        diffs = {"action": float((mine["action"] - native["action"]).abs().max())
+                 if mine["action"].shape == native["action"].shape else float("inf")}
+        for k in self.prompt_obs_keys:
+            a, b = mine["obs"][k], native["obs"][k]
+            diffs[k] = float((a.float() - b.float()).abs().max()) if a.shape == b.shape else float("inf")
+        return diffs
+
+
+def collate_items(items: List[dict], device):
+    from behavior_prompting.common.pytorch_util import move_batch_to_device
+    from behavior_prompting.train_network.utils.prompt_util import collate_prompts
+    batch = collate_prompts(items)
+    return move_batch_to_device(batch, device=device)["obs"]["prompt"]
+
+
+# ----------------------------------------------------------------------------
+# policy loading and capability probes
+# ----------------------------------------------------------------------------
+
+
+def load_policy(kind: str, checkpoint, bpp_root, *, state_key: str = "auto"):
+    """Author BPP: cfg.model + author_model_config restoration (tools/evaluate_author_bpp.py), strict load of
+    state_dicts['model']. KSP: cfg.model instantiated as saved; state_dicts['ema_model'] if present else
+    ['model'] (state_key overrides). Returns (policy, cfg, info)."""
+    import dill
+    import hydra
+    import torch
+    payload = torch.load(str(checkpoint), map_location="cpu", pickle_module=dill)
+    cfg = payload["cfg"]
+    states = payload["state_dicts"]
+    if state_key == "auto":
+        state_key = "ema_model" if (kind == "ksp" and "ema_model" in states) else "model"
+    overrides = []
+    model_config = cfg.model
+    if kind == "bpp":
+        from evaluate_author_bpp import author_model_config
+        model_config, overrides = author_model_config(cfg.model, states["model"], Path(bpp_root))
+    policy = hydra.utils.instantiate(model_config)
+    keys = policy.load_state_dict(states[state_key], strict=True)
+    info = dict(kind=kind, state_key=state_key, model_config_overrides=overrides,
+                strict_loading=dict(missing=list(keys.missing_keys), unexpected=list(keys.unexpected_keys)),
+                checkpoint_task=str(cfg.task.name))
+    del payload
+    return policy, cfg, info
+
+
+def max_prompt_chunks(policy, default: int = 50) -> int:
+    enc = policy.obs_encoder
+    cfg = getattr(enc, "ksp_cfg", None)
+    if isinstance(cfg, dict) and (cfg.get("use_gate") or cfg.get("fixed_keep_method")):
+        # gated KSP: ranks are bounded by the kept count, so longer prompts are admissible
+        return 4 * int(enc.prompt_pos_emb.shape[1])
+    for name in ("prompt_pos_emb",):
+        p = getattr(enc, name, None)
+        if p is not None and hasattr(p, "shape") and len(p.shape) == 3:
+            return int(p.shape[1])
+    for name in ("max_prompt_chunks", "max_candidates", "n_max_chunks"):
+        v = getattr(enc, name, None)
+        if isinstance(v, int):
+            return v
+    return default
+
+
+def supports_keep_override(policy) -> bool:
+    return callable(getattr(policy.obs_encoder, "set_keep_override", None))
+
+
+def _to_numpy(x):
+    if x is None:
+        return None
+    if hasattr(x, "detach"):
+        return x.detach().float().cpu().numpy()
+    return np.asarray(x)
+
+
+def compiled_info(policy) -> Optional[dict]:
+    info = getattr(policy.obs_encoder, "compiled_info", None)
+    if not info:
+        return None
+    out = {}
+    for k in ("keep", "log_alpha", "kept_indices"):
+        if k in info and info[k] is not None:
+            v = _to_numpy(info[k])
+            out[k] = v.astype(bool).tolist() if k == "keep" else v.tolist()
+    if "n_chunks" in info:
+        out["n_chunks"] = int(info["n_chunks"])
+    return out
+
+
+# ----------------------------------------------------------------------------
+# rollout engine
+# ----------------------------------------------------------------------------
+
+
+class RolloutEngine:
+    """Runs batches of trials on one native LiberoImageRunner (one task)."""
+
+    def __init__(self, runner, policy, *, log_attention: bool, attention_layer: int = -1):
+        self.runner, self.policy = runner, policy
+        self.log_attention = log_attention
+        self.layer = attention_layer
+        if runner.use_goal_image or runner.using_language:
+            raise NotImplementedError("goal-image / language conditioned runners are not supported here")
+        if runner.prompt_sample_mode != "pair":
+            raise NotImplementedError("only pair prompting is supported")
+
+    def _prepare_obs(self, obs, device):
+        """Copy of LiberoImageRunner.run.prepare_obs_dict (policy part; no goal image, no language)."""
+        import torch
+        import torch.nn.functional as F
+        from behavior_prompting.common.pytorch_util import dict_apply
+        r = self.runner
+        vis = dict(obs)
+        for img_key in r.sim_rgb_keys:
+            rk = r.obs_key_to_runner_key[img_key]
+            vis[rk] = (vis[rk] / 255).transpose(0, 1, 4, 2, 3)
+        for k in list(vis.keys()):
+            vis[r.runner_key_to_obs_key[k]] = vis.pop(k)
+        if "ee_ori" in vis:
+            quat_wxyz = vis["ee_ori"][..., [3, 0, 1, 2]]
+            vis["ee_ori"] = r.rotation_transformer_quatwxyz_to_rot6d.forward(quat_wxyz)
+        pod = dict_apply(vis, lambda x: torch.from_numpy(x).to(device=device))
+        for k in pod.keys():
+            pod[k] = pod[k][:, -r.key_horizon[k]:]
+        for rgb_key in r.sim_rgb_keys:
+            B, T, C, H, W = pod[rgb_key].shape
+            pod[rgb_key] = F.interpolate(pod[rgb_key].reshape(B * T, C, H, W), size=(224, 224), mode="bilinear",
+                                         align_corners=False).view(B, T, C, 224, 224)
+        return pod
+
+    def run_batch(self, init_indices: Sequence[int], prompt_batch, trial_cfgs: Sequence[dict], *,
+                  n_chunks: Sequence[int], batch_seed: int, keep_override: Optional[np.ndarray] = None) -> List[dict]:
+        """Run len(init_indices) <= n_envs trials. prompt_batch: collated prompt on device with batch n_envs
+        or 1 (broadcast). Returns one result dict per active env."""
+        import dill
+        import torch
+        r, policy = self.runner, self.policy
+        env = r.env
+        n_envs = len(r.env_fns)
+        n_active = len(init_indices)
+        if not 1 <= n_active <= n_envs:
+            raise ValueError("bad batch size")
+        fns = [r.env_init_fn_dills[i] for i in init_indices]
+        fns += [r.env_init_fn_dills[init_indices[0]]] * (n_envs - n_active)
+        env.call_each("run_dill_function", args_list=[(x,) for x in fns])
+        cfgs = list(trial_cfgs) + [None] * (n_envs - n_active)
+        env.call_each("run_dill_function",
+                      args_list=[(dill.dumps(functools.partial(_env_configure, cfg=c)),) for c in cfgs])
+        torch.manual_seed(int(batch_seed) % (2 ** 63))
+        np.random.seed(int(batch_seed) % (2 ** 32))
+        device = policy.device
+        H = r.exec_action_horizon
+        policy.reset(action_exec_horizon=H)
+        if keep_override is not None:
+            policy.obs_encoder.set_keep_override(np.asarray(keep_override, dtype=bool))
+        elif supports_keep_override(policy):
+            policy.obs_encoder.set_keep_override(None)
+        policy.prompt(prompt_batch)
+        compiled = compiled_info(policy)
+        available = policy.num_available_actions()
+
+        obs = env.reset()
+        if r.action_rep != "delta":
+            raise NotImplementedError("absolute-action runners are not supported by this evaluator")
+        open_gripper = np.zeros((n_envs, H, 7))
+        open_gripper[:, :, 6] = -1
+        waited = 0
+        while waited < r.num_open_gripper_steps:
+            obs, reward, done, info = env.step(open_gripper)
+            waited += H
+        env.call_each("run_dill_function", args_list=[(dill.dumps(_env_begin_policy),)] * n_envs)
+        pod = self._prepare_obs(obs, device)
+
+        calls: List[dict] = []
+        first_action = None
+        done = False
+        pred_steps = 0
+        kwargs = self._predict_kwargs() if self.log_attention else {}
+        while not done:
+            with torch.inference_mode():
+                ad = policy.predict_action(pod, **kwargs)
+            raw = ad["action"].detach().to("cpu").float().numpy()
+            if first_action is None:
+                first_action = raw[:n_active].copy()
+            if self.log_attention:
+                calls.append(self._attention(ad, n_active, n_chunks, pred_steps))
+            action = r.transform_action_for_policy(raw, undo=True)[:, :H]
+            obs, reward, done_vec, info = env.step(action)
+            done_vec = np.asarray(done_vec).copy()
+            for i in range(len(reward)):
+                if reward[i] == 1:
+                    done_vec[i] = True
+            done = bool(np.all(done_vec))
+            pod = self._prepare_obs(obs, device)
+            pred_steps += action.shape[1]
+            if available is not None and pred_steps >= available:
+                done = True
+        rewards = env.call("get_attr", "reward")
+        logs = env.call_each("run_dill_function", args_list=[(dill.dumps(_env_get_log),)] * n_envs)
+        policy.reset(action_exec_horizon=H)
+        results = []
+        for b in range(n_active):
+            rw = np.asarray(rewards[b], dtype=np.float64)
+            res = dict(success=bool(len(rw) and rw.max() == 1), max_reward=float(rw.max()) if len(rw) else 0.0,
+                       env_steps_total=int(len(rw)), log=logs[b], first_action=first_action[b],
+                       ksp_compiled=compiled, num_available_actions=available)
+            if self.log_attention:
+                res["attn_t"] = np.asarray([c["t"] for c in calls], np.int64)
+                res["attn_chunks"] = np.stack([c["chunks"][b] for c in calls]).astype(np.float32) if calls else np.zeros((0, n_chunks[b]), np.float32)
+                res["attn_sink"] = np.asarray([c["sink"][b] for c in calls], np.float32)
+                if calls and calls[0].get("readout") is not None:
+                    res["ksp_readout_chunks"] = np.stack([c["readout"][b] for c in calls]).astype(np.float32)
+            results.append(res)
+        return results
+
+    def _predict_kwargs(self) -> dict:
+        """need_weights=True; average_attn_weights=False only if predict_action accepts it (BPP does; the KSP
+        policy API is specified as predict_action(obs, need_weights=True))."""
+        import inspect
+        try:
+            params = inspect.signature(self.policy.predict_action).parameters
+        except (TypeError, ValueError):
+            params = {}
+        kw = dict(need_weights=True)
+        if "average_attn_weights" in params or any(p.kind == p.VAR_KEYWORD for p in params.values()):
+            kw["average_attn_weights"] = False
+        return kw
+
+    def _attention(self, ad: dict, n_active: int, n_chunks: Sequence[int], t: int) -> dict:
+        meta = ad.get("obs_encoder_metadata") or ad.get("encoder_metadata") or ad
+        w = _to_numpy(meta.get("prompt_with_obs_transfomer_attention_weights"))
+        if w is None:
+            raise RuntimeError("policy returned no prompt cross-attention weights with need_weights=True")
+        per_col = att.reduce_cross_attention(w, layer=self.layer)
+        colmap = _to_numpy(meta.get("ksp_memory_chunk_index"))
+        sink = 1.0 - per_col.sum(axis=1)
+        chunks = [att.columns_to_chunks(per_col[b:b + 1], int(n_chunks[b]), colmap)[0] for b in range(n_active)]
+        readout = None
+        q = _to_numpy(meta.get("ksp_readout_q"))
+        info = getattr(self.policy.obs_encoder, "compiled_info", None) or {}
+        kept = _to_numpy(info.get("kept_indices")) if info else None
+        if q is not None and kept is not None:
+            readout = [att.readout_to_chunks(q[min(b, len(q) - 1)], kept, int(n_chunks[b])) for b in range(n_active)]
+        return dict(t=int(t), chunks=chunks, sink=sink[:n_active], readout=readout)
+
+
+def build_runner(*, canonical_path: str, shape_meta, out_dir, n_inits: int, n_envs: int, max_steps: int,
+                 exec_action_horizon: int, render_gpu_device_id: int, cache_dir):
+    """Native LiberoImageRunner with instrumented envs (unseen-task init states init_states[0:n_inits])."""
+    from behavior_prompting.train_network.env_runner.libero_image_runner import LiberoImageRunner
+    with patched_create_env():
+        runner = LiberoImageRunner(
+            dataset_path=str(canonical_path), output_dir=str(out_dir), shape_meta=shape_meta, cache_dir=str(cache_dir),
+            n_envs=n_envs, n_train=0, n_train_vis=0, n_test=n_inits, n_test_vis=0, max_steps=max_steps,
+            exec_action_horizon=exec_action_horizon, vis_prompt=False, vis_actions_rollout=False,
+            vis_proprio_rollout=False, vis_trajectory_video=False, vis_attention_map=False, is_seen=False,
+            render_gpu_device_id=render_gpu_device_id)
+    return runner
+
+
+def env_batch_size(n_inits: int, n_envs: int) -> int:
+    return max(1, min(n_envs, n_inits))
+
+
+def ceil_div(a: int, b: int) -> int:
+    return int(math.ceil(a / b))

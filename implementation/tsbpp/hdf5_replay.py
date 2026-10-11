@@ -26,6 +26,9 @@ from tsbpp.causal_replay import CausalReplayContract, TerminalObservation, TIME_
 
 
 ROLES = frozenset({"train", "val", "test"})
+# Manifest episode fields written by ksp.datagen.publish (generated manifests only).
+EC_FLAG = "is_task_error_correction"
+PROMPT_ONLY_FLAG = "prompt_only"
 
 
 @dataclass(frozen=True)
@@ -37,10 +40,21 @@ class EpisodeRef:
     role: str
     length: int
     language: str | None = None
+    # KSP generated-data flags (absent from natural manifests, so always False there).
+    # EC episodes are query-only (upstream sampler semantics: never a prompt);
+    # prompt-only episodes (B2 detours) are never sampled as queries.
+    is_error_correction: bool = False
+    prompt_only: bool = False
 
     def __post_init__(self):
         if self.role not in ROLES:
             raise ValueError(f"Unknown episode role: {self.role!r}")
+        if not isinstance(self.is_error_correction, (bool, np.bool_)) or not isinstance(self.prompt_only, (bool, np.bool_)):
+            raise TypeError("is_error_correction and prompt_only must be bools")
+        if self.is_error_correction and self.prompt_only:
+            raise ValueError("An episode cannot be both error-correction (query-only) and prompt-only")
+        if (self.is_error_correction or self.prompt_only) and self.role != "train":
+            raise ValueError("Error-correction and prompt-only episodes must have role 'train'")
         if isinstance(self.length, bool) or not isinstance(self.length, (int, np.integer)) or self.length <= 0:
             raise ValueError("Episode length must be a positive integer")
         if not self.task_uid or not self.episode_uid or not self.path:
@@ -80,8 +94,30 @@ def episode_refs_from_manifests(manifests, *, path_overrides=None) -> tuple[Epis
         for item in record["episodes"]:
             refs.append(EpisodeRef(str(path.resolve()), task_uid, item["demo_key"],
                                    item["episode_uid"], item["role"], item["length"],
-                                   record.get("language")))
+                                   record.get("language"),
+                                   is_error_correction=item.get(EC_FLAG, False),
+                                   prompt_only=item.get(PROMPT_ONLY_FLAG, False)))
     return tuple(refs)
+
+
+def generated_flag_meta(episodes) -> dict:
+    """Optional replay meta arrays for KSP flags, in episode (= task segment) order.
+
+    Returns an empty dict for natural-only selections, so their meta, and hence
+    ``replay.is_task_error_correction is None``, stay exactly as before. With any
+    EC episode the native EC arrays are added; the upstream sampler and the R1
+    pairing code then exclude EC segments from every prompt pool. With any
+    prompt-only episode ``is_task_prompt_only`` is added; CanonicalLiberoDataset
+    then removes those segments from the query rows.
+    """
+    meta = {}
+    ec = np.array([e.is_error_correction for e in episodes], dtype=np.bool_)
+    prompt_only = np.array([e.prompt_only for e in episodes], dtype=np.bool_)
+    if ec.any():
+        meta.update(is_task_error_correction=ec, is_episode_error_correction=ec.copy())
+    if prompt_only.any():
+        meta["is_task_prompt_only"] = prompt_only
+    return meta
 
 
 class _FilePool:
@@ -329,6 +365,7 @@ class Hdf5ReplayView(ReplayBuffer):
             meta.update(raw_episode_lengths=np.array([e.length for e in chosen], dtype=np.int64),
                         terminal_obs_source_indices=np.array(
                             [record.terminal_obs_source_index for record in self._causal_indices], dtype=np.int64))
+        meta.update(generated_flag_meta(chosen))
         for array in [*meta.values(), *data.values()]:
             if isinstance(array, np.ndarray):
                 array.setflags(write=False)

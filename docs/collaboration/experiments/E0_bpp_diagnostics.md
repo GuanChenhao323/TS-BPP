@@ -1,5 +1,7 @@
 # E0 — BPP diagnostics with author checkpoints (no training)
 
+> Superseded for execution by `SSH_RUNBOOK_KSP_v4.md` Phase 1 (tools now exist in `implementation/ksp/eval`). Kept as the original specification.
+
 > 给用户：把下面 "PROMPT FOR THE CODE-MODE AGENT" 整段复制给 Code 模式（需要能访问 GPU 服务器）。
 > 预计机时：6 张卡约 2–3 天。最优先的是 E0.2 和 E0.3，它们决定方法走向。
 
