@@ -69,6 +69,10 @@ class _TaggedSubset(Subset):
         item['metadata']['ksp_query_index'] = int(self.indices[i])
         return item
 
+    def __getitems__(self, indices):
+        # torch >= 2.x DataLoader fetches through Subset.__getitems__, which would bypass __getitem__ (and the tag)
+        return [self[i] for i in indices]
+
 
 DEFAULT_WARP = dict(
     p_warp=0.5,
