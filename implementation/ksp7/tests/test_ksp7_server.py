@@ -337,3 +337,31 @@ def test_jitter_off_the_end_falls_back_to_unshifted():
     base = enc._shifted_window(w, ranks, z, valid, torch.zeros(1, 1))
     out = enc._shifted_window(w, ranks, z, valid, torch.full((1, 1), -1.0), fallback=base)
     assert torch.allclose(out, base)                     # not a done one-hot
+
+
+# ----------------------------------------------------------------------------------------------- resume
+def test_optimizer_state_loads_weights_only_with_listconfig_betas(tmp_path):
+    """Regression (K7 P1 resume): betas from cfg.optimizer (ListConfig) made optimizer.bin unloadable with
+    torch.load(weights_only=True), which Accelerate's load_state uses."""
+    from omegaconf import OmegaConf
+    from ksp7.policy import KSP7Policy
+
+    class _Enc(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.lin = torch.nn.Linear(3, 3)
+
+        def get_optim_groups(self, lr, weight_decay):
+            return [{'params': self.lin.parameters()}]
+
+    pol = object.__new__(KSP7Policy)
+    torch.nn.Module.__init__(pol)
+    pol.model = torch.nn.Linear(2, 2)
+    pol.obs_encoder = _Enc()
+    cfg = OmegaConf.create(dict(lr=1e-4, weight_decay=1e-6, betas=[0.95, 0.999]))
+    opt = pol.get_optimizer(**cfg)
+    assert all(type(g['betas']) is tuple and g['betas'] == (0.95, 0.999) for g in opt.param_groups)
+    path = tmp_path / 'optimizer.bin'
+    torch.save(opt.state_dict(), path)
+    state = torch.load(path, map_location='cpu', weights_only=True)
+    assert state['param_groups'][0]['betas'] == (0.95, 0.999)

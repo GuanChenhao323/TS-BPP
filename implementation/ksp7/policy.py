@@ -62,6 +62,14 @@ class KSP7Policy(DiffusionUnetPolicy):
             raise ValueError('KSP7 assumes train_diffusion_n_samples == 1 (LIBERO config)')
 
     # ------------------------------------------------------------------------------------------------ utils
+    def get_optimizer(self, lr, weight_decay, **kwargs):
+        """BPP passes cfg.optimizer through, so betas arrive as an omegaconf ListConfig and are stored in the optimizer
+        param_groups; Accelerate's load_state reads optimizer.bin with torch.load(weights_only=True) (torch >= 2.6),
+        which rejects ListConfig, so --resume-state failed. Same values as plain floats."""
+        if 'betas' in kwargs:
+            kwargs['betas'] = tuple(float(b) for b in kwargs['betas'])
+        return super().get_optimizer(lr=lr, weight_decay=weight_decay, **kwargs)
+
     def ksp_progress(self) -> float:
         total = self.ksp_total_train_steps
         if not total:
