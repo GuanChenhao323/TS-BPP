@@ -259,9 +259,9 @@ def test_v5_w0_output_independent_of_belief():
     a, _ = run_train_with_belief(model, prompt, obs, belief_batch())
     torch.manual_seed(0)
     b, _ = run_train_with_belief(model, prompt, obs, belief_batch(chunk=(5, 5, 5), mode=(1, 3, 2), shift=(0, 2, 2)))
-    torch.manual_seed(0)
-    c, _ = run_train_with_belief(model, prompt, obs, None)
-    assert torch.allclose(a, b, atol=1e-6) and torch.allclose(a, c, atol=1e-6)
+    assert torch.allclose(a, b, atol=1e-6)
+    with pytest.raises(RuntimeError):                      # use_belief training without a belief is an error
+        run_train_with_belief(model, prompt, obs, None)
 
 
 def test_v5_kernel_semantics():
@@ -346,3 +346,63 @@ def test_v5_new_heuristic_controls_exact_k():
             out, _ = model(dict(obs))
         model.reset()
         assert torch.isfinite(out).all()
+
+
+def test_v5_decode_loop_equals_native_decoder():
+    _, model = pair(BELIEF)
+    torch.manual_seed(3)
+    tgt = torch.randn(B, 10, D)
+    memory = torch.randn(B, 4 + N_CHUNKS, D)
+    bias = torch.zeros(B, 4 + N_CHUNKS)
+    bias[:, -2:] = -1e4
+    model.eval()
+    with torch.no_grad():
+        ref, ref_w = model.prompt_with_obs_decoder(tgt=tgt, memory=memory, memory_key_padding_mask=bias,
+                                                   need_weights=True, average_attn_weights=False)
+        out, w = model._decode(tgt, memory, None, [bias] * model.n_decoder_layers, True, False)
+    assert torch.allclose(ref, out, atol=1e-6) and torch.allclose(ref_w, w, atol=1e-6)
+
+
+def test_v5_belief_never_reopens_masked_columns():
+    _, model = pair(BELIEF)
+    open_gates(model)
+    with torch.no_grad():
+        model.belief_w.fill_(2.0)
+    prompt, obs = inputs()
+    mask = np.array([True, False, True, True, False, True])
+    model.set_keep_override(mask)
+    model.eval()
+    model.prompt(prompt)
+    with torch.no_grad():
+        _, meta = model(dict(obs), need_weights=True)
+    model.reset()
+    cols = meta['ksp_memory_chunk_index'].cpu().numpy()
+    assert set(cols.tolist()) == {0, 2, 3, 5}                 # dropped chunks are not in memory at all
+    b = np.asarray(meta['ksp_belief_b'][0])
+    assert b.shape == (4,) and abs(b.sum() - 1) < 1e-6
+
+
+def test_v5_kernel_injection_matches_training_family():
+    _, model = pair(BELIEF)
+    open_gates(model)
+    with torch.no_grad():
+        model.belief_w.fill_(1.0)
+    prompt, obs = inputs()
+    model.eval()
+    captured = {}
+    orig = model._decode
+
+    def spy(tgt, memory, tgt_mask, biases, need_weights, avg):
+        captured.setdefault('biases', []).append([b.clone() for b in biases])
+        return orig(tgt, memory, tgt_mask, biases, need_weights, avg)
+
+    model._decode = spy
+    model.prompt(prompt)
+    with torch.no_grad():
+        model(dict(obs))
+    model.reset()
+    prior_free, real = captured['biases'][0], captured['biases'][1]
+    S = model.num_attention_sink_tokens
+    kb = (real[0] - prior_free[0])[:, S:]                      # w = 1 -> injected kernel
+    assert torch.all(kb <= 1e-6) and torch.all(kb >= -3.0 - 1e-6)
+    assert torch.all(kb.max(dim=1).values > -0.5 / (2 * 0.75 ** 2) - 1e-6)   # peak within half a key of 0

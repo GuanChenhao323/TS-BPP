@@ -35,6 +35,8 @@ DEFAULT_BELIEF = dict(
     mix=ba.DEFAULT_MIX,        # clean, flat, stale, ahead (history-trusting ablation: (1, 0, 0, 0))
     max_shift=2,               # d ~ U{1..max_shift} keys for stale / ahead
     chunk=20,
+    ec_rule='history',         # EC queries: 'history' (full-history arc fraction, ahead of state) |
+                               # 'state' (align the cropped recovery span itself; history-trusting ablation K1_hist)
 )
 RULE_CODE = dict(segment=0, **{'global': 1}, history=2, none=3)
 
@@ -183,7 +185,7 @@ class KSPCrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         for row in rows:
             t_within, episode, task_idx = (int(v) for v in self._query_indices[row][:3])
             frac = None
-            if self._is_ec is not None and bool(self._is_ec[task_idx]):
+            if cfg['ec_rule'] == 'history' and self._is_ec is not None and bool(self._is_ec[task_idx]):
                 h = hist.get(str(self._episode_uids[episode]))
                 if h is not None and 0 <= t_within < len(h):
                     frac = float(h[t_within])

@@ -65,8 +65,14 @@ DEFAULT_KSP: Dict = dict(
     eps=1e-6,
     # ---- v5 key belief
     use_belief=False,          # per-layer belief bias (w_l, init 0) + inference filter
-    belief_sigma=0.75,         # kernel width in keys (training beliefs)
+    belief_sigma=0.75,         # final kernel width in keys (also used at inference)
+    belief_sigma_start=1.5,    # wider while the gate is still dense (v5 review S4) ...
+    belief_sigma_ramp=(0.1, 0.4),   # ... annealed linearly to belief_sigma over this progress window
+    belief_center_offset=0.0,  # keys added to rho* (set from the W2 q0-vs-rho* offset diagnostic, v5 review S3)
     belief_clip=3.0,           # bias floor: belief is a soft prior, never a mask
+    belief_w_max=2.0,          # clamp w_l <= 2 so the bias stays a soft prior
+    belief_inject='kernel',    # inference: 'kernel' = training kernel around the filter mean (v5 review S1)
+                               #            'logratio' = clamp(log(b / max b)) (ablation)
     belief_eval_mode='filter', # 'filter' | 'off' (w forced 0 = state-only) | 'history' (kappa = 0)
     belief_filter=None,        # dict overriding ksp.model.key_belief.DEFAULT_FILTER (p_stay, p_1, p_2, eps, kappa)
 )
@@ -617,11 +623,23 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
             output = dec.norm(output)
         return output, (torch.stack(weights, dim=0) if need_weights else None)
 
+    def _belief_sigma(self, progress: float) -> float:
+        c = self.ksp_cfg
+        lo, hi = c['belief_sigma_ramp']
+        return _linear(progress, float(lo), float(hi), float(c['belief_sigma_start']), float(c['belief_sigma']))
+
+    def _kernel(self, r: torch.Tensor, rho: torch.Tensor, sigma: float) -> torch.Tensor:
+        lg = -(r - rho.unsqueeze(1)) ** 2 / (2.0 * float(sigma) ** 2)
+        return lg.clamp(-float(self.ksp_cfg['belief_clip']), 0.0)
+
     def _train_belief_kernel(self, compiled: dict, B: int) -> Optional[torch.Tensor]:
         """Synthetic training belief (from the batch) -> (B, L_mem) kernel bias clamp(log g, -clip, 0)
-        on prompt columns. None when no belief was supplied (validation, BPP-style batches)."""
+        on prompt columns. None when no belief was supplied (validation / eval-mode loss)."""
         belief = self.__dict__.get('_ksp_belief_batch')
         if belief is None:
+            if self.training and self.ksp_cfg['use_belief']:
+                raise RuntimeError('use_belief training batch without ksp_belief (belief data disabled, or a '
+                                   'spawned DataLoader worker lost KSPCrossEpisodeBatchedByTaskDataset.belief_config)')
             return None
         cfg = self.ksp_cfg
         r = compiled['ranks']                                     # (Bp, n), detached
@@ -633,10 +651,9 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
         c = belief['chunk'].to(r.device).long().reshape(B).clamp(0, n - 1)
         mode = belief['mode'].to(r.device).long().reshape(B)
         shift = belief['shift'].to(r.device).float().reshape(B)
-        rho = r.gather(1, c.unsqueeze(1)).squeeze(1)
+        rho = r.gather(1, c.unsqueeze(1)).squeeze(1) + float(cfg['belief_center_offset'])
         rho = rho + torch.where(mode == 2, -shift, torch.where(mode == 3, shift, torch.zeros_like(shift)))
-        lg = -(r - rho.unsqueeze(1)) ** 2 / (2.0 * float(cfg['belief_sigma']) ** 2)
-        lg = lg.clamp(-float(cfg['belief_clip']), 0.0)
+        lg = self._kernel(r, rho, self._belief_sigma(self._progress()))
         lg = torch.where((mode == 1).unsqueeze(1), torch.zeros_like(lg), lg)
         return lg[:, compiled['chunk_index']]
 
@@ -669,7 +686,16 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
                 self.belief_filters[row] = filt
             q0 = mass[row, kept][None]
             b = filt.step(q0)
-            kb_chunks[row, kept] = filt.bias()[0]
+            if cfg['belief_inject'] == 'kernel':
+                # same kernel family as training: centre = filter mean over integer key ranks 1..K
+                ranks = np.arange(1, K + 1, dtype=np.float64)
+                rho_hat = float((b[0] * ranks).sum())
+                kb = -(ranks - rho_hat) ** 2 / (2.0 * float(cfg['belief_sigma']) ** 2)
+                kb_chunks[row, kept] = np.clip(kb, -float(cfg['belief_clip']), 0.0)
+            elif cfg['belief_inject'] == 'logratio':
+                kb_chunks[row, kept] = filt.bias()[0]
+            else:
+                raise ValueError(f"unknown belief_inject {cfg['belief_inject']}")
             q0_all.append(q0[0] / max(q0[0].sum(), 1e-12))
             b_all.append(b[0])
         kb = torch.as_tensor(kb_chunks, device=attn0.device)[:, cidx]
@@ -680,12 +706,15 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
               need_weights: bool, average_attn_weights: bool):
         cfg = self.ksp_cfg
         L = self.n_decoder_layers
+        diag = {}
+        if self.training and self.__dict__.get('_ksp_diag') and self.__dict__.get('_ksp_belief_batch') is not None:
+            diag = self._offset_diag(tgt, memory, tgt_mask, bias, compiled, B, n_bpp)
         if not cfg['use_belief']:
             ret = self.prompt_with_obs_decoder(tgt=tgt, memory=memory, tgt_mask=tgt_mask,
                                                memory_key_padding_mask=bias, need_weights=need_weights,
                                                average_attn_weights=average_attn_weights)
             encoded, attn = ret if need_weights else (ret, None)
-            return encoded, attn, {}
+            return encoded, attn, diag
         S = self.num_attention_sink_tokens
         kb, meta = None, {}
         if self.training or not cached:
@@ -693,7 +722,7 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
         elif cfg['belief_eval_mode'] != 'off':
             _, attn0 = self._decode(tgt, memory, tgt_mask, [bias] * L, True, False)   # prior-free pass
             kb, meta = self._filter_belief_kernel(attn0, compiled, B, Bp, n_bpp)
-        w = self.belief_w.to(bias.dtype)
+        w = self.belief_w.clamp(max=float(cfg['belief_w_max'])).to(bias.dtype)
         if kb is None:
             biases = [bias + w[l] * 0.0 for l in range(L)]        # w stays in the graph (DDP)
         else:
@@ -701,7 +730,32 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
             kb = kb.to(bias.dtype)
             biases = [bias + w[l] * kb for l in range(L)]
         encoded, attn = self._decode(tgt, memory, tgt_mask, biases, need_weights, average_attn_weights)
+        meta.update(diag)
         return encoded, attn, meta
+
+    @torch.no_grad()
+    def _offset_diag(self, tgt, memory, tgt_mask, bias, compiled, B, n_bpp) -> dict:
+        """W2 diagnostic (v5 review S3): teacher-forced prior-free q0 argmax rank minus the aligned
+        clean belief rank r[c*] per query (histogram over offsets -5..5, clipped), logged on log steps."""
+        belief = self.__dict__['_ksp_belief_batch']
+        _, attn = self._decode(tgt.detach(), memory.detach(), tgt_mask, [bias.detach()] * self.n_decoder_layers,
+                               True, False)
+        a = attn[-1][..., self.num_attention_sink_tokens:]
+        if a.dim() == 4:
+            a = a.mean(dim=1)
+        a = a[:, :n_bpp].mean(dim=1).float()
+        n = int(compiled['n_chunks'])
+        mass = torch.zeros(B, n, device=a.device)
+        mass.index_add_(1, compiled['chunk_index'], a)
+        r = compiled['ranks']
+        if r.shape[0] == 1 and B != 1:
+            r = r.expand(B, n)
+        c = belief['chunk'].to(r.device).long().reshape(B).clamp(0, n - 1)
+        top = mass.argmax(dim=1)
+        off = (r.gather(1, top.unsqueeze(1)) - r.gather(1, c.unsqueeze(1))).squeeze(1)
+        hist = torch.bincount((off.round().clamp(-5, 5) + 5).long(), minlength=11)
+        return dict(ksp_belief_diag=dict(offset_hist=hist.cpu().tolist(), offset_mean=float(off.mean()),
+                                         offset_median=float(off.median())))
 
     @torch.no_grad()
     def readout(self, attn: torch.Tensor, chunk_index: torch.Tensor) -> torch.Tensor:

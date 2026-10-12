@@ -94,11 +94,17 @@ class KeyStateDiffusionUnetPolicy(DiffusionUnetPolicy):
         nobs = normalize_obs_with_optional_prompt(batch['obs'], self.normalizer)
         nactions = self.normalizer['action'].normalize(batch['action'])
         belief = batch.get('ksp_belief') if (isinstance(batch, dict) and self.training) else None
+        log_step = self.training and (int(self.ksp_step.item()) + 1) % int(self.ksp_train_cfg['log_every']) == 1
+        rng0 = None
+        if log_step and belief is not None:
+            rng0 = (torch.get_rng_state(), torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None)
         self.obs_encoder.__dict__['_ksp_belief_batch'] = belief
+        self.obs_encoder.__dict__['_ksp_diag'] = bool(log_step)
         try:
             global_cond, meta = self.obs_encoder(nobs)
         finally:
             self.obs_encoder.__dict__['_ksp_belief_batch'] = None
+            self.obs_encoder.__dict__['_ksp_diag'] = False
 
         feas = batch.get(self.ksp_train_cfg['feasibility_key'], None) if isinstance(batch, dict) else None
         if feas is not None:
@@ -135,6 +141,30 @@ class KeyStateDiffusionUnetPolicy(DiffusionUnetPolicy):
             weight = (feas.sum(dim=1) > 0).to(per_sample.dtype)
             loss_act = (per_sample * weight).sum() / weight.sum().clamp_min(1.0)
 
+        loss_act_flat = None
+        if (rng0 is not None and getattr(self.obs_encoder, 'ksp_cfg', {}).get('use_belief')
+                and feas is None and self.train_diffusion_n_samples == 1):
+            # direct evidence that the belief is used (v5 review S5): same encoder randomness (RNG replayed),
+            # same noise / timesteps, flat belief
+            flat = dict(belief)
+            flat['mode'] = torch.ones_like(belief['mode'])
+            state = torch.get_rng_state()
+            cuda_state = torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None
+            torch.set_rng_state(rng0[0])
+            if rng0[1] is not None:
+                torch.cuda.set_rng_state_all(rng0[1])
+            self.obs_encoder.__dict__['_ksp_belief_batch'] = flat
+            try:
+                with torch.no_grad():
+                    gc_flat, _ = self.obs_encoder(nobs)
+                    pred_flat = self.model(noisy, timesteps, local_cond=None, global_cond=gc_flat)
+                    loss_act_flat = float(F.mse_loss(pred_flat, target).float())
+            finally:
+                self.obs_encoder.__dict__['_ksp_belief_batch'] = None
+                torch.set_rng_state(state)
+                if cuda_state is not None:
+                    torch.cuda.set_rng_state_all(cuda_state)
+
         loss = loss_act
         gate = meta.get('ksp_gate_penalty') if isinstance(meta, dict) else None
         lam = 0.0
@@ -161,6 +191,10 @@ class KeyStateDiffusionUnetPolicy(DiffusionUnetPolicy):
                                        if hasattr(self.obs_encoder, 'belief_w') else None),
                              belief_modes=(torch.bincount(belief['mode'].long().reshape(-1).cpu(), minlength=4).tolist()
                                            if belief is not None else None),
+                             belief_rules=(torch.bincount(belief['rule'].long().reshape(-1).cpu(), minlength=4).tolist()
+                                           if belief is not None and 'rule' in belief else None),
+                             belief_diag=meta.get('ksp_belief_diag') if isinstance(meta, dict) else None,
+                             loss_act_flat_belief=loss_act_flat,
                              total_train_steps=self.ksp_total_train_steps)
                 self._log(stats)
         return loss

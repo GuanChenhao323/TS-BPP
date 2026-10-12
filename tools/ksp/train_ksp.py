@@ -175,9 +175,12 @@ def prepare(args):
             cfg.model.obs_encoder._target_ = NATIVE_ENCODER
         cfg.ksp_init = dict(checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None,
                             keep_checkpoint_normalizer=not args.dataset_normalizer)
+        # belief data for EVERY variant (identical batches / RNG streams across variants; non-belief
+        # models ignore it except for the q0-vs-rho* offset diagnostic); only the mix / EC rule differ
         cfg.ksp_data = dict(warp=dict(p_warp=args.p_warp if warp_on else 0.0),
-                            belief=dict(enabled=args.variant in BELIEF_DATA,
-                                        mix=list(BELIEF_DATA.get(args.variant, (0.4, 0.3, 0.15, 0.15)))))
+                            belief=dict(enabled=True,
+                                        mix=list(BELIEF_DATA.get(args.variant, (0.4, 0.3, 0.15, 0.15))),
+                                        ec_rule='state' if args.variant == 'K1_hist' else 'history'))
         cfg.training_state = dict(from_state=None, stop_after_epoch=None, save_every=1,
             save_final=True, keep_last=1, storage_budget=dict(root=str(args.out.parent.parent),
                 total_bytes=400_000_000_000, reserve_bytes=16_000_000_000),
