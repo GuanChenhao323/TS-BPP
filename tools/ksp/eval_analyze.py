@@ -18,7 +18,8 @@ Subcommands (each writes JSON to --out or stdout):
                                               learned keeps (or keep-transform masks)
   attention-scores RUN... --out F             BPP-attention top-K scores from clean rollout attention
   relocalize     RUN... [--sources ...]       v5 re-localization per source (belief b, prior-free q0, readout q,
-                                              attention, offline_filter over the logged readout): per-step
+                                              attention, offline_filter over the logged readout; KSP7:
+                                              ksp7_belief, ksp7_prior, ksp7_window with done = miss): per-step
                                               accuracy, wrong-stage calls, pre/post-perturbation accuracy,
                                               time-to-relocalize (censored median)
   pace           RUN...                       v5 PACE-style failure taxonomy (wrong_stage / wrong_target /
@@ -26,7 +27,14 @@ Subcommands (each writes JSON to --out or stdout):
   crossover      --col LABEL RUN... [--col LABEL RUN...] [--ref LABEL] [--aliasing-filter stove] [--csv F]
                                               v5 crossover table: rows {clean, regression P1-P4, aliasing subset}
                                               x model columns; Wilson CIs, wrong-stage rate, re-localization,
-                                              time-to-relocalize, paired differences vs --ref
+                                              time-to-relocalize, paired differences vs --ref (KSP7 runs
+                                              are columns like any other; re-localization via ksp7_belief)
+  voc            RUN... [--sources belief prior] [--include-perturbed] [--exclude-done-calls]
+                                              v7.2 value-order correlation: Spearman(E[key rank], time) per trial
+                                              for the KSP7 belief / prior, mean with task-stratified CI
+  key-swap       RUN... [--change-threshold 0.3]
+                                              v7.2 key-swap sensitivity (eval_run --key-swap): first-chunk L2 /
+                                              relative L2 / direction change, fraction changed >= threshold
 """
 
 from __future__ import annotations
@@ -215,6 +223,17 @@ def cmd_relocalize(a):
     return {lab: an.relocalization_statistics(an.iter_run(p), **kw) for lab, p in zip(unique_labels(a.runs), a.runs)}
 
 
+def cmd_voc(a):
+    return {lab: an.voc_statistics(an.iter_run(p), sources=a.sources, clean_only=not a.include_perturbed,
+                                   exclude_done_calls=a.exclude_done_calls, n_boot=a.n_boot, keep_per_trial=a.per_trial)
+            for lab, p in zip(unique_labels(a.runs), a.runs)}
+
+
+def cmd_key_swap(a):
+    return {lab: an.key_swap_statistics(an.iter_run(p), change_threshold=a.change_threshold, n_boot=a.n_boot)
+            for lab, p in zip(unique_labels(a.runs), a.runs)}
+
+
 def cmd_pace(a):
     return {lab: an.pace_taxonomy(an.iter_run(p)) for lab, p in zip(unique_labels(a.runs), a.runs)}
 
@@ -267,7 +286,7 @@ def main(argv=None):
         s = sub.add_parser(name)
         if name == "relocalize":
             s.add_argument("runs", nargs="+")
-            s.add_argument("--sources", nargs="+", default=["belief", "q0", "readout", "attention"], choices=srcs)
+            s.add_argument("--sources", nargs="+", default=list(an.DEFAULT_RELOC_SOURCES), choices=srcs)
             s.add_argument("--per-trial", action="store_true")
         else:
             s.add_argument("--col", nargs="+", action="append", required=True, metavar="LABEL_THEN_RUNS",
@@ -289,11 +308,18 @@ def main(argv=None):
         s.add_argument("--offline-param", action="append", default=[],
                        help="key=value filter parameters for the offline_filter source (p_stay, p_1, p_2, eps, kappa)")
     s = sub.add_parser("pace"); s.add_argument("runs", nargs="+")
+    s = sub.add_parser("voc"); s.add_argument("runs", nargs="+")
+    s.add_argument("--sources", nargs="+", default=list(an.VOC_SOURCES), choices=list(an.VOC_SOURCES))
+    s.add_argument("--include-perturbed", action="store_true", help="also perturbed trials (default: clean only)")
+    s.add_argument("--exclude-done-calls", action="store_true", help="drop calls whose argmax is the done state")
+    s.add_argument("--per-trial", action="store_true")
+    s = sub.add_parser("key-swap"); s.add_argument("runs", nargs="+")
+    s.add_argument("--change-threshold", type=float, default=0.3, help="relative L2 change counted as 'changed'")
     a = ap.parse_args(argv)
     fn = dict(summary=cmd_summary, compare=cmd_compare, taxonomy=cmd_taxonomy, attention=cmd_attention,
               recovery=cmd_recovery, rd=cmd_rd, surgery=cmd_surgery, **{"wrong-task": cmd_wrong}, mi=cmd_mi,
               **{"attention-scores": cmd_attention_scores}, relocalize=cmd_relocalize, pace=cmd_pace,
-              crossover=cmd_crossover)[a.cmd]
+              crossover=cmd_crossover, voc=cmd_voc, **{"key-swap": cmd_key_swap})[a.cmd]
     res = fn(a)
     text = json.dumps(res, indent=2, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
     if a.out:

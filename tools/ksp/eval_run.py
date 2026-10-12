@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Evaluate an author BPP checkpoint or a KSP final-EMA checkpoint on LIBERO-Gen tasks with prompt
-transforms, keep-mask pruning, recovery perturbations, wrong-task prompts and attention logging.
+"""Evaluate an author BPP checkpoint, a KSP final-EMA checkpoint or a KSP v7.2 (ksp7) checkpoint on LIBERO-Gen
+tasks with prompt transforms, keep-mask pruning, recovery perturbations, wrong-task prompts, attention logging,
+KSP7 trace logging (belief / prior / window per call) and the KSP7 key-swap probe.
 
 Paired design: trial key = (task_uid, init_index, prompt_episode_uid). Init i uses benchmark init state
 init_states[i] (native unseen-task runner) and native prompt slot (i % prompt_slots) % n_prompts
@@ -12,7 +13,8 @@ Outputs (under --out, which must not exist):
     run.json                      configuration, provenance, identity-prompt verification, status
     trials/<task>/init_XXX.json   per-trial record (success, steps, transform, perturbation, events, ...)
     trials/<task>/init_XXX.npz    per-step simulator log (+ attention per policy call, first action chunk,
-                                  key belief b / prior-free readout q0 per policy call for belief models)
+                                  key belief b / prior-free readout q0 per policy call for belief models,
+                                  ksp7_* trace arrays per policy call and key_swap_first_action for ksp7)
     summary.json                  success rates with stratified bootstrap 95% CIs
 Never run on import. Server only (torch, robosuite, LIBERO, BPP checkout).
 """
@@ -36,6 +38,7 @@ for _p in (ROOT / "implementation", ROOT / "tools"):
 
 import numpy as np  # noqa: E402
 
+from ksp.eval import analysis as an  # noqa: E402
 from ksp.eval import oracle_events as oe  # noqa: E402
 from ksp.eval import prompt_transforms as pt  # noqa: E402
 from ksp.eval import stats as st  # noqa: E402
@@ -89,6 +92,29 @@ def bddl_for(bpp_root: Path, hdf5: str) -> Path:
 
 
 BELIEF_MODES = ("filter", "off", "history")
+POLICY_KINDS = ("bpp", "ksp", "ksp7")
+
+
+def ksp7_argument_errors(args):
+    """Flags that do not apply to --policy-kind ksp7 (or --key-swap without it); None when consistent."""
+    kind = getattr(args, "policy_kind", None)
+    if kind != "ksp7":
+        return "--key-swap needs --policy-kind ksp7" if getattr(args, "key_swap", False) else None
+    if getattr(args, "keep_application", "auto") == "override":
+        return "keep-mask overrides are not applicable to ksp7 (no set_keep_override; use --keep-application delete)"
+    if getattr(args, "keep_method", None) == "bpp_attention":
+        return "bpp_attention keep is not applicable to ksp7 (BPP cross-attention scores)"
+    if getattr(args, "log_attention", False):
+        return "--log-attention is not applicable to ksp7 (the prompt is never attended; the ksp7 trace is always logged)"
+    if getattr(args, "overlength", None) is not None or getattr(args, "max_prompt_chunks", None):
+        return "--overlength/--max-prompt-chunks do not apply to ksp7 (no 50-chunk limit; ranks clamp at 50, n is recorded)"
+    if getattr(args, "belief_mode", None) or getattr(args, "belief_param", None):
+        return "--belief-mode/--belief-param are KSP v5 flags (ksp7's filter is fixed by the checkpoint)"
+    if getattr(args, "batching", "auto") == "native":
+        return "ksp7 prompts are single-prompt: use --batching by-prompt (default)"
+    if getattr(args, "key_swap", False) and getattr(args, "wrong_task_prompt", False):
+        return "--key-swap and --wrong-task-prompt are exclusive"
+    return None
 
 
 def belief_label(mode, params) -> str:
@@ -109,6 +135,8 @@ def condition_label(args):
         parts.append("resample")
     if args.wrong_task_prompt:
         parts.append("wrongtask")
+    if getattr(args, "key_swap", False):
+        parts.append("keyswap")
     if args.perturbation != "none":
         parts.append(args.perturbation)
     bl = belief_label(getattr(args, "belief_mode", None), parse_kv(getattr(args, "belief_param", None)))
@@ -147,7 +175,7 @@ def apply_belief_settings(policy, mode, params) -> dict:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--policy-kind", choices=("bpp", "ksp"), required=True)
+    ap.add_argument("--policy-kind", choices=POLICY_KINDS, required=True)
     ap.add_argument("--checkpoint", type=Path, required=True)
     ap.add_argument("--checkpoint-sha256", help="verified before loading when given (required for --policy-kind bpp)")
     ap.add_argument("--state-key", default="auto", help="state_dicts key; auto = ema_model (ksp, if present) else model")
@@ -181,9 +209,14 @@ def main(argv=None):
     ap.add_argument("--wrong-task-pool", type=Path, nargs="+",
                     help="manifests defining the wrong-task derangement (default --manifest); pass the full suite "
                          "when sharding tasks over processes so the mapping does not depend on the shard")
-    ap.add_argument("--overlength", choices=pt.OVERLENGTH_MODES, default="skip",
-                    help="prompt longer than the policy's max chunks: skip (not_applicable), truncate, resample "
-                         "(uniform subsample to exactly the max = fair tempo baseline), error")
+    ap.add_argument("--overlength", choices=pt.OVERLENGTH_MODES,
+                    help="prompt longer than the policy's max chunks: skip (default; not_applicable), truncate, "
+                         "resample (uniform subsample to exactly the max = fair tempo baseline), error. "
+                         "Not applicable to ksp7 (no chunk limit; ranks clamp at 50, n is recorded)")
+    ap.add_argument("--key-swap", action="store_true",
+                    help="ksp7 only: at the first policy call also predict with a prompt of a DIFFERENT task (the "
+                         "--wrong-task-pool derangement, same transform) from the same observation and noise; "
+                         "record the change of the first action chunk (the true-prompt rollout is unchanged)")
     ap.add_argument("--belief-mode", choices=BELIEF_MODES,
                     help="KSP v5 inference belief: filter | off (state-only, w=0) | history (kappa=0); "
                          "default: keep the checkpoint's setting")
@@ -194,6 +227,11 @@ def main(argv=None):
     ap.add_argument("--n-boot", type=int, default=10000)
     args = ap.parse_args(argv)
 
+    err = ksp7_argument_errors(args)
+    if err:
+        ap.error(err)
+    if args.overlength is None:
+        args.overlength = "skip"
     if args.keep_method and args.keep_fraction is None:
         ap.error("--keep-method needs --keep-fraction")
     if args.keep_method and args.prompt_transform != "identity":
@@ -210,12 +248,12 @@ def main(argv=None):
         tparams.update(method=args.keep_method, fraction=args.keep_fraction)
     keep_application = args.keep_application
     if keep_application == "auto":
-        keep_application = "override" if args.policy_kind == "ksp" else "delete"
+        keep_application = "override" if args.policy_kind == "ksp" else "delete"   # ksp7: delete (no override API)
     if transform == "keep":
         tparams["application"] = keep_application
     batching = args.batching
     if batching == "auto":
-        batching = "by-prompt" if args.policy_kind == "ksp" else "native"
+        batching = "by-prompt" if args.policy_kind in ("ksp", "ksp7") else "native"
     if transform == "keep" and keep_application == "override" and batching != "by-prompt":
         ap.error("keep override is per prompt; use --batching by-prompt")
     needs_oracle = transform in ("delete_transit", "delete_event", "swap_transit", "swap_keys") or \
@@ -238,7 +276,8 @@ def main(argv=None):
                perturbation=args.perturbation, perturbation_params={**DEFAULT_PARAMS.get(args.perturbation, {}), **pparams},
                wrong_task_prompt=args.wrong_task_prompt, n_inits=args.n_inits, n_envs=args.n_envs,
                prompt_slots=args.prompt_slots, seed=args.seed, log_attention=args.log_attention,
-               overlength=args.overlength, belief=dict(requested=dict(mode=args.belief_mode, params=bparams)),
+               overlength=None if args.policy_kind == "ksp7" else args.overlength, key_swap=bool(args.key_swap),
+               belief=dict(requested=dict(mode=args.belief_mode, params=bparams)),
                native_environment_seed=7, native_prompt_sampler_seed=0, tasks=[])
     run_path = args.out / "run.json"
 
@@ -254,12 +293,13 @@ def main(argv=None):
             raise ValueError("no tasks selected")
         run["inputs"] = receipts
         pool = None
-        if args.wrong_task_prompt:
+        if args.wrong_task_prompt or args.key_swap:
             pool, _, _ = read_records(args.wrong_task_pool or args.manifest, args.split)
             pool = sorted(pool, key=lambda r: r["task_uid"])
             if len(pool) < 2:
-                raise ValueError("wrong-task prompts need >= 2 tasks in the pool")
-            run["wrong_task_mapping"] = {r["task_uid"]: pool[(k + 1) % len(pool)]["task_uid"] for k, r in enumerate(pool)}
+                raise ValueError("wrong-task / key-swap prompts need >= 2 tasks in the pool")
+            mapping = {r["task_uid"]: pool[(k + 1) % len(pool)]["task_uid"] for k, r in enumerate(pool)}
+            run["key_swap_mapping" if args.key_swap else "wrong_task_mapping"] = mapping
         if not args.allow_busy_gpu:
             from check_native_policy import idle_gpu
             run["gpu_before_import"] = idle_gpu(args.gpu)
@@ -304,6 +344,19 @@ def main(argv=None):
         policy.eval().to("cuda:0")
         if args.policy_kind == "ksp" and not lr.supports_keep_override(policy):
             raise ValueError("KSP policy encoder lacks set_keep_override (expected KeyStatePromptObsEncoder)")
+        plan_cfg = None
+        if args.policy_kind == "ksp7":
+            if not lr.is_ksp7(policy):
+                raise ValueError("--policy-kind ksp7 but the policy encoder is not a KSP7ObsEncoder")
+            from ksp7 import eval_prompt as ep
+            from ksp7.data import DEFAULT_PLAN as TRAIN_DEFAULT_PLAN
+            if dict(TRAIN_DEFAULT_PLAN) != ep.DEFAULT_PLAN:
+                raise ValueError(f"ksp7.eval_prompt.DEFAULT_PLAN {ep.DEFAULT_PLAN} != ksp7.data.DEFAULT_PLAN {TRAIN_DEFAULT_PLAN}")
+            user_plan = OmegaConf.select(cfg, "ksp_data.plan", default=None)
+            plan_cfg = ep.resolve_plan_config(OmegaConf.to_container(user_plan, resolve=True) if user_plan is not None else None)
+            enc_cfg = dict(getattr(policy.obs_encoder, "cfg", None) or {})
+            run["ksp7"] = dict(plan_config=plan_cfg, stage=enc_cfg.get("stage"), max_rank=enc_cfg.get("max_rank"),
+                               transition=list(policy.transition()) if callable(getattr(policy, "transition", None)) else None)
         if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
             raise ValueError("keep override requested but the encoder has no set_keep_override")
         args.belief_effective = apply_belief_settings(policy, args.belief_mode, bparams)
@@ -314,7 +367,8 @@ def main(argv=None):
             raise ValueError("evaluator assumes pair prompts, 20-action chunks and zero end padding (BPP LIBERO)")
         horizon = int(args.max_steps if args.max_steps is not None else cfg.task.env_runner.max_steps)
         exec_h = int(cfg.task.env_runner.exec_action_horizon)
-        max_chunks = args.max_prompt_chunks or lr.max_prompt_chunks(policy)
+        # ksp7: no chunk limit (ordinal ranks clamp at max_rank; n and K are recorded per trial)
+        max_chunks = None if args.policy_kind == "ksp7" else (args.max_prompt_chunks or lr.max_prompt_chunks(policy))
         run.update(torch=torch.__version__, python=sys.version.split()[0], max_steps=horizon,
                    exec_action_horizon=exec_h, max_prompt_chunks=max_chunks, checkpoint_task=str(cfg.task.name))
         discover_and_register_benchmarks()
@@ -333,6 +387,13 @@ def main(argv=None):
             stages = ls.load_execution_steps(bddl) or []
             source = lr.PromptSource(record, shape_meta, roles=roles, cache_dir=cache_dir)
             psource, alt_atoms, prompt_task = source, None, record["task_uid"]
+            swap_source = None
+            if args.key_swap:
+                uids = [r["task_uid"] for r in pool]
+                if record["task_uid"] not in uids:
+                    raise ValueError("task missing from --wrong-task-pool")
+                swap_source = lr.PromptSource(pool[(uids.index(record["task_uid"]) + 1) % len(pool)], shape_meta,
+                                              roles=roles, cache_dir=cache_dir)
             if args.wrong_task_prompt:
                 uids = [r["task_uid"] for r in pool]
                 if record["task_uid"] not in uids:
@@ -361,7 +422,7 @@ def main(argv=None):
                     task_info["identity_verification"][pidx] = psource.verify_identity(pidx)
                 if err is not None:
                     plan.update(status="not_applicable", reason=err)
-                elif cp.n_chunks > max_chunks:
+                elif max_chunks is not None and cp.n_chunks > max_chunks:
                     try:
                         cp_used, why = pt.handle_overlength(cp, max_chunks, args.overlength)
                     except pt.TransformNotApplicable as exc:
@@ -396,11 +457,28 @@ def main(argv=None):
                     engine = lr.RolloutEngine(runner, policy, log_attention=args.log_attention,
                                               attention_layer=args.attention_layer)
                 for b_idx, batch in enumerate(batches):
-                    items = [psource.build_item(p["cp"], [p["prompt_index"]] + ([p["partner"]] if p["partner"] is not None else []))
-                             for p in batch]
-                    if batching == "by-prompt":
+                    swap_prompt = swap_n = None
+                    if args.policy_kind == "ksp7":
+                        p0 = batch[0]
+                        prompt_np, _, info = build_ksp7_item(psource, p0["cp"], p0["prompt_index"], p0["partner"], plan_cfg)
+                        prompt_batch = lr.ksp7_prompt_to_torch(prompt_np, policy.device)
+                        for p in batch:
+                            p["ksp7_prompt"] = info
+                        if swap_source is not None:
+                            swap = build_key_swap(swap_source, p0["init_index"], transform, tparams, args, oracle,
+                                                  keep_scores, plan_cfg)
+                            for p in batch:
+                                p["key_swap"] = swap["record"]
+                            if swap["prompt"] is not None:
+                                swap_prompt = lr.ksp7_prompt_to_torch(swap["prompt"], policy.device)
+                                swap_n = swap["record"]["n_chunks"]
+                    elif batching == "by-prompt":
+                        items = [psource.build_item(p["cp"], [p["prompt_index"]] + ([p["partner"]] if p["partner"] is not None else []))
+                                 for p in batch]
                         prompt_batch = lr.collate_items(items[:1], policy.device)
                     else:
+                        items = [psource.build_item(p["cp"], [p["prompt_index"]] + ([p["partner"]] if p["partner"] is not None else []))
+                                 for p in batch]
                         items += [items[0]] * (n_envs - len(items))
                         prompt_batch = lr.collate_items(items, policy.device)
                     cfgs = [dict(stages=stages, alt_goal_atoms=alt_atoms,
@@ -408,12 +486,13 @@ def main(argv=None):
                                      kind=args.perturbation, params=pparams,
                                      seed=pt.transform_seed(args.seed, record["task_uid"], p["init_index"], args.perturbation)))
                             for p in batch]
-                    keep_override = batch[0]["cp"].keep_mask if batching == "by-prompt" else None
+                    keep_override = batch[0]["cp"].keep_mask if (batching == "by-prompt" and args.policy_kind != "ksp7") else None
                     bseed = pt.transform_seed(args.seed, record["task_uid"], "batch",
                                               *[p["init_index"] for p in batch])
                     results = engine.run_batch([p["init_index"] for p in batch], prompt_batch, cfgs,
                                                n_chunks=[p["cp"].n_chunks for p in batch], batch_seed=bseed,
-                                               keep_override=keep_override)
+                                               keep_override=keep_override, swap_prompt=swap_prompt,
+                                               swap_n_chunks=swap_n)
                     for p, res in zip(batch, results):
                         all_rows.append(write_trial(task_dir, record, p, res, args, label, transform, oracle,
                                                     psource, stages, prompt_task))
@@ -429,6 +508,8 @@ def main(argv=None):
             source.close()
             if psource is not source:
                 psource.close()
+            if swap_source is not None:
+                swap_source.close()
             task_info["elapsed_seconds"] = time.monotonic() - t0
             save()
         if cache_dir.exists():
@@ -475,6 +556,33 @@ def build_prompt(psource, pidx, transform, tparams, args, oracle, keep_scores, t
     return cp, None, partner
 
 
+def build_ksp7_item(psource, cp, pidx, partner, plan_cfg):
+    """KSP7 prompt (numpy, batch 1) for a transformed ChunkedPrompt: full-rate (warped) actions -> plan_prompt ->
+    observations of the planned frames at their mapped source frames via the runner accessor(s)."""
+    from ksp7 import eval_prompt as ep
+    accessors = [psource.accessor(i) for i in [pidx] + ([partner] if partner is not None else [])]
+    prompt, plan, info = ep.build_ksp7_prompt(cp, accessors, plan_cfg)
+    tidx = int(psource.task_indices[pidx])
+    prompt["metadata"]["task_indices"] = np.array([[tidx]])
+    prompt["metadata"]["episode_indices"] = np.array([[int(psource.sampler.task_to_episode_idxs[tidx])]])
+    return prompt, plan, info
+
+
+def build_key_swap(swap_source, init_index, transform, tparams, args, oracle, keep_scores, plan_cfg):
+    """Key-swap prompt for one batch: the other task's prompt for this init slot, same transform (seeded by the other
+    task / episode). -> dict(record (JSON), prompt (numpy ksp7 dict or None when not applicable))."""
+    sidx = swap_source.prompt_index_for_init(init_index, args.prompt_slots)
+    rec = dict(swap_task_uid=swap_source.task_uid, swap_prompt_index=int(sidx),
+               swap_prompt_episode_uid=swap_source.episode_uid(sidx), status="ok", reason=None)
+    cp, err, partner = build_prompt(swap_source, sidx, transform, tparams, args, oracle, keep_scores, swap_source.task_uid)
+    if err is not None:
+        rec.update(status="not_applicable", reason=err)
+        return dict(record=rec, prompt=None)
+    prompt, _, info = build_ksp7_item(swap_source, cp, sidx, partner, plan_cfg)
+    rec.update(n_chunks=int(cp.n_chunks), n_frames=info["n_frames"], n_event_frames=info["n_event_frames"])
+    return dict(record=rec, prompt=prompt)
+
+
 def write_trial(task_dir, record, plan, res, args, label, transform, oracle, psource, stages, prompt_task):
     i = plan["init_index"]
     trial_id = f"{task_dir.name}/init_{i:03d}"
@@ -484,6 +592,10 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
                 reason=plan["reason"], stages=stages, policy_kind=args.policy_kind, seed=args.seed)
     if getattr(args, "belief_effective", None) is not None:
         meta["belief_settings"] = args.belief_effective
+    if plan.get("ksp7_prompt") is not None:
+        meta["ksp7_prompt"] = plan["ksp7_prompt"]
+    if plan.get("key_swap") is not None:
+        meta["key_swap"] = dict(plan["key_swap"])
     cp = plan.get("cp")
     if cp is not None:
         meta["transform"] = pt.transform_record(cp)
@@ -537,6 +649,14 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
         bel = res["belief"]
         meta["belief_summary"] = belief_summary(bel, meta)
         arrays.update({f"belief_{k}": np.asarray(v) for k, v in bel.items() if k in BELIEF_ARRAY_KEYS})
+    if res.get("ksp7") is not None:
+        k7 = res["ksp7"]
+        meta["ksp7_summary"] = ksp7_summary(k7, meta)
+        arrays.update({f"ksp7_{k}": np.asarray(v) for k, v in k7.items() if k != "mapping_error"})
+    if res.get("key_swap") is not None and meta.get("key_swap") is not None:
+        ks = res["key_swap"]
+        meta["key_swap"].update(key_swap_record(res, ks))
+        arrays["key_swap_first_action"] = np.asarray(ks["first_action"], np.float32)
     arrays["first_action"] = np.asarray(res["first_action"], np.float32)
     np.savez_compressed(task_dir / f"init_{i:03d}.npz", **{k: np.asarray(v) for k, v in arrays.items()})
     (task_dir / f"init_{i:03d}.json").write_text(json.dumps(meta, indent=2, default=_json) + "\n")
@@ -578,6 +698,54 @@ def belief_summary(bel, meta):
                entropy=[round(float(x), 5) for x in np.asarray(bel["entropy"])])
     if bel.get("mapping_error"):
         out["mapping_error"] = bel["mapping_error"]
+    return out
+
+
+def ksp7_summary(k7, meta):
+    """JSON per-call summary of the KSP7 trace (arrays go to the npz as ksp7_<key>) + per-trial VOC."""
+    src = np.asarray(meta["transform"]["source_chunks"]) if meta.get("transform") else None
+
+    def to_src(c):
+        c = np.asarray(c, np.int64)
+        if src is None or len(src) == 0:
+            return c.tolist()
+        return [int(src[x]) if 0 <= x < len(src) else -1 for x in c]
+
+    def r4(x):
+        return [None if not np.isfinite(v) else round(float(v), 4) for v in np.asarray(x, np.float64)]
+    t = np.asarray(k7["t"], np.float64)
+    out = dict(t=np.asarray(k7["t"]).tolist(), K=np.asarray(k7["K"]).tolist(),
+               belief_argmax_key=np.asarray(k7["belief_argmax_key"]).tolist(),
+               belief_argmax_chunk=np.asarray(k7["belief_argmax_chunk"]).tolist(),
+               belief_argmax_source_chunk=to_src(k7["belief_argmax_chunk"]),
+               prior_argmax_source_chunk=to_src(k7["prior_argmax_chunk"]),
+               belief_done=r4(k7["belief_done"]), belief_entropy=r4(k7["belief_entropy"]),
+               belief_erank=r4(k7["belief_erank"]), prior_erank=r4(k7["prior_erank"]))
+    for d in ("belief", "prior"):
+        er = np.asarray(k7[f"{d}_erank"], np.float64)
+        ok = np.isfinite(er)
+        out[f"voc_{d}"] = st.spearman(er[ok], t[ok]) if ok.sum() >= 3 else float("nan")
+    if k7.get("mapping_error"):
+        out["mapping_error"] = k7["mapping_error"]
+    return out
+
+
+def key_swap_record(res, ks):
+    """Key-swap metrics of one env: first action chunk change (analysis.key_swap_change) + first-call progress
+    estimates (expected key rank of belief / prior) under the true and the swapped prompt."""
+    from ksp.eval.attention import expected_rank
+    out = dict(metrics=an.key_swap_change(np.asarray(res["first_action"]), np.asarray(ks["first_action"])),
+               swap_compiled=ks.get("compiled"))
+    tr = ks.get("trace") or {}
+    k7 = res.get("ksp7") or {}
+    first = {}
+    for d in ("belief", "prior"):
+        if d in tr:
+            first[f"swap_{d}_erank"] = expected_rank(tr[d])
+            first[f"swap_{d}_K"] = int(len(np.asarray(tr[d]).reshape(-1)) - 1)
+        if f"{d}_erank" in k7 and len(k7[f"{d}_erank"]):
+            first[f"true_{d}_erank"] = float(k7[f"{d}_erank"][0])
+    out["first_call"] = first
     return out
 
 

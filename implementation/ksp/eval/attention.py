@@ -160,3 +160,91 @@ def summarize_belief_calls(t: Sequence[int], q0_rows: Sequence[np.ndarray], b_ro
     if errors:
         out["mapping_error"] = f"{len(errors)} of {C} calls: key count != kept_indices (multi-prompt batch?)"
     return out
+
+
+# ----------------------------------------------------------------------------
+# KSP v7.2 trace (encoder.trace after every predict_action) -> compact per-call arrays
+# ----------------------------------------------------------------------------
+
+KSP7_DIST_KEYS = ("belief", "prior", "window")     # (K + 1,) distributions over kept keys + "done" (last state)
+
+
+def expected_rank(dist: np.ndarray) -> float:
+    """E[rank] of a (K + 1,) distribution over kept keys (rank k + 1) and the final done state (rank K + 1)."""
+    p = np.asarray(dist, dtype=np.float64).reshape(-1)
+    tot = p.sum()
+    if len(p) == 0 or not np.isfinite(tot) or tot <= 0:
+        return float("nan")
+    return float((p / tot * np.arange(1, len(p) + 1)).sum())
+
+
+def summarize_ksp7_calls(t: Sequence[int], rows: Sequence[dict], kept_indices: Optional[Sequence[int]],
+                         n_chunks: int) -> dict:
+    """KSP7 trace log of ONE env over C policy calls.
+
+    rows[c]: this env's row of ``encoder.trace`` at call c: prior / belief / window (K + 1,) over the K kept keys
+    plus the done state (last), optionally match (K,) and ego_fraction (K, 2) (stage 2). Key k maps to prompt chunk
+    kept_indices[k]. Returns npz-ready arrays (stored as ``ksp7_<name>``):
+        t int32 (C,), K int16 (C,);
+        for d in belief / prior / window: d float16 (C, n_chunks) (0 on dropped chunks), d_done float16 (C,),
+        d_argmax_key int16 (C,) over K + 1 (K = done), d_argmax_chunk int16 (C,) (-1 = done or unmapped);
+        belief_/prior_entropy float32 (C,) nats over the K + 1 states, belief_/prior_erank float32 (C,) expected
+        key rank (1..K, done = K + 1; the VOC input);
+        match float16 (C, n_chunks), ego_fraction float16 (C, n_chunks, 2) (NaN on dropped chunks; stage 2 only).
+    Calls whose key count does not match kept_indices get NaN rows and a ``mapping_error`` note."""
+    C = len(t)
+    if len(rows) != C:
+        raise ValueError("t and rows must have equal lengths")
+    kept = None if kept_indices is None else np.asarray(kept_indices, dtype=np.int64).reshape(-1)
+    out = dict(t=np.asarray(t, np.int32).reshape(C), K=np.zeros(C, np.int16))
+    for d in KSP7_DIST_KEYS:
+        out[d] = np.zeros((C, n_chunks), np.float16)
+        out[f"{d}_done"] = np.full(C, np.nan, np.float16)
+        out[f"{d}_argmax_key"] = np.full(C, -1, np.int16)
+        out[f"{d}_argmax_chunk"] = np.full(C, -1, np.int16)
+    for d in ("belief", "prior"):
+        out[f"{d}_entropy"] = np.full(C, np.nan, np.float32)
+        out[f"{d}_erank"] = np.full(C, np.nan, np.float32)
+    has_match = any(r.get("match") is not None for r in rows)
+    has_ego = any(r.get("ego_fraction") is not None for r in rows)
+    if has_match:
+        out["match"] = np.full((C, n_chunks), np.nan, np.float16)
+    if has_ego:
+        out["ego_fraction"] = np.full((C, n_chunks, 2), np.nan, np.float16)
+    errors = []
+    for c, row in enumerate(rows):
+        b = np.asarray(row["belief"], dtype=np.float64).reshape(-1)
+        K = len(b) - 1
+        out["K"][c] = max(K, 0)
+        idx = kept if kept is not None else (np.arange(K) if K == n_chunks else None)
+        ok = K >= 1 and idx is not None and len(idx) == K and idx.min() >= 0 and idx.max() < n_chunks
+        for d in KSP7_DIST_KEYS:
+            v = row.get(d)
+            if v is None:
+                continue
+            v = np.asarray(v, dtype=np.float64).reshape(-1)
+            if len(v) != K + 1 or not ok:
+                out[d][c] = np.nan
+                continue
+            out[d][c, idx] = v[:K]
+            out[f"{d}_done"][c] = v[K]
+            am = int(np.argmax(v))
+            out[f"{d}_argmax_key"][c] = am
+            out[f"{d}_argmax_chunk"][c] = int(idx[am]) if am < K else -1
+            if d in ("belief", "prior"):
+                out[f"{d}_entropy"][c] = _entropy(v)
+                out[f"{d}_erank"][c] = expected_rank(v)
+        if not ok:
+            errors.append(c)
+            continue
+        if has_match and row.get("match") is not None:
+            m = np.asarray(row["match"], dtype=np.float64).reshape(-1)
+            if len(m) == K:
+                out["match"][c, idx] = m
+        if has_ego and row.get("ego_fraction") is not None:
+            e = np.asarray(row["ego_fraction"], dtype=np.float64).reshape(K, -1)
+            if e.shape == (K, 2):
+                out["ego_fraction"][c, idx] = e
+    if errors:
+        out["mapping_error"] = f"{len(errors)} of {C} calls: key count != kept_indices"
+    return out

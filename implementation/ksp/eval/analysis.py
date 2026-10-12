@@ -11,10 +11,15 @@ Attention arrays (when --log-attention): attn_t (C,) policy step at the call, at
 chunk (output prompt coordinates), attn_sink (C,), optional ksp_readout_chunks (C,n).
 Key-belief arrays (KSP v5 belief models, every call): belief_t (C,), belief_b / belief_q0 (C,n) float16 over
 output prompt chunks (0 on dropped chunks), belief_argmax_key / belief_q0_argmax_key (C,), belief_entropy (C,).
+KSP7 trace arrays (--policy-kind ksp7, every call; attention.summarize_ksp7_calls): ksp7_t, ksp7_K,
+ksp7_{belief,prior,window} (C,n) + _done (C,) + _argmax_key/_argmax_chunk, ksp7_{belief,prior}_entropy/_erank,
+ksp7_match (C,n), ksp7_ego_fraction (C,n,2) (stage 2); key_swap_first_action (16,10) with --key-swap.
 
 v5 additions: re-localization of any per-chunk source (attention / readout q / belief b / prior-free q0 /
 offline filter over the logged readout) incl. time-to-relocalize after a perturbation, the PACE-style failure
 taxonomy (wrong_stage / wrong_target / wrong_grasp / other) and the crossover table builder.
+v7.2 additions: KSP7 belief / prior / window re-localization sources (done state = miss), VOC (value-order
+correlation of the expected key rank with time) and key-swap action-change statistics.
 """
 
 from __future__ import annotations
@@ -527,7 +532,15 @@ RELOC_SOURCES: Dict[str, Tuple[str, str]] = {
     "belief": ("belief_b", "belief_t"),              # filtered key belief b_t (belief models)
     "q0": ("belief_q0", "belief_t"),                 # prior-free readout q0_t feeding the filter (belief models)
     "offline_filter": ("ksp_readout_chunks", "attn_t"),  # forward filter run offline over the logged readout
+    "ksp7_belief": ("ksp7_belief", "ksp7_t"),        # KSP7 filtered belief b_t over kept keys (+ done, separate)
+    "ksp7_prior": ("ksp7_prior", "ksp7_t"),          # KSP7 cumulative-link prior p_t (filter input)
+    "ksp7_window": ("ksp7_window", "ksp7_t"),        # KSP7 read window w~_t
 }
+# sources with a separate "done" state (K + 1-th): a call whose argmax is done counts as a miss while the task is
+# unfinished (never a hit, never a wrong-stage call)
+RELOC_DONE: Dict[str, str] = {"ksp7_belief": "ksp7_belief_done", "ksp7_prior": "ksp7_prior_done",
+                              "ksp7_window": "ksp7_window_done"}
+DEFAULT_RELOC_SOURCES = ("belief", "q0", "readout", "attention", "ksp7_belief", "ksp7_prior")
 
 
 def offline_belief_chunks(readout_chunks: np.ndarray, kept_indices: Sequence[int], params: Optional[dict] = None) -> np.ndarray:
@@ -561,15 +574,19 @@ def _source_series(meta: dict, arrays: dict, source: str, offline_params: Option
         if kept is None:
             return None
         chunks = offline_belief_chunks(chunks, kept, offline_params)
-    return chunks, steps
+    dk = RELOC_DONE.get(source)
+    done = np.asarray(arrays[dk], dtype=np.float64) if dk is not None and dk in arrays else None
+    return chunks, steps, done
 
 
-def call_stage_hits(meta: dict, arrays: dict, chunks: np.ndarray, steps: np.ndarray, *, tol: int = 1) -> Optional[dict]:
+def call_stage_hits(meta: dict, arrays: dict, chunks: np.ndarray, steps: np.ndarray, *, tol: int = 1,
+                    done: Optional[np.ndarray] = None) -> Optional[dict]:
     """Per policy call: argmax output chunk -> source (identity) chunk, oracle next-unsatisfied stage at the call
     (state after action step-1, as in :func:`trial_relocalization`), hit = source chunk inside that stage's prompt
     segment [s0 - tol, s1 + tol] (prompt_oracle.stage_segments_chunks; the readout re-localization rule of
     E0.3), wrong = not hit but inside another stage's segment. Calls with all-NaN/zero rows or a completed task
-    (stage >= #segments) are invalid. Returns arrays (C,) or None when stages/segments are missing."""
+    (stage >= #segments) are invalid. ``done`` (C,) = mass of a separate done state (KSP7): calls where it is the
+    argmax are valid misses (``done_argmax``). Returns arrays (C,) or None when stages/segments are missing."""
     stages = meta.get("stages") or []
     segs = (meta.get("prompt_oracle") or {}).get("stage_segments_chunks")
     if not stages or not segs or "stage_values" not in arrays:
@@ -585,19 +602,27 @@ def call_stage_hits(meta: dict, arrays: dict, chunks: np.ndarray, steps: np.ndar
     src = np.asarray((meta.get("transform") or {}).get("source_chunks", np.arange(n)))[:n]
     finite = np.isfinite(a).all(axis=1) & (np.nan_to_num(a).sum(axis=1) > 0)
     am = np.nan_to_num(a, nan=-np.inf).argmax(axis=1)
+    done_am = np.zeros(len(a), bool)
+    if done is not None:
+        d = np.asarray(done, dtype=np.float64).reshape(-1)
+        if len(d) != len(a):
+            raise ValueError("done must have one value per call")
+        done_am = np.isfinite(d) & np.isfinite(a).all(axis=1) & (d > np.nan_to_num(a, nan=-np.inf).max(axis=1, initial=-np.inf))
+        finite = finite | done_am
     am_src = src[am] if len(src) == n else am
     pos = np.clip(np.searchsorted(t, steps, side="left") - 1, 0, len(t) - 1)
     ks = nu[pos]
     hit = np.zeros(len(a), bool)
     wrong = np.zeros(len(a), bool)
     valid = finite & (ks < len(segs))
-    for i in np.flatnonzero(valid):
+    for i in np.flatnonzero(valid & ~done_am):
         k, c = int(ks[i]), int(am_src[i])
         s0, s1 = segs[k]
         hit[i] = s0 - tol <= c <= s1 + tol
         wrong[i] = (not hit[i]) and any(lo <= c <= hi for j, (lo, hi) in enumerate(segs) if j != k)
+    am_src = np.where(done_am, -1, am_src)
     return dict(steps=np.asarray(steps, np.int64), stage=ks.astype(np.int64), argmax_source_chunk=am_src.astype(np.int64),
-                hit=hit, wrong=wrong, valid=valid)
+                hit=hit, wrong=wrong, valid=valid, done_argmax=done_am)
 
 
 def time_to_relocalize(steps: np.ndarray, hit: np.ndarray, valid: np.ndarray, trigger_step: int, *,
@@ -613,7 +638,7 @@ def time_to_relocalize(steps: np.ndarray, hit: np.ndarray, valid: np.ndarray, tr
     return None
 
 
-def trial_relocalization_sources(meta: dict, arrays: Optional[dict], *, sources: Sequence[str] = ("belief", "q0", "readout", "attention"),
+def trial_relocalization_sources(meta: dict, arrays: Optional[dict], *, sources: Sequence[str] = DEFAULT_RELOC_SOURCES,
                                  tol: int = 1, window_steps: int = 40, sustain: int = 1,
                                  offline_params: Optional[dict] = None) -> Optional[dict]:
     """Per-trial re-localization for every available source: per-step accuracy over all calls (valid calls with an
@@ -631,12 +656,14 @@ def trial_relocalization_sources(meta: dict, arrays: Optional[dict], *, sources:
         ser = _source_series(meta, arrays, src, offline_params)
         if ser is None:
             continue
-        h = call_stage_hits(meta, arrays, ser[0], ser[1], tol=tol)
+        h = call_stage_hits(meta, arrays, ser[0], ser[1], tol=tol, done=ser[2])
         if h is None:
             continue
         v = h["valid"]
         r = dict(n_calls=int(v.sum()), accuracy=float(h["hit"][v].mean()) if v.any() else None,
                  wrong_stage_rate=float(h["wrong"][v].mean()) if v.any() else None)
+        if ser[2] is not None:
+            r["done_argmax_rate"] = float(h["done_argmax"][v].mean()) if v.any() else None
         if tau is not None:
             pre = v & (h["steps"] <= tau)
             post = v & (h["steps"] > tau) & (h["steps"] <= tau + window_steps)
@@ -650,7 +677,7 @@ def trial_relocalization_sources(meta: dict, arrays: Optional[dict], *, sources:
     return out
 
 
-def relocalization_statistics(trials: Iterable[Tuple[dict, Optional[dict]]], *, sources: Sequence[str] = ("belief", "q0", "readout", "attention"),
+def relocalization_statistics(trials: Iterable[Tuple[dict, Optional[dict]]], *, sources: Sequence[str] = DEFAULT_RELOC_SOURCES,
                               tol: int = 1, window_steps: int = 40, sustain: int = 1, offline_params: Optional[dict] = None,
                               n_boot: int = 5000, seed: int = 0, keep_per_trial: bool = False) -> dict:
     """Aggregate :func:`trial_relocalization_sources` per source: mean accuracies with task-stratified bootstrap
@@ -670,7 +697,8 @@ def relocalization_statistics(trials: Iterable[Tuple[dict, Optional[dict]]], *, 
         if not rs:
             continue
         o: dict = dict(n_trials=len(rs))
-        for key in ("accuracy", "wrong_stage_rate", "pre_accuracy", "post_accuracy", "post_wrong_stage_rate"):
+        for key in ("accuracy", "wrong_stage_rate", "pre_accuracy", "post_accuracy", "post_wrong_stage_rate",
+                    "done_argmax_rate"):
             vals = [(x[key], r["task_uid"]) for r, x in rs if x.get(key) is not None]
             if vals:
                 o[key] = st.bootstrap_mean_ci([v for v, _ in vals], strata=[u for _, u in vals], n_boot=n_boot, seed=seed)
@@ -808,7 +836,7 @@ def pace_taxonomy(trials: Iterable[Tuple[dict, Optional[dict]]], **kw) -> dict:
 # v5: crossover table (rows = condition sets, columns = models)
 # ----------------------------------------------------------------------------
 
-RELOC_PREFERENCE = ("belief", "readout", "attention")
+RELOC_PREFERENCE = ("belief", "readout", "attention", "ksp7_belief")
 
 
 def trial_stem(meta: dict) -> str:
@@ -959,4 +987,114 @@ def crossover_flat_rows(table: dict) -> List[dict]:
                             d_success_hi=(p.get("success") or {}).get("hi"),
                             d_wrong_stage=(p.get("wrong_stage") or {}).get("mean"),
                             d_reloc=(p.get("relocalization_accuracy") or {}).get("mean")))
+    return out
+
+
+# ----------------------------------------------------------------------------
+# KSP v7.2: value-order correlation (VOC) of the progress prior / belief, key-swap sensitivity
+# ----------------------------------------------------------------------------
+
+VOC_SOURCES = ("belief", "prior")
+
+
+def trial_voc(meta: dict, arrays: Optional[dict], *, sources: Sequence[str] = VOC_SOURCES,
+              exclude_done_calls: bool = False) -> Optional[dict]:
+    """VOC (GVL, arXiv 2411.04549): Spearman correlation between the expected key rank E_d[rank] of the KSP7
+    distribution d (prior p_t or belief b_t; keys rank 1..K, done = K + 1) at every policy call and the call's time
+    (policy step; rank-equivalent to the call index). +1 = progress estimate increases monotonically over the
+    rollout. Needs >= 3 calls with a non-constant estimate (else NaN). exclude_done_calls drops calls whose argmax
+    is the done state."""
+    if arrays is None or "ksp7_t" not in arrays:
+        return None
+    t = np.asarray(arrays["ksp7_t"], dtype=np.float64)
+    out = dict(trial_id=meta.get("trial_id"), task_uid=meta.get("task_uid"), success=bool(meta.get("success")),
+               perturbation=(meta.get("perturbation") or {}).get("kind") or "none", n_calls=int(len(t)), voc={})
+    for src in sources:
+        er = arrays.get(f"ksp7_{src}_erank")
+        if er is None:
+            continue
+        er = np.asarray(er, dtype=np.float64)
+        keep = np.isfinite(er)
+        if exclude_done_calls and f"ksp7_{src}_argmax_key" in arrays and "ksp7_K" in arrays:
+            keep &= np.asarray(arrays[f"ksp7_{src}_argmax_key"]) < np.asarray(arrays["ksp7_K"])
+        out["voc"][src] = st.spearman(er[keep], t[keep]) if keep.sum() >= 3 else float("nan")
+    return out
+
+
+def voc_statistics(trials: Iterable[Tuple[dict, Optional[dict]]], *, sources: Sequence[str] = VOC_SOURCES,
+                   clean_only: bool = True, exclude_done_calls: bool = False, n_boot: int = 5000, seed: int = 0,
+                   keep_per_trial: bool = False) -> dict:
+    """Mean per-trial VOC per source with a task-stratified bootstrap CI (NaN trials excluded and counted), split by
+    success; clean_only keeps trials without a perturbation (spec §8: VOC of p and b_t on clean rollouts)."""
+    rows = []
+    for meta, arrays in trials:
+        if meta.get("status") != "ok":
+            continue
+        if clean_only and (meta.get("perturbation") or {}).get("kind"):
+            continue
+        r = trial_voc(meta, arrays, sources=sources, exclude_done_calls=exclude_done_calls)
+        if r is not None:
+            rows.append(r)
+    out: dict = dict(n_trials=len(rows), clean_only=clean_only, exclude_done_calls=exclude_done_calls, sources={})
+    for src in sources:
+        vals = [(r["voc"][src], r["task_uid"], r["success"]) for r in rows if src in r["voc"]]
+        fin = [(v, u, s) for v, u, s in vals if np.isfinite(v)]
+        o = dict(n_trials=len(vals), n_undefined=len(vals) - len(fin))
+        if fin:
+            o["voc"] = st.bootstrap_mean_ci([v for v, _, _ in fin], strata=[u for _, u, _ in fin], n_boot=n_boot, seed=seed)
+            o["median"] = float(np.median([v for v, _, _ in fin]))
+            for flag, name in ((True, "voc_success"), (False, "voc_failure")):
+                sub = [v for v, _, s in fin if s == flag]
+                if sub:
+                    o[name] = float(np.mean(sub))
+        out["sources"][src] = o
+    if keep_per_trial:
+        out["per_trial"] = rows
+    return out
+
+
+def key_swap_change(a_true: np.ndarray, a_swap: np.ndarray) -> dict:
+    """Change of the first predicted action chunk (H, 10) raw [dpos3, rot6d6, gripper1] when the prompt is replaced by
+    a different task's prompt (same observation, same diffusion noise):
+        l2 = ||a_swap - a_true||_F, rel_l2 = l2 / ||a_true||_F, l2_pos = Frobenius over the xyz deltas,
+        mean_step_l2 = mean over steps of the per-step L2, cos_dir / angle_deg = cosine / angle between the summed xyz
+        displacements of the two chunks (direction change), gripper_flip_frac = fraction of steps whose gripper sign
+        differs."""
+    a = np.asarray(a_true, dtype=np.float64)
+    b = np.asarray(a_swap, dtype=np.float64)
+    if a.shape != b.shape or a.ndim != 2 or a.shape[1] < 10:
+        raise ValueError(f"expected two (H, 10) chunks, got {a.shape} / {b.shape}")
+    d = b - a
+    l2 = float(np.linalg.norm(d))
+    na = float(np.linalg.norm(a))
+    pa, pb = a[:, :3].sum(0), b[:, :3].sum(0)
+    den = float(np.linalg.norm(pa) * np.linalg.norm(pb))
+    cos = float(pa @ pb / den) if den > 1e-12 else float("nan")
+    return dict(l2=l2, rel_l2=l2 / na if na > 1e-12 else float("nan"), l2_pos=float(np.linalg.norm(d[:, :3])),
+                mean_step_l2=float(np.linalg.norm(d, axis=1).mean()), cos_dir=cos,
+                angle_deg=float(np.degrees(np.arccos(np.clip(cos, -1, 1)))) if np.isfinite(cos) else float("nan"),
+                gripper_flip_frac=float((np.sign(a[:, 9]) != np.sign(b[:, 9])).mean()))
+
+
+def key_swap_statistics(trials: Iterable[Tuple[dict, Optional[dict]]], *, change_threshold: float = 0.3,
+                        n_boot: int = 5000, seed: int = 0) -> dict:
+    """Aggregate per-trial ``key_swap`` records (eval_run --key-swap): bootstrap means of every metric of
+    :func:`key_swap_change` and the fraction of trials whose relative L2 change >= change_threshold (spec §8 kill
+    criterion: < 30% change -> hard top-1 window). Trials are deduplicated per (task, init) env."""
+    rows = []
+    for meta, _ in trials:
+        ks = meta.get("key_swap") or {}
+        if meta.get("status") == "ok" and ks.get("metrics"):
+            rows.append((meta, ks))
+    out: dict = dict(n_trials=len(rows), change_threshold=change_threshold)
+    if not rows:
+        return out
+    strata = [m.get("task_uid") for m, _ in rows]
+    for key in ("l2", "rel_l2", "l2_pos", "mean_step_l2", "cos_dir", "angle_deg", "gripper_flip_frac"):
+        vals = [(k["metrics"][key], u) for (m, k), u in zip(rows, strata) if np.isfinite(k["metrics"].get(key, np.nan))]
+        if vals:
+            out[key] = st.bootstrap_mean_ci([v for v, _ in vals], strata=[u for _, u in vals], n_boot=n_boot, seed=seed)
+    rel = [k["metrics"]["rel_l2"] for _, k in rows if np.isfinite(k["metrics"].get("rel_l2", np.nan))]
+    out["fraction_changed"] = float(np.mean([r >= change_threshold for r in rel])) if rel else None
+    out["swap_tasks"] = dict(Counter(k.get("swap_task_uid") for _, k in rows))
     return out

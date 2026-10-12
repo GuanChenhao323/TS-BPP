@@ -287,16 +287,26 @@ def collate_items(items: List[dict], device):
 
 def load_policy(kind: str, checkpoint, bpp_root, *, state_key: str = "auto"):
     """Author BPP: cfg.model + author_model_config restoration (tools/evaluate_author_bpp.py), strict load of
-    state_dicts['model']. KSP: cfg.model instantiated as saved; state_dicts['ema_model'] if present else
+    state_dicts['model']. KSP / KSP7: cfg.model instantiated as saved (its _target_ must be a ksp.* / ksp7.* class;
+    implementation/ is put on sys.path so hydra can import them); state_dicts['ema_model'] if present else
     ['model'] (state_key overrides). Returns (policy, cfg, info)."""
+    import sys
     import dill
     import hydra
     import torch
+    impl = str(Path(__file__).resolve().parents[2])
+    if impl not in sys.path:
+        sys.path.insert(0, impl)
     payload = torch.load(str(checkpoint), map_location="cpu", pickle_module=dill)
     cfg = payload["cfg"]
     states = payload["state_dicts"]
+    target = str(cfg.model.get("_target_", "")) if hasattr(cfg.model, "get") else ""
+    if kind == "ksp7" and not target.startswith("ksp7."):
+        raise ValueError(f"--policy-kind ksp7 but the checkpoint model targets {target!r} (expected ksp7.policy.KSP7Policy)")
+    if kind == "ksp" and target.startswith("ksp7."):
+        raise ValueError(f"checkpoint model targets {target!r}: use --policy-kind ksp7")
     if state_key == "auto":
-        state_key = "ema_model" if (kind == "ksp" and "ema_model" in states) else "model"
+        state_key = "ema_model" if (kind in ("ksp", "ksp7") and "ema_model" in states) else "model"
     overrides = []
     model_config = cfg.model
     if kind == "bpp":
@@ -304,7 +314,7 @@ def load_policy(kind: str, checkpoint, bpp_root, *, state_key: str = "auto"):
         model_config, overrides = author_model_config(cfg.model, states["model"], Path(bpp_root))
     policy = hydra.utils.instantiate(model_config)
     keys = policy.load_state_dict(states[state_key], strict=True)
-    info = dict(kind=kind, state_key=state_key, model_config_overrides=overrides,
+    info = dict(kind=kind, state_key=state_key, model_config_overrides=overrides, model_target=target,
                 strict_loading=dict(missing=list(keys.missing_keys), unexpected=list(keys.unexpected_keys)),
                 checkpoint_task=str(cfg.task.name))
     del payload
@@ -359,6 +369,50 @@ def _to_numpy(x):
     if hasattr(x, "detach"):
         return x.detach().float().cpu().numpy()
     return np.asarray(x)
+
+
+def is_ksp7(policy) -> bool:
+    enc = getattr(policy, "obs_encoder", None)
+    return callable(getattr(enc, "compile_prompt", None)) and hasattr(enc, "trace") and hasattr(enc, "compiled")
+
+
+def ksp7_prompt_to_torch(prompt: dict, device) -> dict:
+    """ksp7.eval_prompt numpy prompt dict (batch dim 1) -> torch tensors on `device`."""
+    import torch
+
+    def conv(v):
+        return torch.from_numpy(np.ascontiguousarray(v)).to(device)
+    return dict(obs={k: conv(v) for k, v in prompt["obs"].items()}, action=conv(prompt["action"]),
+                metadata={k: conv(v) for k, v in prompt["metadata"].items()})
+
+
+def ksp7_compiled_info(policy, n_chunks: int) -> Optional[dict]:
+    """Kept keys of the compiled KSP7 prompt (encoder.compiled after policy.prompt, compact): keep mask over the n
+    prompt chunks, kept_indices, K and whether K exceeds the ordinal-rank table (ranks clamp at max_rank)."""
+    enc = policy.obs_encoder
+    comp = getattr(enc, "compiled", None)
+    if not comp or comp.get("kept_indices") is None:
+        return None
+    kept = np.asarray(_to_numpy(comp["kept_indices"]), dtype=np.int64).reshape(-1)
+    keep = np.zeros(int(n_chunks), bool)
+    keep[kept[(kept >= 0) & (kept < n_chunks)]] = True
+    max_rank = int((getattr(enc, "cfg", None) or {}).get("max_rank", 50))
+    out = dict(keep=keep.tolist(), kept_indices=kept.tolist(), n_chunks=int(n_chunks), K=int(len(kept)),
+               max_rank=max_rank, rank_clamped=bool(len(kept) > max_rank))
+    if comp.get("log_alpha") is not None:
+        out["log_alpha_kept"] = [round(float(x), 4) for x in np.asarray(_to_numpy(comp["log_alpha"])).reshape(-1)]
+    return out
+
+
+def take_ksp7_trace(policy) -> Optional[dict]:
+    """Read and clear encoder.trace written by the last KSP7 predict_action: prior / belief / window (B, K+1),
+    kept_indices (K,), optional match (B, K) and ego_fraction (B, K, 2), as numpy."""
+    enc = policy.obs_encoder
+    tr = getattr(enc, "trace", None)
+    if tr is None:
+        return None
+    enc.trace = None
+    return {k: np.asarray(_to_numpy(v)) for k, v in tr.items() if v is not None}
 
 
 def compiled_info(policy) -> Optional[dict]:
@@ -417,9 +471,14 @@ class RolloutEngine:
         return pod
 
     def run_batch(self, init_indices: Sequence[int], prompt_batch, trial_cfgs: Sequence[dict], *,
-                  n_chunks: Sequence[int], batch_seed: int, keep_override: Optional[np.ndarray] = None) -> List[dict]:
+                  n_chunks: Sequence[int], batch_seed: int, keep_override: Optional[np.ndarray] = None,
+                  swap_prompt=None, swap_n_chunks: Optional[int] = None) -> List[dict]:
         """Run len(init_indices) <= n_envs trials. prompt_batch: collated prompt on device with batch n_envs
-        or 1 (broadcast). Returns one result dict per active env."""
+        or 1 (broadcast); for KSP7 the ksp7.eval_prompt dict (batch 1) on device. Returns one result dict per active
+        env. KSP7: the encoder trace is logged at every call. swap_prompt (KSP7 key swap): at the FIRST call the
+        action is additionally predicted with this (other-task) prompt from the same observation and the same
+        diffusion noise (torch CPU/CUDA RNG state restored), then the true prompt's compiled keys / filter state are
+        restored and the true action is executed (the rollout is identical to a run without the swap)."""
         import dill
         import torch
         r, policy = self.runner, self.policy
@@ -444,7 +503,8 @@ class RolloutEngine:
         elif supports_keep_override(policy):
             policy.obs_encoder.set_keep_override(None)
         policy.prompt(prompt_batch)
-        compiled = compiled_info(policy)
+        ksp7 = is_ksp7(policy)
+        compiled = ksp7_compiled_info(policy, int(n_chunks[0])) if ksp7 else compiled_info(policy)
         available = policy.num_available_actions()
 
         obs = env.reset()
@@ -468,9 +528,19 @@ class RolloutEngine:
         done = False
         pred_steps = 0
         kwargs = self._predict_kwargs() if self.log_attention else {}
+        ksp7_calls: List[dict] = []
+        swap = None
+        if ksp7:
+            policy.obs_encoder.trace = None
         while not done:
+            if ksp7 and swap_prompt is not None and first_action is None:
+                swap = self._ksp7_swap_call(pod, swap_prompt, swap_n_chunks)
             with torch.inference_mode():
                 ad = policy.predict_action(pod, **kwargs)
+            if ksp7:
+                tr = take_ksp7_trace(policy)
+                if tr is not None:
+                    ksp7_calls.append(dict(t=int(pred_steps), **tr))
             if log_belief:
                 trace = take_belief_trace(policy)
                 if trace is not None:
@@ -506,6 +576,14 @@ class RolloutEngine:
                 res["attn_sink"] = np.asarray([c["sink"][b] for c in calls], np.float32)
                 if calls and calls[0].get("readout") is not None:
                     res["ksp_readout_chunks"] = np.stack([c["readout"][b] for c in calls]).astype(np.float32)
+            if ksp7_calls:
+                kept = ksp7_calls[0].get("kept_indices")
+                rows = [{k: c[k][b] for k in ("prior", "belief", "window", "match", "ego_fraction")
+                         if k in c and len(c[k]) > b} for c in ksp7_calls]
+                res["ksp7"] = att.summarize_ksp7_calls([c["t"] for c in ksp7_calls], rows, kept, int(n_chunks[b]))
+            if swap is not None:
+                res["key_swap"] = dict(first_action=swap["action"][b], compiled=swap["compiled"],
+                                       trace={k: (v[b] if k != "kept_indices" else v) for k, v in (swap["trace"] or {}).items()})
             if belief_calls:
                 kept = (compiled or {}).get("kept_indices")
                 rows = [c for c in belief_calls if b < len(c["b"])]
@@ -513,6 +591,28 @@ class RolloutEngine:
                                                            [c["b"][b] for c in rows], kept, int(n_chunks[b]))
             results.append(res)
         return results
+
+    def _ksp7_swap_call(self, pod, swap_prompt, swap_n_chunks) -> dict:
+        """First-call key swap (KSP7): predict with the other-task prompt, then restore the true prompt state."""
+        import torch
+        policy = self.policy
+        enc = policy.obs_encoder
+        saved = (enc.compiled, enc.belief, enc.transition, enc.trace, getattr(enc, "progress", 1.0))
+        cpu_rng = torch.get_rng_state()
+        cuda_rng = torch.cuda.get_rng_state() if torch.cuda.is_available() else None
+        try:
+            policy.prompt(swap_prompt)
+            compiled = ksp7_compiled_info(policy, int(swap_n_chunks or 0)) if swap_n_chunks else None
+            with torch.inference_mode():
+                ad = policy.predict_action(pod)
+            trace = take_ksp7_trace(policy)
+        finally:
+            enc.compiled, enc.belief, enc.transition, enc.trace, enc.progress = saved
+            torch.set_rng_state(cpu_rng)
+            if cuda_rng is not None:
+                torch.cuda.set_rng_state(cuda_rng)
+        action = ad["action"].detach().to("cpu").float().numpy()
+        return dict(action=action, trace=trace, compiled=compiled)
 
     def _predict_kwargs(self) -> dict:
         """need_weights=True; average_attn_weights=False only if predict_action accepts it (BPP does; the KSP

@@ -13,6 +13,9 @@ Output: a :class:`ChunkedPrompt` = BPP chunked prompt description:
     * ``source_chunks`` (n,) identity-chunk index of that frame in its source demo (frames // 20),
     * ``keep_mask`` optional (n,) bool, only for keep-mask transforms applied by *override*
       (KSP encoder ``set_keep_override``); deletion transforms drop chunks instead,
+    * ``step_frames`` optional (n, 20) int64 source frame of EVERY step slot of every chunk (-1 = zero-padded
+      slot): the full-rate (warped) frame map that KSP v7.2 prompts need (event frames inside chunks); carried
+      through warps, deletions, resampling and surgery (sources per slot = ``sources`` of the chunk),
     * ``meta`` JSON-serializable transform record.
 
 Every transform is deterministic given (name, params, seed). Use :func:`transform_seed` to derive
@@ -67,6 +70,7 @@ class ChunkedPrompt:
     source_chunks: np.ndarray
     meta: dict = field(default_factory=dict)
     keep_mask: Optional[np.ndarray] = None
+    step_frames: Optional[np.ndarray] = None
 
     @property
     def n_chunks(self) -> int:
@@ -85,6 +89,12 @@ class ChunkedPrompt:
             raise ValueError("keep_mask must be bool (n,)")
         if self.keep_mask is not None and not self.keep_mask.any():
             raise ValueError("keep_mask must keep at least one chunk")
+        if self.step_frames is not None:
+            sf = self.step_frames
+            if sf.shape != (n, chunk) or not np.issubdtype(sf.dtype, np.integer):
+                raise ValueError(f"step_frames must be int ({n}, {chunk})")
+            if (sf[:, 0] != self.frames).any():
+                raise ValueError("step_frames[:, 0] must equal the chunk frames")
 
 
 # ----------------------------------------------------------------------------
@@ -121,10 +131,13 @@ def _check_actions(actions: np.ndarray) -> np.ndarray:
 
 
 def _from_warp(warped: np.ndarray, frames: np.ndarray, chunk: int, meta: dict) -> ChunkedPrompt:
-    ca, cf = tw.chunk_warped(np.asarray(warped, np.float32), np.asarray(frames, np.int64), chunk)
+    frames = np.asarray(frames, np.int64)
+    ca, cf = tw.chunk_warped(np.asarray(warped, np.float32), frames, chunk)
+    sf = np.full(len(cf) * chunk, -1, np.int64)
+    sf[:len(frames)] = frames
     cp = ChunkedPrompt(actions=ca.astype(np.float32), frames=cf.astype(np.int64),
                        sources=np.zeros(len(cf), np.int64), source_chunks=(cf // chunk).astype(np.int64),
-                       meta=meta)
+                       meta=meta, step_frames=sf.reshape(len(cf), chunk))
     cp.validate(chunk)
     return cp
 
@@ -146,7 +159,8 @@ def select_chunks(cp: ChunkedPrompt, indices: Sequence[int], meta_update: Option
     meta.update(meta_update or {})
     out = ChunkedPrompt(actions=cp.actions[idx].copy(), frames=cp.frames[idx].copy(),
                         sources=cp.sources[idx].copy(), source_chunks=cp.source_chunks[idx].copy(), meta=meta,
-                        keep_mask=None if cp.keep_mask is None else cp.keep_mask[idx].copy())
+                        keep_mask=None if cp.keep_mask is None else cp.keep_mask[idx].copy(),
+                        step_frames=None if cp.step_frames is None else cp.step_frames[idx].copy())
     return out
 
 
@@ -429,10 +443,12 @@ def prompt_surgery(actions_a, actions_b, *, mode: str, key_mask_a: np.ndarray, k
     idx_a = np.asarray(idxs, np.int64)
     acts = np.stack([(a if s == 0 else b).actions[i] for s, i in zip(srcs_a, idx_a)])
     frames = np.where(srcs_a == 0, a.frames[np.clip(idx_a, 0, a.n_chunks - 1)], b.frames[np.clip(idx_a, 0, b.n_chunks - 1)])
+    step_frames = np.stack([(a if s == 0 else b).step_frames[i] for s, i in zip(srcs_a, idx_a)])
     cp = ChunkedPrompt(actions=acts.astype(np.float32), frames=frames.astype(np.int64), sources=srcs_a,
                        source_chunks=idx_a, meta=dict(name=mode, chunk=chunk, n_chunks_a=a.n_chunks,
                                                       n_chunks_b=b.n_chunks, n_key_groups=len(ga),
-                                                      roles=roles, n_from_b=int((srcs_a == 1).sum())))
+                                                      roles=roles, n_from_b=int((srcs_a == 1).sum())),
+                       step_frames=step_frames.astype(np.int64))
     cp.validate(chunk)
     return cp
 
