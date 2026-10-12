@@ -365,3 +365,24 @@ def test_optimizer_state_loads_weights_only_with_listconfig_betas(tmp_path):
     torch.save(opt.state_dict(), path)
     state = torch.load(path, map_location='cpu', weights_only=True)
     assert state['param_groups'][0]['betas'] == (0.95, 0.999)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason='needs CUDA')
+def test_normalizer_cpu_state_load_and_model_to_device():
+    """Regression (K7 P1 resume): after accelerator.load_state(map_location='cpu') the BPP normalizer parameters are
+    rebuilt on the CPU, so the prompt actions it normalises land on the CPU (device-mismatch at the first resumed
+    step). tsbpp.epoch_resume now calls model.to(device) after load_state; this checks the premise and the remedy."""
+    from behavior_prompting.train_network.model.common.normalizer import LinearNormalizer
+    norm = LinearNormalizer()
+    norm.fit({'action': torch.randn(64, 10)})
+    holder = torch.nn.Module()
+    holder.normalizer = norm
+    holder.lin = torch.nn.Linear(10, 4)
+    holder.to('cuda')
+    cpu_state = {k: v.cpu() for k, v in holder.state_dict().items()}
+    holder.load_state_dict(cpu_state)
+    assert holder.normalizer['action'].normalize(torch.zeros(2, 10, device='cuda')).device.type == 'cpu'
+    lin_weight = holder.lin.weight
+    holder.to('cuda')
+    assert holder.normalizer['action'].normalize(torch.zeros(2, 10, device='cuda')).device.type == 'cuda'
+    assert holder.lin.weight is lin_weight
