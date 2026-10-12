@@ -126,12 +126,12 @@ models use it). Reported model = final-epoch EMA `checkpoints/latest.ckpt`, neve
      bimodal or |median| ≥ 2 → STOP (belief kill signal).
    - Offline filter on A1 eval logs (`eval_analyze.py relocalize --sources readout offline_filter`): GO for K1 if
      post-injection (P1/P3) re-localization of the filter ≥ readout + 10 pt.
-4. **Generated EC data (needed by step 5)**: EC P1/P3 on Combination training tasks and on the eligible Chain training
-   tasks (prioritise 'stove' tasks; `kind_ineligibility` decides), publish canonical (the publisher writes
-   `ksp_hist_arc_frac`). **No B2 detours, no Tier 2** (cut in v5). Report the storage used; stop if it would exceed
-   60 GB and ask the user.
-5. **Belief runs** (both suites, all with the SAME `--generated-publications`): **K1**, **K1_hist**, **M1_EC** (= variant
-   `M1` launched with `--generated-publications`, run dir named `..._M1_EC_...`), **M1_belief** (chunk-space belief, with EC data). Belief GO gate 3 (K1): regression rows RSR ≥ A1/M1_EC + 10
+4. **Data scope (user decision 2026-10-11): ONLY the BPP-provided LIBERO-Gen data in this stage.** Do NOT generate or
+   train on any EC / detour / feasibility data. Online prompt time-warp (B1) and the synthetic training beliefs are
+   augmentations of the BPP data and stay on. Perturbations P1–P4 are used for EVALUATION only.
+5. **Belief runs** (both suites, BPP data only, no `--generated-publications`): **K1**, **K1_hist**, **M1_belief**
+   (chunk-space belief). Without EC data the "state overrides history" behaviour is learned only from the stale/ahead
+   belief corruption — report this explicitly. Belief GO gate 3 (K1): on the evaluation-only injections, RSR ≥ A1 + 10
    or re-localization ≥ +20, and clean not below A1 − 1.
 6. **Controls at A1's measured retention** (mean `kept / n_chunks` over the last 10% of A1's log, per suite,
    `--fixed-keep-fraction <value>`): `uniformK`, `randomK`, `gripperK`, `arclengthK`, `changepointK`. Ablations: `A1_absPE`,
@@ -149,7 +149,7 @@ loss_act_flat_belief) and the checkpoint SHA256 in `docs/collaboration/results/T
    `--split train`, 10 inits × training tasks, clean + P1/P3; choose the best (eps, kappa) by success, then FREEZE it for
    all held-out evaluations. Report the grid.
 3. **Crossover (Fig. 1)**, ≥ 500 paired episodes per suite per cell, conditions {clean, P1, P2, P3, P4 (Chain), aliasing
-   subset}; columns: BPP R0, M1_EC, K1 `--belief-mode off` (state-only), K1_hist `--belief-param eps=0`
+   subset}; columns: BPP R0, M1, A1, K1 `--belief-mode off` (state-only), K1_hist `--belief-param eps=0`
    (history-trusting), K1 (frozen eps, kappa), and K1 `--belief-mode history` (kappa = 0). Use
    `eval_analyze.py crossover` (Wilson CIs, wrong-stage rate, re-localization accuracy, time-to-relocalize, paired
    bootstrap vs the K1 column). M1_belief on the tempo sweep (key-space vs chunk-space belief, Fig. 2).
