@@ -110,10 +110,21 @@ def test_cumulative_link_properties():
     assert p.shape == (4, 7) and torch.allclose(p.sum(1), torch.ones(4), atol=1e-5)
     surv = torch.sigmoid(1.0 - torch.cumsum(z * torch.nn.functional.softplus(d), 1))
     assert (surv[:, 1:] <= surv[:, :-1] + 1e-7).all()
-    # transient key: keys 1..4 strongly 'passed' (large d) -> mass on keys <= 2 is small
-    d2 = torch.tensor([[8.0, 8.0, 8.0, 8.0, -8.0, -8.0]])
-    p2 = cumulative_link(d2, torch.ones(1, 6), torch.tensor(2.0), torch.ones(1, 6, dtype=torch.bool))
-    assert float(p2[0, :2].sum()) < 0.05
+    # semantics: d_j << 0 = key j passed, d_j >> 0 = key j not yet passed (survival stops there).
+    # keys 0..3 passed, key 4 current -> the prior must be confident on key 4 (needs gain: without it p(z=0) >= 12 %)
+    d2 = torch.tensor([[-8.0, -8.0, -8.0, -8.0, 8.0, 8.0]])
+    ones, allv = torch.ones(1, 6), torch.ones(1, 6, dtype=torch.bool)
+    p2 = cumulative_link(d2, ones, torch.tensor(2.0), allv, gain=4.0)
+    assert int(p2[0].argmax()) == 4 and float(p2[0, :4].sum()) < 0.05
+    assert float(cumulative_link(d2, ones, torch.tensor(2.0), allv)[0, 0]) > 0.1      # the gain-free floor (P0 finding)
+    # transient key: key 1 is a transient that the set evidence marks as passed even though key 2 is not -> mass on 2
+    d3 = torch.tensor([[-8.0, -8.0, 8.0, 8.0, 8.0, 8.0]])
+    assert int(cumulative_link(d3, ones, torch.tensor(2.0), allv, gain=4.0)[0].argmax()) == 2
+    # dropped key (z = 0) never receives mass beyond the floor
+    z4 = torch.tensor([[1.0, 0.0, 1.0, 1.0, 1.0, 1.0]])
+    d4 = torch.tensor([[-8.0, 8.0, 8.0, 8.0, 8.0, 8.0]])
+    p4 = cumulative_link(d4, z4, torch.tensor(2.0), allv, gain=4.0)
+    assert float(p4[0, 1]) < 1e-6 and int(p4[0].argmax()) == 2
 
 
 def test_window_one_hot_and_next():

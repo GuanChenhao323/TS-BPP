@@ -44,7 +44,10 @@ failures, and transfers to wrist-only UMI prompts including infeasible human dem
 2.1 Chunks: 1 Hz, 20 actions per chunk (BPP). Frames per chunk i: f^first_i = first frame; f^event_i = step of the
 gripper command sign change inside the chunk if any (|g| > 0.5 sign change), else the minimum-speed step if
 speed < 0.1 x episode-median speed occurs (dwell), else none. Post frame f^post_i = f^event_i if present, else
-f^first_{i+1} (last chunk: last frame). Pre frame = f^first_i. Images encoded: first frames of all chunks + event
+f^first_{i+1} (last chunk: last frame). Pre frame = f^first_i. (2026-10-12, P0: gripper events are shifted +4 steps
+and may land in chunk i+1; a dwell is never re-selected inside an earlier gripper event's span [change, event + 4]
+or the pause contiguous with it — it is the same physical key — and an event step equal to an existing frame reuses
+it, so frames are unique.) Images encoded: first frames of all chunks + event
 frames (~30–40%): ~1.35 n images per camera.
 2.2 ViT: vit_base_patch16_clip_224 (CLIP init, unfrozen, one per camera, shared with the current observation); outputs
 CLS (768) and penultimate-block patch tokens Z (196 x 768) via the existing capture path; LN_pen (init from vit.norm).
@@ -99,7 +102,9 @@ mean_a H_{i,2}; v_i] in R^{272}. Match readout m_i = sigmoid(MLP_{272->128->1}(g
 Gap tokens: GapTok_i = AttnPool_{M=4}([Lin_{128->768}(H_{i,1}) + PE2D + e_cam1 ; Lin(H_{i,2}) + PE2D + e_cam2]) in R^{4 x 768}.
 3.7 Cumulative-link prior (SetNet): e_i = Lin_{272->256}(g~_i) + E'[r_i] (256-d ordinal table) + Lin(m_i);
 SetNet = 2-layer transformer encoder (d 256, 4 heads, FFN 512) over the kept candidates (key padding mask = 1 - keep);
-d_i = Lin_{256->1}; p(z > i) = sigmoid(c - sum_{j <= i} softplus(d_j)) (kept-only cumulative sum, c learnable);
+d_i = Lin_{256->1}; p(z > i) = sigmoid(gamma_p (c - sum_{j <= i} softplus(d_j))) (kept-only cumulative sum, c learnable,
+gain gamma_p = 4 fixed — added 2026-10-12: without it p(z = 0) >= 1 - sigmoid(c) = 12 % at c = 2 and a scalar c moves
+only ~lr per Adam step; semantics: p(z > i) = key i passed, softplus(d_j) = evidence that key j is NOT yet passed);
 p(z = i) = p(z > i-1) - p(z > i), p(z > 0) = 1, p(z > K) = 0; floor 1e-3, renormalise. Monotone by construction; "passed
 key i" is inferred from the whole gap pattern (e.g. cup on plate ⇒ grasp passed), never from key i's gap alone.
 3.8 Hindsight posterior: psi(a) = MLP(16 x 10 normalised future actions -> 256); u_i = MLP_{528->256->1}([g~_i; psi(a)]);

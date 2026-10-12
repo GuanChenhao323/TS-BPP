@@ -283,6 +283,12 @@ Protocol differences (everything else = the paired protocol above; trials pair w
   must be a `KSP7Policy` with a `KSP7ObsEncoder`). The prompt-plan config is `ksp7.data.DEFAULT_PLAN` updated with
   the checkpoint's `ksp_data.plan` (recorded in `run.json → ksp7` with the stage, `max_rank` and the transition
   statistics).
+* **Prompt time domain** (`--prompt-time-protocol`, added 2026-10-12 after K7 P0): KSP7 and BPP R1 are TRAINED in
+  the R1 domain (`r1_post_action`: logical step t = stored obs t with stored action t+1, L-1 steps; the only pairing
+  `tsbpp.causal_replay` admits). KSP7 prompts default to `r1_post_action` so the eval prompt equals the training
+  prompt. Other policies default to `r0_native` (stored pairing, the original R1 evaluation). BPP R1 is evaluated
+  under BOTH and the higher success is its reported baseline (conservative). Recorded in `run.json →
+  prompt_time_protocol`; identity verification checks the one-step action shift under R1.
 * **Prompts**: the same canonical prompt episode / slot and the same transform (identity, `speed_*`, `piecewise_*`,
   `pause_*`, `delete_transit` / `delete_event`, `--keep-method {uniform,random,gripper_event,arclength,changepoint}`
   applied by deletion, surgery) as every other policy; the full-rate transformed RAW actions and their step →

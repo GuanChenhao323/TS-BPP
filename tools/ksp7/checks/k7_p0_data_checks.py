@@ -117,7 +117,9 @@ def check_a(env, out_dir, n_batches=5, seed=0):
                    ksp_warp_attempts=int(_np(meta['ksp_warp_attempts']).reshape(-1)[0]),
                    ksp7_post_index=_np(meta['ksp7_post_index']).reshape(-1).astype(int).tolist(),
                    ksp7_event_index=ev.astype(int).tolist())
-        f_ok = all(f == n + row['n_event_frames'] or f == n + row['n_event_frames'] + 1 for f in F.values())
+        # frames are unique since 2026-10-12: events landing on an existing frame reuse it, so F <= n + events (+1)
+        new_ev = len({int(x) for x in ev if x >= n})
+        f_ok = all(f == n + new_ev or f == n + new_ev + 1 for f in F.values())
         row['ok'] = bool(f_ok and row['prompt_action']['shape'] == [1, n * 20, 10]
                          and row['prompt_episode'] not in row['ksp7_query_episode'])
         rows.append(row)
@@ -256,13 +258,13 @@ def _plan(actions, cfg):
                        use_events=bool(cfg['use_events']))
 
 
-def check_c(env, run_dir, n_demos=3):
+def check_c(env, run_dir, n_demos=3, time_protocol='r1_post_action'):
     from omegaconf import OmegaConf
     from ksp.eval import prompt_transforms as pt
     from ksp.eval.libero_rollout import PromptSource
     from ksp7 import eval_prompt as ep
     from ksp7.data import DEFAULT_PLAN as TRAIN_PLAN, ksp7_prompt
-    out = dict(default_plan_equal=dict(TRAIN_PLAN) == ep.DEFAULT_PLAN, train_plan=dict(TRAIN_PLAN), eval_plan=ep.DEFAULT_PLAN)
+    out = dict(time_protocol=time_protocol, default_plan_equal=dict(TRAIN_PLAN) == ep.DEFAULT_PLAN, train_plan=dict(TRAIN_PLAN), eval_plan=ep.DEFAULT_PLAN)
     sampler = env['prompt_dataset'].sampler
     rb = env['prompt_dataset'].replay_buffer
     uids = list(rb.meta['episode_uids'])
@@ -272,7 +274,7 @@ def check_c(env, run_dir, n_demos=3):
     tmp = tempfile.mkdtemp(prefix='k7p0c_', dir='/data/guanchenhao/ts_bpp/tmp')
     for mpath in sel['manifest_paths'][:n_demos]:
         record = json.loads(Path(mpath).read_text())
-        src = PromptSource(record, shape_meta, roles=('train',), cache_dir=tmp)
+        src = PromptSource(record, shape_meta, roles=('train',), cache_dir=tmp, time_protocol=time_protocol)
         try:
             pidx = 0
             euid = src.episode_uid(pidx)
@@ -386,6 +388,8 @@ def main():
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--test-manifest-glob', default=DEFAULT_TEST_GLOB)
     ap.add_argument('--skip', default='', help='comma list of checks to skip (a,b,c,d)')
+    ap.add_argument('--c-time-protocol', default='r1_post_action', choices=['r0_native', 'r1_post_action'],
+                    help='eval prompt time domain for check c (KSP7 eval default: r1_post_action)')
     args = ap.parse_args()
     from omegaconf import OmegaConf
     args.out.mkdir(parents=True, exist_ok=True)
@@ -404,7 +408,7 @@ def main():
         if 'b' not in skip:
             result['b'], result['strips'] = check_b(env, args.out)
         if 'c' not in skip:
-            result['c'] = check_c(env, args.run)
+            result['c'] = check_c(env, args.run, time_protocol=args.c_time_protocol)
     finally:
         env['scope'].__exit__(None, None, None)
     ok = dict(a=all(r['ok'] for r in result.get('a', [])), b=all(r['ok'] for r in result.get('b', [])),

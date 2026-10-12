@@ -190,6 +190,9 @@ def main(argv=None):
     ap.add_argument("--n-inits", type=int, default=20)
     ap.add_argument("--n-envs", type=int, default=10)
     ap.add_argument("--prompt-slots", type=int, default=10, help="native prompt slot count (native n_envs)")
+    ap.add_argument("--prompt-time-protocol", choices=["r0_native", "r1_post_action"], default=None,
+                    help="time domain of the prompt (obs/action pairing). Default: r1_post_action for ksp7 (its "
+                         "training domain), r0_native otherwise. Evaluate BPP R1 with BOTH and report both.")
     ap.add_argument("--seed", type=int, default=2, help="global seed (R0 reference used 2)")
     ap.add_argument("--max-steps", type=int, help="override checkpoint horizon (smoke tests only)")
     ap.add_argument("--batching", choices=("auto", "native", "by-prompt"), default="auto")
@@ -376,6 +379,8 @@ def main(argv=None):
         keep_scores = json.loads(args.keep_scores.read_text()) if args.keep_scores else {}
         keep_scores = keep_scores.get("scores", keep_scores)
         roles = args.prompt_roles or (["test"] if args.split == "test" else ["train"])
+        ptp = args.prompt_time_protocol or ("r1_post_action" if args.policy_kind == "ksp7" else "r0_native")
+        run.update(prompt_time_protocol=ptp)
         cache_dir = args.out / "forbidden-replay-cache"
         save()
 
@@ -385,7 +390,8 @@ def main(argv=None):
             stem = Path(hdf5).stem
             bddl = bddl_for(args.bpp_root, hdf5)
             stages = ls.load_execution_steps(bddl) or []
-            source = lr.PromptSource(record, shape_meta, roles=roles, cache_dir=cache_dir)
+            source = lr.PromptSource(record, shape_meta, roles=roles, cache_dir=cache_dir,
+                                              time_protocol=ptp)
             psource, alt_atoms, prompt_task = source, None, record["task_uid"]
             swap_source = None
             if args.key_swap:
@@ -393,13 +399,15 @@ def main(argv=None):
                 if record["task_uid"] not in uids:
                     raise ValueError("task missing from --wrong-task-pool")
                 swap_source = lr.PromptSource(pool[(uids.index(record["task_uid"]) + 1) % len(pool)], shape_meta,
-                                              roles=roles, cache_dir=cache_dir)
+                                              roles=roles, cache_dir=cache_dir,
+                                              time_protocol=ptp)
             if args.wrong_task_prompt:
                 uids = [r["task_uid"] for r in pool]
                 if record["task_uid"] not in uids:
                     raise ValueError("task missing from --wrong-task-pool")
                 other = pool[(uids.index(record["task_uid"]) + 1) % len(pool)]
-                psource = lr.PromptSource(other, shape_meta, roles=roles, cache_dir=cache_dir)
+                psource = lr.PromptSource(other, shape_meta, roles=roles, cache_dir=cache_dir,
+                                              time_protocol=ptp)
                 alt_atoms = [list(a) for a in ls.goal_atoms_from_bddl(bddl_for(args.bpp_root, canonical_path(other)))]
                 prompt_task = other["task_uid"]
             task_info = dict(task_uid=record["task_uid"], canonical=hdf5, stem=stem, bddl=str(bddl), stages=stages,

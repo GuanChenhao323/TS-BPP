@@ -157,14 +157,25 @@ def _env_get_log(env):
 # ----------------------------------------------------------------------------
 
 
+PROMPT_TIME_PROTOCOLS = ("r0_native", "r1_post_action")
+
+
 class PromptSource:
     """Native prompt pool of one task (one canonical HDF5) with raw full-rate access.
 
     Slot s of the native runner (prompt for env index s, padded by repetition) is dataset item s % len, i.e.
     replay-buffer task index `sampler.prompt_indices[s % len]` (native numeric demo order)."""
 
-    def __init__(self, record: dict, shape_meta, *, roles: Sequence[str], cache_dir, max_open_files: int = 8):
+    def __init__(self, record: dict, shape_meta, *, roles: Sequence[str], cache_dir, max_open_files: int = 8,
+                 time_protocol: str = "r0_native"):
         import torch  # noqa: F401
+        if time_protocol not in PROMPT_TIME_PROTOCOLS:
+            raise ValueError(f"time_protocol must be one of {PROMPT_TIME_PROTOCOLS}")
+        # r1_post_action: the prompt is built in the R1 training time domain (tsbpp.causal_replay contract, which
+        # admits exactly obs_source_index = arange(L-1), act_source_index = obs + 1): logical step t pairs stored
+        # observation t with stored action t+1; the logical episode has L-1 steps. r0_native: stored pairing.
+        self.time_protocol = time_protocol
+        self._shift = 1 if time_protocol == "r1_post_action" else 0
         from behavior_prompting.train_network.dataset.libero_replay_image_dataset import (
             LiberoReplayImageDataset, _receding_rgb_numpy_thwc_to_float_chw)
         from tsbpp.canonical_libero_dataset import replay_options_from_shape_meta
@@ -224,10 +235,11 @@ class PromptSource:
 
     def raw_actions(self, prompt_index: int) -> np.ndarray:
         _, s, e = self._bounds(prompt_index)
-        return np.asarray(self.sampler.prepared_replay_buffer["action"][s:e], dtype=np.float32)
+        return np.asarray(self.sampler.prepared_replay_buffer["action"][s + self._shift:e], dtype=np.float32)
 
     def accessor(self, prompt_index: int):
         _, s, e = self._bounds(prompt_index)
+        e = e - self._shift                      # R1: the last stored observation has no following action
         prepared = self.sampler.prepared_replay_buffer
 
         def get(frames):
@@ -243,7 +255,7 @@ class PromptSource:
 
     def raw_lowdim(self, prompt_index: int, key: str) -> np.ndarray:
         _, s, e = self._bounds(prompt_index)
-        return np.asarray(self.sampler.prepared_replay_buffer[key][s:e])
+        return np.asarray(self.sampler.prepared_replay_buffer[key][s:e - self._shift])
 
     # -- prompt construction ----------------------------------------------------------------------
     def build_item(self, cp: pt.ChunkedPrompt, prompt_indices: Sequence[int]) -> dict:
@@ -262,14 +274,29 @@ class PromptSource:
         return self.dataset[int(prompt_index)]
 
     def verify_identity(self, prompt_index: int) -> dict:
-        """Max abs difference between our identity prompt and the native dataset prompt (expected 0)."""
+        """Max abs difference between our identity prompt and the native dataset prompt (expected 0).
+        r1_post_action: actions must equal the native actions shifted by one step (mine[t] == native[t+1]) and the
+        chunk first-frame observations must equal the native ones on the common chunks."""
         mine = self.build_item(pt.chunk_identity(self.raw_actions(prompt_index)), [prompt_index])["obs"]["prompt"]
         native = self.native_item(prompt_index)["obs"]["prompt"]
-        diffs = {"action": float((mine["action"] - native["action"]).abs().max())
-                 if mine["action"].shape == native["action"].shape else float("inf")}
+        if not self._shift:
+            diffs = {"action": float((mine["action"] - native["action"]).abs().max())
+                     if mine["action"].shape == native["action"].shape else float("inf")}
+            for k in self.prompt_obs_keys:
+                a, b = mine["obs"][k], native["obs"][k]
+                diffs[k] = float((a.float() - b.float()).abs().max()) if a.shape == b.shape else float("inf")
+            return diffs
+        _, s, e = self._bounds(prompt_index)
+        T = e - s
+        ma = mine["action"].reshape(-1, mine["action"].shape[-1])
+        na = native["action"].reshape(-1, native["action"].shape[-1])
+        diffs = {"action": float((ma[:T - 1] - na[1:T]).abs().max()) if len(ma) >= T - 1 and len(na) >= T
+                 else float("inf")}
         for k in self.prompt_obs_keys:
             a, b = mine["obs"][k], native["obs"][k]
-            diffs[k] = float((a.float() - b.float()).abs().max()) if a.shape == b.shape else float("inf")
+            m = min(a.shape[0], b.shape[0])
+            diffs[k] = (float((a[:m].float() - b[:m].float()).abs().max())
+                        if m > 0 and a.shape[1:] == b.shape[1:] and abs(a.shape[0] - b.shape[0]) <= 1 else float("inf"))
         return diffs
 
 

@@ -32,7 +32,7 @@ DEFAULT_KSP7: Dict = dict(
     d=768, dc=256, grid=7, grid_fine=14, spatial_tokens_s1=4,
     fine_level=True, window_fine_k=4, top_m=6,
     corr_scale_init=16.0, lam_tikhonov=0.5, irls_steps=3, sigma_init=0.15,
-    gap_dim=128, gap_tokens=4, setnet_dim=256, max_rank=50,
+    gap_dim=128, gap_tokens=4, setnet_dim=256, max_rank=50, prior_gain=4.0,
     # gate (spec §2.4, schedules §4)
     gamma=-0.1, zeta=1.1, beta_start=2.0 / 3.0, beta_end=1.0 / 3.0, beta_anneal=(0.4, 0.7), hard_phase_start=0.7,
     scorer_bias_init=2.0, use_gate=True, use_changepoint_feature=True,
@@ -120,7 +120,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.mem_type = nn.Parameter(torch.randn(4, d) * 0.02)       # s, a, p, spatial
             self.reader = GenericReader(d)
             din = 2 * d
-            self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'])
+            self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'], gain=cfg['prior_gain'])
             self.posterior = HindsightPosterior(din)
             self.prior_mlp = mlp(din, 256, 1) if cfg['mlp_prior'] else None
             self.n_cond = 21
@@ -137,7 +137,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.m_head = mlp(2 * c + 16, 128, 1)
             self.gap_pool = GapTokenPool(c, d, g, 2, cfg['gap_tokens'])
             din = 2 * c + 16
-            self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'])
+            self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'], gain=cfg['prior_gain'])
             self.posterior = HindsightPosterior(din)
             self.prior_mlp = mlp(din, 256, 1) if cfg['mlp_prior'] else None
             self.done_gap = nn.Parameter(torch.randn(cfg['gap_tokens'], d) * 0.02)

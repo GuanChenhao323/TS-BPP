@@ -142,13 +142,17 @@ class GapEncoder(nn.Module):
 
 # ---------------------------------------------------------------------------------------------------- progress
 def cumulative_link(d: torch.Tensor, z: torch.Tensor, c: torch.Tensor, valid: torch.Tensor,
-                    floor: float = 1e-3) -> torch.Tensor:
-    """Ordinal prior over n chunks + done (spec §3.7). d, z, valid (B, n). Returns probs (B, n + 1).
+                    floor: float = 1e-3, gain: float = 1.0) -> torch.Tensor:
+    """Ordinal prior over n chunks + done (spec §3.7, gain added 2026-10-12). d, z, valid (B, n). Returns (B, n + 1).
 
-    p(z > i) = sigmoid(c - sum_{j<=i} z_j softplus(d_j)); p(z = i) = p(z > i-1) - p(z > i); p(done) = p(z > n).
+    p(z > i) = sigmoid(gain * (c - sum_{j<=i} z_j softplus(d_j))); p(z = i) = p(z > i-1) - p(z > i);
+    p(done) = p(z > n). Semantics: p(z > i) = "key i already passed". softplus(d_j) is the evidence that key j is
+    NOT yet passed: d_j >> 0 stops the survival at j (the current key is j), d_j << 0 lets it pass through.
+    Without gain, p(z = 0) >= 1 - sigmoid(c), i.e. >= 12 % at c = 2, and the scalar c moves only ~lr per Adam step,
+    so the prior could never be confident beyond key 0 within a run; gain = 4 removes that floor (1 - sigmoid(8)).
     Dropped chunks (z ~ 0) receive ~0 mass by construction; monotone non-increasing survival."""
     inc = z * F.softplus(d.float()) * valid.float()
-    surv = torch.sigmoid(c.float() - torch.cumsum(inc, dim=1))                           # (B, n)
+    surv = torch.sigmoid(float(gain) * (c.float() - torch.cumsum(inc, dim=1)))           # (B, n)
     prev = torch.cat([torch.ones_like(surv[:, :1]), surv[:, :-1]], dim=1)
     pk = (prev - surv).clamp_min(0.0)
     p = torch.cat([pk, surv[:, -1:]], dim=1)
@@ -184,8 +188,10 @@ def _window_weights(w, ranks, z, valid, shift, fallback):
 
 
 class SetNetPrior(nn.Module):
-    def __init__(self, din: int, dset: int = 256, layers: int = 2, heads: int = 4, ffn: int = 512, max_rank: int = 50):
+    def __init__(self, din: int, dset: int = 256, layers: int = 2, heads: int = 4, ffn: int = 512, max_rank: int = 50,
+                 gain: float = 4.0):
         super().__init__()
+        self.gain = float(gain)
         self.inp = nn.Linear(din, dset)
         self.m_proj = nn.Linear(2, dset)
         self.table = nn.Parameter(torch.randn(max_rank + 1, dset) * 0.02)
@@ -199,7 +205,7 @@ class SetNetPrior(nn.Module):
         e = self.inp(x) + self.m_proj(extra.to(x.dtype)) + interp_table(self.table, ranks).to(x.dtype)
         h = self.enc(e, src_key_padding_mask=~valid)
         d = self.head(h).squeeze(-1)
-        return cumulative_link(d, z, self.c, valid)
+        return cumulative_link(d, z, self.c, valid, gain=self.gain)
 
 
 class HindsightPosterior(nn.Module):

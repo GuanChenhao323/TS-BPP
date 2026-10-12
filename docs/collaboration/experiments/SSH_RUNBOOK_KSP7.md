@@ -10,7 +10,7 @@
 
 You are the experiment executor for KSP v7.2 (from-scratch latent key programs with a Relational Gap Reader).
 
-**Repository**: https://github.com/chengu-123/TS-BPP, branch `cvpr27-dev` (never `main`). Commit results with clear
+**Repository**: https://github.com/chengu-123/TS-BPP.git (the repo moved; use this URL), branch `cvpr27-dev` (never `main`). Commit results with clear
 messages; large artifacts stay on the server (record path + SHA256).
 
 **Read first**: `docs/collaboration/ROLES.md`; `docs/collaboration/CORE.md`; `docs/collaboration/design/v7_2_FINAL_spec.md`;
@@ -53,6 +53,18 @@ messages; large artifacts stay on the server (record path + SHA256).
       are later reported with and without it.
 Commit `docs/collaboration/results/K7_P0_tests.md`. STOP on anything that is not a pure engineering fix.
 
+### Phase 0b — re-check after the P0 decisions (2026-10-12; ≤ 2 h)
+Decisions on the P0 STOP items (details: `docs/collaboration/results/K7_P0_decisions.md`):
+1. Cumulative link: the TEST was wrong (sign semantics) AND the prior had a real floor (p(z=0) ≥ 12 %); fixed with a
+   fixed gain 4 inside the sigmoid (`ksp7.prior_gain`). Re-run `pytest -q ksp7/tests/test_ksp7_server.py` → 24/24.
+2. Prompt time domain: KSP7 eval prompts now use the R1 domain by default (`--prompt-time-protocol r1_post_action`,
+   automatic for `--policy-kind ksp7`). Re-run check c of `tools/ksp7/checks/k7_p0_data_checks.py`
+   (`--skip a,b,d`; default `--c-time-protocol r1_post_action`) → must PASS (actions, metadata, changepoint, obs equal).
+3. Duplicate event frames: fixed in `ksp7/prompt_plan.py` (no dwell inside a gripper event's span; coinciding steps
+   reuse the frame). Re-run check a (`--skip b,c,d`): frames unique, no `t` loaded twice in the strips.
+Also re-run the pure tests (`pytest -q ksp/tests ksp7/tests -k "not server"`) and the eval tests. Commit
+`docs/collaboration/results/K7_P0b.md`, then continue directly with Phase 1 (no need to stop if everything passes).
+
 ### Phase 1 — smoke (≤ 1 day)
 Prepare + run on Combination, stage 1 and stage 2, `--smoke-steps 200` (the whole schedule runs inside the smoke):
 ```
@@ -79,7 +91,9 @@ Commit `docs/collaboration/results/K7_P1_smoke.md`.
    the diagnostics listed below, STOP and report; the method will be revised by Fable/Opus with the user.
 2. **S2 (stage 2) Combination** full run, same evaluation (run it even if S1 misses the gate; report both).
 3. **S2 Chain** full run (official 7 epochs), same evaluation; then **S1 Chain** if GPUs are free.
-4. Evaluate the BPP R1 checkpoints with the identical protocol (≥ 500 and 10 x 10) so every comparison is paired.
+4. Evaluate the BPP R1 checkpoints with the identical protocol (≥ 500 and 10 x 10) so every comparison is paired,
+   under BOTH prompt time domains (`--prompt-time-protocol r0_native` and `r1_post_action`); the HIGHER one is the
+   BPP baseline for every GO / paired comparison (conservative). KSP7 runs use `r1_post_action` (its default).
 Report per suite: success with Wilson 95% CI, paired difference vs BPP R1 (bootstrap), PACE taxonomy (wrong-stage /
 wrong-target / wrong-grasp), kept fraction, event recall of the kept keys, VOC of prior and belief, Combination with and
 without the overlapping task (P0.3d). Commit `docs/collaboration/results/K7_P2_main.md`.

@@ -26,9 +26,9 @@ class PromptPlan:
     first_steps: np.ndarray     # (n,) step index of the first frame of each chunk
     event_steps: np.ndarray     # (n,) step index of the event frame or -1
     post_steps: np.ndarray      # (n,) step index of the post-configuration frame
-    frame_steps: np.ndarray     # (n + E,) unique frames to load: first frames, then event frames (chunk order)
+    frame_steps: np.ndarray     # (F,) unique frames to load: first frames, then new event frames (chunk order)
     post_index: np.ndarray      # (n,) index into frame_steps of each chunk's post frame
-    event_index: np.ndarray     # (n,) index into frame_steps of each chunk's event frame or -1
+    event_index: np.ndarray     # (n,) index into frame_steps of each chunk's event frame or -1 (may be < n)
     changepoint: np.ndarray     # (n,) standardised changepoint score
     chunk_actions: np.ndarray   # (n, chunk, 10) raw actions, zero-padded
 
@@ -55,7 +55,8 @@ def _gripper_signs(actions: np.ndarray, threshold: float = 0.5) -> np.ndarray:
 def event_steps_per_chunk(actions: np.ndarray, chunk: int = 20, gripper_threshold: float = 0.5,
                           dwell_ratio: float = 0.1, event_offset: int = 0) -> np.ndarray:
     """(n,) event step per chunk or -1. `event_offset` shifts a gripper event later (fingers need a few steps to
-    close/open); the shifted step is clipped to the sequence, not to the chunk."""
+    close/open); the shifted step is clipped to the sequence, not to the chunk. A dwell is never selected inside the
+    span already covered by an earlier gripper event (up to its event frame + event_offset)."""
     a = np.asarray(actions, dtype=np.float64)
     T = len(a)
     n = int(np.ceil(T / chunk))
@@ -67,17 +68,28 @@ def event_steps_per_chunk(actions: np.ndarray, chunk: int = 20, gripper_threshol
     moving = speed[speed > 0]
     med = float(np.median(moving)) if moving.size else 0.0
     out = np.full(n, -1, dtype=np.int64)
+    covered = -1        # last step belonging to an earlier gripper event (actuation pause + offset frame)
     for i in range(n):
         lo, hi = i * chunk, min((i + 1) * chunk, T)
         idx = np.nonzero(change[lo:hi])[0]
         if idx.size:
             out[i] = min(lo + int(idx[0]) + int(event_offset), T - 1)
+            # the arm pauses while the fingers move: a dwell in [change, event frame + offset] is the SAME physical
+            # event, so later chunks must not re-select it (P0 finding 2026-10-12: duplicate key frames)
+            covered = max(covered, min(int(out[i]) + int(event_offset), T - 1))
             continue
         if med > 0:
-            seg = speed[lo:hi]
+            lo_d = max(lo, covered + 1)
+            if covered >= 0 and lo_d == covered + 1:
+                # ... including the rest of a pause that is contiguous with that event
+                while lo_d < hi and speed[lo_d] < dwell_ratio * med:
+                    lo_d += 1
+            if lo_d >= hi:
+                continue
+            seg = speed[lo_d:hi]
             j = int(np.argmin(seg))
             if seg[j] < dwell_ratio * med:
-                out[i] = lo + j
+                out[i] = lo_d + j
     return out
 
 
@@ -111,14 +123,19 @@ def plan_prompt(actions: np.ndarray, chunk: int = 20, gripper_threshold: float =
             post[i] = first[i + 1]
         else:
             post[i] = T - 1
-    ev_list: List[int] = [int(e) for e in events if e >= 0]
-    frame_steps = np.concatenate([first, np.asarray(ev_list, dtype=np.int64)])
+    # unique frames: an event step that coincides with an already-listed frame (e.g. a shifted gripper event landing
+    # on the next chunk's first frame) reuses that frame instead of loading the same image twice
+    steps: List[int] = [int(x) for x in first]
     event_index = np.full(n, -1, dtype=np.int64)
-    k = n
     for i in range(n):
         if events[i] >= 0:
-            event_index[i] = k
-            k += 1
+            e = int(events[i])
+            if e in steps:
+                event_index[i] = steps.index(e)
+            else:
+                steps.append(e)
+                event_index[i] = len(steps) - 1
+    frame_steps = np.asarray(steps, dtype=np.int64)
     post_index = np.empty(n, dtype=np.int64)
     for i in range(n):
         if events[i] >= 0:

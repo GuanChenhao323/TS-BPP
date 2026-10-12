@@ -34,13 +34,14 @@ def test_plan_bookkeeping():
     p = plan_prompt(a, 20, event_offset=0)
     assert p.n == 10
     assert list(p.first_steps) == list(range(0, 200, 20))
-    # frame list = first frames then event frames in chunk order
-    ev = [e for e in p.event_steps if e >= 0]
+    # frame list = first frames then (new) event frames in chunk order; all unique
+    ev = [e for e in p.event_steps if e >= 0 and e % 20 != 0]      # events on a first frame reuse it (dwell at 120)
     assert list(p.frame_steps[:10]) == list(range(0, 200, 20)) and list(p.frame_steps[10:10 + len(ev)]) == ev
+    assert len(set(p.frame_steps.tolist())) == len(p.frame_steps)
     for i in range(p.n):
         assert p.frame_steps[p.post_index[i]] == p.post_steps[i]
         if p.event_steps[i] >= 0:
-            assert p.post_steps[i] == p.event_steps[i] and p.event_index[i] >= 10
+            assert p.post_steps[i] == p.event_steps[i] and p.frame_steps[p.event_index[i]] == p.event_steps[i]
         elif i + 1 < p.n:
             assert p.post_steps[i] == p.first_steps[i + 1]
     assert p.post_steps[-1] == 199 or p.event_steps[-1] >= 0
@@ -62,3 +63,27 @@ def test_no_events():
     assert (p.event_steps == -1).all() and len(p.frame_steps) == 11   # n first frames + last step
     meta = p.as_metadata()
     assert meta['ksp7_n'][0] == 10 and meta['ksp7_post_index'].shape == (10,)
+
+
+def test_shifted_gripper_event_not_reselected_as_dwell():
+    # close at 97 (chunk 4) -> event frame 101 (chunk 5); the arm pauses 95..106 while the fingers close.
+    a = demo(close_at=97, open_at=165, dwell=(95, 107))
+    ev = event_steps_per_chunk(a, 20, event_offset=4)
+    assert ev[4] == 101
+    assert ev[5] == -1                       # the actuation pause is not a second key
+    p = plan_prompt(a, 20, event_offset=4)
+    assert len(set(p.frame_steps.tolist())) == len(p.frame_steps)
+
+
+def test_dwell_after_covered_span_still_detected():
+    a = demo(close_at=97, open_at=165, dwell=(95, 107))
+    a[112:116, :3] = 0.0                     # a separate later pause inside chunk 5
+    ev = event_steps_per_chunk(a, 20, event_offset=4)
+    assert 112 <= ev[5] < 116
+
+
+def test_event_on_next_first_frame_reuses_frame():
+    a = demo(close_at=96, open_at=165, dwell=(0, 0))
+    p = plan_prompt(a, 20, event_offset=4)
+    assert p.event_steps[4] == 100 and p.event_index[4] == 5 and p.post_index[4] == 5
+    assert len(set(p.frame_steps.tolist())) == len(p.frame_steps)

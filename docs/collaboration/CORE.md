@@ -57,6 +57,8 @@
 
 ## 7. 状态与待决
 - [x] v7.2 规格定稿；两阶段代码、评测支持、Fable 代码审查与修复全部完成并推送。
-- [ ] 下一步：把 `experiments/SSH_RUNBOOK_KSP7.md` 交给 SSH 代理，从 P0 开始。
+- [x] P0 完成（`results/K7_P0_tests.md`）；3 个问题已决定并修复（`results/K7_P0_decisions.md`）：先验累积链接加增益 4（原式 p(z=0) 至少 12%）、
+  KSP7 评测 prompt 用 R1 时间域（BPP R1 两种域都评、取高者）、事件帧去重。
+- [ ] 下一步：SSH 代理跑 Phase 0b 复查 → Phase 1 冒烟。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。
 - 风险：从头训练隐变量模型的收敛/课程敏感；单 seed 方差；真机数据尚未采集。遇到问题一律诊断并改进方案，不回退。
