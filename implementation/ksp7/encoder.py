@@ -364,11 +364,16 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         return toks, pens, width_now
 
     # ------------------------------------------------------------------------------------------- B: read
-    def read(self, obs: dict, comp: dict, actions: Optional[torch.Tensor] = None, mode: str = 'train') -> tuple:
+    def encode_current(self, obs: dict) -> tuple:
+        """ViT + proprio tokens of the current observation; reuse it for several reads (counterfactual)."""
+        return self._current(obs)
+
+    def read(self, obs: Optional[dict], comp: dict, actions: Optional[torch.Tensor] = None, mode: str = 'train',
+             current: Optional[tuple] = None) -> tuple:
         """mode: 'train' (window from the hindsight posterior / scheduled prior), 'swap' (counterfactual: window from
-        the posterior on the swapped prompt, no gradient into it), 'eval' (window from the filtered belief)."""
-        cur, pens, width_now = self._current(obs)
-        B = cur.shape[0]
+        the posterior on the swapped prompt, no gradient into it), 'eval' (window from the filtered belief).
+        `current` = encode_current(obs) to avoid re-encoding the same observation."""
+        cur, pens, width_now = current if current is not None else self._current(obs)
         if self.stage == 1:
             return self._read_s1(cur, comp, actions, mode)
         return self._read_s2(cur, pens, width_now, comp, actions, mode)
@@ -395,12 +400,14 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             j = torch.rand(B, 1, device=p.device) < cfg['jitter_p']
             sgn = torch.where(torch.rand(B, 1, device=p.device) < 0.5, -1.0, 1.0)
             shift = torch.where(j, sgn, shift)
-        wt = self._shifted_window(w, ranks, z, valid, shift)
-        wn = self._shifted_window(w, ranks, z, valid, shift + 1.0)
+        base = self._shifted_window(w, ranks, z, valid, torch.zeros_like(shift))
+        wt = self._shifted_window(w, ranks, z, valid, shift, fallback=base)          # jitter off the ends -> unshifted
+        base_n = self._shifted_window(w, ranks, z, valid, torch.ones_like(shift))
+        wn = self._shifted_window(w, ranks, z, valid, shift + 1.0, fallback=base_n)
         return w, wt, wn
 
     @staticmethod
-    def _shifted_window(w, ranks, z, valid, shift):
+    def _shifted_window(w, ranks, z, valid, shift, fallback=None):
         B = w.shape[0]
         r = ranks.expand(B, -1)
         zz = z.expand(B, -1)
@@ -408,7 +415,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         out = []
         for s in torch.unique(shift).tolist():
             rows = (shift[:, 0] == s)
-            o = window_weights(w[rows], r[rows], zz[rows], vv[rows], shift=float(s))
+            o = window_weights(w[rows], r[rows], zz[rows], vv[rows], shift=float(s),
+                               fallback=None if fallback is None else fallback[rows])
             out.append((rows, o))
         res = torch.zeros_like(w, dtype=torch.float32)
         for rows, o in out:
@@ -417,7 +425,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
 
     def _priors(self, x, extra, comp, B):
         z = comp['z'].unsqueeze(0).expand(B, -1)
-        valid = torch.ones_like(z, dtype=torch.bool)
+        # deterministic keep as the set mask: training sees the same candidate set as the compacted test prompt
+        valid = comp['keep'].unsqueeze(0).expand(B, -1).bool()
         ranks = comp['ranks'].detach().unsqueeze(0).expand(B, -1)
         if self.prior_mlp is not None:
             logit = self.prior_mlp(x).squeeze(-1).float() + torch.log(z.float().clamp_min(1e-6))

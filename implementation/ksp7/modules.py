@@ -119,6 +119,8 @@ def relational_maps(f_cur: torch.Tensor, f_key: torch.Tensor, coords: torch.Tens
     fc = f_cur.unsqueeze(1).expand(B, K, Na, f_cur.shape[-1])
     gmap = torch.cat([fc - f_tilde, fc * f_tilde, maxcos.unsqueeze(-1), mut_hat.unsqueeze(-1), d_hat, ego_hat,
                       obj_hat, obj_hat.norm(dim=-1, keepdim=True), coords.expand(B, K, Na, 2)], dim=-1)
+    if gmap.is_cuda and torch.is_autocast_enabled():
+        gmap = gmap.to(torch.get_autocast_gpu_dtype())          # memory: (B, K, 49, 523) in bf16
     return dict(gmap=gmap, theta=theta, e_ego=e_ego, e_obj=e_obj, conf=conf.mean(-1), maxcos=maxcos)
 
 
@@ -155,8 +157,13 @@ def cumulative_link(d: torch.Tensor, z: torch.Tensor, c: torch.Tensor, valid: to
     return p / p.sum(dim=1, keepdim=True)
 
 
-def window_weights(w: torch.Tensor, ranks: torch.Tensor, z: torch.Tensor, valid: torch.Tensor, shift: float = 0.0
-                   ) -> torch.Tensor:
+def window_weights(w: torch.Tensor, ranks: torch.Tensor, z: torch.Tensor, valid: torch.Tensor, shift: float = 0.0,
+                   fallback: Optional[torch.Tensor] = None) -> torch.Tensor:
+    with torch.autocast(device_type=w.device.type, enabled=False):
+        return _window_weights(w.float(), ranks.float(), z.float(), valid, shift, fallback)
+
+
+def _window_weights(w, ranks, z, valid, shift, fallback):
     """Smooth state weights w (B, n+1) through the triangular kernel on soft ranks (spec §3.8).
 
     Returns w~ (B, n+1) over chunks + done: w~_i ∝ z_i sum_j w_j kappa(r_i - (r_j + shift)), kappa(d) = max(0, 1 - |d|)
@@ -170,9 +177,10 @@ def window_weights(w: torch.Tensor, ranks: torch.Tensor, z: torch.Tensor, valid:
     gate = torch.cat([z * valid.float(), torch.ones_like(z[:, :1])], dim=1)
     out = gate * torch.einsum('bij,bj->bi', kern, w.float())
     s = out.sum(dim=1, keepdim=True)
-    done = torch.zeros_like(out)
-    done[:, -1] = 1.0
-    return torch.where(s > 1e-8, out / s.clamp_min(1e-8), done)
+    if fallback is None:
+        fallback = torch.zeros_like(out)
+        fallback[:, -1] = 1.0
+    return torch.where(s > 1e-8, out / s.clamp_min(1e-8), fallback.float())
 
 
 class SetNetPrior(nn.Module):

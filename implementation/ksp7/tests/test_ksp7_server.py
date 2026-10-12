@@ -268,3 +268,52 @@ def test_bf16_cuda_end_to_end():
         loss = cond.float().pow(2).mean() + enc.touch()
     loss.backward()
     assert torch.isfinite(cond.float()).all()
+
+
+# ----------------------------------------------------------------------------------------------- review fixes
+def test_filter_limits():
+    enc = build_encoder(2)
+    enc.eval()
+    enc.start_filter((0.6, 0.3, 0.1))
+    p = torch.full((1, 5), 0.2)
+    b1 = enc._filter(p)                                   # uniform likelihood -> pure prediction from e_1
+    assert float(b1[0, 0]) == pytest.approx(0.6, abs=1e-5) and float(b1[0, 1]) == pytest.approx(0.3, abs=1e-5)
+    enc.belief = torch.tensor([[0.0, 0.0, 1.0, 0.0, 0.0]])
+    back = torch.tensor([[0.96, 0.01, 0.01, 0.01, 0.01]])
+    assert float(enc._filter(back)[0, :2].sum()) > 0.5   # strong evidence pulls the belief back (eps back-jump)
+    enc.cfg['eps_backjump'] = 0.0
+    enc.belief = torch.tensor([[0.0, 0.0, 1.0, 0.0, 0.0]])
+    assert float(enc._filter(back)[0, :2].sum()) < 1e-6  # eps = 0: monotone
+
+
+def test_prior_same_on_full_masked_and_compact_prompt():
+    enc = build_encoder(2, fine_level=False)
+    enc.eval()
+    prompt, n = make_prompt()
+    obs = make_obs(B=2)
+    with torch.no_grad():
+        full = enc.compile_prompt(prompt)
+        keep = torch.zeros_like(full['keep'])
+        keep[::2] = True                                  # drop every other chunk
+        full['keep'] = keep
+        full['z'] = keep.float()
+        full['ranks'] = torch.cumsum(full['z'], 0)
+        comp = KSP7ObsEncoder._compact(dict(full))
+        comp['ranks'] = torch.cumsum(comp['z'], 0)
+        cur = enc.encode_current(obs)
+        _, a_full = enc.read(None, full, actions=None, mode='swap', current=cur)
+        _, a_comp = enc.read(None, comp, actions=None, mode='swap', current=cur)
+    idx = keep.nonzero().squeeze(-1)
+    pf = torch.cat([a_full['p'][:, idx], a_full['p'][:, -1:]], dim=1)
+    assert torch.allclose(pf, a_comp['p'], atol=1e-4), (pf - a_comp['p']).abs().max()
+
+
+def test_jitter_off_the_end_falls_back_to_unshifted():
+    enc = build_encoder(2)
+    ranks = torch.arange(1, 4, dtype=torch.float32).unsqueeze(0)
+    z = torch.ones(1, 3)
+    valid = torch.ones(1, 3, dtype=torch.bool)
+    w = torch.tensor([[1.0, 0.0, 0.0, 0.0]])             # all mass on the first key
+    base = enc._shifted_window(w, ranks, z, valid, torch.zeros(1, 1))
+    out = enc._shifted_window(w, ranks, z, valid, torch.full((1, 1), -1.0), fallback=base)
+    assert torch.allclose(out, base)                     # not a done one-hot

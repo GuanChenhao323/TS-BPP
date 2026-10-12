@@ -22,7 +22,7 @@ DEFAULT_TRAIN7 = dict(
     beta_kl=0.1, kl_ramp=(0.1, 0.4), kl_reverse=0.05,
     use_cf=True, beta_cf=0.1, cf_ramp=(0.2, 0.4), cf_fraction=0.5, cf_margin=0.1,
     total_train_steps=None, log_every=50, log_path=None, feasibility_key='action_feasible',
-    trans_window=48, control_period=12,
+    trans_window=48, control_period=12, trans_start=0.7,
 )
 
 
@@ -58,6 +58,8 @@ class KSP7Policy(DiffusionUnetPolicy):
         self.register_buffer('trans_sum', torch.zeros(2, dtype=torch.float64))   # [sum delta-rank, sum delta-t]
         self.ksp_total_train_steps: Optional[int] = cfg['total_train_steps']
         self._cf_cache: Optional[dict] = None
+        if self.train_diffusion_n_samples != 1:
+            raise ValueError('KSP7 assumes train_diffusion_n_samples == 1 (LIBERO config)')
 
     # ------------------------------------------------------------------------------------------------ utils
     def ksp_progress(self) -> float:
@@ -120,7 +122,8 @@ class KSP7Policy(DiffusionUnetPolicy):
         prompt = obs.pop('prompt')
         comp = enc.compile_prompt(self._prep_prompt(prompt))
         nactions = self.normalizer['action'].normalize(batch['action'])
-        cond, aux = enc.read(obs, comp, actions=nactions, mode='train')
+        current = enc.encode_current(obs)
+        cond, aux = enc.read(None, comp, actions=nactions, mode='train', current=current)
 
         feas = batch.get(c['feasibility_key']) if isinstance(batch, dict) else None
         noise = torch.randn(nactions.shape, device=nactions.device)
@@ -162,7 +165,7 @@ class KSP7Policy(DiffusionUnetPolicy):
             cache = self._cf_cache
             if (c['use_cf'] and cache is not None and beta_cf > 0
                     and torch.rand(()) < c['cf_fraction']):
-                cond_s, _ = enc.read(obs, cache, actions=nactions, mode='swap')
+                cond_s, _ = enc.read(None, cache, actions=nactions, mode='swap', current=current)
                 l_swap = diff_loss(cond_s)
                 margin = c['cf_margin'] * l_diff.detach()
                 l_cf = F.relu(l_diff + margin - l_swap)
@@ -170,7 +173,8 @@ class KSP7Policy(DiffusionUnetPolicy):
                 logs.update(l_swap=float(l_swap.detach()), l_cf=float(l_cf.detach()))
             self._cf_cache = _detach(comp)
             loss = loss + enc.touch()
-            self._update_transitions(batch, aux, comp)
+            if progress >= float(c['trans_start']):     # sharp posteriors only (hard-gate phase); rank-0 buffer
+                self._update_transitions(batch, aux, comp)
             with torch.no_grad():
                 self.ksp_step += 1
             step = int(self.ksp_step.item())

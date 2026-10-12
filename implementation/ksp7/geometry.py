@@ -63,7 +63,11 @@ def fit_similarity_irls(mu: torch.Tensor, w0: torch.Tensor, coords: torch.Tensor
     mu (..., N, 2) target positions of the cells; w0 (..., N) initial weights >= 0; coords (N, 2); sigma scalar tensor.
     Returns theta (..., 4) and the final weights (..., N). Computed in float32 (closed form 4x4 solves).
     """
-    mu, w0 = mu.float(), w0.float()
+    with torch.autocast(device_type=mu.device.type, enabled=False):
+        return _fit(mu.float(), w0.float(), coords.float(), lam, sigma.float(), steps)
+
+
+def _fit(mu, w0, coords, lam, sigma, steps):
     coords = coords.to(mu)
     r1, r2, xtx = _design(coords)
     eye = torch.eye(4, device=mu.device, dtype=mu.dtype)
