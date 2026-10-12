@@ -1,0 +1,417 @@
+<title>Key-Program Prompting v7</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* Layout: a single wide paper-style method figure (scrolls inside its frame on phones), then a short legend and a belief figure. */
+:root {
+  --bg: #f6f7f5;
+  --panel: #ffffff;
+  --fg: #1d2421;
+  --muted: #5d6762;
+  --line: #c9d0cc;
+  --a: #2e7d6f;        /* new A: tokenizer */
+  --a-soft: #dcefe9;
+  --z: #b9741a;        /* latent progress */
+  --z-soft: #f7e8d2;
+  --b: #3b5b9a;        /* new B: reader */
+  --b-soft: #e0e7f5;
+  --c: #6b7280;        /* unchanged diffusion head */
+  --c-soft: #eceef1;
+  --train: #b4462f;    /* training-only paths */
+  --sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131715; --panel: #1b201e; --fg: #e5ebe8; --muted: #9aa5a0; --line: #38413d;
+    --a: #5cc0ad; --a-soft: #1d3a34; --z: #e2a24d; --z-soft: #3d2d17; --b: #8aa7e6; --b-soft: #1f2a42;
+    --c: #a3aab5; --c-soft: #262a30; --train: #e9806a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131715; --panel: #1b201e; --fg: #e5ebe8; --muted: #9aa5a0; --line: #38413d;
+  --a: #5cc0ad; --a-soft: #1d3a34; --z: #e2a24d; --z-soft: #3d2d17; --b: #8aa7e6; --b-soft: #1f2a42;
+  --c: #a3aab5; --c-soft: #262a30; --train: #e9806a; color-scheme: dark;
+}
+html, body { background: var(--bg); color: var(--fg); }
+body { font-family: var(--sans); font-size: 15px; line-height: 1.6; padding-inline: 16px; padding-block: 24px 48px; }
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 28px; }
+header h1 { font-size: 26px; font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 70ch; }
+.eq { font-family: var(--mono); font-size: 13.5px; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+      border-radius: 6px; padding: 10px 14px; overflow-x: auto; white-space: normal; line-height: 1.8; }
+.figure { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.figure svg { display: block; min-width: 1120px; width: 100%; height: auto; }
+.caption { color: var(--muted); font-size: 13.5px; margin: 0; max-width: 90ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 13.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 26px; height: 12px; border-radius: 2px; display: inline-block; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.step { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.step h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.step p { margin: 0; font-size: 14px; color: var(--fg); }
+.tag { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+h2 { font-size: 18px; margin: 0; font-weight: 600; }
+
+/* SVG styling through tokens */
+svg text { font-family: var(--sans); fill: var(--fg); }
+svg .t-title { font-size: 17px; font-weight: 600; }
+svg .t-sub { font-size: 12.5px; fill: var(--muted); }
+svg .t-lab { font-size: 13px; }
+svg .t-sm { font-size: 11.5px; fill: var(--muted); }
+svg .t-math { font-family: var(--mono); font-size: 12.5px; }
+svg .t-math-sm { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+svg .panel-a { fill: var(--a-soft); stroke: var(--a); }
+svg .panel-z { fill: var(--z-soft); stroke: var(--z); }
+svg .panel-b { fill: var(--b-soft); stroke: var(--b); }
+svg .panel-c { fill: var(--c-soft); stroke: var(--c); }
+svg .box { fill: var(--panel); stroke: var(--line); }
+svg .box-a { fill: var(--panel); stroke: var(--a); }
+svg .box-z { fill: var(--panel); stroke: var(--z); }
+svg .box-b { fill: var(--panel); stroke: var(--b); }
+svg .box-c { fill: var(--panel); stroke: var(--c); }
+svg .tok-a { fill: var(--a); }
+svg .tok-a-soft { fill: var(--a-soft); stroke: var(--a); }
+svg .tok-b { fill: var(--b); }
+svg .tok-z { fill: var(--z); }
+svg .tok-c { fill: var(--c); }
+svg .faded { opacity: 0.28; }
+svg .arrow { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+svg .arrow-train { stroke: var(--train); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+svg .arrow-z { stroke: var(--z); stroke-width: 1.6; fill: none; }
+svg .win { fill: none; stroke: var(--z); stroke-width: 2; stroke-dasharray: 6 3; }
+svg .frame { fill: var(--c-soft); stroke: var(--c); }
+svg .frame-ev { fill: var(--z-soft); stroke: var(--z); }
+svg .grid-cell { fill: var(--a); opacity: 0.55; }
+svg .grid-cell-b { fill: var(--b); opacity: 0.55; }
+svg .mk-fg { fill: var(--fg); }
+svg .mk-train { fill: var(--train); }
+svg .mk-z { fill: var(--z); }
+svg .heat { fill: var(--z); }
+svg .gridline { stroke: var(--line); stroke-width: 1; }
+@media (prefers-reduced-motion: no-preference) { .figure { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="tag">KSP · v7.1 proposal · overview</span>
+    <h1>Key-Program Prompting：把行为提示当作"关键构型程序"来推断</h1>
+    <p>新 A 把示范编译成少数几个带空间描述的 key；新 B 对每个 key 显式算出"它在我视野的哪里"（关联）和"还差什么"（差异），进度由残差推断，动作去消除到下一个 key 的残差。C（扩散 U-Net）不变，只加宽条件输入。红色虚线只在训练时存在。</p>
+  </header>
+
+  <div class="eq">p(a<sub>t:t+H</sub> | o<sub>t</sub>, P) = Σ<sub>z</sub> p(z | o<sub>t</sub>, P) · p(a<sub>t:t+H</sub> | o<sub>t</sub>, Win(P, z))  &nbsp;&nbsp;·&nbsp;&nbsp;  L = L<sub>diff</sub> + β<sub>KL</sub>·KL(sg[q] ‖ p) + λ·Σ<sub>i</sub>π<sub>i</sub>  &nbsp;&nbsp;·&nbsp;&nbsp; count keys, not seconds; act on the gap to the next key</div>
+
+  <div class="figure" role="img" aria-label="v7.1 方法总览图：(a) 关键状态编译器，(b) 关系残差读取器，(c) 进度推断与扩散头">
+    <svg viewBox="0 0 1400 760" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-fg"/></marker>
+        <marker id="ah-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-train"/></marker>
+        <marker id="ah-z" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-z"/></marker>
+      </defs>
+
+      <!-- ===================== (a) Tokenizer ===================== -->
+      <rect x="16" y="16" width="480" height="728" rx="10" class="panel-a" stroke-width="1.5"/>
+      <text x="34" y="46" class="t-title">(a) Key-Set Tokenizer · 新 A</text>
+      <text x="34" y="66" class="t-sub">示范 → 每秒一块 → 带空间描述的候选 key 集合 → 学出的门只留 key</text>
+
+      <!-- demo timeline -->
+      <text x="34" y="98" class="t-lab">示范 prompt（20 Hz 动作，1 Hz 分块）</text>
+      <g id="chunks">
+        <!-- 7 chunks, event frames on chunk 1, 3, 5 -->
+        <rect x="34"  y="110" width="58" height="40" rx="4" class="frame"/>
+        <rect x="98"  y="110" width="58" height="40" rx="4" class="frame"/>
+        <rect x="162" y="110" width="58" height="40" rx="4" class="frame"/>
+        <rect x="226" y="110" width="58" height="40" rx="4" class="frame"/>
+        <rect x="290" y="110" width="58" height="40" rx="4" class="frame"/>
+        <rect x="354" y="110" width="58" height="40" rx="4" class="frame"/>
+        <rect x="418" y="110" width="58" height="40" rx="4" class="frame"/>
+        <text x="63"  y="135" class="t-sm" text-anchor="middle">0–1s</text>
+        <text x="127" y="135" class="t-sm" text-anchor="middle">1–2s</text>
+        <text x="191" y="135" class="t-sm" text-anchor="middle">2–3s</text>
+        <text x="255" y="135" class="t-sm" text-anchor="middle">3–4s</text>
+        <text x="319" y="135" class="t-sm" text-anchor="middle">4–5s</text>
+        <text x="383" y="135" class="t-sm" text-anchor="middle">5–6s</text>
+        <text x="447" y="135" class="t-sm" text-anchor="middle">6–7s</text>
+        <!-- event markers -->
+        <path d="M127,104 l6,-8 l6,8 z" class="mk-z"/>
+        <path d="M255,104 l6,-8 l6,8 z" class="mk-z" transform="translate(-6,0)"/>
+        <path d="M383,104 l6,-8 l6,8 z" class="mk-z" transform="translate(-6,0)"/>
+      </g>
+      <text x="34" y="170" class="t-sm">▲ 块内事件帧：夹爪开合 / 停顿那一刻（由动作自动找到，约 30–40% 的块有）</text>
+
+      <!-- per-chunk encoding -->
+      <rect x="34" y="186" width="444" height="236" rx="8" class="box-a"/>
+      <text x="50" y="210" class="t-lab" font-weight="600">每个候选块 i 编码成一组 token T<tspan font-size="10" dy="3">i</tspan></text>
+      <!-- frames -->
+      <rect x="50" y="226" width="60" height="44" rx="3" class="frame"/>
+      <text x="80" y="252" class="t-sm" text-anchor="middle">首帧</text>
+      <rect x="50" y="278" width="60" height="44" rx="3" class="frame-ev"/>
+      <text x="80" y="304" class="t-sm" text-anchor="middle">事件帧</text>
+      <path d="M112,262 L150,262" class="arrow" marker-end="url(#ah)"/>
+      <path d="M112,300 L150,300" class="arrow" marker-end="url(#ah)"/>
+      <rect x="152" y="236" width="76" height="76" rx="4" class="box"/>
+      <text x="190" y="266" class="t-lab" text-anchor="middle">ViT</text>
+      <text x="190" y="284" class="t-sm" text-anchor="middle">CLIP · 每相机</text>
+      <text x="190" y="300" class="t-sm" text-anchor="middle">倒数第二层</text>
+      <path d="M230,274 L262,274" class="arrow" marker-end="url(#ah)"/>
+      <!-- token set -->
+      <g transform="translate(266,224)">
+        <rect x="0" y="0" width="22" height="22" rx="3" class="tok-a"/><text x="11" y="15" text-anchor="middle" class="t-sm" style="fill:var(--panel)">s</text>
+        <rect x="28" y="0" width="22" height="22" rx="3" class="tok-a"/><text x="39" y="15" text-anchor="middle" class="t-sm" style="fill:var(--panel)">a</text>
+        <rect x="56" y="0" width="22" height="22" rx="3" class="tok-a"/><text x="67" y="15" text-anchor="middle" class="t-sm" style="fill:var(--panel)">p</text>
+        <text x="86" y="15" class="t-sm">汇总 / 动作 / 相对位姿</text>
+        <!-- 4x4 grids: cam1, cam2 -->
+        <g transform="translate(0,34)">
+          <rect x="0" y="0" width="56" height="56" class="tok-a-soft"/>
+          <g class="grid-cell">
+            <rect x="2" y="2" width="12" height="12"/><rect x="16" y="2" width="12" height="12"/><rect x="30" y="2" width="12" height="12"/><rect x="44" y="2" width="10" height="12"/>
+            <rect x="2" y="16" width="12" height="12"/><rect x="16" y="16" width="12" height="12"/><rect x="30" y="16" width="12" height="12"/><rect x="44" y="16" width="10" height="12"/>
+            <rect x="2" y="30" width="12" height="12"/><rect x="16" y="30" width="12" height="12"/><rect x="30" y="30" width="12" height="12"/><rect x="44" y="30" width="10" height="12"/>
+            <rect x="2" y="44" width="12" height="10"/><rect x="16" y="44" width="12" height="10"/><rect x="30" y="44" width="12" height="10"/><rect x="44" y="44" width="10" height="10"/>
+          </g>
+          <rect x="66" y="0" width="56" height="56" class="tok-a-soft"/>
+          <g class="grid-cell" transform="translate(66,0)">
+            <rect x="2" y="2" width="12" height="12"/><rect x="16" y="2" width="12" height="12"/><rect x="30" y="2" width="12" height="12"/><rect x="44" y="2" width="10" height="12"/>
+            <rect x="2" y="16" width="12" height="12"/><rect x="16" y="16" width="12" height="12"/><rect x="30" y="16" width="12" height="12"/><rect x="44" y="16" width="10" height="12"/>
+            <rect x="2" y="30" width="12" height="12"/><rect x="16" y="30" width="12" height="12"/><rect x="30" y="30" width="12" height="12"/><rect x="44" y="30" width="10" height="12"/>
+            <rect x="2" y="44" width="12" height="10"/><rect x="16" y="44" width="12" height="10"/><rect x="30" y="44" width="12" height="10"/><rect x="44" y="44" width="10" height="10"/>
+          </g>
+        </g>
+        <text x="0" y="106" class="t-sm">4×4 空间 token × 2 相机，带 2D 位置</text>
+        <text x="0" y="122" class="t-sm">首帧 32 个 + 事件帧 32 个（若有）</text>
+      </g>
+      <text x="50" y="372" class="t-sm">key = 关键时刻"什么东西在夹爪的哪个相对位置"，是一个场景构型，</text>
+      <text x="50" y="390" class="t-sm">不再是一个 CLS 向量；位姿只用相对量，UMI 可直接用</text>
+      <text x="50" y="412" class="t-math-sm">T_i = {s_i, a_i, p_i} ∪ V_i^first ∪ V_i^event  (3 + 32 + 32)</text>
+
+      <!-- scorer + gate -->
+      <path d="M256,424 L256,446" class="arrow" marker-end="url(#ah)"/>
+      <rect x="34" y="448" width="444" height="92" rx="8" class="box-a"/>
+      <text x="50" y="472" class="t-lab" font-weight="600">打分器（不看位置）→ hard-concrete 门 z<tspan font-size="10" dy="3">i</tspan></text>
+      <text x="50" y="492" class="t-sm">每留一个 key 罚 λ：只有"去掉它动作就预测不准"的块才留下</text>
+      <text x="50" y="512" class="t-math">rank r_i = Σ_{j≤i} z_j   （按"第几个 key"计时，不按秒）</text>
+      <text x="50" y="530" class="t-sm">训练中从全开逐渐收紧到稀疏；推理时被丢的块直接删除</text>
+
+      <!-- resulting keys -->
+      <path d="M256,542 L256,566" class="arrow" marker-end="url(#ah)"/>
+      <text x="34" y="584" class="t-lab">编译结果：K 个 key（实心）+ 被删的冗余块（淡）</text>
+      <g transform="translate(34,596)">
+        <rect x="0"   y="0" width="52" height="40" rx="4" class="tok-a"/>
+        <rect x="60"  y="0" width="52" height="40" rx="4" class="tok-a"/>
+        <rect x="120" y="0" width="52" height="40" rx="4" class="tok-a faded"/>
+        <rect x="180" y="0" width="52" height="40" rx="4" class="tok-a"/>
+        <rect x="240" y="0" width="52" height="40" rx="4" class="tok-a faded"/>
+        <rect x="300" y="0" width="52" height="40" rx="4" class="tok-a"/>
+        <rect x="360" y="0" width="52" height="40" rx="4" class="tok-a"/>
+        <text x="26"  y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k1</text>
+        <text x="86"  y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k2</text>
+        <text x="206" y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k3</text>
+        <text x="326" y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k4</text>
+        <text x="386" y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k5</text>
+        <text x="146" y="58" text-anchor="middle" class="t-sm">删（搬运）</text>
+        <text x="266" y="58" text-anchor="middle" class="t-sm">删（接近）</text>
+      </g>
+      <text x="34" y="690" class="t-sm">示范者快一倍、慢一倍、中途停顿：秒数全变，</text>
+      <text x="34" y="708" class="t-sm">"第几个 key" 不变 → 节奏在结构上消失</text>
+      <path d="M478,616 L556,616" class="arrow" marker-end="url(#ah)"/>
+
+      <!-- ===================== (b) Relational Gap Reader ===================== -->
+      <rect x="512" y="16" width="488" height="728" rx="10" class="panel-b" stroke-width="1.5"/>
+      <text x="530" y="46" class="t-title">(b) Relational Gap Reader · 新 B</text>
+      <text x="530" y="66" class="t-sub">对每个 key：它的内容在我视野的哪里（关联），还差什么（差异）</text>
+
+      <!-- current grid and key grid -->
+      <text x="530" y="98" class="t-lab">当前帧 F<tspan font-size="10" dy="-6">cur</tspan></text>
+      <text x="530" y="114" class="t-sm">7×7 特征网格 × 2 相机</text>
+      <g id="g-cur" transform="translate(530,124)"></g>
+      <text x="852" y="98" class="t-lab">key i 的后置构型 F<tspan font-size="10" dy="-6">post</tspan></text>
+      <text x="852" y="114" class="t-sm">事件帧（如"杯在指间"）</text>
+      <g id="g-key" transform="translate(852,124)"></g>
+
+      <!-- correlation volume (cube) -->
+      <g transform="translate(700,138)">
+        <path d="M0,22 L22,0 L112,0 L112,74 L90,96 L0,96 Z" class="box-b"/>
+        <path d="M0,22 L90,22 L112,0 M90,22 L90,96" class="arrow" style="stroke: var(--b)"/>
+        <text x="45" y="56" text-anchor="middle" class="t-lab">相关体 C<tspan font-size="10" dy="3">i</tspan></text>
+        <text x="45" y="76" text-anchor="middle" class="t-math-sm">49 × 49</text>
+      </g>
+      <path d="M646,186 L698,186" class="arrow" marker-end="url(#ah)"/>
+      <path d="M850,186 L814,186" class="arrow" marker-end="url(#ah)"/>
+      <!-- association arc: key cell -> current cell -->
+      <path d="M876,150 C 800,96 650,96 572,158" class="arrow-z" stroke-dasharray="4 3" marker-end="url(#ah-z)"/>
+      <text x="724" y="106" text-anchor="middle" class="t-sm" style="fill: var(--z)">"这块现在在哪"</text>
+
+      <!-- step 1: association -->
+      <rect x="530" y="262" width="452" height="82" rx="8" class="box-b"/>
+      <text x="546" y="286" class="t-lab" font-weight="600">① 关联：双向软对应</text>
+      <text x="546" y="306" class="t-math-sm">key 格 b → 当前位置 μ(b)、置信度、位移 Δ(b) = μ(b) − pos(b)</text>
+      <text x="546" y="324" class="t-math-sm">当前格 a → "key 说这里应该是什么" F̃(a)</text>
+      <path d="M756,346 L756,368" class="arrow" marker-end="url(#ah)"/>
+
+      <!-- step 2: distinction / gap map -->
+      <rect x="530" y="370" width="452" height="150" rx="8" class="box-b"/>
+      <text x="546" y="394" class="t-lab" font-weight="600">② 差异：残差图 G<tspan font-size="10" dy="3">i</tspan></text>
+      <text x="546" y="414" class="t-math-sm">G = [F − F̃ ; F ⊙ F̃ ; 最大相关 ; Δ ; |Δ|]</text>
+      <text x="546" y="432" class="t-sm">颜色 = 还差多少，箭头 = 东西需要移到哪</text>
+      <g id="g-gap" transform="translate(546,442)"></g>
+      <text x="640" y="470" class="t-sm">→ gap encoder</text>
+      <text x="640" y="488" class="t-sm">（2 层 3×3 卷积）</text>
+      <path d="M736,478 L776,478" class="arrow" marker-end="url(#ah)"/>
+      <g transform="translate(780,452)">
+        <rect x="0" y="0" width="18" height="18" rx="2" class="tok-b"/><rect x="22" y="0" width="18" height="18" rx="2" class="tok-b"/><rect x="44" y="0" width="18" height="18" rx="2" class="tok-b"/><rect x="66" y="0" width="18" height="18" rx="2" class="tok-b"/>
+        <text x="92" y="14" class="t-sm">4 个残差 token</text>
+        <rect x="0" y="30" width="84" height="18" rx="2" class="tok-z"/>
+        <text x="92" y="44" class="t-sm">残差摘要 g̃<tspan font-size="9" dy="3">i</tspan></text>
+      </g>
+
+      <!-- step 3: per key, all kept keys -->
+      <text x="530" y="556" class="t-lab">对每个保留的 key 并行计算（测试时 K≈8）</text>
+      <g transform="translate(560,596)">
+        <rect x="0"   y="0" width="56" height="40" rx="4" class="tok-a"/>
+        <rect x="66"  y="0" width="56" height="40" rx="4" class="tok-a"/>
+        <rect x="132" y="0" width="56" height="40" rx="4" class="tok-a"/>
+        <rect x="198" y="0" width="56" height="40" rx="4" class="tok-a"/>
+        <rect x="264" y="0" width="56" height="40" rx="4" class="tok-a"/>
+        <text x="28"  y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k1</text>
+        <text x="94"  y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k2</text>
+        <text x="160" y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k3</text>
+        <text x="226" y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k4</text>
+        <text x="292" y="25" text-anchor="middle" class="t-lab" style="fill:var(--panel)">k5</text>
+      </g>
+      <path d="M916,616 C 994,600 994,196 946,168" class="arrow" stroke-dasharray="4 3" marker-end="url(#ah)"/>
+      <text x="530" y="676" class="t-sm">读 prompt 的唯一方式是"和 key 的残差"：</text>
+      <text x="530" y="694" class="t-sm">没有对整段示范的注意力，示范者的节奏与绕路进不来</text>
+      <path d="M982,486 L1032,486" class="arrow" marker-end="url(#ah)"/>
+      <path d="M982,520 C 1006,520 1010,250 1032,226" class="arrow-z" marker-end="url(#ah-z)"/>
+
+      <!-- ===================== (c) Progress + action ===================== -->
+      <rect x="1016" y="16" width="368" height="728" rx="10" class="panel-z" stroke-width="1.5"/>
+      <text x="1034" y="46" class="t-title">(c) 进度 z 与动作</text>
+      <text x="1034" y="66" class="t-sub">z = 正在追第几个 key；动作去消除它的残差</text>
+
+      <!-- training posterior -->
+      <rect x="1034" y="84" width="332" height="76" rx="8" class="box-z" stroke-dasharray="6 4" style="stroke: var(--train)"/>
+      <text x="1048" y="106" class="t-lab" font-weight="600" style="fill: var(--train)">训练：事后后验 q</text>
+      <text x="1048" y="126" class="t-math-sm">q(z=i) ∝ z_i · exp MLP([g̃_i ; ψ(a_{t:t+15})])</text>
+      <text x="1048" y="146" class="t-sm">"我接下来的动作在消除谁的残差"</text>
+      <path d="M1200,162 L1200,192" class="arrow-train" marker-end="url(#ah-t)"/>
+      <text x="1208" y="182" class="t-math-sm" style="fill: var(--train)">KL 蒸馏</text>
+
+      <!-- cumulative-link prior -->
+      <rect x="1034" y="194" width="332" height="96" rx="8" class="box-z"/>
+      <text x="1048" y="216" class="t-lab" font-weight="600">先验：累积链接（有序）</text>
+      <text x="1048" y="236" class="t-math-sm">d_i = SetNet({g̃_j + PE(r_j)})_i</text>
+      <text x="1048" y="254" class="t-math-sm">p(z&gt;i) = σ(c − Σ_{j≤i} softplus(d_j))</text>
+      <text x="1048" y="274" class="t-sm">单调有序；"杯在盘上 ⇒ 抓取已越过"</text>
+
+      <!-- filter + bars -->
+      <rect x="1034" y="300" width="332" height="164" rx="8" class="box-z"/>
+      <text x="1048" y="322" class="t-lab" font-weight="600">测试：历史滤波</text>
+      <text x="1048" y="342" class="t-math-sm">b_t ∝ (Aᵀ b_{t−1}) ⊙ p(z | o_t)^κ</text>
+      <g id="g-bars" transform="translate(1060,346)"></g>
+      <path d="M1356,400 C 1376,400 1376,370 1356,370" class="arrow-z" marker-end="url(#ah-z)"/>
+
+      <!-- composer -->
+      <path d="M1200,466 L1200,486" class="arrow" marker-end="url(#ah)"/>
+      <rect x="1034" y="488" width="332" height="98" rx="8" class="box-b"/>
+      <text x="1048" y="510" class="t-lab" font-weight="600">Composer（2 层，不看 prompt）</text>
+      <text x="1048" y="530" class="t-sm">10 当前 + 4 活动 key 残差 + 4 下一 key 残差</text>
+      <text x="1048" y="548" class="t-sm">+ 2+2 意图 + 1 进度 = 23 token</text>
+      <text x="1048" y="568" class="t-math-sm">cond = 23 × 768 = 17664（BPP 15360）</text>
+
+      <path d="M1200,588 L1200,608" class="arrow" marker-end="url(#ah)"/>
+      <rect x="1034" y="610" width="332" height="62" rx="8" class="box-c"/>
+      <text x="1048" y="634" class="t-lab" font-weight="600">(C) 扩散 U-Net（不变）</text>
+      <text x="1048" y="654" class="t-sm">DDIM → 动作块 16 步，执行 12 步</text>
+      <path d="M1200,674 L1200,698" class="arrow" marker-end="url(#ah)"/>
+      <g transform="translate(1110,700)">
+        <rect x="0" y="0" width="16" height="20" rx="2" class="tok-c"/><rect x="20" y="0" width="16" height="20" rx="2" class="tok-c"/><rect x="40" y="0" width="16" height="20" rx="2" class="tok-c"/><rect x="60" y="0" width="16" height="20" rx="2" class="tok-c"/><rect x="80" y="0" width="16" height="20" rx="2" class="tok-c"/><rect x="100" y="0" width="16" height="20" rx="2" class="tok-c"/>
+        <text x="124" y="15" class="t-sm">动作 a<tspan font-size="9" dy="3">t:t+15</tspan></text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="legend">
+    <span><i class="sw" style="background: var(--a)"></i>新 A：关键状态与它的 token 集合</span>
+    <span><i class="sw" style="background: var(--z)"></i>潜在进度 z / 残差摘要</span>
+    <span><i class="sw" style="background: var(--b)"></i>新 B：关联 → 差异 → 残差 token</span>
+    <span><i class="sw" style="background: var(--c)"></i>C：扩散头（不变）</span>
+    <span><i class="sw" style="background: transparent; border-top: 2px dashed var(--train); height: 0"></i>只在训练时存在</span>
+  </div>
+
+  <h2>进度信念在三种情况下怎么动</h2>
+  <div class="figure" role="img" aria-label="进度信念示意：正常执行、失败回退、画面重复三种情况下，信念在各个 key 上随时间的分布">
+    <svg id="belief" viewBox="0 0 1120 330" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+  <p class="caption">每行是一条执行，横轴是控制周期，纵轴是 k1–k5，颜色越深表示越相信"正在追这个 key"。示意图，数值为手工构造，用来说明机制，不是实验结果。</p>
+
+  <h2>读图顺序</h2>
+  <div class="steps">
+    <div class="step"><span class="tag">a · 编译</span><h3>示范变成少数几个 key</h3><p>每秒一块，块内再取夹爪开合或停顿那一刻的画面。每块编码成一组带空间位置的 token。门只留下"去掉就预测不准动作"的块，时间按"第几个 key"计。</p></div>
+    <div class="step"><span class="tag">b · 关联</span><h3>key 的内容在我视野的哪里</h3><p>当前帧和 key 后置构型的 7×7 特征网格做相关，得到双向软对应：key 里的每一块现在在哪、我这里的每一块按 key 应该是什么。</p></div>
+    <div class="step"><span class="tag">b · 差异</span><h3>还差什么、要移到哪</h3><p>对应好之后逐格算特征差和位移，得到残差图；小卷积网络把它压成 4 个残差 token 和一个残差摘要。prompt 只以"和 key 的残差"的形式被读取。</p></div>
+    <div class="step"><span class="tag">c · 进度与动作</span><h3>动作去消除到下一个 key 的残差</h3><p>训练时问"专家接下来的动作在消除谁的残差"，蒸馏给有序的先验；测试时加历史滤波。选中的活动 key 和下一 key 的残差 token 进 composer，再进不变的扩散头。</p></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function cell(g, x, y, w, cls, op) { var r = document.createElementNS(NS, 'rect'); r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', w); r.setAttribute('rx', 1.5); r.setAttribute('class', cls); r.setAttribute('opacity', op); g.appendChild(r); }
+  function grid(id, cls, fn, cw) { var g = document.getElementById(id); if (!g) return; for (var y = 0; y < 7; y++) for (var x = 0; x < 7; x++) cell(g, x * (cw + 2), y * (cw + 2), cw, cls, fn(x, y)); }
+  grid('g-cur', 'tok-b', function (x, y) { return (x === 1 && y === 4) ? 0.95 : (x === 5 && y === 4) ? 0.7 : 0.18 + 0.05 * ((x + y) % 3); }, 14);
+  grid('g-key', 'tok-a', function (x, y) { return (x === 3 && y === 2) ? 0.95 : (x === 5 && y === 4) ? 0.7 : 0.18 + 0.05 * ((x * 2 + y) % 3); }, 14);
+  grid('g-gap', 'heat', function (x, y) { var d = Math.hypot(x - 1, y - 4); var e = Math.hypot(x - 3, y - 2); return Math.max(0.08, 0.9 - 0.32 * Math.min(d, e)); }, 9);
+  var gg = document.getElementById('g-gap');
+  if (gg) { var p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M' + (1 * 11 + 5) + ',' + (4 * 11 + 5) + ' L' + (3 * 11 + 5) + ',' + (2 * 11 + 5)); p.setAttribute('class', 'arrow'); p.setAttribute('marker-end', 'url(#ah)'); gg.appendChild(p); }
+  var bars = document.getElementById('g-bars');
+  if (bars) {
+    var b = [0.04, 0.12, 0.62, 0.18, 0.04], m = [0.92, 0.85, 0.30, 0.10, 0.05];
+    for (var i = 0; i < 5; i++) {
+      var x = i * 56;
+      var h = 60 * b[i];
+      var r = document.createElementNS(NS, 'rect'); r.setAttribute('x', x); r.setAttribute('y', 72 - h); r.setAttribute('width', 22); r.setAttribute('height', h); r.setAttribute('class', 'heat'); bars.appendChild(r);
+      var r2 = document.createElementNS(NS, 'rect'); r2.setAttribute('x', x + 24); r2.setAttribute('y', 72 - 60 * m[i]); r2.setAttribute('width', 10); r2.setAttribute('height', 60 * m[i]); r2.setAttribute('class', 'tok-a'); r2.setAttribute('opacity', '0.6'); bars.appendChild(r2);
+      var t = document.createElementNS(NS, 'text'); t.setAttribute('x', x + 17); t.setAttribute('y', 88); t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', 't-sm'); t.textContent = 'k' + (i + 1); bars.appendChild(t);
+    }
+    var lab = document.createElementNS(NS, 'text'); lab.setAttribute('x', 0); lab.setAttribute('y', 104); lab.setAttribute('class', 't-sm'); lab.textContent = '橙 = 进度 b_t，绿 = 与该 key 的匹配度 m_i'; bars.appendChild(lab);
+  }
+})();
+</script>
+<script>
+(function () {
+  var svg = document.getElementById('belief');
+  if (!svg) return;
+  var NS = 'http://www.w3.org/2000/svg';
+  var T = 22, K = 5, cw = 38, ch = 16, x0 = 150, rows = [
+    { name: '正常执行', sub: 'k1→k5 依次推进', fn: function (t) { return Math.min(K - 1, Math.floor(t / 4.6)); }, mark: null },
+    { name: '失败回退', sub: '第 11 步杯子掉了', fn: function (t) { if (t < 11) return Math.min(K - 1, Math.floor(t / 4.6)); if (t < 17) return 0 + (t >= 13 ? 1 : 0); return Math.min(K - 1, 1 + Math.floor((t - 17) / 2.5)); }, mark: 11 },
+    { name: '画面重复', sub: '回到原位两次', fn: function (t) { return Math.min(K - 1, Math.floor(t / 4.6)); }, mark: null, alias: true }
+  ];
+  function el(tag, attrs, text) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; }
+  rows.forEach(function (r, ri) {
+    var y0 = 28 + ri * 100;
+    el('text', { x: 16, y: y0 + 30, 'class': 't-lab', 'font-weight': '600' }, r.name);
+    el('text', { x: 16, y: y0 + 50, 'class': 't-sm' }, r.sub);
+    for (var k = 0; k < K; k++) el('text', { x: x0 - 26, y: y0 + k * ch + 12, 'class': 't-sm' }, 'k' + (k + 1));
+    for (var t = 0; t < T; t++) {
+      var c = r.fn(t);
+      for (var k2 = 0; k2 < K; k2++) {
+        var d = Math.abs(k2 - c), w = d === 0 ? 0.95 : d === 1 ? 0.32 : 0.06;
+        if (r.alias && (t === 9 || t === 18) && d === 2) w = 0.2;
+        el('rect', { x: x0 + t * (cw + 4), y: y0 + k2 * ch, width: cw, height: ch - 2, rx: 2, 'class': 'heat', opacity: w.toFixed(2) });
+      }
+    }
+    if (r.mark != null) {
+      var xm = x0 + r.mark * (cw + 4) - 2;
+      el('line', { x1: xm, y1: y0 - 6, x2: xm, y2: y0 + K * ch + 2, stroke: 'currentColor', 'class': 'arrow-train' });
+      el('text', { x: xm + 4, y: y0 - 8, 'class': 't-sm', style: 'fill: var(--train)' }, '失败：画面像 k1，历史说 k3');
+    }
+    if (r.alias) {
+      el('text', { x: x0 + 9 * (cw + 4), y: y0 - 8, 'class': 't-sm' }, '画面同时像 k1 和 k3，历史选 k3');
+    }
+  });
+  el('text', { x: x0, y: 322, 'class': 't-sm' }, '控制周期 →（每周期执行 12 步动作）');
+})();
+</script>
