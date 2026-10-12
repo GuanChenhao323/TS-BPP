@@ -60,6 +60,16 @@ VARIANTS = {
 }
 
 
+def apply_checkpoint_policy(cfg):
+    """Validation and rollouts are disabled, so the official top-k monitor (unseen_test_mean_score) is never
+    produced and BPP's TrainPolicyWorkspace leaves `checkpoint_every` unassigned (UnboundLocalError at the first
+    epoch end). Monitor train_loss: BPP then sets checkpoint_every = 1 and builds no top-k manager, so only
+    checkpoints/latest.ckpt (the reported final EMA) is written. No effect on training."""
+    cfg.checkpoint.topk.monitor_key = 'train_loss'
+    cfg.checkpoint.topk.mode = 'min'
+    cfg.checkpoint.topk.k = 1
+
+
 def prepare(args):
     _paths_for_import(REPO)
     from omegaconf import OmegaConf, open_dict
@@ -91,7 +101,7 @@ def prepare(args):
         cfg.training.seed = args.seed
         if args.lr is not None:
             cfg.optimizer.lr = args.lr
-        cfg.checkpoint.topk.k = 1
+        apply_checkpoint_policy(cfg)
         cfg.checkpoint.save_train_loss_ckpt_every = None
         cfg.checkpoint.save_last_ckpt = True
         cfg.checkpoint.save_last_snapshot = False
