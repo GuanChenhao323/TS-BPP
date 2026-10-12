@@ -75,6 +75,8 @@ Commit `docs/collaboration/results/K7_P1_smoke.md`.
 1. **S1 (stage 1) Combination** full run (official 13 epochs). Evaluate the final EMA:
    clean ≥ 500 episodes (50 inits x 10 held-out tasks) and the PACE-matched 10 x 10 protocol.
    GO for stage 2 claims: Combination ≥ 63.6 (R1 + 3) and train-log `agree` ≥ 0.70 in the last 10%.
+   If a gate is missed: do NOT switch to any older/simpler method (no v5, no fallback). Finish the evaluation, collect
+   the diagnostics listed below, STOP and report; the method will be revised by Fable/Opus with the user.
 2. **S2 (stage 2) Combination** full run, same evaluation (run it even if S1 misses the gate; report both).
 3. **S2 Chain** full run (official 7 epochs), same evaluation; then **S1 Chain** if GPUs are free.
 4. Evaluate the BPP R1 checkpoints with the identical protocol (≥ 500 and 10 x 10) so every comparison is paired.
@@ -86,8 +88,8 @@ without the overlapping task (P0.3d). Commit `docs/collaboration/results/K7_P2_m
 `B7_cf_off`, `B6_ego_off`, `B1_relation_off`, `B2_difference_off`, `B5_hindsight_off`, `B4_window_off`, `B3_mlp_prior`,
 `B8_event_off`, `B12_fine_off`, `B13_gate_off`, `B11_changepoint_keys` (with `--fixed-keep-fraction` = S2's mean kept
 fraction over the last 10% of its log). S1 is ablation B9 (generic reader). B10 (Perceiver-K) is not implemented yet —
-skip. Same evaluation as Phase 2 (≥ 500 clean). Kill signal to report immediately: B1 and B2 together change Combination
-by < 2 pt.
+skip. Same evaluation as Phase 2 (≥ 500 clean). Alarm to report immediately (with diagnostics, not a kill):
+B1 and B2 together change Combination by < 2 pt.
 
 ### Phase 4 — analysis evaluations (S2 checkpoints, BPP R1 as reference)
 README "KSP v7.2": out-of-range tempo (0.25x–4x, long pauses) with BPP on the fair `--overlength resample` baseline;

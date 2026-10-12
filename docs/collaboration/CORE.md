@@ -4,7 +4,7 @@
 
 - 规格：`design/v7_2_FINAL_spec.md`（含决策表）；B 的推导：`design/v7_1_reader_relational_gap.md`；总览图：`design/v7_1_overview.html`
 - 代码审查：`design/review_v7_code_fable.md`（H1/H2/M1/M2/M4 已修）
-- 实验手册：`experiments/SSH_RUNBOOK_KSP7.md`（v4/v5 手册作废；v5 代码保留为保险方案）
+- 实验手册：`experiments/SSH_RUNBOOK_KSP7.md`（v4/v5 手册作废；v5 代码仅作参考，**不作为回退方案**）
 - 工作日志：`worklog/`；分工：`ROLES.md`
 
 ## 1. 目标与约束
@@ -40,8 +40,10 @@
 - P0 测试/数据检查（含 BPP issue #3 Combination 重叠核实）→ P1 冒烟（步时 ≤1.2× BPP，显存）→
   P2 S1/S2 Combination、S2/S1 Chain（seed 0；≥500 episodes + PACE 10×10）；BPP R1 用同协议重评。
 - GO：S1 Combination ≥ 63.6 且先验-后验一致率 ≥ 0.70；S2 ≥ S1+3 或放错位/抓错 −30%。
+- **未达标时的原则（用户 2026-10-12 决定）：绝不回退到旧方法/更简单的方法。** 停下 → 用日志诊断（H_q、H_p、agree、l_cf 与 l_swap、kept、
+  ego_fraction、失败分类）找出原因 → Fable + Opus 修改方案 → 用户确认 → 重跑。
 - 消融：B1 关系、B2 差异、B3 有序先验、B4 窗口、B5 事后、B6 相机/物体拆分、B7 反事实、B8 事件帧、B11 变化点 key、B12 精细层、B13 门；
-  B10 Perceiver-K 尚未实现。Kill：B1+B2 合计 < 2 pt。
+  B10 Perceiver-K 尚未实现。警报：B1+B2 合计 < 2 pt → 说明 B 的关系/差异没被用上，需深入诊断并改进 B（不是放弃 B）。
 - 评测：tempo、P1–P4 注入、key-swap、VOC、PACE 失败分类、crossover。
 
 ## 6. 时间表
@@ -57,4 +59,4 @@
 - [x] v7.2 规格定稿；两阶段代码、评测支持、Fable 代码审查与修复全部完成并推送。
 - [ ] 下一步：把 `experiments/SSH_RUNBOOK_KSP7.md` 交给 SSH 代理，从 P0 开始。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。
-- 风险：从头训练隐变量模型的收敛/课程敏感；单 seed 方差；真机数据尚未采集。
+- 风险：从头训练隐变量模型的收敛/课程敏感；单 seed 方差；真机数据尚未采集。遇到问题一律诊断并改进方案，不回退。

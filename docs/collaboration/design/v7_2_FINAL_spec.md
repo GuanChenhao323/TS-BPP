@@ -190,7 +190,7 @@ E^ego/E^obj split per camera, mean conf, m_k statistics, w~ entropy, counterfact
 
 ## 8. Experiment plan (6 GPUs; Combination run 4.3 h, Chain 6.5 h; low-data protocol unless stated)
 Baselines: BPP R1 (76.0 / 60.6; exists); author ckpt (86.8 / 78.4) and PACE's BPP (88.9 / 79.1) reported as different
-protocols; v5 KSP warm-start insurance run (if GPUs idle).
+protocols; (v5 warm-start run removed: no-fallback policy, 2026-10-12).
 Main: Stage 1 Combination x2 seeds, Chain x1 (15 h) in W2; Stage 2 Combination x2, Chain x2 (22 h) in W3.
 Ablations on Combination (4.3 h each, W3): B1 relation off (F~ = key mean); B2 difference off (feed F~ not G);
 B3 ordinal prior -> MLP prior; B4 window off; B5 hindsight off; B6 ego/object split off; B7 counterfactual off;
@@ -202,9 +202,10 @@ Evaluations: clean; out-of-range tempo (0.25x–4x, long pauses) with the fair B
 re-localization accuracy, time-to-relocalize); PACE failure taxonomy; VOC of p and b_t on clean rollouts; key-swap
 sensitivity; Delta accuracy vs simulator poses (release key points to the target in >= 80%); recurring-state stress
 test (stretch); prior-posterior agreement; event recall; kept fraction.
-GO / kill: Stage 1 Combination >= 60.6 + 3 and agreement >= 70% -> GO stage 2 (else fix curriculum once; then fall
-back to v5). Stage 2 >= stage 1 + 3 on Combination or wrong-place/wrong-object -30% -> GO full data (else report stage
-1 as the method with RGR as analysis). Key-swap fails (< 30% change) -> hard top-1 window first. Full data below the
+GO / diagnose (revised 2026-10-12, user rule: never fall back to an earlier/simpler method): Stage 1 Combination >= 60.6 + 3
+and agreement >= 70% -> GO stage 2; otherwise STOP, diagnose from the logged signals (H_q, H_p, agree, l_cf vs l_swap,
+kept, ego_fraction, failure taxonomy) and REVISE the method (Fable + Opus, user sign-off). Stage 2 >= stage 1 + 3 on
+Combination or wrong-place/wrong-object -30% -> GO full data; otherwise diagnose why the reader does not help and revise B. Key-swap fails (< 30% change) -> hard top-1 window first. Full data below the
 author ckpt by > 2 pt -> low-data + robot paper.
 Timeline: W1 10/12–10/18 stage-1 code + tests + W1 probes; W2 10/19–10/25 stage-1 runs, kill check, stage-2 code;
 W3 10/26–11/01 stage-2 runs + ablations; W4 11/02–11/08 full data + evals + robot (user); W5 11/09–11/14 writing.
@@ -214,8 +215,8 @@ GPU-hours ≈ 110 training + ~40 eval.
 Risks: (1) posterior collapse / curriculum sensitivity in a from-scratch latent model (diagnostics: H(q), agreement,
 L_cf); (2) IRLS degeneracy on textureless or fisheye frames (Tikhonov; log the split); (3) fine-scale memory at B = 100
 (restricted to the window; fall back to 7x7 only); (4) seeds / weak baseline variance (2 seeds minimum on Combination);
-(5) time: stage 1 must land by 10/18. Fallbacks: stage 1 story (latent key programs with a generic reader) is a paper;
-v5 KSP warm start is the insurance.
+(5) time: stage 1 must land by 10/18. Policy (user, 2026-10-12): no fallback to v5 or to a simpler method; a shortfall
+triggers diagnosis and a method revision, not a retreat. (v5 code stays in the repo only as reference.)
 UMI: wrist-only cameras (main, ultrawide), relative proprio and actions as designed; infeasible segments: L_diff masked,
 all representation / posterior paths unmasked; SLAM poses used offline only to compute masks; UMI-on-Air denoising
 guidance optional. Must cite: PACE (2610.07917), BPP (attention tracks milestones — our motivation), MatchingPolicy
