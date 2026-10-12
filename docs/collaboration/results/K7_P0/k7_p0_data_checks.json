@@ -1,0 +1,2759 @@
+{
+ "run": "/data/guanchenhao/ts_bpp/runs/k7_p0check_S2_comb",
+ "d": {
+  "n_train_tasks": 164,
+  "n_test_tasks": 10,
+  "test_splits": [
+   "test"
+  ],
+  "train_splits": [
+   "train"
+  ],
+  "per_test_task": [
+   {
+    "test_task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box",
+    "test_language": "pick the akita black bowl from table center and place it on the cookies box",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   },
+   {
+    "test_task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate",
+    "test_language": "pick up the black bowl in the top drawer of the wooden cabinet and place it on the plate",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   },
+   {
+    "test_task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin",
+    "test_language": "pick the akita black bowl next to the cookies box and place it on the akita black bowl next to the ramekin",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   },
+   {
+    "test_task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove",
+    "test_language": "pick the akita black bowl next to the plate and place it on the stove",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   },
+   {
+    "test_task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet",
+    "test_language": "pick the akita black bowl on the cookies box and place it on the akita black bowl on the wooden cabinet",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   },
+   {
+    "test_task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet",
+    "test_language": "pick the akita black bowl on the cookies box and place it on the wooden cabinet",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   },
+   {
+    "test_task": "pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center",
+    "test_language": "pick the akita black bowl on the plate and place it on the akita black bowl on the table center",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   },
+   {
+    "test_task": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center",
+    "test_language": "pick the akita black bowl on the plate and place it on the table center",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   },
+   {
+    "test_task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin",
+    "test_language": "pick the akita black bowl on the stove and place it on the ramekin",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   },
+   {
+    "test_task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin",
+    "test_language": "pick the akita black bowl on the wooden cabinet and place it between the plate and the ramekin",
+    "uid_overlap": false,
+    "language_overlap": false,
+    "stem_overlap": false
+   }
+  ],
+  "overlapping": []
+ },
+ "warp_config": {
+  "p_warp": 0.5,
+  "n_segments": [
+   2,
+   5
+  ],
+  "speed_range": [
+   0.5,
+   2.5
+  ],
+  "pause_prob": 0.5,
+  "n_pauses": [
+   1,
+   3
+  ],
+  "pause_seconds": [
+   0.5,
+   3.0
+  ],
+  "control_hz": 20,
+  "offset_max": 19
+ },
+ "plan_config": {
+  "chunk": 20,
+  "gripper_threshold": 0.5,
+  "dwell_ratio": 0.1,
+  "event_offset": 4,
+  "use_events": true
+ },
+ "a": [
+  {
+   "index": 8022,
+   "task_name": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_plate_3_demo.hdf5",
+   "n": 12,
+   "n_event_frames": 4,
+   "F": {
+    "agentview_rgb": 16,
+    "eye_in_hand_rgb": 16,
+    "ee_pos": 16,
+    "ee_ori": 16,
+    "gripper_states": 16
+   },
+   "prompt_action": {
+    "shape": [
+     1,
+     240,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "prompt_obs": {
+    "agentview_rgb": {
+     "shape": [
+      1,
+      16,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.026310455054044724,
+     "max": 0.9518808722496033
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      1,
+      16,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.01568627543747425,
+     "max": 0.927531898021698
+    },
+    "ee_pos": {
+     "shape": [
+      1,
+      16,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.2562033534049988,
+     "max": 1.2552896738052368
+    },
+    "ee_ori": {
+     "shape": [
+      1,
+      16,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.9999797344207764,
+     "max": 0.9987438321113586
+    },
+    "gripper_states": {
+     "shape": [
+      1,
+      16,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.04000556841492653,
+     "max": 0.03983281925320625
+    }
+   },
+   "query_obs": {
+    "agentview_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.0235294122248888,
+     "max": 0.9901362657546997
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.012605046853423119,
+     "max": 0.9685078263282776
+    },
+    "ee_pos": {
+     "shape": [
+      100,
+      2,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.25985705852508545,
+     "max": 1.273257851600647
+    },
+    "ee_ori": {
+     "shape": [
+      100,
+      2,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.9999644756317139,
+     "max": 0.9998407363891602
+    },
+    "gripper_states": {
+     "shape": [
+      100,
+      2,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.040009550750255585,
+     "max": 0.03995519131422043
+    }
+   },
+   "query_action": {
+    "shape": [
+     100,
+     16,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "ksp7_query_t": [
+    192,
+    68,
+    169,
+    205,
+    161,
+    46,
+    219,
+    205,
+    110,
+    51,
+    180,
+    23,
+    34,
+    135,
+    58,
+    126,
+    18,
+    237,
+    37,
+    67,
+    76,
+    42,
+    135,
+    121,
+    44,
+    2,
+    99,
+    93,
+    127,
+    53,
+    133,
+    234,
+    99,
+    23,
+    191,
+    113,
+    8,
+    157,
+    78,
+    183,
+    166,
+    107,
+    166,
+    193,
+    168,
+    123,
+    45,
+    97,
+    176,
+    155,
+    141,
+    215,
+    145,
+    100,
+    82,
+    103,
+    79,
+    176,
+    89,
+    67,
+    149,
+    234,
+    165,
+    180,
+    81,
+    3,
+    31,
+    155,
+    179,
+    39,
+    165,
+    74,
+    125,
+    140,
+    160,
+    190,
+    104,
+    48,
+    51,
+    102,
+    70,
+    16,
+    205,
+    190,
+    6,
+    219,
+    26,
+    224,
+    79,
+    221,
+    23,
+    11,
+    56,
+    109,
+    242,
+    25,
+    153,
+    55,
+    207,
+    50
+   ],
+   "ksp7_query_episode": [
+    2971,
+    2960,
+    2972,
+    2971,
+    2969,
+    2974,
+    2978,
+    2961,
+    2973,
+    2968,
+    2975,
+    2962,
+    2961,
+    2973,
+    2970,
+    2963,
+    2966,
+    2967,
+    2963,
+    2973,
+    2967,
+    2965,
+    2978,
+    2960,
+    2961,
+    2976,
+    2961,
+    2976,
+    2961,
+    2979,
+    2976,
+    2967,
+    2977,
+    2967,
+    2962,
+    2963,
+    2972,
+    2973,
+    2975,
+    2968,
+    2968,
+    2970,
+    2976,
+    2971,
+    2971,
+    2962,
+    2960,
+    2969,
+    2979,
+    2962,
+    2968,
+    2968,
+    2977,
+    2960,
+    2979,
+    2965,
+    2968,
+    2970,
+    2976,
+    2962,
+    2968,
+    2970,
+    2969,
+    2961,
+    2967,
+    2978,
+    2966,
+    2971,
+    2974,
+    2971,
+    2963,
+    2963,
+    2972,
+    2967,
+    2960,
+    2961,
+    2979,
+    2960,
+    2972,
+    2974,
+    2965,
+    2972,
+    2975,
+    2972,
+    2973,
+    2974,
+    2979,
+    2970,
+    2974,
+    2977,
+    2972,
+    2973,
+    2971,
+    2973,
+    2968,
+    2962,
+    2977,
+    2968,
+    2966,
+    2962
+   ],
+   "prompt_episode": 2964,
+   "ksp_warp_attempts": 0,
+   "ksp7_post_index": [
+    1,
+    2,
+    3,
+    4,
+    12,
+    13,
+    7,
+    8,
+    9,
+    10,
+    14,
+    15
+   ],
+   "ksp7_event_index": [
+    -1,
+    -1,
+    -1,
+    -1,
+    12,
+    13,
+    -1,
+    -1,
+    -1,
+    -1,
+    14,
+    15
+   ],
+   "ok": true
+  },
+  {
+   "index": 7198,
+   "task_name": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_stove_and_place_it_next_to_the_cookie_box_demo.hdf5",
+   "n": 9,
+   "n_event_frames": 5,
+   "F": {
+    "agentview_rgb": 14,
+    "eye_in_hand_rgb": 14,
+    "ee_pos": 14,
+    "ee_ori": 14,
+    "gripper_states": 14
+   },
+   "prompt_action": {
+    "shape": [
+     1,
+     180,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "prompt_obs": {
+    "agentview_rgb": {
+     "shape": [
+      1,
+      14,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.028231298550963402,
+     "max": 0.9665265083312988
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      1,
+      14,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.0117647061124444,
+     "max": 0.943697452545166
+    },
+    "ee_pos": {
+     "shape": [
+      1,
+      14,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.2681694030761719,
+     "max": 1.2142952680587769
+    },
+    "ee_ori": {
+     "shape": [
+      1,
+      14,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.9999866485595703,
+     "max": 0.9987378120422363
+    },
+    "gripper_states": {
+     "shape": [
+      1,
+      14,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.03947240486741066,
+     "max": 0.03938566893339157
+    }
+   },
+   "query_obs": {
+    "agentview_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.023809514939785004,
+     "max": 0.996978759765625
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.004321686457842588,
+     "max": 0.9524784684181213
+    },
+    "ee_pos": {
+     "shape": [
+      100,
+      2,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.2943723797798157,
+     "max": 1.181394100189209
+    },
+    "ee_ori": {
+     "shape": [
+      100,
+      2,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.9999992847442627,
+     "max": 0.9992433786392212
+    },
+    "gripper_states": {
+     "shape": [
+      100,
+      2,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.039712097495794296,
+     "max": 0.03967800363898277
+    }
+   },
+   "query_action": {
+    "shape": [
+     100,
+     16,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "ksp7_query_t": [
+    126,
+    28,
+    45,
+    152,
+    18,
+    105,
+    122,
+    105,
+    130,
+    94,
+    164,
+    98,
+    139,
+    30,
+    91,
+    101,
+    78,
+    13,
+    94,
+    12,
+    71,
+    117,
+    137,
+    53,
+    71,
+    15,
+    65,
+    37,
+    69,
+    73,
+    2,
+    127,
+    139,
+    20,
+    121,
+    117,
+    35,
+    99,
+    88,
+    99,
+    124,
+    130,
+    159,
+    74,
+    137,
+    25,
+    164,
+    110,
+    34,
+    93,
+    209,
+    46,
+    202,
+    88,
+    33,
+    25,
+    129,
+    131,
+    123,
+    118,
+    81,
+    1,
+    74,
+    127,
+    142,
+    109,
+    143,
+    59,
+    67,
+    186,
+    83,
+    90,
+    169,
+    147,
+    80,
+    115,
+    185,
+    202,
+    34,
+    89,
+    145,
+    116,
+    177,
+    80,
+    152,
+    95,
+    16,
+    78,
+    59,
+    137,
+    142,
+    65,
+    149,
+    90,
+    10,
+    11,
+    82,
+    41,
+    143,
+    30
+   ],
+   "ksp7_query_episode": [
+    2677,
+    2661,
+    2669,
+    2674,
+    2661,
+    2668,
+    2668,
+    2677,
+    2666,
+    2671,
+    2679,
+    2674,
+    2676,
+    2668,
+    2661,
+    2660,
+    2662,
+    2663,
+    2662,
+    2666,
+    2669,
+    2665,
+    2665,
+    2661,
+    2665,
+    2660,
+    2666,
+    2678,
+    2663,
+    2675,
+    2661,
+    2674,
+    2670,
+    2671,
+    2678,
+    2666,
+    2660,
+    2678,
+    2665,
+    2673,
+    2672,
+    2675,
+    2679,
+    2661,
+    2677,
+    2660,
+    2673,
+    2666,
+    2670,
+    2679,
+    2676,
+    2675,
+    2671,
+    2670,
+    2665,
+    2661,
+    2661,
+    2662,
+    2674,
+    2677,
+    2671,
+    2679,
+    2663,
+    2679,
+    2671,
+    2672,
+    2665,
+    2661,
+    2660,
+    2676,
+    2672,
+    2665,
+    2664,
+    2674,
+    2664,
+    2669,
+    2671,
+    2679,
+    2671,
+    2672,
+    2676,
+    2678,
+    2671,
+    2675,
+    2679,
+    2672,
+    2679,
+    2666,
+    2666,
+    2661,
+    2664,
+    2661,
+    2679,
+    2674,
+    2664,
+    2672,
+    2669,
+    2677,
+    2677,
+    2671
+   ],
+   "prompt_episode": 2667,
+   "ksp_warp_attempts": 0,
+   "ksp7_post_index": [
+    9,
+    10,
+    11,
+    4,
+    5,
+    6,
+    7,
+    12,
+    13
+   ],
+   "ksp7_event_index": [
+    9,
+    10,
+    11,
+    -1,
+    -1,
+    -1,
+    -1,
+    12,
+    13
+   ],
+   "ok": true
+  },
+  {
+   "index": 5163,
+   "task_name": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate_2_demo.hdf5",
+   "n": 11,
+   "n_event_frames": 10,
+   "F": {
+    "agentview_rgb": 21,
+    "eye_in_hand_rgb": 21,
+    "ee_pos": 21,
+    "ee_ori": 21,
+    "gripper_states": 21
+   },
+   "prompt_action": {
+    "shape": [
+     1,
+     220,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "prompt_obs": {
+    "agentview_rgb": {
+     "shape": [
+      1,
+      21,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.02605043724179268,
+     "max": 0.9653262495994568
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      1,
+      21,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.011504591442644596,
+     "max": 0.9516614079475403
+    },
+    "ee_pos": {
+     "shape": [
+      1,
+      21,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.1938766986131668,
+     "max": 1.135475993156433
+    },
+    "ee_ori": {
+     "shape": [
+      1,
+      21,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.998294472694397,
+     "max": 0.9999894499778748
+    },
+    "gripper_states": {
+     "shape": [
+      1,
+      21,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.040005698800086975,
+     "max": 0.03979188948869705
+    }
+   },
+   "query_obs": {
+    "agentview_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.0235294122248888,
+     "max": 0.9985394477844238
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.010044067166745663,
+     "max": 0.9733498096466064
+    },
+    "ee_pos": {
+     "shape": [
+      100,
+      2,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.1916896402835846,
+     "max": 1.1925952434539795
+    },
+    "ee_ori": {
+     "shape": [
+      100,
+      2,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.9999996423721313,
+     "max": 0.9999746084213257
+    },
+    "gripper_states": {
+     "shape": [
+      100,
+      2,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.040013208985328674,
+     "max": 0.039920873939991
+    }
+   },
+   "query_action": {
+    "shape": [
+     100,
+     16,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "ksp7_query_t": [
+    80,
+    152,
+    50,
+    150,
+    126,
+    24,
+    54,
+    33,
+    77,
+    131,
+    141,
+    2,
+    128,
+    141,
+    49,
+    42,
+    34,
+    114,
+    0,
+    111,
+    128,
+    165,
+    58,
+    104,
+    71,
+    107,
+    94,
+    33,
+    139,
+    78,
+    170,
+    98,
+    21,
+    87,
+    43,
+    9,
+    100,
+    81,
+    28,
+    171,
+    99,
+    152,
+    1,
+    4,
+    144,
+    98,
+    44,
+    112,
+    140,
+    91,
+    68,
+    60,
+    109,
+    110,
+    152,
+    145,
+    37,
+    22,
+    103,
+    149,
+    91,
+    142,
+    172,
+    4,
+    86,
+    159,
+    19,
+    75,
+    112,
+    130,
+    144,
+    60,
+    104,
+    1,
+    105,
+    95,
+    35,
+    144,
+    46,
+    181,
+    149,
+    60,
+    90,
+    68,
+    103,
+    10,
+    171,
+    177,
+    71,
+    74,
+    162,
+    173,
+    126,
+    70,
+    129,
+    84,
+    67,
+    91,
+    161,
+    148
+   ],
+   "ksp7_query_episode": [
+    1905,
+    1918,
+    1906,
+    1902,
+    1905,
+    1911,
+    1906,
+    1914,
+    1906,
+    1900,
+    1918,
+    1919,
+    1909,
+    1908,
+    1907,
+    1909,
+    1900,
+    1907,
+    1900,
+    1905,
+    1915,
+    1918,
+    1906,
+    1919,
+    1912,
+    1906,
+    1903,
+    1907,
+    1900,
+    1902,
+    1901,
+    1907,
+    1906,
+    1919,
+    1905,
+    1902,
+    1914,
+    1905,
+    1909,
+    1904,
+    1911,
+    1906,
+    1911,
+    1909,
+    1902,
+    1905,
+    1901,
+    1900,
+    1908,
+    1915,
+    1914,
+    1905,
+    1912,
+    1911,
+    1915,
+    1904,
+    1912,
+    1910,
+    1906,
+    1912,
+    1906,
+    1918,
+    1903,
+    1915,
+    1904,
+    1918,
+    1903,
+    1904,
+    1917,
+    1913,
+    1903,
+    1900,
+    1912,
+    1909,
+    1915,
+    1919,
+    1913,
+    1912,
+    1903,
+    1919,
+    1911,
+    1903,
+    1918,
+    1903,
+    1905,
+    1906,
+    1913,
+    1910,
+    1917,
+    1913,
+    1909,
+    1910,
+    1900,
+    1905,
+    1905,
+    1914,
+    1901,
+    1902,
+    1901,
+    1910
+   ],
+   "prompt_episode": 1916,
+   "ksp_warp_attempts": 1,
+   "ksp7_post_index": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    7,
+    17,
+    18,
+    19,
+    20
+   ],
+   "ksp7_event_index": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    -1,
+    17,
+    18,
+    19,
+    20
+   ],
+   "ok": true
+  },
+  {
+   "index": 2563,
+   "task_name": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_stove_demo.hdf5",
+   "n": 12,
+   "n_event_frames": 3,
+   "F": {
+    "agentview_rgb": 15,
+    "eye_in_hand_rgb": 15,
+    "ee_pos": 15,
+    "ee_ori": 15,
+    "gripper_states": 15
+   },
+   "prompt_action": {
+    "shape": [
+     1,
+     240,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "prompt_obs": {
+    "agentview_rgb": {
+     "shape": [
+      1,
+      15,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.027871148660779,
+     "max": 0.9987193942070007
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      1,
+      15,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.009423784911632538,
+     "max": 0.9579630494117737
+    },
+    "ee_pos": {
+     "shape": [
+      1,
+      15,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.26679691672325134,
+     "max": 1.1799315214157104
+    },
+    "ee_ori": {
+     "shape": [
+      1,
+      15,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.9977759122848511,
+     "max": 0.9978147745132446
+    },
+    "gripper_states": {
+     "shape": [
+      1,
+      15,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.04000508040189743,
+     "max": 0.039864346385002136
+    }
+   },
+   "query_obs": {
+    "agentview_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.020828207954764366,
+     "max": 1.0
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.007502984255552292,
+     "max": 0.9769911170005798
+    },
+    "ee_pos": {
+     "shape": [
+      100,
+      2,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.2905882000923157,
+     "max": 1.1713998317718506
+    },
+    "ee_ori": {
+     "shape": [
+      100,
+      2,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.9999290704727173,
+     "max": 0.9998552799224854
+    },
+    "gripper_states": {
+     "shape": [
+      100,
+      2,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.04001118987798691,
+     "max": 0.039968300610780716
+    }
+   },
+   "query_action": {
+    "shape": [
+     100,
+     16,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "ksp7_query_t": [
+    71,
+    123,
+    161,
+    91,
+    67,
+    223,
+    44,
+    258,
+    49,
+    19,
+    62,
+    245,
+    169,
+    165,
+    156,
+    123,
+    38,
+    163,
+    64,
+    92,
+    178,
+    228,
+    38,
+    140,
+    175,
+    185,
+    59,
+    164,
+    143,
+    243,
+    85,
+    158,
+    264,
+    98,
+    231,
+    241,
+    90,
+    139,
+    71,
+    109,
+    166,
+    17,
+    11,
+    64,
+    220,
+    47,
+    8,
+    10,
+    162,
+    135,
+    29,
+    114,
+    154,
+    123,
+    84,
+    172,
+    23,
+    93,
+    151,
+    57,
+    211,
+    69,
+    34,
+    92,
+    81,
+    15,
+    149,
+    160,
+    245,
+    46,
+    210,
+    35,
+    269,
+    184,
+    206,
+    200,
+    92,
+    21,
+    207,
+    231,
+    167,
+    205,
+    152,
+    102,
+    227,
+    204,
+    130,
+    76,
+    194,
+    128,
+    185,
+    16,
+    5,
+    9,
+    24,
+    218,
+    93,
+    120,
+    102,
+    39
+   ],
+   "ksp7_query_episode": [
+    945,
+    955,
+    945,
+    958,
+    945,
+    959,
+    942,
+    959,
+    953,
+    943,
+    949,
+    955,
+    951,
+    941,
+    955,
+    943,
+    950,
+    950,
+    958,
+    952,
+    949,
+    944,
+    951,
+    947,
+    945,
+    945,
+    957,
+    942,
+    953,
+    958,
+    941,
+    958,
+    955,
+    954,
+    954,
+    955,
+    954,
+    949,
+    950,
+    943,
+    947,
+    941,
+    940,
+    952,
+    950,
+    947,
+    956,
+    947,
+    953,
+    940,
+    958,
+    940,
+    955,
+    948,
+    955,
+    947,
+    948,
+    950,
+    944,
+    949,
+    942,
+    959,
+    957,
+    948,
+    959,
+    949,
+    947,
+    944,
+    959,
+    950,
+    954,
+    949,
+    955,
+    949,
+    949,
+    947,
+    950,
+    942,
+    950,
+    956,
+    957,
+    947,
+    950,
+    945,
+    959,
+    949,
+    951,
+    958,
+    944,
+    942,
+    955,
+    955,
+    950,
+    940,
+    949,
+    953,
+    947,
+    954,
+    940,
+    953
+   ],
+   "prompt_episode": 946,
+   "ksp_warp_attempts": 0,
+   "ksp7_post_index": [
+    1,
+    2,
+    3,
+    4,
+    12,
+    6,
+    7,
+    8,
+    9,
+    10,
+    13,
+    14
+   ],
+   "ksp7_event_index": [
+    -1,
+    -1,
+    -1,
+    -1,
+    12,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    13,
+    14
+   ],
+   "ok": true
+  },
+  {
+   "index": 8609,
+   "task_name": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_ramekin_demo.hdf5",
+   "n": 14,
+   "n_event_frames": 6,
+   "F": {
+    "agentview_rgb": 20,
+    "eye_in_hand_rgb": 20,
+    "ee_pos": 20,
+    "ee_ori": 20,
+    "gripper_states": 20
+   },
+   "prompt_action": {
+    "shape": [
+     1,
+     280,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "prompt_obs": {
+    "agentview_rgb": {
+     "shape": [
+      1,
+      20,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.024929987266659737,
+     "max": 0.9216880202293396
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      1,
+      20,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.00892355851829052,
+     "max": 0.9476991891860962
+    },
+    "ee_pos": {
+     "shape": [
+      1,
+      20,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.20164695382118225,
+     "max": 1.2433561086654663
+    },
+    "ee_ori": {
+     "shape": [
+      1,
+      20,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.9986896514892578,
+     "max": 0.9995450973510742
+    },
+    "gripper_states": {
+     "shape": [
+      1,
+      20,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.040007948875427246,
+     "max": 0.03977615386247635
+    }
+   },
+   "query_obs": {
+    "agentview_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.0235294122248888,
+     "max": 0.9882352948188782
+    },
+    "eye_in_hand_rgb": {
+     "shape": [
+      100,
+      2,
+      3,
+      224,
+      224
+     ],
+     "dtype": "float32",
+     "min": 0.004761939402669668,
+     "max": 0.9831332564353943
+    },
+    "ee_pos": {
+     "shape": [
+      100,
+      2,
+      3
+     ],
+     "dtype": "float32",
+     "min": -0.26501768827438354,
+     "max": 1.266889214515686
+    },
+    "ee_ori": {
+     "shape": [
+      100,
+      2,
+      6
+     ],
+     "dtype": "float32",
+     "min": -0.9999974966049194,
+     "max": 0.9999619722366333
+    },
+    "gripper_states": {
+     "shape": [
+      100,
+      2,
+      2
+     ],
+     "dtype": "float32",
+     "min": -0.04000914469361305,
+     "max": 0.03993582725524902
+    }
+   },
+   "query_action": {
+    "shape": [
+     100,
+     16,
+     10
+    ],
+    "dtype": "float32",
+    "min": -1.0,
+    "max": 1.0
+   },
+   "ksp7_query_t": [
+    181,
+    80,
+    203,
+    80,
+    191,
+    20,
+    113,
+    115,
+    189,
+    232,
+    213,
+    146,
+    40,
+    171,
+    59,
+    101,
+    243,
+    29,
+    26,
+    39,
+    104,
+    6,
+    0,
+    134,
+    68,
+    138,
+    19,
+    138,
+    67,
+    181,
+    140,
+    109,
+    233,
+    215,
+    164,
+    81,
+    75,
+    142,
+    165,
+    150,
+    119,
+    210,
+    35,
+    89,
+    168,
+    116,
+    206,
+    190,
+    1,
+    192,
+    133,
+    165,
+    160,
+    75,
+    237,
+    158,
+    220,
+    170,
+    189,
+    159,
+    16,
+    98,
+    54,
+    4,
+    71,
+    248,
+    153,
+    0,
+    113,
+    135,
+    112,
+    175,
+    180,
+    109,
+    168,
+    53,
+    7,
+    95,
+    0,
+    108,
+    160,
+    72,
+    190,
+    227,
+    155,
+    185,
+    183,
+    75,
+    0,
+    55,
+    66,
+    238,
+    32,
+    8,
+    22,
+    126,
+    81,
+    128,
+    203,
+    99
+   ],
+   "ksp7_query_episode": [
+    3192,
+    3198,
+    3194,
+    3199,
+    3197,
+    3188,
+    3192,
+    3195,
+    3191,
+    3181,
+    3190,
+    3184,
+    3196,
+    3185,
+    3188,
+    3196,
+    3181,
+    3196,
+    3193,
+    3181,
+    3197,
+    3192,
+    3186,
+    3180,
+    3182,
+    3181,
+    3186,
+    3196,
+    3184,
+    3197,
+    3190,
+    3193,
+    3194,
+    3190,
+    3181,
+    3187,
+    3181,
+    3196,
+    3199,
+    3198,
+    3191,
+    3183,
+    3192,
+    3195,
+    3197,
+    3193,
+    3183,
+    3183,
+    3185,
+    3183,
+    3180,
+    3192,
+    3197,
+    3180,
+    3180,
+    3199,
+    3183,
+    3197,
+    3193,
+    3195,
+    3183,
+    3190,
+    3184,
+    3197,
+    3197,
+    3187,
+    3194,
+    3183,
+    3188,
+    3199,
+    3198,
+    3183,
+    3194,
+    3185,
+    3185,
+    3181,
+    3183,
+    3198,
+    3180,
+    3182,
+    3185,
+    3180,
+    3186,
+    3190,
+    3186,
+    3192,
+    3197,
+    3197,
+    3195,
+    3183,
+    3184,
+    3181,
+    3183,
+    3182,
+    3187,
+    3191,
+    3188,
+    3199,
+    3188,
+    3185
+   ],
+   "prompt_episode": 3189,
+   "ksp_warp_attempts": 1,
+   "ksp7_post_index": [
+    1,
+    2,
+    14,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "ksp7_event_index": [
+    -1,
+    -1,
+    14,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "ok": true
+  }
+ ],
+ "b": [
+  {
+   "prompt_index": 884,
+   "task_idx": 884,
+   "mode": "identity",
+   "T": 231,
+   "n": 12,
+   "n_pad_steps": 9,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true,
+   "events": [
+    {
+     "step": 100,
+     "gripper_before": -1.0,
+     "gripper_at": 1.0,
+     "speed": 0.0
+    },
+    {
+     "step": 100,
+     "gripper_before": -1.0,
+     "gripper_at": 1.0,
+     "speed": 0.0
+    },
+    {
+     "step": 220,
+     "gripper_before": 1.0,
+     "gripper_at": -1.0,
+     "speed": 0.0
+    },
+    {
+     "step": 220,
+     "gripper_before": 1.0,
+     "gripper_at": -1.0,
+     "speed": 0.0
+    }
+   ]
+  },
+  {
+   "prompt_index": 884,
+   "task_idx": 884,
+   "mode": "warp",
+   "T": 170,
+   "n": 9,
+   "n_pad_steps": 10,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true,
+   "events": [
+    {
+     "step": 55,
+     "gripper_before": -1.0,
+     "gripper_at": 1.0,
+     "speed": 0.0
+    },
+    {
+     "step": 166,
+     "gripper_before": 1.0,
+     "gripper_at": -1.0,
+     "speed": 0.0
+    }
+   ]
+  },
+  {
+   "prompt_index": 2086,
+   "task_idx": 2086,
+   "mode": "identity",
+   "T": 143,
+   "n": 8,
+   "n_pad_steps": 17,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true,
+   "events": [
+    {
+     "step": 95,
+     "gripper_before": -1.0,
+     "gripper_at": 1.0,
+     "speed": 0.0
+    },
+    {
+     "step": 100,
+     "gripper_before": 1.0,
+     "gripper_at": 1.0,
+     "speed": 0.0
+    },
+    {
+     "step": 133,
+     "gripper_before": 1.0,
+     "gripper_at": -1.0,
+     "speed": 0.0
+    },
+    {
+     "step": 140,
+     "gripper_before": -1.0,
+     "gripper_at": -1.0,
+     "speed": 0.0
+    }
+   ]
+  },
+  {
+   "prompt_index": 2086,
+   "task_idx": 2086,
+   "mode": "warp",
+   "T": 107,
+   "n": 6,
+   "n_pad_steps": 13,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true,
+   "events": [
+    {
+     "step": 68,
+     "gripper_before": -1.0,
+     "gripper_at": 1.0,
+     "speed": 0.0
+    },
+    {
+     "step": 92,
+     "gripper_before": 1.0,
+     "gripper_at": -1.0,
+     "speed": 0.0
+    },
+    {
+     "step": 100,
+     "gripper_before": -1.0,
+     "gripper_at": -1.0,
+     "speed": 0.0
+    }
+   ]
+  },
+  {
+   "prompt_index": 1674,
+   "task_idx": 1674,
+   "mode": "identity",
+   "T": 209,
+   "n": 11,
+   "n_pad_steps": 11,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true
+  },
+  {
+   "prompt_index": 1674,
+   "task_idx": 1674,
+   "mode": "warp",
+   "T": 280,
+   "n": 14,
+   "n_pad_steps": 0,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true
+  },
+  {
+   "prompt_index": 1009,
+   "task_idx": 1009,
+   "mode": "identity",
+   "T": 121,
+   "n": 7,
+   "n_pad_steps": 19,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true
+  },
+  {
+   "prompt_index": 1009,
+   "task_idx": 1009,
+   "mode": "warp",
+   "T": 192,
+   "n": 10,
+   "n_pad_steps": 8,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true
+  },
+  {
+   "prompt_index": 134,
+   "task_idx": 134,
+   "mode": "identity",
+   "T": 106,
+   "n": 6,
+   "n_pad_steps": 14,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true
+  },
+  {
+   "prompt_index": 134,
+   "task_idx": 134,
+   "mode": "warp",
+   "T": 129,
+   "n": 7,
+   "n_pad_steps": 11,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true
+  },
+  {
+   "prompt_index": 2785,
+   "task_idx": 2785,
+   "mode": "identity",
+   "T": 195,
+   "n": 10,
+   "n_pad_steps": 5,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true
+  },
+  {
+   "prompt_index": 2785,
+   "task_idx": 2785,
+   "mode": "warp",
+   "T": 269,
+   "n": 14,
+   "n_pad_steps": 11,
+   "pad_all_zero": true,
+   "real_steps_equal": true,
+   "n_ok": true,
+   "ok": true
+  }
+ ],
+ "strips": [
+  "/data/guanchenhao/ts_bpp/k7/p0_data/prompt_strip_0_identity.png",
+  "/data/guanchenhao/ts_bpp/k7/p0_data/prompt_strip_0_warp.png",
+  "/data/guanchenhao/ts_bpp/k7/p0_data/prompt_strip_1_identity.png",
+  "/data/guanchenhao/ts_bpp/k7/p0_data/prompt_strip_1_warp.png"
+ ],
+ "c": {
+  "default_plan_equal": true,
+  "train_plan": {
+   "chunk": 20,
+   "gripper_threshold": 0.5,
+   "dwell_ratio": 0.1,
+   "event_offset": 4,
+   "use_events": true
+  },
+  "eval_plan": {
+   "chunk": 20,
+   "gripper_threshold": 0.5,
+   "dwell_ratio": 0.1,
+   "event_offset": 4,
+   "use_events": true
+  },
+  "identity_rows": [
+   {
+    "manifest": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5.manifest.json",
+    "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5::demo_0",
+    "n": 9,
+    "F": 12,
+    "alignment": {
+     "T_train": 168,
+     "T_eval": 169,
+     "mean_abs_by_shift(train[t+s] vs eval[t])": {
+      "-3": 0.022907333448529243,
+      "-2": 0.01163283921778202,
+      "-1": 0.0,
+      "0": 0.011525646783411503,
+      "1": 0.022770849987864494,
+      "2": 0.03365045413374901,
+      "3": 0.04391585290431976
+     },
+     "ee_pos_frame_shift_mean_abs": {
+      "-2": 0.004454107955098152,
+      "-1": 0.0021805891301482916,
+      "0": 0.0,
+      "1": 0.0020566422026604414,
+      "2": 0.004004447255283594
+     },
+     "gripper_states_frame_shift_mean_abs": {
+      "-2": 0.0027916913386434317,
+      "-1": 0.001548618427477777,
+      "0": 0.0,
+      "1": 0.001684330403804779,
+      "2": 0.0034699689131230116
+     }
+    },
+    "action_equal": false,
+    "metadata_equal": {
+     "ksp7_n": true,
+     "ksp7_post_index": true,
+     "ksp7_event_index": true
+    },
+    "changepoint_close": false,
+    "obs": {
+     "agentview_rgb": {
+      "train": {
+       "shape": [
+        12,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.02289053238928318,
+       "max": 0.9497992992401123
+      },
+      "eval": {
+       "shape": [
+        12,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.02289053238928318,
+       "max": 0.9497992992401123
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.5377328768372536
+     },
+     "eye_in_hand_rgb": {
+      "train": {
+       "shape": [
+        12,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.01568627543747425,
+       "max": 0.9682066440582275
+      },
+      "eval": {
+       "shape": [
+        12,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.01568627543747425,
+       "max": 0.9645451903343201
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.6944373995065689
+     },
+     "ee_pos": {
+      "train": {
+       "shape": [
+        12,
+        3
+       ],
+       "dtype": "float32",
+       "min": -0.21029438078403473,
+       "max": 1.176543951034546
+      },
+      "eval": {
+       "shape": [
+        12,
+        3
+       ],
+       "dtype": "float32",
+       "min": -0.21029438078403473,
+       "max": 1.176543951034546
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.002481166273355484
+     },
+     "ee_ori": {
+      "train": {
+       "shape": [
+        12,
+        6
+       ],
+       "dtype": "float32",
+       "min": -0.9999984502792358,
+       "max": 0.9994558095932007
+      },
+      "eval": {
+       "shape": [
+        12,
+        6
+       ],
+       "dtype": "float32",
+       "min": -0.9999984502792358,
+       "max": 0.9994558095932007
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.010992683470249176
+     },
+     "gripper_states": {
+      "train": {
+       "shape": [
+        12,
+        2
+       ],
+       "dtype": "float32",
+       "min": -0.039340317249298096,
+       "max": 0.03951519727706909
+      },
+      "eval": {
+       "shape": [
+        12,
+        2
+       ],
+       "dtype": "float32",
+       "min": -0.039340317249298096,
+       "max": 0.03951519727706909
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.004500396549701691
+     }
+    },
+    "ok": false
+   },
+   {
+    "manifest": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_next_to_the_plate_demo.hdf5.manifest.json",
+    "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_next_to_the_plate_demo.hdf5::demo_1",
+    "n": 8,
+    "F": 14,
+    "alignment": {
+     "T_train": 152,
+     "T_eval": 153,
+     "mean_abs_by_shift(train[t+s] vs eval[t])": {
+      "-3": 0.03620264306664467,
+      "-2": 0.018321912735700607,
+      "-1": 0.0,
+      "0": 0.018089646473526955,
+      "1": 0.03573378175497055,
+      "2": 0.05325719341635704,
+      "3": 0.07054463773965836
+     },
+     "ee_pos_frame_shift_mean_abs": {
+      "-2": 0.004498740192502737,
+      "-1": 0.002296873601153493,
+      "0": 0.0,
+      "1": 0.002415106166154146,
+      "2": 0.00497377198189497
+     },
+     "gripper_states_frame_shift_mean_abs": {
+      "-2": 0.003104345640167594,
+      "-1": 0.001832551322877407,
+      "0": 0.0,
+      "1": 0.002279815962538123,
+      "2": 0.004841766320168972
+     }
+    },
+    "action_equal": false,
+    "metadata_equal": {
+     "ksp7_n": true,
+     "ksp7_post_index": true,
+     "ksp7_event_index": true
+    },
+    "changepoint_close": false,
+    "obs": {
+     "agentview_rgb": {
+      "train": {
+       "shape": [
+        14,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.02356943115592003,
+       "max": 0.9834935665130615
+      },
+      "eval": {
+       "shape": [
+        14,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.02356943115592003,
+       "max": 0.9834935665130615
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.7169669419527054
+     },
+     "eye_in_hand_rgb": {
+      "train": {
+       "shape": [
+        14,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.003921568859368563,
+       "max": 0.9463987350463867
+      },
+      "eval": {
+       "shape": [
+        14,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.003921568859368563,
+       "max": 0.9463987350463867
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.7253290712833405
+     },
+     "ee_pos": {
+      "train": {
+       "shape": [
+        14,
+        3
+       ],
+       "dtype": "float32",
+       "min": -0.2099866271018982,
+       "max": 1.1750761270523071
+      },
+      "eval": {
+       "shape": [
+        14,
+        3
+       ],
+       "dtype": "float32",
+       "min": -0.21013517677783966,
+       "max": 1.1750761270523071
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.010377287864685059
+     },
+     "ee_ori": {
+      "train": {
+       "shape": [
+        14,
+        6
+       ],
+       "dtype": "float32",
+       "min": -0.9999985694885254,
+       "max": 0.9993488788604736
+      },
+      "eval": {
+       "shape": [
+        14,
+        6
+       ],
+       "dtype": "float32",
+       "min": -0.9999991655349731,
+       "max": 0.9993488788604736
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.0102512426674366
+     },
+     "gripper_states": {
+      "train": {
+       "shape": [
+        14,
+        2
+       ],
+       "dtype": "float32",
+       "min": -0.039390355348587036,
+       "max": 0.03947199881076813
+      },
+      "eval": {
+       "shape": [
+        14,
+        2
+       ],
+       "dtype": "float32",
+       "min": -0.039390355348587036,
+       "max": 0.03947199881076813
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.004795815795660019
+     }
+    },
+    "ok": false
+   },
+   {
+    "manifest": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_cookie_box_demo.hdf5.manifest.json",
+    "episode_uid": "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_cookie_box_demo.hdf5::demo_1",
+    "n": 7,
+    "F": 9,
+    "alignment": {
+     "T_train": 135,
+     "T_eval": 136,
+     "mean_abs_by_shift(train[t+s] vs eval[t])": {
+      "-3": 0.026652295142412186,
+      "-2": 0.013509420678019524,
+      "-1": 0.0,
+      "0": 0.013448122888803482,
+      "1": 0.02649647928774357,
+      "2": 0.03916282206773758,
+      "3": 0.05138487368822098
+     },
+     "ee_pos_frame_shift_mean_abs": {
+      "-2": 0.005828154738992453,
+      "-1": 0.002859456231817603,
+      "0": 0.0,
+      "1": 0.0029223959427326918,
+      "2": 0.005600317381322384
+     },
+     "gripper_states_frame_shift_mean_abs": {
+      "-2": 0.0016057573957368731,
+      "-1": 0.0008911346667446196,
+      "0": 0.0,
+      "1": 0.0010936562903225422,
+      "2": 0.0022073346190154552
+     }
+    },
+    "action_equal": false,
+    "metadata_equal": {
+     "ksp7_n": true,
+     "ksp7_post_index": true,
+     "ksp7_event_index": true
+    },
+    "changepoint_close": false,
+    "obs": {
+     "agentview_rgb": {
+      "train": {
+       "shape": [
+        9,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.03557421639561653,
+       "max": 0.993097186088562
+      },
+      "eval": {
+       "shape": [
+        9,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.03557421639561653,
+       "max": 0.993097186088562
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.29403701424598694
+     },
+     "eye_in_hand_rgb": {
+      "train": {
+       "shape": [
+        9,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.008903560228645802,
+       "max": 0.9229690432548523
+      },
+      "eval": {
+       "shape": [
+        9,
+        3,
+        224,
+        224
+       ],
+       "dtype": "float32",
+       "min": 0.008903560228645802,
+       "max": 0.9229690432548523
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.6849939227104187
+     },
+     "ee_pos": {
+      "train": {
+       "shape": [
+        9,
+        3
+       ],
+       "dtype": "float32",
+       "min": -0.1875712126493454,
+       "max": 1.187218189239502
+      },
+      "eval": {
+       "shape": [
+        9,
+        3
+       ],
+       "dtype": "float32",
+       "min": -0.1875712126493454,
+       "max": 1.187218189239502
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.0025827884674072266
+     },
+     "ee_ori": {
+      "train": {
+       "shape": [
+        9,
+        6
+       ],
+       "dtype": "float32",
+       "min": -0.9999136924743652,
+       "max": 0.9981573224067688
+      },
+      "eval": {
+       "shape": [
+        9,
+        6
+       ],
+       "dtype": "float32",
+       "min": -0.9999136924743652,
+       "max": 0.9981573224067688
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.012696869671344757
+     },
+     "gripper_states": {
+      "train": {
+       "shape": [
+        9,
+        2
+       ],
+       "dtype": "float32",
+       "min": -0.03973975405097008,
+       "max": 0.03978145495057106
+      },
+      "eval": {
+       "shape": [
+        9,
+        2
+       ],
+       "dtype": "float32",
+       "min": -0.03973975405097008,
+       "max": 0.03978145495057106
+      },
+      "shape_equal": true,
+      "max_abs_diff": 0.004498517140746117
+     }
+    },
+    "ok": false
+   }
+  ],
+  "ok": false
+ },
+ "ok": {
+  "a": true,
+  "b": true,
+  "c": false
+ }
+}
