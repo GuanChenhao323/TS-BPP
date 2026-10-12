@@ -1,0 +1,142 @@
+"""Prompt planning for KSP v7.2 (numpy only; shared by training batches and evaluation).
+
+Given the full-rate RAW actions of a (possibly time-warped) demonstration, decide per 1 Hz chunk
+  * the first frame (as BPP),
+  * an EVENT frame inside the chunk (gripper command sign change, else a dwell = minimum-speed step when the speed
+    drops below `dwell_ratio` x the episode median speed, else none),
+  * the POST frame = event frame if present, else the first frame of the next chunk (last chunk: last step),
+  * a standardised action-changepoint score (ksp.heuristics.changepoint_scores) used as a scorer INPUT feature.
+All indices are in the step domain of the given action sequence; the caller maps them to source frames (time-warp).
+Spec §2.1, §2.4.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Dict, List
+
+import numpy as np
+
+GRIPPER_INDEX = 9
+
+
+@dataclass
+class PromptPlan:
+    n: int                      # number of chunks
+    first_steps: np.ndarray     # (n,) step index of the first frame of each chunk
+    event_steps: np.ndarray     # (n,) step index of the event frame or -1
+    post_steps: np.ndarray      # (n,) step index of the post-configuration frame
+    frame_steps: np.ndarray     # (n + E,) unique frames to load: first frames, then event frames (chunk order)
+    post_index: np.ndarray      # (n,) index into frame_steps of each chunk's post frame
+    event_index: np.ndarray     # (n,) index into frame_steps of each chunk's event frame or -1
+    changepoint: np.ndarray     # (n,) standardised changepoint score
+    chunk_actions: np.ndarray   # (n, chunk, 10) raw actions, zero-padded
+
+    def as_metadata(self) -> Dict[str, np.ndarray]:
+        return dict(ksp7_n=np.array([self.n], dtype=np.int64),
+                    ksp7_post_index=self.post_index.astype(np.int64),
+                    ksp7_event_index=self.event_index.astype(np.int64),
+                    ksp7_changepoint=self.changepoint.astype(np.float32))
+
+
+def _gripper_signs(actions: np.ndarray, threshold: float = 0.5) -> np.ndarray:
+    g = actions[:, GRIPPER_INDEX]
+    s = np.where(g > threshold, 1.0, np.where(g < -threshold, -1.0, 0.0))
+    nz = np.nonzero(s)[0]
+    if nz.size == 0:
+        return s
+    s[: nz[0]] = s[nz[0]]
+    for t in range(1, len(s)):
+        if s[t] == 0:
+            s[t] = s[t - 1]
+    return s
+
+
+def event_steps_per_chunk(actions: np.ndarray, chunk: int = 20, gripper_threshold: float = 0.5,
+                          dwell_ratio: float = 0.1, event_offset: int = 0) -> np.ndarray:
+    """(n,) event step per chunk or -1. `event_offset` shifts a gripper event later (fingers need a few steps to
+    close/open); the shifted step is clipped to the sequence, not to the chunk."""
+    a = np.asarray(actions, dtype=np.float64)
+    T = len(a)
+    n = int(np.ceil(T / chunk))
+    signs = _gripper_signs(a, gripper_threshold)
+    change = np.zeros(T, dtype=bool)
+    if T > 1:
+        change[1:] = (signs[1:] != signs[:-1]) & (signs[1:] != 0) & (signs[:-1] != 0)
+    speed = np.linalg.norm(a[:, :3], axis=1)
+    moving = speed[speed > 0]
+    med = float(np.median(moving)) if moving.size else 0.0
+    out = np.full(n, -1, dtype=np.int64)
+    for i in range(n):
+        lo, hi = i * chunk, min((i + 1) * chunk, T)
+        idx = np.nonzero(change[lo:hi])[0]
+        if idx.size:
+            out[i] = min(lo + int(idx[0]) + int(event_offset), T - 1)
+            continue
+        if med > 0:
+            seg = speed[lo:hi]
+            j = int(np.argmin(seg))
+            if seg[j] < dwell_ratio * med:
+                out[i] = lo + j
+    return out
+
+
+def standardised_changepoint(chunk_actions: np.ndarray) -> np.ndarray:
+    from ksp.heuristics import changepoint_scores
+    s = changepoint_scores(chunk_actions)
+    finite = s[np.isfinite(s)]
+    top = float(finite.max()) + 1.0 if finite.size else 1.0
+    s = np.where(np.isfinite(s), s, top)
+    sd = float(s.std())
+    return ((s - s.mean()) / sd) if sd > 1e-8 else np.zeros_like(s)
+
+
+def plan_prompt(actions: np.ndarray, chunk: int = 20, gripper_threshold: float = 0.5, dwell_ratio: float = 0.1,
+                event_offset: int = 0, use_events: bool = True) -> PromptPlan:
+    a = np.asarray(actions, dtype=np.float64)
+    if a.ndim != 2 or a.shape[1] < GRIPPER_INDEX + 1 or len(a) == 0:
+        raise ValueError(f'expected raw (T, 10) actions, got {a.shape}')
+    T = len(a)
+    n = int(np.ceil(T / chunk))
+    first = np.arange(n, dtype=np.int64) * chunk
+    if use_events:
+        events = event_steps_per_chunk(a, chunk, gripper_threshold, dwell_ratio, event_offset)
+    else:
+        events = np.full(n, -1, dtype=np.int64)
+    post = np.empty(n, dtype=np.int64)
+    for i in range(n):
+        if events[i] >= 0:
+            post[i] = events[i]
+        elif i + 1 < n:
+            post[i] = first[i + 1]
+        else:
+            post[i] = T - 1
+    ev_list: List[int] = [int(e) for e in events if e >= 0]
+    frame_steps = np.concatenate([first, np.asarray(ev_list, dtype=np.int64)])
+    event_index = np.full(n, -1, dtype=np.int64)
+    k = n
+    for i in range(n):
+        if events[i] >= 0:
+            event_index[i] = k
+            k += 1
+    post_index = np.empty(n, dtype=np.int64)
+    for i in range(n):
+        if events[i] >= 0:
+            post_index[i] = event_index[i]
+        elif i + 1 < n:
+            post_index[i] = i + 1
+        else:
+            # last chunk without an event: its post frame is the last step; reuse an existing frame if equal
+            hits = np.nonzero(frame_steps == T - 1)[0]
+            if hits.size:
+                post_index[i] = int(hits[0])
+            else:
+                frame_steps = np.concatenate([frame_steps, np.array([T - 1], dtype=np.int64)])
+                post_index[i] = len(frame_steps) - 1
+    padded = np.zeros((n * chunk, a.shape[1]))
+    padded[:T] = a
+    chunk_actions = padded.reshape(n, chunk, a.shape[1])
+    cp = standardised_changepoint(chunk_actions) if n > 0 else np.zeros(0)
+    return PromptPlan(n=n, first_steps=first, event_steps=events, post_steps=post, frame_steps=frame_steps,
+                      post_index=post_index, event_index=event_index, changepoint=cp.astype(np.float32),
+                      chunk_actions=chunk_actions.astype(np.float32))

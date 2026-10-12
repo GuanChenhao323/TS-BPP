@@ -1,0 +1,128 @@
+"""KSP v7.2 training batches: R1 shared-prompt batching (one prompt per batch, queries from other episodes) with the
+KSP7 prompt format: frames at the chunk starts plus in-chunk event frames, raw chunked actions and plan metadata
+(ksp7.prompt_plan), optional online time-warp (B1); queries are tagged with (episode, t) for transition statistics.
+
+Prompt dict (per batch, after the dataset's own image post-processing; batch dim 1 added):
+    obs:      every obs key at the planned frames (first frames of the n chunks, then event frames[, last step])
+    action:   (1, n * 20, 10) RAW actions of the (warped) demonstration, zero-padded
+    metadata: task_indices, episode_indices, ksp7_n, ksp7_post_index, ksp7_event_index, ksp7_changepoint,
+              ksp_warp_attempts
+"""
+
+from __future__ import annotations
+
+import functools
+from typing import Optional
+
+import numpy as np
+import torch
+from torch.utils.data import DataLoader
+
+from behavior_prompting.common.pytorch_util import add_batch_dim
+from tsbpp import cross_episode_batching as r1
+
+from ksp.data import timewarp as tw
+from ksp.data.ksp_batching import DEFAULT_WARP, KSPCrossEpisodeBatchedByTaskDataset, _TaggedSubset, segment_raw_actions
+
+from .prompt_plan import plan_prompt
+
+DEFAULT_PLAN = dict(chunk=20, gripper_threshold=0.5, dwell_ratio=0.1, event_offset=4, use_events=True)
+
+
+def ksp7_prompt(sampler, idx: int, *, spec_fn=None, plan_cfg: Optional[dict] = None) -> dict:
+    """KSP7 prompt for prompt-view index `idx` (mirror of SequenceSampler pair prompting for only_prompt views)."""
+    if sampler.sample_type != 'task':
+        raise NotImplementedError('prompting only supports task sampling')
+    cfg = dict(DEFAULT_PLAN)
+    cfg.update(plan_cfg or {})
+    rb = sampler.replay_buffer
+    task_idx = int(sampler.prompt_indices[idx])
+    length = int(rb.task_lengths[task_idx])
+    start = int(rb.task_data_ends[task_idx]) - length
+    lstart = int(rb.task_labels_ends[task_idx]) - length
+    actions = segment_raw_actions(sampler, task_idx)
+    attempts = 0
+    if spec_fn is None:
+        warped, frames = actions, np.arange(len(actions), dtype=np.int64)
+    else:
+        max_steps = int(sampler.shape_meta.get('max_sequence_length', 1000))
+        for attempts in range(1, 9):
+            warped, frames = tw.warp_actions(actions, spec_fn(len(actions)))
+            if len(warped) <= max_steps:
+                break
+        else:
+            attempts = -1
+            warped, frames = actions, np.arange(len(actions), dtype=np.int64)
+    plan = plan_prompt(warped, chunk=int(cfg['chunk']), gripper_threshold=cfg['gripper_threshold'],
+                       dwell_ratio=cfg['dwell_ratio'], event_offset=int(cfg['event_offset']),
+                       use_events=bool(cfg['use_events']))
+    src = np.asarray(frames, dtype=np.int64)[plan.frame_steps]
+    at = sampler.sample_prompting_data(start + src, lstart + src, None, multi_step=False,
+                                       trim_to_sequence_length=False, downsample_obs_by_chunk=False)
+    prompt = {'obs': at['obs'], 'action': plan.chunk_actions.reshape(-1, plan.chunk_actions.shape[-1]).astype(np.float32)}
+    if 'labels' in at:
+        prompt['labels'] = at['labels']
+    meta = {'task_indices': np.array([task_idx]),
+            'episode_indices': np.array([sampler.task_to_episode_idxs[task_idx]]),
+            'ksp_warp_attempts': np.array([attempts])}
+    meta.update(plan.as_metadata())
+    prompt['metadata'] = meta
+    return {'prompt': prompt}
+
+
+class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
+    """Set `warp_config` and `plan_config` (class attributes) through ksp7.workspace before construction."""
+
+    plan_config: Optional[dict] = None
+    supports_weighted_prompt_choice = True
+
+    def _prompt_item(self, prompt_dataset_index: int) -> dict:
+        cfg = self.warp_config or {}
+        spec_fn = None
+        if float(cfg.get('p_warp', 0.0)) > 0.0 and torch.rand(1).item() < float(cfg['p_warp']):
+            rng = np.random.default_rng(int(torch.randint(0, 2 ** 31 - 1, (1,)).item()))
+
+            def spec_fn(T):
+                return tw.sample_warp_spec(T, rng, n_segments=tuple(cfg['n_segments']),
+                                           speed_range=tuple(cfg['speed_range']), pause_prob=cfg['pause_prob'],
+                                           n_pauses=tuple(cfg['n_pauses']), pause_seconds=tuple(cfg['pause_seconds']),
+                                           control_hz=cfg['control_hz'], offset_max=cfg['offset_max'])
+        sampler = self.prompt_dataset.sampler
+        original = sampler.__dict__.get('sample_sequence_with_pair_prompting', None)
+        sampler.sample_sequence_with_pair_prompting = functools.partial(ksp7_prompt, sampler, spec_fn=spec_fn,
+                                                                        plan_cfg=self.plan_config)
+        try:
+            item = self.prompt_dataset[prompt_dataset_index]
+        finally:
+            if original is None:
+                del sampler.sample_sequence_with_pair_prompting
+            else:
+                sampler.sample_sequence_with_pair_prompting = original
+        return item['obs']['prompt']
+
+    def __getitem__(self, idx):
+        self._check_snapshot()
+        task_name = self.dataset_index_to_task_name[idx]
+        query_indices, query_episodes, prompt_indices, prompt_episodes = self._plans[task_name]
+        choice = self._choose_prompt(task_name)
+        prompt_uid = self._episode_uids[prompt_episodes[choice]]
+        same_uid = self._episode_uids == prompt_uid
+        eligible = query_indices[~same_uid[query_episodes]]
+        prompt = self._prompt_item(int(prompt_indices[choice]))
+        token = r1._query_batch_read.set(True)
+        try:
+            batch = next(iter(DataLoader(_TaggedSubset(self.dataset, eligible.tolist()), **self.dataloader_config)))
+        finally:
+            r1._query_batch_read.reset(token)
+        if 'prompt' in batch['obs']:
+            raise ValueError('Shared batch received an unexpected per-sample prompt')
+        rows = batch['metadata']['ksp_query_index']
+        rows = rows.tolist() if hasattr(rows, 'tolist') else list(rows)
+        trip = np.asarray([self._query_indices[r][:3] for r in rows], dtype=np.int64)
+        batch['ksp7_query'] = {'t': torch.as_tensor(trip[:, 0]), 'episode': torch.as_tensor(trip[:, 1])}
+        batch['obs']['prompt'] = add_batch_dim(prompt)
+        batch['metadata']['task_name'] = task_name
+        return batch
+
+
+__all__ = ['DEFAULT_PLAN', 'DEFAULT_WARP', 'KSP7CrossEpisodeBatchedByTaskDataset', 'ksp7_prompt']

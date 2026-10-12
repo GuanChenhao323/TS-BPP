@@ -1,0 +1,602 @@
+"""KSP v7.2 observation encoder: A (KeyTokenizer + KeyGate) and B (stage 1 GenericReader / stage 2 Relational Gap
+Reader) with the latent progress model (hindsight posterior, cumulative-link prior, window, test-time filter).
+
+Used only by ksp7.policy.KSP7Policy, which calls `compile_prompt` and `read` directly. The constructor accepts the
+BPP pair-prompt tokenizer config (as `obs_encoder`) only to obtain the per-camera CLIP ViTs; its other modules are
+discarded. Spec: docs/collaboration/design/v7_2_FINAL_spec.md.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Dict, List, Optional
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from timm.layers.attention_pool import AttentionPoolLatent
+
+from behavior_prompting.train_network.model.common.module_attr_mixin import ModuleAttrMixin
+
+from ksp.model.key_state_encoder import expected_l0, hard_concrete, install_capture
+
+from .geometry import grid_coords, gripper_width, relative_pose
+from .modules import (THETA_I, Composer, GapEncoder, GapTokenPool, GenericReader, HindsightPosterior, KeyScorer,
+                      SetNetPrior, interp_table, mlp, pe2d, relational_maps, window_weights)
+
+DEFAULT_KSP7: Dict = dict(
+    stage=2,                       # 1 = generic reader (ablation B9), 2 = Relational Gap Reader
+    wrist_key='eye_in_hand_rgb',
+    pos_key='ee_pos', ori_key='ee_ori', gripper_key='gripper_states',
+    d=768, dc=256, grid=7, grid_fine=14, spatial_tokens_s1=4,
+    fine_level=True, window_fine_k=4, top_m=6,
+    corr_scale_init=16.0, lam_tikhonov=0.5, irls_steps=3, sigma_init=0.15,
+    gap_dim=128, gap_tokens=4, setnet_dim=256, max_rank=50,
+    # gate (spec §2.4, schedules §4)
+    gamma=-0.1, zeta=1.1, beta_start=2.0 / 3.0, beta_end=1.0 / 3.0, beta_anneal=(0.4, 0.7), hard_phase_start=0.7,
+    scorer_bias_init=2.0, use_gate=True, use_changepoint_feature=True,
+    fixed_keep_method=None, fixed_keep_fraction=0.35,   # B11 control: 'changepoint' | 'arclength' | 'uniform'
+    # window (§3.8, §4)
+    jitter_p=0.15, prior_window_max=0.3, prior_window_ramp=(0.3, 0.6), tau_ramp=(0.1, 0.4), tau_end=0.25,
+    window_off=False,              # B4: uniform window over kept keys
+    hindsight_off=False,           # B5: posterior ignores future actions (prior-only window)
+    relation_off=False,            # B1: F~ = mean key feature (no correspondence)
+    difference_off=False,          # B2: feed aligned key features instead of the gap map
+    ego_split_off=False,           # B6: no ego/object decomposition (theta = identity)
+    mlp_prior=False,               # B3: unstructured softmax prior instead of the cumulative link
+    # proprio scaling (inputs are relative quantities)
+    pos_scale_step=100.0, pos_scale_chunk=10.0, rot_scale=10.0, grip_scale=25.0,
+    # test-time filter
+    eps_backjump=0.05, kappa=1.0,
+)
+
+I6 = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+
+
+def _lin(progress: float, start: float, end: float, v0: float, v1: float) -> float:
+    if progress <= start:
+        return v0
+    if progress >= end:
+        return v1
+    return v0 + (v1 - v0) * (progress - start) / (end - start)
+
+
+class KSP7ObsEncoder(ModuleAttrMixin):
+    def __init__(self, shape_meta: dict, obs_encoder, n_emb: int = 768, ksp7: Optional[dict] = None, **unused):
+        super().__init__()
+        cfg = dict(DEFAULT_KSP7)
+        cfg.update(dict(ksp7 or {}))
+        self.cfg = cfg
+        d = int(cfg['d'])
+        if d != n_emb:
+            raise ValueError('ksp7.d must equal n_emb')
+        vit = getattr(obs_encoder, 'prompt_obs_encoder', obs_encoder)
+        self.vit = vit
+        self.rgb_keys: List[str] = list(vit.ordered_rgb_keys)
+        if cfg['wrist_key'] not in self.rgb_keys or len(self.rgb_keys) != 2:
+            raise ValueError(f'expected two cameras incl. {cfg["wrist_key"]}, got {self.rgb_keys}')
+        # drop low-dim projections of the BPP tokenizer: KSP7 never feeds absolute poses (DDP: no unused params)
+        vit.key_projection_map = nn.ModuleDict({k: v for k, v in vit.key_projection_map.items() if k in self.rgb_keys})
+        self._capture = {}
+        for k in self.rgb_keys:
+            m = vit.key_model_map[k]
+            if not hasattr(m, 'blocks'):
+                raise ValueError('KSP7 needs a timm ViT backbone')
+            self._capture[k] = install_capture(m.blocks[-2])
+        self.ln_pen = nn.ModuleDict({k: nn.LayerNorm(d) for k in self.rgb_keys})
+        for k in self.rgb_keys:
+            norm = getattr(vit.key_model_map[k], 'norm', None)
+            if isinstance(norm, nn.LayerNorm):
+                with torch.no_grad():
+                    self.ln_pen[k].weight.copy_(norm.weight)
+                    self.ln_pen[k].bias.copy_(norm.bias)
+        self.cam_index = {k: i for i, k in enumerate(self.rgb_keys)}
+        self.wrist = cfg['wrist_key']
+
+        # current-observation tokens (2 frames x {cam0 CLS, cam1 CLS, rel pos, rel rot, gripper})
+        self.cur_pos = mlp(3, d, d, ln_out=True)
+        self.cur_rot = mlp(6, d, d, ln_out=True)
+        self.cur_grip = mlp(2, d, d, ln_out=True)
+        self.cur_type = nn.Parameter(torch.randn(10, d) * 0.02)
+
+        # A: prompt tokens
+        self.act_tok = mlp(200, 1024, d, ln_out=True)
+        self.prop_tok = mlp(13, d, d, ln_out=True)
+        self.sum_mod = nn.Parameter(torch.randn(6, d) * 0.02)
+        self.sum_pool = AttentionPoolLatent(d, num_heads=8, mlp_ratio=4.0, pool_type='token')
+        self.scorer = KeyScorer(d, bias_init=cfg['scorer_bias_init'])
+        self.table = nn.Parameter(torch.randn(cfg['max_rank'] + 1, d) * 0.02)
+
+        g, gf, dc, c = cfg['grid'], cfg['grid_fine'], cfg['dc'], cfg['gap_dim']
+        self.register_buffer('coords', grid_coords(g), persistent=False)
+        self.register_buffer('coords_f', grid_coords(gf), persistent=False)
+        self.stage = int(cfg['stage'])
+        if self.stage == 1:
+            sg = cfg['spatial_tokens_s1']
+            self.s1_proj = nn.Linear(d, d)
+            self.register_buffer('s1_pe', pe2d(sg, d), persistent=False)
+            self.s1_cam = nn.Parameter(torch.zeros(2, d))
+            self.mem_type = nn.Parameter(torch.randn(4, d) * 0.02)       # s, a, p, spatial
+            self.reader = GenericReader(d)
+            din = 2 * d
+            self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'])
+            self.posterior = HindsightPosterior(din)
+            self.prior_mlp = mlp(din, 256, 1) if cfg['mlp_prior'] else None
+            self.n_cond = 21
+        elif self.stage == 2:
+            self.proj_c = nn.ModuleDict({k: nn.Linear(d, dc) for k in self.rgb_keys})
+            self.proj_f = nn.Linear(d, dc)
+            self.log_scale = nn.Parameter(torch.full((2,), math.log(cfg['corr_scale_init'])))
+            self.log_scale_f = nn.Parameter(torch.tensor(math.log(cfg['corr_scale_init'])))
+            self.gate_logit = nn.Parameter(torch.zeros(2, g * g))
+            self.log_sigma = nn.Parameter(torch.full((2,), math.log(cfg['sigma_init'])))
+            self.gap_enc = GapEncoder(2 * dc + 11, c)        # 523 channels at dc = 256
+            self.gap_enc_f = GapEncoder(2 * dc + 11, c)
+            self.fuse = nn.Linear(2 * c + 1, c)
+            self.m_head = mlp(2 * c + 16, 128, 1)
+            self.gap_pool = GapTokenPool(c, d, g, 2, cfg['gap_tokens'])
+            din = 2 * c + 16
+            self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'])
+            self.posterior = HindsightPosterior(din)
+            self.prior_mlp = mlp(din, 256, 1) if cfg['mlp_prior'] else None
+            self.done_gap = nn.Parameter(torch.randn(cfg['gap_tokens'], d) * 0.02)
+            self.ego_tok = nn.Linear(8, d)
+            self.composer = Composer(10 + 2 * cfg['gap_tokens'] + 4 + 1 + 1, d)
+            self.n_cond = 10 + 2 * cfg['gap_tokens'] + 4 + 1 + 1
+        else:
+            raise ValueError('ksp7.stage must be 1 or 2')
+        self.done_int = nn.Parameter(torch.randn(2, d) * 0.02)
+
+        # runtime state
+        self.progress: float = 1.0
+        self.compiled: Optional[dict] = None
+        self.belief: Optional[torch.Tensor] = None
+        self.transition = (0.6, 0.3, 0.1)
+        self.trace: Optional[dict] = None
+
+    # ------------------------------------------------------------------------------------------- BPP interface
+    def output_shape(self):
+        return (self.n_cond * int(self.cfg['d']),)
+
+    def supports_prompting(self) -> bool:
+        return True
+
+    def reset(self) -> None:
+        self.compiled = None
+        self.belief = None
+        self.trace = None
+
+    def get_optim_groups(self, lr: float, weight_decay: float) -> List[Dict]:
+        backbone_lr = lr * self.vit.pretrained_lr_scale if self.vit.pretrained else lr
+        backbone, decay, no_decay = [], [], []
+        for name, p in self.named_parameters():
+            if not p.requires_grad:
+                continue
+            if name.startswith('vit.'):
+                backbone.append(p)
+            elif p.dim() >= 2 and not any(t in name for t in ('table', 'type', 'pos', 'mod', 'cam', 'done',
+                                                                  'gate_logit', 'latent', 'sinks')):
+                decay.append(p)
+            else:
+                no_decay.append(p)
+        return [dict(params=backbone, weight_decay=0.0, lr=backbone_lr),
+                dict(params=decay, weight_decay=weight_decay, lr=lr),
+                dict(params=no_decay, weight_decay=0.0, lr=lr)]
+
+    # ------------------------------------------------------------------------------------------- images
+    def _encode_images(self, key: str, img: torch.Tensor, is_prompt: bool):
+        """img (N, 3, H, W) -> CLS (N, d), penultimate patch tokens (N, P, d) after LN_pen."""
+        vit = self.vit
+        if self.training:
+            if not is_prompt:
+                img = vit.key_non_prompt_train_image_transform_map[key](img)
+            img = vit.key_train_transform_map[key](img)
+        else:
+            img = vit.key_eval_transform_map[key](img)
+        if vit.use_vision_norm:
+            img = vit.model_normalization_transform(img)
+        blk = self._capture[key]
+        blk._ksp_buffer = []
+        blk._ksp_capture = True
+        try:
+            out = vit.key_model_map[key](img)
+        finally:
+            blk._ksp_capture = False
+        pen = blk._ksp_buffer[0]
+        blk._ksp_buffer = []
+        prefix = int(getattr(vit.key_model_map[key], 'num_prefix_tokens', 1))
+        return out[:, 0], self.ln_pen[key](pen[:, prefix:])
+
+    @staticmethod
+    def _grid(patches: torch.Tensor, g: int) -> torch.Tensor:
+        """(N, P, d) patch tokens on a square grid -> (N, g*g, d) average-pooled."""
+        N, P, d = patches.shape
+        s = int(round(math.sqrt(P)))
+        x = patches.reshape(N, s, s, d).permute(0, 3, 1, 2)
+        x = F.adaptive_avg_pool2d(x.float(), g).to(patches.dtype)
+        return x.permute(0, 2, 3, 1).reshape(N, g * g, d)
+
+    def _coarse(self, key: str, patches: torch.Tensor) -> torch.Tensor:
+        return F.normalize(self.proj_c[key](self._grid(patches, self.cfg['grid'])).float(), dim=-1)
+
+    def _fine(self, patches: torch.Tensor) -> torch.Tensor:
+        return F.normalize(self.proj_f(self._grid(patches, self.cfg['grid_fine'])).float(), dim=-1)
+
+    # ------------------------------------------------------------------------------------------- schedules
+    def _beta(self) -> float:
+        c = self.cfg
+        return _lin(self.progress, c['beta_anneal'][0], c['beta_anneal'][1], c['beta_start'], c['beta_end'])
+
+    def tau(self) -> float:
+        c = self.cfg
+        return _lin(self.progress if self.training else 1.0, c['tau_ramp'][0], c['tau_ramp'][1], 1.0, c['tau_end'])
+
+    def prior_window_prob(self) -> float:
+        c = self.cfg
+        return _lin(self.progress, c['prior_window_ramp'][0], c['prior_window_ramp'][1], 0.0, c['prior_window_max'])
+
+    # ------------------------------------------------------------------------------------------- A: compile
+    def compile_prompt(self, prompt: dict, compact: bool = False) -> dict:
+        """prompt: obs {rgb (1, F, 3, H, W), lowdim raw (1, F, k)}, action normalised (1, n*20, 10),
+        metadata {ksp7_n, ksp7_post_index (n,), ksp7_changepoint (n,)} (batch dim 1 allowed)."""
+        cfg = self.cfg
+        meta = prompt['metadata']
+        n = int(torch.as_tensor(meta['ksp7_n']).reshape(-1)[0])
+        post_idx = torch.as_tensor(meta['ksp7_post_index']).reshape(-1).long().to(self.device)
+        cp = torch.as_tensor(meta['ksp7_changepoint']).reshape(1, -1).float().to(self.device)
+        if not cfg['use_changepoint_feature']:
+            cp = torch.zeros_like(cp)
+        obs = prompt['obs']
+        cls, coarse, fine, s1sp = {}, {}, None, {}
+        for k in self.rgb_keys:
+            img = obs[k][0]                                                    # (F, 3, H, W)
+            c_, pen = self._encode_images(k, img, is_prompt=True)
+            cls[k] = c_
+            if self.stage == 2:
+                coarse[k] = self._coarse(k, pen[post_idx])                     # (n, 49, dc)
+                if k == self.wrist and cfg['fine_level']:
+                    fine = self._fine(pen[post_idx])                           # (n, 196, dc)
+            else:
+                sp = self._grid(pen[:n], cfg['spatial_tokens_s1'])            # first frames (n, 16, d)
+                s1sp[k] = self.s1_proj(sp) + self.s1_pe.to(sp.dtype) + self.s1_cam[self.cam_index[k]].to(sp.dtype)
+        pos, ori, grip = (obs[cfg[x]][0].float() for x in ('pos_key', 'ori_key', 'gripper_key'))
+        first = torch.arange(n, device=self.device)
+        rel = relative_pose(pos[first], ori[first], pos[post_idx], ori[post_idx])
+        rel_in = torch.cat([rel[:, :3] * cfg['pos_scale_chunk'],
+                            (rel[:, 3:] - rel.new_tensor(I6)) * cfg['rot_scale'],
+                            grip[first] * cfg['grip_scale'], grip[post_idx] * cfg['grip_scale']], dim=-1)
+        p_tok = self.prop_tok(rel_in)                                          # (n, d)
+        acts = prompt['action'].reshape(n, -1)
+        if acts.shape[-1] != 200:
+            raise ValueError(f'expected 20x10 actions per chunk, got {acts.shape}')
+        a_tok = self.act_tok(acts.float())
+        k0, k1 = self.rgb_keys
+        mods = torch.stack([cls[k0][first], cls[k1][first], cls[k0][post_idx], cls[k1][post_idx], p_tok, a_tok],
+                           dim=1) + self.sum_mod
+        s = self.sum_pool(mods)                                                # (n, d)
+
+        # gate
+        beta = self._beta()
+        gamma, zeta = cfg['gamma'], cfg['zeta']
+        log_alpha = self.scorer(s.unsqueeze(0), cp).float()                    # (1, n)
+        pi = expected_l0(log_alpha, beta, gamma, zeta)
+        keep = hard_concrete(log_alpha, beta, gamma, zeta, stochastic=False) > 0.5
+        hard_phase = self.training and self.progress >= cfg['hard_phase_start']
+        fixed = cfg['fixed_keep_method']
+        if fixed:
+            k = max(1, min(n, int(round(float(cfg['fixed_keep_fraction']) * n))))
+            if fixed == 'uniform':
+                idx = np.unique(np.round(np.linspace(0, n - 1, k)).astype(np.int64))
+            else:
+                from ksp.heuristics import heuristic_keep
+                raw = prompt['action_raw'].reshape(n, -1, 10).float().cpu().numpy()
+                idx = heuristic_keep(fixed, raw, k)
+            keep = torch.zeros_like(keep)
+            keep[0, torch.as_tensor(idx, device=keep.device)] = True
+            z = keep.float()
+        elif not cfg['use_gate']:
+            z = torch.ones_like(log_alpha)
+            keep = torch.ones_like(keep)
+        elif self.training and not hard_phase:
+            z = hard_concrete(log_alpha, beta, gamma, zeta, stochastic=True)
+        else:
+            z = keep.float()
+            if hard_phase:
+                # forward = hard keep; backward through sigmoid(log alpha) for EVERY chunk (no one-way ratchet)
+                sur = torch.sigmoid(log_alpha)
+                z = z + (sur - sur.detach())
+        if keep.sum() == 0:
+            keep[0, int(log_alpha.argmax())] = True
+            if not self.training:
+                z = keep.float()
+        widths_first = gripper_width(grip[first])
+        widths_post = gripper_width(grip[post_idx])
+        out = dict(n=n, s=s, a_tok=a_tok, p_tok=p_tok, z=z[0], log_alpha=log_alpha[0], pi=pi[0], keep=keep[0],
+                   w_first=widths_first, w_post=widths_post, coarse=coarse, fine=fine, s1sp=s1sp,
+                   gate_penalty=(pi.sum() if (cfg['use_gate'] and not fixed) else pi.sum() * 0.0), beta=beta)
+        if compact:
+            out = self._compact(out)
+        out['ranks'] = torch.cumsum(out['z'], dim=0)
+        return out
+
+    @staticmethod
+    def _compact(c: dict) -> dict:
+        idx = c['keep'].nonzero(as_tuple=False).squeeze(-1)
+        out = dict(c)
+        out['kept_indices'] = idx
+        out['n'] = int(idx.numel())
+        for k in ('s', 'a_tok', 'p_tok', 'log_alpha', 'pi', 'w_first', 'w_post'):
+            out[k] = c[k][idx]
+        out['z'] = torch.ones(out['n'], device=idx.device)
+        out['keep'] = torch.ones(out['n'], dtype=torch.bool, device=idx.device)
+        out['coarse'] = {k: v[idx] for k, v in c['coarse'].items()}
+        out['fine'] = c['fine'][idx] if c['fine'] is not None else None
+        out['s1sp'] = {k: v[idx] for k, v in c['s1sp'].items()}
+        return out
+
+    # ------------------------------------------------------------------------------------------- current tokens
+    def _current(self, obs: dict):
+        cfg = self.cfg
+        B = obs[self.rgb_keys[0]].shape[0]
+        cls, pens = {}, {}
+        for k in self.rgb_keys:
+            img = obs[k]
+            T = img.shape[1]
+            c_, pen = self._encode_images(k, img.reshape(B * T, *img.shape[2:]), is_prompt=False)
+            cls[k] = c_.reshape(B, T, -1)
+            pens[k] = pen.reshape(B, T, *pen.shape[1:])[:, -1]                    # latest frame (B, P, d)
+        pos, ori, grip = (obs[cfg[x]].float() for x in ('pos_key', 'ori_key', 'gripper_key'))
+        T = pos.shape[1]
+        rel = relative_pose(pos[:, :-1], ori[:, :-1], pos[:, 1:], ori[:, 1:]) if T > 1 else None
+        zero = pos.new_zeros(B, 1, 9)
+        zero[..., 3:] = pos.new_tensor(I6)
+        rel = zero if rel is None else torch.cat([zero, rel], dim=1)             # (B, T, 9)
+        rel = rel[:, -2:] if rel.shape[1] >= 2 else torch.cat([zero, rel], dim=1)
+        pt = self.cur_pos(rel[..., :3] * cfg['pos_scale_step'])
+        rt = self.cur_rot((rel[..., 3:] - pos.new_tensor(I6)) * cfg['rot_scale'])
+        gt = self.cur_grip(grip[:, -2:] * cfg['grip_scale'])
+        k0, k1 = self.rgb_keys
+        toks = torch.stack([cls[k0][:, -2:], cls[k1][:, -2:], pt.to(cls[k0].dtype), rt.to(cls[k0].dtype),
+                            gt.to(cls[k0].dtype)], dim=2)                       # (B, 2, 5, d)
+        toks = toks.reshape(B, 10, -1) + self.cur_type.to(toks.dtype)
+        width_now = gripper_width(grip[:, -1])
+        return toks, pens, width_now
+
+    # ------------------------------------------------------------------------------------------- B: read
+    def read(self, obs: dict, comp: dict, actions: Optional[torch.Tensor] = None, mode: str = 'train') -> tuple:
+        """mode: 'train' (window from the hindsight posterior / scheduled prior), 'swap' (counterfactual: window from
+        the posterior on the swapped prompt, no gradient into it), 'eval' (window from the filtered belief)."""
+        cur, pens, width_now = self._current(obs)
+        B = cur.shape[0]
+        if self.stage == 1:
+            return self._read_s1(cur, comp, actions, mode)
+        return self._read_s2(cur, pens, width_now, comp, actions, mode)
+
+    def _window_source(self, p, q, mode, ranks, z, valid):
+        """returns (w, w_tilde, w_next)."""
+        cfg = self.cfg
+        B = p.shape[0]
+        if cfg['window_off']:
+            w = torch.cat([z.expand(B, -1) * valid.float(), torch.zeros_like(p[:, :1])], dim=1)
+            w = w / w.sum(1, keepdim=True).clamp_min(1e-6)
+            return w, w, w
+        if mode == 'eval':
+            w = self._filter(p)
+        elif q is None:
+            w = p.detach()
+        else:
+            w = q
+            if mode == 'train' and self.training:
+                use_prior = torch.rand(B, 1, device=p.device) < self.prior_window_prob()
+                w = torch.where(use_prior, p.detach(), q)
+        shift = torch.zeros(B, 1, device=p.device)
+        if mode == 'train' and self.training and cfg['jitter_p'] > 0:
+            j = torch.rand(B, 1, device=p.device) < cfg['jitter_p']
+            sgn = torch.where(torch.rand(B, 1, device=p.device) < 0.5, -1.0, 1.0)
+            shift = torch.where(j, sgn, shift)
+        wt = self._shifted_window(w, ranks, z, valid, shift)
+        wn = self._shifted_window(w, ranks, z, valid, shift + 1.0)
+        return w, wt, wn
+
+    @staticmethod
+    def _shifted_window(w, ranks, z, valid, shift):
+        B = w.shape[0]
+        r = ranks.expand(B, -1)
+        zz = z.expand(B, -1)
+        vv = valid.expand(B, -1)
+        out = []
+        for s in torch.unique(shift).tolist():
+            rows = (shift[:, 0] == s)
+            o = window_weights(w[rows], r[rows], zz[rows], vv[rows], shift=float(s))
+            out.append((rows, o))
+        res = torch.zeros_like(w, dtype=torch.float32)
+        for rows, o in out:
+            res[rows] = o
+        return res
+
+    def _priors(self, x, extra, comp, B):
+        z = comp['z'].unsqueeze(0).expand(B, -1)
+        valid = torch.ones_like(z, dtype=torch.bool)
+        ranks = comp['ranks'].detach().unsqueeze(0).expand(B, -1)
+        if self.prior_mlp is not None:
+            logit = self.prior_mlp(x).squeeze(-1).float() + torch.log(z.float().clamp_min(1e-6))
+            p = torch.cat([logit, torch.zeros_like(logit[:, :1])], dim=1).softmax(1)
+        else:
+            p = self.prior(x, extra, ranks, z, valid)
+        return p, z, valid, ranks
+
+    def _read_s1(self, cur, comp, actions, mode):
+        cfg = self.cfg
+        B = cur.shape[0]
+        n = comp['n']
+        E = interp_table(self.table, comp['ranks'])                              # (n, d)
+        phi = cur.mean(1)                                                         # (B, d)
+        key = comp['s'] + E
+        x = torch.cat([key.unsqueeze(0).expand(B, -1, -1), phi.unsqueeze(1).expand(-1, n, -1)], dim=-1)
+        extra = torch.stack([torch.zeros_like(comp['z']), comp['z']], dim=-1).unsqueeze(0).expand(B, -1, -1)
+        p, z, valid, ranks = self._priors(x, extra, comp, B)
+        q = None
+        if actions is not None:
+            acts = torch.zeros_like(actions) if cfg['hindsight_off'] else actions
+            q = self.posterior(x, acts, z, valid)
+            if mode == 'swap':
+                q = q.detach()
+        w, wt, wn = self._window_source(p, q, mode, ranks[:1], comp['z'].unsqueeze(0), valid[:1])
+        # memory columns: per chunk [s, a, p, spatial (2 cams x 16)] + ordinal PE
+        k0, k1 = self.rgb_keys
+        sp = torch.cat([comp['s1sp'][k0], comp['s1sp'][k1]], dim=1)              # (n, 32, d)
+        base = torch.stack([comp['s'], comp['a_tok'], comp['p_tok']], dim=1) + self.mem_type[:3]
+        sp = sp + self.mem_type[3]
+        mem = torch.cat([base, sp], dim=1) + E.unsqueeze(1)                      # (n, 35, d)
+        col_state = torch.arange(n, device=mem.device).repeat_interleave(mem.shape[1])
+        mem = mem.reshape(1, -1, mem.shape[-1]).expand(B, -1, -1)
+        read = self.reader(cur, mem, col_state, wt, self.tau())
+        exp_rank = (wt[:, :-1] * ranks).sum(1) + wt[:, -1] * (ranks[:, -1] + 1)
+        prog = interp_table(self.table, exp_rank).to(cur.dtype)
+        cond = torch.cat([cur, read.to(cur.dtype), prog.unsqueeze(1)], dim=1).reshape(B, -1)
+        aux = dict(p=p, q=q, w=w, wt=wt, n=n)
+        return cond, aux
+
+    def _relations_all(self, pens, comp):
+        """coarse relations of every candidate for both cameras -> dict per cam."""
+        cfg = self.cfg
+        res = {}
+        for k in self.rgb_keys:
+            ci = self.cam_index[k]
+            f_cur = self._coarse(k, pens[k])                                     # (B, 49, dc)
+            B = f_cur.shape[0]
+            f_key = comp['coarse'][k].unsqueeze(0).expand(B, -1, -1, -1)
+            if cfg['relation_off']:
+                f_key_in = f_key.mean(dim=2, keepdim=True).expand_as(f_key)
+            else:
+                f_key_in = f_key
+            r = relational_maps(f_cur, f_key_in, self.coords, self.log_scale[ci].exp(), self.gate_logit[ci],
+                                cfg['lam_tikhonov'], self.log_sigma[ci].exp(), cfg['irls_steps'],
+                                theta=(torch.tensor(THETA_I, device=f_cur.device).expand(B, f_key.shape[1], 4)
+                                       if cfg['ego_split_off'] else None))
+            if cfg['difference_off']:
+                g = r['gmap']
+                dc = cfg['dc']
+                # replace [F - F~ ; F * F~] by [F~ ; 0] (aligned key features, no difference)
+                ft = f_cur.unsqueeze(1) - g[..., :dc]
+                r['gmap'] = torch.cat([ft, torch.zeros_like(g[..., dc:2 * dc]), g[..., 2 * dc:]], dim=-1)
+            r['f_cur'] = f_cur
+            res[k] = r
+        return res
+
+    def _read_s2(self, cur, pens, width_now, comp, actions, mode):
+        cfg = self.cfg
+        B = cur.shape[0]
+        n = comp['n']
+        rel = self._relations_all(pens, comp)
+        H = {k: self.gap_enc(rel[k]['gmap'], cfg['grid']) for k in self.rgb_keys}  # (B, n, 49, c)
+        k0, k1 = self.rgb_keys
+        th = torch.cat([rel[k0]['theta'], rel[k1]['theta']], dim=-1).float()
+        th = th - th.new_tensor(THETA_I * 2)
+        v = torch.cat([th,
+                       torch.stack([rel[k0]['e_ego'], rel[k0]['e_obj'], rel[k1]['e_ego'], rel[k1]['e_obj']], -1),
+                       torch.stack([width_now.unsqueeze(1) - comp['w_post'].unsqueeze(0),
+                                    width_now.unsqueeze(1) - comp['w_first'].unsqueeze(0)], -1) * cfg['grip_scale'],
+                       torch.stack([rel[k0]['conf'], rel[k1]['conf']], -1)], dim=-1)          # (B, n, 16)
+        g_sum = torch.cat([H[k0].mean(2).float(), H[k1].mean(2).float(), v], dim=-1)           # (B, n, 272)
+        m = torch.sigmoid(self.m_head(g_sum)).squeeze(-1)
+        extra = torch.stack([m, comp['z'].unsqueeze(0).expand(B, -1)], dim=-1)
+        p, z, valid, ranks = self._priors(g_sum, extra, comp, B)
+        q = None
+        if actions is not None:
+            acts = torch.zeros_like(actions) if cfg['hindsight_off'] else actions
+            q = self.posterior(g_sum, acts, z, valid)
+            if mode == 'swap':
+                q = q.detach()
+        w, wt, wn = self._window_source(p, q, mode, ranks[:1], comp['z'].unsqueeze(0), valid[:1])
+
+        # select the top-M chunk states by act + next weight; fine level for the top window_fine_k of them
+        M = min(int(cfg['top_m']), n)
+        score = wt[:, :n] + wn[:, :n]
+        sel = score.topk(M, dim=1).indices                                       # (B, M)
+        Hw = torch.gather(H[self.wrist], 1, sel[..., None, None].expand(-1, -1, *H[self.wrist].shape[2:]))
+        other = k0 if self.wrist == k1 else k1
+        Ho = torch.gather(H[other], 1, sel[..., None, None].expand(-1, -1, *H[other].shape[2:]))
+        Hf = torch.zeros_like(Hw)
+        flag = torch.zeros(*Hw.shape[:3], 1, device=Hw.device, dtype=Hw.dtype)
+        if cfg['fine_level'] and comp['fine'] is not None:
+            kf = min(int(cfg['window_fine_k']), M)
+            fsel = sel[:, :kf]                                                    # top by score (topk sorted)
+            f_cur_f = self._fine(pens[self.wrist])                               # (B, 196, dc)
+            f_key_f = comp['fine'][fsel]                                         # (B, kf, 196, dc)
+            ci = self.cam_index[self.wrist]
+            th_sel = torch.gather(rel[self.wrist]['theta'], 1, fsel[..., None].expand(-1, -1, 4))
+            rf = relational_maps(f_cur_f, f_key_f, self.coords_f, self.log_scale_f.exp(), self.gate_logit[ci].new_zeros(
+                self.coords_f.shape[0]), cfg['lam_tikhonov'], self.log_sigma[ci].exp(), 0, theta=th_sel)
+            hf = self.gap_enc_f(rf['gmap'], cfg['grid_fine'])                    # (B, kf, 196, c)
+            gf, g = cfg['grid_fine'], cfg['grid']
+            hf = hf.reshape(B * kf, gf, gf, -1).permute(0, 3, 1, 2)
+            hf = F.adaptive_avg_pool2d(hf.float(), g).to(Hw.dtype).permute(0, 2, 3, 1).reshape(B, kf, g * g, -1)
+            Hf = torch.cat([hf, Hf[:, kf:]], dim=1)
+            flag = torch.cat([torch.ones_like(flag[:, :kf]), flag[:, kf:]], dim=1)
+        Hw = self.fuse(torch.cat([Hw, Hf, flag], dim=-1))
+        cams = torch.stack([Ho, Hw] if self.wrist == k1 else [Hw, Ho], dim=2)   # (B, M, 2, 49, c) in rgb_keys order
+        gap_tok = self.gap_pool(cams.reshape(B * M, 2, cams.shape[3], cams.shape[4])).reshape(B, M, -1, cur.shape[-1])
+
+        def mix(weights_all, toks_sel, done):
+            ws = torch.gather(weights_all[:, :n], 1, sel)                        # (B, M)
+            wd = weights_all[:, n:n + 1]
+            tot = (ws.sum(1, keepdim=True) + wd).clamp_min(1e-6)
+            return ((ws / tot)[..., None, None].to(toks_sel.dtype) * toks_sel).sum(1) + \
+                (wd / tot)[..., None].to(toks_sel.dtype) * done.to(toks_sel.dtype)
+
+        t_act = mix(wt, gap_tok, self.done_gap)
+        t_next = mix(wn, gap_tok, self.done_gap)
+        intent = torch.stack([comp['a_tok'], comp['p_tok']], dim=1)              # (n, 2, d)
+        i_act = torch.einsum('bn,nkd->bkd', wt[:, :n].to(intent.dtype), intent) + \
+            wt[:, n:n + 1, None].to(intent.dtype) * self.done_int
+        i_next = torch.einsum('bn,nkd->bkd', wn[:, :n].to(intent.dtype), intent) + \
+            wn[:, n:n + 1, None].to(intent.dtype) * self.done_int
+        exp_rank = (wt[:, :n] * ranks).sum(1) + wt[:, n] * (ranks[:, -1] + 1)
+        prog = interp_table(self.table, exp_rank).to(cur.dtype)
+        ego = self.ego_tok((wt[:, :n, None] * th).sum(1).to(cur.dtype))
+        toks = torch.cat([cur, t_act.to(cur.dtype), t_next.to(cur.dtype), i_act.to(cur.dtype),
+                          i_next.to(cur.dtype), prog.unsqueeze(1), ego.unsqueeze(1)], dim=1)
+        cond = self.composer(toks).reshape(B, -1)
+        aux = dict(p=p, q=q, w=w, wt=wt, n=n, m=m, sel=sel,
+                   e_ego=torch.stack([rel[k0]['e_ego'], rel[k1]['e_ego']], -1),
+                   e_obj=torch.stack([rel[k0]['e_obj'], rel[k1]['e_obj']], -1),
+                   conf=torch.stack([rel[k0]['conf'], rel[k1]['conf']], -1), theta=th)
+        return cond, aux
+
+    # ------------------------------------------------------------------------------------------- test-time filter
+    def start_filter(self, transition=None):
+        if transition is not None:
+            self.transition = tuple(float(x) for x in transition)
+        self.belief = None
+
+    def _filter(self, p: torch.Tensor) -> torch.Tensor:
+        """b_t ∝ (A^T b_{t-1}) * p^kappa over kept keys + done; b_0 = e_1."""
+        cfg = self.cfg
+        B, S = p.shape
+        if self.belief is None or self.belief.shape != p.shape:
+            b = torch.zeros_like(p, dtype=torch.float32)
+            b[:, 0] = 1.0
+        else:
+            b = self.belief
+        ps, p1, p2 = self.transition
+        eps = float(cfg['eps_backjump'])
+        A = torch.zeros(S, S, device=p.device)
+        for i in range(S):
+            A[i, i] += ps
+            A[i, min(i + 1, S - 1)] += p1
+            A[i, min(i + 2, S - 1)] += p2
+            if i > 0 and eps > 0:
+                A[i, :i] += eps / i
+        A = A / A.sum(1, keepdim=True)
+        prior = b @ A
+        post = prior * p.float().clamp_min(1e-3).pow(cfg['kappa'])
+        post = post / post.sum(1, keepdim=True).clamp_min(1e-12)
+        self.belief = post.detach()
+        return post
+
+    # ------------------------------------------------------------------------------------------- DDP helper
+    def touch(self) -> torch.Tensor:
+        """Zero-valued sum over every trainable parameter (keeps all of them in the graph for DDP)."""
+        return sum(p.reshape(-1)[0] * 0.0 for p in self.parameters() if p.requires_grad)
