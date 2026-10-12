@@ -1,31 +1,35 @@
 # KSP evaluation and diagnostic tooling (`implementation/ksp/eval`, `tools/ksp/eval_*.py`)
 
 Diagnostics E0.1–E0.5 on the author BPP checkpoints, plus the final KSP evaluations of design v4 §e–f (R-D curves,
-out-of-range rhythm, recovery and re-localization, prompt surgery, event recall / MI). Nothing here trains or
-changes a model; the native BPP runner, prompt dataset and model code are reused unchanged.
+out-of-range rhythm, recovery and re-localization, prompt surgery, event recall / MI) and the v5 additions
+(`docs/collaboration/design/v5_FINAL_key_belief_prompting.md` §4: arc-length-K / changepoint-K controls, fair tempo
+baseline, key-belief logging and inference ablations, belief re-localization / time-to-relocalize, PACE taxonomy,
+crossover table). Nothing here trains or changes a model; the native BPP runner, prompt dataset and model code are
+reused unchanged.
 
 ## Files
 
 | file | runs where | what it does |
 |---|---|---|
-| `eval/prompt_transforms.py` | anywhere (numpy) | Raw prompt demo (full-rate 10-d actions + frame accessor) → BPP chunked prompt (`ChunkedPrompt`: obs frame per 1 Hz chunk, actions `(n,20,10)`, zero-padded last chunk exactly like `PromptActionChunker(pad_end_prompt_actions='zeros')`). Transforms: `identity`; `speed_{0.25,0.5,2,4}`; `piecewise_in` (2–5 segments, LogUniform 0.5–2.5) / `piecewise_out` (6–8 segments, 0.25–4); `pause_short` (2 × 1.5 s) / `pause_long` (2 × U(5,8) s) at transit steps; `delete_transit` / `delete_event` (equal counts k = min(round(0.3n), #event, #transit), event chunks = oracle events ±1 chunk; deleted chunks removed and the rest re-indexed = a shorter prompt); `keep` (fraction K of chunks by `uniform` / `random` / `gripper_event` / `bpp_attention`, applied by deletion for BPP or as a keep mask for KSP `set_keep_override`); `swap_transit` / `swap_keys` (surgery between two same-task demos; key chunks from oracle events or supplied masks, groups aligned by order, equal group counts required). Warping uses the shared `ksp.data.timewarp`. Deterministic given `transform_seed(seed, task_uid, episode_uid)`; every transform records its metadata (warp spec, kept/deleted chunks, output→source chunk map, surgery roles). |
+| `eval/prompt_transforms.py` | anywhere (numpy) | Raw prompt demo (full-rate 10-d actions + frame accessor) → BPP chunked prompt (`ChunkedPrompt`: obs frame per 1 Hz chunk, actions `(n,20,10)`, zero-padded last chunk exactly like `PromptActionChunker(pad_end_prompt_actions='zeros')`). Transforms: `identity`; `speed_{0.25,0.5,2,4}`; `piecewise_in` (2–5 segments, LogUniform 0.5–2.5) / `piecewise_out` (6–8 segments, 0.25–4); `pause_short` (2 × 1.5 s) / `pause_long` (2 × U(5,8) s) at transit steps; `delete_transit` / `delete_event` (equal counts k = min(round(0.3n), #event, #transit), event chunks = oracle events ±1 chunk; deleted chunks removed and the rest re-indexed = a shorter prompt); `keep` (fraction K of chunks by `uniform` / `random` / `gripper_event` / `bpp_attention` / `arclength` / `changepoint` — the last two are `ksp.heuristics.heuristic_keep` on the raw identity-chunked actions, exactly keep_count(n, K) chunks, first/last kept when k ≥ 2, identical to the training-side `fixed_keep_method` — applied by deletion for BPP or as a keep mask for KSP `set_keep_override`); overlength handling `handle_overlength` (`skip` / `truncate` / `resample` = uniform round(linspace) subsample to exactly the policy maximum, meta `resampled`, `n_chunks_before_resample`, `n_original_chunks`, `resample_kept_chunks`); `swap_transit` / `swap_keys` (surgery between two same-task demos; key chunks from oracle events or supplied masks, groups aligned by order, equal group counts required). Warping uses the shared `ksp.data.timewarp`. Deterministic given `transform_seed(seed, task_uid, episode_uid)`; every transform records its metadata (warp spec, kept/deleted chunks, output→source chunk map, surgery roles). |
 | `eval/oracle_events.py` | anywhere; `replay_demo_oracle` server | Gripper close/open events (width zig-zag hysteresis, onset step; command-channel events with dwell), debounced BDDL predicate changes, contact onsets, ordered execution-stage achievement / next-unsatisfied stage / stage completion steps / stage chunk segments, events → 1 Hz chunks with ±1 tolerance, event recall/precision of a keep mask (±1 chunk ≡ ±1 s), MI(keep; event proximity) vs MI(keep; chunk index) (plug-in + Miller–Madow, within-prompt permutation null). `replay_demo_oracle` restores saved MuJoCo states of a canonical demo (no actions executed) and evaluates goal atoms / stage predicates / gripper contact per frame. |
 | `eval/libero_state.py` | duck-typed (server for real use) | LIBERO state access: execution steps from `task_metadata.yaml`, goal atoms, stage predicates (grasp = `_check_grasp`, place = On or In, touch = gripper contact, others = `_eval_predicate`), object/site poses, free-joint teleport, articulation set/close values, stove off value, collision listing, and the per-step `ProbeSpec.probe` (EEF pose, gripper qpos, all movable object poses, grasped/contact flags, stage values, goal atoms, alternative (wrong-task) goal atoms, place-target positions, articulated joints). |
 | `eval/perturbations.py` | trigger logic anywhere; `SimOps` server | P1 grasp slip (target grasped 6 consecutive steps = 0.3 s → gripper forced open 10 steps), P2 target displacement (EEF within 8 cm of the ungrasped pick object → object moved 4 cm, or U(3,8) cm with `distance_range_m=[0.03,0.08]`, first collision-free in-bounds direction), P3 drop during transport (grasped and lifted ≥ 5 cm → teleported to a free table spot at rest height + gripper forced open), P4 effect reversal (first persistent stage stable 1 s and EEF > 10 cm away or a later stage started → drawer re-closed / stove turned off / placed object returned to its initial pose). Fires once; records trigger step, details, stage values before/after, next unsatisfied stage. |
-| `eval/attention.py` | anywhere | Reduces `prompt_with_obs_transfomer_attention_weights` (last layer, mean over heads and the 10 query rows) to per-chunk mass + sink mass; KSP column→chunk map (`ksp_memory_chunk_index`) and K-way readout (`ksp_readout_q`) mapping; per-call summaries; BPP-attention top-K scores. |
-| `eval/stats.py` | anywhere | Stratified bootstrap CIs, paired bootstrap differences (pairs = task, init, prompt episode), unpaired differences, Spearman, slopes. |
-| `eval/analysis.py` | anywhere | Failure taxonomy (E0.1), attention statistics + index-vs-content verdict (E0.4), RSR / time-to-recovery / re-localization accuracy / wrong-subgoal rate (E0.3, final recovery), paired comparisons (E0.2), rate-distortion table, prompt-surgery behaviour change / key-following, wrong-task statistics (E0.5). Reads `trials/` of one run or of `<run>/<shard>/trials`. |
+| `eval/attention.py` | anywhere | Reduces `prompt_with_obs_transfomer_attention_weights` (last layer, mean over heads and the 10 query rows) to per-chunk mass + sink mass; KSP column→chunk map (`ksp_memory_chunk_index`) and K-way readout (`ksp_readout_q`) mapping; per-call summaries; BPP-attention top-K scores; `summarize_belief_calls` (v5 key belief b / prior-free q0 over kept keys → prompt chunks via `kept_indices`, argmax key/chunk, entropy; float16). |
+| `eval/stats.py` | anywhere | Stratified bootstrap CIs, paired bootstrap differences (pairs = task, init, prompt episode), unpaired differences, Spearman, slopes, Wilson score intervals, censored medians. |
+| `eval/analysis.py` | anywhere | Failure taxonomy (E0.1), attention statistics + index-vs-content verdict (E0.4), RSR / time-to-recovery / re-localization accuracy / wrong-subgoal rate (E0.3, final recovery), paired comparisons (E0.2), rate-distortion table, prompt-surgery behaviour change / key-following, wrong-task statistics (E0.5). v5: per-source re-localization (`belief`, `q0`, `readout`, `attention`, `offline_filter`) + time-to-relocalize, PACE taxonomy, crossover table. Reads `trials/` of one run or of `<run>/<shard>/trials`. |
 | `eval/libero_rollout.py` | server | Instrumented `ControlEnvForRunner` subclass (probe + perturbation hook) injected by temporarily replacing `libero_image_runner.create_env` while the native `LiberoImageRunner` builds its AsyncVectorEnv; `PromptSource` (native prompt slots via `LiberoReplayImageDataset(only_prompt)` over a `tsbpp` `Hdf5ReplayView`, raw full-rate actions/frames, identity-prompt verification against the native dataset item); `RolloutEngine.run_batch` = the native `run()` loop + attention capture; policy loading (author: `author_model_config` restoration of `evaluate_author_bpp.py`; KSP: `cfg.model`, `state_dicts['ema_model']` if present). |
 | `tools/ksp/eval_run.py` | server | The evaluation CLI (below). |
 | `tools/ksp/eval_oracle_prompts.py` | server (`--no-sim`: anywhere with h5py) | Oracle events JSON for prompt demos. |
 | `tools/ksp/eval_attention_scores.py` | server (GPU, no simulator) | Offline BPP-attention top-K scores (prompt e, queries = frames of the other same-task demos). |
-| `tools/ksp/eval_analyze.py` | anywhere | `summary`, `compare`, `taxonomy`, `attention`, `recovery`, `rd`, `surgery`, `wrong-task`, `mi`, `attention-scores`. |
+| `tools/ksp/eval_analyze.py` | anywhere | `summary`, `compare`, `taxonomy`, `attention`, `recovery`, `rd`, `surgery`, `wrong-task`, `mi`, `attention-scores`; v5: `relocalize`, `pace`, `crossover`. |
 
 Tests (sandbox, no torch): `implementation/ksp/tests/test_eval_*.py`
 ```
 cd implementation && PYTHONPATH=.:../tools python3 <minitest.py> ksp.tests.test_eval_prompt_transforms \
   ksp.tests.test_eval_oracle_events ksp.tests.test_eval_stats_attention ksp.tests.test_eval_perturbations \
-  ksp.tests.test_eval_analysis ksp.tests.test_eval_libero_state ksp.tests.test_eval_pipeline
+  ksp.tests.test_eval_analysis ksp.tests.test_eval_libero_state ksp.tests.test_eval_pipeline \
+  ksp.tests.test_belief_numpy ksp.tests.test_timewarp
 ```
 (they also run under pytest). `test_eval_libero_state.test_server_instrumented_env_class` checks the env subclass
 when BPP/LIBERO are importable and prints SKIP otherwise.
@@ -43,15 +47,28 @@ when BPP/LIBERO are importable and prints SKIP otherwise.
 * Batching: `native` (author BPP; 10 envs, one prompt per env, prompts collated/padded natively) or `by-prompt`
   (KSP default; envs of one batch share one prompt, broadcast from prompt batch 1, required for keep overrides).
 * Prompt longer than the position table (`prompt_pos_emb`, 50 chunks): `--overlength skip` (default; trial recorded as
-  `not_applicable`), `truncate`, or `error`. `summary.json` reports success over applicable trials and a strict rate
-  counting not-applicable trials as failures.
+  `not_applicable`), `truncate`, `resample` (fair tempo baseline: uniformly subsample to exactly 50 chunks,
+  round(linspace(0, n-1, 50)); the label gets `+resample`, the trial transform record `resampled`,
+  `n_chunks_before_resample`, `resample_kept_chunks`), or `error`. `summary.json` reports success over applicable
+  trials and a strict rate counting not-applicable trials as failures. (Gated KSP checkpoints admit 4×50 chunks.)
+* Key belief (KSP v5 `use_belief` checkpoints: K1, K1_hist, M1_belief): `--belief-mode {filter,off,history}` (default:
+  the checkpoint's `belief_eval_mode`) and repeatable `--belief-param key=JSON` (`p_stay, p_1, p_2, eps, kappa,
+  q_floor, clip`) call `policy.obs_encoder.set_belief_filter(mode, **params)` once after loading. A belief flag on a
+  BPP policy, on an encoder without `set_belief_filter`, or on a checkpoint trained without `use_belief` is an error.
+  The settings go into the label (`…+belief-history,eps=0`; `belief-ckpt,…` when only params are given), `run.json →
+  belief` and every trial (`belief_settings`: requested, effective `eval_mode`, merged `filter`). `off` = state-only
+  (w forced 0, no prior-free pass, nothing logged); `history` = kappa 0 (filter ignores q0).
 * Per trial: `trials/<task>/init_XXX.json` (success, steps, transform record incl. output→source chunk map, prompt
   event mask and prompt oracle subset, keep event recall, perturbation record incl. next-unsatisfied sequence after
   the trigger, KSP compiled keep/log α, attention summary per policy call: argmax, argmax source chunk, sink mass,
   event-mass fraction, entropy) and `init_XXX.npz` (per control step: phase, t, EEF pose, gripper qpos, executed
   action, reward, all object poses, grasped/contact flags, stage/goal/alt-goal predicate values, place-target and
   articulated joint values, perturbation-active flag; `attn_t`, `attn_chunks (calls × n_chunks)`, `attn_sink`,
-  `ksp_readout_chunks`; `first_action (16 × 10)` raw).
+  `ksp_readout_chunks`; `first_action (16 × 10)` raw). Belief models (every policy call, independent of
+  `--log-attention`): npz `belief_t`, `belief_b`, `belief_q0` (calls × n_chunks, float16, 0 on dropped chunks; keys
+  mapped through `compiled_info.kept_indices`), `belief_argmax_key/_chunk`, `belief_q0_argmax_key/_chunk`,
+  `belief_entropy`, `belief_q0_entropy` (nats over keys), `belief_K`; JSON `belief_summary` (t, K, argmax key / chunk /
+  source chunk, q0 argmax key / source chunk, entropy).
 
 ## Server commands
 
@@ -149,6 +166,111 @@ defaults to `ema_model` if the payload has it, else `model`; batching defaults t
 * Train tasks (optional): `--split train --manifest <train manifests>` (prompts from `train` episodes; benchmark init
   states of those tasks).
 
+### v5 evaluations (W1–W4)
+
+Metric definitions (`eval/analysis.py`):
+
+* **Re-localization (per source)**: at every policy call the argmax prompt chunk of the source (attention
+  `attn_chunks`, KSP readout q `ksp_readout_chunks`, belief b `belief_b`, prior-free q0 `belief_q0`, or
+  `offline_filter` = `ksp.model.key_belief` forward filter run offline over the logged readout restricted to
+  `ksp_compiled.kept_indices`) is mapped to its source chunk and counted correct when it lies in the prompt stage
+  segment `stage_segments_chunks[k]` ±1 chunk of the oracle next-unsatisfied stage k at that call (the E0.3 readout
+  rule, now applied to every source). `accuracy` = over all valid calls; `wrong_stage_rate` = calls inside another
+  stage's segment; with an applied perturbation also `pre_accuracy`, `post_accuracy` (calls in (τ, τ+40]) and
+  **time-to-relocalize** = policy (env) steps from the trigger τ to the first call after τ that is correct for
+  `--sustain` consecutive calls (None = censored; medians treat censored as +∞ and are `null` when ≥ half are
+  censored). `offline_filter` is exact for A1 (no belief weights, so the belief cannot change the pass that produced
+  the readout) up to the readout averaging all query rows instead of the 10 BPP rows — this is the W2 "training-free
+  filter on A1" gate.
+* **PACE taxonomy** (failed trials): `wrong_stage` > `wrong_target` > `wrong_grasp` > `other`. Mapping from E0.1:
+  step_transition → wrong_stage; wrong_object, wrong_place → wrong_target; grasp_failure, place_inaccuracy,
+  knocked_objects → wrong_grasp; stall_timeout, other → other. In addition wrong_stage is raised by a stage-order
+  violation: a grasp of an object that is the main object only of a LATER stage than the next-unsatisfied one at the
+  step before the onset (out of order, e.g. Chain step 2 before step 1), or only of EARLIER already completed stages
+  (a completed stage repeated; after a P4 reversal the stage is unsatisfied again, so redoing it is correct).
+  `wrong_stage_rate` = wrong-stage failures / applicable trials.
+* **Crossover table**: rows `clean` (no perturbation), `regression` (P1–P4 pooled, applied perturbations only unless
+  `--include-not-applied`) and `regression:Pk`, `aliasing` (tasks whose stem contains `--aliasing-filter`, default
+  `stove`: clean trials + applied `--aliasing-perturbations`, default P4); columns = `--col LABEL RUN...` (all runs of
+  one model; duplicate trial keys are counted once). Cell: success with Wilson 95% CI, wrong-stage rate, mean per-trial
+  re-localization accuracy (first available of `--reloc-sources`, default belief > readout > attention) and
+  post-perturbation accuracy, censored median time-to-relocalize. Paired differences vs `--ref` (pairs = task, init,
+  prompt episode, perturbation kind; task-stratified bootstrap) for success, wrong-stage and re-localization accuracy.
+
+```bash
+# ---- W1 (R0 author ckpt, training-free): pruning curves incl. arc-length-K / changepoint-K (no scores needed) ----
+for s in chain comb; do O=$RUNS/e0_oracle_$s.json
+  for K in 0.1 0.2 0.3 0.5; do for KM in arclength changepoint; do
+    shard $s e0_${s}_keep_${KM}_$K "0 1 2 3 4 5" --n-inits 20 --keep-method $KM --keep-fraction $K --prompt-oracle $O
+  done; done
+  $PY $TS/tools/ksp/eval_analyze.py --out $R/${s}_rd.json rd $RUNS/e0_${s}_clean20 $(ls -d $RUNS/e0_${s}_keep_*) \
+      --csv $R/${s}_rd.csv --plot $R/${s}_rd.png
+done
+
+# ---- W1 fair tempo baseline: overlength prompts resampled to exactly 50 chunks (vs the default skip runs) ----
+for s in chain comb; do for T in speed_0.25 pause_long piecewise_out speed_0.5; do
+  shard $s e0_${s}_${T}_resample "0 1 2 3 4 5" --n-inits 20 --prompt-transform $T --overlength resample \
+      --log-attention --prompt-oracle $RUNS/e0_oracle_$s.json; done
+  $PY $TS/tools/ksp/eval_analyze.py --out $R/${s}_tempo_fair.json compare --ref $RUNS/e0_${s}_clean20 \
+      --runs $(ls -d $RUNS/e0_${s}_*_resample) $(ls -d $RUNS/e0_${s}_{speed_0.25,pause_long,piecewise_out,speed_0.5})
+done
+# M1 (dense KSP, 50-chunk table) gets the same flags through kshard below.
+
+# ---- KSP shard helper: kshard SUITE NAME CKPT "GPUS" [eval_run args] ----
+kshard () {
+  local suite=$1 name=$2 ck=$3; local gpus=($4); shift 4
+  local M; if [ "$suite" = chain ]; then M=($CHAIN_M); else M=($COMB_M); fi
+  local n=${#gpus[@]} r i; mkdir -p $RUNS/$name
+  for r in $(seq 0 $((n-1))); do
+    local sub=(); for i in $(seq $r $n $((${#M[@]}-1))); do sub+=("${M[$i]}"); done
+    $PY $TS/tools/ksp/eval_run.py --policy-kind ksp --checkpoint $ck --bpp-root $BPP \
+        --manifest "${sub[@]}" --wrong-task-pool ${M[@]} --gpu ${gpus[$r]} --out $RUNS/$name/shard$r "$@" \
+        > $RUNS/$name/shard$r.log 2>&1 &
+  done; wait
+}
+# single-process run on a task subset (sharding a --task-filter subset can leave shards with no task)
+ksubset () {  # ksubset SUITE NAME CKPT GPU FILTER [eval_run args]
+  local suite=$1 name=$2 ck=$3 gpu=$4 filt=$5; shift 5
+  local M; if [ "$suite" = chain ]; then M=($CHAIN_M); else M=($COMB_M); fi
+  $PY $TS/tools/ksp/eval_run.py --policy-kind ksp --checkpoint $ck --bpp-root $BPP --manifest ${M[@]} \
+      --wrong-task-pool ${M[@]} --task-filter $filt --gpu $gpu --out $RUNS/$name "$@" > $RUNS/$name.log 2>&1
+}
+
+# ---- W2/W3 belief evaluation: K1 (default filter) vs inference ablations, A1, K1_hist, M1(+belief) ----
+# K1=<K1 final_ema.ckpt>  K1H=<K1_hist ckpt>  A1=<A1 ckpt>  M1=<M1 ckpt>  M1B=<M1_belief ckpt>  (one per suite)
+s=chain; O=$RUNS/e0_oracle_$s.json; COMMON="--n-inits 50 --log-attention --prompt-oracle $O"
+for COND in clean P1 P2 P3 P4; do
+  PERT=$([ $COND = clean ] || echo "--perturbation $COND")
+  kshard $s v5_${s}_K1_$COND        $K1  "0 1 2 3 4 5" $COMMON $PERT                                  # filter (ckpt)
+  kshard $s v5_${s}_K1off_$COND     $K1  "0 1 2 3 4 5" $COMMON $PERT --belief-mode off                # state-only, w=0
+  kshard $s v5_${s}_K1histk0_$COND  $K1  "0 1 2 3 4 5" $COMMON $PERT --belief-mode history            # kappa=0
+  kshard $s v5_${s}_K1eps0_$COND    $K1  "0 1 2 3 4 5" $COMMON $PERT --belief-param eps=0             # monotone filter
+  kshard $s v5_${s}_K1hist_$COND    $K1H "0 1 2 3 4 5" $COMMON $PERT --belief-param eps=0             # history-trusting variant
+  kshard $s v5_${s}_A1_$COND        $A1  "0 1 2 3 4 5" $COMMON $PERT
+  kshard $s v5_${s}_M1B_$COND       $M1B "0 1 2 3 4 5" $COMMON $PERT                                  # chunk-space belief
+done
+# aliasing subset (Chain stove tasks): extra inits clean + P4 (stove turned off after it was on)
+for V in "K1:$K1:" "K1off:$K1:--belief-mode off" "K1hist:$K1H:--belief-param eps=0" "A1:$A1:"; do
+  IFS=: read L CK X <<< "$V"
+  for COND in clean P4; do PERT=$([ $COND = clean ] || echo "--perturbation $COND")
+    ksubset chain v5_chain_${L}_stove_$COND $CK 0 stove --n-inits 100 --log-attention --prompt-oracle $O $PERT $X; done; done
+# (combination: same loop without P4 / the stove subset; P2 test range: --perturbation-param distance_range_m='[0.03,0.08]')
+# belief parameter tuning on TRAINING tasks only: --split train --manifest <train manifests> --belief-param eps=0.2 --belief-param kappa=2
+
+# ---- analysis ----
+A="$PY $TS/tools/ksp/eval_analyze.py"; R=$TS/docs/collaboration/results/v5
+$A --out $R/chain_reloc_K1.json relocalize $(ls -d $RUNS/v5_chain_K1_*) --sources belief q0 readout attention
+# W2 gate: training-free filter on A1 (offline over the logged readout) vs q0/readout after P1/P3
+$A --out $R/chain_reloc_A1_offline.json relocalize $RUNS/v5_chain_A1_P1 $RUNS/v5_chain_A1_P3 \
+    --sources readout offline_filter --offline-param eps=0.05 --offline-param kappa=1
+$A --out $R/chain_pace.json pace $(ls -d $RUNS/v5_chain_*_{clean,P1,P2,P3,P4})   # keys: label@dir when labels repeat
+cols () { local L=$1 P=$2; echo --col $L $(ls -d $RUNS/${P}_{clean,P1,P2,P3,P4} $RUNS/${P}_stove_* 2>/dev/null); }
+$A --out $R/chain_crossover.json crossover --ref A1 --aliasing-filter stove --csv $R/chain_crossover.csv \
+    --col BPP $RUNS/e0_chain_clean20 $(ls -d $RUNS/e0_chain_P?) \
+    $(cols A1 v5_chain_A1) $(cols K1off v5_chain_K1off) $(cols K1hist v5_chain_K1hist) $(cols K1 v5_chain_K1) \
+    $(cols M1B v5_chain_M1B)
+```
+
 ## What is NOT tested here (verify on the server, in this order)
 
 1. **Nothing that imports torch / robosuite / LIBERO / BPP ran in this sandbox.** `libero_rollout.py`, `eval_run.py`
@@ -193,3 +315,11 @@ defaults to `ema_model` if the payload has it, else `model`; batching defaults t
     their count next to every out-of-range number.
 12. **Throughput**: by-prompt batching (KSP) runs ⌈n_inits/10⌉ envs per batch (2 for 20 inits) and is much slower than
     native batching; per-step probing adds predicate/contact checks every control step (no images).
+13. **Belief logging (v5)**: `RolloutEngine` reads and clears `policy.obs_encoder.belief_trace` after every
+    `predict_action` (assumes ONE encoder forward per predict call, i.e. the prompt is cached and the diffusion loop
+    reuses the global condition). Check on the smoke run that `belief_t` has one row per call, `belief_K` equals
+    `len(kept_indices)` and `belief_summary.mapping_error` is absent (it appears with native multi-prompt batching,
+    where rows have different kept sets — use by-prompt batching for belief models). `set_belief_filter` is applied
+    once after loading; the encoder resets the running filters on every `prompt()`/`reset()`.
+14. **Stage-order violations / PACE** rely on `grasped` (probe `_check_grasp`) and stage predicates; a regrasp after
+    a predicate flicker could be counted as a repeat — inspect `stage_order.repeat` evidence on a few trials.

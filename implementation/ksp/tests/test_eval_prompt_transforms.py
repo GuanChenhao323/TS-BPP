@@ -121,10 +121,12 @@ def test_delete_transit_event_equal_counts_and_reindex():
 def test_keep_masks_exact_counts(method):
     n = 23
     scores = np.random.default_rng(0).random(n)
+    ca = pt.chunk_identity(random_actions(n * 20 - 7, 3)).actions
+    assert ca.shape[0] == n
     for frac in pt.KEEP_FRACTIONS:
-        m, info = pt.keep_mask(n, frac, method, seed=4, event_chunks=[2, 11, 19], scores=scores)
+        m, info = pt.keep_mask(n, frac, method, seed=4, event_chunks=[2, 11, 19], scores=scores, chunk_actions=ca)
         assert m.dtype == np.bool_ and m.sum() == pt.keep_count(n, frac) == info["k"]
-        m2, _ = pt.keep_mask(n, frac, method, seed=4, event_chunks=[2, 11, 19], scores=scores)
+        m2, _ = pt.keep_mask(n, frac, method, seed=4, event_chunks=[2, 11, 19], scores=scores, chunk_actions=ca)
         np.testing.assert_array_equal(m, m2)
     assert pt.keep_count(23, 1.0) == 23 and pt.keep_count(23, 0.1) == 2 and pt.keep_count(3, 0.1) == 1
 
@@ -206,3 +208,96 @@ def test_materialize_multi_source_and_event_mapping():
 def test_transform_seed_stable():
     assert pt.transform_seed(0, "task", "ep") == pt.transform_seed(0, "task", "ep")
     assert pt.transform_seed(0, "task", "ep") != pt.transform_seed(1, "task", "ep")
+
+
+# ---------------------------------------------------------------- v5: heuristic keeps, fair tempo resampling
+
+
+@pytest.mark.parametrize("method", list(pt.HEURISTIC_KEEP_METHODS))
+def test_heuristic_keep_exact_count_first_last_and_matches_heuristics(method):
+    from ksp.heuristics import heuristic_keep
+    a = random_actions(437, 21)   # 22 chunks, zero-padded last chunk
+    base = pt.chunk_identity(a)
+    n = base.n_chunks
+    for frac in (0.05, 0.1, 0.2, 0.3, 0.5, 1.0):
+        k = pt.keep_count(n, frac)
+        d = pt.apply_transform("keep", a, seed=5, params=dict(method=method, fraction=frac))
+        o = pt.apply_transform("keep", a, seed=5, params=dict(method=method, fraction=frac, application="override"))
+        kept = np.asarray(d.meta["kept_chunks"])
+        assert d.n_chunks == k == len(kept) and o.keep_mask.sum() == k and o.n_chunks == n
+        np.testing.assert_array_equal(np.flatnonzero(o.keep_mask), kept)
+        np.testing.assert_array_equal(kept, heuristic_keep(method, base.actions, k))
+        np.testing.assert_array_equal(d.actions, base.actions[kept])
+        assert np.all(np.diff(kept) > 0)
+        if k >= 2:
+            assert kept[0] == 0 and kept[-1] == n - 1
+        assert d.meta["method"] == method and d.meta["k"] == k
+    # deterministic, seed-independent (purely action-driven)
+    m1, _ = pt.keep_mask(n, 0.3, method, seed=1, chunk_actions=base.actions)
+    m2, _ = pt.keep_mask(n, 0.3, method, seed=99, chunk_actions=base.actions)
+    np.testing.assert_array_equal(m1, m2)
+    assert_raises(pt.TransformNotApplicable, pt.keep_mask, n, 0.3, method)
+    assert_raises(pt.TransformNotApplicable, pt.keep_mask, n, 0.3, method, chunk_actions=base.actions[:-1])
+
+
+def test_arclength_keep_follows_motion_and_changepoint_finds_gripper_switch():
+    # motion only in chunks 10..14 (5 of 20): arc-length keeps concentrate there
+    a = np.zeros((400, 10), np.float32)
+    a[:, 3:9] = [1, 0, 0, 0, 1, 0]
+    a[:, 9] = -1.0
+    a[200:300, 0] = 0.01
+    m, _ = pt.keep_mask(20, 0.3, "arclength", chunk_actions=pt.chunk_identity(a).actions)
+    kept = np.flatnonzero(m)
+    assert kept[0] == 0 and kept[-1] == 19 and np.sum((kept >= 10) & (kept <= 14)) >= 3
+    # a gripper close at step 205 (chunk 10) in otherwise steady motion -> changepoint keeps chunk 10
+    b = np.zeros((400, 10), np.float32)
+    b[:, 3:9] = [1, 0, 0, 0, 1, 0]
+    b[:, 0] = 0.01
+    b[:, 9] = np.where(np.arange(400) >= 205, 1.0, -1.0)
+    m, _ = pt.keep_mask(20, 0.15, "changepoint", chunk_actions=pt.chunk_identity(b).actions)
+    assert 10 in set(np.flatnonzero(m).tolist())
+
+
+def test_resample_overlength_exact_max_and_meta():
+    a = random_actions(300, 11)                       # 15 chunks
+    cp = pt.apply_transform("speed_0.25", a, seed=0)  # ~60 chunks
+    n = cp.n_chunks
+    assert n > 50
+    r = pt.resample_chunks(cp, 50)
+    idx = np.round(np.linspace(0, n - 1, 50)).astype(int)
+    assert r.n_chunks == 50 and r.meta["resampled"] is True
+    assert r.meta["n_original_chunks"] == n == r.meta["n_chunks_before_resample"] and r.meta["n_chunks"] == 50
+    np.testing.assert_array_equal(r.meta["resample_kept_chunks"], idx)
+    np.testing.assert_array_equal(r.actions, cp.actions[idx])
+    np.testing.assert_array_equal(r.frames, cp.frames[idx])
+    np.testing.assert_array_equal(r.source_chunks, cp.source_chunks[idx])
+    assert r.meta["warp"] == cp.meta["warp"] and r.meta["transform"] == "speed_0.25"
+    assert np.all(np.diff(r.frames) >= 0) and r.frames[0] == cp.frames[0] and r.frames[-1] == cp.frames[-1]
+    assert pt.resample_chunks(cp, n) is cp                     # not overlength: unchanged
+    small = pt.resample_chunks(pt.chunk_identity(random_actions(60, 1)), 50)
+    assert "resampled" not in small.meta
+    for m in (1, 2, 49):
+        assert pt.resample_chunks(cp, m).n_chunks == m
+    # an earlier transform's n_original_chunks (keep/delete bookkeeping) is preserved
+    kd = pt.apply_transform("keep", random_actions(1400, 2), seed=1, params=dict(method="uniform", fraction=0.5))
+    assert kd.n_chunks == 35 and kd.meta["n_original_chunks"] == 70
+    kr = pt.resample_chunks(kd, 20)
+    assert kr.meta["n_original_chunks"] == 70 and kr.meta["n_chunks_before_resample"] == 35
+
+
+def test_handle_overlength_modes():
+    cp = pt.apply_transform("speed_0.25", random_actions(300, 12), seed=0)
+    n = cp.n_chunks
+    out, reason = pt.handle_overlength(cp, 50, "skip")
+    assert out is None and reason == f"overlength {n} > 50"
+    out, reason = pt.handle_overlength(cp, 50, "truncate")
+    assert reason is None and out.n_chunks == 50 and out.meta["truncated_from"] == n
+    np.testing.assert_array_equal(out.frames, cp.frames[:50])
+    out, reason = pt.handle_overlength(cp, 50, "resample")
+    assert reason is None and out.n_chunks == 50 and out.meta["resampled"]
+    assert_raises(ValueError, pt.handle_overlength, cp, 50, "error")
+    assert_raises(ValueError, pt.handle_overlength, cp, 50, "bogus")
+    ok, reason = pt.handle_overlength(cp, n, "error")
+    assert ok is cp and reason is None
+    rec = pt.transform_record(pt.handle_overlength(cp, 50, "resample")[0])
+    assert rec["n_chunks"] == 50 and len(rec["source_chunks"]) == 50 and rec["resampled"]

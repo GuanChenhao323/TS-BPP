@@ -9,6 +9,12 @@ settling before the policy, 1 = policy control steps):
     target_pos (T,P,3), joint_values (T,J)
 Attention arrays (when --log-attention): attn_t (C,) policy step at the call, attn_chunks (C,n) per prompt
 chunk (output prompt coordinates), attn_sink (C,), optional ksp_readout_chunks (C,n).
+Key-belief arrays (KSP v5 belief models, every call): belief_t (C,), belief_b / belief_q0 (C,n) float16 over
+output prompt chunks (0 on dropped chunks), belief_argmax_key / belief_q0_argmax_key (C,), belief_entropy (C,).
+
+v5 additions: re-localization of any per-chunk source (attention / readout q / belief b / prior-free q0 /
+offline filter over the logged readout) incl. time-to-relocalize after a perturbation, the PACE-style failure
+taxonomy (wrong_stage / wrong_target / wrong_grasp / other) and the crossover table builder.
 """
 
 from __future__ import annotations
@@ -16,7 +22,7 @@ from __future__ import annotations
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -41,16 +47,19 @@ def trial_dirs(run_dir) -> List[Path]:
     return sorted(p / "trials" for p in run_dir.iterdir() if (p / "trials").is_dir())
 
 
-def load_run(run_dir) -> List[Tuple[dict, Optional[dict]]]:
-    """[(meta, arrays_or_None)] for every trial JSON under <run>/trials/ (or <run>/<shard>/trials/)."""
-    out = []
+def iter_run(run_dir) -> Iterator[Tuple[dict, Optional[dict]]]:
+    """Lazily yield (meta, arrays_or_None) for every trial JSON under <run>/trials/ (or <run>/<shard>/trials/)."""
     paths = [p for d in trial_dirs(run_dir) for p in sorted(d.rglob("*.json"))]
     for path in paths:
         meta = json.loads(path.read_text())
         npz = path.with_suffix(".npz")
         arrays = dict(np.load(npz, allow_pickle=False)) if npz.is_file() else None
-        out.append((meta, arrays))
-    return out
+        yield meta, arrays
+
+
+def load_run(run_dir) -> List[Tuple[dict, Optional[dict]]]:
+    """[(meta, arrays_or_None)] for every trial JSON under <run>/trials/ (or <run>/<shard>/trials/)."""
+    return list(iter_run(run_dir))
 
 
 def policy_rows(arrays: dict) -> np.ndarray:
@@ -505,3 +514,449 @@ def wrong_task_statistics(correct_trials, wrong_trials, *, n_boot: int = 5000, s
                 intended_success=st.bootstrap_mean_ci(intended, n_boot=n_boot, seed=seed),
                 prompt_task_success=st.bootstrap_mean_ci(prompt_task, n_boot=n_boot, seed=seed),
                 first_action_l2_vs_correct=st.bootstrap_mean_ci(l2s, n_boot=n_boot, seed=seed) if l2s else None)
+
+
+# ----------------------------------------------------------------------------
+# v5: re-localization of readout q / belief b, time-to-relocalize
+# ----------------------------------------------------------------------------
+
+# source -> (per-call chunk array key, per-call policy step key) in the trial npz
+RELOC_SOURCES: Dict[str, Tuple[str, str]] = {
+    "attention": ("attn_chunks", "attn_t"),          # BPP / KSP last-layer cross-attention (--log-attention)
+    "readout": ("ksp_readout_chunks", "attn_t"),     # KSP K-way readout q of the real pass (--log-attention)
+    "belief": ("belief_b", "belief_t"),              # filtered key belief b_t (belief models)
+    "q0": ("belief_q0", "belief_t"),                 # prior-free readout q0_t feeding the filter (belief models)
+    "offline_filter": ("ksp_readout_chunks", "attn_t"),  # forward filter run offline over the logged readout
+}
+
+
+def offline_belief_chunks(readout_chunks: np.ndarray, kept_indices: Sequence[int], params: Optional[dict] = None) -> np.ndarray:
+    """Training-free belief (design v5 W2 gate 'filter only, w not trained'): run ksp.model.key_belief's forward
+    filter over the logged per-call readout (C, n) restricted to kept keys; returns b mapped to chunks (C, n).
+    Exact for an untrained/zero w (the belief then does not change the decoder pass that produced the readout);
+    note the logged readout averages all query rows while the encoder's q0 uses the 10 BPP rows."""
+    from ksp.model.key_belief import KeyBeliefFilter
+    r = np.asarray(readout_chunks, dtype=np.float64)
+    kept = np.asarray(kept_indices, dtype=np.int64)
+    out = np.zeros_like(r)
+    if r.ndim != 2 or len(kept) == 0:
+        return out
+    filt = KeyBeliefFilter(len(kept), dict(params or {}))
+    filt.reset(1)
+    for c in range(len(r)):
+        out[c, kept] = filt.step(r[c, kept][None])[0]
+    return out
+
+
+def _source_series(meta: dict, arrays: dict, source: str, offline_params: Optional[dict] = None):
+    if source not in RELOC_SOURCES:
+        raise ValueError(f"unknown re-localization source {source}; known {sorted(RELOC_SOURCES)}")
+    ck, tk = RELOC_SOURCES[source]
+    if ck not in arrays or tk not in arrays or len(arrays[ck]) == 0:
+        return None
+    chunks = np.asarray(arrays[ck], dtype=np.float64)
+    steps = np.asarray(arrays[tk], dtype=np.int64)
+    if source == "offline_filter":
+        kept = (meta.get("ksp_compiled") or {}).get("kept_indices")
+        if kept is None:
+            return None
+        chunks = offline_belief_chunks(chunks, kept, offline_params)
+    return chunks, steps
+
+
+def call_stage_hits(meta: dict, arrays: dict, chunks: np.ndarray, steps: np.ndarray, *, tol: int = 1) -> Optional[dict]:
+    """Per policy call: argmax output chunk -> source (identity) chunk, oracle next-unsatisfied stage at the call
+    (state after action step-1, as in :func:`trial_relocalization`), hit = source chunk inside that stage's prompt
+    segment [s0 - tol, s1 + tol] (prompt_oracle.stage_segments_chunks; the readout re-localization rule of
+    E0.3), wrong = not hit but inside another stage's segment. Calls with all-NaN/zero rows or a completed task
+    (stage >= #segments) are invalid. Returns arrays (C,) or None when stages/segments are missing."""
+    stages = meta.get("stages") or []
+    segs = (meta.get("prompt_oracle") or {}).get("stage_segments_chunks")
+    if not stages or not segs or "stage_values" not in arrays:
+        return None
+    rows = policy_rows(arrays)
+    if len(rows) == 0:
+        return None
+    t = np.asarray(arrays["t"])[rows]
+    ach = stage_achievement(np.asarray(arrays["stage_values"])[rows], transient_flags(stages))
+    nu = next_unsatisfied(ach)
+    a = np.asarray(chunks, dtype=np.float64)
+    n = a.shape[1]
+    src = np.asarray((meta.get("transform") or {}).get("source_chunks", np.arange(n)))[:n]
+    finite = np.isfinite(a).all(axis=1) & (np.nan_to_num(a).sum(axis=1) > 0)
+    am = np.nan_to_num(a, nan=-np.inf).argmax(axis=1)
+    am_src = src[am] if len(src) == n else am
+    pos = np.clip(np.searchsorted(t, steps, side="left") - 1, 0, len(t) - 1)
+    ks = nu[pos]
+    hit = np.zeros(len(a), bool)
+    wrong = np.zeros(len(a), bool)
+    valid = finite & (ks < len(segs))
+    for i in np.flatnonzero(valid):
+        k, c = int(ks[i]), int(am_src[i])
+        s0, s1 = segs[k]
+        hit[i] = s0 - tol <= c <= s1 + tol
+        wrong[i] = (not hit[i]) and any(lo <= c <= hi for j, (lo, hi) in enumerate(segs) if j != k)
+    return dict(steps=np.asarray(steps, np.int64), stage=ks.astype(np.int64), argmax_source_chunk=am_src.astype(np.int64),
+                hit=hit, wrong=wrong, valid=valid)
+
+
+def time_to_relocalize(steps: np.ndarray, hit: np.ndarray, valid: np.ndarray, trigger_step: int, *,
+                       sustain: int = 1) -> Optional[int]:
+    """Env (policy) steps from the perturbation trigger until the argmax is on the correct stage for `sustain`
+    consecutive valid calls after the trigger (first call of the run counts); None = censored (never)."""
+    sel = np.flatnonzero((np.asarray(steps) > int(trigger_step)) & np.asarray(valid, bool))
+    h = np.asarray(hit, bool)[sel]
+    sustain = max(1, int(sustain))
+    for i in range(len(sel) - sustain + 1):
+        if h[i:i + sustain].all():
+            return int(steps[sel[i]] - int(trigger_step))
+    return None
+
+
+def trial_relocalization_sources(meta: dict, arrays: Optional[dict], *, sources: Sequence[str] = ("belief", "q0", "readout", "attention"),
+                                 tol: int = 1, window_steps: int = 40, sustain: int = 1,
+                                 offline_params: Optional[dict] = None) -> Optional[dict]:
+    """Per-trial re-localization for every available source: per-step accuracy over all calls (valid calls with an
+    unfinished oracle stage), wrong-stage-call rate, and for applied perturbations pre-trigger accuracy,
+    post-trigger window accuracy (tau, tau + window_steps] and time-to-relocalize (censored -> None)."""
+    if arrays is None:
+        return None
+    pert = meta.get("perturbation") or {}
+    applied = bool(pert.get("applied"))
+    tau = int(pert["trigger_step"]) if applied and pert.get("trigger_step") is not None else None
+    out = dict(trial_id=meta.get("trial_id"), task_uid=meta.get("task_uid"), success=bool(meta.get("success")),
+               condition=meta.get("condition"), perturbation=pert.get("kind") or "none", applied=applied,
+               trigger_step=tau, sources={})
+    for src in sources:
+        ser = _source_series(meta, arrays, src, offline_params)
+        if ser is None:
+            continue
+        h = call_stage_hits(meta, arrays, ser[0], ser[1], tol=tol)
+        if h is None:
+            continue
+        v = h["valid"]
+        r = dict(n_calls=int(v.sum()), accuracy=float(h["hit"][v].mean()) if v.any() else None,
+                 wrong_stage_rate=float(h["wrong"][v].mean()) if v.any() else None)
+        if tau is not None:
+            pre = v & (h["steps"] <= tau)
+            post = v & (h["steps"] > tau) & (h["steps"] <= tau + window_steps)
+            r.update(pre_accuracy=float(h["hit"][pre].mean()) if pre.any() else None,
+                     post_accuracy=float(h["hit"][post].mean()) if post.any() else None,
+                     post_wrong_stage_rate=float(h["wrong"][post].mean()) if post.any() else None,
+                     n_post_calls=int(post.sum()))
+            ttr = time_to_relocalize(h["steps"], h["hit"], v, tau, sustain=sustain)
+            r.update(time_to_relocalize_steps=ttr, ttr_censored=ttr is None)
+        out["sources"][src] = r
+    return out
+
+
+def relocalization_statistics(trials: Iterable[Tuple[dict, Optional[dict]]], *, sources: Sequence[str] = ("belief", "q0", "readout", "attention"),
+                              tol: int = 1, window_steps: int = 40, sustain: int = 1, offline_params: Optional[dict] = None,
+                              n_boot: int = 5000, seed: int = 0, keep_per_trial: bool = False) -> dict:
+    """Aggregate :func:`trial_relocalization_sources` per source: mean accuracies with task-stratified bootstrap
+    CIs, accuracy on successful vs failed trials, post-minus-pre drop (paired over perturbed trials), median
+    time-to-relocalize with censoring."""
+    rows = []
+    for meta, arrays in trials:
+        if meta.get("status") != "ok":
+            continue
+        r = trial_relocalization_sources(meta, arrays, sources=sources, tol=tol, window_steps=window_steps,
+                                         sustain=sustain, offline_params=offline_params)
+        if r is not None and r["sources"]:
+            rows.append(r)
+    out: dict = dict(n_trials=len(rows), tol=tol, window_steps=window_steps, sustain=sustain, sources={})
+    for src in sources:
+        rs = [(r, r["sources"][src]) for r in rows if src in r["sources"]]
+        if not rs:
+            continue
+        o: dict = dict(n_trials=len(rs))
+        for key in ("accuracy", "wrong_stage_rate", "pre_accuracy", "post_accuracy", "post_wrong_stage_rate"):
+            vals = [(x[key], r["task_uid"]) for r, x in rs if x.get(key) is not None]
+            if vals:
+                o[key] = st.bootstrap_mean_ci([v for v, _ in vals], strata=[u for _, u in vals], n_boot=n_boot, seed=seed)
+        for flag, name in ((True, "accuracy_success"), (False, "accuracy_failure")):
+            vals = [x["accuracy"] for r, x in rs if r["success"] == flag and x.get("accuracy") is not None]
+            if vals:
+                o[name] = float(np.mean(vals))
+        pp = [(x["pre_accuracy"], x["post_accuracy"], r["task_uid"]) for r, x in rs
+              if x.get("pre_accuracy") is not None and x.get("post_accuracy") is not None]
+        if pp:
+            o["post_minus_pre"] = st.paired_bootstrap_diff([a for a, _, _ in pp], [b for _, b, _ in pp],
+                                                           strata=[u for _, _, u in pp], n_boot=n_boot, seed=seed)
+        tt = [x["time_to_relocalize_steps"] for r, x in rs if "time_to_relocalize_steps" in x]
+        if tt:
+            o["time_to_relocalize_steps"] = st.censored_median(tt)
+        out["sources"][src] = o
+    if keep_per_trial:
+        out["per_trial"] = rows
+    return out
+
+
+# ----------------------------------------------------------------------------
+# v5: PACE-style failure taxonomy
+# ----------------------------------------------------------------------------
+
+PACE_CATEGORIES = ("wrong_stage", "wrong_target", "wrong_grasp", "other")
+# E0.1 rule-based category -> PACE category (the stage-order check below can additionally raise wrong_stage)
+PACE_MAPPING = {
+    "step_transition": "wrong_stage",   # Chain: later stage before the first persistent one / never moves on
+    "wrong_object": "wrong_target",     # an object of no execution stage grasped
+    "wrong_place": "wrong_target",      # released > near_m from the stage's place target
+    "grasp_failure": "wrong_grasp",     # failed grasp attempt / slip at the correct stage and object
+    "place_inaccuracy": "wrong_grasp",  # released near (<= near_m) but not on the target
+    "knocked_objects": "wrong_grasp",   # low-level motion error while executing
+    "stall_timeout": "other",
+    "other": "other",
+}
+
+
+def _stage_main_object(parsed_stage) -> Optional[str]:
+    verb, args = parsed_stage
+    return args[0] if args else None
+
+
+def stage_order_violations(meta: dict, arrays: dict, *, min_grasp_steps: int = 3) -> dict:
+    """Grasp onsets that execute the wrong stage of the prompt sequence. At each grasp run (>= min_grasp_steps)
+    of object o, with k = oracle next-unsatisfied stage on the step just before the onset:
+      * correct    if o is the main object of stage k (grasp/place o / ...),
+      * out_of_order if o is the main object of a LATER stage only (e.g. Chain: second step before the first),
+      * repeat     if o is the main object only of EARLIER (already completed) stages (a completed stage redone;
+                   after a P4 reversal the stage is unsatisfied again, so redoing it is correct).
+    Objects of no stage are wrong targets (handled by classify_failure's wrong_object)."""
+    stages = list(meta.get("stages") or [])
+    names = list(meta.get("object_names") or [])
+    rows = policy_rows(arrays)
+    out = dict(out_of_order=[], repeat=[])
+    if not stages or len(rows) == 0 or "grasped" not in arrays or "stage_values" not in arrays:
+        return out
+    parsed = [parse_stage(x) for x in stages]
+    S = len(parsed)
+    main = [_stage_main_object(p) for p in parsed]
+    grasped = np.asarray(arrays["grasped"])[rows]
+    nu = next_unsatisfied(stage_achievement(np.asarray(arrays["stage_values"])[rows], transient_flags(stages)))
+    t = np.asarray(arrays["t"])[rows]
+    for oi, o in enumerate(names):
+        idxs = [j for j in range(S) if main[j] == o]
+        if not idxs:
+            continue
+        for s0, _ in _runs(grasped[:, oi], min_grasp_steps):
+            # stage BEFORE the onset: at the onset row the grasp already counts, so the next unsatisfied stage is
+            # 'Place o' even for a regrasp of an already placed object (would hide repeats)
+            k_prev = int(nu[max(s0 - 1, 0)])
+            if k_prev < S and main[k_prev] == o:
+                continue
+            ev = dict(object=o, step=int(t[s0]), next_unsatisfied=k_prev)
+            if any(j > k_prev for j in idxs):
+                out["out_of_order"].append(ev)
+            else:
+                out["repeat"].append(ev)
+    return out
+
+
+def classify_failure_pace(meta: dict, arrays: dict, **kw) -> dict:
+    """PACE-style category of a FAILED trial: wrong_stage > wrong_target > wrong_grasp > other.
+    wrong_stage = E0.1 step_transition flag or a stage-order violation (out-of-order / repeated completed stage);
+    wrong_target = wrong_object or wrong_place; wrong_grasp = grasp_failure, place_inaccuracy or knocked_objects
+    (correct stage and target, low-level failure); other = stall_timeout / unexplained. See PACE_MAPPING."""
+    base = classify_failure(meta, arrays, **kw)
+    viol = stage_order_violations(meta, arrays, min_grasp_steps=kw.get("min_grasp_steps", 3))
+    bf = base["flags"]
+    flags = dict(wrong_stage=bool(bf.get("step_transition") or viol["out_of_order"] or viol["repeat"]),
+                 wrong_target=bool(bf.get("wrong_object") or bf.get("wrong_place")),
+                 wrong_grasp=bool(bf.get("grasp_failure") or bf.get("place_inaccuracy") or bf.get("knocked_objects")))
+    primary = next((c for c in PACE_CATEGORIES[:-1] if flags[c]), "other")
+    flags["other"] = primary == "other"
+    return dict(primary=primary, flags=flags, base_primary=base["primary"], base_flags=bf,
+                stage_order=viol, evidence=base["evidence"])
+
+
+def pace_taxonomy(trials: Iterable[Tuple[dict, Optional[dict]]], **kw) -> dict:
+    """PACE taxonomy counts; rates are per applicable trial (wrong_stage_rate = wrong-stage failures / trials)
+    and per failure. Also the fraction of ALL trials (incl. successes) with a stage-order violation."""
+    counts: Counter = Counter()
+    per_task: Dict[str, Counter] = defaultdict(Counter)
+    examples: Dict[str, List[str]] = defaultdict(list)
+    n = n_fail = n_viol = n_logged = 0
+    for meta, arrays in trials:
+        if meta.get("status") != "ok":
+            continue
+        n += 1
+        if arrays is not None:
+            n_logged += 1
+            v = stage_order_violations(meta, arrays)
+            n_viol += int(bool(v["out_of_order"] or v["repeat"]))
+        if meta.get("success"):
+            continue
+        n_fail += 1
+        if arrays is None:
+            counts["no_log"] += 1
+            continue
+        res = classify_failure_pace(meta, arrays, **kw)
+        counts[res["primary"]] += 1
+        per_task[meta.get("task_uid", "?")][res["primary"]] += 1
+        if len(examples[res["primary"]]) < 3:
+            examples[res["primary"]].append(meta.get("trial_id", "?"))
+    rates = {c: (counts[c] / n if n else float("nan")) for c in PACE_CATEGORIES}
+    per_failure = {c: (counts[c] / n_fail if n_fail else float("nan")) for c in PACE_CATEGORIES}
+    return dict(trials=n, failures=n_fail, primary=dict(counts), rate_per_trial=rates, rate_per_failure=per_failure,
+                wrong_stage_rate=rates["wrong_stage"],
+                stage_order_violation_any_trial=(n_viol / n_logged) if n_logged else float("nan"),
+                per_task={k: dict(v) for k, v in per_task.items()}, examples=dict(examples), mapping=PACE_MAPPING)
+
+
+# ----------------------------------------------------------------------------
+# v5: crossover table (rows = condition sets, columns = models)
+# ----------------------------------------------------------------------------
+
+RELOC_PREFERENCE = ("belief", "readout", "attention")
+
+
+def trial_stem(meta: dict) -> str:
+    tid = str(meta.get("trial_id") or "")
+    return tid.split("/")[0] if "/" in tid else str(meta.get("task_uid", ""))
+
+
+def trial_record(meta: dict, arrays: Optional[dict], *, reloc_sources: Sequence[str] = RELOC_PREFERENCE, tol: int = 1,
+                 window_steps: int = 40, sustain: int = 1, offline_params: Optional[dict] = None) -> dict:
+    """Compact per-trial record for the crossover table (arrays can be dropped afterwards).
+    Re-localization uses the first available source of `reloc_sources`."""
+    pert = meta.get("perturbation") or {}
+    rec = dict(task_uid=meta.get("task_uid"), init_index=meta.get("init_index"),
+               prompt_episode_uid=meta.get("prompt_episode_uid"), stem=trial_stem(meta), status=meta.get("status"),
+               condition=meta.get("condition"), success=bool(meta.get("success")),
+               perturbation=pert.get("kind") or "none", applied=bool(pert.get("applied")),
+               triggered=bool(pert.get("triggered")), pace=None, reloc_source=None, reloc_accuracy=None,
+               reloc_post_accuracy=None, ttr_steps=None, ttr_censored=None)
+    if meta.get("status") != "ok":
+        return rec
+    if not rec["success"] and arrays is not None:
+        rec["pace"] = classify_failure_pace(meta, arrays)["primary"]
+    r = trial_relocalization_sources(meta, arrays, sources=reloc_sources, tol=tol, window_steps=window_steps,
+                                     sustain=sustain, offline_params=offline_params)
+    if r is not None:
+        for src in reloc_sources:
+            x = r["sources"].get(src)
+            if x is not None and x.get("accuracy") is not None:
+                rec.update(reloc_source=src, reloc_accuracy=x["accuracy"], reloc_post_accuracy=x.get("post_accuracy"))
+                if "time_to_relocalize_steps" in x:
+                    rec.update(ttr_steps=x["time_to_relocalize_steps"], ttr_censored=x["ttr_censored"])
+                break
+    return rec
+
+
+def crossover_row_sets(*, aliasing_filter: Sequence[str] = ("stove",), aliasing_perturbations: Sequence[str] = ("P4",),
+                       regression_kinds: Sequence[str] = ("P1", "P2", "P3", "P4"), regression_applied_only: bool = True,
+                       per_kind_rows: bool = True) -> List[Tuple[str, object]]:
+    """[(row name, predicate(record) -> bool)]: clean (no perturbation, all tasks), regression (P1-P4 pooled, only
+    trials whose perturbation was applied unless regression_applied_only=False), regression:Pk, aliasing (tasks whose
+    stem/task uid contains a filter string; clean trials plus applied `aliasing_perturbations`)."""
+    filt = tuple(aliasing_filter or ())
+
+    def is_reg(r, kinds):
+        return r["perturbation"] in kinds and (r["applied"] or not regression_applied_only)
+
+    def is_alias(r):
+        if not filt or not any(f in str(r["stem"]) or f in str(r["task_uid"]) for f in filt):
+            return False
+        return r["perturbation"] == "none" or (r["perturbation"] in aliasing_perturbations and r["applied"])
+    rows: List[Tuple[str, object]] = [("clean", lambda r: r["perturbation"] == "none"),
+                                      ("regression", lambda r: is_reg(r, tuple(regression_kinds)))]
+    if per_kind_rows:
+        for k in regression_kinds:
+            rows.append((f"regression:{k}", (lambda kk: (lambda r: is_reg(r, (kk,))))(k)))
+    rows.append(("aliasing", is_alias))
+    return rows
+
+
+CROSSOVER_PAIR_KEYS = ("task_uid", "init_index", "prompt_episode_uid", "perturbation")
+
+
+def crossover_cell(records: Sequence[dict]) -> dict:
+    n = len(records)
+    k = sum(bool(r["success"]) for r in records)
+    w = st.wilson_ci(k, n)
+    pace = Counter(r["pace"] for r in records if not r["success"])
+    unclassified = pace.pop(None, 0)
+    rel = [r["reloc_accuracy"] for r in records if r.get("reloc_accuracy") is not None]
+    post = [r["reloc_post_accuracy"] for r in records if r.get("reloc_post_accuracy") is not None]
+    ttr = [r["ttr_steps"] for r in records if r.get("ttr_censored") is not None]
+    return dict(trials=n, successes=k, success=w["rate"], success_lo=w["lo"], success_hi=w["hi"],
+                wrong_stage_rate=(pace.get("wrong_stage", 0) / n) if n else float("nan"),
+                pace=dict(pace), failures_unclassified=int(unclassified),
+                relocalization_accuracy=float(np.mean(rel)) if rel else None, n_reloc=len(rel),
+                reloc_sources=dict(Counter(r["reloc_source"] for r in records if r.get("reloc_source"))),
+                post_perturbation_accuracy=float(np.mean(post)) if post else None,
+                time_to_relocalize_steps=st.censored_median(ttr) if ttr else None)
+
+
+def _paired_metric(ref: Sequence[dict], oth: Sequence[dict], fn, n_boot: int, seed: int) -> Optional[dict]:
+    pairs = [(a, b) for a, b in st.match_pairs(ref, oth, CROSSOVER_PAIR_KEYS) if fn(a) is not None and fn(b) is not None]
+    if not pairs:
+        return None
+    return st.paired_bootstrap_diff([float(fn(a)) for a, _ in pairs], [float(fn(b)) for _, b in pairs],
+                                    strata=[a["task_uid"] for a, _ in pairs], n_boot=n_boot, seed=seed)
+
+
+def crossover_table(columns: Dict[str, Sequence[dict]], *, ref: Optional[str] = None, n_boot: int = 10000, seed: int = 0,
+                    **row_kw) -> dict:
+    """columns: {model label: trial records (:func:`trial_record`) from all of that model's runs}.
+    Cells: success with Wilson 95% CI, wrong-stage rate (PACE wrong_stage failures / trials), mean per-trial
+    re-localization accuracy (+ post-perturbation window accuracy), censored median time-to-relocalize.
+    Paired differences (column - ref, task-stratified bootstrap) over trials matched by
+    (task_uid, init_index, prompt_episode_uid, perturbation): success, wrong-stage, re-localization accuracy.
+    Duplicate trials within a column (same pair key) are counted once."""
+    row_sets = crossover_row_sets(**row_kw)
+    dedup: Dict[str, List[dict]] = {}
+    duplicates: Dict[str, int] = {}
+    for col, recs in columns.items():
+        seen, keep = set(), []
+        for r in recs:
+            if r.get("status") != "ok":
+                continue
+            key = tuple(r.get(k) for k in CROSSOVER_PAIR_KEYS)
+            if key in seen:
+                continue
+            seen.add(key)
+            keep.append(r)
+        dedup[col] = keep
+        duplicates[col] = sum(1 for r in recs if r.get("status") == "ok") - len(keep)
+    if ref is not None and ref not in dedup:
+        raise ValueError(f"reference column {ref} not among {sorted(dedup)}")
+    cells: Dict[str, Dict[str, dict]] = {}
+    paired: Dict[str, Dict[str, dict]] = {}
+    for row, pred in row_sets:
+        cells[row] = {}
+        sub = {col: [r for r in recs if pred(r)] for col, recs in dedup.items()}
+        for col, recs in sub.items():
+            cells[row][col] = crossover_cell(recs)
+        if ref is not None:
+            paired[row] = {}
+            for col, recs in sub.items():
+                if col == ref:
+                    continue
+                paired[row][col] = dict(
+                    success=_paired_metric(sub[ref], recs, lambda r: float(r["success"]), n_boot, seed),
+                    wrong_stage=_paired_metric(sub[ref], recs, lambda r: float(r.get("pace") == "wrong_stage"), n_boot, seed),
+                    relocalization_accuracy=_paired_metric(sub[ref], recs, lambda r: r.get("reloc_accuracy"), n_boot, seed))
+    return dict(rows=[r for r, _ in row_sets], columns=list(columns), reference=ref, cells=cells, paired=paired,
+                duplicates_dropped=duplicates, pair_keys=list(CROSSOVER_PAIR_KEYS))
+
+
+def crossover_flat_rows(table: dict) -> List[dict]:
+    """CSV-friendly rows (one per row x column) of a crossover table."""
+    out = []
+    for row in table["rows"]:
+        for col in table["columns"]:
+            c = table["cells"][row][col]
+            p = (table.get("paired") or {}).get(row, {}).get(col) or {}
+            ttr = c.get("time_to_relocalize_steps") or {}
+            out.append(dict(row=row, column=col, trials=c["trials"], success=c["success"], success_lo=c["success_lo"],
+                            success_hi=c["success_hi"], wrong_stage_rate=c["wrong_stage_rate"],
+                            relocalization_accuracy=c["relocalization_accuracy"],
+                            post_perturbation_accuracy=c["post_perturbation_accuracy"],
+                            ttr_median_steps=ttr.get("median"), ttr_censored_fraction=ttr.get("censored_fraction"),
+                            d_success=(p.get("success") or {}).get("mean"), d_success_lo=(p.get("success") or {}).get("lo"),
+                            d_success_hi=(p.get("success") or {}).get("hi"),
+                            d_wrong_stage=(p.get("wrong_stage") or {}).get("mean"),
+                            d_reloc=(p.get("relocalization_accuracy") or {}).get("mean")))
+    return out

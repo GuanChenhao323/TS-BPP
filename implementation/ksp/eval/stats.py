@@ -110,3 +110,29 @@ def slope(x: Sequence[float], y: Sequence[float]) -> float:
     if len(x) < 2 or np.ptp(x) == 0:
         return float("nan")
     return float(np.polyfit(x, y, 1)[0])
+
+
+def wilson_ci(successes: int, trials: int, *, z: float = 1.959963984540054) -> dict:
+    """Binomial proportion with the Wilson score interval (default 95%)."""
+    k, n = int(successes), int(trials)
+    if n <= 0:
+        return dict(rate=float("nan"), lo=float("nan"), hi=float("nan"), successes=k, trials=n)
+    if not 0 <= k <= n:
+        raise ValueError("need 0 <= successes <= trials")
+    p = k / n
+    den = 1.0 + z * z / n
+    centre = (p + z * z / (2 * n)) / den
+    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return dict(rate=float(p), lo=float(max(0.0, centre - half)), hi=float(min(1.0, centre + half)), successes=k, trials=n)
+
+
+def censored_median(values: Sequence[Optional[float]]) -> dict:
+    """Median of event times where None = censored (never happened; treated as +inf). The median is None
+    when it falls among the censored values (>= half censored)."""
+    n = len(values)
+    if n == 0:
+        return dict(median=None, n=0, n_censored=0, censored_fraction=float("nan"))
+    x = np.sort(np.asarray([np.inf if v is None else float(v) for v in values], dtype=np.float64))
+    med = float(np.median(x)) if np.isfinite(np.median(x)) else None
+    n_cens = int(np.sum(~np.isfinite(x)))
+    return dict(median=med, n=int(n), n_censored=n_cens, censored_fraction=float(n_cens / n))

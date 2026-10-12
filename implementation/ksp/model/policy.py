@@ -1,6 +1,8 @@
 """KSP policy: BPP's DiffusionUnetPolicy with (i) per-key gate pricing, (ii) optional
 per-step feasibility masking of the action loss, (iii) a step counter driving the
-encoder's schedules, and (iv) lightweight JSONL diagnostics. The UNet is unchanged."""
+encoder's schedules, (iv) lightweight JSONL diagnostics and (v, KSP v5) the synthetic
+training key belief `batch['ksp_belief']` handed to the encoder as an INPUT (the loss is
+unchanged). The UNet is unchanged."""
 
 from __future__ import annotations
 
@@ -66,6 +68,21 @@ class KeyStateDiffusionUnetPolicy(DiffusionUnetPolicy):
         except OSError:
             pass
 
+    def _attach_normalizer(self) -> None:
+        # plain attribute (not a registered submodule): state_dict / EMA keys unchanged
+        try:
+            self.obs_encoder.__dict__['_ksp_action_normalizer'] = self.normalizer['action']
+        except (KeyError, AttributeError):
+            pass
+
+    def prompt(self, prompt_dict):
+        self._attach_normalizer()
+        return super().prompt(prompt_dict)
+
+    def predict_action(self, obs_dict, *args, **kwargs):
+        self._attach_normalizer()
+        return super().predict_action(obs_dict, *args, **kwargs)
+
     # ----------------------------------------------------------------- loss
     def compute_loss(self, batch):
         if self.training and self.ksp_total_train_steps is None:
@@ -73,9 +90,15 @@ class KeyStateDiffusionUnetPolicy(DiffusionUnetPolicy):
         progress = self.ksp_progress() if self.training else 1.0
         self.obs_encoder.ksp_progress = progress
 
+        self._attach_normalizer()
         nobs = normalize_obs_with_optional_prompt(batch['obs'], self.normalizer)
         nactions = self.normalizer['action'].normalize(batch['action'])
-        global_cond, meta = self.obs_encoder(nobs)
+        belief = batch.get('ksp_belief') if (isinstance(batch, dict) and self.training) else None
+        self.obs_encoder.__dict__['_ksp_belief_batch'] = belief
+        try:
+            global_cond, meta = self.obs_encoder(nobs)
+        finally:
+            self.obs_encoder.__dict__['_ksp_belief_batch'] = None
 
         feas = batch.get(self.ksp_train_cfg['feasibility_key'], None) if isinstance(batch, dict) else None
         if feas is not None:
@@ -134,6 +157,10 @@ class KeyStateDiffusionUnetPolicy(DiffusionUnetPolicy):
                              feasible_fraction=float(feas.mean()) if feas is not None else 1.0,
                              b_det=float(self.obs_encoder.b_det.detach()) if hasattr(self.obs_encoder, 'b_det') else None,
                              b_q=float(self.obs_encoder.b_q.detach()) if hasattr(self.obs_encoder, 'b_q') else None,
+                             belief_w=(self.obs_encoder.belief_w.detach().float().cpu().tolist()
+                                       if hasattr(self.obs_encoder, 'belief_w') else None),
+                             belief_modes=(torch.bincount(belief['mode'].long().reshape(-1).cpu(), minlength=4).tolist()
+                                           if belief is not None else None),
                              total_train_steps=self.ksp_total_train_steps)
                 self._log(stats)
         return loss

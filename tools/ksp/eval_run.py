@@ -11,7 +11,8 @@ init/prompt pair receives the same transform/perturbation in every condition.
 Outputs (under --out, which must not exist):
     run.json                      configuration, provenance, identity-prompt verification, status
     trials/<task>/init_XXX.json   per-trial record (success, steps, transform, perturbation, events, ...)
-    trials/<task>/init_XXX.npz    per-step simulator log (+ attention per policy call, first action chunk)
+    trials/<task>/init_XXX.npz    per-step simulator log (+ attention per policy call, first action chunk,
+                                  key belief b / prior-free readout q0 per policy call for belief models)
     summary.json                  success rates with stratified bootstrap 95% CIs
 Never run on import. Server only (torch, robosuite, LIBERO, BPP checkout).
 """
@@ -87,17 +88,61 @@ def bddl_for(bpp_root: Path, hdf5: str) -> Path:
     return bpp_root / "behavior_prompting/train_network/env/libero/bddl_files" / h.parent.name / h.name.replace("_demo.hdf5", ".bddl")
 
 
+BELIEF_MODES = ("filter", "off", "history")
+
+
+def belief_label(mode, params) -> str:
+    """'belief-<mode|ckpt>[,k=v...]' for explicitly requested inference-time belief settings ('' if none)."""
+    if mode is None and not params:
+        return ""
+    extra = "".join(f",{k}={json.dumps(v) if not isinstance(v, str) else v}" for k, v in sorted((params or {}).items()))
+    return f"belief-{mode or 'ckpt'}{extra}"
+
+
 def condition_label(args):
     parts = []
     if args.keep_method:
         parts.append(f"keep-{args.keep_method}-{args.keep_fraction:g}")
     elif args.prompt_transform != "identity":
         parts.append(args.prompt_transform)
+    if getattr(args, "overlength", None) == "resample":
+        parts.append("resample")
     if args.wrong_task_prompt:
         parts.append("wrongtask")
     if args.perturbation != "none":
         parts.append(args.perturbation)
-    return "+".join(parts) or "clean"
+    bl = belief_label(getattr(args, "belief_mode", None), parse_kv(getattr(args, "belief_param", None)))
+    label = "+".join(parts) or "clean"
+    return f"{label}+{bl}" if bl else label
+
+
+def apply_belief_settings(policy, mode, params) -> dict:
+    """policy.obs_encoder.set_belief_filter(mode, **params) once after loading (only when a belief flag was
+    given); returns the effective settings recorded in run.json and every trial (None-safe for BPP)."""
+    enc = getattr(policy, "obs_encoder", None)
+    requested = dict(mode=mode, params=dict(params or {}))
+    if mode is not None or params:
+        fn = getattr(enc, "set_belief_filter", None)
+        if not callable(fn):
+            raise ValueError("--belief-mode/--belief-param given but the policy encoder has no set_belief_filter "
+                             "(not a KSP v5 KeyStatePromptObsEncoder)")
+        cfg = getattr(enc, "ksp_cfg", None)
+        if isinstance(cfg, dict) and not cfg.get("use_belief", False):
+            raise ValueError("--belief-mode/--belief-param given but the checkpoint was trained without use_belief "
+                             "(no belief weights w_l; the filter would never run). Use a K1/K1_hist/M1_belief checkpoint.")
+        fn(mode, **dict(params or {}))
+    cfg = getattr(enc, "ksp_cfg", None)
+    eff = dict(requested=requested, use_belief=bool(isinstance(cfg, dict) and cfg.get("use_belief", False)))
+    if eff["use_belief"]:
+        try:
+            from ksp.model.key_belief import DEFAULT_FILTER
+            merged = dict(DEFAULT_FILTER)
+        except Exception:  # pragma: no cover
+            merged = {}
+        merged.update(cfg.get("belief_filter") or {})
+        eff.update(eval_mode=cfg.get("belief_eval_mode"), filter=merged,
+                   history_kappa_zero=cfg.get("belief_eval_mode") == "history")
+    return eff
 
 
 def main(argv=None):
@@ -136,7 +181,14 @@ def main(argv=None):
     ap.add_argument("--wrong-task-pool", type=Path, nargs="+",
                     help="manifests defining the wrong-task derangement (default --manifest); pass the full suite "
                          "when sharding tasks over processes so the mapping does not depend on the shard")
-    ap.add_argument("--overlength", choices=("skip", "truncate", "error"), default="skip")
+    ap.add_argument("--overlength", choices=pt.OVERLENGTH_MODES, default="skip",
+                    help="prompt longer than the policy's max chunks: skip (not_applicable), truncate, resample "
+                         "(uniform subsample to exactly the max = fair tempo baseline), error")
+    ap.add_argument("--belief-mode", choices=BELIEF_MODES,
+                    help="KSP v5 inference belief: filter | off (state-only, w=0) | history (kappa=0); "
+                         "default: keep the checkpoint's setting")
+    ap.add_argument("--belief-param", action="append", default=[],
+                    help="key=value (JSON value) for set_belief_filter: p_stay, p_1, p_2, eps, kappa, q_floor, clip")
     ap.add_argument("--max-prompt-chunks", type=int)
     ap.add_argument("--label", help="condition label stored in every trial (default derived from options)")
     ap.add_argument("--n-boot", type=int, default=10000)
@@ -171,6 +223,12 @@ def main(argv=None):
     if needs_oracle and not args.prompt_oracle:
         ap.error(f"{transform}/{args.keep_method} needs --prompt-oracle")
     pparams = parse_kv(args.perturbation_param)
+    bparams = parse_kv(args.belief_param)
+    unknown = set(bparams) - {"p_stay", "p_1", "p_2", "eps", "kappa", "q_floor", "clip"}
+    if unknown:
+        ap.error(f"unknown --belief-param keys {sorted(unknown)}")
+    if (args.belief_mode or bparams) and args.policy_kind != "ksp":
+        ap.error("--belief-mode/--belief-param need --policy-kind ksp")
     label = args.label or condition_label(args)
 
     args.out.mkdir(parents=True, exist_ok=False)
@@ -180,6 +238,7 @@ def main(argv=None):
                perturbation=args.perturbation, perturbation_params={**DEFAULT_PARAMS.get(args.perturbation, {}), **pparams},
                wrong_task_prompt=args.wrong_task_prompt, n_inits=args.n_inits, n_envs=args.n_envs,
                prompt_slots=args.prompt_slots, seed=args.seed, log_attention=args.log_attention,
+               overlength=args.overlength, belief=dict(requested=dict(mode=args.belief_mode, params=bparams)),
                native_environment_seed=7, native_prompt_sampler_seed=0, tasks=[])
     run_path = args.out / "run.json"
 
@@ -247,6 +306,8 @@ def main(argv=None):
             raise ValueError("KSP policy encoder lacks set_keep_override (expected KeyStatePromptObsEncoder)")
         if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
             raise ValueError("keep override requested but the encoder has no set_keep_override")
+        args.belief_effective = apply_belief_settings(policy, args.belief_mode, bparams)
+        run["belief"] = args.belief_effective
         shape_meta = cfg.shape_meta
         if int(shape_meta["prompt_chunk_n_actions"]) != pt.CHUNK or shape_meta.get("pad_end_prompt_actions") != "zeros" \
                 or shape_meta.get("prompt_sample_mode") != "pair":
@@ -301,12 +362,14 @@ def main(argv=None):
                 if err is not None:
                     plan.update(status="not_applicable", reason=err)
                 elif cp.n_chunks > max_chunks:
-                    if args.overlength == "error":
-                        raise ValueError(f"prompt has {cp.n_chunks} chunks > {max_chunks}")
-                    if args.overlength == "skip":
-                        plan.update(status="not_applicable", reason=f"overlength {cp.n_chunks} > {max_chunks}")
+                    try:
+                        cp_used, why = pt.handle_overlength(cp, max_chunks, args.overlength)
+                    except pt.TransformNotApplicable as exc:
+                        cp_used, why = None, f"not_applicable: {exc}"
+                    if cp_used is None:
+                        plan.update(status="not_applicable", reason=why)
                     else:
-                        cp = pt.select_chunks(cp, np.arange(max_chunks), dict(truncated_from=cp.n_chunks))
+                        cp = cp_used
                 plan["cp"], plan["partner"] = cp, partner
                 plans.append(plan)
             bad = [v for v in task_info["identity_verification"].values() if max(v.values()) > 1e-6]
@@ -419,6 +482,8 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
                 prompt_index=plan["prompt_index"], prompt_episode_uid=plan["prompt_episode_uid"],
                 prompt_task_uid=prompt_task, wrong_task_prompt=bool(args.wrong_task_prompt), status=plan["status"],
                 reason=plan["reason"], stages=stages, policy_kind=args.policy_kind, seed=args.seed)
+    if getattr(args, "belief_effective", None) is not None:
+        meta["belief_settings"] = args.belief_effective
     cp = plan.get("cp")
     if cp is not None:
         meta["transform"] = pt.transform_record(cp)
@@ -468,6 +533,10 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
         arrays.update(attn_t=res["attn_t"], attn_chunks=res["attn_chunks"], attn_sink=res["attn_sink"])
         if "ksp_readout_chunks" in res:
             arrays["ksp_readout_chunks"] = res["ksp_readout_chunks"]
+    if res.get("belief") is not None:
+        bel = res["belief"]
+        meta["belief_summary"] = belief_summary(bel, meta)
+        arrays.update({f"belief_{k}": np.asarray(v) for k, v in bel.items() if k in BELIEF_ARRAY_KEYS})
     arrays["first_action"] = np.asarray(res["first_action"], np.float32)
     np.savez_compressed(task_dir / f"init_{i:03d}.npz", **{k: np.asarray(v) for k, v in arrays.items()})
     (task_dir / f"init_{i:03d}.json").write_text(json.dumps(meta, indent=2, default=_json) + "\n")
@@ -485,6 +554,31 @@ def attention_summary(res, meta):
                 sink_mass=[round(r.get("sink_mass", float("nan")), 5) for r in rows],
                 event_mass_frac=[round(r["event_mass_frac"], 5) for r in rows] if em is not None else None,
                 entropy=[round(r["entropy"], 5) for r in rows])
+
+
+BELIEF_ARRAY_KEYS = ("t", "b", "q0", "argmax_key", "argmax_chunk", "q0_argmax_key", "q0_argmax_chunk", "entropy",
+                    "q0_entropy", "K")
+
+
+def belief_summary(bel, meta):
+    """JSON per-call summary of the key belief (arrays go to the npz as belief_<key>)."""
+    src = np.asarray(meta["transform"]["source_chunks"]) if meta.get("transform") else None
+
+    def to_src(c):
+        c = np.asarray(c, np.int64)
+        if src is None or len(src) == 0:
+            return c.tolist()
+        return [int(src[x]) if 0 <= x < len(src) else -1 for x in c]
+    out = dict(t=np.asarray(bel["t"]).tolist(), K=np.asarray(bel["K"]).tolist(),
+               argmax_key=np.asarray(bel["argmax_key"]).tolist(),
+               argmax_chunk=np.asarray(bel["argmax_chunk"]).tolist(),
+               argmax_source_chunk=to_src(bel["argmax_chunk"]),
+               q0_argmax_key=np.asarray(bel["q0_argmax_key"]).tolist(),
+               q0_argmax_source_chunk=to_src(bel["q0_argmax_chunk"]),
+               entropy=[round(float(x), 5) for x in np.asarray(bel["entropy"])])
+    if bel.get("mapping_error"):
+        out["mapping_error"] = bel["mapping_error"]
+    return out
 
 
 def _json(o):

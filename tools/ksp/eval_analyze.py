@@ -17,6 +17,16 @@ Subcommands (each writes JSON to --out or stdout):
   mi             RUN...                       MI(keep, event proximity) vs MI(keep, chunk index) for KSP
                                               learned keeps (or keep-transform masks)
   attention-scores RUN... --out F             BPP-attention top-K scores from clean rollout attention
+  relocalize     RUN... [--sources ...]       v5 re-localization per source (belief b, prior-free q0, readout q,
+                                              attention, offline_filter over the logged readout): per-step
+                                              accuracy, wrong-stage calls, pre/post-perturbation accuracy,
+                                              time-to-relocalize (censored median)
+  pace           RUN...                       v5 PACE-style failure taxonomy (wrong_stage / wrong_target /
+                                              wrong_grasp / other) mapped from the E0.1 taxonomy + stage order
+  crossover      --col LABEL RUN... [--col LABEL RUN...] [--ref LABEL] [--aliasing-filter stove] [--csv F]
+                                              v5 crossover table: rows {clean, regression P1-P4, aliasing subset}
+                                              x model columns; Wilson CIs, wrong-stage rate, re-localization,
+                                              time-to-relocalize, paired differences vs --ref
 """
 
 from __future__ import annotations
@@ -181,6 +191,58 @@ def cmd_attention_scores(a):
                 scores=scores, n_rollouts={ep: len(r) for ep, r in per_ep.items()})
 
 
+def _kv(items):
+    out = {}
+    for item in items or []:
+        k, v = item.split("=", 1)
+        try:
+            out[k] = json.loads(v)
+        except json.JSONDecodeError:
+            out[k] = v
+    return out
+
+
+def unique_labels(paths):
+    """Condition labels; runs of different models share labels (e.g. 'clean'), so repeated labels become
+    'label@<run directory name>'."""
+    labels = [label_of(p) for p in paths]
+    return [f"{l}@{Path(p).name}" if labels.count(l) > 1 else l for l, p in zip(labels, paths)]
+
+
+def cmd_relocalize(a):
+    kw = dict(sources=a.sources, tol=a.tol, window_steps=a.window_steps, sustain=a.sustain,
+              offline_params=_kv(a.offline_param), n_boot=a.n_boot, keep_per_trial=a.per_trial)
+    return {lab: an.relocalization_statistics(an.iter_run(p), **kw) for lab, p in zip(unique_labels(a.runs), a.runs)}
+
+
+def cmd_pace(a):
+    return {lab: an.pace_taxonomy(an.iter_run(p)) for lab, p in zip(unique_labels(a.runs), a.runs)}
+
+
+def cmd_crossover(a):
+    columns = {}
+    for spec in a.col:
+        if len(spec) < 2:
+            raise SystemExit("--col needs LABEL RUN [RUN...]")
+        label, runs = spec[0], spec[1:]
+        recs = columns.setdefault(label, [])
+        for p in runs:
+            for meta, arrays in an.iter_run(p):
+                recs.append(an.trial_record(meta, arrays, reloc_sources=a.reloc_sources, tol=a.tol,
+                                            window_steps=a.window_steps, sustain=a.sustain,
+                                            offline_params=_kv(a.offline_param)))
+    table = an.crossover_table(columns, ref=a.ref, n_boot=a.n_boot, aliasing_filter=a.aliasing_filter,
+                               aliasing_perturbations=a.aliasing_perturbations, regression_kinds=a.regression_kinds,
+                               regression_applied_only=not a.include_not_applied, per_kind_rows=not a.no_per_kind_rows)
+    if a.csv:
+        flat = an.crossover_flat_rows(table)
+        with open(a.csv, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(flat[0].keys()) if flat else ["row"])
+            w.writeheader()
+            w.writerows(flat)
+    return table
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path)
@@ -200,10 +262,38 @@ def main(argv=None):
     s.add_argument("--events", default="event_chunks", choices=("event_chunks", "gripper_event_chunks"))
     s.add_argument("--index-mode", default="absolute", choices=("absolute", "relative")); s.add_argument("--n-perm", type=int, default=500)
     s = sub.add_parser("attention-scores"); s.add_argument("runs", nargs="+")
+    srcs = sorted(an.RELOC_SOURCES)
+    for name in ("relocalize", "crossover"):
+        s = sub.add_parser(name)
+        if name == "relocalize":
+            s.add_argument("runs", nargs="+")
+            s.add_argument("--sources", nargs="+", default=["belief", "q0", "readout", "attention"], choices=srcs)
+            s.add_argument("--per-trial", action="store_true")
+        else:
+            s.add_argument("--col", nargs="+", action="append", required=True, metavar="LABEL_THEN_RUNS",
+                           help="model column: LABEL RUN [RUN...] (all of that model's runs: clean, P1-P4, aliasing)")
+            s.add_argument("--ref", help="reference column for paired differences")
+            s.add_argument("--reloc-sources", nargs="+", default=list(an.RELOC_PREFERENCE), choices=srcs,
+                           help="first available source per trial is used for re-localization")
+            s.add_argument("--aliasing-filter", nargs="*", default=["stove"],
+                           help="aliasing row = tasks whose stem contains one of these (default: stove)")
+            s.add_argument("--aliasing-perturbations", nargs="*", default=["P4"])
+            s.add_argument("--regression-kinds", nargs="+", default=["P1", "P2", "P3", "P4"])
+            s.add_argument("--include-not-applied", action="store_true",
+                           help="regression rows include perturbed trials whose perturbation never fired")
+            s.add_argument("--no-per-kind-rows", action="store_true")
+            s.add_argument("--csv")
+        s.add_argument("--tol", type=int, default=1)
+        s.add_argument("--window-steps", type=int, default=40)
+        s.add_argument("--sustain", type=int, default=1, help="consecutive correct calls that end time-to-relocalize")
+        s.add_argument("--offline-param", action="append", default=[],
+                       help="key=value filter parameters for the offline_filter source (p_stay, p_1, p_2, eps, kappa)")
+    s = sub.add_parser("pace"); s.add_argument("runs", nargs="+")
     a = ap.parse_args(argv)
     fn = dict(summary=cmd_summary, compare=cmd_compare, taxonomy=cmd_taxonomy, attention=cmd_attention,
               recovery=cmd_recovery, rd=cmd_rd, surgery=cmd_surgery, **{"wrong-task": cmd_wrong}, mi=cmd_mi,
-              **{"attention-scores": cmd_attention_scores})[a.cmd]
+              **{"attention-scores": cmd_attention_scores}, relocalize=cmd_relocalize, pace=cmd_pace,
+              crossover=cmd_crossover)[a.cmd]
     res = fn(a)
     text = json.dumps(res, indent=2, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
     if a.out:

@@ -131,6 +131,12 @@ def publish_task(summary: dict, *, canonical_root, ec_span_mode: str = "recovery
                 for name in ("grasp_seen", "trigger", "end"):
                     if pert.get(name + "_raw_index") is not None:
                         extra[f"ksp_{name}_raw_index"] = int(pert[name + "_raw_index"])
+                if kind in EC_KINDS:
+                    # KSP v5 label-free history belief: global arc fraction of the FULL raw episode
+                    # (prefix before the recovery span included) for every canonical step.
+                    from ..data.belief_align import history_arc_fraction
+                    frac = history_arc_fraction(np.asarray(demo["actions"][()]), start, stop)
+                    extra["ksp_hist_arc_frac"] = [round(float(x), 5) for x in frac]
                 episodes.append(episode_entry(summary["task_uid"], demo_key, kind, span, T, extra))
                 total += stop - start
             ddata.attrs["num_demos"] = len(episodes)

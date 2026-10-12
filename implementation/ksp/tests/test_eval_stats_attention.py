@@ -73,3 +73,31 @@ def test_call_summary_and_scores():
     sc = at.per_chunk_scores([np.array([[1.0, 1.0, 0.0], [0.0, 2.0, 2.0]]), np.array([[0.0, 0.0, 4.0]])])
     np.testing.assert_allclose(sc, [1 / 6, 2 / 6, 3 / 6])
     np.testing.assert_allclose(at.event_mass_fraction(np.array([[1.0, 3.0]]), np.array([False, True])), [0.75])
+
+
+def test_summarize_belief_calls_maps_keys_to_chunks():
+    from ksp.eval.attention import summarize_belief_calls
+    kept = [0, 3, 4, 8]
+    b = [np.array([0.7, 0.2, 0.1, 0.0]), np.array([0.1, 0.1, 0.2, 0.6]), np.array([0.25, 0.25, 0.25, 0.25])]
+    q = [np.array([0.1, 0.6, 0.2, 0.1]), np.array([0.0, 0.0, 0.0, 1.0]), np.array([0.4, 0.3, 0.2, 0.1])]
+    out = summarize_belief_calls([0, 12, 24], q, b, kept, 10)
+    assert out["b"].dtype == np.float16 and out["b"].shape == (3, 10) and out["q0"].shape == (3, 10)
+    np.testing.assert_allclose(out["b"][1, kept].astype(float), b[1], atol=1e-3)
+    assert np.all(out["b"][:, [1, 2, 5, 6, 7, 9]] == 0)
+    np.testing.assert_array_equal(out["argmax_key"], [0, 3, 0])
+    np.testing.assert_array_equal(out["argmax_chunk"], [0, 8, 0])
+    np.testing.assert_array_equal(out["q0_argmax_key"], [1, 3, 0])
+    np.testing.assert_array_equal(out["q0_argmax_chunk"], [3, 8, 0])
+    np.testing.assert_allclose(out["entropy"][2], np.log(4), rtol=1e-6)
+    assert out["entropy"][0] < out["entropy"][2] and out["q0_entropy"][1] == 0
+    np.testing.assert_array_equal(out["t"], [0, 12, 24])
+    np.testing.assert_array_equal(out["K"], [4, 4, 4])
+    assert "mapping_error" not in out
+    # identity mapping when no kept indices and K == n; mismatch -> NaN rows + error note, argmax_key still logged
+    ident = summarize_belief_calls([0], [np.ones(10) / 10], [np.eye(10)[6]], None, 10)
+    assert ident["argmax_chunk"][0] == 6
+    bad = summarize_belief_calls([0, 5], [np.ones(3) / 3, np.ones(4) / 4], [np.eye(3)[2], np.eye(4)[1]], kept, 10)
+    assert np.isnan(bad["b"][0].astype(float)).all() and bad["argmax_chunk"][0] == -1 and bad["argmax_key"][0] == 2
+    assert bad["argmax_chunk"][1] == 3 and "1 of 2" in bad["mapping_error"]
+    empty = summarize_belief_calls([], [], [], kept, 10)
+    assert empty["b"].shape == (0, 10)

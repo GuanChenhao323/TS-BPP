@@ -5,12 +5,19 @@ prompt per batch, queries from OTHER episodes of the same task — so self-pairi
 already excluded) except that, with probability `p_warp`, the prompt is rebuilt from the
 full-rate episode with a random monotone time-warp (ksp.data.timewarp) before BPP's own
 chunker. All image/low-dim post-processing is the dataset's native code path.
+
+KSP v5: with `belief_config['enabled']`, every query additionally receives a synthetic,
+label-free key belief (ksp.data.belief_align): the prompt chunk its realised history
+aligns to (gripper anchors + arc length; EC episodes: full-history arc fraction from the
+publisher), plus a corruption mode/shift. It is returned as batch['ksp_belief'] =
+{chunk, mode, shift, rule} (LongTensors of shape (B,)) and is a model INPUT only.
 """
 
 from __future__ import annotations
 
 import functools
-from typing import Optional
+import json
+from typing import Dict, Optional
 
 import numpy as np
 import torch
@@ -20,7 +27,46 @@ from behavior_prompting.common.pytorch_util import add_batch_dim, remove_batch_d
 from tsbpp import cross_episode_batching as r1
 from tsbpp.cross_episode_batching import CrossEpisodeBatchedByTaskDataset
 
+from . import belief_align as ba
 from . import timewarp as tw
+
+DEFAULT_BELIEF = dict(
+    enabled=False,
+    mix=ba.DEFAULT_MIX,        # clean, flat, stale, ahead (history-trusting ablation: (1, 0, 0, 0))
+    max_shift=2,               # d ~ U{1..max_shift} keys for stale / ahead
+    chunk=20,
+)
+RULE_CODE = dict(segment=0, **{'global': 1}, history=2, none=3)
+
+
+def segment_raw_actions(sampler, task_idx: int) -> np.ndarray:
+    """Full-rate raw (T, 10) actions of one replay segment through the sampler's native path."""
+    rb = sampler.replay_buffer
+    length = int(rb.task_lengths[task_idx])
+    end = int(rb.task_data_ends[task_idx])
+    lend = int(rb.task_labels_ends[task_idx])
+    previous = sampler.ignore_rgb_is_applied
+    sampler.ignore_rgb(True)
+    try:
+        full = sampler.sample_prompting_data(np.arange(end - length, end, dtype=np.int64),
+                                             np.arange(lend - length, lend, dtype=np.int64), None, multi_step=False,
+                                             trim_to_sequence_length=False, downsample_obs_by_chunk=False)
+    finally:
+        sampler.ignore_rgb(previous)
+    actions = np.asarray(full['action'])
+    if actions.ndim != 2 or actions.shape[1] != 10:
+        raise ValueError(f'expected raw (T,10) actions, got {actions.shape}')
+    return actions
+
+
+class _TaggedSubset(Subset):
+    """Subset that records which dataset index produced each query row."""
+
+    def __getitem__(self, i):
+        item = self.dataset[self.indices[i]]
+        item['metadata']['ksp_query_index'] = int(self.indices[i])
+        return item
+
 
 DEFAULT_WARP = dict(
     p_warp=0.5,
@@ -46,19 +92,7 @@ def warped_pair_prompt(sampler, idx: int, *, spec_fn) -> dict:
     start = end - length
     lend = int(rb.task_labels_ends[task_idx])
     lstart = lend - length
-    full_data = np.arange(start, end, dtype=np.int64)
-    full_labels = np.arange(lstart, lend, dtype=np.int64)
-
-    previous = sampler.ignore_rgb_is_applied
-    sampler.ignore_rgb(True)
-    try:
-        full = sampler.sample_prompting_data(full_data, full_labels, None, multi_step=False,
-                                             trim_to_sequence_length=False, downsample_obs_by_chunk=False)
-    finally:
-        sampler.ignore_rgb(previous)
-    actions = np.asarray(full['action'])
-    if actions.ndim != 2 or actions.shape[1] != 10:
-        raise ValueError(f'expected raw (T,10) prompt actions, got {actions.shape}')
+    actions = segment_raw_actions(sampler, task_idx)
     max_steps = int(sampler.shape_meta.get('max_sequence_length', 1000))
     attempts = 0
     for attempts in range(1, 9):
@@ -95,7 +129,73 @@ class KSPCrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
     """Set `warp_config` (class attribute) through ksp.train_workspace before construction."""
 
     warp_config: Optional[dict] = None
+    belief_config: Optional[dict] = None
     supports_weighted_prompt_choice = True
+
+    # ------------------------------------------------------------- belief
+    def _belief_cfg(self) -> dict:
+        cfg = dict(DEFAULT_BELIEF)
+        cfg.update(self.belief_config or {})
+        return cfg
+
+    def _segment_profile(self, task_idx: int) -> 'ba.ArcProfile':
+        cache = self.__dict__.setdefault('_ksp_profiles', {})
+        prof = cache.get(task_idx)
+        if prof is None:
+            prof = ba.ArcProfile(segment_raw_actions(self.prompt_dataset.sampler, int(task_idx)))
+            cache[task_idx] = prof
+        return prof
+
+    def _ec_history(self) -> Dict[str, np.ndarray]:
+        """episode_uid -> per-step full-history arc fraction for generated EC episodes."""
+        hist = self.__dict__.get('_ksp_ec_hist')
+        if hist is None:
+            hist = {}
+            entries = (getattr(self.dataset, '_constructor', {}) or {}).get('generated_manifest_paths') or []
+            for entry in entries:
+                with open(entry['path']) as stream:
+                    record = json.load(stream)
+                for episode in record.get('episodes', []):
+                    frac = episode.get('ksp_hist_arc_frac')
+                    if frac is not None:
+                        hist[episode['episode_uid']] = np.asarray(frac, dtype=np.float64)
+            self.__dict__['_ksp_ec_hist'] = hist
+        return hist
+
+    def _beliefs(self, batch: dict, prompt: dict) -> dict:
+        cfg = self._belief_cfg()
+        rows = batch['metadata']['ksp_query_index']
+        rows = rows.tolist() if hasattr(rows, 'tolist') else list(rows)
+        actions = prompt['action']
+        actions = actions.detach().cpu().numpy() if hasattr(actions, 'detach') else np.asarray(actions)
+        actions = actions.reshape(-1, 10)
+        mask = prompt.get('metadata', {}).get('mask')
+        n_total = int(actions.shape[0] // cfg['chunk'])
+        if mask is not None:
+            mask = mask.detach().cpu().numpy() if hasattr(mask, 'detach') else np.asarray(mask)
+            n_valid = int((~mask.astype(bool).reshape(-1)).sum())
+        else:
+            n_valid = n_total
+        prompt_prof = ba.ArcProfile(actions[: n_valid * cfg['chunk']])
+        rng = np.random.default_rng(int(torch.randint(0, 2 ** 31 - 1, (1,)).item()))
+        hist = self._ec_history()
+        chunk, mode, shift, rule = [], [], [], []
+        for row in rows:
+            t_within, episode, task_idx = (int(v) for v in self._query_indices[row][:3])
+            frac = None
+            if self._is_ec is not None and bool(self._is_ec[task_idx]):
+                h = hist.get(str(self._episode_uids[episode]))
+                if h is not None and 0 <= t_within < len(h):
+                    frac = float(h[t_within])
+            q = self._segment_profile(task_idx)
+            t_star, r = ba.align_profiles(q, t_within, prompt_prof, frac)
+            chunk.append(int(min(t_star // cfg['chunk'], max(n_valid - 1, 0))))
+            m, d = ba.sample_corruption(rng, cfg['mix'], int(cfg['max_shift']))
+            mode.append(m)
+            shift.append(d)
+            rule.append(RULE_CODE[r])
+        as_long = lambda v: torch.as_tensor(np.asarray(v, dtype=np.int64))   # noqa: E731
+        return dict(chunk=as_long(chunk), mode=as_long(mode), shift=as_long(shift), rule=as_long(rule))
 
     def _prompt_item(self, prompt_dataset_index: int) -> dict:
         cfg = self.warp_config
@@ -135,7 +235,9 @@ class KSPCrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         same_uid = self._episode_uids == prompt_uid
         eligible_queries = query_indices[~same_uid[query_episodes]]
         prompt = self._prompt_item(int(prompt_indices[choice]))
-        query_subset = Subset(self.dataset, eligible_queries.tolist())
+        belief_on = bool(self._belief_cfg()['enabled'])
+        subset_cls = _TaggedSubset if belief_on else Subset
+        query_subset = subset_cls(self.dataset, eligible_queries.tolist())
         token = r1._query_batch_read.set(True)
         try:
             batch = next(iter(DataLoader(query_subset, **self.dataloader_config)))
@@ -143,6 +245,8 @@ class KSPCrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
             r1._query_batch_read.reset(token)
         if 'prompt' in batch['obs']:
             raise ValueError('Shared batch received an unexpected per-sample prompt')
+        if belief_on:
+            batch['ksp_belief'] = self._beliefs(batch, prompt)
         batch['obs']['prompt'] = add_batch_dim(prompt)
         batch['metadata']['task_name'] = task_name
         return batch

@@ -15,7 +15,7 @@ from behavior_prompting.train_network.workspace import train_policy_workspace as
 from tsbpp.cross_episode_batching import shared_prompt_batch_scope
 from tsbpp.resumable_workspace import ResumableCrossEpisodeTrainPolicyWorkspace
 
-from .data.ksp_batching import DEFAULT_WARP, KSPCrossEpisodeBatchedByTaskDataset
+from .data.ksp_batching import DEFAULT_BELIEF, DEFAULT_WARP, KSPCrossEpisodeBatchedByTaskDataset
 from .model.warmstart import warm_start_from_bpp
 
 _lock = threading.Lock()
@@ -66,6 +66,12 @@ class KSPTrainPolicyWorkspace(ResumableCrossEpisodeTrainPolicyWorkspace):
         if user is not None:
             warp.update(OmegaConf.to_container(user, resolve=True))
         KSPCrossEpisodeBatchedByTaskDataset.warp_config = warp
+        belief = dict(DEFAULT_BELIEF)
+        user = OmegaConf.select(self.cfg, 'ksp_data.belief', default=None)
+        if user is not None:
+            belief.update(OmegaConf.to_container(user, resolve=True))
+        belief['mix'] = tuple(float(x) for x in belief['mix'])
+        KSPCrossEpisodeBatchedByTaskDataset.belief_config = belief
         expected = 'tsbpp.cross_episode_batching.BatchPairedCanonicalDataset'
         if OmegaConf.select(self.cfg, 'task.dataset._target_') != expected:
             raise ValueError(f'KSP workspace requires dataset _target_={expected}')

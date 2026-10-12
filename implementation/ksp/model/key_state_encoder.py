@@ -1,6 +1,13 @@
-"""Key-State Prompting (KSP v4): a redesigned prompt representation (a) and prompt
-reader (b) on top of BPP's PairPromptObsEncoder. BPP's diffusion decoder (c) and the
-15360-d global condition are unchanged.
+"""Key-State Prompting (KSP v5 = v4 compiler + key-belief reader): a redesigned prompt
+representation (a) and prompt reader (b) on top of BPP's PairPromptObsEncoder. BPP's
+diffusion decoder (c) and the 15360-d global condition are unchanged.
+
+v5 (design/v5_FINAL_key_belief_prompting.md): detail tokens / symmetric reader are OFF by
+default (R = 0; kept only as ablation switches). New: a key belief enters every decoder
+layer as an extra additive cross-attention bias w_l * clamp(log g_i, -3, 0) (w_l init 0,
+so step 0 == KSP == BPP). Training beliefs are synthetic, label-free inputs supplied by the
+data pipeline (chunk c*, corruption mode, shift); at inference a forward filter over the
+kept keys (prior-free likelihood pass + stay/+1/+2/back-jump transitions) produces them.
 
 New (a) "Key-State Compiler"
     * 1 Hz candidate chunks with BPP's pooled base token p_i (unchanged pooling).
@@ -29,14 +36,15 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from timm.layers.attention_pool import AttentionPoolLatent
+from torch.nn.modules.transformer import _detect_is_causal_mask, _get_seq_len
 
 from behavior_prompting.train_network.model.prompt.prompt_obs_encoder import PairPromptObsEncoder
 
 DEFAULT_KSP: Dict = dict(
     use_gate=True,             # False => no selection (dense ablation, gate fixed open)
     ordinal_pe=True,           # False => BPP absolute PE (ablation A1-absPE)
-    use_detail=True,           # detail tokens in memory (stage A2)
-    symmetric_reader=True,     # current detail queries (stage B / Full)
+    use_detail=False,          # v5: off (ablation switch; v4 stage A2)
+    symmetric_reader=False,    # v5: off (ablation switch; v4 stage B)
     detail_tokens=4,           # R
     detail_heads=8,
     detail_mlp_ratio=2.0,
@@ -49,12 +57,18 @@ DEFAULT_KSP: Dict = dict(
     bias_start=-6.0, bias_ramp_end=0.2,   # beta_det(t), beta_q(t): -6 -> 0 over [0, 0.2T]
     pose_dropout_p=0.3, pose_dropout_keys=('ee_pos', 'ee_ori'),
     # heuristic selection controls (replace the learned gate; scorer unused):
-    # None | 'uniform' | 'random' | 'gripper'
+    # None | 'uniform' | 'random' | 'gripper' | 'arclength' | 'changepoint' (PACE-style cues)
     fixed_keep_method=None, fixed_keep_fraction=0.35, gripper_key='gripper_states',
     gripper_event_threshold=0.5,   # in normalized units of the gripper proprio
     gate_pricing='per_key',        # 'per_key' (v4) | 'ratio' (ablation: length-normalized)
     new_lr_scale=4.0, table_lr_scale=1.0,
     eps=1e-6,
+    # ---- v5 key belief
+    use_belief=False,          # per-layer belief bias (w_l, init 0) + inference filter
+    belief_sigma=0.75,         # kernel width in keys (training beliefs)
+    belief_clip=3.0,           # bias floor: belief is a soft prior, never a mask
+    belief_eval_mode='filter', # 'filter' | 'off' (w forced 0 = state-only) | 'history' (kappa = 0)
+    belief_filter=None,        # dict overriding ksp.model.key_belief.DEFAULT_FILTER (p_stay, p_1, p_2, eps, kappa)
 )
 
 
@@ -218,7 +232,13 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
             self.b_det = nn.Parameter(torch.zeros(()))
             self.b_q = nn.Parameter(torch.zeros(()))
 
+        self.n_decoder_layers = len(self.prompt_with_obs_decoder.layers)
+        if cfg['use_belief']:
+            self.belief_w = nn.Parameter(torch.zeros(self.n_decoder_layers))
+
         # runtime state (not parameters)
+        self.belief_filters: Dict[int, object] = {}
+        self.belief_trace: Optional[dict] = None
         self.ksp_progress: float = 1.0
         self.keep_override: Optional[np.ndarray] = None
         self.compiled_info: Optional[dict] = None
@@ -247,7 +267,7 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
     def ksp_parameter_names(self) -> List[str]:
         base = set(n for n, _ in PairPromptObsEncoder.named_parameters(self))  # includes new params too
         new_prefixes = ('scorer.', 'ordinal_table', 'type_base', 'pose_missing', 'ln_pen.', 'cam_embed',
-                        'detail_pool.', 'slot_embed', 'type_detail', 'type_qdetail', 'b_det', 'b_q')
+                        'detail_pool.', 'slot_embed', 'type_detail', 'type_qdetail', 'b_det', 'b_q', 'belief_w')
         return sorted(n for n in base if n.startswith(new_prefixes))
 
     # -------------------------------------------------------------- schedule
@@ -327,15 +347,29 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
         if self.use_memory_detail:
             detail = self._detail_from_capture(captured, Bp, n, last_only=False)   # (Bp, n, R, D)
         gripper = prompt['obs'].get(self.ksp_cfg['gripper_key']) if isinstance(prompt.get('obs'), dict) else None
-        return base, pad, detail, gripper
+        return base, pad, detail, gripper, actions
+
+    def _raw_chunk_actions(self, actions: torch.Tensor) -> np.ndarray:
+        """Normalized prompt actions (Bp, n, chunk*A) -> raw numpy (Bp, n, chunk, A) via the policy's
+        action normalizer (attached by KeyStateDiffusionUnetPolicy; not a registered submodule)."""
+        norm = self.__dict__.get('_ksp_action_normalizer')
+        if norm is None:
+            raise RuntimeError('arclength/changepoint controls need the action normalizer '
+                               '(use KeyStateDiffusionUnetPolicy)')
+        Bp, n, flat = actions.shape
+        A = 10
+        raw = norm.unnormalize(actions.reshape(Bp, n, flat // A, A).float())
+        return raw.detach().cpu().numpy()
 
     @torch.no_grad()
-    def _fixed_keep(self, pad: torch.Tensor, gripper: Optional[torch.Tensor]) -> torch.Tensor:
+    def _fixed_keep(self, pad: torch.Tensor, gripper: Optional[torch.Tensor],
+                    actions: Optional[torch.Tensor] = None) -> torch.Tensor:
         """Token-matched heuristic selections used as controls (no learned gate)."""
         cfg = self.ksp_cfg
         method = cfg['fixed_keep_method']
         Bp, n = pad.shape
         keep = torch.zeros(Bp, n, dtype=torch.bool, device=pad.device)
+        raw = self._raw_chunk_actions(actions) if method in ('arclength', 'changepoint') else None
         for b in range(Bp):
             valid_idx = (~pad[b]).nonzero(as_tuple=False).squeeze(-1)
             nv = int(valid_idx.numel())
@@ -364,6 +398,10 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
                 dil[0] = dil[-1] = float('inf')      # always keep first/last frame
                 order = torch.argsort(dil, descending=True, stable=True)
                 pos = order[:k]
+            elif method in ('arclength', 'changepoint'):
+                from ksp.heuristics import heuristic_keep
+                vi = valid_idx.detach().cpu().numpy()
+                pos = torch.as_tensor(heuristic_keep(method, raw[b, vi], k), device=pad.device)
             else:
                 raise ValueError(f'unknown fixed_keep_method {method}')
             keep[b, valid_idx[pos]] = True
@@ -379,7 +417,7 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
 
     def _compile(self, prompt: dict) -> dict:
         cfg = self.ksp_cfg
-        base, pad, detail, gripper = self._encode_prompt(prompt)
+        base, pad, detail, gripper, prompt_actions = self._encode_prompt(prompt)
         Bp, n, D = base.shape
         gated = bool(cfg['use_gate'] or cfg['fixed_keep_method'])
         limit = self.max_chunks if not gated else 4 * self.max_chunks   # gated: ranks stay <= K
@@ -396,7 +434,7 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
         keep = (z_det > 0.5) & valid
         fixed = cfg['fixed_keep_method'] is not None
         if fixed:
-            keep = self._fixed_keep(pad, gripper)
+            keep = self._fixed_keep(pad, gripper, prompt_actions)
         elif not cfg['use_gate']:
             keep = valid.clone()
         if self.keep_override is not None and not self.training:
@@ -419,8 +457,9 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
             z = keep.float()
             rank_z = z
 
+        ranks = torch.cumsum(rank_z, dim=1)                                          # (Bp, n)
         if cfg['ordinal_pe']:
-            pe = self._ordinal_pe(torch.cumsum(rank_z, dim=1)).to(base.dtype)       # (Bp, n, D)
+            pe = self._ordinal_pe(ranks).to(base.dtype)                              # (Bp, n, D)
         else:
             pe = self.prompt_pos_emb[:, :n].expand(Bp, n, D)
         logz = torch.log(torch.clamp(z, min=eps))                                    # (Bp, n)
@@ -481,7 +520,8 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
         else:
             raise ValueError(f"unknown gate_pricing {cfg['gate_pricing']}")
         return dict(memory=memory, bias=bias, chunk_index=chunk_index, kind_index=kind_index,
-                    gate_penalty=gate_penalty, keep=keep, log_alpha=log_alpha, stats=stats)
+                    gate_penalty=gate_penalty, keep=keep, log_alpha=log_alpha, stats=stats,
+                    ranks=ranks.detach().float(), n_chunks=n)
 
     # --------------------------------------------------------------- forward
     def forward(self, obs_dict: Dict[str, torch.Tensor], need_weights: bool = False,
@@ -531,13 +571,9 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
                                            torch.arange(n_bpp, L, device=tgt.device).unsqueeze(0)),
                                           q_bias.float().expand(n_bpp, self.R))
 
-        ret = self.prompt_with_obs_decoder(tgt=tgt, memory=memory, tgt_mask=tgt_mask,
-                                           memory_key_padding_mask=bias, need_weights=need_weights,
-                                           average_attn_weights=average_attn_weights)
-        if need_weights:
-            encoded, attn = ret
-        else:
-            encoded, attn = ret, None
+        encoded, attn, belief_meta = self._read(tgt, memory, tgt_mask, bias, compiled, B, Bp, n_bpp,
+                                                 cached=not prompt_present, need_weights=need_weights,
+                                                 average_attn_weights=average_attn_weights)
         encoded = encoded[:, :n_bpp]
         out = torch.cat([receding_tokens, encoded], dim=1)
         if self.flatten_output:
@@ -557,7 +593,115 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
             metadata['ksp_memory_chunk_index'] = compiled['chunk_index']
             metadata['ksp_memory_kind_index'] = compiled['kind_index']
             metadata['ksp_readout_q'] = self.readout(attn, compiled['chunk_index'])
+        metadata.update(belief_meta)
         return out, metadata
+
+    # ---------------------------------------------------------------- reader
+    def _decode(self, tgt, memory, tgt_mask, biases, need_weights: bool, average_attn_weights: bool):
+        """BPP's TransformerDecoderWithAttn loop with one float memory bias PER LAYER (identical
+        ops to the native forward; equal biases => identical output)."""
+        dec = self.prompt_with_obs_decoder
+        seq_len = _get_seq_len(tgt, dec.layers[0].self_attn.batch_first)
+        tgt_is_causal = _detect_is_causal_mask(tgt_mask, None, seq_len)
+        output, weights = tgt, []
+        for mod, b in zip(dec.layers, biases):
+            ret = mod(output, memory, tgt_mask=tgt_mask, memory_mask=None, tgt_key_padding_mask=None,
+                      memory_key_padding_mask=b, tgt_is_causal=tgt_is_causal, memory_is_causal=False,
+                      need_weights=need_weights, average_attn_weights=average_attn_weights)
+            if need_weights:
+                output, w = ret
+                weights.append(w)
+            else:
+                output = ret
+        if dec.norm is not None:
+            output = dec.norm(output)
+        return output, (torch.stack(weights, dim=0) if need_weights else None)
+
+    def _train_belief_kernel(self, compiled: dict, B: int) -> Optional[torch.Tensor]:
+        """Synthetic training belief (from the batch) -> (B, L_mem) kernel bias clamp(log g, -clip, 0)
+        on prompt columns. None when no belief was supplied (validation, BPP-style batches)."""
+        belief = self.__dict__.get('_ksp_belief_batch')
+        if belief is None:
+            return None
+        cfg = self.ksp_cfg
+        r = compiled['ranks']                                     # (Bp, n), detached
+        n = r.shape[1]
+        if r.shape[0] == 1 and B != 1:
+            r = r.expand(B, n)
+        if r.shape[0] != B:
+            raise ValueError(f'belief batch {B} vs prompt batch {r.shape[0]}')
+        c = belief['chunk'].to(r.device).long().reshape(B).clamp(0, n - 1)
+        mode = belief['mode'].to(r.device).long().reshape(B)
+        shift = belief['shift'].to(r.device).float().reshape(B)
+        rho = r.gather(1, c.unsqueeze(1)).squeeze(1)
+        rho = rho + torch.where(mode == 2, -shift, torch.where(mode == 3, shift, torch.zeros_like(shift)))
+        lg = -(r - rho.unsqueeze(1)) ** 2 / (2.0 * float(cfg['belief_sigma']) ** 2)
+        lg = lg.clamp(-float(cfg['belief_clip']), 0.0)
+        lg = torch.where((mode == 1).unsqueeze(1), torch.zeros_like(lg), lg)
+        return lg[:, compiled['chunk_index']]
+
+    def _filter_belief_kernel(self, attn0: torch.Tensor, compiled: dict, B: int, Bp: int, n_bpp: int):
+        """Inference: prior-free attention -> q0 over kept keys -> forward filter -> (B, L_mem) bias."""
+        from ksp.model.key_belief import KeyBeliefFilter
+        cfg = self.ksp_cfg
+        a = attn0[-1][..., self.num_attention_sink_tokens:]       # (B, heads, Lq, L) or (B, Lq, L)
+        if a.dim() == 4:
+            a = a.mean(dim=1)
+        a = a[:, :n_bpp].mean(dim=1).float()                      # (B, L)
+        n = int(compiled['n_chunks'])
+        cidx = compiled['chunk_index']
+        mass = torch.zeros(B, n, device=a.device)
+        mass.index_add_(1, cidx, a)
+        mass = mass.cpu().numpy()
+        keep = compiled['keep'].detach().cpu().numpy().astype(bool)          # (Bp, n)
+        params = dict(cfg['belief_filter'] or {})
+        if cfg['belief_eval_mode'] == 'history':
+            params['kappa'] = 0.0
+        kb_chunks = np.zeros((B, n), dtype=np.float32)
+        q0_all, b_all = [], []
+        for row in range(B):
+            kept = np.nonzero(keep[row if Bp == B else 0])[0]
+            K = len(kept)
+            filt = self.belief_filters.get(row)
+            if filt is None or filt.K != K:
+                filt = KeyBeliefFilter(K, params)
+                filt.reset(1)
+                self.belief_filters[row] = filt
+            q0 = mass[row, kept][None]
+            b = filt.step(q0)
+            kb_chunks[row, kept] = filt.bias()[0]
+            q0_all.append(q0[0] / max(q0[0].sum(), 1e-12))
+            b_all.append(b[0])
+        kb = torch.as_tensor(kb_chunks, device=attn0.device)[:, cidx]
+        self.belief_trace = dict(q0=q0_all, b=b_all, steps=self.belief_filters[0].steps if self.belief_filters else 0)
+        return kb, dict(ksp_belief_q0=q0_all, ksp_belief_b=b_all)
+
+    def _read(self, tgt, memory, tgt_mask, bias, compiled, B, Bp, n_bpp, *, cached: bool,
+              need_weights: bool, average_attn_weights: bool):
+        cfg = self.ksp_cfg
+        L = self.n_decoder_layers
+        if not cfg['use_belief']:
+            ret = self.prompt_with_obs_decoder(tgt=tgt, memory=memory, tgt_mask=tgt_mask,
+                                               memory_key_padding_mask=bias, need_weights=need_weights,
+                                               average_attn_weights=average_attn_weights)
+            encoded, attn = ret if need_weights else (ret, None)
+            return encoded, attn, {}
+        S = self.num_attention_sink_tokens
+        kb, meta = None, {}
+        if self.training or not cached:
+            kb = self._train_belief_kernel(compiled, B) if self.training else None
+        elif cfg['belief_eval_mode'] != 'off':
+            _, attn0 = self._decode(tgt, memory, tgt_mask, [bias] * L, True, False)   # prior-free pass
+            kb, meta = self._filter_belief_kernel(attn0, compiled, B, Bp, n_bpp)
+        w = self.belief_w.to(bias.dtype)
+        if kb is None:
+            biases = [bias + w[l] * 0.0 for l in range(L)]        # w stays in the graph (DDP)
+        else:
+            kb = torch.cat([torch.zeros(B, S, device=kb.device, dtype=kb.dtype), kb.to(bias.device)], dim=1)
+            kb = kb.to(bias.dtype)
+            biases = [bias + w[l] * kb for l in range(L)]
+        encoded, attn = self._decode(tgt, memory, tgt_mask, biases, need_weights, average_attn_weights)
+        return encoded, attn, meta
 
     @torch.no_grad()
     def readout(self, attn: torch.Tensor, chunk_index: torch.Tensor) -> torch.Tensor:
@@ -576,6 +720,8 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
     def prompt(self, prompt_dict: dict):
         compiled = self._compile(prompt_dict)
         self._compiled_cache = compiled
+        self.belief_filters = {}
+        self.belief_trace = None
         keep = compiled['keep'][0].detach().cpu().numpy().astype(bool)
         self.compiled_info = dict(keep=keep, log_alpha=compiled['log_alpha'][0].detach().cpu().numpy().astype(np.float32),
                                   n_chunks=int(keep.shape[0]), kept_indices=np.nonzero(keep)[0].astype(np.int64),
@@ -589,6 +735,21 @@ class KeyStatePromptObsEncoder(PairPromptObsEncoder):
         super().reset()
         self._compiled_cache = None
         self.compiled_info = None
+        self.belief_filters = {}
+        self.belief_trace = None
+
+    def set_belief_filter(self, mode: Optional[str] = None, **params) -> None:
+        """Inference-time belief settings: mode in {'filter', 'off', 'history'}; params override
+        DEFAULT_FILTER (p_stay, p_1, p_2, eps, kappa, q_floor, clip). Resets running filters."""
+        if mode is not None:
+            if mode not in ('filter', 'off', 'history'):
+                raise ValueError(f'unknown belief mode {mode}')
+            self.ksp_cfg['belief_eval_mode'] = mode
+        if params:
+            merged = dict(self.ksp_cfg['belief_filter'] or {})
+            merged.update(params)
+            self.ksp_cfg['belief_filter'] = merged
+        self.belief_filters = {}
 
     def get_optim_groups(self, lr: float, weight_decay: float) -> List[Dict]:
         groups = super().get_optim_groups(lr=lr, weight_decay=weight_decay)

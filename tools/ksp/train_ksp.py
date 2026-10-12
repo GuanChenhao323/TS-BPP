@@ -53,6 +53,18 @@ VARIANTS = {
     'randomK': (False, dict(A1, fixed_keep_method='random'), True),
     'gripperK': (False, dict(A1, fixed_keep_method='gripper'), True),
     'B_noSym': (False, dict(A1, use_detail=True), True),            # == A2, alias for clarity
+    # ---- KSP v5 (design/v5_FINAL_key_belief_prompting.md)
+    'K1': (False, dict(A1, use_belief=True), True),                 # A1 + key belief (main model)
+    'K1_hist': (False, dict(A1, use_belief=True), True),            # history-trusting: clean beliefs; eval eps=0
+    'M1_belief': (False, dict(DENSE, use_belief=True), True),       # chunk-space belief on the dense model
+    'arclengthK': (False, dict(A1, fixed_keep_method='arclength'), True),
+    'changepointK': (False, dict(A1, fixed_keep_method='changepoint'), True),   # PACE-style action-change cues
+}
+# synthetic training-belief corruption mix (clean, flat, stale, ahead) for belief variants
+BELIEF_DATA = {
+    'K1': (0.40, 0.30, 0.15, 0.15),
+    'K1_hist': (1.0, 0.0, 0.0, 0.0),
+    'M1_belief': (0.40, 0.30, 0.15, 0.15),
 }
 EPOCHS = dict(chain=3, combination=6)
 
@@ -163,7 +175,9 @@ def prepare(args):
             cfg.model.obs_encoder._target_ = NATIVE_ENCODER
         cfg.ksp_init = dict(checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None,
                             keep_checkpoint_normalizer=not args.dataset_normalizer)
-        cfg.ksp_data = dict(warp=dict(p_warp=args.p_warp if warp_on else 0.0))
+        cfg.ksp_data = dict(warp=dict(p_warp=args.p_warp if warp_on else 0.0),
+                            belief=dict(enabled=args.variant in BELIEF_DATA,
+                                        mix=list(BELIEF_DATA.get(args.variant, (0.4, 0.3, 0.15, 0.15)))))
         cfg.training_state = dict(from_state=None, stop_after_epoch=None, save_every=1,
             save_final=True, keep_last=1, storage_budget=dict(root=str(args.out.parent.parent),
                 total_bytes=400_000_000_000, reserve_bytes=16_000_000_000),
@@ -208,7 +222,9 @@ def prepare(args):
         generated_data=bool(generated), feasibility_sidecar=str(args.feasibility_sidecar) if args.feasibility_sidecar else None,
         task_count=len(selected['task_uids']),
         notes=['Fine-tune protocol (KSP v4 Tier 1); final-epoch EMA latest.ckpt is the reported model',
-               'All variants share data, split, prompt pairing, epochs, LR and warm start; differences are listed in VARIANTS']))
+               'All variants share data, split, prompt pairing, epochs, LR and warm start; differences are listed in VARIANTS',
+               'Belief variants (K1, K1_hist, M1_belief) additionally receive synthetic label-free training beliefs '
+               '(input only; loss unchanged); mix in ksp_data.belief']))
     print(json.dumps(dict(status='prepared_not_started', out=str(args.out), source_root=str(frozen),
                           variant=args.variant, epochs=epochs), indent=2))
 

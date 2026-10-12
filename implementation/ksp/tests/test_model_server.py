@@ -212,3 +212,137 @@ def test_bf16_autocast_cuda():
     loss.backward()
     assert torch.isfinite(loss)
     assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
+
+
+# ============================================================== KSP v5 key belief
+BELIEF = dict(use_detail=False, symmetric_reader=False, use_belief=True)
+
+
+def belief_batch(b=B, chunk=(0, 2, 5), mode=(0, 2, 3), shift=(0, 1, 2)):
+    return dict(chunk=torch.tensor(chunk[:b]), mode=torch.tensor(mode[:b]), shift=torch.tensor(shift[:b]))
+
+
+def run_train_with_belief(model, prompt, obs, belief):
+    model.train()
+    model.ksp_progress = 0.8          # hard phase: deterministic gates
+    model.__dict__['_ksp_belief_batch'] = belief
+    d = dict(obs)
+    d['prompt'] = prompt
+    try:
+        out, meta = model(d)
+    finally:
+        model.__dict__['_ksp_belief_batch'] = None
+    return out, meta
+
+
+def test_v5_belief_w0_open_gates_equal_native():
+    native, model = pair(BELIEF)
+    open_gates(model)
+    prompt, obs = inputs()
+    a, _ = run(native, prompt, obs)
+    b, _ = run(model, prompt, obs)
+    assert torch.allclose(a, b, atol=1e-5), (a - b).abs().max()
+    # eval-time filter path with w = 0 (prior-free + real pass) also equals native
+    model.prompt(prompt)
+    with torch.no_grad():
+        c, meta = model(dict(obs))
+    model.reset()
+    assert torch.allclose(a, c, atol=1e-5), (a - c).abs().max()
+    assert 'ksp_belief_b' in meta and len(meta['ksp_belief_b']) == B
+
+
+def test_v5_w0_output_independent_of_belief():
+    _, model = pair(BELIEF)
+    open_gates(model)
+    prompt, obs = inputs()
+    torch.manual_seed(0)
+    a, _ = run_train_with_belief(model, prompt, obs, belief_batch())
+    torch.manual_seed(0)
+    b, _ = run_train_with_belief(model, prompt, obs, belief_batch(chunk=(5, 5, 5), mode=(1, 3, 2), shift=(0, 2, 2)))
+    torch.manual_seed(0)
+    c, _ = run_train_with_belief(model, prompt, obs, None)
+    assert torch.allclose(a, b, atol=1e-6) and torch.allclose(a, c, atol=1e-6)
+
+
+def test_v5_kernel_semantics():
+    _, model = pair(BELIEF)
+    n = N_CHUNKS
+    ranks = torch.arange(1, n + 1, dtype=torch.float32)[None]
+    compiled = dict(ranks=ranks, chunk_index=torch.arange(n), n_chunks=n)
+    model.__dict__['_ksp_belief_batch'] = dict(chunk=torch.tensor([2, 2, 2]), mode=torch.tensor([0, 1, 3]),
+                                               shift=torch.tensor([0, 0, 1]))
+    kb = model._train_belief_kernel(compiled, 3)
+    model.__dict__['_ksp_belief_batch'] = None
+    assert kb.shape == (3, n)
+    assert kb[0, 2] == 0.0 and kb[0, 5] == -3.0          # distance 3 keys -> clamp(-8, -3)
+    assert torch.allclose(kb[0, 1], torch.tensor(-1.0 / (2 * 0.75 ** 2)))
+    assert torch.all(kb[1] == 0.0)                        # flat
+    assert kb[2, 3] == 0.0                                 # ahead by one key
+    assert torch.all(kb <= 0) and torch.all(kb >= -3)
+
+
+def test_v5_belief_changes_output_and_trains_w():
+    _, model = pair(BELIEF)
+    open_gates(model)
+    with torch.no_grad():
+        model.belief_w.fill_(1.0)
+    prompt, obs = inputs()
+    torch.manual_seed(0)
+    a, _ = run_train_with_belief(model, prompt, obs, belief_batch())
+    torch.manual_seed(0)
+    b, _ = run_train_with_belief(model, prompt, obs, belief_batch(chunk=(5, 0, 0), mode=(0, 0, 0)))
+    assert (a - b).abs().max() > 1e-4
+    model.zero_grad()
+    a.float().pow(2).mean().backward()
+    assert model.belief_w.grad is not None and model.belief_w.grad.abs().sum() > 0
+
+
+def test_v5_filter_modes_and_reset():
+    _, model = pair(BELIEF)
+    open_gates(model)
+    with torch.no_grad():
+        model.belief_w.fill_(2.0)
+    prompt, obs = inputs()
+    model.eval()
+    model.set_belief_filter('off')
+    model.prompt(prompt)
+    with torch.no_grad():
+        off, meta_off = model(dict(obs))
+    assert 'ksp_belief_b' not in meta_off
+    model.reset()
+    with torch.no_grad():
+        model.belief_w.zero_()
+    model.prompt(prompt)
+    with torch.no_grad():
+        zero, _ = model(dict(obs))
+    model.reset()
+    assert torch.allclose(off, zero, atol=1e-6)            # 'off' == state-only (w forced 0)
+    with torch.no_grad():
+        model.belief_w.fill_(2.0)
+    model.set_belief_filter('filter', eps=0.05, kappa=1.0)
+    model.prompt(prompt)
+    with torch.no_grad():
+        for _ in range(3):
+            out, meta = model(dict(obs))
+    assert model.belief_filters[0].steps == 3
+    q0 = np.stack(meta['ksp_belief_q0'])
+    np.testing.assert_allclose(q0.sum(1), 1.0, atol=1e-5)
+    model.reset()
+    assert model.belief_filters == {} and model.belief_trace is None
+
+
+def test_v5_new_heuristic_controls_exact_k():
+    class Unnorm:
+        def unnormalize(self, x):
+            return x
+
+    for method in ('arclength', 'changepoint'):
+        _, model = pair(dict(use_detail=False, symmetric_reader=False, fixed_keep_method=method, fixed_keep_fraction=0.5))
+        model.__dict__['_ksp_action_normalizer'] = Unnorm()
+        prompt, obs = inputs()
+        model.prompt(prompt)
+        assert int(model.compiled_info['keep'].sum()) == 3
+        with torch.no_grad():
+            out, _ = model(dict(obs))
+        model.reset()
+        assert torch.isfinite(out).all()

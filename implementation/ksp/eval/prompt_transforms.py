@@ -32,13 +32,16 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from ksp import heuristics as hk
 from ksp.data import timewarp as tw
 
 CHUNK = 20
 CONTROL_HZ = 20
 
 GLOBAL_SPEEDS = (0.25, 0.5, 2.0, 4.0)
-KEEP_METHODS = ("uniform", "random", "gripper_event", "bpp_attention")
+KEEP_METHODS = ("uniform", "random", "gripper_event", "bpp_attention", "arclength", "changepoint")
+HEURISTIC_KEEP_METHODS = ("arclength", "changepoint")   # ksp.heuristics on the raw chunked actions
+OVERLENGTH_MODES = ("skip", "truncate", "resample", "error")
 KEEP_FRACTIONS = (0.1, 0.2, 0.3, 0.5, 1.0)
 
 TRANSFORM_NAMES = (
@@ -276,7 +279,7 @@ def keep_count(n: int, fraction: float) -> int:
 
 
 def keep_mask(n: int, fraction: float, method: str, *, seed: int = 0, event_chunks: Optional[Sequence[int]] = None,
-              scores: Optional[np.ndarray] = None) -> Tuple[np.ndarray, dict]:
+              scores: Optional[np.ndarray] = None, chunk_actions: Optional[np.ndarray] = None) -> Tuple[np.ndarray, dict]:
     """Keep mask (n,) bool with exactly keep_count(n, fraction) True entries.
 
     uniform: evenly spaced indices round(linspace(0, n-1, k)).
@@ -284,6 +287,9 @@ def keep_mask(n: int, fraction: float, method: str, *, seed: int = 0, event_chun
     gripper_event: rank chunks by chunk distance to the nearest event chunk, ties broken by a seeded
         random permutation (events themselves first, then +-1 neighbours, ...).
     bpp_attention: top-k of the supplied per-chunk attention scores (stable ties by index).
+    arclength / changepoint: ksp.heuristics.heuristic_keep on the RAW identity-chunked actions
+        ``chunk_actions`` (n, chunk, 10) (zero-padded last chunk included, exactly what the KSP encoder's
+        fixed_keep_method sees for the valid chunks); first and last chunk kept when k >= 2.
     """
     k = keep_count(n, fraction)
     info = dict(method=method, fraction=float(fraction), n=int(n), k=int(k))
@@ -314,6 +320,13 @@ def keep_mask(n: int, fraction: float, method: str, *, seed: int = 0, event_chun
         if not np.isfinite(s).all():
             raise TransformNotApplicable("non-finite attention scores")
         idx = np.sort(np.argsort(-s, kind="stable")[:k])
+    elif method in HEURISTIC_KEEP_METHODS:
+        if chunk_actions is None:
+            raise TransformNotApplicable(f"{method} keep needs the raw chunked prompt actions")
+        ca = np.asarray(chunk_actions)
+        if ca.ndim != 3 or ca.shape[0] != n:
+            raise TransformNotApplicable(f"chunk actions shape {ca.shape} does not match n_chunks {n}")
+        idx = np.asarray(hk.heuristic_keep(method, ca, k), dtype=np.int64)
     else:
         raise ValueError(f"unknown keep method {method}")
     mask = np.zeros(n, dtype=bool)
@@ -334,7 +347,7 @@ def apply_keep(actions, *, method: str, fraction: float, seed: int, application:
     base = chunk_identity(actions, chunk)
     n = base.n_chunks
     ev = None if event_steps is None else event_chunks_from_steps(event_steps, n, chunk)
-    mask, info = keep_mask(n, fraction, method, seed=seed, event_chunks=ev, scores=scores)
+    mask, info = keep_mask(n, fraction, method, seed=seed, event_chunks=ev, scores=scores, chunk_actions=base.actions)
     meta = dict(name="keep", seed=int(seed), application=application, n_original_chunks=n, **info)
     if application == "delete":
         return select_chunks(base, np.flatnonzero(mask), meta)
@@ -425,6 +438,57 @@ def prompt_surgery(actions_a, actions_b, *, mode: str, key_mask_a: np.ndarray, k
 
 
 # ----------------------------------------------------------------------------
+# overlength handling (prompts longer than the policy's position table)
+# ----------------------------------------------------------------------------
+
+
+def resample_chunks(cp: ChunkedPrompt, max_chunks: int) -> ChunkedPrompt:
+    """Fair tempo baseline: uniformly subsample an overlength prompt to exactly ``max_chunks`` chunks,
+    indices round(linspace(0, n-1, max_chunks)) (first and last chunk kept; distinct because n > max_chunks).
+    A prompt with n <= max_chunks is returned unchanged. Records ``resampled``, the pre-resampling chunk
+    count (``n_chunks_before_resample``, and ``n_original_chunks`` unless an earlier transform already set it)
+    and the kept output-chunk indices (``resample_kept_chunks``)."""
+    max_chunks = int(max_chunks)
+    if max_chunks < 1:
+        raise ValueError("max_chunks must be >= 1")
+    n = cp.n_chunks
+    if n <= max_chunks:
+        return cp
+    idx = np.round(np.linspace(0, n - 1, max_chunks)).astype(np.int64)
+    if len(np.unique(idx)) != max_chunks:  # cannot happen for n > max_chunks; guard anyway
+        raise AssertionError("resampling produced duplicate chunks")
+    meta = dict(resampled=True, n_chunks_before_resample=int(n), resample_kept_chunks=idx.tolist(),
+                resample_max_chunks=max_chunks)
+    out = select_chunks(cp, idx, meta)
+    out.meta.setdefault("n_original_chunks", int(n))
+    if out.keep_mask is not None and not out.keep_mask.any():
+        raise TransformNotApplicable("resampling removed every chunk of the keep mask")
+    out.meta["n_chunks"] = out.n_chunks
+    out.validate(out.actions.shape[1])
+    return out
+
+
+def handle_overlength(cp: ChunkedPrompt, max_chunks: int, mode: str) -> Tuple[Optional[ChunkedPrompt], Optional[str]]:
+    """Apply the --overlength policy. Returns (prompt, None) when usable, (None, reason) when the trial is
+    not applicable (mode 'skip'); raises ValueError for mode 'error'.
+    truncate: first max_chunks chunks; resample: :func:`resample_chunks` (fair tempo baseline)."""
+    if mode not in OVERLENGTH_MODES:
+        raise ValueError(f"unknown overlength mode {mode}")
+    n = cp.n_chunks
+    if n <= max_chunks:
+        return cp, None
+    if mode == "error":
+        raise ValueError(f"prompt has {n} chunks > {max_chunks}")
+    if mode == "skip":
+        return None, f"overlength {n} > {max_chunks}"
+    if mode == "truncate":
+        out = select_chunks(cp, np.arange(max_chunks), dict(truncated_from=n))
+        out.meta["n_chunks"] = out.n_chunks
+        return out, None
+    return resample_chunks(cp, max_chunks), None
+
+
+# ----------------------------------------------------------------------------
 # dispatcher
 # ----------------------------------------------------------------------------
 
@@ -436,7 +500,7 @@ def apply_transform(name: str, actions: np.ndarray, *, seed: int, params: Option
                     chunk: int = CHUNK) -> ChunkedPrompt:
     """Single entry point used by tools/ksp/eval_run.py. ``params`` (all optional):
         delete_*: fraction (0.3), tol (1)
-        keep: method, fraction, application ('delete'|'override')
+        keep: method (KEEP_METHODS), fraction, application ('delete'|'override')
         pause_*: n_pauses (2)
         swap_*: tol (1) when key masks are derived from events
     """

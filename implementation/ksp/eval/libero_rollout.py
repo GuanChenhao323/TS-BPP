@@ -332,6 +332,27 @@ def supports_keep_override(policy) -> bool:
     return callable(getattr(policy.obs_encoder, "set_keep_override", None))
 
 
+def supports_belief(policy) -> bool:
+    """KSP v5 encoder with an inference-time key-belief filter (use_belief checkpoints)."""
+    enc = policy.obs_encoder
+    cfg = getattr(enc, "ksp_cfg", None)
+    return callable(getattr(enc, "set_belief_filter", None)) and isinstance(cfg, dict) and bool(cfg.get("use_belief"))
+
+
+def take_belief_trace(policy) -> Optional[dict]:
+    """Read and clear encoder.belief_trace (dict(q0=[(K,)...], b=[(K,)...], steps)) written by the last
+    predict_action; None for non-belief models / belief mode 'off'. Clearing guarantees a stale trace from a
+    previous call is never logged twice."""
+    enc = policy.obs_encoder
+    tr = getattr(enc, "belief_trace", None)
+    if tr is None:
+        return None
+    enc.belief_trace = None
+    return dict(q0=[np.asarray(_to_numpy(x), np.float64).reshape(-1) for x in tr.get("q0") or []],
+                b=[np.asarray(_to_numpy(x), np.float64).reshape(-1) for x in tr.get("b") or []],
+                steps=int(tr.get("steps") or 0))
+
+
 def _to_numpy(x):
     if x is None:
         return None
@@ -439,6 +460,10 @@ class RolloutEngine:
         pod = self._prepare_obs(obs, device)
 
         calls: List[dict] = []
+        belief_calls: List[dict] = []
+        log_belief = supports_belief(policy)
+        if log_belief:
+            policy.obs_encoder.belief_trace = None
         first_action = None
         done = False
         pred_steps = 0
@@ -446,6 +471,10 @@ class RolloutEngine:
         while not done:
             with torch.inference_mode():
                 ad = policy.predict_action(pod, **kwargs)
+            if log_belief:
+                trace = take_belief_trace(policy)
+                if trace is not None:
+                    belief_calls.append(dict(t=int(pred_steps), **trace))
             raw = ad["action"].detach().to("cpu").float().numpy()
             if first_action is None:
                 first_action = raw[:n_active].copy()
@@ -477,6 +506,11 @@ class RolloutEngine:
                 res["attn_sink"] = np.asarray([c["sink"][b] for c in calls], np.float32)
                 if calls and calls[0].get("readout") is not None:
                     res["ksp_readout_chunks"] = np.stack([c["readout"][b] for c in calls]).astype(np.float32)
+            if belief_calls:
+                kept = (compiled or {}).get("kept_indices")
+                rows = [c for c in belief_calls if b < len(c["b"])]
+                res["belief"] = att.summarize_belief_calls([c["t"] for c in rows], [c["q0"][b] for c in rows],
+                                                           [c["b"][b] for c in rows], kept, int(n_chunks[b]))
             results.append(res)
         return results
 

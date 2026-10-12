@@ -96,3 +96,67 @@ def per_chunk_scores(chunk_attn_list: Sequence[np.ndarray]) -> np.ndarray:
     if not rows:
         raise ValueError("no attention rows")
     return np.concatenate(rows, axis=0).mean(axis=0)
+
+
+# ----------------------------------------------------------------------------
+# KSP v5 key belief (encoder.belief_trace) -> compact per-call arrays
+# ----------------------------------------------------------------------------
+
+
+def _entropy(p: np.ndarray) -> float:
+    p = np.asarray(p, dtype=np.float64)
+    tot = p.sum()
+    if not np.isfinite(tot) or tot <= 0:
+        return float("nan")
+    p = p / tot
+    p = p[p > 0]
+    return float(-(p * np.log(p)).sum())
+
+
+def summarize_belief_calls(t: Sequence[int], q0_rows: Sequence[np.ndarray], b_rows: Sequence[np.ndarray],
+                           kept_indices: Optional[Sequence[int]], n_chunks: int) -> dict:
+    """Belief log of ONE env over C policy calls.
+
+    t: policy step of each call; q0_rows / b_rows: per call the (K,) prior-free readout q0 and filtered belief b
+    over kept keys (encoder ``belief_trace`` row of this env). Key k maps to prompt chunk kept_indices[k]
+    (compiled_info; None = identity when K == n_chunks). Returns compact arrays (npz-ready):
+        t int32 (C,), K int16 (C,), b / q0 float16 (C, n_chunks) (0 on dropped chunks, NaN rows when the key
+        count does not match kept_indices), argmax_key / q0_argmax_key int16 (C,), argmax_chunk / q0_argmax_chunk
+        int16 (C,) (-1 when unmapped), entropy / q0_entropy float32 (C,) in nats over keys.
+    """
+    C = len(t)
+    if len(q0_rows) != C or len(b_rows) != C:
+        raise ValueError("t, q0_rows and b_rows must have equal lengths")
+    kept = None if kept_indices is None else np.asarray(kept_indices, dtype=np.int64)
+    out = dict(t=np.asarray(t, np.int32).reshape(C), K=np.zeros(C, np.int16),
+               b=np.zeros((C, n_chunks), np.float16), q0=np.zeros((C, n_chunks), np.float16),
+               argmax_key=np.full(C, -1, np.int16), argmax_chunk=np.full(C, -1, np.int16),
+               q0_argmax_key=np.full(C, -1, np.int16), q0_argmax_chunk=np.full(C, -1, np.int16),
+               entropy=np.full(C, np.nan, np.float32), q0_entropy=np.full(C, np.nan, np.float32))
+    errors = []
+    for c in range(C):
+        b = np.asarray(b_rows[c], dtype=np.float64).reshape(-1)
+        q = np.asarray(q0_rows[c], dtype=np.float64).reshape(-1)
+        K = len(b)
+        out["K"][c] = K
+        if K == 0:
+            errors.append(c)
+            continue
+        out["argmax_key"][c] = int(np.argmax(b))
+        out["entropy"][c] = _entropy(b)
+        if len(q) == K:
+            out["q0_argmax_key"][c] = int(np.argmax(q))
+            out["q0_entropy"][c] = _entropy(q)
+        idx = kept if kept is not None else (np.arange(K) if K == n_chunks else None)
+        if idx is None or len(idx) != K or len(q) != K or (K and (idx.min() < 0 or idx.max() >= n_chunks)):
+            out["b"][c] = np.nan
+            out["q0"][c] = np.nan
+            errors.append(c)
+            continue
+        out["b"][c, idx] = b
+        out["q0"][c, idx] = q
+        out["argmax_chunk"][c] = int(idx[out["argmax_key"][c]])
+        out["q0_argmax_chunk"][c] = int(idx[out["q0_argmax_key"][c]])
+    if errors:
+        out["mapping_error"] = f"{len(errors)} of {C} calls: key count != kept_indices (multi-prompt batch?)"
+    return out
