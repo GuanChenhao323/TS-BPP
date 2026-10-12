@@ -1,5 +1,6 @@
 # SSH 实验执行手册：KSP v7.2（Latent Key Programs + Relational Gap Reader，从头训练）
 
+> **状态 2026-10-12：P1 冒烟出现隐变量坍缩 → 先做 Phase 1b 诊断；方法将升级为 v7.3（规格待定）后才进入 Phase 2。**
 > 给用户：把本文件**整份**交给能连 GPU 服务器的 SSH 代理。它取代 v4/v5 手册。每个阶段结束都提交结果并停下汇报；不允许自行修改方法。
 > 方法规格：`docs/collaboration/design/v7_2_FINAL_spec.md`；代码审查与修复：`design/review_v7_code_fable.md`；汇总：`docs/collaboration/CORE.md`。
 > 用户决定：**单 seed（seed 0，BPP 官方训练 seed，与 R1 一致）**；低数据协议（每任务 20+5 条），BPP 与本方法都从头训练。
@@ -82,6 +83,26 @@ accelerate launch --num_processes 6 $CODE/tools/ksp7/train_ksp7.py --worker --ou
 4. eval smoke with the smoke checkpoint: `eval_run.py --policy-kind ksp7` on 1 task x 2 inits (README "KSP v7.2" smoke);
    trace has one row per call, belief sums to 1, no mapping_error; `--key-swap` reproduces the same success/first action.
 Commit `docs/collaboration/results/K7_P1_smoke.md`.
+
+### Phase 1b — collapse probes (2026-10-12; diagnostics only, no method change; ≈ 3 GPU-h)
+Context: `results/K7_P1_smoke.md` §4 and `design/v7_3_critique_fable.md` §4. Do NOT start Phase 2. Write the probe
+script as `tools/ksp7/checks/k7_probes.py` (subcommands `pa`, `pb`, `pc`), commit it, report `results/K7_P1b_probes.md`.
+Common: 200 TRAINING batches of Combination (fixed seed, warp off), eval mode, EMA weights; for every sample fix the
+diffusion noise AND timestep once and reuse them across all conditions, so differences come only from the condition.
+Report per condition the mean relative change Δ = (L − L_true) / L_true, split by query phase (t/T < 0.4 vs ≥ 0.4)
+and by diffusion timestep (lowest 20 % of timesteps vs rest), with bootstrap 95 % CIs.
+* **P-a (BPP R1 Combination `latest.ckpt`)**, prompt conditions: (1) true prompt; (2) same task, another demo;
+  (3) same scene, other goal = the training task whose mean agentview first-frame CLIP CLS (frozen CLIP, offline) is
+  nearest by cosine, excluding the task itself — print the 164 task → neighbour pairs and flag pairs whose BDDL init
+  layout differs; (4) a random task from a different scene (cosine rank > 20).
+* **P-d**: train BPP (R1 config, world size 1, seed 0) for 2600 steps (same as the KSP7 smokes), then P-a's conditions on it.
+* **P-b (S2 and S1 smoke ckpts)**: true prompt, window forced to a one-hot on each kept key and on DONE (monkeypatch
+  `KSP7ObsEncoder._window_source` to return the one-hot for w, w~ and the next-window shifted by one). Report the
+  spread (max − min) / mean of L_diff across forced windows per sample, and for early queries which forced key gives
+  the minimum vs the key whose post frame is temporally nearest after the query's normalised time.
+* **P-c (S2 smoke ckpt)**: for agentview and wrist, the final IRLS weight map (7×7) and the per-cell residual |Δ|
+  averaged over 200 (current, key) pairs; theta statistics (scale, rotation, translation); 4 overlays per camera.
+Then STOP and report.
 
 ### Phase 2 — main low-data runs (seed 0)
 1. **S1 (stage 1) Combination** full run (official 13 epochs). Evaluate the final EMA:
