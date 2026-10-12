@@ -1,5 +1,7 @@
 # SSH 实验执行手册：KSP v4（Key-State Prompting）
 
+> **已被 `SSH_RUNBOOK_KSP_v5.md` 取代（2026-10-11，PACE 之后的终版方法）。保留作记录，不要执行。**
+
 > 给用户：把本文件**整份**交给能连 GPU 服务器的 Code 模式（SSH 代理）。它按阶段执行，每个阶段结束都要提交结果并停下汇报，不允许自行修改方法。
 > 方法规格：`docs/collaboration/design/v4_FINAL_key_state_prompting.md`；最重要的内容汇总在 `docs/collaboration/CORE.md`。
 

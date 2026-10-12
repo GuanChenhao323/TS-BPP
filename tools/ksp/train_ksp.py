@@ -166,6 +166,10 @@ def prepare(args):
                 ksp['detail_tokens'] = args.detail_tokens
             if args.fixed_keep_fraction is not None:
                 ksp['fixed_keep_fraction'] = args.fixed_keep_fraction
+            if args.belief_center_offset is not None:
+                if not ksp.get('use_belief'):
+                    raise ValueError('--belief-center-offset applies to belief variants only')
+                ksp['belief_center_offset'] = float(args.belief_center_offset)
             cfg.model.obs_encoder.ksp = ksp
             cfg.model.ksp_train = dict(lambda_star=args.lambda_star, log_every=10 if args.smoke_steps else 50)
             if args.smoke_steps:   # run the whole schedule (lambda ramp, beta anneal, hard phase) in the smoke run
@@ -315,6 +319,8 @@ if __name__ == '__main__':
     parser.add_argument('--p-warp', type=float, default=0.5)
     parser.add_argument('--no-warp', action='store_true')
     parser.add_argument('--detail-tokens', type=int)
+    parser.add_argument('--belief-center-offset', type=float,
+                        help='keys added to the training belief centre; set ONLY from the W2 offset diagnostic (runbook v5 P3.3)')
     parser.add_argument('--fixed-keep-fraction', type=float)
     parser.add_argument('--generated-publications', nargs='*', help='publication_<mode>.json files (EC/detour)')
     parser.add_argument('--prompt-only-prob', type=float)

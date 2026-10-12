@@ -132,3 +132,15 @@ diagnostics.
 4. Rollout trace sanity on 2 tasks: `b` monotone-ish on clean rollouts, back-jump within <= 3 control cycles after a P3
    injection (filter level, independent of the policy), and with `belief_inject='kernel'` the injected bias equals the
    training kernel form.
+
+## Resolutions (Opus, 2026-10-12, commit 57359ff)
+| id | resolution |
+|---|---|
+| S1 | FIXED: `belief_inject='kernel'` default — inference centre rho_hat = sum_k b(k) * k over integer key ranks, injected with the training kernel clamp(-(rank-rho_hat)^2/2sigma^2, -3, 0); `'logratio'` kept as ablation. Server test `test_v5_kernel_injection_matches_training_family`. |
+| S2 | FIXED: `DEFAULT_BELIEF['ec_rule']` in {'history','state'}; K1_hist uses 'state' (EC rows aligned on the cropped recovery span itself) + mix (1,0,0,0); evaluate with eps=0. |
+| S3 | FIXED: `belief_center_offset` (keys) added to rho*; training logs `belief_diag` (teacher-forced prior-free q0 argmax rank - r[c*]: histogram -5..5, mean, median) on every log step for ALL KSP variants (belief data now enabled for every variant so batches/RNG streams match; non-belief models ignore it). W2 gate in runbook. |
+| S4 | FIXED: sigma 1.5 -> 0.75 linearly over progress [0.1, 0.4] (`belief_sigma_start`, `belief_sigma_ramp`); inference uses 0.75. |
+| S5 | FIXED: on log steps the policy recomputes the action loss with a flat belief (same encoder RNG replayed, same noise/timesteps) -> `loss_act_flat_belief` in the JSONL; validation loss stays belief-free (documented). |
+| S6 | ADDED: `test_v5_decode_loop_equals_native_decoder`, `test_v5_belief_never_reopens_masked_columns`. |
+| S7 | Runbook: arclengthK / changepointK use A1's measured retention (same rule as v4 S6). |
+| extra | `belief_w` clamped to <= 2 in the forward; use_belief training without `ksp_belief` raises (catches spawned-worker config loss); belief rule histogram logged (`belief_rules`). |
