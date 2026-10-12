@@ -1,5 +1,8 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
+> **2026-10-12 状态更新：** 方法已转向 v7.2（从头训练的 Key-Program Prompting + Relational Gap Reader），规格见 `design/v7_2_FINAL_spec.md`，等待用户最终确认；确认后本文件整体改写。下文 v5 内容作为保险方案保留。
+
+
 最后更新：2026-10-11 深夜（Opus）
 
 **当前方法**：**KSP v5 FINAL**（Key-State Prompting + Key Belief）。来历：PACE 出现后，独立 AC 重审 → Fable 定稿 → Fable 代码审查 → 修复。
