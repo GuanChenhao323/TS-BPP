@@ -140,10 +140,19 @@ def shape_meta():
                     'ee_pos': low(3), 'ee_ori': low(6), 'gripper_states': low(2)}}
 
 
+class _TinyRandomViTEncoder(TransformerObsEncoder):
+    """BPP's init_weights only supports the pretrained (CLIP) ViT path used in training: with pretrained=False it
+    walks the timm ViT and raises 'Unaccounted module Conv2d'. The tiny random ViT keeps timm's own init instead
+    (training uses pretrained=True, where BPP skips init_weights as well)."""
+
+    def init_weights(self):
+        pass
+
+
 def build_encoder(stage, **over):
     torch.manual_seed(0)
     sm = shape_meta()
-    vit = TransformerObsEncoder(sm, model_name='vit_tiny_patch16_224', pretrained=False, n_emb=D,
+    vit = _TinyRandomViTEncoder(sm, model_name='vit_tiny_patch16_224', pretrained=False, n_emb=D,
                                 feature_aggregation='cls', concat_time_dimension=False, use_group_norm=True)
     tok = PairPromptTransformerTokenizer(sm, vit, n_emb=D, concat_prompt_and_receding=False,
                                          merge_prompt_tokens='obs_and_action',
