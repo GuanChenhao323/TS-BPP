@@ -35,5 +35,22 @@ Kept as is, because they drive the curriculum: `swap_ratio_low → _update_use`,
   * **Gradients:** worst relative difference 5.25e-7, against 5.25e-7 for two runs of the same NEW code (run-to-run noise).
   * Scripts: `/data/guanchenhao/ts_bpp/perf_probe_20261012/ab731_cpu.sh`, `ab_dump.py`, `ab_compare.py`, `ab_fwd731.py`.
 * **Tests (CUDA visible, A100).** `pytest ksp7/tests`: **79 passed**. CPU only: 70 passed, 3 CUDA tests skipped. `test_ksp7_sync_free.py` passes all 21 cases (CPU and CUDA), including `test_window_path_has_no_host_sync` under `torch.cuda.set_sync_debug_mode('error')`.
-* **Not yet re-measured: step time and syncs per step after the rebase.** This needs an uncontended GPU: `tools/ksp7/checks/perf_probe.py RUN --start 60 --steps 10`, base vs new. All allocated GPUs are busy with the Phase 1c runs. It will be reported with the v7.3.1 S2 re-smoke.
-* **Open item.** v7.3.1 added two `float()` reads on CF steps (`swap_ratio`, log-only; `swap_ratio_low`, curriculum control). Only the log-only one could be deferred to logging steps; that is left to the plan side.
+* **Step-time A/B after the rebase** (2026-10-13 10:29 UTC, GPU 7 exclusive, `tools/ksp7/checks/perf_probe.py`, S2 Combination, `--smoke-steps 100`, 70 steps measured from step 60; CUDA tests on that GPU: 79 passed):
+
+  | code | median s/step | p90 | data wait | syncs/step |
+  |---|---|---|---|---|
+  | v7.3.1 base `f02e932` | 0.755 | 0.801 | 0.16 ms | 220.2 |
+  | v7.3.1 + this change `83a4bb0` | **0.688** | 0.723 | 0.14 ms | **36.1** |
+
+  Speed-up **1.098x** (8.9 % less time per step). The 36.1 remaining syncs/step are mostly outside KSP7:
+  * 25.1/step at the DataLoader iteration of the BPP native loop (`train_policy_workspace.py:378`);
+  * 1/step BPP `loss.item()` and 1/step `clip_grad_norm_().item()`;
+  * 1/step launcher non-finite guard (`tools/ksp/train_ksp.py:277`).
+
+  KSP7-attributable ~8/step:
+  * `use_unlock.item()` every step (policy `_compression`): curriculum control, but readable every `cf_every` step;
+  * `int(meta['ksp7_n'])` in `compile_prompt`: could come from the host-side batch metadata;
+  * CF-step reads: `l_swap` / `l_cf` / `swap_ratio`, log-only; `swap_ratio_low`, control;
+  * logging-step `float()`s.
+
+  Suggestions for the plan side; not changed here. Raw: `/data/guanchenhao/ts_bpp/perf_probe_20261012/timing73_result_20261013_1029.json`.
