@@ -187,3 +187,11 @@ and the a_tok-dropout lever goes into the full run before 0.3T rather than after
 
 Everything else in §2/§4 stands: scaffold off (arms C-B, C-I′), necessity as a detached meter (arm C-nec), CF on the
 compression clock, H′ as an arm, geometry targets at 2 epochs, latent-program health at ≥ 0.4T in C0-full.
+Code review of 81eddd1 (Fable): **no blockers** for C0 and 7 arms; one must-fix for the C-nec arm only — the nec-safe
+pass `first_layer_feat(query, mem_safe, bias)` still leaks the necessity gradient into the correlation geometry through
+`query` (the ego token carries Σ w̃ θ from the IRLS fit; `prog` and the `bias` come from q ← g̃ ← gap encoder); call it
+as `first_layer_feat(query.detach(), mem_safe, bias.detach())` (encoder.py `_compose_biased`) so the pressure reaches
+only [a, p, gp] rows, E, slot/done_type and composer layer 0, as intended. Everything else checked: velocity null in
+train and eval (cur_pos/cur_rot kept alive by `touch()`), pose_now 5-tuple and γ(t−1) with the shared dropout mask,
+ego_prev query row before the scaffold slice / S1 extra cond token with n_query/n_cond consistent, goal_unbiased bias
+rows, scaffold_gp, meter head trained on detached features only, CF on the compression clock (0 until unlock), variants.

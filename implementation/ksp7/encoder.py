@@ -919,7 +919,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             raise AssertionError(f'composer expects {self.n_query} query tokens, got {query.shape[1]}')
         out, feat = self.composer(query, mem, bias)
         if mem_safe is not None:
-            feat = self.composer.first_layer_feat(query, mem_safe, bias)
+            feat = self.composer.first_layer_feat(query.detach(), mem_safe, bias.detach())   # only [a, p, gp] rows
         return out.reshape(B, -1), feat, scaf
 
     # ------------------------------------------------------------------------------------------- test-time filter
