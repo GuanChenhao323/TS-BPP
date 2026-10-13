@@ -71,14 +71,17 @@ def _fit(mu, w0, coords, lam, sigma, steps):
     coords = coords.to(mu)
     r1, r2, xtx = _design(coords)
     eye = torch.eye(4, device=mu.device, dtype=mu.dtype)
-    theta_i = torch.tensor([1.0, 0.0, 0.0, 0.0], device=mu.device, dtype=mu.dtype)
+    theta_i = eye[0]                     # (1, 0, 0, 0) built on the device: torch.tensor(list) is a blocking H2D copy
     xtm = r1 * mu[..., 0:1] + r2 * mu[..., 1:2]                       # (..., N, 4)
     w = w0
     theta = None
     for _ in range(steps + 1):
         A = torch.einsum('...n,nij->...ij', w, xtx) + lam * eye
         rhs = (w.unsqueeze(-1) * xtm).sum(-2) + lam * theta_i
-        theta = torch.linalg.solve(A, rhs.unsqueeze(-1)).squeeze(-1)
+        # solve_ex = the same LU solve without the info check that blocks the host on every call. A = sum_n w_n X_n^T X_n
+        # + lam I with w >= 0 and lam > 0 is symmetric positive definite, so it is never singular; a non-finite input
+        # still reaches the loss and the launcher's non-finite-loss guard.
+        theta = torch.linalg.solve_ex(A, rhs.unsqueeze(-1))[0].squeeze(-1)
         res = (similarity_apply(theta, coords) - mu).norm(dim=-1)
         w = w0 / (1.0 + (res / sigma.float().clamp_min(1e-4)) ** 2)
     return theta, w

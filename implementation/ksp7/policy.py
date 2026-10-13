@@ -72,6 +72,7 @@ class KSP7Policy(DiffusionUnetPolicy):
         self.register_buffer('use_s', torch.zeros((), dtype=torch.float64))
         self.register_buffer('use_unlock', torch.full((), -1.0, dtype=torch.float64))
         self.ksp_total_train_steps: Optional[int] = cfg['total_train_steps']
+        self._ksp_step_host: Optional[int] = None     # host copy of ksp_step (reading the buffer blocks on the GPU)
         self._cf_cache: Optional[dict] = None
         self._cf_bank: Dict[str, dict] = {}                                       # task_name -> detached compiled prompt
         hn = cfg.get('hard_negatives') or {}
@@ -90,11 +91,20 @@ class KSP7Policy(DiffusionUnetPolicy):
             kwargs['betas'] = tuple(float(b) for b in kwargs['betas'])
         return super().get_optimizer(lr=lr, weight_decay=weight_decay, **kwargs)
 
+    def _load_from_state_dict(self, *args, **kwargs):
+        self._ksp_step_host = None                    # resume / checkpoint load: re-read ksp_step once
+        return super()._load_from_state_dict(*args, **kwargs)
+
+    def _ksp_step_value(self) -> int:
+        if getattr(self, '_ksp_step_host', None) is None:
+            self._ksp_step_host = int(self.ksp_step.item())
+        return self._ksp_step_host
+
     def ksp_progress(self) -> float:
         total = self.ksp_total_train_steps
         if not total:
             return 1.0
-        return min(1.0, float(self.ksp_step.item()) / float(total))
+        return min(1.0, float(self._ksp_step_value()) / float(total))
 
     def transition(self):
         """(stay, +1, >=+2) per control cycle from the hindsight posteriors (Poisson on the mean ordinal rate)."""
@@ -217,6 +227,12 @@ class KSP7Policy(DiffusionUnetPolicy):
         return self._cf_cache, False
 
     @staticmethod
+    def _max_kept_rank(ranks: torch.Tensor, valid0: torch.Tensor) -> torch.Tensor:
+        """ranks[valid0].max() if any chunk is kept, else ranks.max(); same value, no host sync."""
+        masked = ranks.masked_fill(~valid0, float('-inf')).max()
+        return torch.where(valid0.any(), masked, ranks.max())
+
+    @staticmethod
     def _expected_rank(probs: torch.Tensor, ranks: torch.Tensor, K: torch.Tensor) -> torch.Tensor:
         n = ranks.shape[0]
         return (probs[:, :n].float() * ranks.float()).sum(1) + probs[:, n].float() * (K + 1.0)
@@ -224,9 +240,10 @@ class KSP7Policy(DiffusionUnetPolicy):
     def _flat_start(self, q, p, ranks, valid0, t, T, progress):
         """F1: KL(q || pi_t) + w KL(p || pi_t), pi_t Gaussian on the ordinal index centred at 1 + (t/T)(K - 1)."""
         c = self.ksp7_train_cfg
-        K = ranks[valid0].max() if valid0.any() else ranks.max()
+        K = self._max_kept_rank(ranks, valid0)
         rho = 1.0 + (t / T.clamp_min(1.0)).clamp(0.0, 1.0) * (K - 1.0)                     # (B,)
-        sig = max(1.0, 0.3 * float(K)) * max(0.0, 1.0 - progress / float(c['flat_end'])) + 0.5
+        # max(1, 0.3 K) as a device op (float(K) blocked the host every step of the flat-start phase)
+        sig = (0.3 * K.float()).clamp_min(1.0) * max(0.0, 1.0 - progress / float(c['flat_end'])) + 0.5
         r_all = torch.cat([ranks.float(), (K + 1.0).reshape(1)])                           # (n + 1,)
         logit = -(r_all.unsqueeze(0) - rho.unsqueeze(1)) ** 2 / (2.0 * sig ** 2)
         ok = torch.cat([valid0, valid0.new_ones(1)]).unsqueeze(0)
@@ -240,14 +257,12 @@ class KSP7Policy(DiffusionUnetPolicy):
 
     @staticmethod
     def _monotone(er: torch.Tensor, ep: torch.Tensor, t: torch.Tensor, chunk: float):
-        pair = (ep[:, None] == ep[None, :]) & (t[:, None] < t[None, :])
-        if not pair.any():
-            z = er.sum() * 0.0
-            return z, z
+        pair = ((ep[:, None] == ep[None, :]) & (t[:, None] < t[None, :])).to(er.dtype)
+        cnt = pair.sum().clamp_min(1.0)               # mean over the pairs; 0 (in the graph) when there are none
         di = er[:, None] - er[None, :]                                                     # E_i - E_j, i earlier
-        mono = F.relu(di)[pair].mean()
+        mono = (F.relu(di) * pair).sum() / cnt
         cap = (t[None, :] - t[:, None]) / chunk + 1.0
-        rate = F.relu(-di - cap)[pair].mean()
+        rate = (F.relu(-di - cap) * pair).sum() / cnt
         return mono, rate
 
     # ------------------------------------------------------------------------------------------------ loss
@@ -284,7 +299,7 @@ class KSP7Policy(DiffusionUnetPolicy):
 
         # CF step decided up front (deterministic across ranks): on CF steps half of the samples get a LOW diffusion
         # timestep, where the goal is readable (P1b: BPP's prompt effect is +45 % at low t vs +13.5 % at high t)
-        step0 = int(self.ksp_step.item()) if self.training else 0
+        step0 = self._ksp_step_value() if self.training else 0      # host copy of ksp_step (no per-step sync)
         swap, is_hard = (None, False)
         if self.training and c['use_cf'] and step0 % int(c['cf_every']) == 0:
             swap, is_hard = self._swap_prompt(task_name)
@@ -316,12 +331,15 @@ class KSP7Policy(DiffusionUnetPolicy):
 
         l_diff, ls_true, wgt = diff_loss(cond)
         loss = l_diff
-        logs = dict(l_diff=float(l_diff.detach()))
+        # diagnostics stay on the device and are read back only on logging steps (a float() per step blocks the host)
+        logs = dict(l_diff=l_diff.detach())
         if self.training:
+            step0 = self._ksp_step_value()                   # ksp_step before this step's increment
+            log_now = step0 + 1 == 1 or (step0 + 1) % int(c['log_every']) == 1
             q, p = aux['q'], aux['p']
             ranks = aux['ranks'].detach().float()
             valid0 = comp['keep'].bool()
-            K = ranks[valid0].max() if valid0.any() else ranks.max()
+            K = self._max_kept_rank(ranks, valid0)
             beta_fwd = _lin(progress, c['kl_ramp'][0], c['kl_ramp'][1], 0.0, c['beta_kl'])
             beta_rev = _lin(pc, c['kl_ramp'][0], c['kl_ramp'][1], 0.0, c['beta_kl']) if unlocked else 0.0
             if q is not None:
@@ -329,23 +347,24 @@ class KSP7Policy(DiffusionUnetPolicy):
                 kl_f = (q.detach() * (lq.detach() - lp)).sum(1).mean()
                 kl_r = (q * (lq - lp.detach())).sum(1).mean()
                 loss = loss + beta_fwd * kl_f + c['kl_reverse'] * beta_rev * kl_r
-                logs.update(kl=float(kl_f.detach()), kl_r=float(kl_r.detach()), H_q=float(-(q * lq).sum(1).mean()),
-                            H_p=float(-(p * lp).sum(1).mean()),
-                            agree=float((q.argmax(1) == p.argmax(1)).float().mean()))
+                if log_now:
+                    logs.update(kl=float(kl_f.detach()), kl_r=float(kl_r.detach()),
+                                H_q=float(-(q * lq).sum(1).mean()), H_p=float(-(p * lp).sum(1).mean()),
+                                agree=float((q.argmax(1) == p.argmax(1)).float().mean()))
                 # F1 flat start + monotone consistency (query episode's own clock; no cross-demo alignment)
                 beta_flat = _lin(progress, 0.0, c['flat_end'], c['beta_flat'], 0.0) if c['flat_start'] else 0.0
                 if beta_flat > 0 and T_q is not None:
                     l_flat = self._flat_start(q, p, ranks, valid0, t_q, T_q, progress)
                     loss = loss + beta_flat * l_flat
-                    logs['l_flat'] = float(l_flat.detach())
+                    logs['l_flat'] = l_flat.detach()
                 if t_q is not None and (c['mono_weight'] > 0 or c['rate_weight'] > 0):
                     eq = self._expected_rank(q, ranks, K)
                     epr = self._expected_rank(p, ranks, K)
                     mq, rq = self._monotone(eq, ep_q, t_q, float(c['rate_chunk']))
                     mp, rp = self._monotone(epr, ep_q, t_q, float(c['rate_chunk']))
                     loss = loss + c['mono_weight'] * (mq + mp) + c['rate_weight'] * (rq + rp)
-                    logs.update(l_mono=float((mq + mp).detach()), l_rate=float((rq + rp).detach()))
-                    if T_q is not None:
+                    logs.update(l_mono=(mq + mp).detach(), l_rate=(rq + rp).detach())
+                    if log_now and T_q is not None:
                         ph = (t_q / T_q.clamp_min(1.0))
                         if ph.numel() > 2 and float(ph.std()) > 0:
                             for name, e in (('rank_phase_corr', eq), ('rank_phase_corr_p', epr)):
@@ -358,7 +377,7 @@ class KSP7Policy(DiffusionUnetPolicy):
             draw = getattr(enc, '_win_draw', None)
             if draw is not None and draw['use_prior'].shape[0] == ls_true.shape[0]:
                 up = draw['use_prior'].reshape(-1)
-                if up.any() and (~up).any():
+                if log_now and up.any() and (~up).any():
                     logs.update(l_diff_pw=float(ls_true[up].mean()), l_diff_qw=float(ls_true[~up].mean()))
             if swap is not None:
                 cond_s, aux_s = enc.read(None, swap, actions=nactions, mode='swap', current=current, done_ok=done_ok,
@@ -396,8 +415,8 @@ class KSP7Policy(DiffusionUnetPolicy):
                     l_nec = 0.5 * (F.binary_cross_entropy_with_logits(d_true, torch.ones_like(d_true))
                                    + F.binary_cross_entropy_with_logits(d_swap, torch.zeros_like(d_swap)))
                     loss = loss + c['necessity_weight'] * l_nec
-                    acc = float(0.5 * ((d_true > 0).float().mean() + (d_swap < 0).float().mean()))
-                    logs.update(l_nec=float(l_nec.detach()), nec_acc=acc)
+                    acc = 0.5 * ((d_true > 0).float().mean() + (d_swap < 0).float().mean())
+                    logs.update(l_nec=l_nec.detach(), nec_acc=acc)
                     logs['nec_acc_hard' if is_hard else 'nec_acc_rand'] = acc
             det = _detach(comp)
             self._cf_cache = det
@@ -408,8 +427,10 @@ class KSP7Policy(DiffusionUnetPolicy):
                 self._update_transitions(batch, aux, comp)
             with torch.no_grad():
                 self.ksp_step += 1
-            step = int(self.ksp_step.item())
-            if step == 1 or step % int(c['log_every']) == 1:
+            step = step0 + 1
+            self._ksp_step_host = step
+            if log_now:
+                logs = {k: float(v) if isinstance(v, torch.Tensor) else v for k, v in logs.items()}
                 logs.update(step=step, time=time.time(), progress=progress, loss=float(loss.detach()),
                             beta_kl=beta_fwd, beta_rev=beta_rev, lam=lam, beta_cf=beta_cf, n=comp['n'],
                             kept=int(comp['keep'].sum()), expected_keys=float(comp['pi'].sum()),

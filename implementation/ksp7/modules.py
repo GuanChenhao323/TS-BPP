@@ -4,7 +4,7 @@ dc = 256 correlation features, g = 7 coarse grid (49 cells), gf = 14 fine grid (
 from __future__ import annotations
 
 import math
-from typing import Dict, Optional
+from typing import Dict, Optional, Union
 
 import torch
 import torch.nn as nn
@@ -233,8 +233,9 @@ def cumulative_link(d: torch.Tensor, z: torch.Tensor, c: torch.Tensor, valid: to
     return p / p.sum(dim=1, keepdim=True)
 
 
-def window_weights(w: torch.Tensor, ranks: torch.Tensor, z: torch.Tensor, valid: torch.Tensor, shift: float = 0.0,
-                   fallback: Optional[torch.Tensor] = None) -> torch.Tensor:
+def window_weights(w: torch.Tensor, ranks: torch.Tensor, z: torch.Tensor, valid: torch.Tensor,
+                   shift: Union[float, torch.Tensor] = 0.0, fallback: Optional[torch.Tensor] = None) -> torch.Tensor:
+    """shift: a float, or a (B, 1) tensor with one shift per row (rows are independent)."""
     with torch.autocast(device_type=w.device.type, enabled=False):
         return _window_weights(w.float(), ranks.float(), z.float(), valid, shift, fallback)
 

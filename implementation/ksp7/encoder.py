@@ -15,6 +15,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import torchvision
 from timm.layers.attention_pool import AttentionPoolLatent
 
 from behavior_prompting.train_network.model.common.module_attr_mixin import ModuleAttrMixin
@@ -122,6 +123,20 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         g, gf, dc, c = cfg['grid'], cfg['grid_fine'], cfg['dc'], cfg['gap_dim']
         self.register_buffer('coords', grid_coords(g), persistent=False)
         self.register_buffer('coords_f', grid_coords(gf), persistent=False)
+        # device-resident constants: building them from Python lists in forward is a blocking H2D copy per call
+        self.register_buffer('i6', torch.tensor(I6), persistent=False)
+        self.register_buffer('theta_i', torch.tensor(THETA_I), persistent=False)
+        self.register_buffer('theta_i2', torch.tensor(THETA_I * 2), persistent=False)
+        norm_t = vit.model_normalization_transform if vit.use_vision_norm else None
+        self._fast_norm = isinstance(norm_t, torchvision.transforms.Normalize)
+        if self._fast_norm:
+            # torchvision's normalize re-creates mean/std on the device and checks std == 0 on every call (3 host syncs)
+            self.register_buffer('img_mean', torch.as_tensor(norm_t.mean, dtype=torch.float32).view(-1, 1, 1),
+                                 persistent=False)
+            self.register_buffer('img_std', torch.as_tensor(norm_t.std, dtype=torch.float32).view(-1, 1, 1),
+                                 persistent=False)
+            if (self.img_std == 0).any():
+                raise ValueError('vision normalisation std must be non-zero')
         self.stage = int(cfg['stage'])
         if self.stage == 1:
             sg = cfg['spatial_tokens_s1']
@@ -224,7 +239,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             img = vit.key_train_transform_map[key](img)
         else:
             img = vit.key_eval_transform_map[key](img)
-        if vit.use_vision_norm:
+        if self._fast_norm:      # identical to torchvision Normalize(inplace=False): clone, sub_(mean), div_(std)
+            img = img.sub(self.img_mean.to(img.dtype)).div(self.img_std.to(img.dtype))
+        elif vit.use_vision_norm:
             img = vit.model_normalization_transform(img)
         blk = self._capture[key]
         blk._ksp_buffer = []
@@ -314,7 +331,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         first = torch.arange(n, device=self.device)
         rel = relative_pose(pos[first], ori[first], pos[post_idx], ori[post_idx])
         rel_in = torch.cat([rel[:, :3] * cfg['pos_scale_chunk'],
-                            (rel[:, 3:] - rel.new_tensor(I6)) * cfg['rot_scale'],
+                            (rel[:, 3:] - self.i6.to(rel.dtype)) * cfg['rot_scale'],
                             grip[first] * cfg['grip_scale'], grip[post_idx] * cfg['grip_scale']], dim=-1)
         p_tok = self.prop_tok(rel_in)                                          # (n, d)
         acts = prompt['action'].reshape(n, -1)
@@ -357,10 +374,13 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 # forward = hard keep; backward through sigmoid(log alpha) for EVERY chunk (no one-way ratchet)
                 sur = torch.sigmoid(log_alpha)
                 z = z + (sur - sur.detach())
-        if keep.sum() == 0:
+        if self.training:
+            # same rule without reading keep back to the host: if nothing is kept, keep the argmax chunk (first max)
+            top = torch.arange(keep.shape[1], device=keep.device) == log_alpha.argmax(dim=1, keepdim=True)
+            keep = keep | (~keep.any() & top)
+        elif keep.sum() == 0:
             keep[0, int(log_alpha.argmax())] = True
-            if not self.training:
-                z = keep.float()
+            z = keep.float()
         widths_first = gripper_width(grip[first])
         widths_post = gripper_width(grip[post_idx])
         out = dict(n=n, s=s, a_tok=a_tok, p_tok=p_tok, z=z[0], log_alpha=log_alpha[0], pi=pi[0], keep=keep[0],
@@ -401,11 +421,11 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         T = pos.shape[1]
         rel = relative_pose(pos[:, :-1], ori[:, :-1], pos[:, 1:], ori[:, 1:]) if T > 1 else None
         zero = pos.new_zeros(B, 1, 9)
-        zero[..., 3:] = pos.new_tensor(I6)
+        zero[..., 3:] = self.i6.to(pos.dtype)
         rel = zero if rel is None else torch.cat([zero, rel], dim=1)             # (B, T, 9)
         rel = rel[:, -2:] if rel.shape[1] >= 2 else torch.cat([zero, rel], dim=1)
         pt = self.cur_pos(rel[..., :3] * cfg['pos_scale_step'])
-        rt = self.cur_rot((rel[..., 3:] - pos.new_tensor(I6)) * cfg['rot_scale'])
+        rt = self.cur_rot((rel[..., 3:] - self.i6.to(pos.dtype)) * cfg['rot_scale'])
         gt = self.cur_grip(grip[:, -2:] * cfg['grip_scale'])
         k0, k1 = self.rgb_keys
         toks = torch.stack([cls[k0][:, -2:], cls[k1][:, -2:], pt.to(cls[k0].dtype), rt.to(cls[k0].dtype),
@@ -470,20 +490,11 @@ class KSP7ObsEncoder(ModuleAttrMixin):
 
     @staticmethod
     def _shifted_window(w, ranks, z, valid, shift, fallback=None):
+        """Window weights with a per-row shift (B, 1). Rows are independent, so all shifts run in one batched call
+        (a loop over unique shifts with boolean row masks blocked the host several times per step)."""
         B = w.shape[0]
-        r = ranks.expand(B, -1)
-        zz = z.expand(B, -1)
-        vv = valid.expand(B, -1)
-        out = []
-        for s in torch.unique(shift).tolist():
-            rows = (shift[:, 0] == s)
-            o = window_weights(w[rows], r[rows], zz[rows], vv[rows], shift=float(s),
-                               fallback=None if fallback is None else fallback[rows])
-            out.append((rows, o))
-        res = torch.zeros_like(w, dtype=torch.float32)
-        for rows, o in out:
-            res[rows] = o
-        return res
+        return window_weights(w, ranks.expand(B, -1), z.expand(B, -1), valid.expand(B, -1), shift=shift,
+                              fallback=fallback)
 
     def _priors(self, x, extra, comp, B):
         z = comp['z'].unsqueeze(0).expand(B, -1)
@@ -525,7 +536,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         done = None
         if cfg['done_from_last']:
             last = self._last_kept(valid[0])
-            done = (base[last] + E[last] + self.s1_done_off.to(base.dtype))                    # (3, d)
+            done = (base.index_select(0, last)[0] + E.index_select(0, last)[0]
+                    + self.s1_done_off.to(base.dtype))                                         # (3, d)
         read = self.reader(cur, mem, col_state, wt, self.tau(), done=done)
         exp_rank = (wt[:, :-1] * ranks).sum(1) + wt[:, -1] * (ranks[:, -1] + 1)
         prog = interp_table(self.table, exp_rank).to(cur.dtype)
@@ -534,9 +546,13 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         return cond, aux
 
     @staticmethod
-    def _last_kept(valid0: torch.Tensor) -> int:
-        idx = valid0.nonzero(as_tuple=False)
-        return int(idx.max()) if idx.numel() else int(valid0.numel() - 1)
+    def _last_kept(valid0: torch.Tensor) -> torch.Tensor:
+        """Index of the last kept chunk (n - 1 if none) as a (1,) long tensor on the device, for index_select /
+        index_fill (an int needs nonzero + a host read on every read)."""
+        n = valid0.numel()
+        idx = torch.arange(n, device=valid0.device)
+        m = torch.where(valid0.bool(), idx, torch.full_like(idx, -1)).max()
+        return torch.where(m < 0, torch.full_like(m, n - 1), m).reshape(1)
 
     def _relations_all(self, pens, comp):
         """coarse relations of every candidate for both cameras -> dict per cam."""
@@ -553,7 +569,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 f_key_in = f_key
             r = relational_maps(f_cur, f_key_in, self.coords, self.log_scale[ci].exp(), self.gate_logit[ci],
                                 self._lam(), self.log_sigma[ci].exp(), cfg['irls_steps'],
-                                theta=(torch.tensor(THETA_I, device=f_cur.device).expand(B, f_key.shape[1], 4)
+                                theta=(self.theta_i.expand(B, f_key.shape[1], 4)
                                        if cfg['ego_split_off'] else None),
                                 static=(self.static_map[ci] if cfg['static_layer'] else None),
                                 static_delta=cfg['static_delta'], static_temp=cfg['static_temp'],
@@ -588,7 +604,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         H = {k: self.gap_enc(rel[k]['gmap'], cfg['grid']) for k in self.rgb_keys}  # (B, n, 49, c)
         k0, k1 = self.rgb_keys
         th = torch.cat([rel[k0]['theta'], rel[k1]['theta']], dim=-1).float()
-        th = th - th.new_tensor(THETA_I * 2)
+        th = th - self.theta_i2.to(th.dtype)
         v = torch.cat([th,
                        torch.stack([rel[k0]['e_ego'], rel[k0]['e_obj'], rel[k1]['e_ego'], rel[k1]['e_obj']], -1),
                        torch.stack([width_now.unsqueeze(1) - comp['w_post'].unsqueeze(0),
@@ -614,7 +630,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         score = (wt[:, :n] + wn[:, :n]).float().masked_fill(~valid0.unsqueeze(0), -1.0)
         if cfg['done_from_last']:
             score = score.clone()
-            score[:, last] = 1e4
+            score.index_fill_(1, last, 1e4)
         sel = score.topk(M, dim=1).indices                                       # (B, M)
         Hw = torch.gather(H[self.wrist], 1, sel[..., None, None].expand(-1, -1, *H[self.wrist].shape[2:]))
         other = k0 if self.wrist == k1 else k1
@@ -673,7 +689,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         t_act = mix(wt, gap_tok, done_g)
         t_next = mix(wn, gap_tok, done_g)
         intent = torch.stack([comp['a_tok'], comp['p_tok']], dim=1)              # (n, 2, d)
-        done_i = (intent[last] + self.done_int) if cfg['done_from_last'] else self.done_int
+        done_i = (intent.index_select(0, last)[0] + self.done_int) if cfg['done_from_last'] else self.done_int
         i_act = torch.einsum('bn,nkd->bkd', wt[:, :n].to(intent.dtype), intent) + \
             wt[:, n:n + 1, None].to(intent.dtype) * done_i
         i_next = torch.einsum('bn,nkd->bkd', wn[:, :n].to(intent.dtype), intent) + \
@@ -695,13 +711,14 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         a_sel = comp['a_tok'][sel].to(dt)                                        # (B, M, d)
         p_sel = comp['p_tok'][sel].to(dt)
         groups = torch.cat([gap_tok.to(dt), a_sel.unsqueeze(2), p_sel.unsqueeze(2)], dim=2) + E[sel].unsqueeze(2).to(dt)
-        e_done = interp_table(self.table, ranks[0, last:last + 1] + 1.0)[0].to(dt)
+        e_done = interp_table(self.table, ranks[0].index_select(0, last) + 1.0)[0].to(dt)
         if cfg['done_from_last']:
-            pos_last = (sel == last).float().argmax(1)                           # position of the last key in sel
+            pos_last = (sel == last.reshape(1, 1)).float().argmax(1)             # position of the last key in sel
             g_last = gap_tok[torch.arange(B, device=sel.device), pos_last].to(dt)          # (B, 4, d)
             done = torch.cat([g_last + self.done_gap.to(dt),
-                              (comp['a_tok'][last] + self.done_int[0]).to(dt).expand(B, 1, -1),
-                              (comp['p_tok'][last] + self.done_int[1]).to(dt).expand(B, 1, -1)], dim=1)
+                              (comp['a_tok'].index_select(0, last)[0] + self.done_int[0]).to(dt).expand(B, 1, -1),
+                              (comp['p_tok'].index_select(0, last)[0] + self.done_int[1]).to(dt).expand(B, 1, -1)],
+                             dim=1)
         else:
             done = torch.cat([self.done_gap, self.done_int], dim=0).to(dt).unsqueeze(0).expand(B, -1, -1)
         mem = torch.cat([groups, (done + e_done).unsqueeze(1)], dim=1)          # (B, M + 1, group, d)
