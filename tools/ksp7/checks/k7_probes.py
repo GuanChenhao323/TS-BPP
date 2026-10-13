@@ -40,6 +40,13 @@ if _os.environ.get('K7_IMPL'):
     sys.path.insert(0, _os.environ['K7_IMPL'])
 
 CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
+GRAD_ON = False
+
+
+def _nograd():
+    import contextlib
+    import torch
+    return contextlib.nullcontext() if GRAD_ON else torch.no_grad()
 CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
 EARLY = 0.4
 LOW_T_FRAC = 0.2
@@ -278,14 +285,14 @@ def bpp_losses(policy, batch, noise, noisy_noise, ts):
     import torch
     import torch.nn.functional as F
     from behavior_prompting.train_network.utils.prompt_util import normalize_obs_with_optional_prompt
-    with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
+    with _nograd(), torch.autocast('cuda', dtype=torch.bfloat16):
         nobs = normalize_obs_with_optional_prompt(batch['obs'], policy.normalizer)
         nact = policy.normalizer['action'].normalize(batch['action'])
         cond, _ = policy.obs_encoder(nobs)
         noisy = policy.noise_scheduler.add_noise(nact, noisy_noise, ts)
         pred = policy.model(noisy, ts, local_cond=None, global_cond=cond)
     target = noise if policy.noise_scheduler.config.prediction_type == 'epsilon' else nact
-    return F.mse_loss(pred.float(), target.float(), reduction='none').reshape(pred.shape[0], -1).mean(1).cpu().numpy()
+    return F.mse_loss(pred.float(), target.float(), reduction='none').reshape(pred.shape[0], -1).mean(1).detach().cpu().numpy()
 
 
 def cmd_pa(args):
@@ -356,7 +363,7 @@ def ksp7_prepare(policy, batch):
     enc.progress = 1.0
     obs = dict(batch['obs'])
     prompt = obs.pop('prompt')
-    with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
+    with _nograd(), torch.autocast('cuda', dtype=torch.bfloat16):
         comp = enc.compile_prompt(policy._prep_prompt(prompt))
         nact = policy.normalizer['action'].normalize(batch['action'])
         current = enc.encode_current(obs)
@@ -379,13 +386,13 @@ def ksp7_losses(policy, comp, nact, current, noise, noisy_noise, ts, done_ok=Non
     import torch.nn.functional as F
     enc = policy.obs_encoder
     kw = {} if done_ok is None else dict(done_ok=done_ok)
-    with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
+    with _nograd(), torch.autocast('cuda', dtype=torch.bfloat16):
         cond, aux = enc.read(None, comp, actions=nact, mode='train', current=current, **kw)
         noisy = policy.noise_scheduler.add_noise(nact, noisy_noise, ts)
         pred = policy.model(noisy, ts, local_cond=None, global_cond=cond)
     target = noise if policy.noise_scheduler.config.prediction_type == 'epsilon' else nact
     loss = F.mse_loss(pred.float(), target.float(), reduction='none').reshape(pred.shape[0], -1).mean(1)
-    return loss.cpu().numpy(), aux
+    return loss.detach().cpu().numpy(), aux
 
 
 def prompt_post_times(prompt, plan_cfg):
@@ -534,7 +541,7 @@ def cmd_pc(args):
             captured.clear()
             comp, nact, current, prompt = ksp7_prepare(policy, batch)
             dok = done_ok_for(policy, t, T)
-            with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
+            with _nograd(), torch.autocast('cuda', dtype=torch.bfloat16):
                 enc.read(None, comp, actions=nact, mode='train', current=current, **({} if dok is None else dict(done_ok=dok)))
             if len(captured) != len(cams):
                 raise AssertionError(f'expected {len(cams)} IRLS fits per read, got {len(captured)}')
@@ -652,7 +659,12 @@ def main():
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--mix-true', action='store_true', help="pb only: P-b' (probe_mix_window = true-window weights)")
+    ap.add_argument('--grad-on', action='store_true',
+                    help='run the model forwards with autograd enabled (no backward): disables inference fast paths')
     args = ap.parse_args()
+    if args.grad_on:
+        global GRAD_ON
+        GRAD_ON = True
     {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc}[args.cmd](args)
 
 
