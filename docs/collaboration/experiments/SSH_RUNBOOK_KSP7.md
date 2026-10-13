@@ -139,17 +139,19 @@ started: report Phase 1c as is, then run a short S2 re-smoke (2 epochs) on ≥ v
 agentview θ scale 1 ± 0.02, wrist field no longer converging).
 Then STOP and report (no Phase 2 before the user decides).
 
-### Phase 2 — main low-data runs (seed 0)
-1. **S1 (stage 1) Combination** full run (official 13 epochs). Evaluate the final EMA:
-   clean ≥ 500 episodes (50 inits x 10 held-out tasks) and the PACE-matched 10 x 10 protocol.
-   GO for stage 2 claims: Combination ≥ 67.2 (paired R1 baseline 64.2 + 3; P1b) and train-log `agree` ≥ 0.70 in the last 10%.
-   If a gate is missed: do NOT switch to any older/simpler method (no v5, no fallback). Finish the evaluation, collect
-   the diagnostics listed below, STOP and report; the method will be revised by Fable/Opus with the user.
-2. **S2 (stage 2) Combination** full run, same evaluation (run it even if S1 misses the gate; report both).
-3. **S2 Chain** full run (official 7 epochs), same evaluation; then **S1 Chain** if GPUs are free.
-4. Evaluate the BPP R1 checkpoints with the identical protocol (≥ 500 and 10 x 10) so every comparison is paired,
-   under BOTH prompt time domains (`--prompt-time-protocol r0_native` and `r1_post_action`); the HIGHER one is the
-   BPP baseline for every GO / paired comparison (conservative). KSP7 runs use `r1_post_action` (its default).
+### Phase 2 — main low-data runs (seed 0) — PRIORITY ORDER (user decision 2026-10-13: prove the full method works
+and beats SOTA first; ablations, S1 and analysis come only after that)
+1. **S2 Combination** full run (official 13 epochs), the full v7.3.1 method. Evaluate the final EMA: clean ≥ 500
+   episodes (50 inits × 10 held-out tasks) and the PACE-matched 10 × 10 protocol.
+   GO: Combination ≥ 67.2 (paired BPP R1 baseline 64.2 + 3) and train-log `agree` ≥ 0.70 in the last 10 %.
+   If missed: do NOT switch to any older/simpler method (no v5, no fallback). Finish the evaluation, collect the
+   diagnostics listed below, STOP and report; the method is revised by Fable/Opus with the user.
+2. **On GO, immediately** (in parallel where GPUs allow): **S2 Chain** low-data (official 7 epochs, vs BPP R1 Chain
+   evaluated with the identical protocol) and **Phase 5 full data** for S2 (Combination first, then Chain) — the SOTA
+   comparison (author checkpoint 86.8 / 78.4; PACE 94.0 / 83.3 on its 10 × 10 protocol).
+3. BPP R1 baselines with the identical protocol (≥ 500 and 10 × 10) under both prompt time domains, the higher one is
+   the baseline (Combination done in P1b: 64.2 / 63.2; Chain still to do).
+4. Deferred until the main result stands: S1 (= ablation B9), Phase 3 ablations, Phase 4 analyses.
 Report per suite: success with Wilson 95% CI, paired difference vs BPP R1 (bootstrap), PACE taxonomy (wrong-stage /
 wrong-target / wrong-grasp), kept fraction, event recall of the kept keys, VOC of prior and belief, Combination with and
 without the overlapping task (P0.3d). Commit `docs/collaboration/results/K7_P2_main.md`.
@@ -165,7 +167,8 @@ B1 and B2 together change Combination by < 2 pt.
 README "KSP v7.2": out-of-range tempo (0.25x–4x, long pauses) with BPP on the fair `--overlength resample` baseline;
 P1–P4 injections (RSR, re-localization accuracy, time-to-relocalize); key-swap; crossover table; VOC. Commit tables.
 
-### Phase 5 — full data (after the user confirms)
+### Phase 5 — full data (S2; starts right after the Combination GO — prepare the full-data selection NOW on CPU and
+report its plan/sidecar paths, so no time is lost)
 Full-data training (50 demos/task) needs a full-data selection (plan/sidecar); ask the user before preparing it.
 
 ### Reporting format (every phase)

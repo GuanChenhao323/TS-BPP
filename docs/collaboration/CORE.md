@@ -70,6 +70,8 @@
   → Combination 上 prompt 必须读；v7.2 什么都没读；压缩日程是共同原因（且 2600 步冒烟全程在 LR warmup 内）；腕部权重 46% 在夹爪上。
 - [x] v7.3.1（Fable §5）：局部 soft-argmax（去掉全局 soft-argmax 的收缩偏差，agentview 假 scale 0.925）、CF 权重偏向后段/低噪声、
   用低噪声样本的 S 解锁。
+- 用户决定（2026-10-13）：**优先证明完整方法有效并超过 SOTA**；顺序 = S2 Combination 低数据 → 过门槛后立刻 S2 Chain 低数据
+  + S2 全量数据（与作者 ckpt / PACE 比）；S1、消融、分析评测全部放到主结果成立之后。全量数据 selection 现在就在 CPU 上准备。
 - [ ] 进行中：Phase 1c（v7.3 冒烟，旧提交）→ 报告 → v7.3.1 短冒烟；SSH 侧 GPU 同步优化分支待在最新 cvpr27-dev 上 rebase 后合并。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。
 - 风险：从头训练隐变量模型的收敛/课程敏感；单 seed 方差；真机数据尚未采集。遇到问题一律诊断并改进方案，不回退。
