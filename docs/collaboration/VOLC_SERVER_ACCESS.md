@@ -1,13 +1,14 @@
 # 火山引擎 8×A100 开发机：连接方法（反向 SSH 隧道）
 
-> **当前主力机器 = 0414**（2026-10-13 起，CMU 导师换的新机器）。旧机器 VOLC（di-20261009…）的设置保留在下文。
-> 两台的 `/mnt/data` 是**同一个火山 NAS**，`/mnt/data/gch/` 在两台机器上内容相同。
+> **当前可用 = 0414 + 1012（共 16 张 A100-80GB）**（2026-10-13 起，CMU 导师提供）。旧机器 VOLC（di-20261009…）的设置保留在下文。
+> 三台的 `/mnt/data` 是**同一个火山 NAS**，`/mnt/data/gch/` 在各台机器上内容相同（数据只需搬一次）。
 
 ## 速查
 
 | 名称 | 平台 SSH（不可用） | 隧道端口（A100 的 localhost） | 连接命令（LOCAL） | 主机名 | VOLC 侧隧道日志 |
 |---|---|---|---|---|---|
 | **0414**（主力） | `ssh -p 36002 root@115.190.60.96` | **22023** | `ssh -J guanchenhao@117.148.167.221 -p 22023 root@localhost` | di-20260414171222-n5wzl | `~/tunnel_0414.log` |
+| **1012** | `ssh -p 13598 root@115.190.60.96` | **22024** | `ssh -J guanchenhao@117.148.167.221 -p 22024 root@localhost` | di-20261010174004-c6x4w（名字按用户叫法 1012） | `~/tunnel_1010.log` |
 | VOLC（旧） | `ssh -p 20208 root@115.190.60.96` | 22022 | `ssh -J guanchenhao@117.148.167.221 -p 22022 root@localhost` | di-20261009220153-8pvmx | `~/volc_tunnel.log` |
 
 0414 的隧道专用公钥（在 0414 的 `~/.ssh/id_volc_tunnel`，指纹 `SHA256:NAAJ/HbZeCH12yimCQKO1kVm3QAsMHu4oLT/0TyI5g8`）在 A100 上的授权行：
@@ -18,6 +19,14 @@ restrict,port-forwarding,permitlisten="localhost:22023",command="echo tunnel-onl
 ```bash
 setsid nohup bash -c 'while true; do ssh -N -i ~/.ssh/id_volc_tunnel -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -R 22023:localhost:2222 guanchenhao@117.148.167.221; echo "reconnect $(date)"; sleep 10; done' > ~/tunnel_0414.log 2>&1 < /dev/null & sleep 8; cat ~/tunnel_0414.log
 ```
+1012 的隧道公钥指纹 `SHA256:XSvE9pRMztqy/5SarS43Cb3cTIR1WS2mrTN/7RcIrVk`，A100 授权行：
+```
+restrict,port-forwarding,permitlisten="localhost:22024",command="echo tunnel-only" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGExdeGd2YpM8JSoWgYODpCW4Vid8iSi0uopq5SwkbuB tunnel-1012
+```
+1012 上的隧道命令同 0414，只把 `-R 22023` 换成 `-R 22024`、日志换成 `~/tunnel_1010.log`。**易错点**：在某台机器上运行了别台的命令（端口不对）会报 `remote port forwarding failed for listen port …`，因为 A100 上每把隧道钥匙只允许自己的端口；先 `pkill -f "<错端口>:localhost:2222"` 再运行正确的命令。
+
+A100 → 火山机器的数据传输专用钥匙：A100 上 `~/.ssh/id_a100_volc`（注释 `a100-to-volc-transfer`），已加入 0414 与 1012 的 root authorized_keys；在 A100 上：`rsync -a -e "ssh -i ~/.ssh/id_a100_volc -p 22023" <src> root@localhost:/mnt/data/gch/<dst>`。
+
 0414 配置：8×A100-SXM4-80GB、112 CPU、1.8 TB 内存、Ubuntu 24.04、Python 3.12 `/opt/venv/houmo`；根分区 47 GB；数据放 `/mnt/data/gch/`。
 新机器重复下文 §3 的四步即可，只需**每台机器用不同的隧道端口**（22022、22023、22024……）并在 A100 的授权行里写对应的 `permitlisten`。
 注意：用户发来截图时，公钥用指纹核对（把抄写的公钥算 `ssh-keygen -lf` 指纹，与截图中的指纹比对；I/l/1、O/0 易混）。
@@ -112,6 +121,11 @@ Host 0414
     Port 22023
     User root
     ProxyJump a100
+Host 1012
+    HostName localhost
+    Port 22024
+    User root
+    ProxyJump a100
 Host volc
     HostName localhost
     Port 22022
@@ -148,3 +162,30 @@ Host volc
 ## 7. 存储约定
 - 代码、数据、环境、checkpoint、日志全部放 `/mnt/data/gch/`（`code/`、`data/`、`envs/`、`runs/` 等）。
 - 根分区 `/` 只有 20 GB，不要往里写大文件（pip 缓存也指向 `/mnt/data/gch/cache`）。
+
+## 8. 大批量传数据：打包压缩 + 三条隧道并行（2026-10-13 起的标准做法）
+
+**不要**用 rsync 直接同步大量小文件（conda 环境约 9.4 万个文件：每个文件的 NFS 创建 + 隧道往返 → 只有约 3 MB/s）。
+标准做法（脚本在仓库 `tools/migrate/`，A100 上的工作目录 `/data/guanchenhao/ts_bpp/migrate/pack/`）：
+
+1. `mkjobs.py <工作目录>`：按优先级列出要搬的目录，大目录按字节均衡拆成若干份，每份写一个 tar 清单
+   （排除 `__pycache__`、`training_state`、`*.lock` 等），输出 `jobs.tsv`。
+2. 每条隧道起一个（或两个）worker：`packship.sh <端口>`，端口 **22022（旧 VOLC）/ 22023（0414）/ 22024（1012）**。
+   worker 用 `mkdir claims/<job>` 原子领取任务，执行
+   `tar -C 源 --no-recursion -cf - -T 清单 | zstd -T16 -3 | ssh -p 端口 root@localhost "cat > /mnt/data/gch/pack/<job>.tar.zst"`，
+   传完后让对应火山机器**后台**解压：`setsid nohup sh -c 'zstd -dc … | tar -C 目标 -xf - && rm 包 && date > <job>.done' &`
+   （只把解压放后台；写成 `a && b && nohup … &` 会让整串进后台、ssh 会话挂住、worker 卡死）。
+3. 三台火山机器挂同一个 NAS，所以任何一条隧道传到的东西所有机器都能看到。
+
+注意事项：
+- 火山机器没装 zstd：用 A100 拷过去的 `/mnt/data/gch/bin/zstd`（v1.5.5，两台都能跑）。
+- 新端口第一次从 A100 连：先 `ssh-keygen -R "[localhost]:端口"`，再带 `-o StrictHostKeyChecking=accept-new`，否则全部任务报
+  `Host key verification failed`。
+- 平台会重写 root 的 `authorized_keys`：把 `claude-ksp7` 和 A100 的传输钥匙 `a100-to-volc-transfer` 都写进各机器页面的「SSH公钥」框：
+  ```
+  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINCeCyrmZ7/5LFpZ7ixBtg8Nx4K/oFrUxASkfbFoe5FG claude-ksp7
+  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOtLSIoku72mptdJ0DU+j7HhOk6SfTrkOhnh921/f0/u a100-to-volc-transfer
+  ```
+- 实测（2026-10-13）：conda 环境 zstd -3 压缩 2.3×、canonical hdf5 约 3×；单隧道 6–16 MB/s（压缩后），三条隧道并行合计约
+  **21 MB/s 线上 ≈ 50 MB/s 原始数据**（对比：rsync 两条隧道不压缩 14 MB/s；火山机器自己的外网 < 1 MB/s）。
+- 进度：A100 上 `tail worker_<端口>.log`；火山机器上 `ls /mnt/data/gch/pack/`（`*.part` 传输中、`*.tar.zst` 解压中、`*.done` 完成）。
