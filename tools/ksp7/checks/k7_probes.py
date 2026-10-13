@@ -44,6 +44,7 @@ GRAD_ON = False
 PROGRESS = 1.0           # --progress: encoder progress for KSP7 probes (P-a': the checkpoint's training progress)
 FIX_TAU = False          # with --progress: tau pinned to the TRAINING schedule at PROGRESS (v7.3 code used 1.0 in eval)
 LIVE_SCAFFOLD = False    # --live-scaffold: the scaffold reads keys as in training with p_drop = 0 (P-a')
+WINDOW = 'posterior'     # --window (P-a''): 'posterior' = hindsight q from the future actions; 'prior' = read(..., actions=None)
 
 
 def _nograd():
@@ -429,7 +430,8 @@ def summarize(args, L, meta, n_t, plan, info, ref, extra=None):
     groups = split_groups(phase, ts, n_t)
     Lc = {c: np.concatenate(v) for c, v in L.items()}
     res = dict(ckpt=str(args.ckpt), run=str(args.run), batches=len(plan), samples=int(len(phase)),
-               probe_modes=dict(progress=PROGRESS, fix_tau=FIX_TAU, live_scaffold=LIVE_SCAFFOLD, grad_on=GRAD_ON),
+               probe_modes=dict(progress=PROGRESS, fix_tau=FIX_TAU, live_scaffold=LIVE_SCAFFOLD, grad_on=GRAD_ON,
+                                window=WINDOW),
                phase_range=[float(phase.min()), float(phase.max())], early_frac=float((phase < EARLY).mean()),
                load_info=info, mean_loss={c: float(v.mean()) for c, v in Lc.items()}, delta={})
     for c in Lc:
@@ -497,7 +499,8 @@ def ksp7_losses(policy, comp, nact, current, noise, noisy_noise, ts, done_ok=Non
     enc = policy.obs_encoder
     kw = {} if done_ok is None else dict(done_ok=done_ok)
     with _nograd(), torch.autocast('cuda', dtype=torch.bfloat16):
-        cond, aux = enc.read(None, comp, actions=nact, mode='train', current=current, **kw)
+        acts = None if WINDOW == 'prior' else nact        # P-a'' prior window: no hindsight (q = None -> w = p)
+        cond, aux = enc.read(None, comp, actions=acts, mode='train', current=current, **kw)
         noisy = policy.noise_scheduler.add_noise(nact, noisy_noise, ts)
         pred = policy.model(noisy, ts, local_cond=None, global_cond=cond)
     target = noise if policy.noise_scheduler.config.prediction_type == 'epsilon' else nact
@@ -774,15 +777,19 @@ def main():
     ap.add_argument('--progress', type=float,
                     help="KSP7 probes: encoder progress (P-a': the checkpoint's training progress, e.g. 0.154 at 2 epochs); "
                          'also pins tau to the training schedule at that progress')
+    ap.add_argument('--window', choices=('posterior', 'prior'), default='posterior',
+                    help="KSP7 pa: P-a'' window source; prior = read(..., actions=None). The loss target is unchanged; "
+                         'leak = L_prior / L_posterior - 1 from the two npz files (same batches and noise)')
     ap.add_argument('--live-scaffold', action='store_true',
                     help="KSP7 probes (P-a'): scaffold reads keys as in training with p_drop = 0")
     args = ap.parse_args()
-    global GRAD_ON, PROGRESS, FIX_TAU, LIVE_SCAFFOLD
+    global GRAD_ON, PROGRESS, FIX_TAU, LIVE_SCAFFOLD, WINDOW
     if args.grad_on:
         GRAD_ON = True
     if args.progress is not None:
         PROGRESS, FIX_TAU = float(args.progress), True
     LIVE_SCAFFOLD = bool(args.live_scaffold)
+    WINDOW = args.window
     {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc, 'pe': cmd_pe}[args.cmd](args)
 
 
