@@ -1,4 +1,4 @@
-"""Prepare and run one KSP v7.4 run (from scratch, low-data R1 protocol) on LIBERO-Gen.
+"""Prepare and run one KSP v7.5 run (from scratch, low-data R1 protocol) on LIBERO-Gen.
 
 Same data, split, shared-prompt batching (no self-pairing), official epochs (Combination 13 / Chain 7), official
 optimizer and seed (0) as the BPP R1 baseline; differences are the model (ksp7 encoder + policy), the KSP7 prompt
@@ -75,6 +75,14 @@ VARIANTS = {
     'S2_noaux': (dict(stage=2), dict(use_cf=False, necessity_weight=0.0, adaptive=False), {}),   # V9
     'S2_gapmin': (dict(stage=2, prop_gap_tokens=False), {}, {}),             # V10: gamma only in g~ + ego
     'B22_propgap_only': (dict(stage=2, relation_off=True, difference_off=True), {}, {}),   # visual gap off
+    # v7.5 matrix (docs/collaboration/design/v7_5_decision_fable.md §4 + §6); S2 = C0 (v7.5 defaults), S1 = C-S1
+    'C_B': (dict(stage=2, scaffold=True, scaffold_gp=False), {}, {}),        # scaffold on, keys without gp
+    'C_I': (dict(stage=2, scaffold=True, scaffold_gp=True, scaffold_drop_ramp=(0.03, 0.12)), {}, {}),   # transfer test
+    'C_H': (dict(stage=2, goal_unbiased=True), {}, {}),                      # H': goal group always visible
+    'C_vel': (dict(stage=2, vel_dropout=0.0), {}, {}),                       # explicit x100 velocity on
+    'C_veldrop': (dict(stage=2, vel_dropout=0.5), {}, {}),                   # explicit velocity, dropout 0.5
+    'C_nec': (dict(stage=2, nec_detach_gap=True), dict(necessity_weight=0.1), {}),   # nec-safe loss
+    'B23_goal_only': (dict(stage=2, goal_unbiased=True, window_off=True), {}, {}),   # program vs goal (Chain)
 }
 
 

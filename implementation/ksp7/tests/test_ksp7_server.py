@@ -250,7 +250,9 @@ def test_encoder_eval_filter_and_compact(stage):
                                   dict(static_layer=False, irls_normalize=False),
                                   dict(reader_bias=False, done_from_last=False),
                                   dict(prop_gap=False), dict(prop_gap_tokens=False), dict(gap_dropout=0.5),
-                                  dict(vel_dropout=0.5), dict(static_from_prompt=False), dict(gap_frame='ee')])
+                                  dict(vel_dropout=0.5), dict(static_from_prompt=False), dict(gap_frame='ee'),
+                                  dict(scaffold=True), dict(scaffold=True, scaffold_gp=False), dict(goal_unbiased=True),
+                                  dict(nec_detach_gap=True), dict(ego_prev=False), dict(vel_dropout=0.0)])
 def test_ablation_switches_run(over):
     enc = build_encoder(2, **over)
     enc.train()
@@ -517,7 +519,7 @@ def test_posterior_done_mask():
 
 
 def test_scaffold_train_vs_eval_and_necessity_feature():
-    enc = build_encoder(2)
+    enc = build_encoder(2, scaffold=True)
     prompt, n = make_prompt()
     obs = make_obs(B=2)
     enc.train()
@@ -764,3 +766,58 @@ def test_pose_gap_ee_frame_direction():
     Rz = torch.tensor([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
     dt, _ = pose_gap(Rz[None], torch.zeros(1, 3), torch.eye(3)[None], torch.tensor([[1.0, 0.0, 0.0]]), 'ee')
     assert torch.allclose(dt[0, 0], torch.tensor([0.0, -1.0, 0.0]), atol=1e-6)
+
+
+
+# ---------------------------------------------------------------------------------------------------- v7.5
+def test_velocity_removed_in_train_and_eval():
+    enc = build_encoder(2)                                            # v7.5 default vel_dropout = 1.0
+    obs = make_obs(B=2)
+    obs2 = {k: v.clone() for k, v in obs.items()}
+    obs2['ee_pos'][:, 0] -= 0.05                                      # different velocity, same latest pose
+    for train in (True, False):
+        enc.train(train)
+        with torch.no_grad():
+            a = enc.encode_current(obs)[0]
+            b = enc.encode_current(obs2)[0]
+        vel_rows = [2, 3, 7, 8]
+        assert torch.allclose(a[:, vel_rows], b[:, vel_rows])
+
+
+def test_goal_group_unbiased_bias():
+    from ksp7.modules import BiasedComposer
+    rows = dict(act=slice(10, 12), next=slice(12, 14))
+    M, group, nq = 2, 3, 16
+    w = torch.tensor([[1.0, 0.0, 0.0]])                               # all weight on key 0, none on DONE
+    b0 = BiasedComposer.build_bias(w, w, rows, nq, M, group, tau=1.0)
+    b1 = BiasedComposer.build_bias(w, w, rows, nq, M, group, tau=1.0, goal_unbiased=True)
+    goal = slice(nq + 2 * group, nq + 3 * group)
+    assert float(b0[0, 0, goal].max()) < -10 and float(b1[0, :nq, goal].abs().max()) == 0.0
+
+
+@pytest.mark.parametrize('stage', [1, 2])
+def test_ego_prev_token_sees_the_previous_frame(stage):
+    enc = build_encoder(stage)
+    enc.eval()
+    prompt, n = make_prompt()
+    obs = make_obs(B=2)
+    obs2 = {k: v.clone() for k, v in obs.items()}
+    obs2['ee_pos'][:, 0] -= 0.05                                      # only the previous frame moves
+    with torch.no_grad():
+        c = enc.compile_prompt(prompt, compact=True)
+        enc.start_filter((0.6, 0.3, 0.1))
+        a, _ = enc.read(obs, c, actions=None, mode='eval')
+        enc.start_filter((0.6, 0.3, 0.1))
+        b, _ = enc.read(obs2, c, actions=None, mode='eval')
+    assert (a - b).abs().max() > 1e-6                                 # motion reaches the cond only via gamma(t-1)
+    assert a.shape[1] == enc.output_shape()[0]
+
+
+def test_necessity_safe_feature_runs():
+    enc = build_encoder(2, nec_detach_gap=True)
+    enc.train()
+    enc.progress = 0.1
+    prompt, n = make_prompt()
+    comp = enc.compile_prompt(prompt)
+    _, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
+    assert aux['nec_feat'].shape == (3, D) and torch.isfinite(aux['nec_feat']).all()

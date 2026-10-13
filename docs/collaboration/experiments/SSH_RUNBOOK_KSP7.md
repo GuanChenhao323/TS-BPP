@@ -2,7 +2,8 @@
 
 > **状态 2026-10-12：P1 冒烟出现隐变量坍缩 → 方法升级为 v7.3（`design/v7_3_spec.md`，代码 @ 7728437，Fable 审查无阻塞）。
 > 顺序：Phase 1b 探针（v7.2 冒烟模型，可与下面并行）→ Phase 1c（v7.3 真实日程冒烟）→ 汇报 → 用户决定后 Phase 2。
-> 2026-10-13：Phase 1c 未通过（不读目标）→ v7.4（本体感受 gap + 新鲜负样本）→ **Phase 1d 并行矩阵（16 卡）** → Phase 2。**
+> 2026-10-13：Phase 1c 未通过（不读目标）→ v7.4（本体感受 gap + 新鲜负样本）→ Phase 1d（主判据过，但读取在 scaffold 里、几何坏）
+> → v7.5 → **Phase 1e（9 冒烟 + C0-full 同时跑）** → Phase 2。**
 > 给用户：把本文件**整份**交给能连 GPU 服务器的 SSH 代理。它取代 v4/v5 手册。每个阶段结束都提交结果并停下汇报；不允许自行修改方法。
 > 方法规格：`docs/collaboration/design/v7_2_FINAL_spec.md`；代码审查与修复：`design/review_v7_code_fable.md`；汇总：`docs/collaboration/CORE.md`。
 > 用户决定：**单 seed（seed 0，BPP 官方训练 seed，与 R1 一致）**；低数据协议（每任务 20+5 条），BPP 与本方法都从头训练。
@@ -165,6 +166,25 @@ Code ≥ the v7.4 commit. First `pytest -q ksp7/tests` (incl. CUDA bf16 and the 
   Probe tool before the read-out: `k7_probes.py --progress <ckpt progress> --live-scaffold` (P-a′; it currently
   hard-codes `enc.progress = 1.0`). V7 (`S1_abspose`) uses pos·5, not BPP's range normalisation (control only).
 Report `results/K7_P1d_v74_matrix.md` with one table row per variant and the §3.4 decision-table outcome; STOP.
+
+### Phase 1e — v7.5 matrix + C0-full (2026-10-13; 16 A100s; decision in ≈ 4.5 h)
+Decision doc `design/v7_5_decision_fable.md` (§4 matrix/criteria/decision table, §6 round-2 amendments); spec
+`design/v7_5_spec.md`. First `pytest -q ksp7/tests` (CUDA bf16 + v7.5 tests). Then start at once:
+* **C0-full (7 GPUs on one machine):** `--variant S2` at world size 6, official 13 epochs (no stop), hard negatives; keep
+  a copy of `latest.ckpt` after epochs 4, 6, 8 (and the final) — engineering only — and run P-a″ (both windows), P-b′,
+  P-c′ on each copy on the 7th GPU as they land. If C0 wins the matrix this run IS Phase 2.
+* **Nine 2-epoch smokes (ws1, real schedule, `--stop-after-epoch 2`, hard negatives, seed 0 unless noted):**
+  C0 `S2`; C0s1 `S2 --seed 1`; C-B `C_B`; C-I′ `C_I`; C-H′ `C_H`; C-vel `C_vel`; C-veldrop `C_veldrop`; C-nec `C_nec`;
+  C-S1 `S1`. BPP@2ep reference reused.
+* **Probe P-a″** (add to `k7_probes.py pa`): scaffold null (S2 default now), `--progress <ckpt>`, `--window posterior|prior`
+  (prior = `read(..., actions=None)`); report Δ_ss(late, low-t) and the cell loss for both, and leak = L_p/L_q − 1.
+* **Read-outs (2 epochs):** PRIMARY = q-window P-a″ Δ_ss(late, low-t) ≥ 26 %, CI lower ≥ 15 %, |other demo| < 2 %, cell
+  loss ≤ 1.05 × BPP@2ep. Secondary flags: prior-window Δ < 0.5 × q Δ; leak > 10 %. Geometry (must hold): agentview
+  conf ≥ 0.2, static_map mean ≥ 0.7, θ_av ∈ [0.93, 1.03], no constant θ; wrist conf ≥ 0.15, bottom-centre 3 cells ≥ 0.6
+  (print the 7×7 maps). Meter: S_hard ≥ 0.15 and rising; nec_acc (meter) reported. H_q / agree / kept / P-b′ / VOC /
+  transition are judged only in C0-full at ≥ 0.4T. C0-full first rollout eval: action jitter mean |a_t − a_{t−1}| ≤ 1.2 ×
+  BPP R1, timeout/stop failure class not inflated.
+Report `results/K7_P1e_v75_matrix.md` (one row per run + C0-full checkpoints + the §4.4 decision-table outcome); STOP.
 
 ### Phase 2 — main low-data runs (seed 0) — PRIORITY ORDER (user decision 2026-10-13: prove the full method works
 and beats SOTA first; ablations, S1 and analysis come only after that)

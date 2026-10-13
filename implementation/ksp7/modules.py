@@ -389,7 +389,7 @@ class BiasedComposer(nn.Module):
 
     @staticmethod
     def build_bias(w_act: torch.Tensor, w_next: torch.Tensor, rows: Dict[str, slice], n_query: int, M: int,
-                   group: int, tau: float, neg: float = -1e4) -> torch.Tensor:
+                   group: int, tau: float, neg: float = -1e4, goal_unbiased: bool = False) -> torch.Tensor:
         """w_act, w_next (B, M + 1) renormalised weights over [selected keys, DONE] -> bias (B, L, L)."""
         B = w_act.shape[0]
         G = M + 1
@@ -406,11 +406,30 @@ class BiasedComposer(nn.Module):
             bias[:, r, :n_query] = neg
             bias[:, r, r] = 0.0
             bias[:, r, mem] = expand(lw).unsqueeze(1)
+        if goal_unbiased:
+            # v7.5 arm H': the program's terminal configuration (DONE / last-key group) is always in view
+            bias[:, :n_query, L - group:L] = 0.0
         if rows.get('scaf') is not None:
             # key memory must not read the scaffold: the necessity feature (key rows after layer 1) then reflects the
             # gap path only (v7.3 review H2)
             bias[:, mem, rows['scaf']] = neg
         return bias
+
+    def first_layer_feat(self, query: torch.Tensor, mem: torch.Tensor, bias: torch.Tensor) -> torch.Tensor:
+        """Mean key-memory row after layer 1 for a separate memory (v7.5 nec-safe pass)."""
+        B, G, group, d = mem.shape
+        m = mem + self.slot.to(mem.dtype)
+        m = torch.cat([m[:, :-1], m[:, -1:] + self.done_type.to(mem.dtype)], dim=1).reshape(B, G * group, d)
+        x = torch.cat([query + self.pos.to(query.dtype), m], dim=1)
+        mask = bias.to(x.dtype).repeat_interleave(self.heads, dim=0)
+        prev = torch.backends.mha.get_fastpath_enabled()
+        torch.backends.mha.set_fastpath_enabled(False)
+        try:
+            x = self.enc.layers[0](x, src_mask=mask)
+        finally:
+            torch.backends.mha.set_fastpath_enabled(prev)
+        nq = query.shape[1]
+        return x[:, nq:nq + (G - 1) * group].float().mean(1)
 
     def forward(self, query: torch.Tensor, mem: torch.Tensor, bias: torch.Tensor):
         # query (B, Lq, d); mem (B, G, group, d) with the DONE group last; bias (B, L, L)

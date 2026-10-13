@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-13（Opus）｜当前方法：**KSP v7.4**（v7.3.1 + 本体感受 gap、新鲜负样本，见 `design/v7_4_spec.md`；从头训练）｜分支 `cvpr27-dev`
+最后更新：2026-10-13（Opus）｜当前方法：**KSP v7.5**（v7.4 − scaffold − 显式速度 − 必要性损失，+ γ(t−1)，见 `design/v7_5_spec.md`；从头训练）｜分支 `cvpr27-dev`
 
 - 规格：`design/v7_2_FINAL_spec.md`（含决策表）+ 增量 `design/v7_3_spec.md`；B 的推导：`design/v7_1_reader_relational_gap.md`；总览图：`design/v7_1_overview.html`
 - 代码审查：`design/review_v7_code_fable.md`（H1/H2/M1/M2/M4 已修）
@@ -77,7 +77,11 @@
   ×100 速度 token 是不读目标的捷径；CF/必要性负样本来自过期 ~160 步的缓存（量到的是"过期"不是"读目标"）。
 - [x] v7.4（`design/v7_4_spec.md`）：本体感受 gap（key 位姿 ⊖ 当前位姿，动作坐标系，不喂绝对量）、速度 dropout、原始 prompt 缓存 + 每步新鲜编译负样本、
   S_hard 解锁、静态图改用 prompt 自身帧、eval τ 跟随 progress。
-- [ ] 进行中：Phase 1d——4 个诊断 + 11 个冒烟变体并行（16 张 A100），约 4.5 小时出结论，决定 S2 正式跑用哪个配置。
+- [x] Phase 1d（`results/K7_P1d_v74_matrix.md`）：本体感受 gap 让读目标第一次达到 BPP 水平（V2 +65.7%，seed1 +74.7%，loss 0.83× BPP），
+  H-B 证实；但读取全在训练专用的 scaffold 里（部署协议只 +2%），必要性判别头把 agentview 对应关系压成均匀（几何崩坏），速度 token 仍是捷径。
+- [x] 与 Fable（high）两轮商讨 → v7.5（`design/v7_5_spec.md`）：去掉 scaffold、去掉显式速度（改为 γ(t−1) 的 ego_prev token）、
+  必要性头改为只计量不回传、CF 铰链在解锁后才启用；H′（目标组恒可见）作为备选臂；主判据改为 q 窗口 P-a″（无 scaffold）。
+- [ ] 进行中：Phase 1e——9 个冒烟 + C0 全程（ws6，13 epoch）同时跑；若 C0 胜出即为 Phase 2。
 - 旧条目：Phase 1c（v7.3 冒烟，旧提交）→ 报告 → v7.3.1 短冒烟；SSH 侧 GPU 同步优化分支待在最新 cvpr27-dev 上 rebase 后合并。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。
 - 风险：从头训练隐变量模型的收敛/课程敏感；单 seed 方差；真机数据尚未采集。遇到问题一律诊断并改进方案，不回退。

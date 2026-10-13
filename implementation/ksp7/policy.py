@@ -31,7 +31,9 @@ DEFAULT_TRAIN7 = dict(
     flat_start=True, beta_flat=0.5, flat_end=0.4, flat_prior_weight=0.5,          # F1 flat start
     mono_weight=0.1, rate_weight=0.1, rate_chunk=20,                               # F1 monotone + rate cap
     done_mask=True, done_margin=20,                                                # F3 DONE only in the last chunk
-    necessity_weight=0.1,                                                          # (iii)
+    necessity_weight=0.0,          # (iii) v7.5: OFF as a loss (it collapsed the correlation geometry); C-nec 0.1 + detach
+    necessity_meter=True,          # v7.5: head trained on DETACHED features, accuracy logged (no gradient into the reader)
+    cf_clock='compression',        # v7.5: the CF hinge ramps on the compression clock (0 until the S_hard unlock)
     cf_every=2,                                                                    # F2 per-sample hinge, deterministic steps
     cf_late_phase=0.4, cf_low_t_frac=0.2, cf_low_t_share=0.5,                      # v7.3.1: weight where the goal is readable
     hard_negatives=None, hard_frac=0.7,                                            # F2 {task_name: [3 neighbours]}
@@ -421,7 +423,10 @@ class KSP7Policy(DiffusionUnetPolicy):
                                     logs[name] = float(torch.corrcoef(torch.stack([e.detach(), ph]))[0, 1])
             lam = _lin(pc, c['lambda_ramp'][0], c['lambda_ramp'][1], 0.0, c['lambda_star']) if unlocked else 0.0
             loss = loss + lam * comp['gate_penalty']
-            beta_cf = _lin(progress, c['cf_ramp'][0], c['cf_ramp'][1], 0.0, c['beta_cf'])
+            if c['cf_clock'] == 'compression':
+                beta_cf = _lin(pc, c['cf_ramp'][0], c['cf_ramp'][1], 0.0, c['beta_cf']) if unlocked else 0.0
+            else:
+                beta_cf = _lin(progress, c['cf_ramp'][0], c['cf_ramp'][1], 0.0, c['beta_cf'])
             # M2: hindsight-leak meter = loss on prior-window samples vs posterior-window samples
             draw = getattr(enc, '_win_draw', None)
             if draw is not None and draw['use_prior'].shape[0] == ls_true.shape[0]:
@@ -460,12 +465,17 @@ class KSP7Policy(DiffusionUnetPolicy):
                 logs['swap_ratio_ll_hard' if is_hard else 'swap_ratio_ll_rand'] = num / max(den, 1e-8)
                 if s_step is not None:
                     logs['s_hard_step'] = s_step
-                if c['necessity_weight'] > 0 and 'nec_feat' in aux and 'nec_feat' in aux_s:
-                    d_true = enc.necessity_logit(aux['nec_feat'])
-                    d_swap = enc.necessity_logit(aux_s['nec_feat'])
+                use_nec = c['necessity_weight'] > 0 or c['necessity_meter']
+                if use_nec and 'nec_feat' in aux and 'nec_feat' in aux_s:
+                    meter = c['necessity_weight'] <= 0
+                    ft, fs = aux['nec_feat'], aux_s['nec_feat']
+                    if meter:                       # v7.5: trains only the head; the reader gets no gradient
+                        ft, fs = ft.detach(), fs.detach()
+                    d_true = enc.necessity_logit(ft)
+                    d_swap = enc.necessity_logit(fs)
                     l_nec = 0.5 * (F.binary_cross_entropy_with_logits(d_true, torch.ones_like(d_true))
                                    + F.binary_cross_entropy_with_logits(d_swap, torch.zeros_like(d_swap)))
-                    loss = loss + c['necessity_weight'] * l_nec
+                    loss = loss + (0.1 if meter else c['necessity_weight']) * l_nec
                     acc = 0.5 * ((d_true > 0).float().mean() + (d_swap < 0).float().mean())
                     logs.update(l_nec=l_nec.detach(), nec_acc=acc)
                     logs['nec_acc_hard' if is_hard else 'nec_acc_rand'] = acc

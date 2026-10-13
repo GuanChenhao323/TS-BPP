@@ -56,7 +56,8 @@ DEFAULT_KSP7: Dict = dict(
     read_slots=4,                  # act-read and next-read query slots each
     composer_tau_ramp=(0.1, 0.5), composer_tau_end=0.25,
     done_from_last=True,           # (ii) DONE read = last kept key's tokens + learned offset (False = v7.2 constant)
-    scaffold=True, scaffold_tokens=4, scaffold_drop_ramp=(0.2, 0.6),   # (iv) stage 2 training-only wide read
+    scaffold=False, scaffold_tokens=4, scaffold_drop_ramp=(0.2, 0.6),  # (iv) v7.5: OFF (it starved the windowed path)
+    scaffold_gp=True,              # v7.5 arm C-B: scaffold keys without gp
     static_layer=True,             # F4: attached / ego / independent motion layers (False = v7.2 two-layer split)
     static_delta=0.08, static_temp=0.03, static_momentum=0.99, irls_normalize=True, lam_rel=2.0,
     hard_phase_cap=0.85,           # review M5: deterministic gates at the latest from 0.85T (raw progress)
@@ -66,7 +67,10 @@ DEFAULT_KSP7: Dict = dict(
     prop_gap_tokens=True,          # gp_i tokens in key groups / scaffold keys / S1 columns (False = only g~ + ego, V10)
     gap_frame='base',              # 'base' (LIBERO OSC deltas) | 'ee' (UMI, actions relative to the current EE)
     gap_dropout=0.0,               # per-sample: gamma -> 0, gp -> null (V4)
-    vel_dropout=0.0,               # per-sample: current velocity tokens -> null (V3)
+    vel_dropout=1.0,               # v7.5: explicit velocity tokens removed (1.0 = always null); C-vel 0, C-veldrop 0.5
+    ego_prev=True,                 # v7.5: extra query token Lin(22 -> d)(sum_i w~_i gamma_i(t-1)) (motion via gap history)
+    goal_unbiased=False,           # v7.5 arm H': the DONE / last-key group is visible to every query row (bias 0)
+    nec_detach_gap=False,          # v7.5 arm C-nec: necessity feature from a layer-1 pass with the visual gap tokens detached
     static_from_prompt=True,       # M_c statistic from the prompt's own first -> post pairs (moving chunks only)
     static_motion_min=0.03,        # m of EE motion within a chunk for it to count
     abs_pose_control=False,        # S1 CONTROL ONLY (V7): absolute pose tokens as BPP (never a method candidate)
@@ -167,13 +171,15 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.mem_type_x = nn.Parameter(torch.randn(2, d) * 0.02)       # v7.4 columns: gp, absolute (control)
             if G:
                 self.s1_prog_gap = nn.Linear(G, d)
+            if G and cfg['ego_prev']:
+                self.ego_prev_tok = nn.Linear(G, d)
             if cfg['abs_pose_control']:
                 self.abs_tok = mlp(11, d, d, ln_out=True)
             din = 2 * d + G
             self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'], gain=cfg['prior_gain'])
             self.posterior = HindsightPosterior(din)
             self.prior_mlp = mlp(din, 256, 1) if cfg['mlp_prior'] else None
-            self.n_cond = 21
+            self.n_cond = 21 + (1 if (G and cfg['ego_prev']) else 0)
         elif self.stage == 2:
             self.proj_c = nn.ModuleDict({k: nn.Linear(d, dc) for k in self.rgb_keys})
             self.proj_f = nn.Linear(d, dc)
@@ -193,11 +199,14 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.prior_mlp = mlp(din, 256, 1) if cfg['mlp_prior'] else None
             self.done_gap = nn.Parameter(torch.randn(cfg['gap_tokens'], d) * 0.02)   # constant DONE / last-key offset
             self.ego_tok = nn.Linear(8 + G, d)
+            if G and cfg['ego_prev']:
+                self.ego_prev_tok = nn.Linear(G, d)
             if cfg['reader_bias']:
                 A = int(cfg['read_slots'])
                 S = int(cfg['scaffold_tokens']) if cfg['scaffold'] else 0
+                EP = 1 if (G and cfg['ego_prev']) else 0
                 self.read_slot = nn.Parameter(torch.randn(2 * A, d) * 0.02)
-                self.n_query = 10 + 2 * A + 1 + 1 + S
+                self.n_query = 10 + 2 * A + 1 + 1 + EP + S
                 self.rows = dict(act=slice(10, 10 + A), next=slice(10 + A, 10 + 2 * A),
                                  scaf=(slice(self.n_query - S, self.n_query) if S > 0 else None))
                 self.group = cfg['gap_tokens'] + 2 + (1 if (G and cfg['prop_gap_tokens']) else 0)
@@ -462,12 +471,12 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             upd = self.static_map[ci] * mom + (1.0 - mom) * stat.to(self.static_map.dtype)
             self.static_map[ci].copy_(torch.where(denom > 0, upd, self.static_map[ci]))
 
-    def _prop_gap(self, comp: dict, pose_now: tuple, width_now: torch.Tensor):
+    def _prop_gap(self, comp: dict, pose_now: tuple, width_now: torch.Tensor, apply_dropout: bool = True):
         """v7.4 gamma (B, n, 22): post and first configuration of every key relative to the current pose in the action
         frame [dt*10, (rot6d(dR) - I6)*10, (w_key - w_now)*25, |dt|*10] x {post, first}; plus the per-sample gap
         dropout mask (B,) (True = dropped)."""
         cfg = self.cfg
-        R_now, t_now = pose_now
+        R_now, t_now = pose_now[0], pose_now[1]
         feats = []
         for R_k, t_k, w_k in ((comp['R_post'], comp['t_post'], comp['w_post']),
                               (comp['R_first'], comp['t_first'], comp['w_first'])):
@@ -478,6 +487,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             feats.append(torch.cat([dt * cfg['pos_scale_chunk'], r6 * cfg['rot_scale'], dw * cfg['grip_scale'],
                                     dt.norm(dim=-1, keepdim=True) * cfg['pos_scale_chunk']], dim=-1))
         gam = torch.cat(feats, dim=-1)                                                     # (B, n, 22)
+        if not apply_dropout:
+            return gam, None
         drop = torch.zeros(gam.shape[0], dtype=torch.bool, device=gam.device)
         if self.training and float(cfg['gap_dropout']) > 0:
             # the swap read of the same step reuses the true read's mask (same samples see / miss the gap)
@@ -519,7 +530,12 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         else:
             pt = self.cur_pos(rel[..., :3] * cfg['pos_scale_step'])
             rt = self.cur_rot((rel[..., 3:] - self.i6.to(pos.dtype)) * cfg['rot_scale'])
-        if self.training and float(cfg['vel_dropout']) > 0:
+        if float(cfg['vel_dropout']) >= 1.0:
+            # v7.5: explicit velocity removed in training AND at deployment (no train/test mismatch)
+            vd = torch.ones(B, 1, 1, dtype=torch.bool, device=pt.device)
+            pt = torch.where(vd, self.vel_null[0].to(pt.dtype).expand_as(pt), pt)
+            rt = torch.where(vd, self.vel_null[1].to(rt.dtype).expand_as(rt), rt)
+        elif self.training and float(cfg['vel_dropout']) > 0:
             vd = (torch.rand(B, 1, 1, device=pt.device) < float(cfg['vel_dropout']))
             pt = torch.where(vd, self.vel_null[0].to(pt.dtype).expand_as(pt), pt)
             rt = torch.where(vd, self.vel_null[1].to(rt.dtype).expand_as(rt), rt)
@@ -530,6 +546,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         toks = toks.reshape(B, 10, -1) + self.cur_type.to(toks.dtype)
         width_now = gripper_width(grip[:, -1])
         pose_now = (rot6d_to_matrix(ori[:, -1]), pos[:, -1])
+        if pos.shape[1] >= 2:
+            pose_now = pose_now + (rot6d_to_matrix(ori[:, -2]), pos[:, -2], gripper_width(grip[:, -2]))
         return toks, pens, width_now, pose_now
 
     # ------------------------------------------------------------------------------------------- B: read
@@ -547,9 +565,16 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         only the key / gap path is swapped, so S and the hinge measure the gap path, review H2)."""
         cur, pens, width_now, pose_now = current if current is not None else self._current(obs)
         gam = drop = None
+        self._gam_prev = None
         if self.G:
             self._gap_drop_reuse = (mode == 'swap')
             gam, drop = self._prop_gap(comp, pose_now, width_now)
+            if self.cfg['ego_prev']:
+                if len(pose_now) >= 5:
+                    gp_prev, _ = self._prop_gap(comp, (pose_now[2], pose_now[3]), pose_now[4], apply_dropout=False)
+                else:
+                    gp_prev = gam
+                self._gam_prev = gp_prev * (~drop).float()[:, None, None]       # same gap-dropout samples
         if self.stage == 1:
             return self._read_s1(cur, comp, actions, mode, done_ok, gam, drop)
         return self._read_s2(cur, pens, width_now, comp, actions, mode, done_ok, scaffold_tokens, gam, drop)
@@ -654,7 +679,11 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         prog = interp_table(self.table, exp_rank).to(cur.dtype)
         if gam is not None:
             prog = prog + self.s1_prog_gap((wt[:, :n, None] * gam).sum(1)).to(cur.dtype)
-        cond = torch.cat([cur, read.to(cur.dtype), prog.unsqueeze(1)], dim=1).reshape(B, -1)
+        extra_tok = [prog.unsqueeze(1)]
+        if gam is not None and cfg['ego_prev']:
+            ep = self.ego_prev_tok((wt[:, :n, None] * self._gam_prev).sum(1).to(self.ego_prev_tok.weight.dtype))
+            extra_tok.append(ep.to(cur.dtype).unsqueeze(1))
+        cond = torch.cat([cur, read.to(cur.dtype)] + extra_tok, dim=1).reshape(B, -1)
         aux = dict(p=p, q=q, w=w, wt=wt, n=n, nec_feat=read.float().mean(1), ranks=ranks[0])
         return cond, aux
 
@@ -783,6 +812,10 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         if gam is not None:
             ego_in = torch.cat([ego_in, (wm[:, :n, None] * gam).sum(1)], dim=-1)               # window-weighted gap
         ego = self.ego_tok(ego_in.to(self.ego_tok.weight.dtype)).to(cur.dtype)
+        ego_prev = None
+        if gam is not None and cfg['ego_prev'] and cfg['reader_bias']:
+            ego_prev = self.ego_prev_tok((wm[:, :n, None] * self._gam_prev).sum(1).to(
+                self.ego_prev_tok.weight.dtype)).to(cur.dtype)
         aux = dict(p=p, q=q, w=w, wt=wt, n=n, m=m, sel=sel, ranks=ranks[0],
                    e_att=torch.stack([rel[k0]['e_att'], rel[k1]['e_att']], -1),
                    e_ego=torch.stack([rel[k0]['e_ego'], rel[k1]['e_ego']], -1),
@@ -792,7 +825,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         if cfg['reader_bias']:
             gp = (self._gp_tokens(gam, drop, cur.dtype) if (gam is not None and cfg['prop_gap_tokens']) else None)
             cond, feat, scaf = self._compose_biased(cur, comp, gap_tok, sel, wt, wn, ranks, prog, ego, valid0, last,
-                                                    scaffold_tokens, gp)
+                                                    scaffold_tokens, gp, ego_prev)
             aux['nec_feat'] = feat
             aux['scaf'] = scaf
             return cond, aux
@@ -823,7 +856,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         return cond, aux
 
     def _compose_biased(self, cur, comp, gap_tok, sel, wt, wn, ranks, prog, ego, valid0, last, scaffold_tokens=None,
-                        gp=None):
+                        gp=None, ego_prev=None):
         """v7.3 (i)/(ii)/(iv): key token groups + DONE group as composer memory, window as attention bias."""
         cfg = self.cfg
         B, M = sel.shape
@@ -837,6 +870,12 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             gp_sel = torch.gather(gp, 1, sel[..., None].expand(-1, -1, gp.shape[-1]))      # (B, M, d)
             parts.append(gp_sel.unsqueeze(2))
         groups = torch.cat(parts, dim=2) + E[sel].unsqueeze(2).to(dt)
+        groups_safe = None
+        if cfg['nec_detach_gap'] and self.training:
+            # v7.5 arm C-nec: the necessity feature must not bend the correlation geometry (P1d: the head collapsed the
+            # agentview correspondence to uniform) -> visual gap tokens detached in its own layer-1 pass
+            safe = [gap_tok.detach().to(dt)] + parts[1:]
+            groups_safe = torch.cat(safe, dim=2) + E[sel].unsqueeze(2).to(dt)
         e_done = interp_table(self.table, ranks[0].index_select(0, last) + 1.0)[0].to(dt)
         if cfg['done_from_last']:
             pos_last = (sel == last.reshape(1, 1)).float().argmax(1)             # position of the last key in sel
@@ -851,6 +890,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             const = self.done_int if gp is not None else self.done_int[:2]
             done = torch.cat([self.done_gap, const], dim=0).to(dt).unsqueeze(0).expand(B, -1, -1)
         mem = torch.cat([groups, (done + e_done).unsqueeze(1)], dim=1)          # (B, M + 1, group, d)
+        mem_safe = (torch.cat([groups_safe, (done + e_done).unsqueeze(1)], dim=1) if groups_safe is not None else None)
 
         def renorm(wall):
             ws = torch.gather(wall[:, :n], 1, sel)
@@ -860,21 +900,26 @@ class KSP7ObsEncoder(ModuleAttrMixin):
 
         A = int(cfg['read_slots'])
         bias = self.composer.build_bias(renorm(wt), renorm(wn), self.rows, self.n_query, M, self.group,
-                                        self.composer_tau())
+                                        self.composer_tau(), goal_unbiased=bool(cfg['goal_unbiased']))
         slots = self.read_slot.to(dt).unsqueeze(0).expand(B, -1, -1)
         if self.scaffold is not None and scaffold_tokens is not None:
             scaf = scaffold_tokens.detach()
         elif self.scaffold is not None:
             keys = (comp['s'] + E).to(dt)
-            if gp is not None:
+            if gp is not None and cfg['scaffold_gp']:
                 keys = keys.unsqueeze(0) + gp                                                # (B, n, d) v7.4
             scaf = self.scaffold(cur, keys, valid0, self.scaffold_drop(), self.training)
         else:
             scaf = cur.new_zeros(B, 0, cur.shape[-1])
-        query = torch.cat([cur, slots[:, :A], slots[:, A:], prog.unsqueeze(1), ego.unsqueeze(1), scaf.to(dt)], dim=1)
+        qparts = [cur, slots[:, :A], slots[:, A:], prog.unsqueeze(1), ego.unsqueeze(1)]
+        if ego_prev is not None:
+            qparts.append(ego_prev.unsqueeze(1))
+        query = torch.cat(qparts + [scaf.to(dt)], dim=1)
         if query.shape[1] != self.n_query:
             raise AssertionError(f'composer expects {self.n_query} query tokens, got {query.shape[1]}')
         out, feat = self.composer(query, mem, bias)
+        if mem_safe is not None:
+            feat = self.composer.first_layer_feat(query, mem_safe, bias)
         return out.reshape(B, -1), feat, scaf
 
     # ------------------------------------------------------------------------------------------- test-time filter
