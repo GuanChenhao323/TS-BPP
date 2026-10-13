@@ -47,3 +47,20 @@ central read-out S measures the wrong path (H2).
 1. H1 (one line + test), H2 (pass scaffold tokens; mask memory→scaffold), M1 (shared window draws) — same day.
 2. M2 logs, M4 bf16 bank, M5 gate clock, L1/L3 — before the first full run; can land after the smoke starts if the smoke is only for signals.
 3. Smoke read-out additions: `static_map` wrist bottom rows, `l_diff_pw/l_diff_qw`, `rank_phase_corr_p`, `hard_used`.
+
+## 4. Verification pass of 9d053d9..7728437 (Fable, 2026-10-12)
+No blockers. Checked: H1 local fast-path guard restores the previous flag in `finally` and the new test uses a spread
+window in eval + no_grad (would have failed before). H2: the swap read takes `aux['scaf']` detached (only the true pass
+trains the scaffold; S / L_cf / L_nec now see the key-gap path only); `bias[:, mem, scaf] = neg` wired through
+`rows['scaf']`, absent when the scaffold is off. M1: `_win_draw` is (re)drawn by the train read and reused by the swap
+read of the same step (B checked); the swap read now applies the same prior-window / jitter decisions to the swapped
+p/q — symmetric, as intended. M2: `l_diff_pw` / `l_diff_qw` appear only when both subsets are non-empty (i.e. after
+unlock), `rank_phase_corr_p` guarded against zero variance. M3: hard-argmax `still` under no_grad; fine delta scaled by
+grid/grid_fine. M4: `_BANK_KEYS` covers everything the swap read touches (`_priors`, `_relations_all`, `_read_s1/_s2`,
+`_compose_biased`); `fine=None` survives pack/unpack; the step-0 fallback `_cf_cache` keeps the full dict. M5:
+`gate_clock = progress - (shift or 0)`; while locked it equals raw progress, which is harmless because the deadline
+(0.4T) precedes the beta anneal (0.4T) and the cap 0.85T bounds the hard phase. L1 per-rank seeded RNG; L3 launcher
+guard (`--allow-random-negatives` for plumbing only) and `hard_used` log; L5 kept as is (correct: skipping the CF
+branch on one rank would desync the all_reduce).
+Non-blocking notes: (a) the true-pass scaffold tokens are detached in the swap pass, so the hinge cannot push the
+scaffold either way — intended; (b) `nec_acc_hard`/`nec_acc_rand` are per-step scalars, read them as running means.

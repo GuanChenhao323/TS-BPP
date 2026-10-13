@@ -1,8 +1,8 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-12（Opus）｜当前方法：**KSP v7.2**（Latent Key Programs + Relational Gap Reader，从头训练）｜分支 `cvpr27-dev`
+最后更新：2026-10-12（Opus）｜当前方法：**KSP v7.3**（v7.2 + 读取/训练修正，见 `design/v7_3_spec.md`；从头训练）｜分支 `cvpr27-dev`
 
-- 规格：`design/v7_2_FINAL_spec.md`（含决策表）；B 的推导：`design/v7_1_reader_relational_gap.md`；总览图：`design/v7_1_overview.html`
+- 规格：`design/v7_2_FINAL_spec.md`（含决策表）+ 增量 `design/v7_3_spec.md`；B 的推导：`design/v7_1_reader_relational_gap.md`；总览图：`design/v7_1_overview.html`
 - 代码审查：`design/review_v7_code_fable.md`（H1/H2/M1/M2/M4 已修）
 - 实验手册：`experiments/SSH_RUNBOOK_KSP7.md`（v4/v5 手册作废；v5 代码仅作参考，**不作为回退方案**）
 - 工作日志：`worklog/`；分工：`ROLES.md`
@@ -63,7 +63,9 @@
   换 prompt 不影响损失、腕部相机运动拆分退化（`results/K7_P1_smoke.md`）。
 - [x] Fable 诊断（`design/v7_3_critique_fable.md`）：根因是"读取被忽略"（凸混合窗口早期是噪声、路径深、DONE 常量），坍缩是后果；
   CF 铰链在忽略点梯度为零；腕部 similarity 拟合锁在夹爪上（需 attached 层）。
-- [ ] 下一步：Phase 1b 诊断探针（P-a/b/c/d）；用户确认后实现 v7.3（flat-start+单调、窗口改注意力偏置、DONE=最后 key、
-  prompt 必要性判别头、scaffold、自适应课程、同场景难负样本、三层运动模型）。不回退。
+- [x] 用户同意 v7.3 方向；v7.3 已实现并推送（9d053d9 + 审查修复 7728437），Fable 代码审查：无阻塞
+  （修了 eval 时 MHA fast path 把浮点 bias 当成屏蔽的严重 bug、swap 指标被 scaffold 污染等）。
+  另发现 v7.2 的 IRLS 权重总质量≈1 被 Tikhonov 压成恒等 → 腕部 ego≈0 的第二个原因，已修。
+- [ ] 下一步：Phase 1b 探针 + Phase 1c（v7.3 真实日程 2 个 epoch 冒烟 S2/S1，对照同点 BPP）；GPU 数量用户协调中。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。
 - 风险：从头训练隐变量模型的收敛/课程敏感；单 seed 方差；真机数据尚未采集。遇到问题一律诊断并改进方案，不回退。

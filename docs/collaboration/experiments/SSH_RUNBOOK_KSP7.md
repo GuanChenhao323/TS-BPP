@@ -1,6 +1,7 @@
 # SSH 实验执行手册：KSP v7.2（Latent Key Programs + Relational Gap Reader，从头训练）
 
-> **状态 2026-10-12：P1 冒烟出现隐变量坍缩 → 先做 Phase 1b 诊断；方法将升级为 v7.3（规格待定）后才进入 Phase 2。**
+> **状态 2026-10-12：P1 冒烟出现隐变量坍缩 → 方法升级为 v7.3（`design/v7_3_spec.md`，代码 @ 7728437，Fable 审查无阻塞）。
+> 顺序：Phase 1b 探针（v7.2 冒烟模型，可与下面并行）→ Phase 1c（v7.3 真实日程冒烟）→ 汇报 → 用户决定后 Phase 2。**
 > 给用户：把本文件**整份**交给能连 GPU 服务器的 SSH 代理。它取代 v4/v5 手册。每个阶段结束都提交结果并停下汇报；不允许自行修改方法。
 > 方法规格：`docs/collaboration/design/v7_2_FINAL_spec.md`；代码审查与修复：`design/review_v7_code_fable.md`；汇总：`docs/collaboration/CORE.md`。
 > 用户决定：**单 seed（seed 0，BPP 官方训练 seed，与 R1 一致）**；低数据协议（每任务 20+5 条），BPP 与本方法都从头训练。
@@ -103,6 +104,32 @@ and by diffusion timestep (lowest 20 % of timesteps vs rest), with bootstrap 95 
 * **P-c (S2 smoke ckpt)**: for agentview and wrist, the final IRLS weight map (7×7) and the per-cell residual |Δ|
   averaged over 200 (current, key) pairs; theta statistics (scale, rotation, translation); 4 overlays per camera.
 Then STOP and report.
+
+### Phase 1c — v7.3 real-schedule smoke (2026-10-12; after `git pull` to ≥ 7728437)
+Spec `design/v7_3_spec.md` (§5 smoke protocol, §8 review deltas); review `design/review_v7_3_code_fable.md`.
+1. Tests: `pytest -q ksp7/tests` (pure + server, incl. the new v7.3 tests and the CUDA bf16 test) and the eval tests;
+   all must pass. Any failure that is not a pure engineering fix → STOP and report.
+2. Hard negatives (once per suite): prepare any Combination run dir (CPU), then
+   `python $CODE/tools/ksp7/hard_negatives.py --run <prepared dir> --out $K7/hard_negatives_combination.json`.
+   Report: 10 example task → neighbours pairs with cosines, and the fraction of pairs whose task names / BDDL share the
+   initial layout (spec target ≥ 80 %). If clearly < 80 %, STOP and report (do not tune k or the feature).
+3. Smokes on the REAL schedule (no `--smoke-steps`): `--stop-after-epoch 2 --hard-negatives $K7/hard_negatives_combination.json`
+   for **S2** and **S1** (Combination). World size = the GPUs the user grants (6 preferred; with 4 the epoch has 1.5×
+   more steps per rank — fine, the schedule is relative; record it). One run at a time per GPU set.
+4. BPP reference at the same point: a BPP R1-config Combination run (same selection, seed 0, same world size) stopped
+   after epoch 2 (diagnostic only: copy the R1 launcher's prepared config and set
+   `training_state.stop_after_epoch: 2`; the formal launcher forbids it, so mark the run `diagnostic`). This replaces
+   P-d's compressed 2600-step BPP if P-d has not run yet.
+5. Probes at the stop (scripts from Phase 1b): P-a (prompt conditions) on the BPP epoch-2 model AND on S2/S1; P-b
+   (forced-window sweep) on S2/S1; P-c (IRLS weight maps + `static_map`) on S2.
+6. Report `results/K7_P1c_v73_smoke.md`: per-decile-of-run tables (every 10 % of the 2 epochs) from
+   `ksp7_train_log.rank0.jsonl` of: l_diff, l_swap, swap_ratio, use_s, use_unlock, nec_acc (+_hard/_rand, moving mean),
+   l_flat, l_mono, l_rate, rank_phase_corr, rank_phase_corr_p, H_q, H_p, agree, kept/n, composer_tau, scaffold_drop,
+   hard_used, bank_mb, e_att/e_ego/e_obj and ego_fraction per camera, static_map (wrist bottom-centre cells and
+   agentview mean), l_diff_pw/l_diff_qw if present; step time vs v7.2 S2 and vs BPP; peak memory.
+   Read-outs the spec asks for at ≈0.15T: S > 0.05 or rising; nec_acc > 0.6; rank_phase_corr_p > 0.5; H_q > 0.3;
+   no DONE mass before the last chunk; wrist static_map bottom rows > 0.7, agentview mean > 0.8.
+Then STOP and report (no Phase 2 before the user decides).
 
 ### Phase 2 — main low-data runs (seed 0)
 1. **S1 (stage 1) Combination** full run (official 13 epochs). Evaluate the final EMA:
