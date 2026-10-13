@@ -57,8 +57,9 @@ def selection_from_snapshot(plan_path, sidecar_path, suite):
                 and record['split'] == 'train' and record['task_uid'] == item['task_uid']):
             raise ValueError('Unverified or wrong-split task')
         current = Path(item['path']).stat()
+        from tsbpp.stat_identity import mtime_matches
         if (current.st_size != item['source_stat']['bytes']
-                or current.st_mtime_ns != item['source_stat']['mtime_ns']):
+                or not mtime_matches(current.st_mtime_ns, item['source_stat']['mtime_ns'])):
             raise ValueError('Canonical source changed after time audit')
         roles = {role: [e['episode_uid'] for e in record['episodes'] if e['role'] == role]
                  for role in ('train', 'val', 'test')}
