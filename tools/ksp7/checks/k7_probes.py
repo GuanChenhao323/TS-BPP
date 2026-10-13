@@ -33,6 +33,11 @@ REPO = Path(__file__).resolve().parents[3]
 for sub in ('implementation', 'tools', 'tools/ksp7/checks'):
     if str(REPO / sub) not in sys.path:
         sys.path.insert(0, str(REPO / sub))
+# K7_IMPL=<dir with ksp7/, ksp/, tsbpp/>: load the model code a checkpoint was trained with (e.g. a run's frozen
+# run_sources/<run>/implementation, or a copy with the P-b' hook) instead of the repository's current code
+import os as _os
+if _os.environ.get('K7_IMPL'):
+    sys.path.insert(0, _os.environ['K7_IMPL'])
 
 CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
 CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
@@ -75,7 +80,7 @@ def split_groups(phase, ts, n_t):
     low = ts < LOW_T_FRAC * n_t
     early = phase < EARLY
     return dict(all=np.ones_like(early), early=early, late=~early, low_t=low, high_t=~low,
-                early_low_t=early & low, early_high_t=early & ~low)
+                early_low_t=early & low, early_high_t=early & ~low, late_low_t=~early & low, late_high_t=~early & ~low)
 
 
 def task_stem(task_uid):
@@ -308,7 +313,7 @@ def cmd_pa(args):
                 obs['prompt'] = to_dev(prompt_item(env, pidx), 'cuda')
                 if args.kind == 'ksp7':
                     comp, nact, current, _ = ksp7_prepare(policy, dict(batch, obs=obs))
-                    L[c].append(ksp7_losses(policy, comp, nact, current, noise, nn_, ts)[0])
+                    L[c].append(ksp7_losses(policy, comp, nact, current, noise, nn_, ts, done_ok_for(policy, t, T))[0])
                 else:
                     L[c].append(bpp_losses(policy, dict(batch, obs=obs), noise, nn_, ts))
             meta['phase'].append(t / np.maximum(T, 1))
@@ -358,12 +363,24 @@ def ksp7_prepare(policy, batch):
     return comp, nact, current, prompt
 
 
-def ksp7_losses(policy, comp, nact, current, noise, noisy_noise, ts):
+def done_ok_for(policy, t, T):
+    """v7.3 F3 training rule (None for v7.2 or when the mask is off): DONE admissible iff t >= T - done_margin."""
+    import inspect
+    import torch
+    c = getattr(policy, 'ksp7_train_cfg', {}) or {}
+    if 'done_ok' not in inspect.signature(policy.obs_encoder.read).parameters or not c.get('done_mask', False):
+        return None
+    t, T = torch.as_tensor(t, device='cuda'), torch.as_tensor(T, device='cuda')
+    return t >= (T - float(c['done_margin']))
+
+
+def ksp7_losses(policy, comp, nact, current, noise, noisy_noise, ts, done_ok=None):
     import torch
     import torch.nn.functional as F
     enc = policy.obs_encoder
+    kw = {} if done_ok is None else dict(done_ok=done_ok)
     with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
-        cond, aux = enc.read(None, comp, actions=nact, mode='train', current=current)
+        cond, aux = enc.read(None, comp, actions=nact, mode='train', current=current, **kw)
         noisy = policy.noise_scheduler.add_noise(nact, noisy_noise, ts)
         pred = policy.model(noisy, ts, local_cond=None, global_cond=cond)
     target = noise if policy.noise_scheduler.config.prediction_type == 'epsilon' else nact
@@ -394,6 +411,8 @@ def cmd_pb(args):
         n_t = int(policy.noise_scheduler.config.num_train_timesteps)
         plan = sample_plan(env, args.batches, args.seed)
         original = enc._window_source
+        if args.mix_true and not hasattr(enc, 'probe_mix_window'):
+            raise ValueError("--mix-true needs an encoder with the P-b' hook `probe_mix_window` (v7.3.1, or K7_IMPL copy)")
         L = dict(true=[], forced_min=[], forced_max=[], forced_mean=[])
         meta = dict(phase=[], ts=[], batch=[])
         spread, early_rows, per_batch = [], [], []
@@ -404,7 +423,10 @@ def cmd_pb(args):
             noise, nn_, ts = fixed_noise(tuple(batch['action'].shape), n_t, float(policy.input_pertub), 'cuda',
                                          args.seed * 100003 + b)
             comp, nact, current, prompt = ksp7_prepare(policy, batch)
-            l_true, aux = ksp7_losses(policy, comp, nact, current, noise, nn_, ts)
+            dok = done_ok_for(policy, t, T)
+            l_true, aux = ksp7_losses(policy, comp, nact, current, noise, nn_, ts, dok)
+            if args.mix_true:                                  # P-b': progress / ego mixture fixed at the true window
+                enc.probe_mix_window = aux['wt'].detach().float()
             n = comp['n']
             keep = comp['keep'].bool().cpu().numpy()
             kept = np.flatnonzero(keep)
@@ -418,9 +440,10 @@ def cmd_pb(args):
                     return oh, oh, nxt
                 enc._window_source = src
                 try:
-                    forced[int(k)], _ = ksp7_losses(policy, comp, nact, current, noise, nn_, ts)
+                    forced[int(k)], _ = ksp7_losses(policy, comp, nact, current, noise, nn_, ts, dok)
                 finally:
                     enc._window_source = original
+            enc.probe_mix_window = None
             F_ = np.stack([forced[k] for k in forced])        # (K+1, B)
             keys = list(forced)
             sp = (F_.max(0) - F_.min(0)) / np.maximum(F_.mean(0), 1e-8)
@@ -467,7 +490,7 @@ def cmd_pb(args):
         early = dict(n=len(er), match_rate=float(np.mean([r['match'] for r in er])) if er else None,
                      argmin_done_rate=float(np.mean([r['argmin_is_done'] for r in er])) if er else None,
                      nearest_done_rate=float(np.mean([r['nearest_is_done'] for r in er])) if er else None)
-        extra = dict(spread=sp_stats, early_key=early, per_batch=per_batch)
+        extra = dict(spread=sp_stats, early_key=early, per_batch=per_batch, mix_true=bool(args.mix_true))
         summarize(args, L, meta, n_t, plan, info, 'true', extra)
         print('spread', json.dumps(sp_stats))
         print('early', json.dumps(early))
@@ -510,8 +533,9 @@ def cmd_pc(args):
             batch['obs']['prompt'] = to_dev(prompt_item(env, rec['prompt_idx']), 'cuda')
             captured.clear()
             comp, nact, current, prompt = ksp7_prepare(policy, batch)
+            dok = done_ok_for(policy, t, T)
             with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
-                enc.read(None, comp, actions=nact, mode='train', current=current)
+                enc.read(None, comp, actions=nact, mode='train', current=current, **({} if dok is None else dict(done_ok=dok)))
             if len(captured) != len(cams):
                 raise AssertionError(f'expected {len(cams)} IRLS fits per read, got {len(captured)}')
             keep = comp['keep'].bool()
@@ -538,6 +562,13 @@ def cmd_pc(args):
             if b % 20 == 0:
                 print(f'batch {b} done', flush=True)
         out = dict(ckpt=str(args.ckpt), batches=len(plan), grid=g, cameras={})
+        sm = getattr(enc, 'static_map', None)              # v7.3 F4 attached-cell map (EMA), rows = rgb_keys order
+        if sm is not None:
+            smn = sm.float().cpu().numpy().reshape(len(cams), g, g)
+            out['static_map'] = {k: dict(map=smn[i].round(3).tolist(), mean=round(float(smn[i].mean()), 4),
+                                         bottom_two_rows=round(float(smn[i][g - 2:].mean()), 4),
+                                         bottom_centre_3x3=round(float(smn[i][g - 3:, (g - 3) // 2:(g + 3) // 2].mean()), 4))
+                                 for i, k in enumerate(cams)}
         for k in cams:
             a = acc[k]
             c = max(a['count'], 1)
@@ -620,6 +651,7 @@ def main():
     ap.add_argument('--batches', type=int, default=200)
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--out', type=Path, required=True)
+    ap.add_argument('--mix-true', action='store_true', help="pb only: P-b' (probe_mix_window = true-window weights)")
     args = ap.parse_args()
     {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc}[args.cmd](args)
 
