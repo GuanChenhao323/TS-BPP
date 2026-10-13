@@ -554,6 +554,7 @@ def _bare_policy(**cfg_over):
     pol.register_buffer('use_unlock', torch.full((), -1.0, dtype=torch.float64))
     pol._cf_bank, pol._cf_cache = {}, None
     pol._hard_neg = {'A': ['B', 'C']}
+    pol._rng, pol._cf_stats = None, dict(swaps=0, hard=0)
     return pol
 
 
@@ -600,13 +601,44 @@ def test_adaptive_unlock_and_deadline():
 
 
 def test_swap_prompt_prefers_cached_hard_negatives():
-    import random
-    random.seed(0)
     pol = _bare_policy(hard_frac=1.0)
     pol._cf_bank = {'A': {'id': 'A'}, 'B': {'id': 'B'}, 'D': {'id': 'D'}}
-    picks = {pol._swap_prompt('A')['id'] for _ in range(20)}
-    assert picks == {'B'}                                             # C not cached, D not a neighbour
+    picks = {pol._swap_prompt('A')[0]['id'] for _ in range(20)}
+    assert picks == {'B'} and pol._swap_prompt('A')[1] is True        # C not cached, D not a neighbour
     pol0 = _bare_policy(hard_frac=0.0)
     pol0._cf_bank = dict(pol._cf_bank)
-    picks0 = {pol0._swap_prompt('A')['id'] for _ in range(50)}
+    picks0 = {pol0._swap_prompt('A')[0]['id'] for _ in range(50)}
     assert 'A' not in picks0 and picks0 <= {'B', 'D'}
+
+
+def test_bank_pack_roundtrip_bf16():
+    from ksp7.policy import KSP7Policy
+    comp = dict(n=3, s=torch.randn(3, 4), a_tok=torch.randn(3, 4), p_tok=torch.randn(3, 4), z=torch.ones(3),
+                keep=torch.ones(3, dtype=torch.bool), ranks=torch.arange(1., 4.), w_first=torch.zeros(3),
+                w_post=torch.zeros(3), coarse={'a': torch.randn(3, 49, 8)}, fine=torch.randn(3, 196, 8), s1sp={},
+                gate_penalty=torch.tensor(1.0), log_alpha=torch.zeros(3))
+    packed = KSP7Policy._bank_pack(comp)
+    assert 'gate_penalty' not in packed and packed['coarse']['a'].dtype == torch.bfloat16
+    un = KSP7Policy._bank_unpack(packed)
+    assert un['coarse']['a'].dtype == torch.float32 and un['fine'].dtype == torch.float32
+    assert torch.allclose(un['coarse']['a'], comp['coarse']['a'], atol=3e-2)
+
+
+def test_biased_composer_eval_equals_train_with_spread_window():
+    """Review H1: the native MHA fast path (eval, no grad) casts a float mask to bool; the composer must disable it."""
+    from ksp7.modules import BiasedComposer
+    torch.manual_seed(0)
+    rows = dict(act=slice(10, 12), next=slice(12, 14), scaf=slice(14, 16))
+    M, group, nq, d = 2, 3, 16, 32
+    comp = BiasedComposer(nq, group, d, heads=4)
+    query = torch.randn(2, nq, d)
+    mem = torch.randn(2, M + 1, group, d)
+    w = torch.tensor([[0.6, 0.4, 0.0], [0.3, 0.3, 0.4]])
+    bias = BiasedComposer.build_bias(w, w.flip(1), rows, nq, M, group, tau=0.5)
+    comp.train()
+    a, fa = comp(query, mem, bias)
+    comp.eval()
+    with torch.no_grad():
+        b, fb = comp(query, mem, bias)
+    assert torch.allclose(a, b, atol=1e-5) and torch.allclose(fa, fb, atol=1e-5)
+    assert torch.backends.mha.get_fastpath_enabled()                  # restored for everyone else

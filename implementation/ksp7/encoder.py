@@ -58,6 +58,7 @@ DEFAULT_KSP7: Dict = dict(
     scaffold=True, scaffold_tokens=4, scaffold_drop_ramp=(0.2, 0.6),   # (iv) stage 2 training-only wide read
     static_layer=True,             # F4: attached / ego / independent motion layers (False = v7.2 two-layer split)
     static_delta=0.08, static_temp=0.03, static_momentum=0.99, irls_normalize=True, lam_rel=2.0,
+    hard_phase_cap=0.85,           # review M5: deterministic gates at the latest from 0.85T (raw progress)
 )
 
 I6 = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
@@ -158,7 +159,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 S = int(cfg['scaffold_tokens']) if cfg['scaffold'] else 0
                 self.read_slot = nn.Parameter(torch.randn(2 * A, d) * 0.02)
                 self.n_query = 10 + 2 * A + 1 + 1 + S
-                self.rows = dict(act=slice(10, 10 + A), next=slice(10 + A, 10 + 2 * A))
+                self.rows = dict(act=slice(10, 10 + A), next=slice(10 + A, 10 + 2 * A),
+                                 scaf=(slice(self.n_query - S, self.n_query) if S > 0 else None))
                 self.group = cfg['gap_tokens'] + 2
                 self.composer = BiasedComposer(self.n_query, self.group, d)
                 self.scaffold = Scaffold(d, S) if cfg['scaffold'] else None
@@ -175,6 +177,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         # runtime state
         self.progress: float = 1.0
         self.compress_shift: Optional[float] = 0.0   # v7.3 (v): None = compression locked; set by the policy
+        self._win_draw: Optional[dict] = None        # v7.3 review M1: random window draws shared by the true / swap reads
         self.compiled: Optional[dict] = None
         self.belief: Optional[torch.Tensor] = None
         self.transition = (0.6, 0.3, 0.1)
@@ -249,9 +252,13 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         return F.normalize(self.proj_f(self._grid(patches, self.cfg['grid_fine'])).float(), dim=-1)
 
     # ------------------------------------------------------------------------------------------- schedules
+    def gate_clock(self) -> float:
+        """v7.3 review M5: the gate anneal runs on the compression clock (progress - shift) like lambda."""
+        return self.progress - (self.compress_shift or 0.0)
+
     def _beta(self) -> float:
         c = self.cfg
-        return _lin(self.progress, c['beta_anneal'][0], c['beta_anneal'][1], c['beta_start'], c['beta_end'])
+        return _lin(self.gate_clock(), c['beta_anneal'][0], c['beta_anneal'][1], c['beta_start'], c['beta_end'])
 
     def tau(self) -> float:
         c = self.cfg
@@ -323,7 +330,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         log_alpha = self.scorer(s.unsqueeze(0), cp).float()                    # (1, n)
         pi = expected_l0(log_alpha, beta, gamma, zeta)
         keep = hard_concrete(log_alpha, beta, gamma, zeta, stochastic=False) > 0.5
-        hard_phase = self.training and self.progress >= cfg['hard_phase_start']
+        hard_phase = self.training and (self.gate_clock() >= cfg['hard_phase_start']
+                                        or self.progress >= cfg['hard_phase_cap'])
         fixed = cfg['fixed_keep_method']
         if fixed:
             k = max(1, min(n, int(round(float(cfg['fixed_keep_fraction']) * n))))
@@ -410,15 +418,17 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         return self._current(obs)
 
     def read(self, obs: Optional[dict], comp: dict, actions: Optional[torch.Tensor] = None, mode: str = 'train',
-             current: Optional[tuple] = None, done_ok: Optional[torch.Tensor] = None) -> tuple:
+             current: Optional[tuple] = None, done_ok: Optional[torch.Tensor] = None,
+             scaffold_tokens: Optional[torch.Tensor] = None) -> tuple:
         """mode: 'train' (window from the hindsight posterior / scheduled prior), 'swap' (counterfactual: window from
         the posterior on the swapped prompt, no gradient into it), 'eval' (window from the filtered belief).
         `current` = encode_current(obs) to avoid re-encoding the same observation. done_ok (B,) bool: DONE admissible
-        for the posterior (v7.3 F3; None = always)."""
+        for the posterior (v7.3 F3; None = always). scaffold_tokens: reuse the true read's scaffold tokens (swap pass:
+        only the key / gap path is swapped, so S and the hinge measure the gap path, review H2)."""
         cur, pens, width_now = current if current is not None else self._current(obs)
         if self.stage == 1:
             return self._read_s1(cur, comp, actions, mode, done_ok)
-        return self._read_s2(cur, pens, width_now, comp, actions, mode, done_ok)
+        return self._read_s2(cur, pens, width_now, comp, actions, mode, done_ok, scaffold_tokens)
 
     def _window_source(self, p, q, mode, ranks, z, valid):
         """returns (w, w_tilde, w_next)."""
@@ -434,14 +444,22 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             w = p.detach()
         else:
             w = q
-            if mode == 'train' and self.training:
-                use_prior = torch.rand(B, 1, device=p.device) < self.prior_window_prob()
-                w = torch.where(use_prior, p.detach(), q)
         shift = torch.zeros(B, 1, device=p.device)
-        if mode == 'train' and self.training and cfg['jitter_p'] > 0:
-            j = torch.rand(B, 1, device=p.device) < cfg['jitter_p']
-            sgn = torch.where(torch.rand(B, 1, device=p.device) < 0.5, -1.0, 1.0)
-            shift = torch.where(j, sgn, shift)
+        if self.training and mode in ('train', 'swap') and q is not None:
+            draw = self._win_draw if mode == 'swap' else None
+            if draw is None or draw['use_prior'].shape[0] != B:
+                use_prior = torch.rand(B, 1, device=p.device) < self.prior_window_prob()
+                if cfg['jitter_p'] > 0:
+                    j = torch.rand(B, 1, device=p.device) < cfg['jitter_p']
+                    sgn = torch.where(torch.rand(B, 1, device=p.device) < 0.5, -1.0, 1.0)
+                    jit = torch.where(j, sgn, torch.zeros_like(sgn))
+                else:
+                    jit = torch.zeros(B, 1, device=p.device)
+                draw = dict(use_prior=use_prior, shift=jit)
+                if mode == 'train':
+                    self._win_draw = draw          # the swap read of the same step reuses these draws (review M1)
+            w = torch.where(draw['use_prior'], p.detach(), q)
+            shift = draw['shift']
         base = self._shifted_window(w, ranks, z, valid, torch.zeros_like(shift))
         wt = self._shifted_window(w, ranks, z, valid, shift, fallback=base)          # jitter off the ends -> unshifted
         base_n = self._shifted_window(w, ranks, z, valid, torch.ones_like(shift))
@@ -560,7 +578,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         m = self.static_map[ci].reshape(1, 1, g, g)
         return F.interpolate(m, size=(gf, gf), mode='nearest').reshape(-1)
 
-    def _read_s2(self, cur, pens, width_now, comp, actions, mode, done_ok=None):
+    def _read_s2(self, cur, pens, width_now, comp, actions, mode, done_ok=None, scaffold_tokens=None):
         cfg = self.cfg
         B = cur.shape[0]
         n = comp['n']
@@ -610,7 +628,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             th_sel = torch.gather(rel[self.wrist]['theta'], 1, fsel[..., None].expand(-1, -1, 4))
             rf = relational_maps(f_cur_f, f_key_f, self.coords_f, self.log_scale_f.exp(), self.gate_logit[ci].new_zeros(
                 self.coords_f.shape[0]), self._lam(), self.log_sigma[ci].exp(), 0, theta=th_sel,
-                static=(self._static_fine(ci) if cfg['static_layer'] else None), static_delta=cfg['static_delta'],
+                static=(self._static_fine(ci) if cfg['static_layer'] else None),
+                static_delta=cfg['static_delta'] * cfg['grid'] / cfg['grid_fine'],
                 static_temp=cfg['static_temp'], normalize_weights=cfg['irls_normalize'])
             hf = self.gap_enc_f(rf['gmap'], cfg['grid_fine'])                    # (B, kf, 196, c)
             gf, g = cfg['grid_fine'], cfg['grid']
@@ -632,8 +651,10 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                    conf=torch.stack([rel[k0]['conf'], rel[k1]['conf']], -1), theta=th,
                    r_att_map=torch.stack([rel[k0]['r_att'], rel[k1]['r_att']], 0))
         if cfg['reader_bias']:
-            cond, feat = self._compose_biased(cur, comp, gap_tok, sel, wt, wn, ranks, prog, ego, valid0, last)
+            cond, feat, scaf = self._compose_biased(cur, comp, gap_tok, sel, wt, wn, ranks, prog, ego, valid0, last,
+                                                    scaffold_tokens)
             aux['nec_feat'] = feat
+            aux['scaf'] = scaf
             return cond, aux
 
         # v7.2 mixture read (ablation B15)
@@ -660,7 +681,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         aux['nec_feat'] = out[:, 10:10 + 2 * cfg['gap_tokens']].float().mean(1)
         return cond, aux
 
-    def _compose_biased(self, cur, comp, gap_tok, sel, wt, wn, ranks, prog, ego, valid0, last):
+    def _compose_biased(self, cur, comp, gap_tok, sel, wt, wn, ranks, prog, ego, valid0, last, scaffold_tokens=None):
         """v7.3 (i)/(ii)/(iv): key token groups + DONE group as composer memory, window as attention bias."""
         cfg = self.cfg
         B, M = sel.shape
@@ -691,7 +712,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         bias = self.composer.build_bias(renorm(wt), renorm(wn), self.rows, self.n_query, M, self.group,
                                         self.composer_tau())
         slots = self.read_slot.to(dt).unsqueeze(0).expand(B, -1, -1)
-        if self.scaffold is not None:
+        if self.scaffold is not None and scaffold_tokens is not None:
+            scaf = scaffold_tokens.detach()
+        elif self.scaffold is not None:
             keys = (comp['s'] + E).to(dt)
             scaf = self.scaffold(cur, keys, valid0, self.scaffold_drop(), self.training)
         else:
@@ -700,7 +723,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         if query.shape[1] != self.n_query:
             raise AssertionError(f'composer expects {self.n_query} query tokens, got {query.shape[1]}')
         out, feat = self.composer(query, mem, bias)
-        return out.reshape(B, -1), feat
+        return out.reshape(B, -1), feat, scaf
 
     # ------------------------------------------------------------------------------------------- test-time filter
     def start_filter(self, transition=None):

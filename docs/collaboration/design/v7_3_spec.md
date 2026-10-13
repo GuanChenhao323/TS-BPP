@@ -65,3 +65,18 @@ Contributions stay: latent key programs (what to keep, where am I) learned from 
 with an explicit three-layer motion model (attached / ego / independent — the eye-in-hand answer to "the held object moves
 with the gripper"). The flat start, scaffold and adaptive curriculum are training devices (reported in the method's
 training section and ablated), not claims. Novelty vs PACE unchanged: no cross-demo alignment, no boundary heuristics.
+
+## 8. Code-review deltas (`review_v7_3_code_fable.md`, all applied 2026-10-12)
+* H1: the composer disables the native MHA fast path locally (eval + no-grad cast the float bias to bool). Test:
+  eval == train output at a spread window.
+* H2: the swap read reuses the true read's scaffold tokens (detached) and key-memory rows cannot attend to the
+  scaffold rows, so S, the hinge and the necessity head measure the gap path only.
+* M1: the true and swap reads share the step's random window draws (prior-window sampling, ±1 jitter).
+* M2: logs `l_diff_pw` / `l_diff_qw` (hindsight-leak meter, kill if (pw − qw)/qw ≥ 0.1 at 0.5T), `rank_phase_corr_p`.
+  Spare lever if the leak appears: a_tok dropout 0.5 inside key groups (not implemented yet).
+* M3: the M_c statistic uses the hard (argmax) correspondence; fine-level δ scaled by grid/grid_fine.
+* M4: the per-task bank keeps only swap-relevant fields, coarse/fine/s1sp in bf16; `bank_mb` logged.
+* M5: gate β anneal and hard phase run on the compression clock (progress − shift); hard phase at the latest 0.85T.
+* L1: per-rank seeded RNG for negatives; L2/L3: `nec_acc_hard` / `nec_acc_rand`, `hard_used` logged, preparation
+  fails without `--hard-negatives` (except B21 / `--allow-random-negatives`). L5 kept as is (DDP needs every rank to
+  take the CF branch on the same steps; the same-task fallback only occurs on the first steps).

@@ -135,6 +135,9 @@ def prepare(args):
         if args.hard_negatives is not None:
             hn = json.loads(Path(args.hard_negatives).read_text())
             train['hard_negatives'] = {k: list(v) for k, v in hn['neighbours'].items()}
+        elif float(train.get('hard_frac', 0.7)) > 0 and train.get('use_cf', True) and not args.allow_random_negatives:
+            raise ValueError('v7.3 needs --hard-negatives (tools/ksp7/hard_negatives.py); '
+                             'pass --allow-random-negatives only for plumbing tests (review L3)')
         if args.smoke_steps:
             train['total_train_steps'] = int(args.smoke_steps) * int(cfg.training.num_epochs)
         cfg.model.ksp7_train = train
@@ -207,6 +210,7 @@ if __name__ == '__main__':
     parser.add_argument('--smoke-steps', type=int, help='cap optimizer steps per epoch (COMPRESSED schedule; plumbing only)')
     parser.add_argument('--stop-after-epoch', type=int,
                         help='v7.3 smoke: REAL schedule, stop (and save) after this epoch (Combination ws6: 2 epochs ~ 2950 steps)')
+    parser.add_argument('--allow-random-negatives', action='store_true', help='plumbing tests only')
     parser.add_argument('--hard-negatives', type=Path,
                         help='JSON from tools/ksp7/hard_negatives.py (same-scene, other-goal tasks per training task)')
     args = parser.parse_args()

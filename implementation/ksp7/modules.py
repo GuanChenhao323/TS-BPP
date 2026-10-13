@@ -152,7 +152,11 @@ def relational_maps(f_cur: torch.Tensor, f_key: torch.Tensor, coords: torch.Tens
                       obj_hat, obj_hat.norm(dim=-1, keepdim=True), coords.expand(B, K, Na, 2), layers_hat], dim=-1)
     if gmap.is_cuda and torch.is_autocast_enabled():
         gmap = gmap.to(torch.get_autocast_gpu_dtype())          # memory: (B, K, 49, 526) in bf16
-    still = (dnorm < static_delta).float().mean(dim=(0, 1)).detach()                       # (Nb,) for the M_c EMA
+    # M_c statistic from the HARD (argmax) correspondence: with conf ~ 0.3 the soft expectation of a static cell is
+    # pulled towards its neighbours and would fail the threshold (v7.3 review M3)
+    with torch.no_grad():
+        hard = coords[p_kc.argmax(dim=2)] - coords                                        # (B, K, Nb, 2)
+        still = (hard.float().norm(dim=-1) < static_delta).float().mean(dim=(0, 1))       # (Nb,) for the M_c EMA
     return dict(gmap=gmap, theta=theta, e_att=e_att, e_ego=e_ego, e_obj=e_obj, conf=conf.mean(-1), maxcos=maxcos,
                 still=still, r_att=r_att.mean(dim=(0, 1)).detach())
 
@@ -369,6 +373,10 @@ class BiasedComposer(nn.Module):
             bias[:, r, :n_query] = neg
             bias[:, r, r] = 0.0
             bias[:, r, mem] = expand(lw).unsqueeze(1)
+        if rows.get('scaf') is not None:
+            # key memory must not read the scaffold: the necessity feature (key rows after layer 1) then reflects the
+            # gap path only (v7.3 review H2)
+            bias[:, mem, rows['scaf']] = neg
         return bias
 
     def forward(self, query: torch.Tensor, mem: torch.Tensor, bias: torch.Tensor):
@@ -380,10 +388,17 @@ class BiasedComposer(nn.Module):
         mask = bias.to(x.dtype).repeat_interleave(self.heads, dim=0)                       # (B * heads, L, L)
         nq = query.shape[1]
         feat = None
-        for i, layer in enumerate(self.enc.layers):
-            x = layer(x, src_mask=mask)
-            if i == 0:
-                feat = x[:, nq:nq + (G - 1) * group].float().mean(1)
+        # The native MHA fast path (eval, no grad, no autocast) casts a FLOAT attn_mask to bool, i.e. every non-zero
+        # bias would become "masked" (v7.3 review H1). Disable it for these layers only.
+        prev = torch.backends.mha.get_fastpath_enabled()
+        torch.backends.mha.set_fastpath_enabled(False)
+        try:
+            for i, layer in enumerate(self.enc.layers):
+                x = layer(x, src_mask=mask)
+                if i == 0:
+                    feat = x[:, nq:nq + (G - 1) * group].float().mean(1)
+        finally:
+            torch.backends.mha.set_fastpath_enabled(prev)
         return self.norm(x[:, :nq]), feat
 
 

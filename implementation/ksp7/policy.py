@@ -75,6 +75,8 @@ class KSP7Policy(DiffusionUnetPolicy):
         self._cf_bank: Dict[str, dict] = {}                                       # task_name -> detached compiled prompt
         hn = cfg.get('hard_negatives') or {}
         self._hard_neg: Dict[str, List[str]] = {str(k): [str(x) for x in v] for k, v in dict(hn).items()}
+        self._rng: Optional[random.Random] = None                                  # review L1: seeded per rank lazily
+        self._cf_stats = dict(swaps=0, hard=0)
         if self.train_diffusion_n_samples != 1:
             raise ValueError('KSP7 assumes train_diffusion_n_samples == 1 (LIBERO config)')
 
@@ -160,16 +162,58 @@ class KSP7Policy(DiffusionUnetPolicy):
         if (c['adaptive'] and float(self.use_unlock.item()) < 0 and float(self.use_s.item()) > float(c['use_threshold'])):
             self.use_unlock.fill_(max(progress, float(c['use_floor'])))
 
-    def _swap_prompt(self, task_name: Optional[str]) -> Optional[dict]:
-        """F2: a same-scene hard negative from the per-task cache with prob hard_frac, else a random other task."""
+    def _rand(self) -> random.Random:
+        if self._rng is None:
+            self._rng = random.Random(int(torch.initial_seed()) + 1009 * _rank())
+        return self._rng
+
+    _BANK_KEYS = ('n', 's', 'a_tok', 'p_tok', 'z', 'keep', 'ranks', 'w_first', 'w_post', 'coarse', 'fine', 's1sp')
+
+    @classmethod
+    def _bank_pack(cls, comp: dict) -> dict:
+        """review M4: keep only what a swap read needs; large feature maps in bf16."""
+        out = {}
+        for k in cls._BANK_KEYS:
+            v = comp.get(k)
+            if isinstance(v, dict):
+                out[k] = {kk: vv.detach().to(torch.bfloat16) for kk, vv in v.items()}
+            elif isinstance(v, torch.Tensor):
+                out[k] = v.detach().to(torch.bfloat16) if k == 'fine' else v.detach()
+            else:
+                out[k] = v
+        return out
+
+    @staticmethod
+    def _bank_unpack(entry: dict) -> dict:
+        out = dict(entry)
+        for k in ('coarse', 's1sp'):
+            if isinstance(entry.get(k), dict):
+                out[k] = {kk: vv.float() for kk, vv in entry[k].items()}
+        if isinstance(entry.get('fine'), torch.Tensor):
+            out['fine'] = entry['fine'].float()
+        return out
+
+    def _bank_mb(self) -> float:
+        tot = 0
+        for e in self._cf_bank.values():
+            for v in e.values():
+                vs = v.values() if isinstance(v, dict) else [v]
+                tot += sum(x.numel() * x.element_size() for x in vs if isinstance(x, torch.Tensor))
+        return tot / 2 ** 20
+
+    def _swap_prompt(self, task_name: Optional[str]):
+        """F2: a same-scene hard negative from the per-task cache with prob hard_frac, else a random other task.
+        -> (compiled prompt or None, is_hard). The fallback (first steps only) may be the same task: every rank must
+        take the CF branch on the same steps (DDP), so it is not skipped."""
         c = self.ksp7_train_cfg
+        rng = self._rand()
         others = [k for k in self._cf_bank if k != task_name]
         hard = [k for k in self._hard_neg.get(str(task_name), []) if k in self._cf_bank and k != task_name]
-        if hard and random.random() < float(c['hard_frac']):
-            return self._cf_bank[random.choice(hard)]
+        if hard and rng.random() < float(c['hard_frac']):
+            return self._bank_unpack(self._cf_bank[rng.choice(hard)]), True
         if others:
-            return self._cf_bank[random.choice(others)]
-        return self._cf_cache
+            return self._bank_unpack(self._cf_bank[rng.choice(others)]), False
+        return self._cf_cache, False
 
     @staticmethod
     def _expected_rank(probs: torch.Tensor, ranks: torch.Tensor, K: torch.Tensor) -> torch.Tensor:
@@ -293,14 +337,25 @@ class KSP7Policy(DiffusionUnetPolicy):
                     if T_q is not None:
                         ph = (t_q / T_q.clamp_min(1.0))
                         if ph.numel() > 2 and float(ph.std()) > 0:
-                            logs['rank_phase_corr'] = float(torch.corrcoef(torch.stack([eq.detach(), ph]))[0, 1])
+                            for name, e in (('rank_phase_corr', eq), ('rank_phase_corr_p', epr)):
+                                if float(e.detach().std()) > 0:
+                                    logs[name] = float(torch.corrcoef(torch.stack([e.detach(), ph]))[0, 1])
             lam = _lin(pc, c['lambda_ramp'][0], c['lambda_ramp'][1], 0.0, c['lambda_star']) if unlocked else 0.0
             loss = loss + lam * comp['gate_penalty']
             beta_cf = _lin(progress, c['cf_ramp'][0], c['cf_ramp'][1], 0.0, c['beta_cf'])
             step0 = int(self.ksp_step.item())
-            swap = self._swap_prompt(task_name) if c['use_cf'] else None
+            swap, is_hard = self._swap_prompt(task_name) if c['use_cf'] else (None, False)
+            # M2: hindsight-leak meter = loss on prior-window samples vs posterior-window samples
+            draw = getattr(enc, '_win_draw', None)
+            if draw is not None and draw['use_prior'].shape[0] == ls_true.shape[0]:
+                up = draw['use_prior'].reshape(-1)
+                if up.any() and (~up).any():
+                    logs.update(l_diff_pw=float(ls_true[up].mean()), l_diff_qw=float(ls_true[~up].mean()))
             if swap is not None and step0 % int(c['cf_every']) == 0:
-                cond_s, aux_s = enc.read(None, swap, actions=nactions, mode='swap', current=current, done_ok=done_ok)
+                cond_s, aux_s = enc.read(None, swap, actions=nactions, mode='swap', current=current, done_ok=done_ok,
+                                         scaffold_tokens=aux.get('scaf'))
+                self._cf_stats['swaps'] += 1
+                self._cf_stats['hard'] += int(is_hard)
                 l_swap, ls_swap, _ = diff_loss(cond_s)
                 early = torch.ones_like(ls_true)
                 if t_q is not None and T_q is not None:
@@ -319,12 +374,13 @@ class KSP7Policy(DiffusionUnetPolicy):
                     l_nec = 0.5 * (F.binary_cross_entropy_with_logits(d_true, torch.ones_like(d_true))
                                    + F.binary_cross_entropy_with_logits(d_swap, torch.zeros_like(d_swap)))
                     loss = loss + c['necessity_weight'] * l_nec
-                    logs.update(l_nec=float(l_nec.detach()),
-                                nec_acc=float(0.5 * ((d_true > 0).float().mean() + (d_swap < 0).float().mean())))
+                    acc = float(0.5 * ((d_true > 0).float().mean() + (d_swap < 0).float().mean()))
+                    logs.update(l_nec=float(l_nec.detach()), nec_acc=acc)
+                    logs['nec_acc_hard' if is_hard else 'nec_acc_rand'] = acc
             det = _detach(comp)
             self._cf_cache = det
             if task_name is not None:
-                self._cf_bank[str(task_name)] = det
+                self._cf_bank[str(task_name)] = self._bank_pack(det)
             loss = loss + enc.touch()
             if progress >= float(c['trans_start']):     # sharp posteriors only (hard-gate phase); rank-0 buffer
                 self._update_transitions(batch, aux, comp)
@@ -339,7 +395,9 @@ class KSP7Policy(DiffusionUnetPolicy):
                             tau=enc.tau(), prior_window=enc.prior_window_prob(), transition=list(self.transition()),
                             w_entropy=float(-(aux['wt'] * aux['wt'].clamp_min(1e-8).log()).sum(1).mean()),
                             use_s=float(self.use_s.item()), use_unlock=float(self.use_unlock.item()),
-                            compress_shift=(shift if unlocked else None), bank=len(self._cf_bank))
+                            compress_shift=(shift if unlocked else None), bank=len(self._cf_bank),
+                            bank_mb=round(self._bank_mb(), 1), gate_clock=enc.gate_clock() if hasattr(enc, 'gate_clock') else None,
+                            hard_used=(self._cf_stats['hard'] / max(1, self._cf_stats['swaps'])))
                 if hasattr(enc, 'composer_tau'):
                     logs.update(composer_tau=enc.composer_tau(), scaffold_drop=enc.scaffold_drop())
                 for k in ('e_att', 'e_ego', 'e_obj', 'conf'):
