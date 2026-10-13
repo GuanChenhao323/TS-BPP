@@ -602,12 +602,21 @@ def test_adaptive_unlock_and_deadline():
     assert unlocked and shift == pytest.approx(0.3) and float(pol2.use_unlock) == pytest.approx(0.4)
 
 
+def _bank_stub(pol):
+    # v7.4: _swap_prompt compiles the raw bank entry with the encoder's camera keys (_bank_load); this test checks only
+    # WHICH entry is chosen, so the bare policy gets a camera-key stub and an identity loader
+    import types
+    pol.obs_encoder = types.SimpleNamespace(rgb_keys=['agentview_rgb', 'eye_in_hand_rgb'])
+    pol._bank_load = lambda entry, rgb: entry
+    return pol
+
+
 def test_swap_prompt_prefers_cached_hard_negatives():
-    pol = _bare_policy(hard_frac=1.0)
+    pol = _bank_stub(_bare_policy(hard_frac=1.0))
     pol._cf_bank = {'A': {'id': 'A'}, 'B': {'id': 'B'}, 'D': {'id': 'D'}}
     picks = {pol._swap_prompt('A')[0]['id'] for _ in range(20)}
     assert picks == {'B'} and pol._swap_prompt('A')[1] is True        # C not cached, D not a neighbour
-    pol0 = _bare_policy(hard_frac=0.0)
+    pol0 = _bank_stub(_bare_policy(hard_frac=0.0))
     pol0._cf_bank = dict(pol._cf_bank)
     picks0 = {pol0._swap_prompt('A')[0]['id'] for _ in range(50)}
     assert 'A' not in picks0 and picks0 <= {'B', 'D'}
