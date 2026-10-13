@@ -117,3 +117,53 @@ transition p(+1 per cycle) > 0.05; VOC_prior > 0.5 on training episodes (from th
   reader path is the problem and 3.2(i)–(iv) are mandatory. Either way run both.
 * P-e (cheap, from the existing logs): correlate kept/n with l_swap − l_diff over deciles in the next run; the gate
   must stop pruning once S > 0.
+
+## 5. After P1b (Fable, 2026-10-13): soft-argmax contraction, CF weighting, Phase 1c read-outs
+Source: `results/K7_P1b_probes.md` @ 19b0b56.
+
+(1) Contraction diagnosis: agreed. μ(b) = Σ_a p_kc[b,a] x_a with p = peak mass m at the true cell + diffuse rest gives
+μ ≈ m·x_true + (1−m)·x̄ (x̄ ≈ 0): on a static camera Δ(b) = (m−1)·x_b, i.e. a spurious similarity with scale ≈ m < 1
+(agentview 0.925) and a field that "converges" to the centre everywhere (the wrist overlays). It is a bias of the
+estimator, independent of Tikhonov, and it also feeds r_att/|Δ| (not the hard-argmax `still`, which is unaffected).
+Fix: LOCAL soft-argmax — μ(b) = Σ_{a ∈ N3(a*)} p[b,a] x_a / Σ_{a ∈ N3(a*)} p[b,a], a* = argmax_a p[b,a], N3 = 3×3
+neighbourhood clipped at the grid border; gradient through p inside the window; same window on the fine grid. Prefer
+this over temperature sharpening alone (sharpening reduces the bias only asymptotically and starves the gradient) and
+over hard argmax + parabolic refinement (no gradient to p outside the refinement). Keep conf = max p and mutual as
+they are, and ADD the local mass m_loc(b) = Σ_{N3} p[b,a] as a gap-map channel and as a factor of the ego-fit weight
+(w_pre = conf·mutual·m_loc·σ(G)): a bimodal map (two identical bowls) then gives a committed location with low m_loc
+rather than a mid-point blur. Config `local_argmax=True`; v7.2 path = ablation. Test as proposed (diffuse p with the
+peak on the identity correspondence: |θ − I|∞ < 0.02, mean |Δ| < 0.05; the old estimator gives scale ≈ m). Re-run P-c
+afterwards (P-c'): expect agentview scale 1 ± 0.02 and a non-converging wrist field; if the wrist field is still large,
+THAT is poor association and the temperature/feature projection is the next lever.
+
+(2) What P1b changes beyond the fix:
+* CF weighting points the wrong way for same-scene negatives. 163/164 neighbour pairs share the pick location and differ
+  in the place target, so the expert actions are identical in the approach phase: the hinge on early queries demands
+  ℓ_swap ≥ ℓ_true + 10% where the correct prediction is the same under both prompts — a (small, β_cf·m) but systematic
+  pressure to act worse when the prompt differs in a way that does not matter yet. BPP's own sensitivity: early +26%,
+  late +504%, low-t +45% vs high-t +13.5%. Proposal: ω_b = 1 + 1[t/T ≥ 0.4] + 1[diffusion t < 10 of 50] (max 3) for
+  same-scene negatives, ω_b = 1 for other-scene negatives; margin m_b = 0.1·sg ℓ_b for t/T ≥ 0.4, m_b = 0 for early
+  same-scene samples (the hinge then only forbids the swapped prompt from being BETTER, which is always legitimate).
+  On CF steps draw the diffusion timesteps for half the batch from t < 10 (same timesteps in both passes); the true
+  L_diff keeps its usual estimator on non-CF steps, so the importance shift is mild and symmetric.
+* S for the unlock should be measured where the goal is readable: S_low = EMA of (ℓ_swap − ℓ_true)/ℓ_true over
+  low-t samples (all phases; BPP reference at convergence +45% early, +720% late), threshold 0.05 unchanged; log S_all
+  as before. Both are gap-path-only after H2.
+* P-a "same task, other demo" ≈ 0 for BPP is the invariance a key reader must keep: add it to the eval and to the
+  smoke read-out (|Δ| < 2%), and keep the different-task key swap as the sensitivity metric.
+* P-b: agreed that the spread measured the ordinal/progress/ego channel. P-b' as proposed (probe_mix_window holds
+  prog and ego at their true-window values; the forced window drives only the bias/DONE group) measures content +
+  intent reading; the primary criterion remains P-a style Δ on the checkpoint, P-b' is secondary.
+* Nothing else in v7.3 changes: F1/F3 (DONE = 100% of posteriors in v7.2) and F4 (46% wrist weight on the gripper)
+  are confirmed as targets; the scheduler/warm-up finding is a protocol fact (next bullet).
+
+(3) Phase 1c read-outs after P-d. All 2600-step smokes sat inside LR warm-up (≤ 45% of peak); the ws6 2-epoch smoke
+(≈ 2950 steps, warm-up ≈ 960) is past it, and the unlock floor 0.1T ≈ 1900 steps is too. But BPP at matched steps is
+the only calibration we have, so: (a) run the paired BPP 2-epoch smoke (runbook `bpp_smoke --stop-after-epoch 2`) and
+P-a on both checkpoints; the v7.3 criterion is RELATIVE: Δ_v7.3(same scene, late, low-t) ≥ 0.5 × Δ_BPP(same scene,
+late, low-t), and |Δ(same task, other demo)| < 2%; (b) if Δ_BPP(same scene, late, low-t) < 2% at 2950 steps, the smoke
+cannot judge the reader — extend both to 4 epochs before any decision (cost ≈ 2 × 1.1 h at ws6); (c) keep from the
+spec: nec_acc_hard > 0.6 (running mean), rank_phase_corr_p > 0.5, H_q > 0.3, p(DONE) < 0.1 for t < T − 20; (d) add:
+`static_map` wrist rows 5–6 > 0.7 and agentview mean > 0.8; agentview θ scale within 1 ± 0.02 once local_argmax is in
+(0.93 before); ego_fraction wrist > agentview; `hard_used` ≈ 0.7; S_low rising; (e) do not read S_all < 0.05 at
+0.15T as a failure if (a) shows BPP itself is weak there.

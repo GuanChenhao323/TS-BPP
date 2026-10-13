@@ -71,7 +71,7 @@ def test_correlation_permutation_invariance():
     cos_a = torch.einsum('bad,bkcd->bkac', f_cur, f_key)
     cos_b = torch.einsum('bad,bkcd->bkac', f_cur, f_key[:, :, perm])
     assert torch.allclose(cos_a[..., perm], cos_b, atol=1e-6)
-    assert a['gmap'].shape == (1, 1, 49, 2 * 32 + 14)
+    assert a['gmap'].shape == (1, 1, 49, 2 * 32 + 15)
 
 
 def test_ego_object_split_held_object():
@@ -421,7 +421,7 @@ def test_three_layer_split_attached_rows():
     assert abs(float(r['theta'][0, 0, 2]) - step) < 0.05            # ego = the background translation
     assert float(r['e_att'][0, 0]) < 1e-3                            # attached cells do not move
     assert float(r['e_ego'][0, 0]) > 0.02                            # the camera motion is now ego, not object
-    layers = r['gmap'][0, 0, :, -3:]                                 # warped [r_att, r_ego, r_ind]
+    layers = r['gmap'][0, 0, :, -4:-1]                               # warped [r_att, r_ego, r_ind] (then m_loc)
     bottom = torch.arange(5 * g, 7 * g)
     assert float(layers[bottom, 0].mean()) > 0.8
     assert float(layers[:4 * g, 1].mean()) > 0.5
@@ -642,3 +642,39 @@ def test_biased_composer_eval_equals_train_with_spread_window():
         b, fb = comp(query, mem, bias)
     assert torch.allclose(a, b, atol=1e-5) and torch.allclose(fa, fb, atol=1e-5)
     assert torch.backends.mha.get_fastpath_enabled()                  # restored for everyone else
+
+
+def test_local_soft_argmax_removes_contraction_bias():
+    """v7.3.1 (critique §5): a diffuse but correctly peaked association contracts the global soft-argmax (mu ~ m x),
+    i.e. a spurious scale < 1 (P1b: agentview 0.925); the local 3x3 soft-argmax does not."""
+    g = 7
+    xy = grid_coords(g)
+    f_cur, f_key = _shifted_scene(g, held_rows=())
+    step = 2.0 / g
+    kw = dict(coords=xy, scale=torch.tensor(6.0), gate_logit=torch.zeros(49), lam=2.0, sigma=torch.tensor(0.15),
+              irls_steps=3)
+    loc = relational_maps(f_cur, f_key, local_argmax=True, **kw)
+    glo = relational_maps(f_cur, f_key, local_argmax=False, **kw)
+    th_l, th_g = loc['theta'][0, 0], glo['theta'][0, 0]
+    assert abs(float(th_l[2]) - step) < 0.03 and abs(float(th_l[0]) - 1.0) < 0.03
+    assert float(th_g[0]) < 0.9                                        # the old estimator's contraction
+    assert float(loc['m_loc'].min()) > 0.0 and loc['gmap'].shape[-1] == 2 * 32 + 15
+
+
+def test_probe_mix_window_fixes_progress_and_ego():
+    enc = build_encoder(2)
+    enc.eval()
+    prompt, n = make_prompt()
+    obs = make_obs(B=2)
+    with torch.no_grad():
+        c = enc.compile_prompt(prompt, compact=True)
+        K = c['n']
+        e0 = torch.zeros(1, K + 1)
+        e0[0, 0] = 1.0
+        eK = torch.zeros(1, K + 1)
+        eK[0, K - 1] = 1.0
+        enc.probe_mix_window = e0
+        a, _ = _read_with_window(enc, c, obs, e0)
+        b, _ = _read_with_window(enc, c, obs, eK)
+        enc.probe_mix_window = None
+    assert (a - b).abs().max() > 1e-6          # still differs through the key content / bias, not progress / ego

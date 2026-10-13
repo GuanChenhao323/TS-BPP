@@ -80,3 +80,17 @@ training section and ablated), not claims. Novelty vs PACE unchanged: no cross-d
 * L1: per-rank seeded RNG for negatives; L2/L3: `nec_acc_hard` / `nec_acc_rand`, `hard_used` logged, preparation
   fails without `--hard-negatives` (except B21 / `--allow-random-negatives`). L5 kept as is (DDP needs every rank to
   take the CF branch on the same steps; the same-task fallback only occurs on the first steps).
+
+## 9. v7.3.1 (2026-10-13, after P1b; critique §5) — behind flags, applied from the next run
+* **Local soft-argmax** (`local_argmax=True`): association position = soft-argmax in the 3×3 neighbourhood of the argmax
+  (renormalised). Removes the contraction bias of the global soft-argmax (P1b: agentview θ scale 0.925, converging wrist
+  field). Local mass m_loc multiplies the ego-fit weights and is a gap channel (527 channels).
+* **CF weighting where the goal is readable** (P1b: BPP's prompt effect early +26 % vs late +504 %, low-t +45 % vs high-t
+  +13.5 %; 163/164 same-scene neighbours share the pick and differ only in the place target). Same-scene negatives:
+  ω = 1 + 1[t/T ≥ 0.4] + 1[diffusion t < 0.2 T_diff] (max 3), margin 0.1·sg ℓ only for t/T ≥ 0.4 (early: margin 0, the
+  hinge only forbids the swap from being better). Random negatives: ω = 1, margin everywhere. On CF steps half of the
+  samples draw a low diffusion timestep (both passes share them).
+* **Unlock on S_low**: the adaptive curriculum uses the swap gap on low-noise samples (`swap_ratio_low`); `swap_ratio`
+  (all samples) is still logged.
+* Diagnostics: `probe_mix_window` holds the progress / ego mixture fixed for P-b'. Invariance read-out: same task / other
+  demo |Δ| < 2 % (BPP R1: 0.03 %).

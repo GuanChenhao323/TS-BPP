@@ -16,7 +16,7 @@
 ## 2. 基线
 | 系统 | Chain | Combination |
 |---|---|---|
-| BPP R1（低数据，从头，seed 0）——主对照 | 76.0% | 60.6% |
+| BPP R1（低数据，从头，seed 0）——主对照 | 76.0%（Chain 配对评测待做） | 64.2%（eval_run 500 ep，r0；r1 域 63.2%；正式评测 60.6%） |
 | BPP 作者 checkpoint（全量数据） | 86.8% | 78.4% |
 | PACE 论文（其协议，其 BPP 88.9/79.1） | 94.0% | 83.3% |
 
@@ -39,7 +39,7 @@
 ## 5. 实验与判据（手册 KSP7）
 - P0 测试/数据检查（含 BPP issue #3 Combination 重叠核实）→ P1 冒烟（步时 ≤1.2× BPP，显存）→
   P2 S1/S2 Combination、S2/S1 Chain（seed 0；≥500 episodes + PACE 10×10）；BPP R1 用同协议重评。
-- GO：S1 Combination ≥ 63.6 且先验-后验一致率 ≥ 0.70；S2 ≥ S1+3 或放错位/抓错 −30%。
+- GO：S1 Combination ≥ 67.2（配对基线 64.2 + 3）且先验-后验一致率 ≥ 0.70；S2 ≥ S1+3 或放错位/抓错 −30%。
 - **未达标时的原则（用户 2026-10-12 决定）：绝不回退到旧方法/更简单的方法。** 停下 → 用日志诊断（H_q、H_p、agree、l_cf 与 l_swap、kept、
   ego_fraction、失败分类）找出原因 → Fable + Opus 修改方案 → 用户确认 → 重跑。
 - 消融：B1 关系、B2 差异、B3 有序先验、B4 窗口、B5 事后、B6 相机/物体拆分、B7 反事实、B8 事件帧、B11 变化点 key、B12 精细层、B13 门；
@@ -66,6 +66,10 @@
 - [x] 用户同意 v7.3 方向；v7.3 已实现并推送（9d053d9 + 审查修复 7728437），Fable 代码审查：无阻塞
   （修了 eval 时 MHA fast path 把浮点 bias 当成屏蔽的严重 bug、swap 指标被 scaffold 污染等）。
   另发现 v7.2 的 IRLS 权重总质量≈1 被 Tikhonov 压成恒等 → 腕部 ego≈0 的第二个原因，已修。
-- [ ] 下一步：Phase 1b 探针 + Phase 1c（v7.3 真实日程 2 个 epoch 冒烟 S2/S1，对照同点 BPP）；GPU 数量用户协调中。
+- [x] Phase 1b 探针（`results/K7_P1b_probes.md`）：BPP R1 读的是 prompt 里的目标（同场景异目标 early +26%、异场景 +361%、同任务他 demo 0%）
+  → Combination 上 prompt 必须读；v7.2 什么都没读；压缩日程是共同原因（且 2600 步冒烟全程在 LR warmup 内）；腕部权重 46% 在夹爪上。
+- [x] v7.3.1（Fable §5）：局部 soft-argmax（去掉全局 soft-argmax 的收缩偏差，agentview 假 scale 0.925）、CF 权重偏向后段/低噪声、
+  用低噪声样本的 S 解锁。
+- [ ] 进行中：Phase 1c（v7.3 冒烟，旧提交）→ 报告 → v7.3.1 短冒烟；SSH 侧 GPU 同步优化分支待在最新 cvpr27-dev 上 rebase 后合并。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。
 - 风险：从头训练隐变量模型的收敛/课程敏感；单 seed 方差；真机数据尚未采集。遇到问题一律诊断并改进方案，不回退。

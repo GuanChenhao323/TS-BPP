@@ -85,7 +85,7 @@ def relational_maps(f_cur: torch.Tensor, f_key: torch.Tensor, coords: torch.Tens
                     gate_logit: torch.Tensor, lam: float, sigma: torch.Tensor, irls_steps: int,
                     theta: Optional[torch.Tensor] = None, static: Optional[torch.Tensor] = None,
                     static_delta: float = 0.08, static_temp: float = 0.03,
-                    normalize_weights: bool = True) -> Dict[str, torch.Tensor]:
+                    normalize_weights: bool = True, local_argmax: bool = True) -> Dict[str, torch.Tensor]:
     """Association + three-layer motion split + gap-map channels for one camera (v7.2 §3.2–3.5, v7.3 §F4).
 
     f_cur (B, Na, dc) current cells (l2-normalised); f_key (B, K, Nb, dc) key post-frame cells (l2-normalised; K keys,
@@ -101,14 +101,28 @@ def relational_maps(f_cur: torch.Tensor, f_key: torch.Tensor, coords: torch.Tens
     With normalize_weights the association weights are rescaled to mean 1 (before removing attached cells) for the
     Tikhonov-to-identity solve, so `lam` is in units of cells (v7.2 used raw weights of total mass ~1, which let
     lam = 0.5 pull theta to identity regardless of the evidence: P1 finding).
-    Returns the gap map G (B, K, N, 2 dc + 14) and per-key statistics.
+    v7.3.1 local soft-argmax (critique §5): the global soft-argmax mu = sum_a p(a) x_a contracts towards the grid
+    centroid when p is diffuse (mu ~ m x_true), i.e. a spurious scale < 1 on a static camera (P1b: agentview 0.925)
+    and a "converging" wrist field. With local_argmax mu is the soft-argmax restricted to the 3x3 neighbourhood of
+    the argmax cell (renormalised; gradient through p in the window); the local mass m_loc is an extra gap channel
+    and multiplies the ego-fit weights (a bimodal match -> committed position + low m_loc, not a blurred midpoint).
+    Returns the gap map G (B, K, N, 2 dc + 15) and per-key statistics.
     """
     cos = torch.einsum('bad,bkcd->bkac', f_cur, f_key)                  # (B, K, Na, Nb): a = current, c = key cell
     logits = cos * scale
     p_kc = logits.softmax(dim=2)                                         # over current cells a, for each key cell c
     p_ck = logits.softmax(dim=3)                                         # over key cells c, for each current cell a
     coords = coords.to(f_cur.dtype)
-    mu = torch.einsum('bkac,ax->bkcx', p_kc, coords)                     # where key cell c is now
+    if local_argmax:
+        nb = neighbour_mask(coords).to(p_kc.dtype)                       # (Na, Na): a, a' within one cell (3x3)
+        amax = p_kc.argmax(dim=2)                                        # (B, K, Nb)
+        win = nb[amax].permute(0, 1, 3, 2)                               # (B, K, Na, Nb): a in N3(argmax_c)
+        pw = p_kc * win
+        m_loc = pw.sum(dim=2)                                            # (B, K, Nb)
+        mu = torch.einsum('bkac,ax->bkcx', pw, coords) / m_loc.clamp_min(1e-8).unsqueeze(-1)
+    else:
+        m_loc = torch.ones_like(p_kc[:, :, 0])
+        mu = torch.einsum('bkac,ax->bkcx', p_kc, coords)                 # where key cell c is now
     conf = p_kc.amax(dim=2)                                              # (B, K, Nb)
     mutual = (p_kc * p_ck).sum(dim=2)                                    # (B, K, Nb)
     delta = mu - coords                                                  # (B, K, Nb, 2)
@@ -117,7 +131,7 @@ def relational_maps(f_cur: torch.Tensor, f_key: torch.Tensor, coords: torch.Tens
         r_att = static.float().clamp(0.0, 1.0) * torch.sigmoid((static_delta - dnorm) / static_temp)
     else:
         r_att = torch.zeros_like(dnorm)
-    w_pre = (conf * mutual * torch.sigmoid(gate_logit).to(conf.dtype)).float()
+    w_pre = (conf * mutual * torch.sigmoid(gate_logit).to(conf.dtype)).float() * m_loc.float()
     if normalize_weights:
         # normalise BEFORE removing the attached cells: if most cells are attached (static camera), the remaining
         # mass is small and the Tikhonov term keeps theta at identity, as it should
@@ -145,11 +159,13 @@ def relational_maps(f_cur: torch.Tensor, f_key: torch.Tensor, coords: torch.Tens
     d_hat, ego_hat, obj_hat = warp(delta), warp(ego), warp(obj)
     layers_hat = warp(torch.stack([r_att, r_ego, r_ind], dim=-1).to(p_ck.dtype))           # (B, K, Na, 3)
     mut_hat = torch.einsum('bkac,bkc->bka', p_ck, mutual)
+    mloc_hat = torch.einsum('bkac,bkc->bka', p_ck, m_loc.to(p_ck.dtype))
     maxcos = cos.amax(dim=3)
     B, K, Na, _ = f_tilde.shape
     fc = f_cur.unsqueeze(1).expand(B, K, Na, f_cur.shape[-1])
     gmap = torch.cat([fc - f_tilde, fc * f_tilde, maxcos.unsqueeze(-1), mut_hat.unsqueeze(-1), d_hat, ego_hat,
-                      obj_hat, obj_hat.norm(dim=-1, keepdim=True), coords.expand(B, K, Na, 2), layers_hat], dim=-1)
+                      obj_hat, obj_hat.norm(dim=-1, keepdim=True), coords.expand(B, K, Na, 2), layers_hat,
+                      mloc_hat.unsqueeze(-1)], dim=-1)
     if gmap.is_cuda and torch.is_autocast_enabled():
         gmap = gmap.to(torch.get_autocast_gpu_dtype())          # memory: (B, K, 49, 526) in bf16
     # M_c statistic from the HARD (argmax) correspondence: with conf ~ 0.3 the soft expectation of a static cell is
@@ -158,10 +174,26 @@ def relational_maps(f_cur: torch.Tensor, f_key: torch.Tensor, coords: torch.Tens
         hard = coords[p_kc.argmax(dim=2)] - coords                                        # (B, K, Nb, 2)
         still = (hard.float().norm(dim=-1) < static_delta).float().mean(dim=(0, 1))       # (Nb,) for the M_c EMA
     return dict(gmap=gmap, theta=theta, e_att=e_att, e_ego=e_ego, e_obj=e_obj, conf=conf.mean(-1), maxcos=maxcos,
-                still=still, r_att=r_att.mean(dim=(0, 1)).detach())
+                still=still, r_att=r_att.mean(dim=(0, 1)).detach(), m_loc=m_loc.mean(-1))
 
 
-GAP_EXTRA_CHANNELS = 14      # maxcos, mutual, d(2), ego(2), obj(2), |obj|, coords(2), r_att, r_ego, r_ind
+GAP_EXTRA_CHANNELS = 15      # maxcos, mutual, d(2), ego(2), obj(2), |obj|, coords(2), r_att, r_ego, r_ind, m_loc
+
+
+_NB_CACHE: Dict[tuple, torch.Tensor] = {}
+
+
+def neighbour_mask(coords: torch.Tensor) -> torch.Tensor:
+    """(N, N) bool: cells within one grid step (3x3 neighbourhood, clipped at the border) of a regular grid."""
+    key = (coords.shape[0], str(coords.device))
+    m = _NB_CACHE.get(key)
+    if m is None:
+        g = int(round(math.sqrt(coords.shape[0])))
+        step = 2.0 / g
+        d = (coords.float().unsqueeze(1) - coords.float().unsqueeze(0)).abs().amax(-1)
+        m = d < 1.5 * step
+        _NB_CACHE[key] = m
+    return m
 
 
 class GapEncoder(nn.Module):

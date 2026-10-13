@@ -59,6 +59,7 @@ DEFAULT_KSP7: Dict = dict(
     static_layer=True,             # F4: attached / ego / independent motion layers (False = v7.2 two-layer split)
     static_delta=0.08, static_temp=0.03, static_momentum=0.99, irls_normalize=True, lam_rel=2.0,
     hard_phase_cap=0.85,           # review M5: deterministic gates at the latest from 0.85T (raw progress)
+    local_argmax=True,             # v7.3.1: local soft-argmax for the association (no contraction bias)
 )
 
 I6 = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
@@ -178,6 +179,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         self.progress: float = 1.0
         self.compress_shift: Optional[float] = 0.0   # v7.3 (v): None = compression locked; set by the policy
         self._win_draw: Optional[dict] = None        # v7.3 review M1: random window draws shared by the true / swap reads
+        self.probe_mix_window: Optional[torch.Tensor] = None   # diagnostics (P-b'): fixes the progress / ego mixture
         self.compiled: Optional[dict] = None
         self.belief: Optional[torch.Tensor] = None
         self.transition = (0.6, 0.3, 0.1)
@@ -555,7 +557,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                                        if cfg['ego_split_off'] else None),
                                 static=(self.static_map[ci] if cfg['static_layer'] else None),
                                 static_delta=cfg['static_delta'], static_temp=cfg['static_temp'],
-                                normalize_weights=cfg['irls_normalize'])
+                                normalize_weights=cfg['irls_normalize'], local_argmax=cfg['local_argmax'])
             if self.training and cfg['static_layer']:
                 with torch.no_grad():
                     mom = float(cfg['static_momentum'])
@@ -630,7 +632,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 self.coords_f.shape[0]), self._lam(), self.log_sigma[ci].exp(), 0, theta=th_sel,
                 static=(self._static_fine(ci) if cfg['static_layer'] else None),
                 static_delta=cfg['static_delta'] * cfg['grid'] / cfg['grid_fine'],
-                static_temp=cfg['static_temp'], normalize_weights=cfg['irls_normalize'])
+                static_temp=cfg['static_temp'], normalize_weights=cfg['irls_normalize'],
+                local_argmax=cfg['local_argmax'])
             hf = self.gap_enc_f(rf['gmap'], cfg['grid_fine'])                    # (B, kf, 196, c)
             gf, g = cfg['grid_fine'], cfg['grid']
             hf = hf.reshape(B * kf, gf, gf, -1).permute(0, 3, 1, 2)
@@ -641,9 +644,10 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         cams = torch.stack([Ho, Hw] if self.wrist == k1 else [Hw, Ho], dim=2)   # (B, M, 2, 49, c) in rgb_keys order
         gap_tok = self.gap_pool(cams.reshape(B * M, 2, cams.shape[3], cams.shape[4])).reshape(B, M, -1, cur.shape[-1])
 
-        exp_rank = (wt[:, :n] * ranks).sum(1) + wt[:, n] * (ranks[:, -1] + 1)
+        wm = wt if self.probe_mix_window is None else self.probe_mix_window.to(wt).expand_as(wt)
+        exp_rank = (wm[:, :n] * ranks).sum(1) + wm[:, n] * (ranks[:, -1] + 1)
         prog = interp_table(self.table, exp_rank).to(cur.dtype)
-        ego = self.ego_tok((wt[:, :n, None] * th).sum(1).to(cur.dtype))
+        ego = self.ego_tok((wm[:, :n, None] * th).sum(1).to(cur.dtype))
         aux = dict(p=p, q=q, w=w, wt=wt, n=n, m=m, sel=sel, ranks=ranks[0],
                    e_att=torch.stack([rel[k0]['e_att'], rel[k1]['e_att']], -1),
                    e_ego=torch.stack([rel[k0]['e_ego'], rel[k1]['e_ego']], -1),

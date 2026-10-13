@@ -129,12 +129,20 @@ Spec `design/v7_3_spec.md` (§5 smoke protocol, §8 review deltas); review `desi
    agentview mean), l_diff_pw/l_diff_qw if present; step time vs v7.2 S2 and vs BPP; peak memory.
    Read-outs the spec asks for at ≈0.15T: S > 0.05 or rising; nec_acc > 0.6; rank_phase_corr_p > 0.5; H_q > 0.3;
    no DONE mass before the last chunk; wrist static_map bottom rows > 0.7, agentview mean > 0.8.
+**Read-out amendments after P1b (critique §5, 2026-10-13):** judge the reader RELATIVE to BPP at the same step:
+Δ_v7.3(same scene, late, low-t) ≥ 0.5 × Δ_BPP(same condition) and |Δ(same task, other demo)| < 2 %. If BPP's own
+Δ(same scene, late, low-t) < 2 % at 2 epochs, the smoke cannot judge the reader: extend BOTH (v7.3 S2 and BPP) to 4
+epochs before deciding. Do not read S_all < 0.05 at 0.15T as a failure when BPP is also weak there. P-b': repeat P-b
+with `enc.probe_mix_window` set to the true-window weights (progress / ego fixed), so the spread measures key content.
+**v7.3.1** (local soft-argmax, CF weighting, S_low unlock; spec §9) lands on `cvpr27-dev` after the running Phase 1c
+started: report Phase 1c as is, then run a short S2 re-smoke (2 epochs) on ≥ v7.3.1 and repeat P-a/P-c' (expect
+agentview θ scale 1 ± 0.02, wrist field no longer converging).
 Then STOP and report (no Phase 2 before the user decides).
 
 ### Phase 2 — main low-data runs (seed 0)
 1. **S1 (stage 1) Combination** full run (official 13 epochs). Evaluate the final EMA:
    clean ≥ 500 episodes (50 inits x 10 held-out tasks) and the PACE-matched 10 x 10 protocol.
-   GO for stage 2 claims: Combination ≥ 63.6 (R1 + 3) and train-log `agree` ≥ 0.70 in the last 10%.
+   GO for stage 2 claims: Combination ≥ 67.2 (paired R1 baseline 64.2 + 3; P1b) and train-log `agree` ≥ 0.70 in the last 10%.
    If a gate is missed: do NOT switch to any older/simpler method (no v5, no fallback). Finish the evaluation, collect
    the diagnostics listed below, STOP and report; the method will be revised by Fable/Opus with the user.
 2. **S2 (stage 2) Combination** full run, same evaluation (run it even if S1 misses the gate; report both).

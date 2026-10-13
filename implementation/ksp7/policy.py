@@ -31,7 +31,8 @@ DEFAULT_TRAIN7 = dict(
     mono_weight=0.1, rate_weight=0.1, rate_chunk=20,                               # F1 monotone + rate cap
     done_mask=True, done_margin=20,                                                # F3 DONE only in the last chunk
     necessity_weight=0.1,                                                          # (iii)
-    cf_every=2, cf_early_weight=2.0, cf_early_phase=0.5,                           # F2 per-sample hinge, deterministic steps
+    cf_every=2,                                                                    # F2 per-sample hinge, deterministic steps
+    cf_late_phase=0.4, cf_low_t_frac=0.2, cf_low_t_share=0.5,                      # v7.3.1: weight where the goal is readable
     hard_negatives=None, hard_frac=0.7,                                            # F2 {task_name: [3 neighbours]}
     adaptive=True, use_threshold=0.05, use_ema=200, use_floor=0.1, use_deadline=0.4,   # (v)
 )
@@ -281,11 +282,21 @@ class KSP7Policy(DiffusionUnetPolicy):
         current = enc.encode_current(obs)
         cond, aux = enc.read(None, comp, actions=nactions, mode='train', current=current, done_ok=done_ok)
 
+        # CF step decided up front (deterministic across ranks): on CF steps half of the samples get a LOW diffusion
+        # timestep, where the goal is readable (P1b: BPP's prompt effect is +45 % at low t vs +13.5 % at high t)
+        step0 = int(self.ksp_step.item()) if self.training else 0
+        swap, is_hard = (None, False)
+        if self.training and c['use_cf'] and step0 % int(c['cf_every']) == 0:
+            swap, is_hard = self._swap_prompt(task_name)
         feas = batch.get(c['feasibility_key']) if isinstance(batch, dict) else None
         noise = torch.randn(nactions.shape, device=nactions.device)
         noise_new = noise + self.input_pertub * torch.randn(nactions.shape, device=nactions.device)
-        timesteps = torch.randint(0, self.noise_scheduler.config.num_train_timesteps, (nactions.shape[0],),
-                                  device=nactions.device).long()
+        n_t = int(self.noise_scheduler.config.num_train_timesteps)
+        low_t = max(1, int(round(float(c['cf_low_t_frac']) * n_t)))
+        timesteps = torch.randint(0, n_t, (nactions.shape[0],), device=nactions.device).long()
+        if swap is not None:
+            k = int(round(float(c['cf_low_t_share']) * nactions.shape[0]))
+            timesteps[:k] = torch.randint(0, low_t, (k,), device=nactions.device)
         noisy = self.noise_scheduler.add_noise(nactions, noise_new, timesteps)
         pred_type = self.noise_scheduler.config.prediction_type
         target = noise if pred_type == 'epsilon' else nactions
@@ -343,31 +354,42 @@ class KSP7Policy(DiffusionUnetPolicy):
             lam = _lin(pc, c['lambda_ramp'][0], c['lambda_ramp'][1], 0.0, c['lambda_star']) if unlocked else 0.0
             loss = loss + lam * comp['gate_penalty']
             beta_cf = _lin(progress, c['cf_ramp'][0], c['cf_ramp'][1], 0.0, c['beta_cf'])
-            step0 = int(self.ksp_step.item())
-            swap, is_hard = self._swap_prompt(task_name) if c['use_cf'] else (None, False)
             # M2: hindsight-leak meter = loss on prior-window samples vs posterior-window samples
             draw = getattr(enc, '_win_draw', None)
             if draw is not None and draw['use_prior'].shape[0] == ls_true.shape[0]:
                 up = draw['use_prior'].reshape(-1)
                 if up.any() and (~up).any():
                     logs.update(l_diff_pw=float(ls_true[up].mean()), l_diff_qw=float(ls_true[~up].mean()))
-            if swap is not None and step0 % int(c['cf_every']) == 0:
+            if swap is not None:
                 cond_s, aux_s = enc.read(None, swap, actions=nactions, mode='swap', current=current, done_ok=done_ok,
                                          scaffold_tokens=aux.get('scaf'))
                 self._cf_stats['swaps'] += 1
                 self._cf_stats['hard'] += int(is_hard)
                 l_swap, ls_swap, _ = diff_loss(cond_s)
-                early = torch.ones_like(ls_true)
+                # v7.3.1 weighting (critique §5): same-scene negatives share the approach phase, so early samples must
+                # NOT be pushed apart (margin 0 there: the hinge only forbids the swap from being better);
+                # weight late-phase and low-noise samples, where the goal is readable
+                late = torch.ones_like(ls_true, dtype=torch.bool)
                 if t_q is not None and T_q is not None:
-                    early = torch.where(t_q / T_q.clamp_min(1.0) < float(c['cf_early_phase']),
-                                        torch.full_like(early, float(c['cf_early_weight'])), early)
-                hinge = F.relu(ls_true + c['cf_margin'] * ls_true.detach() - ls_swap)
-                l_cf = (early * wgt * hinge).sum() / (early * wgt).sum().clamp_min(1e-6)
+                    late = (t_q / T_q.clamp_min(1.0)) >= float(c['cf_late_phase'])
+                low = timesteps < low_t
+                if is_hard:
+                    omega = 1.0 + late.float() + low.float()
+                    margin = c['cf_margin'] * ls_true.detach() * late.float()
+                else:
+                    omega = torch.ones_like(ls_true)
+                    margin = c['cf_margin'] * ls_true.detach()
+                hinge = F.relu(ls_true + margin - ls_swap)
+                l_cf = (omega * wgt * hinge).sum() / (omega * wgt).sum().clamp_min(1e-6)
                 if beta_cf > 0:
                     loss = loss + beta_cf * l_cf
                 ratio = float(((l_swap - l_diff) / l_diff.clamp_min(1e-8)).detach())
-                self._update_use(ratio, progress)
-                logs.update(l_swap=float(l_swap.detach()), l_cf=float(l_cf.detach()), swap_ratio=ratio)
+                lw = (low.float() * wgt)
+                lt = (ls_true.detach() * lw).sum() / lw.sum().clamp_min(1e-6)
+                ratio_low = float(((ls_swap.detach() * lw).sum() / lw.sum().clamp_min(1e-6) - lt) / lt.clamp_min(1e-8))
+                self._update_use(ratio_low, progress)            # unlock on S_low (goal readable at low t)
+                logs.update(l_swap=float(l_swap.detach()), l_cf=float(l_cf.detach()), swap_ratio=ratio,
+                            swap_ratio_low=ratio_low)
                 if c['necessity_weight'] > 0 and 'nec_feat' in aux and 'nec_feat' in aux_s:
                     d_true = enc.necessity_logit(aux['nec_feat'])
                     d_swap = enc.necessity_logit(aux_s['nec_feat'])
