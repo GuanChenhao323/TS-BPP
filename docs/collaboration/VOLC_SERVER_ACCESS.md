@@ -1,5 +1,27 @@
 # 火山引擎 8×A100 开发机：连接方法（反向 SSH 隧道）
 
+> **当前主力机器 = 0414**（2026-10-13 起，CMU 导师换的新机器）。旧机器 VOLC（di-20261009…）的设置保留在下文。
+> 两台的 `/mnt/data` 是**同一个火山 NAS**，`/mnt/data/gch/` 在两台机器上内容相同。
+
+## 速查
+
+| 名称 | 平台 SSH（不可用） | 隧道端口（A100 的 localhost） | 连接命令（LOCAL） | 主机名 | VOLC 侧隧道日志 |
+|---|---|---|---|---|---|
+| **0414**（主力） | `ssh -p 36002 root@115.190.60.96` | **22023** | `ssh -J guanchenhao@117.148.167.221 -p 22023 root@localhost` | di-20260414171222-n5wzl | `~/tunnel_0414.log` |
+| VOLC（旧） | `ssh -p 20208 root@115.190.60.96` | 22022 | `ssh -J guanchenhao@117.148.167.221 -p 22022 root@localhost` | di-20261009220153-8pvmx | `~/volc_tunnel.log` |
+
+0414 的隧道专用公钥（在 0414 的 `~/.ssh/id_volc_tunnel`，指纹 `SHA256:NAAJ/HbZeCH12yimCQKO1kVm3QAsMHu4oLT/0TyI5g8`）在 A100 上的授权行：
+```
+restrict,port-forwarding,permitlisten="localhost:22023",command="echo tunnel-only" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILkiCLAf2YYI2tNsBidXaP0J1wWt7d9yk1xd8RCNtKd1 tunnel-0414
+```
+0414 上的常驻隧道命令（WebIDE 终端运行；容器重启后需重跑）：
+```bash
+setsid nohup bash -c 'while true; do ssh -N -i ~/.ssh/id_volc_tunnel -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -R 22023:localhost:2222 guanchenhao@117.148.167.221; echo "reconnect $(date)"; sleep 10; done' > ~/tunnel_0414.log 2>&1 < /dev/null & sleep 8; cat ~/tunnel_0414.log
+```
+0414 配置：8×A100-SXM4-80GB、112 CPU、1.8 TB 内存、Ubuntu 24.04、Python 3.12 `/opt/venv/houmo`；根分区 47 GB；数据放 `/mnt/data/gch/`。
+新机器重复下文 §3 的四步即可，只需**每台机器用不同的隧道端口**（22022、22023、22024……）并在 A100 的授权行里写对应的 `permitlisten`。
+注意：用户发来截图时，公钥用指纹核对（把抄写的公钥算 `ssh-keygen -lf` 指纹，与截图中的指纹比对；I/l/1、O/0 易混）。
+
 建立：2026-10-13。适用对象：用户本人、SSH 执行代理（Claude Code）、以后接手的任何人。
 本文件不含任何密码或私钥；私钥只存在于各自机器的 `~/.ssh/` 下。
 
@@ -85,6 +107,11 @@ ssh -J guanchenhao@117.148.167.221 -p 22022 root@localhost
 Host a100
     HostName 117.148.167.221
     User guanchenhao
+Host 0414
+    HostName localhost
+    Port 22023
+    User root
+    ProxyJump a100
 Host volc
     HostName localhost
     Port 22022
