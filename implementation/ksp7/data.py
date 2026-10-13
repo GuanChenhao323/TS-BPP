@@ -1,6 +1,6 @@
 """KSP v7.2 training batches: R1 shared-prompt batching (one prompt per batch, queries from other episodes) with the
 KSP7 prompt format: frames at the chunk starts plus in-chunk event frames, raw chunked actions and plan metadata
-(ksp7.prompt_plan), optional online time-warp (B1); queries are tagged with (episode, t) for transition statistics.
+(ksp7.prompt_plan), optional online time-warp (B1); queries are tagged with (episode, t, T) for transition statistics and the v7.3 flat start.
 
 Prompt dict (per batch, after the dataset's own image post-processing; batch dim 1 added):
     obs:      every obs key at the planned frames (first frames of the n chunks, then event frames[, last step])
@@ -119,7 +119,12 @@ class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
         rows = batch['metadata']['ksp_query_index']
         rows = rows.tolist() if hasattr(rows, 'tolist') else list(rows)
         trip = np.asarray([self._query_indices[r][:3] for r in rows], dtype=np.int64)
-        batch['ksp7_query'] = {'t': torch.as_tensor(trip[:, 0]), 'episode': torch.as_tensor(trip[:, 1])}
+        # v7.3: episode length T (same logical time domain as t) for the flat start, the DONE rule and the CF phase
+        lengths = np.asarray(self.dataset.sampler.replay_buffer.task_lengths, dtype=np.int64)[trip[:, 2]]
+        if (trip[:, 0] >= lengths).any():
+            raise ValueError('query time outside its episode (t >= T)')
+        batch['ksp7_query'] = {'t': torch.as_tensor(trip[:, 0]), 'episode': torch.as_tensor(trip[:, 1]),
+                               'T': torch.as_tensor(lengths)}
         batch['obs']['prompt'] = add_batch_dim(prompt)
         batch['metadata']['task_name'] = task_name
         return batch

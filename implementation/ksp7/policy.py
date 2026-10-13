@@ -1,7 +1,9 @@
-"""KSP v7.2 policy: BPP's DiffusionUnetPolicy (U-Net and sampler unchanged, global-cond width from the encoder) with
-the latent-key-program objective (spec §4):
-    L = L_diff + beta_KL [KL(sg q || p) + 0.05 KL(q || sg p)] + lambda sum_i pi_i + beta_cf L_cf
-plus schedules, the counterfactual key-swap regulariser, transition statistics for the test-time filter, JSONL
+"""KSP v7.3 policy: BPP's DiffusionUnetPolicy (U-Net and sampler unchanged, global-cond width from the encoder) with
+the latent-key-program objective (v7.2 spec §4, v7.3 spec §3):
+    L = L_diff + beta_fwd KL(sg q || p) + 0.05 beta_rev KL(q || sg p) + lambda sum_i pi_i + beta_cf L_cf
+        + beta_flat [KL(q || pi_t) + 0.5 KL(p || pi_t)] + 0.1 (L_mono + L_rate) + 0.1 L_nec
+plus schedules (compression ramps gated by the adaptive prompt-use signal S), the per-sample counterfactual key swap
+with same-scene hard negatives, the prompt-necessity head, transition statistics for the test-time filter, JSONL
 diagnostics, and the inference loop (compile prompt once, filter progress per control cycle)."""
 
 from __future__ import annotations
@@ -9,8 +11,9 @@ from __future__ import annotations
 import json
 import math
 import os
+import random
 import time
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 import torch
 import torch.nn.functional as F
@@ -20,9 +23,17 @@ from behavior_prompting.train_network.policy.diffusion_unet_policy import Diffus
 DEFAULT_TRAIN7 = dict(
     lambda_star=3e-4, lambda_ramp=(0.2, 0.5),
     beta_kl=0.1, kl_ramp=(0.1, 0.4), kl_reverse=0.05,
-    use_cf=True, beta_cf=0.1, cf_ramp=(0.2, 0.4), cf_fraction=0.5, cf_margin=0.1,
+    use_cf=True, beta_cf=0.2, cf_ramp=(0.1, 0.3), cf_fraction=0.5, cf_margin=0.1,
     total_train_steps=None, log_every=50, log_path=None, feasibility_key='action_feasible',
     trans_window=48, control_period=12, trans_start=0.7,
+    # ---- v7.3 ----
+    flat_start=True, beta_flat=0.5, flat_end=0.4, flat_prior_weight=0.5,          # F1 flat start
+    mono_weight=0.1, rate_weight=0.1, rate_chunk=20,                               # F1 monotone + rate cap
+    done_mask=True, done_margin=20,                                                # F3 DONE only in the last chunk
+    necessity_weight=0.1,                                                          # (iii)
+    cf_every=2, cf_early_weight=2.0, cf_early_phase=0.5,                           # F2 per-sample hinge, deterministic steps
+    hard_negatives=None, hard_frac=0.7,                                            # F2 {task_name: [3 neighbours]}
+    adaptive=True, use_threshold=0.05, use_ema=200, use_floor=0.1, use_deadline=0.4,   # (v)
 )
 
 
@@ -56,8 +67,14 @@ class KSP7Policy(DiffusionUnetPolicy):
         self.ksp7_train_cfg = cfg
         self.register_buffer('ksp_step', torch.zeros((), dtype=torch.long))
         self.register_buffer('trans_sum', torch.zeros(2, dtype=torch.float64))   # [sum delta-rank, sum delta-t]
+        # v7.3 (v): EMA of the relative swap gap S and the progress at which compression was unlocked (-1 = locked)
+        self.register_buffer('use_s', torch.zeros((), dtype=torch.float64))
+        self.register_buffer('use_unlock', torch.full((), -1.0, dtype=torch.float64))
         self.ksp_total_train_steps: Optional[int] = cfg['total_train_steps']
         self._cf_cache: Optional[dict] = None
+        self._cf_bank: Dict[str, dict] = {}                                       # task_name -> detached compiled prompt
+        hn = cfg.get('hard_negatives') or {}
+        self._hard_neg: Dict[str, List[str]] = {str(k): [str(x) for x in v] for k, v in dict(hn).items()}
         if self.train_diffusion_n_samples != 1:
             raise ValueError('KSP7 assumes train_diffusion_n_samples == 1 (LIBERO config)')
 
@@ -118,6 +135,76 @@ class KSP7Policy(DiffusionUnetPolicy):
             self.trans_sum[0] += float(drk[ok].sum())
             self.trans_sum[1] += float(dt[ok].sum())
 
+    # ------------------------------------------------------------------------------------------------ v7.3 helpers
+    def _compression(self, progress: float):
+        """(v) -> (shift, unlocked). Compression ramps (reverse KL, lambda, prior-window) run on progress - shift."""
+        c = self.ksp7_train_cfg
+        if not c['adaptive']:
+            return 0.0, True
+        u = float(self.use_unlock.item())
+        if u < 0 and progress >= float(c['use_deadline']):
+            self.use_unlock.fill_(float(c['use_deadline']))
+            u = float(c['use_deadline'])
+        if u < 0:
+            return 0.0, False
+        return max(0.0, u - float(c['use_floor'])), True
+
+    def _update_use(self, ratio: float, progress: float) -> None:
+        c = self.ksp7_train_cfg
+        if torch.distributed.is_available() and torch.distributed.is_initialized():
+            t = torch.tensor([ratio], device=self.device, dtype=torch.float64)
+            torch.distributed.all_reduce(t)
+            ratio = float(t.item()) / torch.distributed.get_world_size()
+        alpha = min(1.0, float(c['cf_every']) / float(c['use_ema']))
+        self.use_s.mul_(1.0 - alpha).add_(alpha * ratio)
+        if (c['adaptive'] and float(self.use_unlock.item()) < 0 and float(self.use_s.item()) > float(c['use_threshold'])):
+            self.use_unlock.fill_(max(progress, float(c['use_floor'])))
+
+    def _swap_prompt(self, task_name: Optional[str]) -> Optional[dict]:
+        """F2: a same-scene hard negative from the per-task cache with prob hard_frac, else a random other task."""
+        c = self.ksp7_train_cfg
+        others = [k for k in self._cf_bank if k != task_name]
+        hard = [k for k in self._hard_neg.get(str(task_name), []) if k in self._cf_bank and k != task_name]
+        if hard and random.random() < float(c['hard_frac']):
+            return self._cf_bank[random.choice(hard)]
+        if others:
+            return self._cf_bank[random.choice(others)]
+        return self._cf_cache
+
+    @staticmethod
+    def _expected_rank(probs: torch.Tensor, ranks: torch.Tensor, K: torch.Tensor) -> torch.Tensor:
+        n = ranks.shape[0]
+        return (probs[:, :n].float() * ranks.float()).sum(1) + probs[:, n].float() * (K + 1.0)
+
+    def _flat_start(self, q, p, ranks, valid0, t, T, progress):
+        """F1: KL(q || pi_t) + w KL(p || pi_t), pi_t Gaussian on the ordinal index centred at 1 + (t/T)(K - 1)."""
+        c = self.ksp7_train_cfg
+        K = ranks[valid0].max() if valid0.any() else ranks.max()
+        rho = 1.0 + (t / T.clamp_min(1.0)).clamp(0.0, 1.0) * (K - 1.0)                     # (B,)
+        sig = max(1.0, 0.3 * float(K)) * max(0.0, 1.0 - progress / float(c['flat_end'])) + 0.5
+        r_all = torch.cat([ranks.float(), (K + 1.0).reshape(1)])                           # (n + 1,)
+        logit = -(r_all.unsqueeze(0) - rho.unsqueeze(1)) ** 2 / (2.0 * sig ** 2)
+        ok = torch.cat([valid0, valid0.new_ones(1)]).unsqueeze(0)
+        logit = logit.masked_fill(~ok, -1e4)
+        log_pi = torch.log_softmax(logit, dim=1)
+
+        def kl(a):
+            a = a.float().clamp_min(1e-8)
+            return (a * (a.log() - log_pi)).sum(1).mean()
+        return kl(q) + float(c['flat_prior_weight']) * kl(p)
+
+    @staticmethod
+    def _monotone(er: torch.Tensor, ep: torch.Tensor, t: torch.Tensor, chunk: float):
+        pair = (ep[:, None] == ep[None, :]) & (t[:, None] < t[None, :])
+        if not pair.any():
+            z = er.sum() * 0.0
+            return z, z
+        di = er[:, None] - er[None, :]                                                     # E_i - E_j, i earlier
+        mono = F.relu(di)[pair].mean()
+        cap = (t[None, :] - t[:, None]) / chunk + 1.0
+        rate = F.relu(-di - cap)[pair].mean()
+        return mono, rate
+
     # ------------------------------------------------------------------------------------------------ loss
     def compute_loss(self, batch):
         c = self.ksp7_train_cfg
@@ -126,12 +213,29 @@ class KSP7Policy(DiffusionUnetPolicy):
             raise RuntimeError('KSP7 needs ksp_total_train_steps (set by the KSP7 workspace or ksp7_train.total_train_steps)')
         progress = self.ksp_progress() if self.training else 1.0
         enc.progress = progress
+        shift, unlocked = self._compression(progress) if self.training else (0.0, True)
+        enc.compress_shift = shift if unlocked else None
+        pc = progress - shift                                                             # compression clock
         obs = dict(batch['obs'])
         prompt = obs.pop('prompt')
+        task_name = None
+        if isinstance(batch.get('metadata'), dict):
+            task_name = batch['metadata'].get('task_name')
+            if isinstance(task_name, (list, tuple)):
+                task_name = task_name[0]
+        meta = batch.get('ksp7_query') if isinstance(batch, dict) else None
+        t_q = T_q = ep_q = done_ok = None
+        if meta is not None:
+            t_q = meta['t'].reshape(-1).to(self.device).float()
+            ep_q = meta['episode'].reshape(-1).to(self.device)
+            if 'T' in meta:
+                T_q = meta['T'].reshape(-1).to(self.device).float()
+                if c['done_mask']:
+                    done_ok = t_q >= (T_q - float(c['done_margin']))
         comp = enc.compile_prompt(self._prep_prompt(prompt))
         nactions = self.normalizer['action'].normalize(batch['action'])
         current = enc.encode_current(obs)
-        cond, aux = enc.read(None, comp, actions=nactions, mode='train', current=current)
+        cond, aux = enc.read(None, comp, actions=nactions, mode='train', current=current, done_ok=done_ok)
 
         feas = batch.get(c['feasibility_key']) if isinstance(batch, dict) else None
         noise = torch.randn(nactions.shape, device=nactions.device)
@@ -143,43 +247,84 @@ class KSP7Policy(DiffusionUnetPolicy):
         target = noise if pred_type == 'epsilon' else nactions
 
         def diff_loss(cond_):
+            """-> (scalar, per-sample (B,), sample weights (B,))"""
             pred = self.model(noisy, timesteps, local_cond=None, global_cond=cond_)
             per_step = F.mse_loss(pred, target, reduction='none').float().mean(dim=-1)        # (B, H)
             if feas is None:
-                return per_step.mean()
-            f = feas.to(per_step)
-            per_sample = (per_step * f).sum(1) / f.sum(1).clamp_min(1.0)
-            wgt = (f.sum(1) > 0).to(per_sample)
-            return (per_sample * wgt).sum() / wgt.sum().clamp_min(1.0)
+                per_sample = per_step.mean(1)
+                wgt = torch.ones_like(per_sample)
+            else:
+                f = feas.to(per_step)
+                per_sample = (per_step * f).sum(1) / f.sum(1).clamp_min(1.0)
+                wgt = (f.sum(1) > 0).to(per_sample)
+            return (per_sample * wgt).sum() / wgt.sum().clamp_min(1.0), per_sample, wgt
 
-        l_diff = diff_loss(cond)
+        l_diff, ls_true, wgt = diff_loss(cond)
         loss = l_diff
         logs = dict(l_diff=float(l_diff.detach()))
         if self.training:
             q, p = aux['q'], aux['p']
-            beta_kl = _lin(progress, c['kl_ramp'][0], c['kl_ramp'][1], 0.0, c['beta_kl'])
+            ranks = aux['ranks'].detach().float()
+            valid0 = comp['keep'].bool()
+            K = ranks[valid0].max() if valid0.any() else ranks.max()
+            beta_fwd = _lin(progress, c['kl_ramp'][0], c['kl_ramp'][1], 0.0, c['beta_kl'])
+            beta_rev = _lin(pc, c['kl_ramp'][0], c['kl_ramp'][1], 0.0, c['beta_kl']) if unlocked else 0.0
             if q is not None:
                 lq, lp = torch.log(q.clamp_min(1e-8)), torch.log(p.float().clamp_min(1e-8))
                 kl_f = (q.detach() * (lq.detach() - lp)).sum(1).mean()
                 kl_r = (q * (lq - lp.detach())).sum(1).mean()
-                kl = kl_f + c['kl_reverse'] * kl_r
-                loss = loss + beta_kl * kl
-                logs.update(kl=float(kl.detach()), H_q=float(-(q * lq).sum(1).mean()),
+                loss = loss + beta_fwd * kl_f + c['kl_reverse'] * beta_rev * kl_r
+                logs.update(kl=float(kl_f.detach()), kl_r=float(kl_r.detach()), H_q=float(-(q * lq).sum(1).mean()),
                             H_p=float(-(p * lp).sum(1).mean()),
                             agree=float((q.argmax(1) == p.argmax(1)).float().mean()))
-            lam = _lin(progress, c['lambda_ramp'][0], c['lambda_ramp'][1], 0.0, c['lambda_star'])
+                # F1 flat start + monotone consistency (query episode's own clock; no cross-demo alignment)
+                beta_flat = _lin(progress, 0.0, c['flat_end'], c['beta_flat'], 0.0) if c['flat_start'] else 0.0
+                if beta_flat > 0 and T_q is not None:
+                    l_flat = self._flat_start(q, p, ranks, valid0, t_q, T_q, progress)
+                    loss = loss + beta_flat * l_flat
+                    logs['l_flat'] = float(l_flat.detach())
+                if t_q is not None and (c['mono_weight'] > 0 or c['rate_weight'] > 0):
+                    eq = self._expected_rank(q, ranks, K)
+                    epr = self._expected_rank(p, ranks, K)
+                    mq, rq = self._monotone(eq, ep_q, t_q, float(c['rate_chunk']))
+                    mp, rp = self._monotone(epr, ep_q, t_q, float(c['rate_chunk']))
+                    loss = loss + c['mono_weight'] * (mq + mp) + c['rate_weight'] * (rq + rp)
+                    logs.update(l_mono=float((mq + mp).detach()), l_rate=float((rq + rp).detach()))
+                    if T_q is not None:
+                        ph = (t_q / T_q.clamp_min(1.0))
+                        if ph.numel() > 2 and float(ph.std()) > 0:
+                            logs['rank_phase_corr'] = float(torch.corrcoef(torch.stack([eq.detach(), ph]))[0, 1])
+            lam = _lin(pc, c['lambda_ramp'][0], c['lambda_ramp'][1], 0.0, c['lambda_star']) if unlocked else 0.0
             loss = loss + lam * comp['gate_penalty']
             beta_cf = _lin(progress, c['cf_ramp'][0], c['cf_ramp'][1], 0.0, c['beta_cf'])
-            cache = self._cf_cache
-            if (c['use_cf'] and cache is not None and beta_cf > 0
-                    and torch.rand(()) < c['cf_fraction']):
-                cond_s, _ = enc.read(None, cache, actions=nactions, mode='swap', current=current)
-                l_swap = diff_loss(cond_s)
-                margin = c['cf_margin'] * l_diff.detach()
-                l_cf = F.relu(l_diff + margin - l_swap)
-                loss = loss + beta_cf * l_cf
-                logs.update(l_swap=float(l_swap.detach()), l_cf=float(l_cf.detach()))
-            self._cf_cache = _detach(comp)
+            step0 = int(self.ksp_step.item())
+            swap = self._swap_prompt(task_name) if c['use_cf'] else None
+            if swap is not None and step0 % int(c['cf_every']) == 0:
+                cond_s, aux_s = enc.read(None, swap, actions=nactions, mode='swap', current=current, done_ok=done_ok)
+                l_swap, ls_swap, _ = diff_loss(cond_s)
+                early = torch.ones_like(ls_true)
+                if t_q is not None and T_q is not None:
+                    early = torch.where(t_q / T_q.clamp_min(1.0) < float(c['cf_early_phase']),
+                                        torch.full_like(early, float(c['cf_early_weight'])), early)
+                hinge = F.relu(ls_true + c['cf_margin'] * ls_true.detach() - ls_swap)
+                l_cf = (early * wgt * hinge).sum() / (early * wgt).sum().clamp_min(1e-6)
+                if beta_cf > 0:
+                    loss = loss + beta_cf * l_cf
+                ratio = float(((l_swap - l_diff) / l_diff.clamp_min(1e-8)).detach())
+                self._update_use(ratio, progress)
+                logs.update(l_swap=float(l_swap.detach()), l_cf=float(l_cf.detach()), swap_ratio=ratio)
+                if c['necessity_weight'] > 0 and 'nec_feat' in aux and 'nec_feat' in aux_s:
+                    d_true = enc.necessity_logit(aux['nec_feat'])
+                    d_swap = enc.necessity_logit(aux_s['nec_feat'])
+                    l_nec = 0.5 * (F.binary_cross_entropy_with_logits(d_true, torch.ones_like(d_true))
+                                   + F.binary_cross_entropy_with_logits(d_swap, torch.zeros_like(d_swap)))
+                    loss = loss + c['necessity_weight'] * l_nec
+                    logs.update(l_nec=float(l_nec.detach()),
+                                nec_acc=float(0.5 * ((d_true > 0).float().mean() + (d_swap < 0).float().mean())))
+            det = _detach(comp)
+            self._cf_cache = det
+            if task_name is not None:
+                self._cf_bank[str(task_name)] = det
             loss = loss + enc.touch()
             if progress >= float(c['trans_start']):     # sharp posteriors only (hard-gate phase); rank-0 buffer
                 self._update_transitions(batch, aux, comp)
@@ -188,17 +333,25 @@ class KSP7Policy(DiffusionUnetPolicy):
             step = int(self.ksp_step.item())
             if step == 1 or step % int(c['log_every']) == 1:
                 logs.update(step=step, time=time.time(), progress=progress, loss=float(loss.detach()),
-                            beta_kl=beta_kl, lam=lam, beta_cf=beta_cf, n=comp['n'],
+                            beta_kl=beta_fwd, beta_rev=beta_rev, lam=lam, beta_cf=beta_cf, n=comp['n'],
                             kept=int(comp['keep'].sum()), expected_keys=float(comp['pi'].sum()),
                             log_alpha_mean=float(comp['log_alpha'].mean()), gate_beta=comp['beta'],
                             tau=enc.tau(), prior_window=enc.prior_window_prob(), transition=list(self.transition()),
-                            w_entropy=float(-(aux['wt'] * aux['wt'].clamp_min(1e-8).log()).sum(1).mean()))
-                for k in ('e_ego', 'e_obj', 'conf'):
+                            w_entropy=float(-(aux['wt'] * aux['wt'].clamp_min(1e-8).log()).sum(1).mean()),
+                            use_s=float(self.use_s.item()), use_unlock=float(self.use_unlock.item()),
+                            compress_shift=(shift if unlocked else None), bank=len(self._cf_bank))
+                if hasattr(enc, 'composer_tau'):
+                    logs.update(composer_tau=enc.composer_tau(), scaffold_drop=enc.scaffold_drop())
+                for k in ('e_att', 'e_ego', 'e_obj', 'conf'):
                     if k in aux:
                         logs[k] = aux[k].float().mean(dim=(0, 1)).tolist()
                 if 'e_ego' in aux:
                     tot = (aux['e_ego'] + aux['e_obj']).float().mean(dim=(0, 1)).clamp_min(1e-8)
                     logs['ego_fraction'] = (aux['e_ego'].float().mean(dim=(0, 1)) / tot).tolist()
+                if 'r_att_map' in aux:
+                    logs['r_att_mean'] = aux['r_att_map'].float().mean(1).tolist()
+                if hasattr(enc, 'static_map'):
+                    logs['static_map'] = [[round(float(x), 3) for x in row] for row in enc.static_map.tolist()]
                 if 'm' in aux:
                     logs['m_mean'] = float(aux['m'].mean())
                 self._log(logs)

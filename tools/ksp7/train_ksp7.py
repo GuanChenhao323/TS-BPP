@@ -1,4 +1,4 @@
-"""Prepare and run one KSP v7.2 run (from scratch, low-data R1 protocol) on LIBERO-Gen.
+"""Prepare and run one KSP v7.3 run (from scratch, low-data R1 protocol) on LIBERO-Gen.
 
 Same data, split, shared-prompt batching (no self-pairing), official epochs (Combination 13 / Chain 7), official
 optimizer and seed (0) as the BPP R1 baseline; differences are the model (ksp7 encoder + policy), the KSP7 prompt
@@ -57,6 +57,15 @@ VARIANTS = {
     'B11_changepoint_keys': (dict(stage=2, fixed_keep_method='changepoint'), {}, {}),
     'B12_fine_off': (dict(stage=2, fine_level=False), {}, {}),
     'B13_gate_off': (dict(stage=2, use_gate=False), {}, {}),
+    # v7.3 component ablations (docs/collaboration/design/v7_3_spec.md §6)
+    'B14_mixture_read': (dict(stage=2, reader_bias=False), {}, {}),          # (i) off: v7.2 convex-mixture read
+    'B15_scaffold_off': (dict(stage=2, scaffold=False), {}, {}),             # (iv) off
+    'B16_flatstart_off': (dict(stage=2), dict(flat_start=False, mono_weight=0.0, rate_weight=0.0), {}),   # F1 off
+    'B17_two_layer': (dict(stage=2, static_layer=False, irls_normalize=False), {}, {}),   # F4 off: v7.2 split
+    'B18_necessity_off': (dict(stage=2), dict(necessity_weight=0.0), {}),    # (iii) off
+    'B19_adaptive_off': (dict(stage=2), dict(adaptive=False), {}),           # (v) off: fixed compression ramps
+    'B20_done_const': (dict(stage=2, done_from_last=False), dict(done_mask=False), {}),   # (ii) + F3 off
+    'B21_random_negatives': (dict(stage=2), dict(hard_frac=0.0), {}),        # F2 hard negatives off
 }
 
 
@@ -122,13 +131,16 @@ def prepare(args):
             ksp7['fixed_keep_fraction'] = args.fixed_keep_fraction
         cfg.model.obs_encoder.ksp7 = ksp7
         train = dict(train_over)
-        train.update(lambda_star=args.lambda_star, log_every=10 if args.smoke_steps else 50)
+        train.update(lambda_star=args.lambda_star, log_every=10 if (args.smoke_steps or args.stop_after_epoch) else 50)
+        if args.hard_negatives is not None:
+            hn = json.loads(Path(args.hard_negatives).read_text())
+            train['hard_negatives'] = {k: list(v) for k, v in hn['neighbours'].items()}
         if args.smoke_steps:
             train['total_train_steps'] = int(args.smoke_steps) * int(cfg.training.num_epochs)
         cfg.model.ksp7_train = train
         plan = dict(plan_over)
         cfg.ksp_data = dict(warp=dict(p_warp=0.0 if args.no_warp else args.p_warp), plan=plan)
-        cfg.training_state = dict(from_state=None, stop_after_epoch=None, save_every=1,
+        cfg.training_state = dict(from_state=None, stop_after_epoch=args.stop_after_epoch, save_every=1,
             save_final=True, keep_last=1, storage_budget=dict(root=str(args.out.parent.parent),
                 total_bytes=400_000_000_000, reserve_bytes=16_000_000_000),
             protocol=dict(selection_sha256=hashlib.sha256(json.dumps(selected, sort_keys=True, default=str).encode()).hexdigest(),
@@ -192,7 +204,11 @@ if __name__ == '__main__':
     parser.add_argument('--p-warp', type=float, default=0.5)
     parser.add_argument('--no-warp', action='store_true')
     parser.add_argument('--fixed-keep-fraction', type=float)
-    parser.add_argument('--smoke-steps', type=int, help='cap optimizer steps per epoch (smoke test only)')
+    parser.add_argument('--smoke-steps', type=int, help='cap optimizer steps per epoch (COMPRESSED schedule; plumbing only)')
+    parser.add_argument('--stop-after-epoch', type=int,
+                        help='v7.3 smoke: REAL schedule, stop (and save) after this epoch (Combination ws6: 2 epochs ~ 2950 steps)')
+    parser.add_argument('--hard-negatives', type=Path,
+                        help='JSON from tools/ksp7/hard_negatives.py (same-scene, other-goal tasks per training task)')
     args = parser.parse_args()
     if args.worker:
         worker(args)

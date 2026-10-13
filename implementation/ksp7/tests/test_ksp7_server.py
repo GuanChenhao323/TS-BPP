@@ -1,4 +1,4 @@
-"""Server tests for KSP v7.2 (need torch, timm, diffusers and behavior_prompting).
+"""Server tests for KSP v7.2/v7.3 (need torch, timm, diffusers and behavior_prompting).
 
 Run: cd $CODE/implementation && PYTHONPATH=.:$BPP_ROOT python -m pytest -q ksp7/tests/test_ksp7_server.py
 Tiny randomly initialised ViT (vit_tiny_patch16_224, d = 192) so it runs on CPU; one CUDA bf16 test if available.
@@ -71,7 +71,7 @@ def test_correlation_permutation_invariance():
     cos_a = torch.einsum('bad,bkcd->bkac', f_cur, f_key)
     cos_b = torch.einsum('bad,bkcd->bkac', f_cur, f_key[:, :, perm])
     assert torch.allclose(cos_a[..., perm], cos_b, atol=1e-6)
-    assert a['gmap'].shape == (1, 1, 49, 2 * 32 + 11)
+    assert a['gmap'].shape == (1, 1, 49, 2 * 32 + 14)
 
 
 def test_ego_object_split_held_object():
@@ -245,7 +245,10 @@ def test_encoder_eval_filter_and_compact(stage):
 @pytest.mark.parametrize('over', [dict(relation_off=True), dict(difference_off=True), dict(ego_split_off=True),
                                   dict(window_off=True), dict(hindsight_off=True), dict(mlp_prior=True),
                                   dict(fine_level=False), dict(use_gate=False),
-                                  dict(fixed_keep_method='changepoint', fixed_keep_fraction=0.5)])
+                                  dict(fixed_keep_method='changepoint', fixed_keep_fraction=0.5),
+                                  dict(reader_bias=False), dict(scaffold=False), dict(done_from_last=False),
+                                  dict(static_layer=False, irls_normalize=False),
+                                  dict(reader_bias=False, done_from_last=False)])
 def test_ablation_switches_run(over):
     enc = build_encoder(2, **over)
     enc.train()
@@ -386,3 +389,224 @@ def test_normalizer_cpu_state_load_and_model_to_device():
     holder.to('cuda')
     assert holder.normalizer['action'].normalize(torch.zeros(2, 10, device='cuda')).device.type == 'cuda'
     assert holder.lin.weight is lin_weight
+
+
+# ----------------------------------------------------------------------------------------------- v7.3
+def _shifted_scene(g=7, held_rows=(5, 6)):
+    """Camera translates one cell to the right; the bottom rows (gripper / held object) are identical in both views."""
+    content = _features(g * g + 2 * g, seed=3)
+    bg = torch.arange(g * g).reshape(g, g)
+    cur_ids = bg.clone()
+    key_ids = torch.roll(bg, shifts=-1, dims=1).clone()
+    j = 0
+    for r in held_rows:
+        for c in range(g):
+            cur_ids[r, c] = g * g + j
+            key_ids[r, c] = g * g + j
+            j += 1
+    f_cur = content[cur_ids.reshape(-1)].unsqueeze(0)
+    f_key = content[key_ids.reshape(-1)].unsqueeze(0).unsqueeze(0)
+    return f_cur, f_key
+
+
+def test_three_layer_split_attached_rows():
+    g = 7
+    xy = grid_coords(g)
+    f_cur, f_key = _shifted_scene(g)
+    static = torch.zeros(g, g)
+    static[5:] = 1.0
+    r = relational_maps(f_cur, f_key, xy, torch.tensor(50.0), torch.zeros(49), 2.0, torch.tensor(0.15), 3,
+                        static=static.reshape(-1))
+    step = 2.0 / g
+    assert abs(float(r['theta'][0, 0, 2]) - step) < 0.05            # ego = the background translation
+    assert float(r['e_att'][0, 0]) < 1e-3                            # attached cells do not move
+    assert float(r['e_ego'][0, 0]) > 0.02                            # the camera motion is now ego, not object
+    layers = r['gmap'][0, 0, :, -3:]                                 # warped [r_att, r_ego, r_ind]
+    bottom = torch.arange(5 * g, 7 * g)
+    assert float(layers[bottom, 0].mean()) > 0.8
+    assert float(layers[:4 * g, 1].mean()) > 0.5
+
+
+def test_irls_weight_normalisation_removes_tikhonov_dominance():
+    """P1 finding: with raw association weights of small total mass the Tikhonov term pulled theta to identity."""
+    g = 7
+    xy = grid_coords(g)
+    f_cur, f_key = _shifted_scene(g, held_rows=())
+    step = 2.0 / g
+    kw = dict(coords=xy, scale=torch.tensor(50.0), sigma=torch.tensor(0.15), irls_steps=3)
+    a = relational_maps(f_cur, f_key, gate_logit=torch.zeros(49), lam=2.0, **kw)
+    b = relational_maps(f_cur, f_key, gate_logit=torch.full((49,), -6.0), lam=2.0, **kw)
+    assert torch.allclose(a['theta'], b['theta'], atol=1e-4)          # invariant to the global weight scale
+    assert abs(float(a['theta'][0, 0, 2]) - step) < 0.05
+    c = relational_maps(f_cur, f_key, gate_logit=torch.full((49,), -6.0), lam=0.5, normalize_weights=False, **kw)
+    assert abs(float(c['theta'][0, 0, 2])) < 0.3 * step               # v7.2 behaviour: identity wins
+
+
+def test_biased_composer_bias_rows():
+    from ksp7.modules import BiasedComposer
+    rows = dict(act=slice(10, 12), next=slice(12, 14))
+    M, group, nq = 2, 3, 16
+    w_act = torch.tensor([[0.0, 1.0, 0.0]])          # key 1
+    w_next = torch.tensor([[0.0, 0.0, 1.0]])         # DONE
+    bias = BiasedComposer.build_bias(w_act, w_next, rows, nq, M, group, tau=1.0)
+    L = nq + (M + 1) * group
+    assert bias.shape == (1, L, L)
+    key1 = slice(nq + group, nq + 2 * group)
+    key0 = slice(nq, nq + group)
+    done = slice(nq + 2 * group, L)
+    assert float(bias[0, 10, key1].max()) == pytest.approx(0.0, abs=1e-5)
+    assert float(bias[0, 10, key0].max()) < -10 and float(bias[0, 10, done].max()) < -10
+    assert float(bias[0, 12, done].max()) == pytest.approx(0.0, abs=1e-5)
+    assert float(bias[0, 10, :10].max()) <= -1e3 and float(bias[0, 10, 10]) == 0.0      # act slots read only keys
+    assert float(bias[0, 0, key1].max()) > float(bias[0, 0, key0].max())               # current rows: biased too
+    assert float(bias[0, nq, :].abs().max()) == 0.0                                    # memory rows unbiased
+
+
+def _read_with_window(enc, comp, obs, w):
+    orig = enc._window_source
+
+    def forced(p, q, mode, ranks, z, valid):
+        ww = w.expand(p.shape[0], -1).to(p.dtype)
+        return ww, ww, enc._shifted_window(ww, ranks, z, valid, torch.ones(ww.shape[0], 1))
+    enc._window_source = forced
+    try:
+        return enc.read(obs, comp, actions=None, mode='swap')
+    finally:
+        enc._window_source = orig
+
+
+@pytest.mark.parametrize('stage', [1, 2])
+def test_read_depends_on_window_and_done_on_prompt(stage):
+    enc = build_encoder(stage)
+    enc.eval()
+    p1, n = make_prompt()
+    p2, _ = make_prompt(T=200, seed=7)
+    obs = make_obs(B=2)
+    with torch.no_grad():
+        c1 = enc.compile_prompt(p1, compact=True)
+        c2 = enc.compile_prompt(p2, compact=True)
+        K = c1['n']
+        e0 = torch.zeros(1, K + 1)
+        e0[0, 0] = 1.0
+        eK = torch.zeros(1, K + 1)
+        eK[0, K - 1] = 1.0
+        done = torch.zeros(1, K + 1)
+        done[0, K] = 1.0
+        a, _ = _read_with_window(enc, c1, obs, e0)
+        b, _ = _read_with_window(enc, c1, obs, eK)
+        assert (a - b).abs().max() > 1e-5                             # the read follows the window
+        done2 = torch.zeros(1, c2['n'] + 1)
+        done2[0, -1] = 1.0
+        d1, _ = _read_with_window(enc, c1, obs, done)
+        d2, _ = _read_with_window(enc, c2, obs, done2)
+        assert (d1 - d2).abs().max() > 1e-5                           # (ii) DONE read is the prompt's last key
+
+
+def test_posterior_done_mask():
+    enc = build_encoder(2)
+    enc.train()
+    enc.progress = 0.2
+    prompt, n = make_prompt()
+    comp = enc.compile_prompt(prompt)
+    ok = torch.tensor([False, True, False])
+    _, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train', done_ok=ok)
+    assert float(aux['q'][0, -1]) < 1e-6 and float(aux['q'][2, -1]) < 1e-6
+    assert torch.allclose(aux['q'].sum(1), torch.ones(3), atol=1e-4)
+
+
+def test_scaffold_train_vs_eval_and_necessity_feature():
+    enc = build_encoder(2)
+    prompt, n = make_prompt()
+    obs = make_obs(B=2)
+    enc.train()
+    enc.progress = 0.0                                                # p_drop = 0
+    comp = enc.compile_prompt(prompt)
+    cond, aux = enc.read(obs, comp, actions=torch.randn(2, 16, 10), mode='train')
+    assert aux['nec_feat'].shape == (2, D) and torch.isfinite(enc.necessity_logit(aux['nec_feat'])).all()
+    enc.eval()
+    with torch.no_grad():
+        cc = enc.compile_prompt(prompt, compact=True)
+        s1 = enc.scaffold(enc.encode_current(obs)[0], (cc['s']), torch.ones(cc['n'], dtype=torch.bool), 0.0, False)
+    assert torch.allclose(s1, enc.scaffold.null.unsqueeze(0).expand(2, -1, -1))   # inference: null tokens only
+
+
+def test_static_map_ema_moves_toward_still_cells():
+    enc = build_encoder(2)
+    enc.train()
+    enc.progress = 0.3
+    before = enc.static_map.clone()
+    prompt, n = make_prompt()
+    comp = enc.compile_prompt(prompt)
+    enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
+    assert not torch.allclose(before, enc.static_map)
+    assert float(enc.static_map.min()) >= 0.0 and float(enc.static_map.max()) <= 1.0
+
+
+# ---------------------------------------------------------------------------------------- v7.3 policy helpers
+def _bare_policy(**cfg_over):
+    from ksp7.policy import DEFAULT_TRAIN7, KSP7Policy
+    pol = object.__new__(KSP7Policy)
+    torch.nn.Module.__init__(pol)
+    cfg = dict(DEFAULT_TRAIN7)
+    cfg.update(cfg_over)
+    pol.ksp7_train_cfg = cfg
+    pol.register_buffer('use_s', torch.zeros((), dtype=torch.float64))
+    pol.register_buffer('use_unlock', torch.full((), -1.0, dtype=torch.float64))
+    pol._cf_bank, pol._cf_cache = {}, None
+    pol._hard_neg = {'A': ['B', 'C']}
+    return pol
+
+
+def test_monotone_and_rate_terms():
+    from ksp7.policy import KSP7Policy
+    er = torch.tensor([1.0, 2.0, 1.5, 4.0])
+    ep = torch.tensor([0, 0, 0, 1])
+    t = torch.tensor([0.0, 20.0, 40.0, 0.0])
+    mono, rate = KSP7Policy._monotone(er, ep, t, 20.0)
+    assert float(mono) == pytest.approx(0.5 / 3, abs=1e-6)          # only (t=20 -> t=40) goes backwards by 0.5
+    er2 = torch.tensor([1.0, 6.0, 6.0, 4.0])                          # +5 keys in one second: cap = 2
+    _, rate2 = KSP7Policy._monotone(er2, ep, t, 20.0)
+    assert float(rate2) > 0.9
+
+
+def test_flat_start_prefers_clock_consistent_posterior():
+    pol = _bare_policy()
+    ranks = torch.arange(1, 6, dtype=torch.float32)
+    valid = torch.ones(5, dtype=torch.bool)
+    t = torch.tensor([0.0, 100.0])
+    T = torch.tensor([100.0, 100.0])
+    good = torch.zeros(2, 6)
+    good[0, 0] = 1.0                                                  # start -> first key
+    good[1, 4] = 1.0                                                  # end -> last key
+    bad = torch.zeros(2, 6)
+    bad[:, 5] = 1.0                                                   # DONE everywhere (the P1 collapse)
+    lg = pol._flat_start(good, good, ranks, valid, t, T, 0.0)
+    lb = pol._flat_start(bad, bad, ranks, valid, t, T, 0.0)
+    assert float(lg) < float(lb)
+
+
+def test_adaptive_unlock_and_deadline():
+    pol = _bare_policy(use_ema=2, cf_every=2)                         # alpha = 1
+    assert pol._compression(0.05) == (0.0, False)
+    pol._update_use(0.01, 0.15)
+    assert float(pol.use_unlock) < 0
+    pol._update_use(0.2, 0.25)
+    assert float(pol.use_unlock) == pytest.approx(0.25)
+    shift, unlocked = pol._compression(0.3)
+    assert unlocked and shift == pytest.approx(0.15)
+    pol2 = _bare_policy()
+    shift, unlocked = pol2._compression(0.45)                         # never used by 0.4T -> unlock at the deadline
+    assert unlocked and shift == pytest.approx(0.3) and float(pol2.use_unlock) == pytest.approx(0.4)
+
+
+def test_swap_prompt_prefers_cached_hard_negatives():
+    import random
+    random.seed(0)
+    pol = _bare_policy(hard_frac=1.0)
+    pol._cf_bank = {'A': {'id': 'A'}, 'B': {'id': 'B'}, 'D': {'id': 'D'}}
+    picks = {pol._swap_prompt('A')['id'] for _ in range(20)}
+    assert picks == {'B'}                                             # C not cached, D not a neighbour
+    pol0 = _bare_policy(hard_frac=0.0)
+    pol0._cf_bank = dict(pol._cf_bank)
+    picks0 = {pol0._swap_prompt('A')['id'] for _ in range(50)}
+    assert 'A' not in picks0 and picks0 <= {'B', 'D'}

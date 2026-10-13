@@ -22,8 +22,9 @@ from behavior_prompting.train_network.model.common.module_attr_mixin import Modu
 from ksp.model.key_state_encoder import expected_l0, hard_concrete, install_capture
 
 from .geometry import grid_coords, gripper_width, relative_pose
-from .modules import (THETA_I, Composer, GapEncoder, GapTokenPool, GenericReader, HindsightPosterior, KeyScorer,
-                      SetNetPrior, interp_table, mlp, pe2d, relational_maps, window_weights)
+from .modules import (GAP_EXTRA_CHANNELS, THETA_I, BiasedComposer, Composer, GapEncoder, GapTokenPool, GenericReader,
+                      HindsightPosterior, KeyScorer, Scaffold, SetNetPrior, interp_table, mlp, pe2d, relational_maps,
+                      window_weights)
 
 DEFAULT_KSP7: Dict = dict(
     stage=2,                       # 1 = generic reader (ablation B9), 2 = Relational Gap Reader
@@ -49,6 +50,14 @@ DEFAULT_KSP7: Dict = dict(
     pos_scale_step=100.0, pos_scale_chunk=10.0, rot_scale=10.0, grip_scale=25.0,
     # test-time filter
     eps_backjump=0.05, kappa=1.0,
+    # ---- v7.3 (docs/collaboration/design/v7_3_spec.md) ----
+    reader_bias=True,              # (i) stage 2: window as attention bias over the top-M key token groups (False = v7.2 mixture)
+    read_slots=4,                  # act-read and next-read query slots each
+    composer_tau_ramp=(0.1, 0.5), composer_tau_end=0.25,
+    done_from_last=True,           # (ii) DONE read = last kept key's tokens + learned offset (False = v7.2 constant)
+    scaffold=True, scaffold_tokens=4, scaffold_drop_ramp=(0.2, 0.6),   # (iv) stage 2 training-only wide read
+    static_layer=True,             # F4: attached / ego / independent motion layers (False = v7.2 two-layer split)
+    static_delta=0.08, static_temp=0.03, static_momentum=0.99, irls_normalize=True, lam_rel=2.0,
 )
 
 I6 = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
@@ -119,6 +128,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.s1_cam = nn.Parameter(torch.zeros(2, d))
             self.mem_type = nn.Parameter(torch.randn(4, d) * 0.02)       # s, a, p, spatial
             self.reader = GenericReader(d)
+            self.s1_done_off = nn.Parameter(torch.randn(3, d) * 0.02)
             din = 2 * d
             self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'], gain=cfg['prior_gain'])
             self.posterior = HindsightPosterior(din)
@@ -131,8 +141,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.log_scale_f = nn.Parameter(torch.tensor(math.log(cfg['corr_scale_init'])))
             self.gate_logit = nn.Parameter(torch.zeros(2, g * g))
             self.log_sigma = nn.Parameter(torch.full((2,), math.log(cfg['sigma_init'])))
-            self.gap_enc = GapEncoder(2 * dc + 11, c)        # 523 channels at dc = 256
-            self.gap_enc_f = GapEncoder(2 * dc + 11, c)
+            self.gap_enc = GapEncoder(2 * dc + GAP_EXTRA_CHANNELS, c)        # 526 channels at dc = 256
+            self.gap_enc_f = GapEncoder(2 * dc + GAP_EXTRA_CHANNELS, c)
+            self.register_buffer('static_map', torch.full((2, g * g), 0.5))   # F4 M_c, EMA (not gradient-learned)
             self.fuse = nn.Linear(2 * c + 1, c)
             self.m_head = mlp(2 * c + 16, 128, 1)
             self.gap_pool = GapTokenPool(c, d, g, 2, cfg['gap_tokens'])
@@ -140,16 +151,30 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'], gain=cfg['prior_gain'])
             self.posterior = HindsightPosterior(din)
             self.prior_mlp = mlp(din, 256, 1) if cfg['mlp_prior'] else None
-            self.done_gap = nn.Parameter(torch.randn(cfg['gap_tokens'], d) * 0.02)
+            self.done_gap = nn.Parameter(torch.randn(cfg['gap_tokens'], d) * 0.02)   # constant DONE / last-key offset
             self.ego_tok = nn.Linear(8, d)
-            self.composer = Composer(10 + 2 * cfg['gap_tokens'] + 4 + 1 + 1, d)
-            self.n_cond = 10 + 2 * cfg['gap_tokens'] + 4 + 1 + 1
+            if cfg['reader_bias']:
+                A = int(cfg['read_slots'])
+                S = int(cfg['scaffold_tokens']) if cfg['scaffold'] else 0
+                self.read_slot = nn.Parameter(torch.randn(2 * A, d) * 0.02)
+                self.n_query = 10 + 2 * A + 1 + 1 + S
+                self.rows = dict(act=slice(10, 10 + A), next=slice(10 + A, 10 + 2 * A))
+                self.group = cfg['gap_tokens'] + 2
+                self.composer = BiasedComposer(self.n_query, self.group, d)
+                self.scaffold = Scaffold(d, S) if cfg['scaffold'] else None
+                self.n_cond = self.n_query
+            else:
+                self.composer = Composer(10 + 2 * cfg['gap_tokens'] + 4 + 1 + 1, d)
+                self.scaffold = None
+                self.n_cond = 10 + 2 * cfg['gap_tokens'] + 4 + 1 + 1
         else:
             raise ValueError('ksp7.stage must be 1 or 2')
         self.done_int = nn.Parameter(torch.randn(2, d) * 0.02)
+        self.nec_head = mlp(d, 256, 1)             # v7.3 (iii) prompt-necessity discriminator (true vs swapped prompt)
 
         # runtime state
         self.progress: float = 1.0
+        self.compress_shift: Optional[float] = 0.0   # v7.3 (v): None = compression locked; set by the policy
         self.compiled: Optional[dict] = None
         self.belief: Optional[torch.Tensor] = None
         self.transition = (0.6, 0.3, 0.1)
@@ -234,7 +259,23 @@ class KSP7ObsEncoder(ModuleAttrMixin):
 
     def prior_window_prob(self) -> float:
         c = self.cfg
-        return _lin(self.progress, c['prior_window_ramp'][0], c['prior_window_ramp'][1], 0.0, c['prior_window_max'])
+        if self.compress_shift is None:
+            return 0.0
+        return _lin(self.progress - self.compress_shift, c['prior_window_ramp'][0], c['prior_window_ramp'][1], 0.0,
+                    c['prior_window_max'])
+
+    def composer_tau(self) -> float:
+        c = self.cfg
+        if not self.training:
+            return float(c['composer_tau_end'])
+        return _lin(self.progress, c['composer_tau_ramp'][0], c['composer_tau_ramp'][1], 1.0, c['composer_tau_end'])
+
+    def scaffold_drop(self) -> float:
+        c = self.cfg
+        return _lin(self.progress, c['scaffold_drop_ramp'][0], c['scaffold_drop_ramp'][1], 0.0, 1.0)
+
+    def necessity_logit(self, feat: torch.Tensor) -> torch.Tensor:
+        return self.nec_head(feat.to(self.nec_head[0].weight.dtype)).squeeze(-1).float()
 
     # ------------------------------------------------------------------------------------------- A: compile
     def compile_prompt(self, prompt: dict, compact: bool = False) -> dict:
@@ -369,14 +410,15 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         return self._current(obs)
 
     def read(self, obs: Optional[dict], comp: dict, actions: Optional[torch.Tensor] = None, mode: str = 'train',
-             current: Optional[tuple] = None) -> tuple:
+             current: Optional[tuple] = None, done_ok: Optional[torch.Tensor] = None) -> tuple:
         """mode: 'train' (window from the hindsight posterior / scheduled prior), 'swap' (counterfactual: window from
         the posterior on the swapped prompt, no gradient into it), 'eval' (window from the filtered belief).
-        `current` = encode_current(obs) to avoid re-encoding the same observation."""
+        `current` = encode_current(obs) to avoid re-encoding the same observation. done_ok (B,) bool: DONE admissible
+        for the posterior (v7.3 F3; None = always)."""
         cur, pens, width_now = current if current is not None else self._current(obs)
         if self.stage == 1:
-            return self._read_s1(cur, comp, actions, mode)
-        return self._read_s2(cur, pens, width_now, comp, actions, mode)
+            return self._read_s1(cur, comp, actions, mode, done_ok)
+        return self._read_s2(cur, pens, width_now, comp, actions, mode, done_ok)
 
     def _window_source(self, p, q, mode, ranks, z, valid):
         """returns (w, w_tilde, w_next)."""
@@ -435,7 +477,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             p = self.prior(x, extra, ranks, z, valid)
         return p, z, valid, ranks
 
-    def _read_s1(self, cur, comp, actions, mode):
+    def _read_s1(self, cur, comp, actions, mode, done_ok=None):
         cfg = self.cfg
         B = cur.shape[0]
         n = comp['n']
@@ -448,7 +490,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         q = None
         if actions is not None:
             acts = torch.zeros_like(actions) if cfg['hindsight_off'] else actions
-            q = self.posterior(x, acts, z, valid)
+            q = self.posterior(x, acts, z, valid, done_ok)
             if mode == 'swap':
                 q = q.detach()
         w, wt, wn = self._window_source(p, q, mode, ranks[:1], comp['z'].unsqueeze(0), valid[:1])
@@ -460,12 +502,21 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         mem = torch.cat([base, sp], dim=1) + E.unsqueeze(1)                      # (n, 35, d)
         col_state = torch.arange(n, device=mem.device).repeat_interleave(mem.shape[1])
         mem = mem.reshape(1, -1, mem.shape[-1]).expand(B, -1, -1)
-        read = self.reader(cur, mem, col_state, wt, self.tau())
+        done = None
+        if cfg['done_from_last']:
+            last = self._last_kept(valid[0])
+            done = (base[last] + E[last] + self.s1_done_off.to(base.dtype))                    # (3, d)
+        read = self.reader(cur, mem, col_state, wt, self.tau(), done=done)
         exp_rank = (wt[:, :-1] * ranks).sum(1) + wt[:, -1] * (ranks[:, -1] + 1)
         prog = interp_table(self.table, exp_rank).to(cur.dtype)
         cond = torch.cat([cur, read.to(cur.dtype), prog.unsqueeze(1)], dim=1).reshape(B, -1)
-        aux = dict(p=p, q=q, w=w, wt=wt, n=n)
+        aux = dict(p=p, q=q, w=w, wt=wt, n=n, nec_feat=read.float().mean(1), ranks=ranks[0])
         return cond, aux
+
+    @staticmethod
+    def _last_kept(valid0: torch.Tensor) -> int:
+        idx = valid0.nonzero(as_tuple=False)
+        return int(idx.max()) if idx.numel() else int(valid0.numel() - 1)
 
     def _relations_all(self, pens, comp):
         """coarse relations of every candidate for both cameras -> dict per cam."""
@@ -481,9 +532,16 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             else:
                 f_key_in = f_key
             r = relational_maps(f_cur, f_key_in, self.coords, self.log_scale[ci].exp(), self.gate_logit[ci],
-                                cfg['lam_tikhonov'], self.log_sigma[ci].exp(), cfg['irls_steps'],
+                                self._lam(), self.log_sigma[ci].exp(), cfg['irls_steps'],
                                 theta=(torch.tensor(THETA_I, device=f_cur.device).expand(B, f_key.shape[1], 4)
-                                       if cfg['ego_split_off'] else None))
+                                       if cfg['ego_split_off'] else None),
+                                static=(self.static_map[ci] if cfg['static_layer'] else None),
+                                static_delta=cfg['static_delta'], static_temp=cfg['static_temp'],
+                                normalize_weights=cfg['irls_normalize'])
+            if self.training and cfg['static_layer']:
+                with torch.no_grad():
+                    mom = float(cfg['static_momentum'])
+                    self.static_map[ci].mul_(mom).add_((1.0 - mom) * r['still'].to(self.static_map.dtype))
             if cfg['difference_off']:
                 g = r['gmap']
                 dc = cfg['dc']
@@ -494,7 +552,15 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             res[k] = r
         return res
 
-    def _read_s2(self, cur, pens, width_now, comp, actions, mode):
+    def _lam(self) -> float:
+        return float(self.cfg['lam_rel'] if self.cfg['irls_normalize'] else self.cfg['lam_tikhonov'])
+
+    def _static_fine(self, ci: int) -> torch.Tensor:
+        g, gf = self.cfg['grid'], self.cfg['grid_fine']
+        m = self.static_map[ci].reshape(1, 1, g, g)
+        return F.interpolate(m, size=(gf, gf), mode='nearest').reshape(-1)
+
+    def _read_s2(self, cur, pens, width_now, comp, actions, mode, done_ok=None):
         cfg = self.cfg
         B = cur.shape[0]
         n = comp['n']
@@ -515,14 +581,20 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         q = None
         if actions is not None:
             acts = torch.zeros_like(actions) if cfg['hindsight_off'] else actions
-            q = self.posterior(g_sum, acts, z, valid)
+            q = self.posterior(g_sum, acts, z, valid, done_ok)
             if mode == 'swap':
                 q = q.detach()
         w, wt, wn = self._window_source(p, q, mode, ranks[:1], comp['z'].unsqueeze(0), valid[:1])
 
-        # select the top-M chunk states by act + next weight; fine level for the top window_fine_k of them
+        # select the top-M chunk states by act + next weight (v7.3: the last kept key = the goal configuration is
+        # always selected, first); fine level for the top window_fine_k of them
         M = min(int(cfg['top_m']), n)
-        score = wt[:, :n] + wn[:, :n]
+        valid0 = valid[0]
+        last = self._last_kept(valid0)
+        score = (wt[:, :n] + wn[:, :n]).float().masked_fill(~valid0.unsqueeze(0), -1.0)
+        if cfg['done_from_last']:
+            score = score.clone()
+            score[:, last] = 1e4
         sel = score.topk(M, dim=1).indices                                       # (B, M)
         Hw = torch.gather(H[self.wrist], 1, sel[..., None, None].expand(-1, -1, *H[self.wrist].shape[2:]))
         other = k0 if self.wrist == k1 else k1
@@ -537,7 +609,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             ci = self.cam_index[self.wrist]
             th_sel = torch.gather(rel[self.wrist]['theta'], 1, fsel[..., None].expand(-1, -1, 4))
             rf = relational_maps(f_cur_f, f_key_f, self.coords_f, self.log_scale_f.exp(), self.gate_logit[ci].new_zeros(
-                self.coords_f.shape[0]), cfg['lam_tikhonov'], self.log_sigma[ci].exp(), 0, theta=th_sel)
+                self.coords_f.shape[0]), self._lam(), self.log_sigma[ci].exp(), 0, theta=th_sel,
+                static=(self._static_fine(ci) if cfg['static_layer'] else None), static_delta=cfg['static_delta'],
+                static_temp=cfg['static_temp'], normalize_weights=cfg['irls_normalize'])
             hf = self.gap_enc_f(rf['gmap'], cfg['grid_fine'])                    # (B, kf, 196, c)
             gf, g = cfg['grid_fine'], cfg['grid']
             hf = hf.reshape(B * kf, gf, gf, -1).permute(0, 3, 1, 2)
@@ -548,6 +622,21 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         cams = torch.stack([Ho, Hw] if self.wrist == k1 else [Hw, Ho], dim=2)   # (B, M, 2, 49, c) in rgb_keys order
         gap_tok = self.gap_pool(cams.reshape(B * M, 2, cams.shape[3], cams.shape[4])).reshape(B, M, -1, cur.shape[-1])
 
+        exp_rank = (wt[:, :n] * ranks).sum(1) + wt[:, n] * (ranks[:, -1] + 1)
+        prog = interp_table(self.table, exp_rank).to(cur.dtype)
+        ego = self.ego_tok((wt[:, :n, None] * th).sum(1).to(cur.dtype))
+        aux = dict(p=p, q=q, w=w, wt=wt, n=n, m=m, sel=sel, ranks=ranks[0],
+                   e_att=torch.stack([rel[k0]['e_att'], rel[k1]['e_att']], -1),
+                   e_ego=torch.stack([rel[k0]['e_ego'], rel[k1]['e_ego']], -1),
+                   e_obj=torch.stack([rel[k0]['e_obj'], rel[k1]['e_obj']], -1),
+                   conf=torch.stack([rel[k0]['conf'], rel[k1]['conf']], -1), theta=th,
+                   r_att_map=torch.stack([rel[k0]['r_att'], rel[k1]['r_att']], 0))
+        if cfg['reader_bias']:
+            cond, feat = self._compose_biased(cur, comp, gap_tok, sel, wt, wn, ranks, prog, ego, valid0, last)
+            aux['nec_feat'] = feat
+            return cond, aux
+
+        # v7.2 mixture read (ablation B15)
         def mix(weights_all, toks_sel, done):
             ws = torch.gather(weights_all[:, :n], 1, sel)                        # (B, M)
             wd = weights_all[:, n:n + 1]
@@ -555,24 +644,63 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             return ((ws / tot)[..., None, None].to(toks_sel.dtype) * toks_sel).sum(1) + \
                 (wd / tot)[..., None].to(toks_sel.dtype) * done.to(toks_sel.dtype)
 
-        t_act = mix(wt, gap_tok, self.done_gap)
-        t_next = mix(wn, gap_tok, self.done_gap)
+        done_g = (gap_tok[:, 0] + self.done_gap.to(gap_tok.dtype)) if cfg['done_from_last'] else self.done_gap
+        t_act = mix(wt, gap_tok, done_g)
+        t_next = mix(wn, gap_tok, done_g)
         intent = torch.stack([comp['a_tok'], comp['p_tok']], dim=1)              # (n, 2, d)
+        done_i = (intent[last] + self.done_int) if cfg['done_from_last'] else self.done_int
         i_act = torch.einsum('bn,nkd->bkd', wt[:, :n].to(intent.dtype), intent) + \
-            wt[:, n:n + 1, None].to(intent.dtype) * self.done_int
+            wt[:, n:n + 1, None].to(intent.dtype) * done_i
         i_next = torch.einsum('bn,nkd->bkd', wn[:, :n].to(intent.dtype), intent) + \
-            wn[:, n:n + 1, None].to(intent.dtype) * self.done_int
-        exp_rank = (wt[:, :n] * ranks).sum(1) + wt[:, n] * (ranks[:, -1] + 1)
-        prog = interp_table(self.table, exp_rank).to(cur.dtype)
-        ego = self.ego_tok((wt[:, :n, None] * th).sum(1).to(cur.dtype))
+            wn[:, n:n + 1, None].to(intent.dtype) * done_i
         toks = torch.cat([cur, t_act.to(cur.dtype), t_next.to(cur.dtype), i_act.to(cur.dtype),
                           i_next.to(cur.dtype), prog.unsqueeze(1), ego.unsqueeze(1)], dim=1)
-        cond = self.composer(toks).reshape(B, -1)
-        aux = dict(p=p, q=q, w=w, wt=wt, n=n, m=m, sel=sel,
-                   e_ego=torch.stack([rel[k0]['e_ego'], rel[k1]['e_ego']], -1),
-                   e_obj=torch.stack([rel[k0]['e_obj'], rel[k1]['e_obj']], -1),
-                   conf=torch.stack([rel[k0]['conf'], rel[k1]['conf']], -1), theta=th)
+        out = self.composer(toks)
+        cond = out.reshape(B, -1)
+        aux['nec_feat'] = out[:, 10:10 + 2 * cfg['gap_tokens']].float().mean(1)
         return cond, aux
+
+    def _compose_biased(self, cur, comp, gap_tok, sel, wt, wn, ranks, prog, ego, valid0, last):
+        """v7.3 (i)/(ii)/(iv): key token groups + DONE group as composer memory, window as attention bias."""
+        cfg = self.cfg
+        B, M = sel.shape
+        n = comp['n']
+        dt = cur.dtype
+        E = interp_table(self.table, ranks[0])                                   # (n, d)
+        a_sel = comp['a_tok'][sel].to(dt)                                        # (B, M, d)
+        p_sel = comp['p_tok'][sel].to(dt)
+        groups = torch.cat([gap_tok.to(dt), a_sel.unsqueeze(2), p_sel.unsqueeze(2)], dim=2) + E[sel].unsqueeze(2).to(dt)
+        e_done = interp_table(self.table, ranks[0, last:last + 1] + 1.0)[0].to(dt)
+        if cfg['done_from_last']:
+            pos_last = (sel == last).float().argmax(1)                           # position of the last key in sel
+            g_last = gap_tok[torch.arange(B, device=sel.device), pos_last].to(dt)          # (B, 4, d)
+            done = torch.cat([g_last + self.done_gap.to(dt),
+                              (comp['a_tok'][last] + self.done_int[0]).to(dt).expand(B, 1, -1),
+                              (comp['p_tok'][last] + self.done_int[1]).to(dt).expand(B, 1, -1)], dim=1)
+        else:
+            done = torch.cat([self.done_gap, self.done_int], dim=0).to(dt).unsqueeze(0).expand(B, -1, -1)
+        mem = torch.cat([groups, (done + e_done).unsqueeze(1)], dim=1)          # (B, M + 1, group, d)
+
+        def renorm(wall):
+            ws = torch.gather(wall[:, :n], 1, sel)
+            wd = wall[:, n:n + 1]
+            tot = torch.cat([ws, wd], dim=1)
+            return tot / tot.sum(1, keepdim=True).clamp_min(1e-8)
+
+        A = int(cfg['read_slots'])
+        bias = self.composer.build_bias(renorm(wt), renorm(wn), self.rows, self.n_query, M, self.group,
+                                        self.composer_tau())
+        slots = self.read_slot.to(dt).unsqueeze(0).expand(B, -1, -1)
+        if self.scaffold is not None:
+            keys = (comp['s'] + E).to(dt)
+            scaf = self.scaffold(cur, keys, valid0, self.scaffold_drop(), self.training)
+        else:
+            scaf = cur.new_zeros(B, 0, cur.shape[-1])
+        query = torch.cat([cur, slots[:, :A], slots[:, A:], prog.unsqueeze(1), ego.unsqueeze(1), scaf.to(dt)], dim=1)
+        if query.shape[1] != self.n_query:
+            raise AssertionError(f'composer expects {self.n_query} query tokens, got {query.shape[1]}')
+        out, feat = self.composer(query, mem, bias)
+        return out.reshape(B, -1), feat
 
     # ------------------------------------------------------------------------------------------- test-time filter
     def start_filter(self, transition=None):
