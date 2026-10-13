@@ -237,6 +237,19 @@ def prepare(args):
 
 
 # --------------------------------------------------------------------------- worker
+def run_end_status(epoch, cfg):
+    """Status of a run whose workspace returned at `epoch`: 'complete' (all epochs, or a max_train_steps smoke),
+    'stopped_after_epoch' (training_state.stop_after_epoch reached, e.g. the Phase 1c 2-epoch smokes), else None
+    (returned early: an error). Before this, a deliberate stop_after_epoch stop was reported as a failure."""
+    training_state = cfg.get('training_state') if hasattr(cfg, 'get') else None
+    stop = training_state.get('stop_after_epoch') if training_state is not None else None
+    if epoch == cfg.training.num_epochs or cfg.training.get('max_train_steps'):
+        return 'complete'
+    if stop is not None and epoch == int(stop):
+        return 'stopped_after_epoch'
+    return None
+
+
 def worker(args):
     preparation = json.loads((args.out / 'preparation.json').read_text())
     frozen = Path(preparation['source_root'])
@@ -288,9 +301,10 @@ def worker(args):
         handle = workspace.model.register_forward_hook(observe)
         workspace.run()
         handle.remove()
-        if workspace.epoch != cfg.training.num_epochs and not cfg.training.get('max_train_steps'):
+        status = run_end_status(workspace.epoch, cfg)
+        if status is None:
             raise RuntimeError('Run returned before completing every epoch')
-        record.update(status='complete', completed_epochs=workspace.epoch,
+        record.update(status=status, completed_epochs=workspace.epoch,
                       gradient_steps=workspace.num_grad_steps, finished_utc=utc())
     except Exception as exc:
         record.update(status='failed', error=f'{type(exc).__name__}: {exc}', finished_utc=utc())

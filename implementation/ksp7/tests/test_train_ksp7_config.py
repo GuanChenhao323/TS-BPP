@@ -61,3 +61,19 @@ def test_ksp7_policy_assigns_checkpoint_every_and_no_topk_manager():
     every, key = bpp_checkpoint_every(cfg)
     assert every == 1 and key == "train_loss"
     assert cfg.checkpoint.topk.monitor_key == "train_loss"     # BPP: topk_manager = None for train_loss
+
+
+def test_run_end_status_accepts_stop_after_epoch():
+    """Regression (K7 P1c): a run stopped by training_state.stop_after_epoch was recorded as failed
+    ('Run returned before completing every epoch') although it finished as configured."""
+    spec = importlib.util.spec_from_file_location("ksp_train_launcher_v5", TOOLS / "ksp" / "train_ksp.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    cfg = lambda stop=None, mts=None: OmegaConf.create(dict(
+        training=dict(num_epochs=13, max_train_steps=mts), training_state=dict(stop_after_epoch=stop)))
+    assert mod.run_end_status(13, cfg()) == 'complete'
+    assert mod.run_end_status(13, cfg(stop=2)) == 'complete'
+    assert mod.run_end_status(2, cfg(stop=2)) == 'stopped_after_epoch'
+    assert mod.run_end_status(1, cfg(stop=2)) is None
+    assert mod.run_end_status(5, cfg()) is None
+    assert mod.run_end_status(13, cfg(mts=200)) == 'complete'
