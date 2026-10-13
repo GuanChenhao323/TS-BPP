@@ -41,6 +41,9 @@ if _os.environ.get('K7_IMPL'):
 
 CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
 GRAD_ON = False
+PROGRESS = 1.0           # --progress: encoder progress for KSP7 probes (P-a': the checkpoint's training progress)
+FIX_TAU = False          # with --progress: tau pinned to the TRAINING schedule at PROGRESS (v7.3 code used 1.0 in eval)
+LIVE_SCAFFOLD = False    # --live-scaffold: the scaffold reads keys as in training with p_drop = 0 (P-a')
 
 
 def _nograd():
@@ -333,6 +336,92 @@ def cmd_pa(args):
         env['stack'].close()
 
 
+def _resample_time(x, n_dst, step=1):
+    """x (1, n_src * step, ...) -> (1, n_dst * step, ...) by uniform chunk-index resampling (round(linspace))."""
+    import torch
+    n_src = x.shape[1] // step
+    idx = torch.round(torch.linspace(0, n_src - 1, n_dst, device=x.device)).long()
+    if step == 1:
+        return x[:, idx]
+    y = x[:, :n_src * step].reshape(x.shape[0], n_src, step, *x.shape[2:])[:, idx]
+    return y.reshape(x.shape[0], n_dst * step, *x.shape[2:])
+
+
+def mix_prompt(base, donor, parts, chunk=20):
+    """BPP prompt dict = `base` with the components in `parts` ({'proprio', 'images', 'actions'}) taken from `donor`,
+    time-resampled to the base length (chunk index for actions, frame index for observations). Metadata from base."""
+    out = dict(base)
+    out['obs'] = dict(base['obs'])
+    for k, v in base['obs'].items():
+        is_img = v.ndim >= 5
+        if ('images' in parts and is_img) or ('proprio' in parts and not is_img):
+            out['obs'][k] = _resample_time(donor['obs'][k], v.shape[1]).to(v.dtype)
+    if 'actions' in parts:
+        a = base['action']
+        if a.ndim == 4:                                   # BPP native prompt: (1, n, chunk, 10), already chunked
+            out['action'] = _resample_time(donor['action'], a.shape[1]).to(a.dtype)
+        else:                                             # flat (1, n * chunk, 10)
+            out['action'] = _resample_time(donor['action'], a.shape[1] // chunk, chunk).to(a.dtype)
+    return out
+
+
+def cmd_pe(args):
+    """D1 / P-e (BPP): which prompt component carries the goal. Conditions relative to the same-scene / other-goal
+    neighbour prompt: full swap; swap ONLY proprio / images / actions (others true); keep ONLY proprio / images / actions
+    (others from the neighbour); current-pose shuffle (ee_pos / ee_ori of the current obs permuted across the batch)."""
+    import torch
+    from omegaconf import OmegaConf
+    clip = json.loads(args.clip.read_text())
+    cfg = OmegaConf.load(args.run / 'resolved_config.yaml')
+    env = build_bpp(cfg)
+    try:
+        name_to_uid, uid_to_name = task_tables(env['batched'])
+        clip['name_to_uid'], clip['uid_to_name'] = name_to_uid, uid_to_name
+        policy, info = load('bpp', args.ckpt, args.bpp_root)
+        n_t = int(policy.noise_scheduler.config.num_train_timesteps)
+        plan = sample_plan(env, args.batches, args.seed, clip)
+        comps = ('proprio', 'images', 'actions')
+        conds = ['true', 'full_swap'] + [f'swap_only_{c}' for c in comps] + [f'keep_only_{c}' for c in comps] + ['pose_shuffle']
+        L = {c: [] for c in conds}
+        meta = dict(phase=[], ts=[], batch=[])
+        shapes = None
+        for b, rec in enumerate(plan):
+            batch, t, T, ep = query_batch(env, rec['task'], rec['choice'], rec['query_seed'])
+            batch = to_dev(batch, 'cuda')
+            noise, nn_, ts = fixed_noise(tuple(batch['action'].shape), n_t, float(policy.input_pertub), 'cuda',
+                                         args.seed * 100003 + b)
+            tp = to_dev(prompt_item(env, rec['prompt_idx']), 'cuda')
+            nb = to_dev(prompt_item(env, rec['same_scene_other_goal']), 'cuda')
+            if shapes is None:
+                shapes = {k: list(v.shape) for k, v in tp['obs'].items()}
+                shapes['action'] = list(tp['action'].shape)
+                print('prompt shapes', json.dumps(shapes), flush=True)
+            prompts = dict(true=tp, full_swap=nb)
+            for c in comps:
+                prompts[f'swap_only_{c}'] = mix_prompt(tp, nb, {c})
+                prompts[f'keep_only_{c}'] = mix_prompt(nb, tp, {c})
+            g = torch.Generator(device='cpu').manual_seed(args.seed * 7919 + b)
+            perm = torch.randperm(batch['action'].shape[0], generator=g).to('cuda')
+            for c in conds:
+                obs = dict(batch['obs'])
+                if c == 'pose_shuffle':
+                    for k in list(obs):
+                        if k in ('ee_pos', 'ee_ori') or k.endswith('ee_pos') or k.endswith('ee_ori'):
+                            obs[k] = obs[k][perm]
+                    obs['prompt'] = tp
+                else:
+                    obs['prompt'] = prompts[c]
+                L[c].append(bpp_losses(policy, dict(batch, obs=obs), noise, nn_, ts))
+            meta['phase'].append(t / np.maximum(T, 1))
+            meta['ts'].append(ts.cpu().numpy())
+            meta['batch'].append(np.full(len(t), b))
+            if b % 20 == 0:
+                print(f'batch {b}: ' + ' '.join(f'{c}={L[c][-1].mean():.4f}' for c in conds), flush=True)
+        summarize(args, L, meta, n_t, plan, info, 'true', dict(prompt_shapes=shapes, resample='uniform chunk index'))
+    finally:
+        env['stack'].close()
+
+
 def summarize(args, L, meta, n_t, plan, info, ref, extra=None):
     phase = np.concatenate(meta['phase'])
     ts = np.concatenate(meta['ts'])
@@ -340,6 +429,7 @@ def summarize(args, L, meta, n_t, plan, info, ref, extra=None):
     groups = split_groups(phase, ts, n_t)
     Lc = {c: np.concatenate(v) for c, v in L.items()}
     res = dict(ckpt=str(args.ckpt), run=str(args.run), batches=len(plan), samples=int(len(phase)),
+               probe_modes=dict(progress=PROGRESS, fix_tau=FIX_TAU, live_scaffold=LIVE_SCAFFOLD, grad_on=GRAD_ON),
                phase_range=[float(phase.min()), float(phase.max())], early_frac=float((phase < EARLY).mean()),
                load_info=info, mean_loss={c: float(v.mean()) for c, v in Lc.items()}, delta={})
     for c in Lc:
@@ -357,10 +447,30 @@ def summarize(args, L, meta, n_t, plan, info, ref, extra=None):
 
 
 # ------------------------------------------------------------------------------------------------- P-b
+def _apply_probe_modes(enc):
+    """--progress / --live-scaffold (P-a'): applied once per encoder instance; diagnostics only."""
+    if getattr(enc, '_probe_modes_applied', False):
+        return
+    if FIX_TAU:
+        mod = sys.modules[type(enc).__module__]
+        c = enc.cfg
+        tau_val = float(mod._lin(PROGRESS, c['tau_ramp'][0], c['tau_ramp'][1], 1.0, c['tau_end']))
+        enc.tau = lambda: tau_val                      # instance attribute shadows the method (v7.3 eval read 1.0)
+        enc._probe_tau = tau_val
+    if LIVE_SCAFFOLD:
+        sc = getattr(enc, 'scaffold', None)
+        if sc is None:
+            raise ValueError('--live-scaffold: this encoder has no scaffold')
+        orig = sc.forward
+        sc.forward = lambda cur, keys, valid, p_drop, training: orig(cur, keys, valid, 0.0, True)
+    enc._probe_modes_applied = True
+
+
 def ksp7_prepare(policy, batch):
     import torch
     enc = policy.obs_encoder
-    enc.progress = 1.0
+    enc.progress = PROGRESS
+    _apply_probe_modes(enc)
     obs = dict(batch['obs'])
     prompt = obs.pop('prompt')
     with _nograd(), torch.autocast('cuda', dtype=torch.bfloat16):
@@ -649,7 +759,7 @@ def _plot_pc(out, overlays, path):
 # ------------------------------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('clip', 'pa', 'pb', 'pc'))
+    ap.add_argument('cmd', choices=('clip', 'pa', 'pb', 'pc', 'pe'))
     ap.add_argument('--run', type=Path, required=True, help='training run dir (resolved_config.yaml, selection.json)')
     ap.add_argument('--ckpt', type=Path)
     ap.add_argument('--kind', default='bpp', choices=('bpp', 'ksp7'), help='pa only: checkpoint family')
@@ -661,11 +771,19 @@ def main():
     ap.add_argument('--mix-true', action='store_true', help="pb only: P-b' (probe_mix_window = true-window weights)")
     ap.add_argument('--grad-on', action='store_true',
                     help='run the model forwards with autograd enabled (no backward): disables inference fast paths')
+    ap.add_argument('--progress', type=float,
+                    help="KSP7 probes: encoder progress (P-a': the checkpoint's training progress, e.g. 0.154 at 2 epochs); "
+                         'also pins tau to the training schedule at that progress')
+    ap.add_argument('--live-scaffold', action='store_true',
+                    help="KSP7 probes (P-a'): scaffold reads keys as in training with p_drop = 0")
     args = ap.parse_args()
+    global GRAD_ON, PROGRESS, FIX_TAU, LIVE_SCAFFOLD
     if args.grad_on:
-        global GRAD_ON
         GRAD_ON = True
-    {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc}[args.cmd](args)
+    if args.progress is not None:
+        PROGRESS, FIX_TAU = float(args.progress), True
+    LIVE_SCAFFOLD = bool(args.live_scaffold)
+    {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc, 'pe': cmd_pe}[args.cmd](args)
 
 
 if __name__ == '__main__':
