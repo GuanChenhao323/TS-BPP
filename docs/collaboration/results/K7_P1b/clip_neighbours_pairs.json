@@ -1,0 +1,1319 @@
+{
+ "model": "vit_base_patch16_clip_224.openai",
+ "n_tasks": 164,
+ "n_layout_differs": 1,
+ "pairs": [
+  {
+   "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_table_center",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9899
+  },
+  {
+   "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_cookie_box",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9906
+  },
+  {
+   "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_wooden_cabinet",
+   "cos": 0.9995,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9907
+  },
+  {
+   "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_cookie_box",
+   "cos": 0.9984,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9902
+  },
+  {
+   "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_wooden_cabinet",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9912
+  },
+  {
+   "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_cookie_box",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9915
+  },
+  {
+   "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_table_center",
+   "neighbour": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9896
+  },
+  {
+   "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_cookie_box",
+   "cos": 0.9995,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9916
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_between_the_plate_and_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_stove_2",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9936
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_stove",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9916
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_in_the_black_bowl_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9914
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_in_the_black_bowl_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_stove_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9942
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_next_to_the_cookie_box_2",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9935
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_next_to_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_stove",
+   "cos": 0.9995,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9918
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_stove_2",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9939
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_next_to_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_in_the_black_bowl_on_the_plate",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9944
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_in_the_black_bowl_next_to_the_plate",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9913
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_in_the_black_bowl_next_to_the_plate",
+   "cos": 0.9985,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9916
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_next_to_the_ramekin_2",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9935
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9912
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_stove_2",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_in_the_black_bowl_on_the_plate",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9942
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_next_to_the_cookie_box",
+   "cos": 0.9995,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9915
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_wooden_cabinet_2",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_next_to_the_ramekin_2",
+   "cos": 0.9987,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9935
+  },
+  {
+   "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_from_table_center_and_place_it_in_the_black_bowl_next_to_the_plate",
+   "cos": 0.9988,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9908
+  },
+  {
+   "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_stove",
+   "cos": 0.9995,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9596
+  },
+  {
+   "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_in_the_black_bowl_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_ramekin",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.96
+  },
+  {
+   "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_ramekin",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9569
+  },
+  {
+   "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_ramekin",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9581
+  },
+  {
+   "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_next_to_the_plate",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9572
+  },
+  {
+   "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_next_to_the_ramekin",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9589
+  },
+  {
+   "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9995,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9586
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_next_to_the_plate_2",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9897
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_stove_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9936
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_ramekin",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9917
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_next_to_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9903
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9909
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_next_to_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_stove_2",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9936
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9915
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_cookie_box_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_stove",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9884
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_cookie_box_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_stove_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.993
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet",
+   "cos": 0.9996,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9916
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_cookie_box_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9906
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_cookie_box",
+   "cos": 0.9986,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9912
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_stove",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9886
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_ramekin_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_stove_2",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9935
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9908
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_stove_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_ramekin_3",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9938
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_ramekin_2",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9897
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_table_center_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_cookie_box_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9876
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_table_center_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_ramekin_3",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9939
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_table_center",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_ramekin",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9916
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_next_to_the_plate_2",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9903
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_ramekin_3",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9934
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_cookie_box",
+   "cos": 0.9996,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9918
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_between_the_plate_and_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_in_the_black_bowl_next_to_the_ramekin",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9934
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_in_the_black_bowl_on_the_table_center",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9909
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_in_the_black_bowl_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_cookie_box_2",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9929
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_in_the_black_bowl_on_the_table_center",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9914
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9908
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_cookie_box_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_table_center",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9939
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9912
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_next_to_the_ramekin",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9915
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_cookie_box_2",
+   "cos": 0.9987,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9943
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_wooden_cabinet_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9937
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_wooden_cabinet",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9923
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_table_center",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_cookie_box_2",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9938
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_wooden_cabinet_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_table_center",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.994
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_ramekin",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9916
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_between_the_plate_and_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_cookie_box",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9922
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_3",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9931
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_in_the_black_bowl_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_ramekin",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9909
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9923
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_3",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9925
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_next_to_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_cookie_box_3",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9927
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_stove",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9899
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_cookie_box_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_3",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9927
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_cookie_box_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_next_to_the_plate_2",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9929
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_ramekin",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9911
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_wooden_cabinet",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9912
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_stove_2",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.993
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.9986,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9907
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_stove_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9925
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_ramekin_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_cookie_box_3",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9924
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_in_the_black_bowl_between_the_plate_and_the_ramekin",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9916
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_stove_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_3",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.993
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_stove_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_next_to_the_plate_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9927
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_next_to_the_plate",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9896
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_wooden_cabinet_2",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_stove_2",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9931
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_wooden_cabinet_3",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9923
+  },
+  {
+   "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.991
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9816
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9815
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.9988,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9809
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_cookie_box_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_table_center_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9796
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9805
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9832
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_ramekin",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9825
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9807
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_table_center",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9822
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9802
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate",
+   "cos": 0.9986,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9821
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9817
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_stove_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate_2",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.982
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_ramekin",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9835
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_table_center_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_cookie_box_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9807
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_table_center",
+   "neighbour": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_ramekin",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9818
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_between_the_plate_and_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_stove_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9937
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_ramekin",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9936
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_next_to_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_cookie_box_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9939
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_ramekin",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9937
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_stove_2",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9939
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_ramekin",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9942
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_cookie_box_2",
+   "cos": 0.9988,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9936
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_plate",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9945
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_cookie_box_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_stove_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9944
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_ramekin",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9938
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_cookie_box_2",
+   "cos": 0.9978,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9893
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_cookie_box",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9941
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_stove_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9941
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_ramekin",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9946
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_wooden_cabinet_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9941
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_ramekin",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9933
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_stove",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9814
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_in_the_black_bowl_on_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_wooden_cabinet",
+   "cos": 0.9987,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9782
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_wooden_cabinet",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9836
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9799
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_next_to_the_plate",
+   "cos": 0.9956,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9831
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9817
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center",
+   "neighbour": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_next_to_the_plate",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9852
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_next_to_the_plate",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9821
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_between_the_plate_and_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center_2",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.985
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_between_the_plate_and_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_next_to_the_plate",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9902
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_in_the_black_bowl_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_cookie_box_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9827
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_next_to_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center_2",
+   "cos": 0.9985,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.984
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_next_to_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9853
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9911
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_next_to_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_cookie_box_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9842
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center",
+   "cos": 0.9983,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9909
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_cookie_box_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center_2",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9832
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.991
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_between_the_plate_and_the_ramekin_2",
+   "cos": 0.9987,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9852
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_cookie_box_2",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.984
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_between_the_plate_and_the_ramekin",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.991
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9903
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_in_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_2",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9546
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_in_the_black_bowl_on_the_cookie_box",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_stove_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9825
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_in_the_black_bowl_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_plate_3",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9823
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_stove_2",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.983
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_plate_3",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9838
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_plate",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_in_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet",
+   "cos": 0.9993,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9527
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_ramekin_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.982
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_ramekin_3",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_plate_3",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9842
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9557
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_cookie_box_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9823
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_ramekin",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9559
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_3",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_ramekin_2",
+   "cos": 0.9989,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9813
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate",
+   "neighbour": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate",
+   "cos": 0.9983,
+   "init_layout_differs": true,
+   "layout_missing": false,
+   "cos_rank21": 0.9857
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_ramekin_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_ramekin_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9813
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_ramekin_3",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_plate_3",
+   "cos": 0.9991,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9831
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_ramekin",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_2",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9556
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_stove_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_in_the_black_bowl_on_the_cookie_box",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9822
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_stove",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_2",
+   "cos": 0.9992,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9569
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_2",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_next_to_the_ramekin_2",
+   "cos": 0.999,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9819
+  },
+  {
+   "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_table_center_3",
+   "neighbour": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_cookie_box_2",
+   "cos": 0.9994,
+   "init_layout_differs": false,
+   "layout_missing": false,
+   "cos_rank21": 0.9823
+  }
+ ]
+}

@@ -1,6 +1,7 @@
-"""Diagnostic BPP smoke run (runbook Phase 1b P-d): the R1 recipe (tools/train_bpp_formal.py prepare: official
-config, R1 data/split/pairing, seed 0) with the KSP7-smoke compression, i.e. `--smoke-steps` optimizer steps per epoch
-over the official epoch count, and `checkpoints/latest.ckpt` saved at the end. NOT a formal run: the formal launcher
+"""Diagnostic BPP run (runbook Phase 1b P-d / Phase 1c BPP reference): the R1 recipe (tools/train_bpp_formal.py
+prepare: official config, R1 data/split/pairing, seed 0) with either the KSP7-smoke compression (`--smoke-steps`
+optimizer steps per epoch over the official epoch count) or the real schedule stopped early
+(`--stop-after-epoch N`, Phase 1c), and `checkpoints/latest.ckpt` saved at every epoch end. NOT a formal run: the formal launcher
 forbids truncation (max_train_steps), so this tool prepares with it, then edits the copy and skips only that check.
 
   python tools/ksp7/checks/bpp_smoke.py --out RUN --bpp-root $BPP_ROOT --plan PLAN --sidecar SIDECAR \
@@ -35,17 +36,22 @@ def prepare(args):
     tf.prepare(args)
     cfg_path = args.out / 'resolved_config.yaml'
     cfg = OmegaConf.load(cfg_path)
+    if not (args.smoke_steps or args.stop_after_epoch):
+        raise ValueError('need --smoke-steps or --stop-after-epoch (otherwise use tools/train_bpp_formal.py)')
     with open_dict(cfg):
-        cfg.training.max_train_steps = int(args.smoke_steps)
+        if args.smoke_steps:
+            cfg.training.max_train_steps = int(args.smoke_steps)
+        if args.stop_after_epoch:
+            cfg.training_state.stop_after_epoch = int(args.stop_after_epoch)
         cfg.checkpoint.save_last_ckpt = True
     OmegaConf.save(cfg, cfg_path)
     prep = json.loads((args.out / 'preparation.json').read_text())
-    prep.update(status='prepared_not_started', config_sha256=tf.sha(cfg_path), max_train_steps=int(args.smoke_steps),
-                diagnostic_smoke=True, command=sys.argv,
-                notes=prep.get('notes', []) + ['DIAGNOSTIC SMOKE (K7 Phase 1b P-d): max_train_steps per epoch, not a formal run'])
+    prep.update(status='prepared_not_started', config_sha256=tf.sha(cfg_path), max_train_steps=args.smoke_steps,
+                stop_after_epoch=args.stop_after_epoch, diagnostic_smoke=True, command=sys.argv,
+                notes=prep.get('notes', []) + ['DIAGNOSTIC (K7 Phase 1b P-d / 1c BPP reference): truncated, not a formal run'])
     tf.write_json(args.out / 'preparation.json', prep)
     print(json.dumps(dict(status='prepared_not_started', out=str(args.out), smoke_steps=args.smoke_steps,
-                          epochs=int(cfg.training.num_epochs)), indent=2))
+                          stop_after_epoch=args.stop_after_epoch, epochs=int(cfg.training.num_epochs)), indent=2))
 
 
 def worker(args):
@@ -114,6 +120,7 @@ if __name__ == '__main__':
     ap.add_argument('--sidecar', type=Path)
     ap.add_argument('--suite', choices=('combination', 'chain'))
     ap.add_argument('--world-size', type=int, default=1)
-    ap.add_argument('--smoke-steps', type=int, default=200)
+    ap.add_argument('--smoke-steps', type=int)
+    ap.add_argument('--stop-after-epoch', type=int)
     a = ap.parse_args()
     worker(a) if a.worker else prepare(a)
