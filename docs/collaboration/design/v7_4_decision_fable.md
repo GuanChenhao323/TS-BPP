@@ -217,3 +217,56 @@ and adds Δ_ss(late, low-t) ≥ 0.5 × BPP R1 final (+504 %/+45 % early → use 
 * UMI frame registration becomes a hard dependency of the proprio gap: schedule the tag calibration with the first data
   session (user), and keep V4-style gap dropout in the full run so the policy degrades gracefully when the registration
   is poor.
+
+## 5. Code review of the v7.4 implementation (commit 261cd6e; Fable, 2026-10-13) — **no blockers**
+Reviewed: `geometry.pose_gap`; `encoder.py` (`_prop_gap`, `_gp_tokens`, `_update_static_from_prompt`, `_current`
+4-tuple + velocity dropout + abs control, `_read_s1` per-sample columns, `_read_s2` g̃/ego, `_compose_biased` gp + DONE gp
++ per-sample scaffold keys, `tau`/`composer_tau` on progress); `modules.Scaffold`; `policy.py` (raw bank, pre-fill,
+fresh no-grad compile with `update_stats=False`, `_update_use` all-reduce on every CF step, S_hard on late ∧ low);
+`data.py` live registry; `train_ksp7.py` variants; tests. The 11 variants are comparable (same bank / S_hard / static
+statistic / schedule; only the intended flags differ; `touch()` keeps unused v7.4 parameters in the DDP graph).
+
+Answers to the open points:
+* (a) **rot6d convention — `'ee'` translation is transposed, `'base'` is right.** `rot6d_to_matrix` reproduces
+  pytorch3d's `quaternion_to_matrix` (R[0,1] = 2(ij − kr)), i.e. the COLUMN convention v_world = R v_local; so the EE-frame
+  vector is R_nowᵀ (t_key − t_now), and `einsum('bnj,bnkj->bnk', dt, Rn)` computes R_now dt. Fix geometry.py: the index
+  string must be `'bnj,bnjk->bnk'` (and drop the "row vectors" remark in the docstring; `relative_pose`'s R0ᵀR1 and the
+  `'ee'` dR = R_nowᵀ R_key are already column-consistent). LIBERO runs `gap_frame='base'`, so the matrix is unaffected;
+  fix now anyway and strengthen the test: R_now = Rz(90°), t_key − t_now = (1, 0, 0) ⇒ dt_ee = (0, −1, 0) (the current
+  test's norm check cannot distinguish R from Rᵀ).
+* (b) **Pre-fill before the next epoch's worker fork — acceptable.** `tsbpp.hdf5_replay._FilePool.get` closes inherited
+  handles on a pid change and `__getstate__` drops them on pickle; only the train batched dataset is of the KSP7 class,
+  so `live()` returns the right one; `_prompt_item` restores the sampler hook. Cheap belt-and-braces: after pre-fill call
+  the pool's `close()` if reachable (`ds.dataset.sampler.replay_buffer…`), and log `bank == number of tasks` at step 1
+  (the runbook already asks for it). Add a warning when `live()` is None (an empty bank on one DDP rank would desync the
+  `all_reduce`, since `_update_use` is only reached when `swap is not None`).
+* (c) **DONE group gp = gp of the last key + `done_int[2]` — correct** ("hold the final configuration"); the group adds
+  E[r_last + 1] as the other DONE tokens do.
+* (d) **S1 gp column + E — correct** (the other columns receive E before the expand, gp adds it itself; `col_state` is
+  built after the concat, so the bias covers the new column).
+* (e) **Comparability — fine.** Dropout variants consume extra RNG (different noise streams), which does not matter at
+  this effect size. V7 is `prop_gap=False` + absolute tokens, as intended.
+
+Non-blocking fixes, in priority order (1–2 before the start if they take < 15 min, the rest during the runs):
+1. **Share the gap-dropout mask between the true and the swap read (V4 only).** `_prop_gap` draws `drop` on every call,
+   so on CF steps the true and swap passes see different masks and the hinge / S_hard / necessity head compare
+   different conditions. Mirror review M1 (`_win_draw`): store the mask on the true read, reuse it in `mode='swap'`.
+2. **Probe protocol P-a′ is not in the probe yet:** `k7_probes.ksp7_prepare` hard-codes `enc.progress = 1.0` (line 363) →
+   τ = 0.25 and scaffold = null even on v7.4 checkpoints. Add `--progress` (set `enc.progress` and
+   `policy.probe_progress`) and `--live-scaffold` (wrap `enc.scaffold.forward` with `training=True, p_drop=0.0`). Needed
+   before the read-out, not before the start. For the P1c (v7.3 frozen-code) checkpoints set τ by monkeypatching
+   `enc.tau` / `enc.composer_tau` to 0.87 / 0.90.
+3. **Host syncs in the CF branch:** `num`, `den`, `ratio` are `float(...)` of GPU tensors plus `t.tolist()` → ~4 syncs per
+   CF step. Build `t` from tensors and read once (`tolist()`); keep `ratio` on the device until the logging step. Check the
+   start-up step time against the 0.69 s budget (fresh compile is +7 %); not a correctness issue.
+4. **`abs_pose_control` fidelity (V7 only):** BPP range-normalises `ee_pos` / `gripper_states` to [−1, 1] from
+   replay-buffer stats; the control uses `pos · 5` (world z ≈ 1 → 5) through an LN-terminated MLP. Learnable, but if V7 is
+   later cited as "exactly BPP's channel", pass the normalizer stats (min/max) into the encoder config and normalise.
+5. Gap dropout zeroes γ without a flag; "all gaps zero" is physically impossible so the model can infer the drop, but a
+   learned null γ-vector would be cleaner. Leave for now (G = 22 must stay fixed across the matrix).
+6. S1 DONE columns do not carry a gp column (only s, a, p + offsets); harmless because the DONE bias is log w̃_done/τ and
+   DONE is masked for t < T − 20; add later for symmetry.
+
+What to watch in the first 10 minutes of every run (abort early if violated): `bank` = 164 after step 1; `hard_used` ≈ 0.7
+in decile 0; `bank_mb` ≈ 650; step time ≤ 0.86 s (1.25 × BPP); `static_map` wrist bottom rows rising from 0.5 within the
+first 500 steps (EMA 0.99) and agentview mean > 0.8; `s_hard_step` finite on hard CF steps; no NaN in `l_cf`.

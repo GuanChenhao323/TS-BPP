@@ -747,3 +747,11 @@ def test_tau_follows_progress_in_eval():
     assert enc.composer_tau() > 0.8 and enc.tau() > 0.8
     enc.progress = 1.0
     assert enc.composer_tau() == pytest.approx(0.25) and enc.tau() == pytest.approx(0.25)
+
+
+def test_pose_gap_ee_frame_direction():
+    """Review (a): column convention, v_local = R_now^T v_world. R_now = Rz(90 deg), dt_world = (1, 0, 0) -> (0, -1, 0)."""
+    from ksp7.geometry import pose_gap
+    Rz = torch.tensor([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    dt, _ = pose_gap(Rz[None], torch.zeros(1, 3), torch.eye(3)[None], torch.tensor([[1.0, 0.0, 0.0]]), 'ee')
+    assert torch.allclose(dt[0, 0], torch.tensor([0.0, -1.0, 0.0]), atol=1e-6)

@@ -91,8 +91,8 @@ def pose_gap(R_now: torch.Tensor, t_now: torch.Tensor, R_key: torch.Tensor, t_ke
              frame: str = 'base') -> Tuple[torch.Tensor, torch.Tensor]:
     """v7.4 proprioceptive gap of key configurations relative to the CURRENT end-effector pose, in the action frame.
 
-    R_now (B, 3, 3), t_now (B, 3); R_key (n, 3, 3), t_key (n, 3) (rot6d_to_matrix convention, row vectors:
-    world = local @ R). Returns (dt (B, n, 3), dR (B, n, 3, 3)).
+    R_now (B, 3, 3), t_now (B, 3); R_key (n, 3, 3), t_key (n, 3) (rot6d_to_matrix = pytorch3d convention, column
+    vectors: v_world = R v_local). Returns (dt (B, n, 3), dR (B, n, 3, 3)).
       frame 'base' (LIBERO OSC deltas in the base frame): dt = t_key - t_now, dR = R_key R_now^T
       frame 'ee'   (UMI, actions relative to the current EE): dt = (t_key - t_now) expressed in the EE frame,
                    dR = R_now^T R_key
@@ -103,7 +103,7 @@ def pose_gap(R_now: torch.Tensor, t_now: torch.Tensor, R_key: torch.Tensor, t_ke
     if frame == 'base':
         dR = Rk @ Rn.transpose(-1, -2)
     elif frame == 'ee':
-        dt = torch.einsum('bnj,bnkj->bnk', dt, Rn.expand(-1, dt.shape[1], -1, -1))  # local = world @ R^T
+        dt = torch.einsum('bnj,bnjk->bnk', dt, Rn.expand(-1, dt.shape[1], -1, -1))  # v_local = R_now^T v_world
         dR = Rn.transpose(-1, -2) @ Rk
     else:
         raise ValueError("gap frame must be 'base' or 'ee'")

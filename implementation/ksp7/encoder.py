@@ -218,6 +218,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         self.compress_shift: Optional[float] = 0.0   # v7.3 (v): None = compression locked; set by the policy
         self._win_draw: Optional[dict] = None        # v7.3 review M1: random window draws shared by the true / swap reads
         self.probe_mix_window: Optional[torch.Tensor] = None   # diagnostics (P-b'): fixes the progress / ego mixture
+        self._gap_drop: Optional[torch.Tensor] = None
+        self._gap_drop_reuse = False
         self.compiled: Optional[dict] = None
         self.belief: Optional[torch.Tensor] = None
         self.transition = (0.6, 0.3, 0.1)
@@ -478,7 +480,13 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         gam = torch.cat(feats, dim=-1)                                                     # (B, n, 22)
         drop = torch.zeros(gam.shape[0], dtype=torch.bool, device=gam.device)
         if self.training and float(cfg['gap_dropout']) > 0:
-            drop = torch.rand(gam.shape[0], device=gam.device) < float(cfg['gap_dropout'])
+            # the swap read of the same step reuses the true read's mask (same samples see / miss the gap)
+            prev = getattr(self, '_gap_drop', None)
+            if self._gap_drop_reuse and prev is not None and prev.shape[0] == gam.shape[0]:
+                drop = prev
+            else:
+                drop = torch.rand(gam.shape[0], device=gam.device) < float(cfg['gap_dropout'])
+                self._gap_drop = drop
             gam = gam * (~drop).float()[:, None, None]
         return gam, drop
 
@@ -540,6 +548,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         cur, pens, width_now, pose_now = current if current is not None else self._current(obs)
         gam = drop = None
         if self.G:
+            self._gap_drop_reuse = (mode == 'swap')
             gam, drop = self._prop_gap(comp, pose_now, width_now)
         if self.stage == 1:
             return self._read_s1(cur, comp, actions, mode, done_ok, gam, drop)

@@ -225,6 +225,8 @@ class KSP7Policy(DiffusionUnetPolicy):
             return
         ds = DS.live()
         if ds is None:
+            import warnings
+            warnings.warn('KSP7 pre-fill: no live KSP7 batched dataset in this process; the bank fills lazily')
             return
         rgb = set(self.obs_encoder.rgb_keys)
         saved = ds.__dict__.get('warp_config', None)
@@ -341,7 +343,10 @@ class KSP7Policy(DiffusionUnetPolicy):
         # timestep, where the goal is readable (P1b: BPP's prompt effect is +45 % at low t vs +13.5 % at high t)
         step0 = self._ksp_step_value() if self.training else 0      # host copy of ksp_step (no per-step sync)
         swap, is_hard = (None, False)
-        if self.training and c['use_cf'] and step0 % int(c['cf_every']) == 0:
+        # never on step 0 of a run / resume: every rank has at least its own previous prompt from step 1 on, so all
+        # ranks take the CF branch (and its all_reduce) on the same steps even if a pre-fill failed on one of them
+        if self.training and c['use_cf'] and step0 > 0 and step0 % int(c['cf_every']) == 0 and \
+                (self._cf_bank or self._cf_cache is not None):
             raw, is_hard = self._swap_prompt(task_name)
             if raw is not None:
                 # v7.4: compile the negative NOW with the current weights (no grad; no M_c statistics)

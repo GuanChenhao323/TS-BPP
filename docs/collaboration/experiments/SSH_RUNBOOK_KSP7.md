@@ -160,6 +160,10 @@ Code ≥ the v7.4 commit. First `pytest -q ksp7/tests` (incl. CUDA bf16 and the 
   bound ≥ 15 %, |Δ(same task, other demo)| < 2 %, true loss late∧low-t ≤ 1.05 × BPP@2ep. Health: s_hard ≥ 0.20 rising,
   nec_acc_hard ≥ 0.7, rank_phase_corr_p > 0.5, H_q ∈ [0.3, 1.8], DONE < 1 % early, agentview θ scale 1 ± 0.03, wrist
   static_map bottom rows > 0.7, agentview mean > 0.8. Also P-a (deployment protocol), P-b′, P-c′.
+* Watch in the first 10 min of each run (Fable §5): `bank` = 164 after step 1, `hard_used` ≈ 0.7 in decile 0, `bank_mb`
+  ≈ 650, step time ≤ 0.86 s, wrist `static_map` bottom rows rising within 500 steps, `s_hard_step` finite, no NaN in `l_cf`.
+  Probe tool before the read-out: `k7_probes.py --progress <ckpt progress> --live-scaffold` (P-a′; it currently
+  hard-codes `enc.progress = 1.0`). V7 (`S1_abspose`) uses pos·5, not BPP's range normalisation (control only).
 Report `results/K7_P1d_v74_matrix.md` with one table row per variant and the §3.4 decision-table outcome; STOP.
 
 ### Phase 2 — main low-data runs (seed 0) — PRIORITY ORDER (user decision 2026-10-13: prove the full method works
