@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-12（Opus）｜当前方法：**KSP v7.3**（v7.2 + 读取/训练修正，见 `design/v7_3_spec.md`；从头训练）｜分支 `cvpr27-dev`
+最后更新：2026-10-13（Opus）｜当前方法：**KSP v7.4**（v7.3.1 + 本体感受 gap、新鲜负样本，见 `design/v7_4_spec.md`；从头训练）｜分支 `cvpr27-dev`
 
 - 规格：`design/v7_2_FINAL_spec.md`（含决策表）+ 增量 `design/v7_3_spec.md`；B 的推导：`design/v7_1_reader_relational_gap.md`；总览图：`design/v7_1_overview.html`
 - 代码审查：`design/review_v7_code_fable.md`（H1/H2/M1/M2/M4 已修）
@@ -72,6 +72,12 @@
   用低噪声样本的 S 解锁。
 - 用户决定（2026-10-13）：**优先证明完整方法有效并超过 SOTA**；顺序 = S2 Combination 低数据 → 过门槛后立刻 S2 Chain 低数据
   + S2 全量数据（与作者 ckpt / PACE 比）；S1、消融、分析评测全部放到主结果成立之后。全量数据 selection 现在就在 CPU 上准备。
-- [ ] 进行中：Phase 1c（v7.3 冒烟，旧提交）→ 报告 → v7.3.1 短冒烟；SSH 侧 GPU 同步优化分支待在最新 cvpr27-dev 上 rebase 后合并。
+- [x] Phase 1c（`results/K7_P1c_v73_smoke.md`）：**未通过**——同一步数下 BPP 读目标 +52%，v7.3 S2 +0.7%、S1 +0.03%；DONE 坍缩已修。
+  Fable（high）诊断（`design/v7_4_decision_fable.md`）：我们去掉了绝对位姿后，当前侧没有任何"位置"通道（BPP 靠 prompt 绝对位姿 − 当前绝对位姿读目标）；
+  ×100 速度 token 是不读目标的捷径；CF/必要性负样本来自过期 ~160 步的缓存（量到的是"过期"不是"读目标"）。
+- [x] v7.4（`design/v7_4_spec.md`）：本体感受 gap（key 位姿 ⊖ 当前位姿，动作坐标系，不喂绝对量）、速度 dropout、原始 prompt 缓存 + 每步新鲜编译负样本、
+  S_hard 解锁、静态图改用 prompt 自身帧、eval τ 跟随 progress。
+- [ ] 进行中：Phase 1d——4 个诊断 + 11 个冒烟变体并行（16 张 A100），约 4.5 小时出结论，决定 S2 正式跑用哪个配置。
+- 旧条目：Phase 1c（v7.3 冒烟，旧提交）→ 报告 → v7.3.1 短冒烟；SSH 侧 GPU 同步优化分支待在最新 cvpr27-dev 上 rebase 后合并。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。
 - 风险：从头训练隐变量模型的收敛/课程敏感；单 seed 方差；真机数据尚未采集。遇到问题一律诊断并改进方案，不回退。

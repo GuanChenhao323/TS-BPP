@@ -451,14 +451,16 @@ class Scaffold(nn.Module):
 
     def forward(self, cur: torch.Tensor, keys: torch.Tensor, valid: torch.Tensor, p_drop: float,
                 training: bool) -> torch.Tensor:
-        # cur (B, 10, d); keys (n, d); valid (n,) bool -> (B, S, d)
+        # cur (B, 10, d); keys (n, d) or per-sample (B, n, d) (v7.4: + proprioceptive gap tokens); valid (n,) bool
+        # -> (B, S, d)
         B = cur.shape[0]
         null = self.null.unsqueeze(0).expand(B, -1, -1).to(cur.dtype)
         if not training or p_drop >= 1.0:
             # keep every parameter in the graph (DDP) at zero cost
             return null + 0.0 * self.latent.sum() if training else null
         q = self.ln_q(self.latent.unsqueeze(0).to(cur.dtype) + cur.mean(1, keepdim=True))
-        kv = self.ln_kv(keys).unsqueeze(0).expand(B, -1, -1).to(q.dtype)
+        kv = self.ln_kv(keys)
+        kv = (kv.unsqueeze(0).expand(B, -1, -1) if kv.dim() == 2 else kv).to(q.dtype)
         a, _ = self.attn(q, kv, kv, key_padding_mask=(~valid.bool()).unsqueeze(0).expand(B, -1))
         h = q + a
         h = self.ln_out(h + self.ffn(h))

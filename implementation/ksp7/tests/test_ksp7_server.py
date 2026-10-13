@@ -248,7 +248,9 @@ def test_encoder_eval_filter_and_compact(stage):
                                   dict(fixed_keep_method='changepoint', fixed_keep_fraction=0.5),
                                   dict(reader_bias=False), dict(scaffold=False), dict(done_from_last=False),
                                   dict(static_layer=False, irls_normalize=False),
-                                  dict(reader_bias=False, done_from_last=False)])
+                                  dict(reader_bias=False, done_from_last=False),
+                                  dict(prop_gap=False), dict(prop_gap_tokens=False), dict(gap_dropout=0.5),
+                                  dict(vel_dropout=0.5), dict(static_from_prompt=False), dict(gap_frame='ee')])
 def test_ablation_switches_run(over):
     enc = build_encoder(2, **over)
     enc.train()
@@ -587,11 +589,11 @@ def test_flat_start_prefers_clock_consistent_posterior():
 
 
 def test_adaptive_unlock_and_deadline():
-    pol = _bare_policy(use_ema=2, cf_every=2)                         # alpha = 1
+    pol = _bare_policy(use_ema=2, cf_every=2, hard_frac=1.0, use_threshold=0.05)   # alpha = 1
     assert pol._compression(0.05) == (0.0, False)
-    pol._update_use(0.01, 0.15)
+    pol._update_use(0.01, 1.0, True, 0.15)
     assert float(pol.use_unlock) < 0
-    pol._update_use(0.2, 0.25)
+    pol._update_use(0.2, 1.0, True, 0.25)
     assert float(pol.use_unlock) == pytest.approx(0.25)
     shift, unlocked = pol._compression(0.3)
     assert unlocked and shift == pytest.approx(0.15)
@@ -611,17 +613,16 @@ def test_swap_prompt_prefers_cached_hard_negatives():
     assert 'A' not in picks0 and picks0 <= {'B', 'D'}
 
 
-def test_bank_pack_roundtrip_bf16():
+def test_raw_bank_roundtrip_uint8():
     from ksp7.policy import KSP7Policy
-    comp = dict(n=3, s=torch.randn(3, 4), a_tok=torch.randn(3, 4), p_tok=torch.randn(3, 4), z=torch.ones(3),
-                keep=torch.ones(3, dtype=torch.bool), ranks=torch.arange(1., 4.), w_first=torch.zeros(3),
-                w_post=torch.zeros(3), coarse={'a': torch.randn(3, 49, 8)}, fine=torch.randn(3, 196, 8), s1sp={},
-                gate_penalty=torch.tensor(1.0), log_alpha=torch.zeros(3))
-    packed = KSP7Policy._bank_pack(comp)
-    assert 'gate_penalty' not in packed and packed['coarse']['a'].dtype == torch.bfloat16
-    un = KSP7Policy._bank_unpack(packed)
-    assert un['coarse']['a'].dtype == torch.float32 and un['fine'].dtype == torch.float32
-    assert torch.allclose(un['coarse']['a'], comp['coarse']['a'], atol=3e-2)
+    rgb = torch.rand(1, 5, 3, 8, 8)
+    prompt = dict(obs={'agentview_rgb': rgb, 'ee_pos': torch.randn(1, 5, 3)}, action=torch.randn(1, 40, 10),
+                  metadata={'ksp7_n': torch.tensor([[2]])})
+    e = KSP7Policy._bank_store(prompt, {'agentview_rgb'})
+    assert e['obs']['agentview_rgb'].dtype == torch.uint8
+    back = KSP7Policy._bank_load(e, {'agentview_rgb'})
+    assert (back['obs']['agentview_rgb'] - rgb).abs().max() <= 0.5 / 255 + 1e-6
+    assert torch.equal(back['obs']['ee_pos'], prompt['obs']['ee_pos'])
 
 
 def test_biased_composer_eval_equals_train_with_spread_window():
@@ -678,3 +679,71 @@ def test_probe_mix_window_fixes_progress_and_ego():
         b, _ = _read_with_window(enc, c, obs, eK)
         enc.probe_mix_window = None
     assert (a - b).abs().max() > 1e-6          # still differs through the key content / bias, not progress / ego
+
+
+
+# ---------------------------------------------------------------------------------------------------- v7.4
+def test_pose_gap_zero_at_key_and_frames():
+    from ksp7.geometry import pose_gap
+    torch.manual_seed(0)
+    q = torch.nn.functional.normalize(torch.randn(3, 4), dim=-1)
+    w, x, y, z = q.unbind(-1)
+    R = torch.stack([torch.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], -1),
+                     torch.stack([2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], -1),
+                     torch.stack([2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], -1)], -2)
+    t = torch.randn(3, 3)
+    for frame in ('base', 'ee'):
+        dt, dR = pose_gap(R, t, R, t, frame)
+        diag_t = dt[torch.arange(3), torch.arange(3)]
+        diag_R = dR[torch.arange(3), torch.arange(3)]
+        assert diag_t.abs().max() < 1e-6 and torch.allclose(diag_R, torch.eye(3).expand(3, 3, 3), atol=1e-5)
+    dt_b, _ = pose_gap(R[:1], t[:1], R, t, 'base')
+    dt_e, _ = pose_gap(R[:1], t[:1], R, t, 'ee')
+    assert torch.allclose(dt_b.norm(dim=-1), dt_e.norm(dim=-1), atol=1e-5)          # a rotation of the same vector
+
+
+@pytest.mark.parametrize('stage', [1, 2])
+def test_prop_gap_enters_and_reads_the_current_pose(stage):
+    """gamma depends on the current pose: moving the current EE changes the cond (v7.4 H-B fix)."""
+    enc = build_encoder(stage)
+    enc.eval()
+    prompt, n = make_prompt()
+    obs = make_obs(B=2)
+    obs2 = {k: v.clone() for k, v in obs.items()}
+    obs2['ee_pos'][:, -1] += 0.05
+    with torch.no_grad():
+        c = enc.compile_prompt(prompt, compact=True)
+        cur = enc.encode_current(obs)
+        gam, drop = enc._prop_gap(c, cur[3], cur[2])
+        assert gam.shape == (2, c['n'], 22) and not drop.any()
+        enc.start_filter((0.6, 0.3, 0.1))
+        a, _ = enc.read(obs, c, actions=None, mode='eval')
+        enc.start_filter((0.6, 0.3, 0.1))
+        b, _ = enc.read(obs2, c, actions=None, mode='eval')
+    assert (a - b).abs().max() > 1e-6
+
+
+def test_abs_pose_control_stage1_runs():
+    enc = build_encoder(1, abs_pose_control=True)
+    enc.train()
+    enc.progress = 0.2
+    prompt, n = make_prompt()
+    comp = enc.compile_prompt(prompt)
+    cond, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
+    assert torch.isfinite(cond).all()
+
+
+def test_s_hard_update_ignores_random_swaps_and_unlocks():
+    pol = _bare_policy(use_ema=2, cf_every=2, hard_frac=1.0, use_threshold=0.1)
+    assert pol._update_use(5.0, 10.0, False, 0.2) is None and float(pol.use_s) == 0.0      # random swap: no update
+    r = pol._update_use(2.0, 10.0, True, 0.2)
+    assert r == pytest.approx(0.2) and float(pol.use_unlock) == pytest.approx(0.2)
+
+
+def test_tau_follows_progress_in_eval():
+    enc = build_encoder(2)
+    enc.eval()
+    enc.progress = 0.154
+    assert enc.composer_tau() > 0.8 and enc.tau() > 0.8
+    enc.progress = 1.0
+    assert enc.composer_tau() == pytest.approx(0.25) and enc.tau() == pytest.approx(0.25)

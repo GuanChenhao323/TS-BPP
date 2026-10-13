@@ -85,3 +85,26 @@ def _fit(mu, w0, coords, lam, sigma, steps):
         res = (similarity_apply(theta, coords) - mu).norm(dim=-1)
         w = w0 / (1.0 + (res / sigma.float().clamp_min(1e-4)) ** 2)
     return theta, w
+
+
+def pose_gap(R_now: torch.Tensor, t_now: torch.Tensor, R_key: torch.Tensor, t_key: torch.Tensor,
+             frame: str = 'base') -> Tuple[torch.Tensor, torch.Tensor]:
+    """v7.4 proprioceptive gap of key configurations relative to the CURRENT end-effector pose, in the action frame.
+
+    R_now (B, 3, 3), t_now (B, 3); R_key (n, 3, 3), t_key (n, 3) (rot6d_to_matrix convention, row vectors:
+    world = local @ R). Returns (dt (B, n, 3), dR (B, n, 3, 3)).
+      frame 'base' (LIBERO OSC deltas in the base frame): dt = t_key - t_now, dR = R_key R_now^T
+      frame 'ee'   (UMI, actions relative to the current EE): dt = (t_key - t_now) expressed in the EE frame,
+                   dR = R_now^T R_key
+    Zero translation and identity rotation when the current pose equals the key pose, in both frames."""
+    dt = t_key.unsqueeze(0) - t_now.unsqueeze(1)                                   # (B, n, 3)
+    Rn = R_now.unsqueeze(1)                                                         # (B, 1, 3, 3)
+    Rk = R_key.unsqueeze(0)                                                         # (1, n, 3, 3)
+    if frame == 'base':
+        dR = Rk @ Rn.transpose(-1, -2)
+    elif frame == 'ee':
+        dt = torch.einsum('bnj,bnkj->bnk', dt, Rn.expand(-1, dt.shape[1], -1, -1))  # local = world @ R^T
+        dR = Rn.transpose(-1, -2) @ Rk
+    else:
+        raise ValueError("gap frame must be 'base' or 'ee'")
+    return dt, dR

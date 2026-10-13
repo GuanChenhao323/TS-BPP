@@ -1,4 +1,4 @@
-"""Prepare and run one KSP v7.3 run (from scratch, low-data R1 protocol) on LIBERO-Gen.
+"""Prepare and run one KSP v7.4 run (from scratch, low-data R1 protocol) on LIBERO-Gen.
 
 Same data, split, shared-prompt batching (no self-pairing), official epochs (Combination 13 / Chain 7), official
 optimizer and seed (0) as the BPP R1 baseline; differences are the model (ksp7 encoder + policy), the KSP7 prompt
@@ -66,6 +66,15 @@ VARIANTS = {
     'B19_adaptive_off': (dict(stage=2), dict(adaptive=False), {}),           # (v) off: fixed compression ramps
     'B20_done_const': (dict(stage=2, done_from_last=False), dict(done_mask=False), {}),   # (ii) + F3 off
     'B21_random_negatives': (dict(stage=2), dict(hard_frac=0.0), {}),        # F2 hard negatives off
+    # v7.4 smoke matrix (docs/collaboration/design/v7_4_decision_fable.md §3.2); S1 / S2 above are V6 / V2
+    'S2_fresh': (dict(stage=2, prop_gap=False), {}, {}),                     # V1: fresh swaps only, no proprio gap
+    'S2_veldrop': (dict(stage=2, vel_dropout=0.3), {}, {}),                  # V3
+    'S2_gapdrop': (dict(stage=2, gap_dropout=0.3), {}, {}),                  # V4
+    'S1_fresh': (dict(stage=1, prop_gap=False), {}, {}),                     # V5
+    'S1_abspose': (dict(stage=1, prop_gap=False, abs_pose_control=True), {}, {}),   # V7 CONTROL ONLY
+    'S2_noaux': (dict(stage=2), dict(use_cf=False, necessity_weight=0.0, adaptive=False), {}),   # V9
+    'S2_gapmin': (dict(stage=2, prop_gap_tokens=False), {}, {}),             # V10: gamma only in g~ + ego
+    'B22_propgap_only': (dict(stage=2, relation_off=True, difference_off=True), {}, {}),   # visual gap off
 }
 
 

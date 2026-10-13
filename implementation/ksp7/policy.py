@@ -15,6 +15,7 @@ import random
 import time
 from typing import Dict, List, Optional
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 
@@ -34,7 +35,9 @@ DEFAULT_TRAIN7 = dict(
     cf_every=2,                                                                    # F2 per-sample hinge, deterministic steps
     cf_late_phase=0.4, cf_low_t_frac=0.2, cf_low_t_share=0.5,                      # v7.3.1: weight where the goal is readable
     hard_negatives=None, hard_frac=0.7,                                            # F2 {task_name: [3 neighbours]}
-    adaptive=True, use_threshold=0.05, use_ema=200, use_floor=0.1, use_deadline=0.4,   # (v)
+    adaptive=True, use_threshold=0.10, use_ema=200, use_floor=0.1, use_deadline=0.4,   # (v); v7.4: on S_hard
+    # ---- v7.4 ----
+    prefill_bank=True,             # fill the raw-prompt bank with one prompt per task at the first training step
 )
 
 
@@ -74,7 +77,9 @@ class KSP7Policy(DiffusionUnetPolicy):
         self.ksp_total_train_steps: Optional[int] = cfg['total_train_steps']
         self._ksp_step_host: Optional[int] = None     # host copy of ksp_step (reading the buffer blocks on the GPU)
         self._cf_cache: Optional[dict] = None
-        self._cf_bank: Dict[str, dict] = {}                                       # task_name -> detached compiled prompt
+        self._cf_bank: Dict[str, dict] = {}            # v7.4: task_name -> RAW prompt (uint8 images), compiled fresh
+        self._prefilled = False
+        self.probe_progress: Optional[float] = None    # eval / probes: schedule position of a mid-training checkpoint
         hn = cfg.get('hard_negatives') or {}
         self._hard_neg: Dict[str, List[str]] = {str(k): [str(x) for x in v] for k, v in dict(hn).items()}
         self._rng: Optional[random.Random] = None                                  # review L1: seeded per rank lazily
@@ -162,69 +167,101 @@ class KSP7Policy(DiffusionUnetPolicy):
             return 0.0, False
         return max(0.0, u - float(c['use_floor'])), True
 
-    def _update_use(self, ratio: float, progress: float) -> None:
+    def _update_use(self, num: float, den: float, is_hard: bool, progress: float):
+        """v7.4 S_hard: EMA of the ratio of sums (l_swap - l_true) / l_true over late & low-noise samples of FRESH
+        same-scene swaps. Every rank calls this on every CF step (the all_reduce must not depend on the per-rank
+        hard / random draw); ranks without a hard swap contribute zeros. Returns the step's pooled ratio or None."""
         c = self.ksp7_train_cfg
+        h = 1.0 if is_hard else 0.0
+        t = torch.tensor([num * h, den * h, h], device=self.use_s.device, dtype=torch.float64)
         if torch.distributed.is_available() and torch.distributed.is_initialized():
-            t = torch.tensor([ratio], device=self.device, dtype=torch.float64)
             torch.distributed.all_reduce(t)
-            ratio = float(t.item()) / torch.distributed.get_world_size()
-        alpha = min(1.0, float(c['cf_every']) / float(c['use_ema']))
+        n_, d_, k_ = (float(x) for x in t.tolist())
+        if k_ <= 0 or d_ <= 0:
+            return None
+        ratio = n_ / d_
+        alpha = min(1.0, float(c['cf_every']) / (float(c['use_ema']) * max(float(c['hard_frac']), 1e-3)))
         self.use_s.mul_(1.0 - alpha).add_(alpha * ratio)
         if (c['adaptive'] and float(self.use_unlock.item()) < 0 and float(self.use_s.item()) > float(c['use_threshold'])):
             self.use_unlock.fill_(max(progress, float(c['use_floor'])))
+        return ratio
 
     def _rand(self) -> random.Random:
         if self._rng is None:
             self._rng = random.Random(int(torch.initial_seed()) + 1009 * _rank())
         return self._rng
 
-    _BANK_KEYS = ('n', 's', 'a_tok', 'p_tok', 'z', 'keep', 'ranks', 'w_first', 'w_post', 'coarse', 'fine', 's1sp')
-
-    @classmethod
-    def _bank_pack(cls, comp: dict) -> dict:
-        """review M4: keep only what a swap read needs; large feature maps in bf16."""
-        out = {}
-        for k in cls._BANK_KEYS:
-            v = comp.get(k)
-            if isinstance(v, dict):
-                out[k] = {kk: vv.detach().to(torch.bfloat16) for kk, vv in v.items()}
-            elif isinstance(v, torch.Tensor):
-                out[k] = v.detach().to(torch.bfloat16) if k == 'fine' else v.detach()
-            else:
-                out[k] = v
-        return out
+    # ---- v7.4 raw-prompt bank (stale-bank fix): swaps are compiled fresh with the current weights ----
+    @staticmethod
+    def _bank_store(prompt: dict, rgb_keys) -> dict:
+        """Raw prompt (batch dim 1) -> bank entry: rgb as uint8 (x * 255 rounded), everything else detached."""
+        obs = {}
+        for k, v in prompt['obs'].items():
+            v = v.detach()
+            obs[k] = (v.float().clamp(0, 1) * 255.0).round().to(torch.uint8) if k in rgb_keys else v.clone()
+        return dict(obs=obs, action=prompt['action'].detach().clone(),
+                    metadata={k: (v.detach().clone() if isinstance(v, torch.Tensor) else v)
+                              for k, v in prompt['metadata'].items()})
 
     @staticmethod
-    def _bank_unpack(entry: dict) -> dict:
-        out = dict(entry)
-        for k in ('coarse', 's1sp'):
-            if isinstance(entry.get(k), dict):
-                out[k] = {kk: vv.float() for kk, vv in entry[k].items()}
-        if isinstance(entry.get('fine'), torch.Tensor):
-            out['fine'] = entry['fine'].float()
-        return out
+    def _bank_load(entry: dict, rgb_keys) -> dict:
+        obs = {k: (v.float() / 255.0 if k in rgb_keys else v) for k, v in entry['obs'].items()}
+        return dict(obs=obs, action=entry['action'], metadata=entry['metadata'])
 
     def _bank_mb(self) -> float:
         tot = 0
         for e in self._cf_bank.values():
-            for v in e.values():
-                vs = v.values() if isinstance(v, dict) else [v]
-                tot += sum(x.numel() * x.element_size() for x in vs if isinstance(x, torch.Tensor))
+            tot += sum(x.numel() * x.element_size() for x in e['obs'].values() if isinstance(x, torch.Tensor))
         return tot / 2 ** 20
 
+    def _prefill(self) -> None:
+        """v7.4 §2.3: one prompt per training task (warp off) so hard negatives exist from step 0. Reads the live
+        KSP7 batched dataset of this process (ksp7.data registers it); silently skipped if unavailable."""
+        self._prefilled = True
+        try:
+            from .data import KSP7CrossEpisodeBatchedByTaskDataset as DS
+            from behavior_prompting.common.pytorch_util import add_batch_dim
+        except Exception:                                   # pragma: no cover - import guard
+            return
+        ds = DS.live()
+        if ds is None:
+            return
+        rgb = set(self.obs_encoder.rgb_keys)
+        saved = ds.__dict__.get('warp_config', None)
+        ds.warp_config = dict(DS.warp_config or {}, p_warp=0.0)
+        try:
+            for task in sorted(ds._plans):
+                if str(task) in self._cf_bank:
+                    continue
+                prompt = add_batch_dim(ds._prompt_item(int(ds._plans[task][2][0])))
+                def dev(v):
+                    if isinstance(v, dict):
+                        return {kk: dev(vv) for kk, vv in v.items()}
+                    if isinstance(v, (torch.Tensor, np.ndarray)):
+                        return torch.as_tensor(v).to(self.device)
+                    return v
+                prompt = dev(prompt)
+                self._cf_bank[str(task)] = self._bank_store(prompt, rgb)
+        finally:
+            if saved is None:
+                ds.__dict__.pop('warp_config', None)
+            else:
+                ds.warp_config = saved
+
     def _swap_prompt(self, task_name: Optional[str]):
-        """F2: a same-scene hard negative from the per-task cache with prob hard_frac, else a random other task.
-        -> (compiled prompt or None, is_hard). The fallback (first steps only) may be the same task: every rank must
-        take the CF branch on the same steps (DDP), so it is not skipped."""
+        """F2: a same-scene hard negative from the raw bank with prob hard_frac, else a random other task.
+        -> (raw prompt or None, is_hard). The fallback (first steps without pre-fill only) may be the same task:
+        every rank must take the CF branch on the same steps (DDP), so it is not skipped."""
         c = self.ksp7_train_cfg
         rng = self._rand()
+        rgb = self.obs_encoder.rgb_keys
         others = [k for k in self._cf_bank if k != task_name]
         hard = [k for k in self._hard_neg.get(str(task_name), []) if k in self._cf_bank and k != task_name]
         if hard and rng.random() < float(c['hard_frac']):
-            return self._bank_unpack(self._cf_bank[rng.choice(hard)]), True
+            return self._bank_load(self._cf_bank[rng.choice(hard)], rgb), True
         if others:
-            return self._bank_unpack(self._cf_bank[rng.choice(others)]), False
-        return self._cf_cache, False
+            return self._bank_load(self._cf_bank[rng.choice(others)], rgb), False
+        return (self._bank_load(self._cf_cache, rgb) if self._cf_cache is not None else None), False
 
     @staticmethod
     def _max_kept_rank(ranks: torch.Tensor, valid0: torch.Tensor) -> torch.Tensor:
@@ -271,7 +308,8 @@ class KSP7Policy(DiffusionUnetPolicy):
         enc = self.obs_encoder
         if self.training and self.ksp_total_train_steps is None:
             raise RuntimeError('KSP7 needs ksp_total_train_steps (set by the KSP7 workspace or ksp7_train.total_train_steps)')
-        progress = self.ksp_progress() if self.training else 1.0
+        progress = self.ksp_progress() if self.training else (
+            1.0 if self.probe_progress is None else float(self.probe_progress))
         enc.progress = progress
         shift, unlocked = self._compression(progress) if self.training else (0.0, True)
         enc.compress_shift = shift if unlocked else None
@@ -292,6 +330,8 @@ class KSP7Policy(DiffusionUnetPolicy):
                 T_q = meta['T'].reshape(-1).to(self.device).float()
                 if c['done_mask']:
                     done_ok = t_q >= (T_q - float(c['done_margin']))
+        if self.training and c['use_cf'] and c['prefill_bank'] and not self._prefilled:
+            self._prefill()
         comp = enc.compile_prompt(self._prep_prompt(prompt))
         nactions = self.normalizer['action'].normalize(batch['action'])
         current = enc.encode_current(obs)
@@ -302,7 +342,11 @@ class KSP7Policy(DiffusionUnetPolicy):
         step0 = self._ksp_step_value() if self.training else 0      # host copy of ksp_step (no per-step sync)
         swap, is_hard = (None, False)
         if self.training and c['use_cf'] and step0 % int(c['cf_every']) == 0:
-            swap, is_hard = self._swap_prompt(task_name)
+            raw, is_hard = self._swap_prompt(task_name)
+            if raw is not None:
+                # v7.4: compile the negative NOW with the current weights (no grad; no M_c statistics)
+                with torch.no_grad():
+                    swap = enc.compile_prompt(self._prep_prompt(raw), update_stats=False)
         feas = batch.get(c['feasibility_key']) if isinstance(batch, dict) else None
         noise = torch.randn(nactions.shape, device=nactions.device)
         noise_new = noise + self.input_pertub * torch.randn(nactions.shape, device=nactions.device)
@@ -403,12 +447,14 @@ class KSP7Policy(DiffusionUnetPolicy):
                 if beta_cf > 0:
                     loss = loss + beta_cf * l_cf
                 ratio = float(((l_swap - l_diff) / l_diff.clamp_min(1e-8)).detach())
-                lw = (low.float() * wgt)
-                lt = (ls_true.detach() * lw).sum() / lw.sum().clamp_min(1e-6)
-                ratio_low = float(((ls_swap.detach() * lw).sum() / lw.sum().clamp_min(1e-6) - lt) / lt.clamp_min(1e-8))
-                self._update_use(ratio_low, progress)            # unlock on S_low (goal readable at low t)
-                logs.update(l_swap=float(l_swap.detach()), l_cf=float(l_cf.detach()), swap_ratio=ratio,
-                            swap_ratio_low=ratio_low)
+                sel_ll = (late & low).float() * wgt                                   # late & low-noise samples
+                num = float(((ls_swap.detach() - ls_true.detach()) * sel_ll).sum())
+                den = float((ls_true.detach() * sel_ll).sum())
+                s_step = self._update_use(num, den, is_hard, progress)   # unlock on S_hard (fresh, late & low-t)
+                logs.update(l_swap=float(l_swap.detach()), l_cf=float(l_cf.detach()), swap_ratio=ratio)
+                logs['swap_ratio_ll_hard' if is_hard else 'swap_ratio_ll_rand'] = num / max(den, 1e-8)
+                if s_step is not None:
+                    logs['s_hard_step'] = s_step
                 if c['necessity_weight'] > 0 and 'nec_feat' in aux and 'nec_feat' in aux_s:
                     d_true = enc.necessity_logit(aux['nec_feat'])
                     d_swap = enc.necessity_logit(aux_s['nec_feat'])
@@ -418,10 +464,10 @@ class KSP7Policy(DiffusionUnetPolicy):
                     acc = 0.5 * ((d_true > 0).float().mean() + (d_swap < 0).float().mean())
                     logs.update(l_nec=l_nec.detach(), nec_acc=acc)
                     logs['nec_acc_hard' if is_hard else 'nec_acc_rand'] = acc
-            det = _detach(comp)
-            self._cf_cache = det
+            raw_now = self._bank_store(prompt, set(enc.rgb_keys))                # refresh with this batch's demo
+            self._cf_cache = raw_now
             if task_name is not None:
-                self._cf_bank[str(task_name)] = self._bank_pack(det)
+                self._cf_bank[str(task_name)] = raw_now
             loss = loss + enc.touch()
             if progress >= float(c['trans_start']):     # sharp posteriors only (hard-gate phase); rank-0 buffer
                 self._update_transitions(batch, aux, comp)
@@ -437,7 +483,7 @@ class KSP7Policy(DiffusionUnetPolicy):
                             log_alpha_mean=float(comp['log_alpha'].mean()), gate_beta=comp['beta'],
                             tau=enc.tau(), prior_window=enc.prior_window_prob(), transition=list(self.transition()),
                             w_entropy=float(-(aux['wt'] * aux['wt'].clamp_min(1e-8).log()).sum(1).mean()),
-                            use_s=float(self.use_s.item()), use_unlock=float(self.use_unlock.item()),
+                            use_s=float(self.use_s.item()), s_hard=float(self.use_s.item()), use_unlock=float(self.use_unlock.item()),
                             compress_shift=(shift if unlocked else None), bank=len(self._cf_bank),
                             bank_mb=round(self._bank_mb(), 1), gate_clock=enc.gate_clock() if hasattr(enc, 'gate_clock') else None,
                             hard_used=(self._cf_stats['hard'] / max(1, self._cf_stats['swaps'])))

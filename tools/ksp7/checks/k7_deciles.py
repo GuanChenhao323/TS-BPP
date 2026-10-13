@@ -6,7 +6,7 @@ import numpy as np
 
 run = Path(sys.argv[1])
 rows = [json.loads(l) for l in (run / 'ksp7_train_log.rank0.jsonl').read_text().splitlines() if l.strip()]
-keys = ['l_diff', 'l_swap', 'swap_ratio', 'swap_ratio_low', 'use_s', 'use_unlock', 'nec_acc', 'nec_acc_hard', 'nec_acc_rand',
+keys = ['l_diff', 'l_swap', 'swap_ratio', 'swap_ratio_low', 'swap_ratio_ll_hard', 'swap_ratio_ll_rand', 's_hard', 's_hard_step', 'use_s', 'use_unlock', 'nec_acc', 'nec_acc_hard', 'nec_acc_rand',
         'l_flat', 'l_mono', 'l_rate', 'rank_phase_corr', 'rank_phase_corr_p', 'H_q', 'H_p', 'agree', 'kl', 'kl_r',
         'composer_tau', 'scaffold_drop', 'hard_used', 'bank_mb', 'l_diff_pw', 'l_diff_qw', 'w_entropy', 'm_mean',
         'lam', 'beta_cf', 'beta_kl', 'beta_rev', 'compress', 'progress']

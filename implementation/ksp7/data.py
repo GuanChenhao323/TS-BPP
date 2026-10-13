@@ -12,6 +12,7 @@ Prompt dict (per batch, after the dataset's own image post-processing; batch dim
 from __future__ import annotations
 
 import functools
+import weakref
 from typing import Optional
 
 import numpy as np
@@ -75,6 +76,17 @@ class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
 
     plan_config: Optional[dict] = None
     supports_weighted_prompt_choice = True
+    _live_ref = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # v7.4: the policy pre-fills its raw-prompt bank from the live dataset of this process (KSP7Policy._prefill)
+        KSP7CrossEpisodeBatchedByTaskDataset._live_ref = weakref.ref(self)
+
+    @classmethod
+    def live(cls):
+        ref = cls._live_ref
+        return ref() if ref is not None else None
 
     def _prompt_item(self, prompt_dataset_index: int) -> dict:
         cfg = self.warp_config or {}

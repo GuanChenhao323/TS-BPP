@@ -1,7 +1,8 @@
 # SSH 实验执行手册：KSP v7.2（Latent Key Programs + Relational Gap Reader，从头训练）
 
 > **状态 2026-10-12：P1 冒烟出现隐变量坍缩 → 方法升级为 v7.3（`design/v7_3_spec.md`，代码 @ 7728437，Fable 审查无阻塞）。
-> 顺序：Phase 1b 探针（v7.2 冒烟模型，可与下面并行）→ Phase 1c（v7.3 真实日程冒烟）→ 汇报 → 用户决定后 Phase 2。**
+> 顺序：Phase 1b 探针（v7.2 冒烟模型，可与下面并行）→ Phase 1c（v7.3 真实日程冒烟）→ 汇报 → 用户决定后 Phase 2。
+> 2026-10-13：Phase 1c 未通过（不读目标）→ v7.4（本体感受 gap + 新鲜负样本）→ **Phase 1d 并行矩阵（16 卡）** → Phase 2。**
 > 给用户：把本文件**整份**交给能连 GPU 服务器的 SSH 代理。它取代 v4/v5 手册。每个阶段结束都提交结果并停下汇报；不允许自行修改方法。
 > 方法规格：`docs/collaboration/design/v7_2_FINAL_spec.md`；代码审查与修复：`design/review_v7_code_fable.md`；汇总：`docs/collaboration/CORE.md`。
 > 用户决定：**单 seed（seed 0，BPP 官方训练 seed，与 R1 一致）**；低数据协议（每任务 20+5 条），BPP 与本方法都从头训练。
@@ -138,6 +139,28 @@ with `enc.probe_mix_window` set to the true-window weights (progress / ego fixed
 started: report Phase 1c as is, then run a short S2 re-smoke (2 epochs) on ≥ v7.3.1 and repeat P-a/P-c' (expect
 agentview θ scale 1 ± 0.02, wrist field no longer converging).
 Then STOP and report (no Phase 2 before the user decides).
+
+### Phase 1d — v7.4 diagnostics + parallel smoke matrix (2026-10-13; 16 A100s; ≈ 4.5 h)
+Decision doc `design/v7_4_decision_fable.md` (§2 method, §3 matrix/criteria/decision table); spec delta `design/v7_4_spec.md`.
+Code ≥ the v7.4 commit. First `pytest -q ksp7/tests` (incl. CUDA bf16 and the new v7.4 tests). Then start EVERYTHING at once:
+* **Diagnostics (5 GPUs, ≤ 1 h)** — `k7_probes.py` extensions are yours to write (diagnostics only):
+  D1 **P-e** on BPP R1 final and BPP@2ep: vs a same-scene/other-goal prompt, swap ONLY {proprio | images | actions},
+  keep ONLY {proprio | images | actions}, and a current-pose shuffle across the batch; late/low-t group.
+  D2 **P-a′** on the P1c S2/S1 checkpoints (and the v7.3.1 re-smoke checkpoint): `enc.progress` = the checkpoint's
+  progress (0.154) so τ is the training τ (v7.4 code reads τ from progress in eval; for the v7.3 frozen code set the
+  τ values explicitly), scaffold in training mode with p_drop = 0. D3 (CPU): mean true loss on late∧low-t for BPP@2ep /
+  S2 / S1 from the P1c npz. D4: resume the P1c S2 ckpt 300 steps logging swap_ratio with the bank entry vs a fresh compile.
+* **Smokes (11 GPUs, world size 1, real schedule, `--stop-after-epoch 2`, `--hard-negatives
+  $K7/hard_negatives_combination.json`, seed 0 unless noted):** V1 `S2_fresh`; **V2 `S2` (candidate)**; V2b `S2 --seed 1`;
+  V3 `S2_veldrop`; V4 `S2_gapdrop`; V5 `S1_fresh`; V6 `S1`; V7 `S1_abspose` (control only); V8 `S2 --no-warp`;
+  V9 `S2_noaux`; V10 `S2_gapmin`. BPP@2ep reference = the existing `k7_v73_bppref_comb_ep2`.
+  Watch at start-up: `bank` = number of tasks right after step 1 (pre-fill), `hard_used` ≈ 0.7 from decile 0, step time
+  (≤ 1.25 × BPP), no h5py/fork errors from the pre-fill (if any: engineering fix, e.g. close the view after pre-fill).
+* **Read-outs at the stop (§3.3):** P-a′ PRIMARY: Δ_ss(late, low-t) ≥ 26 % (= 0.5 × BPP@2ep 52.1 %), bootstrap lower
+  bound ≥ 15 %, |Δ(same task, other demo)| < 2 %, true loss late∧low-t ≤ 1.05 × BPP@2ep. Health: s_hard ≥ 0.20 rising,
+  nec_acc_hard ≥ 0.7, rank_phase_corr_p > 0.5, H_q ∈ [0.3, 1.8], DONE < 1 % early, agentview θ scale 1 ± 0.03, wrist
+  static_map bottom rows > 0.7, agentview mean > 0.8. Also P-a (deployment protocol), P-b′, P-c′.
+Report `results/K7_P1d_v74_matrix.md` with one table row per variant and the §3.4 decision-table outcome; STOP.
 
 ### Phase 2 — main low-data runs (seed 0) — PRIORITY ORDER (user decision 2026-10-13: prove the full method works
 and beats SOTA first; ablations, S1 and analysis come only after that)
