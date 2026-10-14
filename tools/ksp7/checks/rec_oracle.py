@@ -39,7 +39,8 @@ def prompt_tensors(item, cfg):
     i6 = torch.tensor([1., 0, 0, 0, 1, 0])
     r6 = dR[..., :2, :].reshape(n, n, 6) - i6
     dw = (wp.unsqueeze(0) - wf.unsqueeze(1)).unsqueeze(-1)
-    f = torch.cat([dt * cfg['pos_scale_chunk'], r6 * cfg['rot_scale'], dw * cfg['grip_scale']], dim=-1)
+    f = torch.cat([dt * cfg['pos_scale_chunk'], r6 * cfg['rot_scale'], dw * cfg['grip_scale'],
+                   dt.norm(dim=-1, keepdim=True) * cfg['pos_scale_chunk']], dim=-1)
     acts = torch.as_tensor(item['action'])[0].float().reshape(n, -1)
     return dict(n=n, f=f, wf=wf * cfg['grip_scale'], acts=acts, ev=ev)
 

@@ -458,7 +458,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             pi = pi.detach() * 0.0 + 1.0
         elif soft_topk:
             kk = max(1, min(n, int(math.ceil(rho_g * n))))
-            keep = torch.zeros_like(keep).scatter_(1, log_alpha.topk(kk, dim=1).indices, True)
+            sel = log_alpha.detach().clone()
+            sel[:, -1] = float('inf')           # the last chunk (goal / DONE configuration) is always kept
+            keep = torch.zeros_like(keep).scatter_(1, sel.topk(kk, dim=1).indices, True)
             if self.training and not hard_phase:
                 z = hard_concrete(log_alpha, beta, gamma, zeta, stochastic=True)
             elif self.training:
@@ -678,7 +680,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             dt = dt.clamp(-1.0, 1.0)
             r6 = dR[..., :2, :].reshape(n, n, 6) - self.i6.to(dR.dtype)
             dw = (comp['w_post'].float().unsqueeze(0) - comp['w_first'].float().unsqueeze(1)).unsqueeze(-1)
-            f = torch.cat([dt * cfg['pos_scale_chunk'], r6 * cfg['rot_scale'], dw * cfg['grip_scale']], dim=-1)
+            f = torch.cat([dt * cfg['pos_scale_chunk'], r6 * cfg['rot_scale'], dw * cfg['grip_scale'],
+                           dt.norm(dim=-1, keepdim=True) * cfg['pos_scale_chunk']], dim=-1)            # 11-d as gamma
         x_next = torch.einsum('ji,jif->jf', w_next, f) + left_next.unsqueeze(-1) * f[:, -1]
         x_prev = torch.einsum('ji,jif->jf', w_prev, f)
         x = torch.cat([x_next, x_prev, comp['w_first'].float().unsqueeze(-1) * cfg['grip_scale']], dim=-1)

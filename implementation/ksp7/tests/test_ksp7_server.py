@@ -941,7 +941,8 @@ def test_softtopk_exact_budget_and_keep_count():
     enc._topk_rho = 0.4
     comp = enc.compile_prompt(prompt)
     assert abs(float(comp['pi'].sum()) - 0.4 * n) < 0.01 * n + 1e-3
-    assert int(comp['keep'].sum()) == math.ceil(0.4 * n)
+    assert int(comp['keep'].sum()) == math.ceil(0.4 * n) and bool(comp['keep'].reshape(-1)[-1])
+    assert enc.key_rec.net[0].in_features == 23 and enc.rec_loss(comp)[0].shape == (n,)
     enc._topk_rho = None                                  # before the unlock: everything kept, no gate noise
     comp = enc.compile_prompt(prompt)
     assert int(comp['keep'].sum()) == n and torch.all(comp['z'] == 1)
