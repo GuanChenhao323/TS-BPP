@@ -1002,3 +1002,21 @@ def test_rec_loss_grad_into_gates_and_all_keys_reference():
     with torch.no_grad():
         _, l_all = enc.rec_loss(comp, z=torch.ones(n))
     assert torch.isfinite(l_all)
+
+
+# ---------------------------------------------------------------------------------------- round 7 (Fable §11)
+def test_eval_window_prior_is_memoryless_and_legacy_is_filter():
+    enc = build_encoder(2)
+    assert enc.cfg['eval_window'] == 'prior'
+    enc.eval()
+    prompt, n = make_prompt()
+    obs = make_obs(B=2)
+    with torch.no_grad():
+        comp = enc.compile_prompt(prompt, compact=True)
+        enc.compiled = comp
+        enc.start_filter((0.6, 0.3, 0.1))
+        _, a1 = enc.read(obs, comp, actions=None, mode='eval')
+        _, a2 = enc.read(obs, comp, actions=None, mode='eval')
+    assert torch.allclose(a1['w'], a2['w'], atol=1e-5)          # same observation -> same window (no memory)
+    from ksp7.encoder import LEGACY_PRE_V77
+    assert LEGACY_PRE_V77['eval_window'] == 'filter'      # runs prepared before v7.7 keep their temporal filter

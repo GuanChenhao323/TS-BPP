@@ -312,7 +312,11 @@ def collate_items(items: List[dict], device):
 # ----------------------------------------------------------------------------
 
 
-def load_policy(kind: str, checkpoint, bpp_root, *, state_key: str = "auto"):
+V75_ENC_DEFAULTS = dict(goal_unbiased=False, eq_enable=False, gate_mode="hc", rec_enable=False, eval_window="filter")
+V75_MISSING_BUFFERS = ("budget_lambda", "budget_rho_ema")   # added after v7.5, unused at inference
+
+
+def load_policy(kind: str, checkpoint, bpp_root, *, state_key: str = "auto", ksp7_legacy_v75: bool = False):
     """Author BPP: cfg.model + author_model_config restoration (tools/evaluate_author_bpp.py), strict load of
     state_dicts['model']. KSP / KSP7: cfg.model instantiated as saved (its _target_ must be a ksp.* / ksp7.* class;
     implementation/ is put on sys.path so hydra can import them); state_dicts['ema_model'] if present else
@@ -339,9 +343,31 @@ def load_policy(kind: str, checkpoint, bpp_root, *, state_key: str = "auto"):
     if kind == "bpp":
         from evaluate_author_bpp import author_model_config
         model_config, overrides = author_model_config(cfg.model, states["model"], Path(bpp_root))
-    policy = hydra.utils.instantiate(model_config)
-    keys = policy.load_state_dict(states[state_key], strict=True)
+    filled = []
+    if ksp7_legacy_v75:
+        # v7.5 (C0 / C0-full) checkpoint on current code: rebuild with the v7.5 encoder defaults, fill post-v7.5 buffers
+        if kind != "ksp7":
+            raise ValueError("ksp7_legacy_v75 needs kind='ksp7'")
+        import ksp7.encoder as _E
+        saved = dict(_E.DEFAULT_KSP7)
+        try:
+            _E.DEFAULT_KSP7.update(V75_ENC_DEFAULTS)
+            policy = hydra.utils.instantiate(model_config)
+        finally:
+            _E.DEFAULT_KSP7.clear()
+            _E.DEFAULT_KSP7.update(saved)
+        sd = dict(states[state_key])
+        fresh = policy.state_dict()
+        filled = sorted(set(fresh) - set(sd))
+        if any(k.split(".")[-1] not in V75_MISSING_BUFFERS for k in filled):
+            raise ValueError(f"ksp7_legacy_v75: unexpected missing keys {filled}")
+        sd.update({k: fresh[k] for k in filled})
+        keys = policy.load_state_dict(sd, strict=True)
+    else:
+        policy = hydra.utils.instantiate(model_config)
+        keys = policy.load_state_dict(states[state_key], strict=True)
     info = dict(kind=kind, state_key=state_key, model_config_overrides=overrides, model_target=target,
+                ksp7_legacy_v75=bool(ksp7_legacy_v75), filled_buffers=filled,
                 strict_loading=dict(missing=list(keys.missing_keys), unexpected=list(keys.unexpected_keys)),
                 checkpoint_task=str(cfg.task.name))
     del payload

@@ -99,6 +99,8 @@ def ksp7_argument_errors(args):
     """Flags that do not apply to --policy-kind ksp7 (or --key-swap without it); None when consistent."""
     kind = getattr(args, "policy_kind", None)
     if kind != "ksp7":
+        if getattr(args, "window_source", None) or getattr(args, "ksp7_legacy_v75", False):
+            return "--window-source/--ksp7-legacy-v75 need --policy-kind ksp7"
         return "--key-swap needs --policy-kind ksp7" if getattr(args, "key_swap", False) else None
     if getattr(args, "keep_application", "auto") == "override":
         return "keep-mask overrides are not applicable to ksp7 (no set_keep_override; use --keep-application delete)"
@@ -140,6 +142,8 @@ def condition_label(args):
     if args.perturbation != "none":
         parts.append(args.perturbation)
     bl = belief_label(getattr(args, "belief_mode", None), parse_kv(getattr(args, "belief_param", None)))
+    if getattr(args, "window_source", None):
+        parts.append(f"win_{args.window_source}")
     label = "+".join(parts) or "clean"
     return f"{label}+{bl}" if bl else label
 
@@ -228,6 +232,10 @@ def main(argv=None):
     ap.add_argument("--max-prompt-chunks", type=int)
     ap.add_argument("--label", help="condition label stored in every trial (default derived from options)")
     ap.add_argument("--n-boot", type=int, default=10000)
+    ap.add_argument("--window-source", choices=("prior", "filter"),
+                    help="ksp7 only: test-time window (default: the checkpoint's eval_window; v7.7 'prior', earlier 'filter')")
+    ap.add_argument("--ksp7-legacy-v75", action="store_true",
+                    help="ksp7 only: the checkpoint was trained with v7.5 code (C0, C0-full); rebuild with v7.5 defaults")
     args = ap.parse_args(argv)
 
     err = ksp7_argument_errors(args)
@@ -340,7 +348,8 @@ def main(argv=None):
             if observed != args.checkpoint_sha256:
                 raise ValueError("checkpoint SHA256 differs from --checkpoint-sha256")
             run["checkpoint_sha256"] = observed
-        policy, cfg, load_info = lr.load_policy(args.policy_kind, args.checkpoint, args.bpp_root, state_key=args.state_key)
+        policy, cfg, load_info = lr.load_policy(args.policy_kind, args.checkpoint, args.bpp_root, state_key=args.state_key,
+                                                ksp7_legacy_v75=bool(args.ksp7_legacy_v75))
         run["load"] = load_info
         if load_info["strict_loading"]["missing"] or load_info["strict_loading"]["unexpected"]:
             raise ValueError("strict loading reported missing/unexpected keys")
@@ -358,7 +367,11 @@ def main(argv=None):
             user_plan = OmegaConf.select(cfg, "ksp_data.plan", default=None)
             plan_cfg = ep.resolve_plan_config(OmegaConf.to_container(user_plan, resolve=True) if user_plan is not None else None)
             enc_cfg = dict(getattr(policy.obs_encoder, "cfg", None) or {})
+            if args.window_source:
+                policy.obs_encoder.eval_window = args.window_source          # round 7 M1: 'prior' | 'filter'
+            window_effective = args.window_source or enc_cfg.get("eval_window", "filter")
             run["ksp7"] = dict(plan_config=plan_cfg, stage=enc_cfg.get("stage"), max_rank=enc_cfg.get("max_rank"),
+                               window_source=window_effective, legacy_v75=bool(args.ksp7_legacy_v75),
                                transition=list(policy.transition()) if callable(getattr(policy, "transition", None)) else None)
         if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
             raise ValueError("keep override requested but the encoder has no set_keep_override")

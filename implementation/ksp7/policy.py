@@ -21,13 +21,15 @@ import torch.nn.functional as F
 
 from behavior_prompting.train_network.policy.diffusion_unet_policy import DiffusionUnetPolicy
 
-LEGACY_TRAIN_PRE_V77 = dict(budget_mode='dual', rec_weight=0.0)      # runs prepared before v7.7 (no cfg_version)
+LEGACY_TRAIN_PRE_V77 = dict(budget_mode='dual', rec_weight=0.0, beta_cf=0.2, cf_every=2)      # runs prepared before v7.7 (no cfg_version)
 
 DEFAULT_TRAIN7 = dict(
     cfg_version='v7.7',
     lambda_star=3e-4, lambda_ramp=(0.2, 0.5),
     beta_kl=0.1, kl_ramp=(0.1, 0.4), kl_reverse=0.05,
-    use_cf=True, beta_cf=0.2, cf_ramp=(0.1, 0.3), cf_fraction=0.5, cf_margin=0.1,
+    # round 7 (§11 M2): the CF hinge had zero gradient (S_hard >> margin) at ~15-20 % wall time -> beta_cf 0; the swap
+    # read stays as the necessity / S_hard meter every 8th step
+    use_cf=True, beta_cf=0.0, cf_ramp=(0.1, 0.3), cf_fraction=0.5, cf_margin=0.1,
     total_train_steps=None, log_every=50, log_path=None, feasibility_key='action_feasible',
     trans_window=48, control_period=12, trans_start=0.7,
     # ---- v7.3 ----
@@ -46,7 +48,7 @@ DEFAULT_TRAIN7 = dict(
     rec_weight=0.5,                # v7.7 prompt self-reconstruction L_rec (the "which" signal; needs encoder rec_enable)
     eq_every=2,                    # r3 §7.4.3: L_eq on odd steps only (CF swap on even steps) -> +6 % step time
     q_entropy_beta=0.0,            # r3 §7.3.3 fallback: entropy price beta_H * H(q), ramped on the compression clock
-    cf_every=2,                                                                    # F2 per-sample hinge, deterministic steps
+    cf_every=8,                    # meter cadence (v7.3-v7.6: 2); deterministic steps, never step 0
     cf_late_phase=0.4, cf_low_t_frac=0.2, cf_low_t_share=0.5,                      # v7.3.1: weight where the goal is readable
     hard_negatives=None, hard_frac=0.7,                                            # F2 {task_name: [3 neighbours]}
     adaptive=True, use_threshold=0.10, use_ema=200, use_floor=0.1, use_deadline=0.4,   # (v); v7.4: on S_hard

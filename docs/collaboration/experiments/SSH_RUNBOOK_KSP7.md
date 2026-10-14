@@ -264,6 +264,23 @@ simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_ge
    at the ρ* where it is free). Full-data C0 (insurance) continues as scheduled.
 Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
 
+### Phase 1h — method review (2026-10-14; `design/v7_6_decision_fable.md` §11, Fable round 7)
+Protocol unchanged (BPP's fixed LIBERO init states; no object-displacement eval for now — user decision).
+Code ≥ the round-7 commit; `pytest -q ksp7/tests` first. Do NOT restart runs already going (S2_nc, E_comp_C, …).
+1. **M1 test-time window:** v7.7 runs evaluate with the memoryless prior window by default (`eval_window='prior'`);
+   pre-v7.7 runs keep the filter. `eval_run.py --window-source prior|filter` overrides; `--ksp7-legacy-v75` loads a
+   v7.5 checkpoint (C0 / C0-full) on current code. **Now (≈ 2 GPU-h):** P1–P4 on C0-full with
+   `--ksp7-legacy-v75 --window-source prior` and `--window-source filter` (same inits as the BPP P1–P4 baseline) →
+   `results/K7_P1h_recovery.md` with `eval_analyze.py recovery` / `reloc` / `compare --ref <BPP>`. Reading:
+   C0 ≥ BPP on P1/P3/P4 → Markov recovery works; C0 < BPP only with the filter → the filter is the cause.
+   S2_nc's 1000-episode eval: default (filter) as the main number, plus `--window-source prior` on the same inits.
+2. **M2 recipe:** v7.7 defaults now `beta_cf = 0`, `cf_every = 8` (swap read = necessity / S_hard meter only;
+   ≈ −15 % wall time). Applies to new launches (E_comp_C_hw if not started, full-data v7.6-nc / v7.7); runs without
+   `cfg_version` keep 0.2 / 2.
+3. **M3:** the visual relational path stays in the model; its claim is scoped to P2 (target displaced), P3 and UMI.
+   Report B1/B2 (relation off / difference off) honestly. Key-pose noise only if G-a′ clean cost ≤ 3 %.
+4. **M4 SOTA row:** the better of S2_nc and v7.7 (ρ* 0.4) within 1 pt; otherwise report both rows.
+
 ### Phase 2 — main low-data runs (seed 0) — PRIORITY ORDER (user decision 2026-10-13: prove the full method works
 and beats SOTA first; ablations, S1 and analysis come only after that)
 1. **S2 Combination** full run (official 13 epochs), the full v7.3.1 method. Evaluate the final EMA: clean ≥ 500

@@ -30,7 +30,7 @@ from .modules import (GAP_EXTRA_CHANNELS, THETA_I, BiasedComposer, Composer, Gap
 
 # Runs prepared before v7.7 store only their variant overrides (no cfg_version); they are rebuilt with the gate they
 # were trained with. v7.5 (C0) checkpoints additionally need goal_unbiased=False (probe/eval flag --legacy-v75).
-LEGACY_PRE_V77: Dict = dict(gate_mode='hc', rec_enable=False)
+LEGACY_PRE_V77: Dict = dict(gate_mode='hc', rec_enable=False, eval_window='filter')
 
 DEFAULT_KSP7: Dict = dict(
     cfg_version='v7.7',
@@ -95,6 +95,10 @@ DEFAULT_KSP7: Dict = dict(
     # per-prompt detached threshold so sum(pi) = rho* n exactly; keep = top-ceil(rho* n) (training hard phase and eval;
     # eval rho = gate_topk_rho). 'hc' = the v7.2-v7.6 hard-concrete gate (C0 / E_geo / S2_nc and the dual ablations).
     gate_mode='softtopk', gate_bound=6.0,
+    # round 7 (§11 M1): test-time window source. 'prior' = memoryless p from the current gaps (re-localises in one step
+    # after a perturbation); 'filter' = the temporal belief (monotone transition + back-jump eps). Eval override:
+    # eval_run.py --window-source.
+    eval_window='prior',
     rec_enable=True,               # v7.7 KeyReconstructor (prompt self-reconstruction L_rec; weight in the policy)             # arm: straight-through hard key sample from q (window = k with 0.2 on k +- 1)
     abs_pos_scale=5.0,
 )
@@ -259,6 +263,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         self._gap_noise: Optional[dict] = None      # v7.6 r3 key-pose noise of the current step
         self._eq_due = True                          # set by the policy (L_eq every eq_every-th step)
         self._topk_rho: Optional[float] = None       # set by the policy in budget_mode='topk' (training)
+        self.eval_window: Optional[str] = None        # eval override of cfg['eval_window'] ('prior' | 'filter')
         self.compiled: Optional[dict] = None
         self.belief: Optional[torch.Tensor] = None
         self.transition = (0.6, 0.3, 0.1)
@@ -807,7 +812,14 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             w = w / w.sum(1, keepdim=True).clamp_min(1e-6)
             return w, w, w
         if mode == 'eval':
-            w = self._filter(p)
+            src = self.eval_window or cfg.get('eval_window', 'filter')
+            if src == 'prior':
+                w = p
+                self.belief = p.detach()              # traces read the belief; memoryless here
+            elif src == 'filter':
+                w = self._filter(p)
+            else:
+                raise ValueError(f"eval window source must be 'prior' or 'filter', got {src!r}")
         elif q is None:
             w = p.detach()
         else:

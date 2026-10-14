@@ -66,3 +66,11 @@ regime); v7.7 unchanged (L_rec + L_diff rank through the bounded gates). Event r
     fixed equal-count subsets incl. greedy action-loss and L_rec-greedy); `rec_oracle.py` greedy key set + `greedy_sets`.
 15. G-b′ revised (runbook Phase 1g): kept/n, matched action loss, Δ_ss, `rec_fidelity` ≤ 1.3 and `rec_vs_random` ≤ 0.8;
     event/bend recall reported. Variant `E_comp_C_rec02` (rec_weight 0.2) if the matched loss misses with (4) holding.
+
+## Round 7 (`v7_6_decision_fable.md` §11, method review)
+16. **M1** encoder `eval_window` ('prior' in v7.7, 'filter' for pre-v7.7 runs via LEGACY_PRE_V77): the prior window is
+    memoryless (the stage is observable from the current frames on LIBERO-Gen; a monotone filter can block recovery).
+    `eval_run.py --window-source`, `--ksp7-legacy-v75` (libero_rollout.load_policy fills the post-v7.5 budget buffers).
+17. **M2** `beta_cf = 0`, `cf_every = 8` (v7.7 defaults; legacy runs keep 0.2 / 2): the hinge had no gradient.
+18. **M3/M4** claims: proprio gap = the LIBERO gain; relational path = object-anchored residual, evidenced on P2/P3/UMI;
+    compression = goal-(1) thesis row; SOTA row = better of S2_nc / v7.7 within 1 pt.

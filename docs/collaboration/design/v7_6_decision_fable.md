@@ -446,3 +446,73 @@ is the belief's state space.
    to `pmatch` output so this cannot be misread again.
 3. E_comp_C launch rule as §10.2 (rec_weight 0.5 vs `E_comp_C_rec02`), evaluated from T5 `greedy` and T6 `--greedy-sets`
    when C0 Chain frees the GPUs; otherwise launch at 0.5.
+
+## 11. Round 7 (method review) — Fable, 2026-10-14
+Frame: LIBERO(-Gen) init regions are 2 × 2 cm boxes, prompts are other demos of the same task, so the prompt's key poses
+are a ±1 cm oracle for every configuration the test episode must reach; BPP reads the goal 72 % through absolute proprio
+(D1). The P1–P4 reports are not in the repo yet; §11.3 says what they decide.
+
+### 11.1 Which components earn their place on the reported benchmark (Q1)
+| component | on LIBERO clean (fixed layout) | where it matters | verdict |
+|---|---|---|---|
+| proprio configuration gap γ (+ gap history ego_prev, no velocity) | the whole gain (+4.4; T7: the goal is 3–7 % of loss and all of the test gain) | everywhere a shared frame exists | keep; the LIBERO claim IS this |
+| H′ goal group always in view | +101 % vs +76 % read at 2 ep, healthy geometry, zero cost | all | keep |
+| visual relational gap + L_eq (+ M_c layers) | ≈ 0 expected on clean (objects are where the prompt says); cost +6–15 % step time, collapse risk until G-a | P2 (target displaced 4 cm), P3 (re-grasp from a new spot), UMI (placements differ, registration error) | keep in the model, SCOPE the claim: on LIBERO-clean report B1/B2 honestly (expected ≈ 0); its evidence is P2/P3 and UMI |
+| key-pose noise | ≈ 0 or slightly negative on clean (G-a′ bound 1.03) | P2/P3, UMI | adopt only if G-a′ clean cost ≤ 3 %; mandatory for the UMI model (σ 5 cm) |
+| soft top-k budget + L_rec | cannot raise success (count matters; ≤ 3 % loss after adaptation); risk ≤ 1 pt | goal (1) thesis, UMI infeasible segments, analysis (T5/T6: a near-lossless 40 % subset exists; rules miss it) | keep as the "full method" row; the SOTA row may be S2_nc if the budget costs > 1 pt |
+| belief/window (posterior, prior, filter, window bias) + hard window | decorative on clean (H 2.2, success unaffected) | goal (2) and Chain order; only where the stage is NOT observable from the current frames (recurring states) | keep the prior as the stage classifier; make the temporal FILTER optional (§11.3); hard window decided by G-hw |
+| CF hinge + hard-negative swap pass every 2nd step | S_hard = 8.5 ≫ margin → zero gradient; costs a second U-Net pass (≈ 15–20 % wall) | the unlock meter only | hinge OFF, swap pass every 8th step as the meter (§11.4) |
+The relational path stays in the paper, but as the correction channel whose evidence is displacement (P2/P3) and UMI, not
+as a LIBERO-clean contribution. Removing it would not change the LIBERO number (C0 had it dead at 68.6 %).
+
+### 11.2 Is it one story? (Q2)
+Yes, once stated with the roles T6/T7 revealed: *a behaviour prompt is a program of key configurations.* (A) **Count
+keys**: a budgeted gate keeps the covering landmark set that regenerates the demonstration (L_rec) and the actions
+(L_diff through the gates). (B) **Act on the gap**: the policy reads the configuration gap to the goal and to the current
+landmark's successor — proprioceptive where a frame is shared (coarse, exact on LIBERO), relational-visual as the
+object-anchored residual where it is not. (C) **Re-localise**: the current landmark is the prior's nearest landmark in
+gap space (memoryless), optionally filtered over time. Cut already: scaffold, necessity loss, velocity token. Cut now: the
+CF hinge; the temporal filter as default. Nothing to merge. **No v8.**
+On γ as a liability on UMI: yes if used as the oracle it is on LIBERO. The UMI model (W4) must be trained where γ is
+wrong by construction — UMI demos vary placements, so the relational path receives real gradient there without any
+trick; plus key-pose noise σ 5 cm, the EE-frame gap and the table-tag registration. Making the relational path PRIMARY
+now would restart the convergence story (it only became alive with L_eq this week) and cannot beat a ±1 cm oracle on
+LIBERO; the cost is weeks, the benefit on the reported benchmark is nil. Primary-relational is the UMI configuration,
+not the LIBERO one, and the paper says so.
+
+### 11.3 Goal (2): mechanism (Q3)
+Recovery from P1 (slip), P3 (drop) and P4 (reversal) needs the stage to be re-read from the current observation; on
+LIBERO-Gen the stage IS observable (object on the table, gripper open, A already in B). A Markov policy with the goal in
+view recovers for free; the one thing that can prevent it is a temporal belief that insists it is past the grasp
+(monotone transition, back-jump ε = 0.05). So the belief machinery is a risk, not an asset, for P1/P3/P4; it is an asset
+only for recurring/ambiguous states (Chain drawer-open twice; UMI). Decision: **test-time window source = prior
+(memoryless) by default**, the filter an arm (`window_source=filter`), both evaluated on C0-full under P1–P4 now
+(2 GPU-h); the paper keeps the filter if it wins on recurring states, otherwise reports it as an ablation. Simpler
+mechanisms (stage classifier supervised by the hindsight posterior; nearest-key retrieval) are what the prior already is
+once (i) the keys are a distinct covering set (compression) and (ii) it is sharp (hard window, G-hw) — the existing
+components, correctly combined; no new module. Recovery-specific training data (resets to earlier keys) is impossible on
+recorded LIBERO demos and unnecessary if the policy is Markov; key-pose noise is the proxy for P2. What P1–P4 decide: C0
+≥ BPP on P1/P3/P4 → Markov recovery works, goal (2)'s claim rests on P2 (relational) + recurring states (filter); C0 < BPP
+→ the filter is the cause (check `window_source=prior`), confirming the default above.
+
+### 11.4 Recipe waste for the main runs (Q4)
+* CF hinge: β_cf = 0 (S_hard ≫ margin, zero gradient); swap pass `cf_every=8` as the meter; fresh-compile cost falls
+  from +7 % to +2 %. Applies to E_comp_C and the full-data runs (S2_nc is mid-run: leave it).
+* Keep: flat start / mono / rate (0.1, gone by 0.4T, cheap), necessity meter (cheap), L_eq on odd steps, static_from_prompt,
+  prior-window sampling (test-time match), τ schedules (harmless once q is sharp or flat).
+* Watch, do not change now: `composer_tau_end` 0.25 with a diffuse q is a flat bias; if G-hw adopts the hard window, τ_end
+  can stay.
+
+### 11.5 Decision and risk (Q5)
+**Keep v7.7; four modifications, no redesign:** M1 test-time window = prior by default, filter as an arm, decided by
+P1–P4 on C0-full (eval flag; all runs); M2 CF hinge off + `cf_every=8` (E_comp_C, full-data); M3 relational path kept,
+claim scoped to P2/P3 + UMI, B1/B2 reported honestly; key-pose noise by G-a′; M4 the paper's SOTA row = the better of S2_nc
+and v7.7 at ρ 0.4 (within 1 pt → v7.7 is the headline, else both rows with v7.7 as "full method"). UMI (W4): gap frame
+'ee', table-tag registration, noise σ 5 cm, the relational path trained by the data's own placement variation.
+Risk to CVPR: direction is coherent; the risk is schedule. The LIBERO number exists (68.6, single seed, CI incl. 0 — the
+paired 1000-episode eval must tighten it). The thesis rows depend on E_comp_C (G-b′, ≈ 1 day), E_comp_C_hw (G-hw, ≈ 2
+days), P1–P4 (today) and Chain (today). Full-data runs must start by 10/16; UMI data collection must start in W3, not W4.
+If E_comp_C fails G-b′ twice, the paper is "configuration-gap prompting + budgeted keys as analysis" — publishable,
+weaker on goal (1); goal (2) then rests on P2 + Chain. Tell the user this plainly.
+Code: eval flag `--window-source prior|filter` (+ P1–P4 on C0-full both ways); `beta_cf=0`, `cf_every=8` in the E_comp_C
+and full-data configs; nothing else.
