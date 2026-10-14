@@ -889,6 +889,45 @@ def cmd_pdrop(args):
         env['stack'].close()
 
 
+def cmd_peq(args):
+    """G-a L_fit (held-out): per training prompt, ONE fresh random similarity per camera (seeded per prompt, never seen in
+    training) applied to the prompt's post frames; L_fit = |theta_hat - theta_T|_1 and L_corr from the encoder's own
+    L_eq code (_equivariance), policy in eval mode, no gradient."""
+    import torch
+    from omegaconf import OmegaConf
+    cfg = OmegaConf.load(args.run / 'resolved_config.yaml')
+    env = build_ksp7(cfg, args.run)
+    try:
+        policy, info = load('ksp7', args.ckpt, args.bpp_root)
+        enc = policy.obs_encoder
+        enc.progress = PROGRESS
+        if not hasattr(enc, '_equivariance'):
+            raise ValueError('peq needs an encoder with L_eq (v7.6+)')
+        bd = env['batched']
+        pidxs = [int(p_) for name in sorted(bd._plans) for p_ in bd._plans[name][2]]
+        rng = np.random.default_rng(args.seed)
+        pidxs = sorted(rng.choice(pidxs, size=min(args.batches, len(pidxs)), replace=False).tolist())
+        rows = []
+        for i, pidx in enumerate(pidxs):
+            prompt = policy._prep_prompt(to_dev(prompt_item(env, pidx), 'cuda'))
+            post_idx = torch.as_tensor(prompt['metadata']['ksp7_post_index']).reshape(-1).long().cuda()
+            torch.manual_seed(1_000_003 * (args.seed + 1) + pidx)
+            with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
+                out = enc._equivariance(prompt['obs'], post_idx)
+            rows.append(dict(prompt=pidx, n=int(post_idx.numel()), l_fit=float(out['l_eq_fit']),
+                             l_corr=float(out['l_eq_corr'])))
+        f = np.array([r['l_fit'] for r in rows]); c = np.array([r['l_corr'] for r in rows])
+        bs = [f[rng.integers(0, len(f), len(f))].mean() for _ in range(2000)]
+        res = dict(ckpt=str(args.ckpt), prompts=len(rows), load_info=info, l_fit_mean=float(f.mean()),
+                   l_fit_ci=[float(np.quantile(bs, 0.025)), float(np.quantile(bs, 0.975))],
+                   l_fit_median=float(np.median(f)), l_corr_mean=float(c.mean()), rows=rows)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(res, indent=1, default=str))
+        print(json.dumps({k: v for k, v in res.items() if k != 'rows'}, indent=1, default=str))
+    finally:
+        env['stack'].close()
+
+
 def cmd_survivor(args):
     """T4: per training prompt, which chunks the checkpoint's gate keeps in evaluation (and, if it keeps one, which):
     event / first / last / relative position, log alpha margin top1 - top2."""
@@ -1237,7 +1276,7 @@ def cmd_pown(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('cmd', choices=('clip', 'pa', 'pb', 'pc', 'pe', 'pdrop', 'survivor',
-                                         'pmatch', 'psubset', 'pown'))
+                                         'pmatch', 'psubset', 'pown', 'peq'))
     ap.add_argument('--run', type=Path, required=True, help='training run dir (resolved_config.yaml, selection.json)')
     ap.add_argument('--ckpt', type=Path)
     ap.add_argument('--kind', default='bpp', choices=('bpp', 'ksp7'), help='pa only: checkpoint family')
@@ -1279,7 +1318,7 @@ def main():
     LIVE_SCAFFOLD = bool(args.live_scaffold)
     WINDOW = args.window
     {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc, 'pe': cmd_pe, 'pdrop': cmd_pdrop,
-     'survivor': cmd_survivor, 'pmatch': cmd_pmatch, 'psubset': cmd_psubset, 'pown': cmd_pown}[args.cmd](args)
+     'survivor': cmd_survivor, 'pmatch': cmd_pmatch, 'psubset': cmd_psubset, 'pown': cmd_pown, 'peq': cmd_peq}[args.cmd](args)
 
 
 if __name__ == '__main__':
