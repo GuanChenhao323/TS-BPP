@@ -87,3 +87,22 @@ def test_event_on_next_first_frame_reuses_frame():
     p = plan_prompt(a, 20, event_offset=4)
     assert p.event_steps[4] == 100 and p.event_index[4] == 5 and p.post_index[4] == 5
     assert len(set(p.frame_steps.tolist())) == len(p.frame_steps)
+
+
+def test_bend_mask_and_subset_rules():
+    from ksp7.prompt_plan import bend_mask, subset_mask
+    a = np.zeros((5, 20, 10))
+    a[0, :, 0] = 1
+    a[1, :, 0] = 1
+    a[2, :, 1] = 1
+    a[3, :, 0] = 0.001
+    a[4, :, 1] = 1
+    assert bend_mask(a).tolist() == [False, True, True, True, False]
+    ev = np.array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0], bool)
+    rng = np.random.default_rng(0)
+    for rule in ('uniform', 'random', 'events_first', 'nonevents_first'):
+        m = subset_mask(rule, 10, ev, 4, rng)
+        assert m.sum() == 4 and m[-1]
+    assert subset_mask('events_first', 10, ev, 4, rng)[[1, 4, 7]].all()
+    assert not subset_mask('nonevents_first', 10, ev, 4, rng)[[1, 4, 7]].any()
+    assert np.flatnonzero(subset_mask('greedy', 10, ev, 3, rng, greedy=[5, 2, 8])).tolist() == [2, 5, 9]

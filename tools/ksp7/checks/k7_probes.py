@@ -937,9 +937,200 @@ def cmd_survivor(args):
         env['stack'].close()
 
 
+# ------------------------------------------------------------------------------------------------- round 5 T6 / T7
+V75_ENC_DEFAULTS = dict(goal_unbiased=False, eq_enable=False, gate_mode='hc', rec_enable=False)
+
+
+def load_ksp7_ckpt(ckpt, bpp_root, legacy_v75):
+    """Load one KSP7 checkpoint with (legacy_v75=True) or without the v7.5 encoder defaults, restoring the module
+    defaults afterwards, so two checkpoints of different code generations can be compared in one process."""
+    import ksp7.encoder as _E
+    global LEGACY_V75
+    saved, old = dict(_E.DEFAULT_KSP7), LEGACY_V75
+    try:
+        LEGACY_V75 = bool(legacy_v75)
+        if legacy_v75:
+            _E.DEFAULT_KSP7.update(V75_ENC_DEFAULTS)
+        return load('ksp7', ckpt, bpp_root)
+    finally:
+        _E.DEFAULT_KSP7.clear()
+        _E.DEFAULT_KSP7.update(saved)
+        LEGACY_V75 = old
+
+
+def cmd_pmatch(args):
+    """T7 (Fable round 5 §9.3): two KSP7 checkpoints on the SAME batches, prompts and noise: all-sample / cell loss of
+    --ckpt ('test') vs --ref-ckpt ('ref'), each read with its own kept set; with --clip also each model's
+    same-scene-other-goal swap Δ_ss. --window selects the posterior or prior window (run both)."""
+    from omegaconf import OmegaConf
+    if args.legacy_v75:
+        raise ValueError('pmatch: use --test-legacy-v75 / --ref-legacy-v75 (per checkpoint), not --legacy-v75')
+    cfg = OmegaConf.load(args.run / 'resolved_config.yaml')
+    env = build_ksp7(cfg, args.run)
+    clip = json.loads(args.clip.read_text()) if args.clip else None
+    try:
+        if clip is not None:
+            clip['name_to_uid'], clip['uid_to_name'] = task_tables(env['batched'])
+        pol = {'ref': load_ksp7_ckpt(args.ref_ckpt, args.bpp_root, args.ref_legacy_v75),
+               'test': load_ksp7_ckpt(args.ckpt, args.bpp_root, args.test_legacy_v75)}
+        info = {k: v[1] for k, v in pol.items()}
+        pol = {k: v[0] for k, v in pol.items()}
+        n_t = int(pol['ref'].noise_scheduler.config.num_train_timesteps)
+        plan = sample_plan(env, args.batches, args.seed, clip)
+        conds = ['ref', 'test'] + (['ref_swap', 'test_swap'] if clip is not None else [])
+        L = {c: [] for c in conds}
+        kept = {'ref': [], 'test': []}
+        meta = dict(phase=[], ts=[], batch=[])
+        for b, rec in enumerate(plan):
+            batch, t, T, ep = query_batch(env, rec['task'], rec['choice'], rec['query_seed'])
+            batch = to_dev(batch, 'cuda')
+            noise, nn_, ts = fixed_noise(tuple(batch['action'].shape), n_t, float(pol['ref'].input_pertub), 'cuda',
+                                         args.seed * 100003 + b)
+            for name, P_ in pol.items():
+                dok = done_ok_for(P_, t, T)
+                obs = dict(batch['obs'])
+                obs['prompt'] = to_dev(prompt_item(env, rec['prompt_idx']), 'cuda')
+                comp, nact, current, _ = ksp7_prepare(P_, dict(batch, obs=obs))
+                L[name].append(ksp7_losses(P_, comp, nact, current, noise, nn_, ts, dok)[0])
+                kept[name].append(float(comp['keep'].float().mean()))
+                if clip is not None:
+                    obs_s = dict(batch['obs'])
+                    obs_s['prompt'] = to_dev(prompt_item(env, rec['same_scene_other_goal']), 'cuda')
+                    comp_s, _, _, _ = ksp7_prepare(P_, dict(batch, obs=obs_s))
+                    L[name + '_swap'].append(ksp7_losses(P_, comp_s, nact, current, noise, nn_, ts, dok)[0])
+            meta['phase'].append(t / np.maximum(T, 1))
+            meta['ts'].append(ts.cpu().numpy())
+            meta['batch'].append(np.full(len(t), b))
+            if b % 20 == 0:
+                print(f'batch {b}: ' + ' '.join(f'{c}={L[c][-1].mean():.4f}' for c in conds), flush=True)
+        extra = dict(load_info_models=info, kept_frac={k: float(np.mean(v)) for k, v in kept.items()},
+                     ref_ckpt=str(args.ref_ckpt))
+        if clip is not None:
+            phase = np.concatenate(meta['phase'])
+            tsa = np.concatenate(meta['ts'])
+            bid = np.concatenate(meta['batch'])
+            groups = split_groups(phase, tsa, n_t)
+            Lc = {c: np.concatenate(v) for c, v in L.items()}
+            extra['delta_ss'] = {m: {g: boot_ratio(Lc[m + '_swap'][g_], Lc[m][g_], bid[g_]) for g, g_ in groups.items()}
+                                 for m in ('ref', 'test')}
+        summarize(args, L, meta, n_t, plan, info, 'ref', extra)
+    finally:
+        env['stack'].close()
+
+
+def cmd_psubset(args):
+    """T6 (Fable round 5 §9.3): action loss (and with --clip the goal read Δ_ss) with FIXED key subsets of equal size
+    ceil(rho n) (+ the last chunk): random x5, uniform, events_first, nonevents_first, lrec_greedy (--greedy-sets from
+    rec_oracle.py) and, on the first --greedy-batches batches, the greedy action-loss-optimal subset (upper bound)."""
+    import torch
+    from omegaconf import OmegaConf
+    from ksp7.prompt_plan import subset_mask
+    cfg = OmegaConf.load(args.run / 'resolved_config.yaml')
+    env = build_ksp7(cfg, args.run)
+    clip = json.loads(args.clip.read_text()) if args.clip else None
+    greedy_sets = json.loads(args.greedy_sets.read_text())['greedy_sets'] if args.greedy_sets else None
+    rules = ['uniform', 'events_first', 'nonevents_first'] + [f'random{r}' for r in range(5)]
+    if greedy_sets is not None:
+        rules.append('lrec_greedy')
+    try:
+        if clip is not None:
+            clip['name_to_uid'], clip['uid_to_name'] = task_tables(env['batched'])
+        policy, info = load('ksp7', args.ckpt, args.bpp_root)
+        n_t = int(policy.noise_scheduler.config.num_train_timesteps)
+        plan = sample_plan(env, args.batches, args.seed, clip)
+        conds = ['true', 'goal_only'] + rules
+        if clip is not None:
+            conds += ['swap_true'] + [f'swap_{r}' for r in rules]
+        L = {c: [] for c in conds}
+        meta = dict(phase=[], ts=[], batch=[])
+        greedy_rows = []
+
+        def masks_for(comp_, praw_, pidx_, bseed):
+            keep_ = comp_['keep'].reshape(-1).bool()
+            n_ = keep_.numel()
+            ev_ = (torch.as_tensor(praw_['metadata']['ksp7_event_index']).reshape(-1) >= 0).cpu().numpy()
+            k_ = int(math.ceil(args.rho * n_))
+            out = {}
+            for r in rules:
+                rng = np.random.default_rng(bseed * 31 + (int(r[6:]) if r.startswith('random') else 0))
+                if r.startswith('random'):
+                    m_ = subset_mask('random', n_, ev_, k_, rng)
+                elif r == 'lrec_greedy':
+                    m_ = subset_mask('greedy', n_, ev_, k_, rng, greedy=greedy_sets.get(str(int(pidx_)), []))
+                else:
+                    m_ = subset_mask(r, n_, ev_, k_, rng)
+                out[r] = keep_ & ~torch.as_tensor(m_, device=keep_.device)        # chunks to DROP
+            return out, keep_, k_
+
+        for b, rec in enumerate(plan):
+            batch, t, T, ep = query_batch(env, rec['task'], rec['choice'], rec['query_seed'])
+            batch = to_dev(batch, 'cuda')
+            noise, nn_, ts = fixed_noise(tuple(batch['action'].shape), n_t, float(policy.input_pertub), 'cuda',
+                                         args.seed * 100003 + b)
+            dok = done_ok_for(policy, t, T)
+            obs = dict(batch['obs'])
+            obs['prompt'] = to_dev(prompt_item(env, rec['prompt_idx']), 'cuda')
+            comp, nact, current, praw = ksp7_prepare(policy, dict(batch, obs=obs))
+            run = lambda c_: ksp7_losses(policy, c_, nact, current, noise, nn_, ts, dok)[0]
+            l_true = run(comp)
+            L['true'].append(l_true)
+            drops, keep, k = masks_for(comp, praw, rec['prompt_idx'], b)
+            L['goal_only'].append(run(_drop_keys(comp, keep.clone())))
+            for r, m_ in drops.items():
+                L[r].append(run(_drop_keys(comp, m_)))
+            if clip is not None:
+                obs_s = dict(batch['obs'])
+                obs_s['prompt'] = to_dev(prompt_item(env, rec['same_scene_other_goal']), 'cuda')
+                comp_s, _, _, praw_s = ksp7_prepare(policy, dict(batch, obs=obs_s))
+                L['swap_true'].append(run(comp_s))
+                drops_s, _, _ = masks_for(comp_s, praw_s, rec['same_scene_other_goal'], b + 7919)
+                for r, m_ in drops_s.items():
+                    L['swap_' + r].append(run(_drop_keys(comp_s, m_)))
+            if b < args.greedy_batches:
+                # forward selection of the action-loss-optimal subset of size k (upper bound for this batch)
+                n = keep.numel()
+                chosen = {n - 1}
+                cand = [int(i) for i in torch.nonzero(keep).reshape(-1).tolist() if int(i) != n - 1]
+                best_l = None
+                while len(chosen) < k and cand:
+                    scores = []
+                    for i in cand:
+                        sel = torch.zeros(n, dtype=torch.bool, device=keep.device)
+                        sel[list(chosen | {i})] = True
+                        scores.append(float(run(_drop_keys(comp, keep & ~sel)).mean()))
+                    j = int(np.argmin(scores))
+                    best_l = scores[j]
+                    chosen.add(cand.pop(j))
+                rnd = float(np.mean([L[f'random{r}'][-1].mean() for r in range(5)]))
+                greedy_rows.append(dict(batch=b, n=n, k=k, chosen=sorted(chosen), true=float(l_true.mean()),
+                                        greedy=best_l, random_mean=rnd,
+                                        greedy_ratio=(best_l / float(l_true.mean()) - 1.0) if best_l else None,
+                                        random_ratio=rnd / float(l_true.mean()) - 1.0))
+            meta['phase'].append(t / np.maximum(T, 1))
+            meta['ts'].append(ts.cpu().numpy())
+            meta['batch'].append(np.full(len(t), b))
+            if b % 20 == 0:
+                print(f'batch {b}: ' + ' '.join(f'{c}={L[c][-1].mean():.4f}' for c in conds[:2 + len(rules)]), flush=True)
+        Lc = {c: np.concatenate(v) for c, v in L.items()}
+        rnd_all = np.mean([Lc[f'random{r}'] for r in range(5)], axis=0)
+        extra = dict(rho=args.rho, subsets=rules,
+                     vs_random={r: float(Lc[r].mean() / rnd_all.mean() - 1.0) for r in rules if not r.startswith('random')},
+                     random_vs_true=float(rnd_all.mean() / Lc['true'].mean() - 1.0),
+                     greedy_action=greedy_rows)
+        if clip is not None:
+            d_true = Lc['swap_true'].mean() / Lc['true'].mean() - 1.0
+            extra['delta_ss'] = {'full': float(d_true)}
+            for r in rules:
+                extra['delta_ss'][r] = float(Lc['swap_' + r].mean() / Lc[r].mean() - 1.0)
+        summarize(args, L, meta, n_t, plan, info, 'true', extra)
+    finally:
+        env['stack'].close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('clip', 'pa', 'pb', 'pc', 'pe', 'pdrop', 'survivor'))
+    ap.add_argument('cmd', choices=('clip', 'pa', 'pb', 'pc', 'pe', 'pdrop', 'survivor',
+                                         'pmatch', 'psubset'))
     ap.add_argument('--run', type=Path, required=True, help='training run dir (resolved_config.yaml, selection.json)')
     ap.add_argument('--ckpt', type=Path)
     ap.add_argument('--kind', default='bpp', choices=('bpp', 'ksp7'), help='pa only: checkpoint family')
@@ -961,6 +1152,12 @@ def main():
                     help="KSP7 probes (P-a'): scaffold reads keys as in training with p_drop = 0")
     ap.add_argument('--legacy-v75', action='store_true',
                     help='checkpoint trained with v7.5 code (C0, C0-full): rebuild with the v7.5 encoder defaults')
+    ap.add_argument('--ref-ckpt', type=Path, help='pmatch: reference checkpoint (same batches / noise as --ckpt)')
+    ap.add_argument('--test-legacy-v75', action='store_true', help='pmatch: --ckpt is a v7.5 checkpoint')
+    ap.add_argument('--ref-legacy-v75', action='store_true', help='pmatch: --ref-ckpt is a v7.5 checkpoint')
+    ap.add_argument('--rho', type=float, default=0.4, help='psubset: subset size ceil(rho n) (+ last chunk)')
+    ap.add_argument('--greedy-sets', type=Path, help='psubset: rec_oracle.py output with greedy_sets (lrec_greedy)')
+    ap.add_argument('--greedy-batches', type=int, default=10, help='psubset: batches with the greedy action subset')
     args = ap.parse_args()
     if args.legacy_v75:
         import ksp7.encoder as _E
@@ -975,7 +1172,7 @@ def main():
     LIVE_SCAFFOLD = bool(args.live_scaffold)
     WINDOW = args.window
     {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc, 'pe': cmd_pe, 'pdrop': cmd_pdrop,
-     'survivor': cmd_survivor}[args.cmd](args)
+     'survivor': cmd_survivor, 'pmatch': cmd_pmatch, 'psubset': cmd_psubset}[args.cmd](args)
 
 
 if __name__ == '__main__':

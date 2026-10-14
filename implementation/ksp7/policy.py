@@ -484,7 +484,20 @@ class KSP7Policy(DiffusionUnetPolicy):
                 if log_now:
                     with torch.no_grad():
                         _, l_all = enc.rec_loss(comp, feas=pf, z=torch.ones_like(comp['z']))
-                    logs.update(l_rec_all=float(l_all), rec_fidelity=float(l_rec.detach()) / max(1e-8, float(l_all)))
+                        _, l_kept = enc.rec_loss(comp, feas=pf, z=comp['keep'].reshape(-1).float())   # deterministic set
+                        # round 5 (§9.2 G-b' (4)): equal-count random subsets (+ last chunk), 5 draws
+                        nk, kk = int(comp['z'].numel()), int(comp['keep'].sum())
+                        l_rand = []
+                        for _ in range(5):
+                            zr = torch.zeros(nk, device=comp['z'].device)
+                            zr[-1] = 1.0
+                            if kk > 1 and nk > 1:
+                                zr[torch.randperm(nk - 1, device=zr.device)[:kk - 1]] = 1.0
+                            l_rand.append(float(enc.rec_loss(comp, feas=pf, z=zr)[1]))
+                    logs.update(l_rec_all=float(l_all), l_rec_kept=float(l_kept),
+                                rec_fidelity=float(l_kept) / max(1e-8, float(l_all)),
+                                l_rec_random=float(np.mean(l_rand)),
+                                rec_vs_random=float(l_kept) / max(1e-8, float(np.mean(l_rand))))
             if float(c['q_entropy_beta']) > 0 and q is not None:
                 beta_h = (_lin(pc, c['budget_ramp'][0], c['budget_ramp'][1], 0.0, float(c['q_entropy_beta']))
                           if unlocked else 0.0)
@@ -584,6 +597,16 @@ class KSP7Policy(DiffusionUnetPolicy):
                             logs[f'log_scale_{ci_}'] = float(enc.log_scale[ci_])
                             logs[f'proj_c_norm_{ci_}'] = float(enc.proj_c[k_].weight.norm())
                         logs['log_scale_f'] = float(enc.log_scale_f)
+                try:
+                    from .prompt_plan import bend_mask
+                    nb = int(comp['keep'].numel())
+                    bm = torch.as_tensor(bend_mask(prompt['action'][0].float().cpu().numpy().reshape(nb, -1, 10)))
+                    kp_ = comp['keep'].reshape(-1).bool().cpu()
+                    if int(bm.sum()) > 0:
+                        logs.update(kept_bend_recall=float((kp_ & bm).sum()) / float(bm.sum()),
+                                    bend_share=float(bm.float().mean()))
+                except (KeyError, ValueError, RuntimeError):
+                    pass
                 ev = comp.get('is_event')
                 if ev is not None and int(ev.sum()) > 0:
                     kp = comp['keep'].reshape(-1).bool()

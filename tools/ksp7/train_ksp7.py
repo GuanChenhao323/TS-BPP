@@ -102,6 +102,7 @@ VARIANTS = {
     # v7.7 (Fable round 4, §8.3): S2 / S1 = soft top-k (rho* 0.4) + prompt self-reconstruction L_rec + H' + L_eq
     'E_comp_C': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3)), {}),        # smoke schedule, to 6 epochs
     'E_comp_C_hw': (dict(stage=2, hard_window=True), dict(use_floor=0.05, budget_ramp=(0.1, 0.3)), {}),   # G-hw
+    'E_comp_C_rec02': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3), rec_weight=0.2), {}),   # G-b' (2) miss
     'E_comp_C_ent': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3), q_entropy_beta=0.05), {}),   # G-hw fallback
     'S2_budget03': (dict(stage=2, gate_topk_rho=0.3), dict(keep_budget=0.3), {}),
     'S2_budget05': (dict(stage=2, gate_topk_rho=0.5), dict(keep_budget=0.5), {}),

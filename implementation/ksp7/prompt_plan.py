@@ -13,7 +13,7 @@ Spec §2.1, §2.4.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -157,3 +157,65 @@ def plan_prompt(actions: np.ndarray, chunk: int = 20, gripper_threshold: float =
     return PromptPlan(n=n, first_steps=first, event_steps=events, post_steps=post, frame_steps=frame_steps,
                       post_index=post_index, event_index=event_index, changepoint=cp.astype(np.float32),
                       chunk_actions=chunk_actions.astype(np.float32))
+
+
+def bend_mask(chunk_actions: np.ndarray, angle_deg: float = 30.0, slow_ratio: float = 0.1) -> np.ndarray:
+    """v7.7 round 5 read-out (Fable §9.2): chunks where the path BENDS (AWE-style waypoints). chunk_actions (n, chunk, >=3)
+    raw actions; chunk j is a bend if the mean translation direction changes by more than `angle_deg` to chunk j+1 or
+    its mean speed is below `slow_ratio` x the median chunk speed (a pause). The last chunk is never a bend."""
+    a = np.asarray(chunk_actions, dtype=np.float64)
+    n = a.shape[0]
+    out = np.zeros(n, dtype=bool)
+    if n < 2:
+        return out
+    v = a[..., :3].mean(axis=1)                                            # (n, 3)
+    sp = np.linalg.norm(v, axis=1)
+    med = float(np.median(sp)) if np.any(sp > 0) else 0.0
+    cos_thr = np.cos(np.radians(angle_deg))
+    for j in range(n - 1):
+        if sp[j] < slow_ratio * med:
+            out[j] = True
+            continue
+        if sp[j] > 0 and sp[j + 1] > 0:
+            c = float(v[j] @ v[j + 1] / (sp[j] * sp[j + 1]))
+            out[j] = c < cos_thr
+    return out
+
+
+def subset_mask(rule: str, n: int, events: np.ndarray, k: int, rng: np.random.Generator,
+                greedy: Optional[Sequence[int]] = None) -> np.ndarray:
+    """Fixed key subsets of size k (the last chunk always included) for the round-5 probes (T6) and oracle (T5).
+    rule: 'uniform' | 'random' | 'events_first' | 'nonevents_first' | 'greedy' (indices given)."""
+    k = max(1, min(n, int(k)))
+    keep = np.zeros(n, dtype=bool)
+    keep[n - 1] = True
+    rest = k - 1
+    if rule == 'greedy':
+        if greedy is None:
+            raise ValueError("subset 'greedy' needs the selected indices")
+        for i in list(greedy):
+            if keep.sum() >= k:
+                break
+            keep[int(i)] = True
+        return keep
+    if rule == 'uniform':
+        cand = [int(i) for i in np.unique(np.round(np.linspace(0, n - 2, max(rest, 0))).astype(int))] if rest > 0 else []
+        keep[cand[:rest]] = True
+        return keep
+    if rule == 'random':
+        if rest > 0:
+            keep[rng.choice(n - 1, size=min(rest, n - 1), replace=False)] = True
+        return keep
+    ev = np.asarray(events, dtype=bool).copy()
+    ev[n - 1] = False
+    first = np.flatnonzero(ev) if rule == 'events_first' else np.flatnonzero(~ev[:n - 1])
+    other = np.flatnonzero(~ev[:n - 1]) if rule == 'events_first' else np.flatnonzero(ev)
+    for pool in (first, other):
+        if rest <= 0:
+            break
+        take = min(rest, len(pool))
+        if take > 0:
+            idx = pool[np.unique(np.round(np.linspace(0, len(pool) - 1, take)).astype(int))]
+            keep[idx] = True
+            rest -= len(idx)
+    return keep

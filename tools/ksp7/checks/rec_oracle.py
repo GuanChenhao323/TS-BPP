@@ -84,6 +84,8 @@ def main():
     ap.add_argument('--random-seeds', type=int, default=5)
     ap.add_argument('--test-frac', type=float, default=0.2)
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--no-greedy', action='store_true', help='skip the greedy (forward-selection) key set')
+    ap.add_argument('--skip-fixed', action='store_true', help='only random + greedy (when all/events/uniform are known)')
     args = ap.parse_args()
     import torch
     from omegaconf import OmegaConf
@@ -108,6 +110,51 @@ def main():
     A = torch.cat([p['acts'] for p in pts])
     mu, sd = A.mean(0), A.std(0).clamp_min(1e-6)
     sets_per = [key_sets(p, args.rho, rng, args.random_seeds) for p in pts]
+    greedy_sets = {}
+    if not args.no_greedy:
+        # round 5 (§9.3): a generic reconstructor trained on random key sets of varied size (train prompts), then per
+        # prompt forward selection of ceil(rho n) keys (+ last) minimising that prompt's reconstruction error
+        torch.manual_seed(args.seed)
+        gen = KeyReconstructor()
+        gopt = torch.optim.Adam(gen.parameters(), lr=1e-3, weight_decay=1e-4)
+        Xg, Yg = [], []
+        for i in sorted(train):
+            p = pts[i]
+            for _ in range(8):
+                kk = max(1, int(math.ceil(float(rng.uniform(0.2, 0.8)) * p['n'])))
+                z = torch.zeros(p['n'])
+                z[rng.choice(p['n'], size=min(kk, p['n']), replace=False)] = 1.0
+                z[-1] = 1.0
+                Xg.append(features(p, z))
+                Yg.append((p['acts'] - mu) / sd)
+        Xg, Yg = torch.cat(Xg), torch.cat(Yg)
+        for _ in range(args.steps):
+            gl = (gen(Xg) - Yg).pow(2).mean()
+            gopt.zero_grad()
+            gl.backward()
+            gopt.step()
+        with torch.no_grad():
+            for i, p in enumerate(pts):
+                n = p['n']
+                k = max(1, min(n, int(math.ceil(args.rho * n))))
+                chosen = [n - 1]
+                cand = list(range(n - 1))
+                Y = (p['acts'] - mu) / sd
+                while len(chosen) < k and cand:
+                    errs = []
+                    for c in cand:
+                        z = torch.zeros(n)
+                        z[chosen + [c]] = 1.0
+                        errs.append(float((gen(features(p, z)) - Y).pow(2).mean()))
+                    chosen.append(cand.pop(int(np.argmin(errs))))
+                z = torch.zeros(n)
+                z[chosen] = 1.0
+                sets_per[i]['greedy'] = z
+                greedy_sets[str(pidx[i])] = sorted(int(c) for c in chosen if c != n - 1)
+    if args.skip_fixed:
+        for sp in sets_per:
+            for k_ in ('all', 'events', 'uniform'):
+                sp.pop(k_, None)
     names = list(sets_per[0])
     res = dict(run=str(args.run), prompts=len(pts), rho=args.rho, test_prompts=n_test,
                event_share=float(torch.cat([p['ev'].float() for p in pts]).mean()),
@@ -130,10 +177,13 @@ def main():
             res['mse'][name] = dict(train=float(loss), test=float((net(Xte) - Yte).pow(2).mean()))
         print(name, res['mse'][name], flush=True)
     rnd = [res['mse'][k]['test'] for k in names if k.startswith('random')]
-    res['summary'] = dict(all=res['mse']['all']['test'], events=res['mse']['events']['test'],
-                          uniform=res['mse']['uniform']['test'], random_mean=float(np.mean(rnd)),
-                          random_min=float(np.min(rnd)),
-                          events_vs_random=res['mse']['events']['test'] / float(np.mean(rnd)))
+    get = lambda k_: res['mse'][k_]['test'] if k_ in res['mse'] else None
+    res['summary'] = dict(all=get('all'), events=get('events'), uniform=get('uniform'), greedy=get('greedy'),
+                          random_mean=float(np.mean(rnd)), random_min=float(np.min(rnd)),
+                          events_vs_random=(get('events') / float(np.mean(rnd))) if get('events') else None,
+                          greedy_vs_random=(get('greedy') / float(np.mean(rnd))) if get('greedy') else None)
+    if greedy_sets:
+        res['greedy_sets'] = greedy_sets                   # prompt index -> kept chunks besides the last (psubset)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(res, indent=1))
     print(json.dumps(res['summary'], indent=1))

@@ -54,3 +54,15 @@ Variants: `S2_nc` (v7.6 without budget, the SOTA line), `S2_nc_noise`, `E_comp_C
 `E_comp_C_ent`, `B25_dual_budget`, `B26_rec_off`; `S2`/`S1`/`S2_noise`/`S2_hw`/`S2_budget03/05` are now v7.7.
 Probes: `k7_probes.py pdrop` (T1 per-key / event / non-event drop + goal-only; with `--clip` the goal-read share, T2),
 `k7_probes.py survivor` (T4), `rec_oracle.py` (T5, CPU).
+
+## Round 5 (`v7_6_decision_fable.md` §9, after T1/T2/T4)
+T1: single intermediate key ≈ 0, all intermediate keys +33 %, non-events > events; T2: goal-only keeps ≈ 68 % of the
+goal read; T4: E_comp_A's survivor = tie-break. Reading: keys are individually substitutable but jointly used (waypoint
+regime); v7.7 unchanged (L_rec + L_diff rank through the bounded gates). Event recall is no longer a gate.
+13. Logs: `l_rec_kept` (deterministic kept set), `rec_fidelity` = l_rec_kept / l_rec_all, `l_rec_random` / `rec_vs_random`
+    (equal-count random subsets, 5 draws), `kept_bend_recall` (`prompt_plan.bend_mask`: direction change > 30° or
+    speed < 0.1 × median).
+14. Probes: `pmatch` (T7: two checkpoints, same batches/noise, per-checkpoint `--test/--ref-legacy-v75`), `psubset` (T6:
+    fixed equal-count subsets incl. greedy action-loss and L_rec-greedy); `rec_oracle.py` greedy key set + `greedy_sets`.
+15. G-b′ revised (runbook Phase 1g): kept/n, matched action loss, Δ_ss, `rec_fidelity` ≤ 1.3 and `rec_vs_random` ≤ 0.8;
+    event/bend recall reported. Variant `E_comp_C_rec02` (rec_weight 0.2) if the matched loss misses with (4) holding.

@@ -338,3 +338,58 @@ full), and on UMI infeasible demos.
 5. Tests: Σπ = ρ* n within 1 % after the threshold; no collapse under a constant downward gradient (simulate 1 000 Adam
    steps on the scorer head with a budget loss: kept/n stays at ρ*); first-hit weights sum to 1 and reduce to the
    one-hot next chunk when z = 1; L_rec with z = 1 equals the trivial reconstruction baseline.
+
+## 9. Round 5 (T1/T2/T4) — Fable, 2026-10-14
+Relayed numbers (C0-full, `--legacy-v75`, 100 batches, posterior window): any single intermediate key dropped → ≈ 0;
+all intermediate keys dropped (goal-only) → loss +33 %; dropping all non-event keys hurts more than dropping all event
+keys; T2: goal-only retains ≈ 68 % of the goal read; T4: E_comp_A's survivor is the tie-break index.
+
+### 9.1 Reading (A)
+* **Opus's point 1 is right and §8.1 was too strong.** The action loss is not indifferent to the intermediate keys; it is
+  indifferent to the IDENTITY of a key among its phase neighbours. Every key has a substitute at the full set, so the
+  marginal gradient on each gate is ≈ 0 there (gates drift open, no ranking signal), while the set as a whole is used
+  (+33 %, 32 % of the goal read). That is the waypoint regime (AWE): a covering subset suffices, none does not. The
+  ranking signal from L_diff only appears once the set is sparse enough that removing a key opens a coverage hole —
+  which is exactly when the bounded/centred gates of v7.7 can carry it (point 4 agreed).
+* **The OOD caveat (point 2) is the decisive open question, and the answer is probably "mostly OOD".** E_comp_A's
+  training l_diff with one key at 0.2–0.3T (0.030–0.049) overlaps C0-full's at the same progress (0.030–0.038); a model
+  TRAINED goal-only adapts (the next-key gap is replaced by image cues: on Combination the grasp location is visible and
+  scene-fixed). A matched test settles it in 20 min (T7 below): if E_comp_A@0.307T ≈ C0-full@ep4 on the same batches,
+  the +33 % is habit, not necessity, and the compression justification on clean Combination stays with the
+  reconstruction criterion, Chain and recovery (§8.3c unchanged). If E_comp_A is clearly worse (> 5 %), the keys are
+  necessary and L_diff joins L_rec as a legitimate "which" signal (it already does in v7.7; nothing to change).
+* **Non-event > event (point 3) is not a threat to L_rec; it is a threat to the event-recall criterion.** L_rec is not
+  event-biased: regenerating a chunk from the gap to the next kept key fails wherever the path BENDS (direction changes,
+  pauses, waypoints) and wherever the gripper command jumps — bends + events = AWE's waypoints. Transport waypoints are
+  exactly what L_rec keeps. What was wrong is my read-out: `kept_event_recall ≥ 0.8` assumed events are the keys; the
+  class-drop result says the action loss cares about coverage of the transport too. Event recall becomes a reported
+  statistic, not a gate (expect ≥ 0.6: gripper jumps are bends in the gripper dimension).
+* **T4 confirms §8.1's mechanics** (no ranking at the collapse); nothing to add.
+* **For goal (2) (C):** 32 % of the goal read and +33 % loss through the intermediate keys say the policy, when given
+  landmarks, uses them along the trajectory — the belief has something to localise on. Re-localisation needs the kept set
+  to COVER the trajectory (so "back at the grasp stage" is expressible), not to be event-pure: coverage where the motion
+  changes is what L_rec selects, and ρ* = 0.4 (≈ events 35 % + a few bends) is the right order. Whether the landmarks are
+  "necessary" for clean actions is irrelevant for recovery; what matters is that the prior reads them (H_p), i.e. G-hw.
+
+### 9.2 Changes to §8.3 / gates (B)
+* §8.3(a)/(b) unchanged (ranking = L_rec + L_diff through z; `rec_weight` 0.5; ρ* = 0.4; sweep {0.3, 0.5} in W3).
+* **G-b′ rewritten** (E_comp_C at 0.46T, ws6 smoke schedule): (1) kept/n = ρ* ± 0.05 (structural); (2) MATCHED action
+  loss: all-sample and late∧low-t cell loss ≤ 1.03 × C0-full@ep6 on the same batches (the budgeted model is evaluated with
+  its own kept set, so this is OOD-free); (3) Δ_ss ≥ 0.9 × +236 %; (4) reconstruction: L_rec(kept)/L_rec(all) ≤ 1.3 AND
+  L_rec(kept) ≤ 0.8 × L_rec(random, equal count, 5 draws) — the learned subset must beat chance on the data-internal
+  criterion; (5) reported, not gated: kept_event_recall, kept-bend recall (chunks whose action direction changes by
+  > 30° or speed < 0.1 median), H_q/H_p. A miss on (4) with (2)–(3) holding → the reconstructor's inputs are too weak
+  (add cp_j and the next key's gripper command), not the budget. A miss on (2) with (4) holding → the subset L_rec likes
+  is not the one the policy needs: lower `rec_weight` to 0.2 and let L_diff rank (one more 2.3 h smoke).
+* **Launch rule for E_comp_C**: min(events, greedy-L_rec-optimal) vs random ≤ 0.8 on T5/T6 — informational; if T5 is not
+  finished when C0 Chain frees A g0–5, launch anyway (G-b′ (4) is the real test).
+* **Run order unchanged**: S2_nc continues; full-data v7.6-nc on G-c; E_comp_C after C0 Chain; E_comp_C_hw at ws2.
+
+### 9.3 Tests (D)
+| id | what | cost | decides |
+|---|---|---|---|
+| **T7 (first)** | E_comp_A@0.307T (1 key, trained so) vs C0-full@ep4 (0.308T, all keys) on the same 100 batches/noise: all-sample loss, cell loss, P-a″ Δ_ss (both windows) | 20 min | necessity vs habit (the OOD caveat); whether 1 key already carries the goal read |
+| T6 | `pdrop --subsets`: on C0-full and E_geo@2ep, fixed subsets at ⌈0.4n⌉ (+ last): random ×5, uniform, events-first (fill uniform), non-events-first, L_rec-greedy (from the T5 MLP), greedy action-loss-optimal on 10 batches (upper bound); loss and Δ_ss per subset | 1 GPU-h | whether coverage matters at test, and whether L_rec's choice agrees with the action loss |
+| T5 | as running; add `greedy` (forward selection under the oracle MLP) next to events/uniform/random | CPU | launch rule |
+Code: `pdrop --subsets` + greedy selectors; matched-pair probe (`pa --ckpt A --ref B` sharing batches/noise); training logs
+`l_rec_random` (equal-count random subset, log steps) and `kept_bend_recall`; G-b′ summary fields; T5 `greedy` key set.

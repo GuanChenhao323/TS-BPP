@@ -232,12 +232,24 @@ simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_ge
    * T4: `k7_probes.py survivor --run <E_comp_A run> --ckpt <E_comp_A latest.ckpt> --progress 0.307 --out .../T4_survivor.json`;
    * then the 1000-episode paired eval queue.
    * T5 (CPU, ≈ 15 min): `rec_oracle.py --run <a Combination run dir> --out results/k7_p1g/T5_rec_oracle.json`.
-   **T5 decides E_comp_C:** launch only if `events_vs_random` ≤ 0.8 (events reconstruct the demo clearly better than
-   random keys at similar count); otherwise STOP and report (the reconstructor needs more inputs, §8.4).
+   **(rev. round 5, §9)** T5/T6 are informational for the E_comp_C launch: if they are not finished when C0 Chain
+   frees A g0–5, launch anyway (G-b′ (4) is the real test).
+2b. **Round 5 tests (§9.3), in this order on free GPUs:**
+   * **T7 first (≈ 20 min):** `k7_probes.py pmatch --run <E_comp_A run> --ckpt <E_comp_A latest (0.307T)>
+     --ref-ckpt <C0-full epoch-4 state/ckpt (0.308T)> --ref-legacy-v75 --progress 0.307 --clip <clip.json> --batches 100`
+     with `--window posterior` and again `--window prior` → `results/k7_p1g/T7_*.json` (matched loss + each model's Δ_ss:
+     is the +33 % of T1 necessity or habit?). If no C0-full epoch-4 file exists, use the nearest saved epoch and say so.
+   * **T6:** `k7_probes.py psubset --legacy-v75 --run <C0-full run> --ckpt <C0-full final> --clip <clip.json> --rho 0.4
+     --batches 100 --greedy-batches 10 [--greedy-sets <T5 json>]`, and the same on E_geo@2ep (no legacy flag).
+   * **T5:** rerun `rec_oracle.py` from this commit (adds the `greedy` key set and `greedy_sets` for T6; use
+     `--skip-fixed` if the first run's all/events/uniform numbers are already in).
 3. **When C0 Chain frees A g0–5 (≈ 14:10 UTC):** **`E_comp_C`** (v7.7: soft top-k + L_rec, smoke schedule, ws6,
    `--stop-after-epoch 6`) and **`E_comp_C_hw`** (+ hard window, ws2, 6 ep) on 2 more GPUs.
-   Gate **G-b′** (E_comp_C at 0.46T): kept/n = 0.4 ± 0.05 (structural), `kept_event_recall` ≥ 0.8, `rec_fidelity`
-   (L_rec(kept)/L_rec(all)) ≤ 1.3, cell loss ≤ 1.03 × C0-full@ep6, Δ_ss ≥ 0.9 × +236 %; report H_q, H_p.
+   Gate **G-b′ (rev. round 5, §9.2)** (E_comp_C at 0.46T): (1) kept/n = 0.4 ± 0.05; (2) MATCHED action loss
+   (`pmatch --ckpt <E_comp_C ep6> --ref-ckpt <C0-full ep6> --ref-legacy-v75`): all-sample and late∧low-t cell loss
+   ≤ 1.03 × C0-full@ep6; (3) Δ_ss ≥ 0.9 × +236 %; (4) train log `rec_fidelity` ≤ 1.3 AND `rec_vs_random` ≤ 0.8;
+   (5) reported only: `kept_event_recall`, `kept_bend_recall`, H_q, H_p. Miss (4) with (2)(3) → report (reconstructor
+   inputs); miss (2) with (4) → rerun with `rec_weight` 0.2 (`E_comp_C_rec02`).
    Gate **G-hw** (E_comp_C_hw): H_q ≤ 1.5 and H_p ≤ 1.5 by 0.46T, P-b′ nearest-after ≥ 25 %, cell loss ≤ 1.03 × E_comp_C;
    if it fails on loss → `E_comp_C_ent`.
 4. Full data: **v7.6-nc full-data** (`S2_nc` or `S2_nc_noise`, 50 demos/task) when G-c passes; **v7.7 full-data** (`S2`
