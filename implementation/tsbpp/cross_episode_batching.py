@@ -16,7 +16,8 @@ from behavior_prompting.common.pytorch_util import add_batch_dim
 from behavior_prompting.train_network.dataset.batched_dataset import BatchedByTaskDataset
 from behavior_prompting.train_network.dataset.libero_replay_image_dataset import LiberoReplayImageDataset
 
-from .canonical_libero_dataset import PROMPT_ONLY_META, CanonicalLiberoDataset, prompt_choice_weights
+from .canonical_libero_dataset import (PROMPT_ONLY_META, CanonicalLiberoDataset, EmptyCanonicalValidationDataset,
+                                       prompt_choice_weights)
 
 
 _shared_batch_scope = ContextVar("tsbpp_shared_prompt_batch_scope", default=False)
@@ -58,6 +59,8 @@ class BatchPairedCanonicalDataset(CanonicalLiberoDataset):
         super().__init__(only_prompt=only_prompt, strict_distinct_episode=not only_prompt, **kwargs)
 
     def get_validation_dataset(self):
+        if self._constructor["expected_val_demos"] == 0:
+            return EmptyCanonicalValidationDataset(self)
         arguments = dict(self._constructor)
         arguments.update(only_prompt=False, strict_distinct_episode=True)
         return CanonicalLiberoDataset(role="val", **arguments)

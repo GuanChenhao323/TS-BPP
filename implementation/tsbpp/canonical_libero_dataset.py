@@ -17,6 +17,7 @@ from urllib.parse import quote
 import numpy as np
 import torch
 
+from behavior_prompting.train_network.dataset.base_dataset import BaseDataset
 from behavior_prompting.train_network.dataset.libero_replay_image_dataset import LiberoReplayImageDataset
 
 from tsbpp.hdf5_replay import Hdf5ReplayView, episode_refs_from_manifests
@@ -104,8 +105,12 @@ def select_experiment_episodes(refs, *, task_uids, train_episode_uids,
     """
     if isinstance(task_uids, str) or not task_uids or len(set(task_uids)) != len(task_uids):
         raise ValueError("task_uids must be a nonempty sequence of distinct task UIDs")
-    if any(isinstance(n, bool) or not isinstance(n, int) or n < 1
-           for n in ((expected_train_demos,) if expected_train_demos is not None else ()) + (expected_val_demos,)):
+    # expected_val_demos == 0 is a train-only selection (e.g. the full 50-demo pool); the
+    # validation view is then the typed EmptyCanonicalValidationDataset, never a replay view.
+    if (any(isinstance(n, bool) or not isinstance(n, int) or n < 1
+            for n in ((expected_train_demos,) if expected_train_demos is not None else ()))
+            or isinstance(expected_val_demos, bool) or not isinstance(expected_val_demos, int)
+            or expected_val_demos < 0):
         raise ValueError("Expected train/val demo counts must be positive integers")
     if generated_refs is None and generated_train_episode_uids is not None:
         raise ValueError("generated_train_episode_uids requires generated manifests")
@@ -495,6 +500,8 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
         return window.astype(np.float32)
 
     def get_validation_dataset(self):
+        if self._constructor["expected_val_demos"] == 0:
+            return EmptyCanonicalValidationDataset(self)
         return type(self)(role="val", **self._constructor)
 
     def get_training_split_info(self):
@@ -543,6 +550,66 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
             return LiberoReplayImageDataset.get_normalizer(train_dataset, **kwargs)
         finally:
             train_view.close()
+
+
+class EmptyCanonicalValidationDataset(BaseDataset):
+    """Typed empty validation view of a train-only (expected_val_demos == 0) selection.
+
+    The native workspace builds ``dataset.get_validation_dataset()`` unconditionally and already
+    handles ``len(val_dataset) == 0`` (unshuffled empty loader, no validation loss, no val action
+    MSE, train_loss checkpoint monitor). No replay view is built and no file is opened; every
+    per-epoch hook is a no-op and any sample access fails.
+    """
+
+    def __init__(self, train_dataset):  # BaseDataset.__init__ only raises NotImplementedError
+        if getattr(train_dataset, "role", None) != "train":
+            raise ValueError("An empty validation view derives from a train-role dataset")
+        self.role = "val"
+        self.time_protocol = train_dataset.time_protocol
+        self.strict_distinct_episode = train_dataset.strict_distinct_episode
+        self.replay_buffer = None
+        self._task_uids = tuple(train_dataset._task_uids)
+        self._fixed_split = dict(train_dataset._fixed_split)
+        self._ignore_prompt = False
+
+    def __len__(self):
+        return 0
+
+    def __getitem__(self, idx):
+        raise IndexError("Empty validation dataset (expected_val_demos == 0)")
+
+    def get_validation_dataset(self):
+        return self
+
+    def get_training_split_info(self):
+        return dict(self._fixed_split)
+
+    def shuffle_data_ordering(self, seed: int):
+        return None
+
+    def requires_epoch_shuffle(self):
+        return False
+
+    def is_multi_task(self):
+        return len(self._task_uids) > 1
+
+    def get_unique_task_name_to_dataset_indices(self):
+        return {}
+
+    def set_ignore_prompt(self, ignore_prompt: bool):
+        self._ignore_prompt = bool(ignore_prompt)
+
+    def get_ignore_prompt(self):
+        return self._ignore_prompt
+
+    def get_normalizer(self, **kwargs):
+        raise ValueError("The normalizer is fit on the training view, never on an empty validation view")
+
+    def get_all_actions(self):
+        return torch.empty(0)
+
+    def close(self):
+        return None
 
 
 def extend_selection_with_generated(selection, publications):
