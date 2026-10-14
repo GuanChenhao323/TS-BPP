@@ -257,6 +257,10 @@ class EpochResumeMixin:
             # CPU loading also avoids the unsupported torch storage tag cpu:0
             # exposed by Accelerate's MULTI_CPU on_device path.
             accelerator.load_state(str(source), map_location='cpu')
+            # BPP's normalizer (DictOfTensorMixin._load_from_state_dict) rebuilds its parameters from the loaded CPU
+            # tensors, so they stay on the CPU after load_state; move the policy back (parameters already on the
+            # device are unchanged, the optimizer keeps the same Parameter objects).
+            self.model.to(accelerator.device)
             if ema_model is not None:
                 ema_model.to(accelerator.device)
             if self.epoch != record['next_epoch']:

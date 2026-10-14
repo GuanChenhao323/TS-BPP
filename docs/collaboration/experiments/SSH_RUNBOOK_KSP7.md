@@ -1,0 +1,224 @@
+# SSH 实验执行手册：KSP v7.2（Latent Key Programs + Relational Gap Reader，从头训练）
+
+> **状态 2026-10-12：P1 冒烟出现隐变量坍缩 → 方法升级为 v7.3（`design/v7_3_spec.md`，代码 @ 7728437，Fable 审查无阻塞）。
+> 顺序：Phase 1b 探针（v7.2 冒烟模型，可与下面并行）→ Phase 1c（v7.3 真实日程冒烟）→ 汇报 → 用户决定后 Phase 2。
+> 2026-10-13：Phase 1c 未通过（不读目标）→ v7.4（本体感受 gap + 新鲜负样本）→ Phase 1d（主判据过，但读取在 scaffold 里、几何坏）
+> → v7.5 → **Phase 1e（9 冒烟 + C0-full 同时跑）** → Phase 2。**
+> 给用户：把本文件**整份**交给能连 GPU 服务器的 SSH 代理。它取代 v4/v5 手册。每个阶段结束都提交结果并停下汇报；不允许自行修改方法。
+> 方法规格：`docs/collaboration/design/v7_2_FINAL_spec.md`；代码审查与修复：`design/review_v7_code_fable.md`；汇总：`docs/collaboration/CORE.md`。
+> 用户决定：**单 seed（seed 0，BPP 官方训练 seed，与 R1 一致）**；低数据协议（每任务 20+5 条），BPP 与本方法都从头训练。
+
+---
+
+## PROMPT FOR THE SSH EXECUTOR (English, verbatim)
+
+You are the experiment executor for KSP v7.2 (from-scratch latent key programs with a Relational Gap Reader).
+
+**Repository**: https://github.com/chengu-123/TS-BPP.git (the repo moved; use this URL), branch `cvpr27-dev` (never `main`). Commit results with clear
+messages; large artifacts stay on the server (record path + SHA256).
+
+**Read first**: `docs/collaboration/ROLES.md`; `docs/collaboration/CORE.md`; `docs/collaboration/design/v7_2_FINAL_spec.md`;
+`docs/collaboration/design/review_v7_code_fable.md`; this runbook; `implementation/ksp/eval/README.md` (section "KSP v7.2").
+
+**Rules**
+- You run experiments and fix ENGINEERING bugs (crashes, shapes, dtypes, OOM, paths). You must NOT change the method
+  (losses, schedules, architecture, data protocol, variants, hyper-parameters). If a fix would touch the method, stop and
+  report. Each engineering fix = its own commit with the symptom and a test.
+- Never tune on held-out test results. Report negative results exactly; only native simulator success counts.
+- Single seed: training seed 0 (BPP's official seed, as R1). Do not add seeds unless the user asks.
+- Never kill other users' processes; GPUs 0–5 only, check `nvidia-smi`; credentials never in repo/logs/commits.
+
+**Environment (verify every path)**
+- `BPP_ROOT=/home/guanchenhao/BPP` (upstream ec29e62 + lifecycle hooks; keep them). Fresh clone of `cvpr27-dev` as `$CODE`.
+- Canonical data `/data/guanchenhao/ts_bpp/data/canonical`. R1 selection inputs (`--plan`, `--sidecar`):
+  `audit/bpp_r1_*_seed0_20261001/preparation.json`, `audit/chain311_preparation_20261001_metadata/prepared_run/preparation.json`.
+- Baseline: BPP R1 (from scratch, same low-data protocol, seed 0): Chain 380/500 = 76.0%, Combination 303/500 = 60.6%;
+  checkpoints under the R1 run directories (see `audit/formal_*_eval_*`). Also report the author checkpoint (86.8 / 78.4)
+  and PACE's BPP (88.9 / 79.1) as different protocols.
+- `PYTHONPATH=$CODE/implementation:$CODE/tools:$BPP_ROOT`, same conda env as R1. DataLoader workers must use `fork`.
+
+---
+
+### Phase 0 — tests and checks (≤ half a day)
+1. Existing regressions: `cd $CODE/implementation && python -B -m unittest discover -s tests -v`; pure KSP tests
+   `python -m pytest -q ksp/tests ksp7/tests -k "not server"`.
+2. KSP7 server tests: `python -m pytest -q ksp7/tests/test_ksp7_server.py` (CPU tiny ViT + one CUDA bf16 test) and the
+   eval tests `KSP_BPP_ROOT=$BPP_ROOT python -m pytest -q ksp/tests -k "eval"`. All must pass.
+3. Data checks on real data (write a short script, commit it under `tools/ksp7/checks/`):
+   a. build 5 training batches with `ksp7.data.KSP7CrossEpisodeBatchedByTaskDataset` (through the workspace scope) and
+      print per batch: n, number of event frames, F, prompt obs shapes/dtypes/ranges, `ksp7_query` (t, episode),
+      `ksp_warp_attempts`; save 2 prompts as image strips with first/event/post frames marked and the gripper command
+      plotted (event frames must sit at gripper closes/opens and dwells);
+   b. the last partial chunk's padded action steps are zeros;
+   c. `ksp7/eval_prompt.py` DEFAULT_PLAN equals `ksp7.data.DEFAULT_PLAN`, and an identity eval prompt equals
+      `ksp7.data.ksp7_prompt` for the same demo (no warp);
+   d. BPP GitHub issue #3 (Combination test/train task overlap): check whether any Combination held-out test task UID /
+      language equals a training task in our selection; report the exact overlap (task names) — all Combination results
+      are later reported with and without it.
+Commit `docs/collaboration/results/K7_P0_tests.md`. STOP on anything that is not a pure engineering fix.
+
+### Phase 0b — re-check after the P0 decisions (2026-10-12; ≤ 2 h)
+Decisions on the P0 STOP items (details: `docs/collaboration/results/K7_P0_decisions.md`):
+1. Cumulative link: the TEST was wrong (sign semantics) AND the prior had a real floor (p(z=0) ≥ 12 %); fixed with a
+   fixed gain 4 inside the sigmoid (`ksp7.prior_gain`). Re-run `pytest -q ksp7/tests/test_ksp7_server.py` → 24/24.
+2. Prompt time domain: KSP7 eval prompts now use the R1 domain by default (`--prompt-time-protocol r1_post_action`,
+   automatic for `--policy-kind ksp7`). Re-run check c of `tools/ksp7/checks/k7_p0_data_checks.py`
+   (`--skip a,b,d`; default `--c-time-protocol r1_post_action`) → must PASS (actions, metadata, changepoint, obs equal).
+3. Duplicate event frames: fixed in `ksp7/prompt_plan.py` (no dwell inside a gripper event's span; coinciding steps
+   reuse the frame). Re-run check a (`--skip b,c,d`): frames unique, no `t` loaded twice in the strips.
+Also re-run the pure tests (`pytest -q ksp/tests ksp7/tests -k "not server"`) and the eval tests. Commit
+`docs/collaboration/results/K7_P0b.md`, then continue directly with Phase 1 (no need to stop if everything passes).
+
+### Phase 1 — smoke (≤ 1 day)
+Prepare + run on Combination, stage 1 and stage 2, `--smoke-steps 200` (the whole schedule runs inside the smoke):
+```
+python $CODE/tools/ksp7/train_ksp7.py --variant S2 --suite combination --out /data/guanchenhao/ts_bpp/runs/k7_smoke_S2_comb \
+  --bpp-root $BPP_ROOT --plan <R1 combination plan> --sidecar <R1 combination sidecar> --world-size 6 --smoke-steps 200
+accelerate launch --num_processes 6 $CODE/tools/ksp7/train_ksp7.py --worker --out /data/guanchenhao/ts_bpp/runs/k7_smoke_S2_comb
+```
+(same for `--variant S1`; launcher style as the R1 runs, `audit/chain_formal_launch_20261001/launch.py`). Report:
+1. finite loss through the hard phase; step time vs BPP R1 (target ≤ 1.2x; spec ≈ +15%); peak GPU memory; if OOM, report
+   the n (chunks) of the failing prompt — do not change the method; ask the user.
+2. from `ksp7_train_log.rank0.jsonl`: `kept`/`n` (≈ n while lambda = 0, then decreasing), `expected_keys`, `H_q`, `H_p`,
+   `agree`, `kl`, `l_cf` / `l_swap` vs `l_diff` (swap loss should exceed the true loss), `ego_fraction` per camera
+   (wrist should be clearly > agentview), `conf`, `m_mean`, `transition` after 0.7T, `w_entropy`.
+3. resume: stop after epoch 1 of a 2-epoch smoke and resume; `ksp_step` continues.
+4. eval smoke with the smoke checkpoint: `eval_run.py --policy-kind ksp7` on 1 task x 2 inits (README "KSP v7.2" smoke);
+   trace has one row per call, belief sums to 1, no mapping_error; `--key-swap` reproduces the same success/first action.
+Commit `docs/collaboration/results/K7_P1_smoke.md`.
+
+### Phase 1b — collapse probes (2026-10-12; diagnostics only, no method change; ≈ 3 GPU-h)
+Context: `results/K7_P1_smoke.md` §4 and `design/v7_3_critique_fable.md` §4. Do NOT start Phase 2. Write the probe
+script as `tools/ksp7/checks/k7_probes.py` (subcommands `pa`, `pb`, `pc`), commit it, report `results/K7_P1b_probes.md`.
+Common: 200 TRAINING batches of Combination (fixed seed, warp off), eval mode, EMA weights; for every sample fix the
+diffusion noise AND timestep once and reuse them across all conditions, so differences come only from the condition.
+Report per condition the mean relative change Δ = (L − L_true) / L_true, split by query phase (t/T < 0.4 vs ≥ 0.4)
+and by diffusion timestep (lowest 20 % of timesteps vs rest), with bootstrap 95 % CIs.
+* **P-a (BPP R1 Combination `latest.ckpt`)**, prompt conditions: (1) true prompt; (2) same task, another demo;
+  (3) same scene, other goal = the training task whose mean agentview first-frame CLIP CLS (frozen CLIP, offline) is
+  nearest by cosine, excluding the task itself — print the 164 task → neighbour pairs and flag pairs whose BDDL init
+  layout differs; (4) a random task from a different scene (cosine rank > 20).
+* **P-d**: train BPP (R1 config, world size 1, seed 0) for 2600 steps (same as the KSP7 smokes), then P-a's conditions on it.
+* **P-b (S2 and S1 smoke ckpts)**: true prompt, window forced to a one-hot on each kept key and on DONE (monkeypatch
+  `KSP7ObsEncoder._window_source` to return the one-hot for w, w~ and the next-window shifted by one). Report the
+  spread (max − min) / mean of L_diff across forced windows per sample, and for early queries which forced key gives
+  the minimum vs the key whose post frame is temporally nearest after the query's normalised time.
+* **P-c (S2 smoke ckpt)**: for agentview and wrist, the final IRLS weight map (7×7) and the per-cell residual |Δ|
+  averaged over 200 (current, key) pairs; theta statistics (scale, rotation, translation); 4 overlays per camera.
+Then STOP and report.
+
+### Phase 1c — v7.3 real-schedule smoke (2026-10-12; after `git pull` to ≥ 7728437)
+Spec `design/v7_3_spec.md` (§5 smoke protocol, §8 review deltas); review `design/review_v7_3_code_fable.md`.
+1. Tests: `pytest -q ksp7/tests` (pure + server, incl. the new v7.3 tests and the CUDA bf16 test) and the eval tests;
+   all must pass. Any failure that is not a pure engineering fix → STOP and report.
+2. Hard negatives (once per suite): prepare any Combination run dir (CPU), then
+   `python $CODE/tools/ksp7/hard_negatives.py --run <prepared dir> --out $K7/hard_negatives_combination.json`.
+   Report: 10 example task → neighbours pairs with cosines, and the fraction of pairs whose task names / BDDL share the
+   initial layout (spec target ≥ 80 %). If clearly < 80 %, STOP and report (do not tune k or the feature).
+3. Smokes on the REAL schedule (no `--smoke-steps`): `--stop-after-epoch 2 --hard-negatives $K7/hard_negatives_combination.json`
+   for **S2** and **S1** (Combination). World size = the GPUs the user grants (6 preferred; with 4 the epoch has 1.5×
+   more steps per rank — fine, the schedule is relative; record it). One run at a time per GPU set.
+4. BPP reference at the same point: a BPP R1-config Combination run (same selection, seed 0, same world size) stopped
+   after epoch 2 (diagnostic only: copy the R1 launcher's prepared config and set
+   `training_state.stop_after_epoch: 2`; the formal launcher forbids it, so mark the run `diagnostic`). This replaces
+   P-d's compressed 2600-step BPP if P-d has not run yet.
+5. Probes at the stop (scripts from Phase 1b): P-a (prompt conditions) on the BPP epoch-2 model AND on S2/S1; P-b
+   (forced-window sweep) on S2/S1; P-c (IRLS weight maps + `static_map`) on S2.
+6. Report `results/K7_P1c_v73_smoke.md`: per-decile-of-run tables (every 10 % of the 2 epochs) from
+   `ksp7_train_log.rank0.jsonl` of: l_diff, l_swap, swap_ratio, use_s, use_unlock, nec_acc (+_hard/_rand, moving mean),
+   l_flat, l_mono, l_rate, rank_phase_corr, rank_phase_corr_p, H_q, H_p, agree, kept/n, composer_tau, scaffold_drop,
+   hard_used, bank_mb, e_att/e_ego/e_obj and ego_fraction per camera, static_map (wrist bottom-centre cells and
+   agentview mean), l_diff_pw/l_diff_qw if present; step time vs v7.2 S2 and vs BPP; peak memory.
+   Read-outs the spec asks for at ≈0.15T: S > 0.05 or rising; nec_acc > 0.6; rank_phase_corr_p > 0.5; H_q > 0.3;
+   no DONE mass before the last chunk; wrist static_map bottom rows > 0.7, agentview mean > 0.8.
+**Read-out amendments after P1b (critique §5, 2026-10-13):** judge the reader RELATIVE to BPP at the same step:
+Δ_v7.3(same scene, late, low-t) ≥ 0.5 × Δ_BPP(same condition) and |Δ(same task, other demo)| < 2 %. If BPP's own
+Δ(same scene, late, low-t) < 2 % at 2 epochs, the smoke cannot judge the reader: extend BOTH (v7.3 S2 and BPP) to 4
+epochs before deciding. Do not read S_all < 0.05 at 0.15T as a failure when BPP is also weak there. P-b': repeat P-b
+with `enc.probe_mix_window` set to the true-window weights (progress / ego fixed), so the spread measures key content.
+**v7.3.1** (local soft-argmax, CF weighting, S_low unlock; spec §9) lands on `cvpr27-dev` after the running Phase 1c
+started: report Phase 1c as is, then run a short S2 re-smoke (2 epochs) on ≥ v7.3.1 and repeat P-a/P-c' (expect
+agentview θ scale 1 ± 0.02, wrist field no longer converging).
+Then STOP and report (no Phase 2 before the user decides).
+
+### Phase 1d — v7.4 diagnostics + parallel smoke matrix (2026-10-13; 16 A100s; ≈ 4.5 h)
+Decision doc `design/v7_4_decision_fable.md` (§2 method, §3 matrix/criteria/decision table); spec delta `design/v7_4_spec.md`.
+Code ≥ the v7.4 commit. First `pytest -q ksp7/tests` (incl. CUDA bf16 and the new v7.4 tests). Then start EVERYTHING at once:
+* **Diagnostics (5 GPUs, ≤ 1 h)** — `k7_probes.py` extensions are yours to write (diagnostics only):
+  D1 **P-e** on BPP R1 final and BPP@2ep: vs a same-scene/other-goal prompt, swap ONLY {proprio | images | actions},
+  keep ONLY {proprio | images | actions}, and a current-pose shuffle across the batch; late/low-t group.
+  D2 **P-a′** on the P1c S2/S1 checkpoints (and the v7.3.1 re-smoke checkpoint): `enc.progress` = the checkpoint's
+  progress (0.154) so τ is the training τ (v7.4 code reads τ from progress in eval; for the v7.3 frozen code set the
+  τ values explicitly), scaffold in training mode with p_drop = 0. D3 (CPU): mean true loss on late∧low-t for BPP@2ep /
+  S2 / S1 from the P1c npz. D4: resume the P1c S2 ckpt 300 steps logging swap_ratio with the bank entry vs a fresh compile.
+* **Smokes (11 GPUs, world size 1, real schedule, `--stop-after-epoch 2`, `--hard-negatives
+  $K7/hard_negatives_combination.json`, seed 0 unless noted):** V1 `S2_fresh`; **V2 `S2` (candidate)**; V2b `S2 --seed 1`;
+  V3 `S2_veldrop`; V4 `S2_gapdrop`; V5 `S1_fresh`; V6 `S1`; V7 `S1_abspose` (control only); V8 `S2 --no-warp`;
+  V9 `S2_noaux`; V10 `S2_gapmin`. BPP@2ep reference = the existing `k7_v73_bppref_comb_ep2`.
+  Watch at start-up: `bank` = number of tasks right after step 1 (pre-fill), `hard_used` ≈ 0.7 from decile 0, step time
+  (≤ 1.25 × BPP), no h5py/fork errors from the pre-fill (if any: engineering fix, e.g. close the view after pre-fill).
+* **Read-outs at the stop (§3.3):** P-a′ PRIMARY: Δ_ss(late, low-t) ≥ 26 % (= 0.5 × BPP@2ep 52.1 %), bootstrap lower
+  bound ≥ 15 %, |Δ(same task, other demo)| < 2 %, true loss late∧low-t ≤ 1.05 × BPP@2ep. Health: s_hard ≥ 0.20 rising,
+  nec_acc_hard ≥ 0.7, rank_phase_corr_p > 0.5, H_q ∈ [0.3, 1.8], DONE < 1 % early, agentview θ scale 1 ± 0.03, wrist
+  static_map bottom rows > 0.7, agentview mean > 0.8. Also P-a (deployment protocol), P-b′, P-c′.
+* Watch in the first 10 min of each run (Fable §5): `bank` = 164 after step 1, `hard_used` ≈ 0.7 in decile 0, `bank_mb`
+  ≈ 650, step time ≤ 0.86 s, wrist `static_map` bottom rows rising within 500 steps, `s_hard_step` finite, no NaN in `l_cf`.
+  Probe tool before the read-out: `k7_probes.py --progress <ckpt progress> --live-scaffold` (P-a′; it currently
+  hard-codes `enc.progress = 1.0`). V7 (`S1_abspose`) uses pos·5, not BPP's range normalisation (control only).
+Report `results/K7_P1d_v74_matrix.md` with one table row per variant and the §3.4 decision-table outcome; STOP.
+
+### Phase 1e — v7.5 matrix + C0-full (2026-10-13; 16 A100s; decision in ≈ 4.5 h)
+Decision doc `design/v7_5_decision_fable.md` (§4 matrix/criteria/decision table, §6 round-2 amendments); spec
+`design/v7_5_spec.md`. First `pytest -q ksp7/tests` (CUDA bf16 + v7.5 tests). Then start at once:
+* **C0-full (7 GPUs on one machine):** `--variant S2` at world size 6, official 13 epochs (no stop), hard negatives; keep
+  a copy of `latest.ckpt` after epochs 4, 6, 8 (and the final) — engineering only — and run P-a″ (both windows), P-b′,
+  P-c′ on each copy on the 7th GPU as they land. If C0 wins the matrix this run IS Phase 2.
+* **Nine 2-epoch smokes (ws1, real schedule, `--stop-after-epoch 2`, hard negatives, seed 0 unless noted):**
+  C0 `S2`; C0s1 `S2 --seed 1`; C-B `C_B`; C-I′ `C_I`; C-H′ `C_H`; C-vel `C_vel`; C-veldrop `C_veldrop`; C-nec `C_nec`;
+  C-S1 `S1`. BPP@2ep reference reused.
+* **Probe P-a″** (add to `k7_probes.py pa`): scaffold null (S2 default now), `--progress <ckpt>`, `--window posterior|prior`
+  (prior = `read(..., actions=None)`); report Δ_ss(late, low-t) and the cell loss for both, and leak = L_p/L_q − 1.
+* **Read-outs (2 epochs):** PRIMARY = q-window P-a″ Δ_ss(late, low-t) ≥ 26 %, CI lower ≥ 15 %, |other demo| < 2 %, cell
+  loss ≤ 1.05 × BPP@2ep. Secondary flags: prior-window Δ < 0.5 × q Δ; leak > 10 %. Geometry (must hold): agentview
+  conf ≥ 0.2, static_map mean ≥ 0.7, θ_av ∈ [0.93, 1.03], no constant θ; wrist conf ≥ 0.15, bottom-centre 3 cells ≥ 0.6
+  (print the 7×7 maps). Meter: S_hard ≥ 0.15 and rising; nec_acc (meter) reported. H_q / agree / kept / P-b′ / VOC /
+  transition are judged only in C0-full at ≥ 0.4T. C0-full first rollout eval: action jitter mean |a_t − a_{t−1}| ≤ 1.2 ×
+  BPP R1, timeout/stop failure class not inflated.
+Report `results/K7_P1e_v75_matrix.md` (one row per run + C0-full checkpoints + the §4.4 decision-table outcome); STOP.
+
+### Phase 2 — main low-data runs (seed 0) — PRIORITY ORDER (user decision 2026-10-13: prove the full method works
+and beats SOTA first; ablations, S1 and analysis come only after that)
+1. **S2 Combination** full run (official 13 epochs), the full v7.3.1 method. Evaluate the final EMA: clean ≥ 500
+   episodes (50 inits × 10 held-out tasks) and the PACE-matched 10 × 10 protocol.
+   GO: Combination ≥ 67.2 (paired BPP R1 baseline 64.2 + 3) and train-log `agree` ≥ 0.70 in the last 10 %.
+   If missed: do NOT switch to any older/simpler method (no v5, no fallback). Finish the evaluation, collect the
+   diagnostics listed below, STOP and report; the method is revised by Fable/Opus with the user.
+2. **On GO, immediately** (in parallel where GPUs allow): **S2 Chain** low-data (official 7 epochs, vs BPP R1 Chain
+   evaluated with the identical protocol) and **Phase 5 full data** for S2 (Combination first, then Chain) — the SOTA
+   comparison (author checkpoint 86.8 / 78.4; PACE 94.0 / 83.3 on its 10 × 10 protocol).
+3. BPP R1 baselines with the identical protocol (≥ 500 and 10 × 10) under both prompt time domains, the higher one is
+   the baseline (Combination done in P1b: 64.2 / 63.2; Chain still to do).
+4. Deferred until the main result stands: S1 (= ablation B9), Phase 3 ablations, Phase 4 analyses.
+Report per suite: success with Wilson 95% CI, paired difference vs BPP R1 (bootstrap), PACE taxonomy (wrong-stage /
+wrong-target / wrong-grasp), kept fraction, event recall of the kept keys, VOC of prior and belief, Combination with and
+without the overlapping task (P0.3d). Commit `docs/collaboration/results/K7_P2_main.md`.
+
+### Phase 3 — ablations on Combination (seed 0, ≈ 4.3 h each; priority order)
+`B7_cf_off`, `B6_ego_off`, `B1_relation_off`, `B2_difference_off`, `B5_hindsight_off`, `B4_window_off`, `B3_mlp_prior`,
+`B8_event_off`, `B12_fine_off`, `B13_gate_off`, `B11_changepoint_keys` (with `--fixed-keep-fraction` = S2's mean kept
+fraction over the last 10% of its log). S1 is ablation B9 (generic reader). B10 (Perceiver-K) is not implemented yet —
+skip. Same evaluation as Phase 2 (≥ 500 clean). Alarm to report immediately (with diagnostics, not a kill):
+B1 and B2 together change Combination by < 2 pt.
+
+### Phase 4 — analysis evaluations (S2 checkpoints, BPP R1 as reference)
+README "KSP v7.2": out-of-range tempo (0.25x–4x, long pauses) with BPP on the fair `--overlength resample` baseline;
+P1–P4 injections (RSR, re-localization accuracy, time-to-relocalize); key-swap; crossover table; VOC. Commit tables.
+
+### Phase 5 — full data (S2; starts right after the Combination GO — prepare the full-data selection NOW on CPU and
+report its plan/sidecar paths, so no time is lost)
+Full-data training (50 demos/task) needs a full-data selection (plan/sidecar); ask the user before preparing it.
+
+### Reporting format (every phase)
+`docs/collaboration/results/<phase>.md`: exact commands; source commit, config and checkpoint SHA256; tables with n,
+success, 95% CI and paired differences; wall time and GPU hours; deviations; open issues. Small JSON summaries under
+`docs/collaboration/results/<phase>/`. Then STOP and report to the user with a 5-line summary.
