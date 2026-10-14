@@ -245,3 +245,96 @@ Gates: **G-a** (h 5) as before, on E_geo AND E_geo_noise (noise adopted if read 
 1.03 × C0-full@ep6, Δ_ss ≥ 0.9 × +236 %. **G-hw** (h 12): §7.3.3. **G-c** (h 16): as before, plus P1–P4 recovery success ≥
 BPP's on at least 3 of 4 perturbations (otherwise the recovery claim is deferred to the hard-window rerun, not the
 SOTA run). Reports `results/K7_P1f_<gate>.md`; STOP only on a failed gate.
+
+## 8. Round 4 (G-b collapse) — Fable, 2026-10-14
+Input: `results/K7_P1f_Gb.md` @ 10791f7 (E_comp_A: log α ≈ +11 and ρ̂ = 1.0000 while λ_d wound up to 1.84; all gates
+flipped to log α ≈ −12.5 within 240 steps at 0.19–0.20T; ρ̂ = 0, kept = 1/n by the argmax fallback, λ_d projected to 0,
+nothing reopened in 2 000 steps; l_diff unchanged with one key; kept_event_recall ≈ 0.1; H_q = 0).
+
+### 8.1 Diagnosis — Opus's two points are right; two additions
+* **Mechanics (confirmed, with the pre-history).** The gates did not start at +2; they had already run to +11 BEFORE the
+  budget. Reason: the stochastic hard-concrete sample z_i (β = 2/3) is noise that costs L_diff (it scales the window gate,
+  the ranks and the posterior's log z) and nothing prices it until the budget, so Adam drifts every log α up at lr speed —
+  a one-way "remove the noise" ratchet. At |log α| ≈ 11, ∂π/∂log α ≈ 2·10⁻⁵: the dual winds up (integral windup) until
+  the gradient sign is consistent, and then it is not log α that moves at lr speed but the scorer HEAD: 256 weights × lr
+  3e-4 × 240 steps in one direction shifts the output by ≈ 20 units — the cheapest direction for Σπ is the common shift
+  of all gates (a global DOF), so they flip together and overshoot into the other saturated side. There λ_d ≥ 0 cannot
+  push back and L_diff has nothing to say (see next point). Any one-sided, un-centred, unbounded gate parametrisation
+  with a global budget does this; cap 1.0 only delays it, hard top-k only prevents the count from collapsing.
+* **No "which" signal on Combination (confirmed, and it is structural, not a training-length artefact).** l_diff did not
+  move with one key because in LIBERO-Gen Combination the pick is fixed by the scene (same-scene tasks share the pick
+  phrase in 87 % of hard pairs) and only the place is prompt-dependent — which the goal group (H′) + γ delivers. The
+  action loss on clean demos is indifferent to every intermediate key of this suite by construction. Keys are needed
+  where the paper claims them: order in Chain, landmarks for re-localisation, infeasible segments in UMI. A selection
+  signal that must come from the query's L_diff will therefore select by noise here, whatever the budget mechanism.
+* **Addition 1:** the needed signal does not have to come from the query at all. The classical, label-free criterion for
+  keyframes is reconstruction: a key set is sufficient if the demonstration's own actions can be regenerated from it
+  (AWE-style waypoint selection by reconstruction error; MDL view of keyframes). It lives entirely on the prompt side,
+  is independent of what the query happens to need on a given suite, and transfers to UMI (infeasible chunks are masked
+  out of the reconstruction, so nothing defends them; their configurations survive only as landmarks the feasible
+  neighbours need).
+* **Addition 2:** "how many" and "which" must be separated structurally. A per-prompt threshold that makes Σπ = ρ*·n
+  exactly (soft top-k) cannot collapse, has no dual variable, and removes the global DOF; the gate's only remaining
+  freedom is the ranking. The price/Lagrangian formulation is retired (kept behind a flag as ablation B24).
+
+### 8.2 Cheap tests on existing checkpoints (1 GPU-h + CPU; run before E_comp_C starts)
+| id | what | tells |
+|---|---|---|
+| T1 | C0-full final, 100 batches: drop each kept key i ≠ last in turn (`keep_i = False`, compact), Δ cell loss and Δ all-sample loss; also "drop all event keys" / "drop all non-event keys" | does ANY intermediate key carry action-relevant information beyond the goal group on Combination (expected: ≤ 1 %) |
+| T2 | C0-full final, P-a″ with only the goal group (window off, M = 1 = last key) vs full | share of the goal read carried by the goal group (expected ≈ 100 %) |
+| T4 | E_comp_A ckpt (0.307T): identity of the single surviving key per prompt (event? last? first?) and its log α margin | whether the collapsed ranking is noise (expected: noise) |
+| T5 (CPU, 15 min) | prompt self-reconstruction oracle on the 164 training prompts: fit the §8.3 reconstruction MLP offline with key sets = {all chunks, event frames only, uniform 40 %, random 40 % × 5} and compare reconstruction MSE | validates the "which" signal before it goes into the model (expected: events ≪ random at equal count) |
+T1/T2 settle Opus's point 2 numerically for the paper; T5 decides §8.3 goes in as specified.
+
+### 8.3 v7.7 compression (replaces v7.6 §2.2 entirely)
+**(a) Gate parametrisation — bounded, centred, exact budget.** ŝ = scorer(s, cp) (n,); log α_i = 6·tanh((ŝ_i − mean_j ŝ_j)/6)
+(global DOF removed, |log α| ≤ 6, ∂π never saturates). Per prompt, threshold τ_p = the solution of Σ_i σ((log α_i − τ)/T_g)
+= ρ*(pc)·n (20 bisection steps, detached; T_g = 1; τ_p = −∞ while ρ* = 1). Everything downstream uses
+log α_eff = log α − τ_p: π = expected_l0(log α_eff), z = hard_concrete(log α_eff) (stochastic in the soft phase), keep =
+deterministic > 0.5; hard phase and eval = top-⌈ρ* n⌉ of log α (the existing `gate_topk` path), so train and eval agree.
+Last kept key always included (unchanged). ρ*(pc) 1.0 → ρ* over pc ∈ [0.2, 0.5] (smoke: [0.1, 0.3]); ρ* = 0.4 default.
+No λ, no dual, no price. `budget_mode='softtopk'` default; `'dual'` and `'fixed_price'` kept as ablations.
+**(b) The "which" signal — prompt self-reconstruction L_rec (from the unlock on).** For every prompt chunk j define the
+first kept key at or after j and the last kept key before j through the soft gates: w^next_{ij} = z_i Π_{j≤l<i}(1 − z_l)
+for i ≥ j (first-hit; mass left over goes to DONE = the last chunk), w^prev symmetric. Soft target configurations
+c^next_j = Σ_i w^next_{ij} [t_i^post, rot6d_i^post, w_i^post], c^prev_j likewise. Input x_j = [gap(first_j → c^next_j) in
+the action frame (11-d as γ), gap(first_j → c^prev_j) (11-d), w_j^first] (23-d); `KeyReconstructor` = MLP(23 → 256 → 200)
+predicts the chunk's 20 × 10 normalised actions; L_rec = feasibility-masked MSE, mean over chunks; weight `rec_weight =
+0.5`. Gradient flows into z → log α → scorer (ranking) and into the MLP; not into the poses. Reference `l_rec_all` (z = 1)
+is logged: L_rec(kept)/L_rec(all) is the compression fidelity. Which keys win: gripper events (the width target changes
+there), direction changes, dwells — the configurations without which the demo cannot be regenerated. kept_event_recall
+stays the read-out (expect ≥ 0.8 at ρ* 0.4: events are ≈ 35 % of chunks).
+**(c) Ties to the goals.** Goal (1): "the model learns which states are key" = the kept set is the minimal set that
+regenerates the demo (data-internal criterion), judged by event recall, L_rec fidelity vs ρ*, success unchanged at ρ*
+0.4, and on UMI by the dropped-infeasible fraction. Goal (2): the kept keys are the landmarks the belief localises on;
+with the goal always in view and a sharp window over landmarks (hard window, G-hw), re-localisation is a belief move to
+the last satisfied landmark — the P1–P4 eval. On Combination compression is NOT justified by the action loss, and the
+paper says so: the selection claim rests on the reconstruction criterion (all suites), on Chain order (B23 goal-only vs
+full), and on UMI infeasible demos.
+
+### 8.4 What runs now (decisions)
+* **The SOTA line does not wait for compression.** Start `S2_nc` = v7.6 without budget (H′ + L_eq, `keep_budget=None`,
+  noise off until G-a′) as the v7.6 low-data Combination run NOW on the free 6 GPUs (B g0–5); G-a (E_geo, h ≈ 5) can
+  only kill it early. Full-data v7.6-nc starts when it passes G-c; full-data v7.7 (with compression) follows when G-b′
+  passes; the paper config is v7.7 if its success ≥ v7.6-nc − 1 pt, else v7.6-nc with compression reported at ρ* where
+  it is free.
+* **Stop E_comp_B now** (it will flip the same way; nothing left to learn); its 2 GPUs run T1/T2/T4 and then the
+  1000-episode paired eval queue.
+* **E_comp_C** (soft top-k + L_rec, smoke schedule, ws6, 6 ep) on A g0–5 when C0 Chain finishes (≈ 14:10 UTC); E_comp_C_hw
+  (+ hard window) on B g6–7 at ws2 (lands ≈ 7 h later) — G-hw is judged on it.
+* **Gate G-b′** (E_comp_C at 0.46T): kept/n = ρ* ± 0.05 (structural, must hold); kept_event_recall ≥ 0.8; L_rec(kept) ≤
+  1.3 × L_rec(all); cell loss ≤ 1.03 × C0-full@ep6; Δ_ss ≥ 0.9 × +236 %; no log α outside ±6 (by construction); H_q, H_p
+  reported. A miss on recall with everything else holding → T5 decides whether the reconstructor is under-specified
+  (add the chunk's own cp_j and the next key's gripper command as inputs) — not a return to the price.
+
+### 8.5 Code changes for Opus
+1. `encoder.py` gate: centred-tanh log α; `_budget_threshold(log_alpha, rho, T=1.0)` bisection (no grad); `log_alpha_eff`
+   into `expected_l0` / `hard_concrete` / keep; hard phase + eval = top-⌈ρ* n⌉ (reuse `gate_topk`); `_topk_rho` wiring as
+   now; `budget_mode='softtopk'` default; drop the dual update from the loss path (keep behind `'dual'`).
+2. `modules.py` `KeyReconstructor` + first-hit weights (`cumprod` over 1 − z, O(n²), n ≤ 50); `policy.py` `rec_weight`,
+   feasibility mask on L_rec, logs `l_rec`, `l_rec_all`, `rec_fidelity`.
+3. Probe tool: `pdrop` (T1), goal-only P-a″ (T2), surviving-key identity (T4); CPU script `rec_oracle.py` (T5).
+4. Variants: `S2_nc` (SOTA line now), `E_comp_C`, `E_comp_C_hw`; retire `E_comp_A_cap1` / `E_comp_A_topk`.
+5. Tests: Σπ = ρ* n within 1 % after the threshold; no collapse under a constant downward gradient (simulate 1 000 Adam
+   steps on the scorer head with a budget loss: kept/n stays at ρ*); first-hit weights sum to 1 and reduce to the
+   one-hot next chunk when z = 1; L_rec with z = 1 equals the trivial reconstruction baseline.
