@@ -110,7 +110,10 @@
   cf_every 8，省约 15% 时间）+ M3（视觉关系路径的论据限定在 P2/P3/UMI）+ M4（SOTA 行取 S2_nc 与 v7.7 中较好者）。
   一个故事：prompt = 关键配置组成的程序；(A) 预算门控保留覆盖性的路标集合（L_rec+L_diff）；(B) 在 gap 上行动（LIBERO 上本体感受精确，
   视觉关系作为以物体为锚的残差）；(C) 重定位 = 在 gap 空间里找最近路标（无记忆先验）。
-- [ ] **待用户决定（2026-10-14）**：用户担心本体感受 gap 是捷径、缺 CVPR insight。新开 Fable 会话提出 v8「Effects, not poses」
+- [x] **用户决定（2026-10-14）：主线转 v8（EKP，效果 key + 效果函数 g + 可回退进度 j），只做必要实验**（`experiments/V8_PLAN.md`：E0 证伪、
+  E1 冒烟、E2 主训练、E3 主评测、E4 三个消融、E5 全量数据）。v8 Tier-1 代码已实现（`design/v8_spec.md`，d219244）；
+  Fable 复查后修正：g 不输入 γ（防捷径）、抓取标签 = 正在持有（可回退）且由其释放取代。PACE 视为同期工作，不复现。
+- [ ] 历史记录：用户担心本体感受 gap 是捷径、缺 CVPR insight。新开 Fable 会话提出 v8「Effects, not poses」
   （`design/v8_insight_fable.md`）：prompt = 持久效果的程序；关键状态 = 效果发生后的场景状态；进度由当前场景推断（不靠时间/历史）。
   文献调研：组合是新的；最接近 PACE（arXiv 2610.07917，历史记忆式进度）→ 定位为"无历史、基于场景状态"的对应方法。
   第一步 = 1 天证伪实验（冗余 prompt + P1–P4，在 BPP R1 / C0-full 上）。
