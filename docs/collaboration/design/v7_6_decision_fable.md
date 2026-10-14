@@ -393,3 +393,56 @@ keys; T2: goal-only retains ≈ 68 % of the goal read; T4: E_comp_A's survivor i
 | T5 | as running; add `greedy` (forward selection under the oracle MLP) next to events/uniform/random | CPU | launch rule |
 Code: `pdrop --subsets` + greedy selectors; matched-pair probe (`pa --ckpt A --ref B` sharing batches/noise); training logs
 `l_rec_random` (equal-count random subset, log steps) and `kept_bend_recall`; G-b′ summary fields; T5 `greedy` key set.
+
+## 10. Round 6 (T7/T6) — Fable, 2026-10-14
+Inputs: `results/K7_P1g_T{1,4,6,7}.md` @ 16a0d46.
+
+### 10.1 One confound first: T7's "one-key model" had no goal
+E_comp_A's survivor is the FIRST chunk in 100 % of prompts (T4), and the goal/DONE group = the LAST KEPT key = that
+first chunk. So E_comp_A at 0.307T was a model WITHOUT the goal configuration anywhere in view — it is not "goal group +
+one intermediate key". Its numbers therefore measure the value of the goal itself, not of the intermediate keys: without
+the goal the average action loss is only +3.1 % (posterior) / +1.4 % (prior), late +7.1 %, and the goal read drops to
+0.17×. That is the cleanest statement so far of why goal reading was so hard to train (§Round-2 "pressure"): the goal is
+worth 3–7 % of the loss and all of the test-time gain. It does NOT show that intermediate keys carry the goal read; the
+v7.7 rule "the last chunk is always kept" (encoder.py `sel[:, -1] = inf`) removes this failure mode by construction.
+T1/T2's "32 % of the goal read through intermediate keys" on C0-full is habit: the transport keys' gaps duplicate the
+goal direction for a model trained with all keys, and removing them is OOD for it.
+
+### 10.2 Reading of T6 (A)
+* Count matters most (40 % of the keys recover 86 % of the goal-only gap); any covering rule costs +4–5 % OOD on C0-full,
+  and a model trained at 40 % will adapt most of that away (E_comp_A adapted to +3 % with ONE key and no goal). A
+  near-lossless 40 % subset exists (greedy +0.4 %, in-sample upper bound); rules do not find it. "Which" is worth the last
+  ≈ 4 % on the trained model and, for the paper, the difference between "a budget" and "learned key states".
+* **The counterfactual credit Opus asks for (iii) already exists in v7.7:** in the soft phase z is a stochastic
+  hard-concrete sample on log α − τ_p, so every step randomly drops/keeps the keys near the threshold and L_diff's gradient
+  on z_i is an unbiased low-variance estimate of the leave-one-out Δ — exactly what the greedy procedure measures, learned
+  online. An explicit drop-k / score-function term would double count and cost a second U-Net pass. Decision: **(i) keep
+  v7.7's ranking (L_rec + L_diff through bounded gates)**; `rec_weight` is decided at the E_comp_C launch by the pending
+  L_rec rows: if T6's L_rec-greedy subset on C0-full costs ≤ uniform (≤ +4.5 %) and T5 greedy-vs-random ≤ 0.8 → 0.5;
+  if the L_rec-greedy subset costs > events-first (> +8 % in the late cell) → 0.2 (`E_comp_C_rec02`). E_comp_C does not
+  wait for T5 beyond that: S2_nc takes the first free 6 GPUs (SOTA line), E_comp_C the next (after C0 Chain), by which
+  time T5/T6-L_rec are in.
+
+### 10.3 G-b′ amendments (B)
+(2) matched loss: all-sample ≤ 1.03 × C0-full@ep6 stays (a 40 %-trained model adapts; T7 adapted to +3 % with far less);
+late ∧ low-t ≤ 1.05 × (noisier, where the cost sits). **New (2b):** on E_comp_C's OWN checkpoint, `psubset` learned-kept vs
+random-40 % (5 draws) vs greedy-action (10 batches): learned ≤ random − 2 % all-sample AND learned within 2 % of greedy
+(biased in the model's favour, so it is a floor: a learned set no better than random carries no ranking). (3) Δ_ss ≥ 0.9 ×
+C0-full@ep6 (+236 %) stays as the goal-read requirement — safe now that the goal is forced. (4) reconstruction criteria
+as §9.2. Report Jaccard(learned kept, greedy) and event/bend recall.
+
+### 10.4 Claims and goal (2) (C)
+Goal (1) claim after a G-b′ pass: "a near-lossless 40 % key subset exists (T6 greedy) and rule-based selection does not
+find it (+4–5 %); the learned gate does (E_comp_C ≤ 1.03 ×, beats random on its own checkpoint, satisfies the
+reconstruction criterion)" — learned key states, honestly stated, with the ρ* sweep as the operating-point analysis.
+Goal (2): T7 does not change the plan (its goal-read loss was the missing goal, not missing landmarks); recovery still
+hinges on a sharp prior over covering landmarks → G-hw on E_comp_C_hw as scheduled; the forced goal + a 40 % covering set
+is the belief's state space.
+
+### 10.5 Code (D)
+1. `psubset --own-kept` on a v7.7 checkpoint (learned kept set from the compile, random ×5 at the same count, greedy
+   10 batches, Jaccard with greedy) → G-b′ (2b); include in the E_comp_C probe queue.
+2. `pmatch` note in the report: E_comp_A reference = "no goal in view" (survivor = first chunk); add the survivor identity
+   to `pmatch` output so this cannot be misread again.
+3. E_comp_C launch rule as §10.2 (rec_weight 0.5 vs `E_comp_C_rec02`), evaluated from T5 `greedy` and T6 `--greedy-sets`
+   when C0 Chain frees the GPUs; otherwise launch at 0.5.

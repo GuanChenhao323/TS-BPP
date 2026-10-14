@@ -962,6 +962,7 @@ def cmd_pmatch(args):
     """T7 (Fable round 5 §9.3): two KSP7 checkpoints on the SAME batches, prompts and noise: all-sample / cell loss of
     --ckpt ('test') vs --ref-ckpt ('ref'), each read with its own kept set; with --clip also each model's
     same-scene-other-goal swap Δ_ss. --window selects the posterior or prior window (run both)."""
+    import torch
     from omegaconf import OmegaConf
     if args.legacy_v75:
         raise ValueError('pmatch: use --test-legacy-v75 / --ref-legacy-v75 (per checkpoint), not --legacy-v75')
@@ -980,6 +981,8 @@ def cmd_pmatch(args):
         conds = ['ref', 'test'] + (['ref_swap', 'test_swap'] if clip is not None else [])
         L = {c: [] for c in conds}
         kept = {'ref': [], 'test': []}
+        goal_kept = {'ref': [], 'test': []}
+        single = {'ref': [], 'test': []}      # relative position of the survivor when a model keeps one key
         meta = dict(phase=[], ts=[], batch=[])
         for b, rec in enumerate(plan):
             batch, t, T, ep = query_batch(env, rec['task'], rec['choice'], rec['query_seed'])
@@ -993,6 +996,10 @@ def cmd_pmatch(args):
                 comp, nact, current, _ = ksp7_prepare(P_, dict(batch, obs=obs))
                 L[name].append(ksp7_losses(P_, comp, nact, current, noise, nn_, ts, dok)[0])
                 kept[name].append(float(comp['keep'].float().mean()))
+                kp_ = comp['keep'].reshape(-1).bool()
+                goal_kept[name].append(bool(kp_[-1]))                # is the goal (last chunk) among the kept keys?
+                if int(kp_.sum()) == 1:
+                    single[name].append(int(torch.nonzero(kp_).reshape(-1)[0]) / max(kp_.numel() - 1, 1))
                 if clip is not None:
                     obs_s = dict(batch['obs'])
                     obs_s['prompt'] = to_dev(prompt_item(env, rec['same_scene_other_goal']), 'cuda')
@@ -1004,6 +1011,8 @@ def cmd_pmatch(args):
             if b % 20 == 0:
                 print(f'batch {b}: ' + ' '.join(f'{c}={L[c][-1].mean():.4f}' for c in conds), flush=True)
         extra = dict(load_info_models=info, kept_frac={k: float(np.mean(v)) for k, v in kept.items()},
+                     goal_kept_rate={k: float(np.mean(v)) for k, v in goal_kept.items()},
+                     single_key_rel_pos={k: (float(np.mean(v)) if v else None) for k, v in single.items()},
                      ref_ckpt=str(args.ref_ckpt))
         if clip is not None:
             phase = np.concatenate(meta['phase'])
@@ -1127,10 +1136,108 @@ def cmd_psubset(args):
         env['stack'].close()
 
 
+def _all_keys(comp):
+    """comp with every chunk kept (z = 1); for v7.7 checkpoints whose evaluation keep is already the learned subset."""
+    import torch
+    out = dict(comp)
+    n = comp['keep'].numel()
+    out['keep'] = torch.ones(n, dtype=torch.bool, device=comp['keep'].device)
+    out['z'] = torch.ones_like(comp['z'])
+    out['ranks'] = torch.cumsum(out['z'], dim=0)
+    return out
+
+
+def cmd_pown(args):
+    """G-b' (2b) (Fable round 6 §10): on a budgeted (v7.7) checkpoint, its OWN learned kept set vs random sets of the
+    same size (+ last chunk) vs the greedy action-loss-optimal set (first --greedy-batches batches), all from the same
+    all-keys compile; plus Jaccard(learned, greedy) and the learned set's event / bend recall."""
+    import torch
+    from omegaconf import OmegaConf
+    from ksp7.prompt_plan import bend_mask
+    cfg = OmegaConf.load(args.run / 'resolved_config.yaml')
+    env = build_ksp7(cfg, args.run)
+    try:
+        policy, info = load('ksp7', args.ckpt, args.bpp_root)
+        n_t = int(policy.noise_scheduler.config.num_train_timesteps)
+        plan = sample_plan(env, args.batches, args.seed, None)
+        conds = ['learned', 'all'] + [f'random{r}' for r in range(5)]
+        L = {c: [] for c in conds}
+        meta = dict(phase=[], ts=[], batch=[])
+        rows, rec_ev, rec_bd, kept_fr = [], [], [], []
+        for b, rec in enumerate(plan):
+            batch, t, T, ep = query_batch(env, rec['task'], rec['choice'], rec['query_seed'])
+            batch = to_dev(batch, 'cuda')
+            noise, nn_, ts = fixed_noise(tuple(batch['action'].shape), n_t, float(policy.input_pertub), 'cuda',
+                                         args.seed * 100003 + b)
+            dok = done_ok_for(policy, t, T)
+            obs = dict(batch['obs'])
+            obs['prompt'] = to_dev(prompt_item(env, rec['prompt_idx']), 'cuda')
+            comp, nact, current, praw = ksp7_prepare(policy, dict(batch, obs=obs))
+            run = lambda c_: ksp7_losses(policy, c_, nact, current, noise, nn_, ts, dok)[0]
+            learned = comp['keep'].reshape(-1).bool()
+            full = _all_keys(comp)
+            n, k = learned.numel(), int(learned.sum())
+            kept_fr.append(k / n)
+            L['learned'].append(run(_drop_keys(full, ~learned)))
+            L['all'].append(run(full))
+            rng = np.random.default_rng(b)
+            for r in range(5):
+                sel = torch.zeros(n, dtype=torch.bool, device=learned.device)
+                sel[-1] = True
+                if k > 1:
+                    sel[torch.as_tensor(rng.choice(n - 1, size=k - 1, replace=False), device=sel.device)] = True
+                L[f'random{r}'].append(run(_drop_keys(full, ~sel)))
+            ev = (torch.as_tensor(praw['metadata']['ksp7_event_index']).reshape(-1) >= 0).cpu()
+            bd = torch.as_tensor(bend_mask(praw['action'][0].float().cpu().numpy().reshape(n, -1, 10)))
+            lc = learned.cpu()
+            if int(ev.sum()):
+                rec_ev.append(float((lc & ev).sum()) / float(ev.sum()))
+            if int(bd.sum()):
+                rec_bd.append(float((lc & bd).sum()) / float(bd.sum()))
+            if b < args.greedy_batches:
+                chosen, cand, best_l = {n - 1}, list(range(n - 1)), None
+                while len(chosen) < k and cand:
+                    scores = []
+                    for i in cand:
+                        sel = torch.zeros(n, dtype=torch.bool, device=learned.device)
+                        sel[list(chosen | {i})] = True
+                        scores.append(float(run(_drop_keys(full, ~sel)).mean()))
+                    j = int(np.argmin(scores))
+                    best_l = scores[j]
+                    chosen.add(cand.pop(j))
+                ls = set(torch.nonzero(lc).reshape(-1).tolist())
+                rows.append(dict(batch=b, n=n, k=k, learned=sorted(ls), greedy=sorted(chosen),
+                                 jaccard=len(ls & chosen) / max(1, len(ls | chosen)),
+                                 all=float(L['all'][-1].mean()), learned_loss=float(L['learned'][-1].mean()),
+                                 greedy_loss=best_l,
+                                 random_loss=float(np.mean([L[f'random{r}'][-1].mean() for r in range(5)]))))
+            meta['phase'].append(t / np.maximum(T, 1))
+            meta['ts'].append(ts.cpu().numpy())
+            meta['batch'].append(np.full(len(t), b))
+            if b % 20 == 0:
+                print(f'batch {b}: ' + ' '.join(f'{c}={L[c][-1].mean():.4f}' for c in conds[:3]), flush=True)
+        Lc = {c: np.concatenate(v) for c, v in L.items()}
+        rnd = np.mean([Lc[f'random{r}'] for r in range(5)], axis=0)
+        g = [r for r in rows if r['greedy_loss'] is not None]
+        extra = dict(kept_frac=float(np.mean(kept_fr)),
+                     learned_vs_random=float(Lc['learned'].mean() / rnd.mean() - 1.0),
+                     learned_vs_all=float(Lc['learned'].mean() / Lc['all'].mean() - 1.0),
+                     random_vs_all=float(rnd.mean() / Lc['all'].mean() - 1.0),
+                     greedy_batches=dict(n=len(g),
+                                         learned_vs_greedy=float(np.mean([r['learned_loss'] / r['greedy_loss'] - 1 for r in g])) if g else None,
+                                         random_vs_greedy=float(np.mean([r['random_loss'] / r['greedy_loss'] - 1 for r in g])) if g else None,
+                                         jaccard=float(np.mean([r['jaccard'] for r in g])) if g else None),
+                     event_recall=float(np.mean(rec_ev)) if rec_ev else None,
+                     bend_recall=float(np.mean(rec_bd)) if rec_bd else None, greedy_rows=rows)
+        summarize(args, L, meta, n_t, plan, info, 'learned', extra)
+    finally:
+        env['stack'].close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('cmd', choices=('clip', 'pa', 'pb', 'pc', 'pe', 'pdrop', 'survivor',
-                                         'pmatch', 'psubset'))
+                                         'pmatch', 'psubset', 'pown'))
     ap.add_argument('--run', type=Path, required=True, help='training run dir (resolved_config.yaml, selection.json)')
     ap.add_argument('--ckpt', type=Path)
     ap.add_argument('--kind', default='bpp', choices=('bpp', 'ksp7'), help='pa only: checkpoint family')
@@ -1172,7 +1279,7 @@ def main():
     LIVE_SCAFFOLD = bool(args.live_scaffold)
     WINDOW = args.window
     {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc, 'pe': cmd_pe, 'pdrop': cmd_pdrop,
-     'survivor': cmd_survivor, 'pmatch': cmd_pmatch, 'psubset': cmd_psubset}[args.cmd](args)
+     'survivor': cmd_survivor, 'pmatch': cmd_pmatch, 'psubset': cmd_psubset, 'pown': cmd_pown}[args.cmd](args)
 
 
 if __name__ == '__main__':

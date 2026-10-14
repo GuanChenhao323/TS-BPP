@@ -245,11 +245,18 @@ simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_ge
      `--skip-fixed` if the first run's all/events/uniform numbers are already in).
 3. **When C0 Chain frees A g0–5 (≈ 14:10 UTC):** **`E_comp_C`** (v7.7: soft top-k + L_rec, smoke schedule, ws6,
    `--stop-after-epoch 6`) and **`E_comp_C_hw`** (+ hard window, ws2, 6 ep) on 2 more GPUs.
-   Gate **G-b′ (rev. round 5, §9.2)** (E_comp_C at 0.46T): (1) kept/n = 0.4 ± 0.05; (2) MATCHED action loss
-   (`pmatch --ckpt <E_comp_C ep6> --ref-ckpt <C0-full ep6> --ref-legacy-v75`): all-sample and late∧low-t cell loss
-   ≤ 1.03 × C0-full@ep6; (3) Δ_ss ≥ 0.9 × +236 %; (4) train log `rec_fidelity` ≤ 1.3 AND `rec_vs_random` ≤ 0.8;
-   (5) reported only: `kept_event_recall`, `kept_bend_recall`, H_q, H_p. Miss (4) with (2)(3) → report (reconstructor
-   inputs); miss (2) with (4) → rerun with `rec_weight` 0.2 (`E_comp_C_rec02`).
+   **E_comp_C launch: choose `rec_weight` (round 6, §10):** if the L_rec-greedy row of T6 on C0-full (psubset
+   `--greedy-sets` from T5) is ≤ the uniform row (+4.5 %) AND T5 `greedy_vs_random` ≤ 0.8 → `E_comp_C` (0.5); if the
+   L_rec-greedy row is worse than events-first in the late∧low-t cell (> +8 %) → `E_comp_C_rec02` (0.2); otherwise 0.5.
+   If T5/T6-L_rec are still missing when 6 GPUs are free, launch `E_comp_C` (0.5) and report.
+   Gate **G-b′ (rev. round 6, §10)** (E_comp_C at 0.46T): (1) kept/n = 0.4 ± 0.05; (2) MATCHED action loss
+   (`pmatch --ckpt <E_comp_C ep6> --ref-ckpt <C0-full ep6> --ref-legacy-v75`, both windows): all-sample ≤ 1.03 ×,
+   late∧low-t ≤ 1.05 × C0-full@ep6 (pmatch now prints `goal_kept_rate` — must be 1.0 for E_comp_C); (2b) on E_comp_C's
+   OWN checkpoint `k7_probes.py pown --run <E_comp_C run> --ckpt <ep6> --batches 100 --greedy-batches 10`:
+   `learned_vs_random` ≤ −2 % and `greedy_batches.learned_vs_greedy` ≤ +2 %; report Jaccard, event/bend recall;
+   (3) Δ_ss ≥ 0.9 × +236 %; (4) train log `rec_fidelity` ≤ 1.3 AND `rec_vs_random` ≤ 0.8; (5) reported: H_q, H_p.
+   Miss (4) with (2)(3) → report (reconstructor inputs); miss (2)/(2b) with (4) → rerun `E_comp_C_rec02`.
+   Note (§10): T7's one-key E_comp_A kept the FIRST chunk, i.e. it had no goal configuration; v7.7 always keeps the last.
    Gate **G-hw** (E_comp_C_hw): H_q ≤ 1.5 and H_p ≤ 1.5 by 0.46T, P-b′ nearest-after ≥ 25 %, cell loss ≤ 1.03 × E_comp_C;
    if it fails on loss → `E_comp_C_ent`.
 4. Full data: **v7.6-nc full-data** (`S2_nc` or `S2_nc_noise`, 50 demos/task) when G-c passes; **v7.7 full-data** (`S2`
