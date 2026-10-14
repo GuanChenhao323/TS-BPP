@@ -821,3 +821,60 @@ def test_necessity_safe_feature_runs():
     comp = enc.compile_prompt(prompt)
     _, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
     assert aux['nec_feat'].shape == (3, D) and torch.isfinite(aux['nec_feat']).all()
+
+
+# ---------------------------------------------------------------------------------------------------- v7.6
+def test_bilinear_target_centres_and_mass():
+    from ksp7.encoder import KSP7ObsEncoder
+    xy = grid_coords(7)
+    tgt, valid = KSP7ObsEncoder._bilinear_target(xy, 7)
+    assert valid.all() and torch.allclose(tgt, torch.eye(49), atol=1e-5)     # a cell centre maps onto itself
+    off = xy + torch.tensor([1.0 / 7, 0.0])                                  # half a cell to the right
+    t2, v2 = KSP7ObsEncoder._bilinear_target(off, 7)
+    assert torch.allclose(t2[v2].sum(1), torch.ones(int(v2.sum())), atol=1e-5)
+    assert float(t2[0, 0]) == pytest.approx(0.5, abs=1e-4) and float(t2[0, 1]) == pytest.approx(0.5, abs=1e-4)
+
+
+def test_equivariance_loss_finite_with_grads():
+    enc = build_encoder(2)
+    enc.train()
+    enc.progress = 0.1
+    prompt, n = make_prompt()
+    comp = enc.compile_prompt(prompt)
+    assert {'l_eq_corr', 'l_eq_fit', 'l_eq_fine'} <= set(comp)
+    loss = comp['l_eq_corr'] + comp['l_eq_fit'] + comp['l_eq_fine']
+    assert torch.isfinite(loss)
+    loss.backward()
+    assert enc.log_scale.grad is not None and any(p.grad is not None for p in enc.proj_c.parameters())
+
+
+def test_equivariance_only_on_the_true_prompt():
+    enc = build_encoder(2)
+    enc.train()
+    prompt, n = make_prompt()
+    with torch.no_grad():
+        comp = enc.compile_prompt(prompt, update_stats=False)
+    assert 'l_eq_corr' not in comp
+    enc.eval()
+    with torch.no_grad():
+        assert 'l_eq_corr' not in enc.compile_prompt(prompt, compact=True)
+
+
+def test_hard_window_straight_through():
+    from ksp7.encoder import KSP7ObsEncoder
+    q = torch.softmax(torch.randn(4, 6), dim=1).requires_grad_(True)
+    h = KSP7ObsEncoder._hard_window(q)
+    assert torch.allclose(h.sum(1), torch.ones(4), atol=1e-5)
+    assert ((h.detach() > 0).sum(1) <= 3).all()
+    (h * torch.arange(6.0)).sum().backward()
+    assert q.grad is not None and q.grad.abs().sum() > 0
+
+
+def test_hard_window_arm_runs():
+    enc = build_encoder(2, hard_window=True)
+    enc.train()
+    enc.progress = 0.3
+    prompt, n = make_prompt()
+    comp = enc.compile_prompt(prompt)
+    cond, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
+    assert torch.isfinite(cond).all()

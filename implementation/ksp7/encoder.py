@@ -22,7 +22,7 @@ from behavior_prompting.train_network.model.common.module_attr_mixin import Modu
 
 from ksp.model.key_state_encoder import expected_l0, hard_concrete, install_capture
 
-from .geometry import grid_coords, gripper_width, pose_gap, relative_pose, rot6d_to_matrix
+from .geometry import grid_coords, gripper_width, pose_gap, relative_pose, rot6d_to_matrix, similarity_apply
 from .modules import (GAP_EXTRA_CHANNELS, THETA_I, BiasedComposer, Composer, GapEncoder, GapTokenPool, GenericReader,
                       HindsightPosterior, KeyScorer, Scaffold, SetNetPrior, interp_table, mlp, pe2d, relational_maps,
                       window_weights)
@@ -69,11 +69,15 @@ DEFAULT_KSP7: Dict = dict(
     gap_dropout=0.0,               # per-sample: gamma -> 0, gp -> null (V4)
     vel_dropout=1.0,               # v7.5: explicit velocity tokens removed (1.0 = always null); C-vel 0, C-veldrop 0.5
     ego_prev=True,                 # v7.5: extra query token Lin(22 -> d)(sum_i w~_i gamma_i(t-1)) (motion via gap history)
-    goal_unbiased=False,           # v7.5 arm H': the DONE / last-key group is visible to every query row (bias 0)
+    goal_unbiased=True,            # v7.6: H' adopted - the DONE / last-key group is visible to every query row (bias 0)
     nec_detach_gap=False,          # v7.5 arm C-nec: necessity feature from a layer-1 pass with the visual gap tokens detached
     static_from_prompt=True,       # M_c statistic from the prompt's own first -> post pairs (moving chunks only)
     static_motion_min=0.03,        # m of EE motion within a chunk for it to count
     abs_pose_control=False,        # S1 CONTROL ONLY (V7): absolute pose tokens as BPP (never a method candidate)
+    # ---- v7.6 (docs/collaboration/design/v7_6_decision_fable.md §2) ----
+    eq_enable=True,                # association equivariance L_eq on the prompt's post frames (stage 2, training)
+    eq_rot_deg=15.0, eq_scale=(0.85, 1.15), eq_trans=0.15, eq_fine=True,
+    hard_window=False,             # arm: straight-through hard key sample from q (window = k with 0.2 on k +- 1)
     abs_pos_scale=5.0,
 )
 
@@ -264,10 +268,11 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 dict(params=no_decay, weight_decay=0.0, lr=lr)]
 
     # ------------------------------------------------------------------------------------------- images
-    def _encode_images(self, key: str, img: torch.Tensor, is_prompt: bool):
-        """img (N, 3, H, W) -> CLS (N, d), penultimate patch tokens (N, P, d) after LN_pen."""
+    def _encode_images(self, key: str, img: torch.Tensor, is_prompt: bool, augment: bool = True):
+        """img (N, 3, H, W) -> CLS (N, d), penultimate patch tokens (N, P, d) after LN_pen. augment=False uses the
+        deterministic eval transform also in training (v7.6 L_eq: the warp must be the only difference)."""
         vit = self.vit
-        if self.training:
+        if self.training and augment:
             if not is_prompt:
                 img = vit.key_non_prompt_train_image_transform_map[key](img)
             img = vit.key_train_transform_map[key](img)
@@ -432,6 +437,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                    R_first=rot6d_to_matrix(ori[first]), t_first=pos[first],
                    abs_first=torch.cat([pos[first] * cfg['abs_pos_scale'], ori[first] - self.i6.to(ori.dtype),
                                         grip[first] * cfg['grip_scale']], dim=-1))
+        if self.stage == 2 and self.training and update_stats and cfg['eq_enable']:
+            out.update(self._equivariance(obs, post_idx))
         if compact:
             out = self._compact(out)
         out['ranks'] = torch.cumsum(out['z'], dim=0)
@@ -451,6 +458,73 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         out['coarse'] = {k: v[idx] for k, v in c['coarse'].items()}
         out['fine'] = c['fine'][idx] if c['fine'] is not None else None
         out['s1sp'] = {k: v[idx] for k, v in c['s1sp'].items()}
+        return out
+
+    # ------------------------------------------------------------------------------------------- v7.6 L_eq
+    def _random_similarity(self, device) -> torch.Tensor:
+        cfg = self.cfg
+        ang = (torch.rand((), device=device) * 2 - 1) * math.radians(float(cfg['eq_rot_deg']))
+        lo, hi = cfg['eq_scale']
+        sc = lo + (hi - lo) * torch.rand((), device=device)
+        tr = (torch.rand(2, device=device) * 2 - 1) * float(cfg['eq_trans'])
+        return torch.stack([sc * torch.cos(ang), sc * torch.sin(ang), tr[0], tr[1]])        # (a, e, tx, ty)
+
+    @staticmethod
+    def _bilinear_target(u: torch.Tensor, g: int):
+        """u (N, 2) positions in [-1, 1] (x, y) -> (N, g*g) bilinear weights over cell centres, valid mask (N,)."""
+        gx = (u[:, 0] + 1) / 2 * g - 0.5
+        gy = (u[:, 1] + 1) / 2 * g - 0.5
+        valid = (gx >= 0) & (gx <= g - 1) & (gy >= 0) & (gy <= g - 1)
+        x0, y0 = gx.floor().clamp(0, g - 1), gy.floor().clamp(0, g - 1)
+        x1, y1 = (x0 + 1).clamp(max=g - 1), (y0 + 1).clamp(max=g - 1)
+        fx, fy = (gx - x0).clamp(0, 1), (gy - y0).clamp(0, 1)
+        tgt = torch.zeros(u.shape[0], g * g, device=u.device)
+        for xx, yy, w in ((x0, y0, (1 - fx) * (1 - fy)), (x1, y0, fx * (1 - fy)), (x0, y1, (1 - fx) * fy),
+                          (x1, y1, fx * fy)):
+            tgt.scatter_add_(1, (yy * g + xx).long().unsqueeze(1), w.unsqueeze(1))
+        return tgt, valid
+
+    def _equivariance(self, obs: dict, post_idx: torch.Tensor) -> dict:
+        """v7.6 §2.1: per camera warp the n post frames by ONE known random similarity T, encode original and warped
+        frames with the deterministic transform, and supervise the association (CE of P^{k->c} to the bilinear target
+        T(x_b)) and the IRLS similarity (|theta_hat - theta_T|_1). Label-free; never the identity transform."""
+        cfg = self.cfg
+        g, gf = cfg['grid'], cfg['grid_fine']
+        l_corr, l_fit, l_corr_f = [], [], []
+        for k in self.rgb_keys:
+            ci = self.cam_index[k]
+            img = obs[k][0][post_idx]                                                     # (n, 3, H, W)
+            th = self._random_similarity(img.device)
+            a, e, tx, ty = th
+            A = torch.stack([torch.stack([a, -e]), torch.stack([e, a])])                  # x -> A x + t
+            Ainv = torch.linalg.inv(A.float())
+            tinv = -(Ainv @ torch.stack([tx, ty]).float())
+            grid_theta = torch.cat([Ainv, tinv.unsqueeze(1)], dim=1).unsqueeze(0).expand(img.shape[0], -1, -1)
+            grid = F.affine_grid(grid_theta.to(img.dtype), list(img.shape), align_corners=False)
+            warped = F.grid_sample(img, grid, mode='bilinear', padding_mode='zeros', align_corners=False)
+            _, pen_o = self._encode_images(k, img, is_prompt=True, augment=False)
+            _, pen_w = self._encode_images(k, warped, is_prompt=True, augment=False)
+            f_key = self._coarse(k, pen_o)                                                # (n, 49, dc)
+            f_cur = self._coarse(k, pen_w)
+            mapped = similarity_apply(th.float(), self.coords.float())                    # T(x_b) (49, 2)
+            tgt, valid = self._bilinear_target(mapped, g)                                  # (49, 49 current cells)
+            logits = torch.einsum('nad,ncd->nca', f_cur, f_key) * self.log_scale[ci].exp()  # key cell c over current a
+            logp = torch.log_softmax(logits.float(), dim=-1)
+            ce = -(tgt.unsqueeze(0) * logp).sum(-1)                                       # (n, 49)
+            l_corr.append((ce * valid.float()).sum() / (valid.float().sum() * ce.shape[0]).clamp_min(1.0))
+            r = relational_maps(f_cur, f_key.unsqueeze(1), self.coords, self.log_scale[ci].exp(), self.gate_logit[ci],
+                                self._lam(), self.log_sigma[ci].exp(), cfg['irls_steps'], static=None,
+                                normalize_weights=cfg['irls_normalize'], local_argmax=cfg['local_argmax'])
+            l_fit.append((r['theta'][:, 0].float() - th.float()).abs().sum(-1).mean())
+            if cfg['eq_fine'] and k == self.wrist and cfg['fine_level']:
+                ff_k, ff_c = self._fine(pen_o), self._fine(pen_w)
+                coords_f = self.coords_f.float()
+                tgt_f, valid_f = self._bilinear_target(similarity_apply(th.float(), coords_f), gf)
+                lf = torch.einsum('nad,ncd->nca', ff_c, ff_k) * self.log_scale_f.exp()
+                ce_f = -(tgt_f.unsqueeze(0) * torch.log_softmax(lf.float(), dim=-1)).sum(-1)
+                l_corr_f.append((ce_f * valid_f.float()).sum() / (valid_f.float().sum() * ce_f.shape[0]).clamp_min(1.0))
+        out = dict(l_eq_corr=torch.stack(l_corr).mean(), l_eq_fit=torch.stack(l_fit).mean())
+        out['l_eq_fine'] = torch.stack(l_corr_f).mean() if l_corr_f else out['l_eq_corr'] * 0.0
         return out
 
     @torch.no_grad()
@@ -594,6 +668,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         else:
             w = q
         shift = torch.zeros(B, 1, device=p.device)
+        if self.training and mode in ('train', 'swap') and q is not None and cfg['hard_window']:
+            q = self._hard_window(q)
         if self.training and mode in ('train', 'swap') and q is not None:
             draw = self._win_draw if mode == 'swap' else None
             if draw is None or draw['use_prior'].shape[0] != B:
@@ -614,6 +690,19 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         base_n = self._shifted_window(w, ranks, z, valid, torch.ones_like(shift))
         wn = self._shifted_window(w, ranks, z, valid, shift + 1.0, fallback=base_n)
         return w, wt, wn
+
+    @staticmethod
+    def _hard_window(q: torch.Tensor) -> torch.Tensor:
+        """v7.6 arm: straight-through Gumbel sample k ~ q; forward window 0.6 on k and 0.2 on k +- 1 (states clamped),
+        backward through q (the composer reaches only the keys q selects, so a diffuse q costs L_diff)."""
+        S = q.shape[1]
+        gum = -torch.log(-torch.log(torch.rand_like(q).clamp_min(1e-9)).clamp_min(1e-9))
+        k = (torch.log(q.clamp_min(1e-9)) + gum).argmax(1)
+        idx = torch.arange(S, device=q.device).unsqueeze(0)
+        hard = 0.6 * (idx == k[:, None]).float() + 0.2 * (idx == (k - 1).clamp_min(0)[:, None]).float() \
+            + 0.2 * (idx == (k + 1).clamp(max=S - 1)[:, None]).float()
+        hard = hard / hard.sum(1, keepdim=True)
+        return hard + q - q.detach()
 
     @staticmethod
     def _shifted_window(w, ranks, z, valid, shift, fallback=None):

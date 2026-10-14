@@ -34,6 +34,11 @@ DEFAULT_TRAIN7 = dict(
     necessity_weight=0.0,          # (iii) v7.5: OFF as a loss (it collapsed the correlation geometry); C-nec 0.1 + detach
     necessity_meter=True,          # v7.5: head trained on DETACHED features, accuracy logged (no gradient into the reader)
     cf_clock='compression',        # v7.5: the CF hinge ramps on the compression clock (0 until the S_hard unlock)
+    # ---- v7.6 ----
+    eq_weight_corr=0.1, eq_weight_fit=0.1, eq_weight_fine=0.05,     # association equivariance L_eq
+    keep_budget=0.4,               # Lagrangian budget on the expected kept fraction (None = v7.5 fixed price lambda*)
+    budget_ramp=(0.2, 0.5),        # rho*(pc): 1.0 -> keep_budget over this compression-clock interval
+    budget_eta=1e-3, budget_lambda_max=0.1, budget_ema=100,
     cf_every=2,                                                                    # F2 per-sample hinge, deterministic steps
     cf_late_phase=0.4, cf_low_t_frac=0.2, cf_low_t_share=0.5,                      # v7.3.1: weight where the goal is readable
     hard_negatives=None, hard_frac=0.7,                                            # F2 {task_name: [3 neighbours]}
@@ -76,6 +81,9 @@ class KSP7Policy(DiffusionUnetPolicy):
         # v7.3 (v): EMA of the relative swap gap S and the progress at which compression was unlocked (-1 = locked)
         self.register_buffer('use_s', torch.zeros((), dtype=torch.float64))
         self.register_buffer('use_unlock', torch.full((), -1.0, dtype=torch.float64))
+        # v7.6 budget dual variable and EMA of the expected kept fraction
+        self.register_buffer('budget_lambda', torch.zeros((), dtype=torch.float64))
+        self.register_buffer('budget_rho_ema', torch.ones((), dtype=torch.float64))
         self.ksp_total_train_steps: Optional[int] = cfg['total_train_steps']
         self._ksp_step_host: Optional[int] = None     # host copy of ksp_step (reading the buffer blocks on the GPU)
         self._cf_cache: Optional[dict] = None
@@ -421,8 +429,29 @@ class KSP7Policy(DiffusionUnetPolicy):
                             for name, e in (('rank_phase_corr', eq), ('rank_phase_corr_p', epr)):
                                 if float(e.detach().std()) > 0:
                                     logs[name] = float(torch.corrcoef(torch.stack([e.detach(), ph]))[0, 1])
-            lam = _lin(pc, c['lambda_ramp'][0], c['lambda_ramp'][1], 0.0, c['lambda_star']) if unlocked else 0.0
-            loss = loss + lam * comp['gate_penalty']
+            if c['keep_budget'] is None:
+                lam = _lin(pc, c['lambda_ramp'][0], c['lambda_ramp'][1], 0.0, c['lambda_star']) if unlocked else 0.0
+                loss = loss + lam * comp['gate_penalty']
+            else:
+                # v7.6 §2.2: "how many" is a budget (dual ascent), "which" is learned by the gate
+                lam = float(self.budget_lambda.item())
+                rho_target = (_lin(pc, c['budget_ramp'][0], c['budget_ramp'][1], 1.0, float(c['keep_budget']))
+                              if unlocked else 1.0)
+                rho_hat = comp['pi'].sum() / max(1, int(comp['n']))
+                loss = loss + lam * (rho_hat - rho_target)
+                with torch.no_grad():
+                    a_ = 1.0 / float(c['budget_ema'])
+                    self.budget_rho_ema.mul_(1.0 - a_).add_(a_ * rho_hat.detach().double())
+                    new = float(self.budget_lambda.item()) + float(c['budget_eta']) * (
+                        float(self.budget_rho_ema.item()) - rho_target)
+                    self.budget_lambda.fill_(min(max(new, 0.0), float(c['budget_lambda_max'])))
+                logs.update(rho_hat=rho_hat.detach(), rho_target=rho_target)
+            if 'l_eq_corr' in comp:
+                l_eq = (c['eq_weight_corr'] * comp['l_eq_corr'] + c['eq_weight_fit'] * comp['l_eq_fit']
+                        + c['eq_weight_fine'] * comp['l_eq_fine'])
+                loss = loss + l_eq
+                logs.update(l_eq_corr=comp['l_eq_corr'].detach(), l_eq_fit=comp['l_eq_fit'].detach(),
+                            l_eq_fine=comp['l_eq_fine'].detach())
             if c['cf_clock'] == 'compression':
                 beta_cf = _lin(pc, c['cf_ramp'][0], c['cf_ramp'][1], 0.0, c['beta_cf']) if unlocked else 0.0
             else:

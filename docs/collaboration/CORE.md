@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-13（Opus）｜当前方法：**KSP v7.5**（v7.4 − scaffold − 显式速度 − 必要性损失，+ γ(t−1)，见 `design/v7_5_spec.md`；从头训练）｜分支 `cvpr27-dev`
+最后更新：2026-10-13（Opus）｜当前方法：**KSP v7.6**（C0=v7.5 + L_eq + key 预算 + H′，见 `design/v7_6_spec.md`；主结果 #1 = C0-full 68.6%）｜分支 `cvpr27-dev`
 
 - 规格：`design/v7_2_FINAL_spec.md`（含决策表）+ 增量 `design/v7_3_spec.md`；B 的推导：`design/v7_1_reader_relational_gap.md`；总览图：`design/v7_1_overview.html`
 - 代码审查：`design/review_v7_code_fable.md`（H1/H2/M1/M2/M4 已修）
@@ -81,7 +81,14 @@
   H-B 证实；但读取全在训练专用的 scaffold 里（部署协议只 +2%），必要性判别头把 agentview 对应关系压成均匀（几何崩坏），速度 token 仍是捷径。
 - [x] 与 Fable（high）两轮商讨 → v7.5（`design/v7_5_spec.md`）：去掉 scaffold、去掉显式速度（改为 γ(t−1) 的 ego_prev token）、
   必要性头改为只计量不回传、CF 铰链在解锁后才启用；H′（目标组恒可见）作为备选臂；主判据改为 q 窗口 P-a″（无 scaffold）。
-- [ ] 进行中：Phase 1e——9 个冒烟 + C0 全程（ws6，13 epoch）同时跑；若 C0 胜出即为 Phase 2。
+- [x] Phase 1e（`results/K7_P1e_v75_matrix.md`）：**C0-full 成功率 68.6% vs BPP R1 64.2%**（配对 +4.4，CI −0.6..+9.4，单 seed），
+  过 GO 门槛 67.2；读目标在部署路径上成立（先验窗口 = 后验窗口，无泄漏）。未解决：几何（部分 seed 与 C0-full 的 agentview 对应坍缩）、
+  key 压缩（kept/n 始终 1.0）、定位（H_q 2.2）。
+- [x] 与 Fable 商讨 → v7.6（`design/v7_6_spec.md`）：关联等变损失 L_eq（已知随机相似变换监督对应与 IRLS）、key 数 Lagrangian 预算 ρ*=0.4、
+  H′ 采用、硬窗口作为备选臂。C0-full 记为"v7.5 Combination seed 0"。
+- [ ] 进行中（24 h 计划，手册 Phase 1f）：C0 Combination seed 1 + C0 Chain + BPP R1 Chain 配对评测；v7.6 几何/压缩冒烟（闸门 G-a/G-b）；
+  之后全量数据 C0（保险）+ v7.6 低数据 Combination（闸门 G-c）。
+- 诚实结论：目前 +4.4 来自"本体感受 gap 读目标"，key 选择、定位、视觉关系 gap、恢复、变速、UMI 都还没有证据。
 - 旧条目：Phase 1c（v7.3 冒烟，旧提交）→ 报告 → v7.3.1 短冒烟；SSH 侧 GPU 同步优化分支待在最新 cvpr27-dev 上 rebase 后合并。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。
 - 风险：从头训练隐变量模型的收敛/课程敏感；单 seed 方差；真机数据尚未采集。遇到问题一律诊断并改进方案，不回退。

@@ -186,6 +186,23 @@ Decision doc `design/v7_5_decision_fable.md` (§4 matrix/criteria/decision table
   BPP R1, timeout/stop failure class not inflated.
 Report `results/K7_P1e_v75_matrix.md` (one row per run + C0-full checkpoints + the §4.4 decision-table outcome); STOP.
 
+### Phase 1f / Phase 2 start — 24-h schedule (2026-10-14; `design/v7_6_decision_fable.md` §4–§5; spec `design/v7_6_spec.md`)
+C0-full counts as **v7.5 Combination seed 0** (main result #1, 68.6 %). Start at h 0 (machine A = 0414, B = 1012):
+* **C0 runs use the exact C0 code: check out `0e9a10f`** (or `--variant S2_v75` on ≥ the v7.6 commit; prefer the exact
+  checkout so the seeds are the same config): A g0–5 **C0 Combination seed 1** (ws6, 13 ep) → eval (≥ 500 + PACE 10×10);
+  B g0–5 **C0 Chain seed 0** (ws6, official 7 ep; Chain data + `fix_mtimes` + sha256 must be complete first) → eval;
+  A g6: **BPP R1 Chain paired eval** (both prompt time domains, ≥ 500) then the C0-full no-GPU read-outs R1–R3 (§3 of
+  the decision doc: early∧low-t Δ_ss at 1.0T, P-b′ spread with progress/ego fixed, failure taxonomy of the 3 swing tasks).
+* **v7.6 code (≥ the v7.6 commit; `pytest -q ksp7/tests` first):** A g7 `E_geo` seed 0, B g6 `E_geo --seed 1`, B g7
+  `E_geo_noH` (2 ep, ws1). Gate **G-a (h ≈ 5)**: both seeds agentview conf ≥ 0.25, static_map ≥ 0.7, no tie signature,
+  wrist bottom-centre 3 ≥ 0.6, read ≥ 0.9 × C0's Δ, cell loss ≤ 1.03 × C0, L_fit (held-out) < 0.05.
+* h 5–9: A g0–5 **`E_comp_A`** ws6 to 6 epochs (`--stop-after-epoch 6`) → probes vs C0-full ep-6; B g6–7 **`E_comp_B`**
+  ws2 to 6 epochs. Gate **G-b (h ≈ 9)**: kept/n ∈ 0.4 ± 0.1 at 0.46T, cell loss ≤ 1.03 × C0-full@ep6, Δ_ss ≥ 0.9 × +236 %.
+* h 9+: A g0–5 **full-data C0 Combination** (insurance; needs the full-data selection — prepare it on CPU now and report
+  its plan/sidecar paths); B g0–5 **v7.6 low-data Combination** (`S2`, ws6, 13 ep) if G-a and G-b pass. Gate **G-c**:
+  v7.6 ≥ 67.6 % with geometry alive at 1.0T and kept/n ∈ [0.3, 0.5] → full-data v7.6.
+Report each gate as `results/K7_P1f_<gate>.md`; STOP only if a gate fails (then report and wait).
+
 ### Phase 2 — main low-data runs (seed 0) — PRIORITY ORDER (user decision 2026-10-13: prove the full method works
 and beats SOTA first; ablations, S1 and analysis come only after that)
 1. **S2 Combination** full run (official 13 epochs), the full v7.3.1 method. Evaluate the final EMA: clean ≥ 500

@@ -1,4 +1,4 @@
-"""Prepare and run one KSP v7.5 run (from scratch, low-data R1 protocol) on LIBERO-Gen.
+"""Prepare and run one KSP v7.6 run (from scratch, low-data R1 protocol) on LIBERO-Gen.
 
 Same data, split, shared-prompt batching (no self-pairing), official epochs (Combination 13 / Chain 7), official
 optimizer and seed (0) as the BPP R1 baseline; differences are the model (ksp7 encoder + policy), the KSP7 prompt
@@ -83,6 +83,15 @@ VARIANTS = {
     'C_veldrop': (dict(stage=2, vel_dropout=0.5), {}, {}),                   # explicit velocity, dropout 0.5
     'C_nec': (dict(stage=2, nec_detach_gap=True), dict(necessity_weight=0.1), {}),   # nec-safe loss
     'B23_goal_only': (dict(stage=2, goal_unbiased=True, window_off=True), {}, {}),   # program vs goal (Chain)
+    # v7.6 (docs/collaboration/design/v7_6_decision_fable.md); S2 / S1 = v7.6 defaults (H' + L_eq + budget 0.4)
+    'S2_v75': (dict(stage=2, goal_unbiased=False, eq_enable=False), dict(keep_budget=None), {}),   # = C0 exactly
+    'E_geo': (dict(stage=2), dict(keep_budget=None), {}),                    # C0 + H' + L_eq (no budget)
+    'E_geo_noH': (dict(stage=2, goal_unbiased=False), dict(keep_budget=None), {}),   # C0 + L_eq only
+    'E_comp_A': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3)), {}),   # smoke schedule, to 6 epochs
+    'E_comp_B': (dict(stage=2, hard_window=True), dict(use_floor=0.05, budget_ramp=(0.1, 0.3)), {}),
+    'S2_budget03': (dict(stage=2), dict(keep_budget=0.3), {}),
+    'S2_budget05': (dict(stage=2), dict(keep_budget=0.5), {}),
+    'B24_fixed_price': (dict(stage=2), dict(keep_budget=None), {}),          # v7.5 lambda* price (with L_eq + H')
 }
 
 
