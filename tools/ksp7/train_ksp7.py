@@ -42,6 +42,8 @@ KSP7_WORKSPACE = 'ksp7.workspace.KSP7TrainPolicyWorkspace'
 KSP7_POLICY = 'ksp7.policy.KSP7Policy'
 KSP7_ENCODER = 'ksp7.encoder.KSP7ObsEncoder'
 
+HC = dict(gate_mode='hc', rec_enable=False)      # the v7.2-v7.6 hard-concrete gate, no reconstructor
+NOREC = dict(rec_weight=0.0)
 # variant -> (encoder overrides, train overrides, plan overrides)
 VARIANTS = {
     'S1': (dict(stage=1), {}, {}),                                   # stage 1 = generic reader (ablation B9)
@@ -83,23 +85,29 @@ VARIANTS = {
     'C_veldrop': (dict(stage=2, vel_dropout=0.5), {}, {}),                   # explicit velocity, dropout 0.5
     'C_nec': (dict(stage=2, nec_detach_gap=True), dict(necessity_weight=0.1), {}),   # nec-safe loss
     'B23_goal_only': (dict(stage=2, goal_unbiased=True, window_off=True), {}, {}),   # program vs goal (Chain)
-    # v7.6 (docs/collaboration/design/v7_6_decision_fable.md); S2 / S1 = v7.6 defaults (H' + L_eq + budget 0.4)
-    'S2_v75': (dict(stage=2, goal_unbiased=False, eq_enable=False), dict(keep_budget=None), {}),   # = C0 exactly
-    'E_geo': (dict(stage=2), dict(keep_budget=None), {}),                    # C0 + H' + L_eq (no budget)
-    'E_geo_noH': (dict(stage=2, goal_unbiased=False), dict(keep_budget=None), {}),   # C0 + L_eq only
-    'E_comp_A': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3)), {}),   # smoke schedule, to 6 epochs
-    'E_comp_B': (dict(stage=2, hard_window=True), dict(use_floor=0.05, budget_ramp=(0.1, 0.3)), {}),
-    'S2_budget03': (dict(stage=2), dict(keep_budget=0.3), {}),
-    'S2_budget05': (dict(stage=2), dict(keep_budget=0.5), {}),
-    'B24_fixed_price': (dict(stage=2), dict(keep_budget=None), {}),          # v7.5 lambda* price (with L_eq + H')
-    # v7.6 round 3 (design/v7_6_decision_fable.md §7)
-    'E_geo_noise': (dict(stage=2, gap_noise_p=0.5), dict(keep_budget=None), {}),   # E_geo + key-pose noise (G-a')
-    'E_comp_A_topk': (dict(stage=2, gate_topk=True), dict(use_floor=0.05, budget_ramp=(0.1, 0.3), budget_mode='topk'), {}),
-    'S2_nc': (dict(stage=2), dict(keep_budget=None), {}),                    # r4 §8.4: v7.6 without budget (SOTA line)
-    'E_comp_A_cap1': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3), budget_lambda_max=1.0), {}),
-    'E_comp_ent': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3), q_entropy_beta=0.05), {}),   # G-hw fallback
-    'S2_noise': (dict(stage=2, gap_noise_p=0.5), {}, {}),                    # v7.6 + noise (if G-a')
-    'S2_hw': (dict(stage=2, hard_window=True), {}, {}),                      # v7.6 + hard window (if G-hw)
+    # v7.6 (docs/collaboration/design/v7_6_decision_fable.md). Since v7.7 the defaults are soft top-k + L_rec, so every
+    # v7.6 config pins the old gate explicitly: HC = hard-concrete gate, no reconstructor, no rec loss.
+    'S2_v75': (dict(stage=2, goal_unbiased=False, eq_enable=False, **HC), dict(keep_budget=None, **NOREC), {}),   # = C0
+    'E_geo': (dict(stage=2, **HC), dict(keep_budget=None, **NOREC), {}),                 # C0 + H' + L_eq (no budget)
+    'E_geo_noH': (dict(stage=2, goal_unbiased=False, **HC), dict(keep_budget=None, **NOREC), {}),
+    'E_comp_A': (dict(stage=2, **HC), dict(use_floor=0.05, budget_ramp=(0.1, 0.3), budget_mode='dual', **NOREC), {}),
+    'E_comp_B': (dict(stage=2, hard_window=True, **HC),
+                 dict(use_floor=0.05, budget_ramp=(0.1, 0.3), budget_mode='dual', **NOREC), {}),
+    'B24_fixed_price': (dict(stage=2, **HC), dict(keep_budget=None, **NOREC), {}),       # v7.5 lambda* price
+    'B25_dual_budget': (dict(stage=2, **HC), dict(budget_mode='dual', **NOREC), {}),     # v7.6 Lagrangian budget
+    # v7.6 round 3 (§7)
+    'E_geo_noise': (dict(stage=2, gap_noise_p=0.5, **HC), dict(keep_budget=None, **NOREC), {}),   # G-a'
+    'S2_nc': (dict(stage=2, **HC), dict(keep_budget=None, **NOREC), {}),                 # r4 §8.4: SOTA line = E_geo config
+    'S2_nc_noise': (dict(stage=2, gap_noise_p=0.5, **HC), dict(keep_budget=None, **NOREC), {}),   # S2_nc if G-a' passes
+    # v7.7 (Fable round 4, §8.3): S2 / S1 = soft top-k (rho* 0.4) + prompt self-reconstruction L_rec + H' + L_eq
+    'E_comp_C': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3)), {}),        # smoke schedule, to 6 epochs
+    'E_comp_C_hw': (dict(stage=2, hard_window=True), dict(use_floor=0.05, budget_ramp=(0.1, 0.3)), {}),   # G-hw
+    'E_comp_C_ent': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3), q_entropy_beta=0.05), {}),   # G-hw fallback
+    'S2_budget03': (dict(stage=2, gate_topk_rho=0.3), dict(keep_budget=0.3), {}),
+    'S2_budget05': (dict(stage=2, gate_topk_rho=0.5), dict(keep_budget=0.5), {}),
+    'B26_rec_off': (dict(stage=2, rec_enable=False), dict(rec_weight=0.0), {}),          # soft top-k without L_rec
+    'S2_noise': (dict(stage=2, gap_noise_p=0.5), {}, {}),
+    'S2_hw': (dict(stage=2, hard_window=True), {}, {}),
     'S2_noise_hw': (dict(stage=2, gap_noise_p=0.5, hard_window=True), {}, {}),
 }
 
@@ -162,10 +170,12 @@ def prepare(args):
         cfg.model._target_ = KSP7_POLICY
         cfg.model.obs_encoder._target_ = KSP7_ENCODER
         ksp7 = dict(enc_over)
+        ksp7['cfg_version'] = 'v7.7'          # without it a run is rebuilt with the pre-v7.7 gate (LEGACY_PRE_V77)
         if args.fixed_keep_fraction is not None:
             ksp7['fixed_keep_fraction'] = args.fixed_keep_fraction
         cfg.model.obs_encoder.ksp7 = ksp7
         train = dict(train_over)
+        train['cfg_version'] = 'v7.7'
         train.update(lambda_star=args.lambda_star, log_every=10 if (args.smoke_steps or args.stop_after_epoch) else 50)
         if args.hard_negatives is not None:
             hn = json.loads(Path(args.hard_negatives).read_text())

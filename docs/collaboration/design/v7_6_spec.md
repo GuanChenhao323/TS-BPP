@@ -32,3 +32,25 @@ the warp target needs the crop map) — L_fit on held-out transforms < 0.05 conf
 8. **Hard window = the re-localisation candidate** (gate G-hw), fallback entropy price `q_entropy_beta` (`E_comp_ent`).
 9. Logs: `kept_event_recall` / `kept_event_share` (gripper-event chunks among kept keys), `log_scale_*`, `proj_c_norm_*`.
    Eval: `paired_comparison` adds `per_task`, `tasks_improved`, `tasks_worse`.
+
+## v7.7 compression (Fable round 4, `v7_6_decision_fable.md` §8) — replaces the budget of items 2 and 6
+Why: G-b (`results/K7_P1f_Gb.md`): the gates ran to log α ≈ +11 before the budget (the hard-concrete noise is pure cost
+to L_diff), the dual wound up, the scorer head moved every gate together (global DOF) to −12.5 (kept 1/n) and nothing
+could reopen them; and on Combination the query's action loss is indifferent to intermediate keys (no "which" signal).
+10. **Gate** (`gate_mode='softtopk'`, default): log α = 6·tanh((ŝ − mean ŝ)/6); per prompt τ_p (bisection, detached)
+    with Σ expected_l0(log α − τ_p) = ρ*(pc)·n; z, π, keep from log α − τ_p; keep = top-⌈ρ* n⌉ always (training soft
+    phase: stochastic hard-concrete z; hard phase: straight-through; eval: ρ = `gate_topk_rho` = `keep_budget`).
+    Before the unlock (ρ* = 1) every chunk is kept with z = 1 (no gate noise). No dual, no price
+    (`budget_mode='softtopk'`; 'dual' = ablation B25, fixed price = B24).
+11. **"Which" signal: prompt self-reconstruction L_rec** (`rec_enable`, `rec_weight=0.5`): `first_hit_weights(z)` give
+    each chunk's next kept key (leftover → last chunk) and previous kept key (leftover → zero gap); 23-d input = the two
+    soft gaps (11-d each, as γ) + gripper width; `KeyReconstructor` MLP(23→256→256→200) regenerates the chunk's
+    normalised actions; feasibility-masked if the prompt carries `action_feasible`. Gradient into z (ranking) and the
+    MLP. Logs `l_rec`, `l_rec_all` (z = 1), `rec_fidelity`. (The MLP also trains before the unlock, with z = 1.)
+12. **Config versioning**: new runs write `cfg_version='v7.7'`; runs without it are rebuilt with the pre-v7.7 gate
+    (`LEGACY_PRE_V77`: gate_mode 'hc', no reconstructor; policy budget_mode 'dual', rec_weight 0). v7.5 (C0) checkpoints
+    still need the v7.5 encoder defaults: probes `--legacy-v75`, evals from checkout `0e9a10f`.
+Variants: `S2_nc` (v7.6 without budget, the SOTA line), `S2_nc_noise`, `E_comp_C` (v7.7, smoke schedule), `E_comp_C_hw`,
+`E_comp_C_ent`, `B25_dual_budget`, `B26_rec_off`; `S2`/`S1`/`S2_noise`/`S2_hw`/`S2_budget03/05` are now v7.7.
+Probes: `k7_probes.py pdrop` (T1 per-key / event / non-event drop + goal-only; with `--clip` the goal-read share, T2),
+`k7_probes.py survivor` (T4), `rec_oracle.py` (T5, CPU).

@@ -487,3 +487,42 @@ class Scaffold(nn.Module):
             drop = (torch.rand(B, 1, 1, device=cur.device) < p_drop)
             h = torch.where(drop, null.to(h.dtype), h)
         return h
+
+
+# ----------------------------------------------------------------------------------------- v7.7 key reconstruction
+def first_hit_weights(z: torch.Tensor):
+    """z (n,) soft keep gates in [0, 1]. Returns (w_next (n, n), left_next (n,), w_prev (n, n), left_prev (n,)).
+    w_next[j, i] (i >= j) = z_i prod_{j<=l<i} (1 - z_l): probability that the first kept chunk at or after j is i;
+    left_next[j] = prod_{l>=j} (1 - z_l) (no kept chunk at or after j). w_prev[j, i] (i < j) = z_i prod_{i<l<j} (1 - z_l):
+    the last kept chunk strictly before j; left_prev[j] = prod_{l<j} (1 - z_l). Each row of w_next sums with left_next to 1
+    (likewise prev). With z = 1: w_next = I, w_prev = the sub-diagonal, left_prev = e_0."""
+    n = z.shape[0]
+    a = 1.0 - z
+    idx = torch.arange(n, device=z.device)
+    ge = idx.unsqueeze(1) <= idx.unsqueeze(0)                                   # [j, l]: l >= j
+    M = torch.where(ge, a.unsqueeze(0).expand(n, n), torch.ones_like(a).unsqueeze(0).expand(n, n))
+    C = torch.cumprod(M, dim=1)                                                  # C[j, i] = prod_{j<=l<=i} a_l
+    E = torch.cat([torch.ones(n, 1, dtype=z.dtype, device=z.device), C[:, :-1]], dim=1)
+    w_next = z.unsqueeze(0) * E * ge.to(z.dtype)
+    left_next = C[:, -1]
+    lt = idx.unsqueeze(0) < idx.unsqueeze(1)                                     # [j, l]: l < j
+    N = torch.where(lt, a.unsqueeze(0).expand(n, n), torch.ones_like(a).unsqueeze(0).expand(n, n))
+    Cf = torch.cumprod(torch.flip(N, dims=[1]), dim=1)                          # Cf[j, k] = prod_{l >= n-1-k} N[j, l]
+    S = torch.flip(Cf, dims=[1])                                                 # S[j, i] = prod_{i<=l<j} a_l
+    S_ext = torch.cat([S, torch.ones(n, 1, dtype=z.dtype, device=z.device)], dim=1)
+    w_prev = z.unsqueeze(0) * S_ext[:, 1:] * lt.to(z.dtype)                     # prod_{i<l<j} a_l
+    left_prev = S[:, 0]
+    return w_next, left_next, w_prev, left_prev
+
+
+class KeyReconstructor(nn.Module):
+    """v7.7 §8.3(b): regenerate a prompt chunk's 20 x 10 normalised actions from the gaps of its first configuration to
+    the next and previous kept keys (11-d each) and its gripper width (23-d). The prompt-side 'which' signal."""
+
+    def __init__(self, d_in: int = 23, hidden: int = 256, d_out: int = 200):
+        super().__init__()
+        self.net = nn.Sequential(nn.Linear(d_in, hidden), nn.GELU(), nn.Linear(hidden, hidden), nn.GELU(),
+                                 nn.Linear(hidden, d_out))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.net(x)

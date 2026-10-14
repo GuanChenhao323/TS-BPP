@@ -169,7 +169,7 @@ def build_encoder(stage, **over):
                                          merge_prompt_tokens='obs_and_action',
                                          prompt_attention_pool=AttentionPoolLatent(D, num_heads=4, mlp_ratio=4.0, pool_type='token'),
                                          use_pool_modality_pos_embed=False)
-    cfg = dict(stage=stage, d=D, dc=32, gap_dim=32, setnet_dim=32, top_m=3, window_fine_k=2)
+    cfg = dict(stage=stage, d=D, dc=32, gap_dim=32, setnet_dim=32, top_m=3, window_fine_k=2, cfg_version='v7.7')
     cfg.update(over)
     return KSP7ObsEncoder(sm, tok, n_emb=D, ksp7=cfg)
 
@@ -204,10 +204,12 @@ def make_obs(B=3, seed=1):
 
 
 @pytest.mark.parametrize('stage', [1, 2])
-def test_encoder_train_shapes_and_all_grads(stage):
-    enc = build_encoder(stage)
+@pytest.mark.parametrize('gate_mode', ['softtopk', 'hc'])
+def test_encoder_train_shapes_and_all_grads(stage, gate_mode):
+    enc = build_encoder(stage, gate_mode=gate_mode)
     enc.train()
     enc.progress = 0.5
+    enc._topk_rho = 0.5                                   # v7.7: post-unlock state (budget active)
     prompt, n = make_prompt()
     comp = enc.compile_prompt(prompt)
     assert comp['n'] == n and comp['ranks'].shape == (n,)
@@ -218,6 +220,7 @@ def test_encoder_train_shapes_and_all_grads(stage):
     assert aux['p'].shape == (3, n + 1) and aux['q'].shape == (3, n + 1)
     assert torch.allclose(aux['p'].sum(1), torch.ones(3), atol=1e-4)
     loss = cond.float().pow(2).mean() + comp['gate_penalty'] + (aux['q'] * aux['p'].log()).sum() * 1e-3 + enc.touch()
+    loss = loss + enc.rec_loss(comp)[1]
     loss.backward()
     missing = [k for k, p in enc.named_parameters() if p.requires_grad and p.grad is None]
     assert not missing, missing[:10]
@@ -903,7 +906,7 @@ def test_key_pose_noise_training_only_and_shared():
 
 
 def test_gate_topk_keeps_ceil_rho_n():
-    enc = build_encoder(2, gate_topk=True, gate_topk_rho=0.4, eq_enable=False)
+    enc = build_encoder(2, gate_mode='hc', gate_topk=True, gate_topk_rho=0.4, eq_enable=False)
     enc.train()
     enc.progress = 0.3
     prompt, n = make_prompt()
@@ -926,3 +929,75 @@ def test_eq_every_skips_when_not_due():
     assert 'l_eq_corr' not in enc.compile_prompt(prompt)
     enc._eq_due = True
     assert 'l_eq_corr' in enc.compile_prompt(prompt)
+
+
+
+# ---------------------------------------------------------------------------------------- v7.7 (Fable round 4, §8)
+def test_softtopk_exact_budget_and_keep_count():
+    enc = build_encoder(2, eq_enable=False, gate_topk_rho=0.4)
+    enc.train()
+    enc.progress = 0.5
+    prompt, n = make_prompt()
+    enc._topk_rho = 0.4
+    comp = enc.compile_prompt(prompt)
+    assert abs(float(comp['pi'].sum()) - 0.4 * n) < 0.01 * n + 1e-3
+    assert int(comp['keep'].sum()) == math.ceil(0.4 * n)
+    enc._topk_rho = None                                  # before the unlock: everything kept, no gate noise
+    comp = enc.compile_prompt(prompt)
+    assert int(comp['keep'].sum()) == n and torch.all(comp['z'] == 1)
+    enc.eval()
+    with torch.no_grad():
+        comp = enc.compile_prompt(prompt)
+    assert int(comp['keep'].sum()) == math.ceil(0.4 * n)
+
+
+def test_softtopk_no_collapse_under_constant_downward_pressure():
+    """Simulates the G-b failure: 1000 Adam steps of a pure 'close every gate' loss on a scorer head. With the centred,
+    bounded log alpha and the exact per-prompt threshold, sum(pi) stays at rho* n and the keep count never changes."""
+    from ksp.model.key_state_encoder import expected_l0
+    from ksp7.encoder import KSP7ObsEncoder
+    torch.manual_seed(0)
+    n, rho = 12, 0.4
+    beta, gamma, zeta = 2.0 / 3.0, -0.1, 1.1
+    feats = torch.randn(n, 16)
+    head = torch.nn.Linear(16, 1)
+    opt = torch.optim.Adam(head.parameters(), lr=3e-3)
+    for _ in range(1000):
+        raw = head(feats).reshape(1, n)
+        la = 6.0 * torch.tanh((raw - raw.mean(1, keepdim=True)) / 6.0)
+        tau = KSP7ObsEncoder._budget_threshold(la.detach(), rho, beta, gamma, zeta)
+        pi = expected_l0(la - tau, beta, gamma, zeta)
+        loss = pi.sum()                                     # constant downward gradient on every gate
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        assert abs(float(pi.sum()) - rho * n) < 0.05
+    assert float(la.abs().max()) <= 6.0 + 1e-5
+
+
+def test_first_hit_weights_rows_and_identity():
+    from ksp7.modules import first_hit_weights
+    z = torch.rand(9)
+    wn, ln, wp, lp = first_hit_weights(z)
+    assert torch.allclose(wn.sum(1) + ln, torch.ones(9), atol=1e-5)
+    assert torch.allclose(wp.sum(1) + lp, torch.ones(9), atol=1e-5)
+    assert torch.all(torch.triu(wn) == wn) and torch.all(torch.tril(wp, -1) == wp)
+    wn, ln, wp, lp = first_hit_weights(torch.ones(5))
+    assert torch.allclose(wn, torch.eye(5)) and torch.allclose(wp, torch.diag(torch.ones(4), -1))
+    assert torch.allclose(ln, torch.zeros(5)) and torch.allclose(lp, torch.tensor([1., 0, 0, 0, 0]))
+
+
+def test_rec_loss_grad_into_gates_and_all_keys_reference():
+    enc = build_encoder(2, eq_enable=False)
+    enc.train()
+    enc.progress = 0.5
+    enc._topk_rho = 0.4
+    prompt, n = make_prompt()
+    comp = enc.compile_prompt(prompt)
+    err, l = enc.rec_loss(comp)
+    assert err.shape == (n,) and torch.isfinite(l)
+    l.backward()
+    assert enc.scorer.head.weight.grad is not None and float(enc.scorer.head.weight.grad.abs().sum()) > 0
+    with torch.no_grad():
+        _, l_all = enc.rec_loss(comp, z=torch.ones(n))
+    assert torch.isfinite(l_all)

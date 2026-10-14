@@ -21,7 +21,10 @@ import torch.nn.functional as F
 
 from behavior_prompting.train_network.policy.diffusion_unet_policy import DiffusionUnetPolicy
 
+LEGACY_TRAIN_PRE_V77 = dict(budget_mode='dual', rec_weight=0.0)      # runs prepared before v7.7 (no cfg_version)
+
 DEFAULT_TRAIN7 = dict(
+    cfg_version='v7.7',
     lambda_star=3e-4, lambda_ramp=(0.2, 0.5),
     beta_kl=0.1, kl_ramp=(0.1, 0.4), kl_reverse=0.05,
     use_cf=True, beta_cf=0.2, cf_ramp=(0.1, 0.3), cf_fraction=0.5, cf_margin=0.1,
@@ -39,7 +42,8 @@ DEFAULT_TRAIN7 = dict(
     keep_budget=0.4,               # Lagrangian budget on the expected kept fraction (None = v7.5 fixed price lambda*)
     budget_ramp=(0.2, 0.5),        # rho*(pc): 1.0 -> keep_budget over this compression-clock interval
     budget_eta=1e-2, budget_lambda_max=10.0, budget_ema=100,      # r3 §7.4.1: 0.1 cap saturated before log alpha moved
-    budget_mode='dual',            # 'dual' (Lagrangian) | 'topk' (r3 fallback: straight-through top-ceil(rho* n), needs gate_topk)
+    budget_mode='softtopk',        # v7.7: exact per-prompt soft top-k (encoder gate_mode='softtopk'); 'dual' / 'topk' = ablations
+    rec_weight=0.5,                # v7.7 prompt self-reconstruction L_rec (the "which" signal; needs encoder rec_enable)
     eq_every=2,                    # r3 §7.4.3: L_eq on odd steps only (CF swap on even steps) -> +6 % step time
     q_entropy_beta=0.0,            # r3 §7.3.3 fallback: entropy price beta_H * H(q), ramped on the compression clock
     cf_every=2,                                                                    # F2 per-sample hinge, deterministic steps
@@ -76,8 +80,11 @@ def _detach(x):
 class KSP7Policy(DiffusionUnetPolicy):
     def __init__(self, *args, ksp7_train: Optional[dict] = None, **kwargs):
         super().__init__(*args, **kwargs)
+        user = dict(ksp7_train or {})
         cfg = dict(DEFAULT_TRAIN7)
-        cfg.update(dict(ksp7_train or {}))
+        if 'cfg_version' not in user:
+            cfg.update(LEGACY_TRAIN_PRE_V77)
+        cfg.update(user)
         self.ksp7_train_cfg = cfg
         self.register_buffer('ksp_step', torch.zeros((), dtype=torch.long))
         self.register_buffer('trans_sum', torch.zeros(2, dtype=torch.float64))   # [sum delta-rank, sum delta-t]
@@ -351,7 +358,8 @@ class KSP7Policy(DiffusionUnetPolicy):
             s_ = self._ksp_step_value()
             ee = max(1, int(c['eq_every']))
             enc._eq_due = (ee == 1) or (s_ % ee == ee - 1)
-            enc._topk_rho = getattr(self, '_topk_rho_host', None) if c['budget_mode'] == 'topk' else None
+            enc._topk_rho = (getattr(self, '_topk_rho_host', None) if c['budget_mode'] in ('topk', 'softtopk')
+                             else None)
         comp = enc.compile_prompt(self._prep_prompt(prompt))
         nactions = self.normalizer['action'].normalize(batch['action'])
         current = enc.encode_current(obs)
@@ -438,11 +446,17 @@ class KSP7Policy(DiffusionUnetPolicy):
                                 if float(e.detach().std()) > 0:
                                     logs[name] = float(torch.corrcoef(torch.stack([e.detach(), ph]))[0, 1])
             if c['keep_budget'] is None:
+                if enc.cfg.get('gate_mode', 'hc') == 'softtopk':
+                    raise ValueError("keep_budget=None (fixed price) needs the encoder gate_mode='hc'")
                 lam = _lin(pc, c['lambda_ramp'][0], c['lambda_ramp'][1], 0.0, c['lambda_star']) if unlocked else 0.0
                 loss = loss + lam * comp['gate_penalty']
-            elif c['budget_mode'] == 'topk':
-                if not enc.cfg.get('gate_topk', False):
+            elif c['budget_mode'] in ('topk', 'softtopk'):
+                if c['budget_mode'] == 'topk' and not enc.cfg.get('gate_topk', False):
                     raise ValueError("budget_mode='topk' needs the encoder flag gate_topk=True")
+                if c['budget_mode'] == 'softtopk' and enc.cfg.get('gate_mode') != 'softtopk':
+                    raise ValueError("budget_mode='softtopk' needs the encoder flag gate_mode='softtopk'")
+                if abs(float(enc.cfg.get('gate_topk_rho', -1)) - float(c['keep_budget'])) > 1e-6:
+                    raise ValueError('encoder gate_topk_rho (the evaluation kept fraction) must equal keep_budget')
                 lam = 0.0
                 rho_target = (_lin(pc, c['budget_ramp'][0], c['budget_ramp'][1], 1.0, float(c['keep_budget']))
                               if unlocked else 1.0)
@@ -462,6 +476,15 @@ class KSP7Policy(DiffusionUnetPolicy):
                         float(self.budget_rho_ema.item()) - rho_target)
                     self.budget_lambda.fill_(min(max(new, 0.0), float(c['budget_lambda_max'])))
                 logs.update(rho_hat=rho_hat.detach(), rho_target=rho_target, budget_lambda=self.budget_lambda.detach().float())
+            if float(c['rec_weight']) > 0 and getattr(enc, 'key_rec', None) is not None and 'acts' in comp:
+                pf = prompt.get(c['feasibility_key']) if isinstance(prompt, dict) else None
+                rec_err, l_rec = enc.rec_loss(comp, feas=pf)
+                loss = loss + float(c['rec_weight']) * l_rec
+                logs['l_rec'] = l_rec.detach()
+                if log_now:
+                    with torch.no_grad():
+                        _, l_all = enc.rec_loss(comp, feas=pf, z=torch.ones_like(comp['z']))
+                    logs.update(l_rec_all=float(l_all), rec_fidelity=float(l_rec.detach()) / max(1e-8, float(l_all)))
             if float(c['q_entropy_beta']) > 0 and q is not None:
                 beta_h = (_lin(pc, c['budget_ramp'][0], c['budget_ramp'][1], 0.0, float(c['q_entropy_beta']))
                           if unlocked else 0.0)

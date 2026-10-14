@@ -23,11 +23,17 @@ from behavior_prompting.train_network.model.common.module_attr_mixin import Modu
 from ksp.model.key_state_encoder import expected_l0, hard_concrete, install_capture
 
 from .geometry import grid_coords, gripper_width, pose_gap, relative_pose, rot6d_to_matrix, similarity_apply
+from .modules import KeyReconstructor, first_hit_weights
 from .modules import (GAP_EXTRA_CHANNELS, THETA_I, BiasedComposer, Composer, GapEncoder, GapTokenPool, GenericReader,
                       HindsightPosterior, KeyScorer, Scaffold, SetNetPrior, interp_table, mlp, pe2d, relational_maps,
                       window_weights)
 
+# Runs prepared before v7.7 store only their variant overrides (no cfg_version); they are rebuilt with the gate they
+# were trained with. v7.5 (C0) checkpoints additionally need goal_unbiased=False (probe/eval flag --legacy-v75).
+LEGACY_PRE_V77: Dict = dict(gate_mode='hc', rec_enable=False)
+
 DEFAULT_KSP7: Dict = dict(
+    cfg_version='v7.7',
     stage=2,                       # 1 = generic reader (ablation B9), 2 = Relational Gap Reader
     wrist_key='eye_in_hand_rgb',
     pos_key='ee_pos', ori_key='ee_ori', gripper_key='gripper_states',
@@ -84,7 +90,12 @@ DEFAULT_KSP7: Dict = dict(
     gap_noise_p=0.0, gap_noise_frame_m=0.02, gap_noise_frame_deg=3.0, gap_noise_key_m=0.01,
     # v7.6 round 3 §7.4.1 fallback: straight-through top-ceil(rho* n) gating on log alpha (policy budget_mode='topk');
     # gate_topk_rho = the kept fraction used at evaluation (= keep_budget)
-    gate_topk=False, gate_topk_rho=0.4,             # arm: straight-through hard key sample from q (window = k with 0.2 on k +- 1)
+    gate_topk=False, gate_topk_rho=0.4,
+    # v7.7 (Fable round 4, decision §8.3): 'softtopk' = centred, bounded log alpha (B*tanh((s - mean s)/B)) with a
+    # per-prompt detached threshold so sum(pi) = rho* n exactly; keep = top-ceil(rho* n) (training hard phase and eval;
+    # eval rho = gate_topk_rho). 'hc' = the v7.2-v7.6 hard-concrete gate (C0 / E_geo / S2_nc and the dual ablations).
+    gate_mode='softtopk', gate_bound=6.0,
+    rec_enable=True,               # v7.7 KeyReconstructor (prompt self-reconstruction L_rec; weight in the policy)             # arm: straight-through hard key sample from q (window = k with 0.2 on k +- 1)
     abs_pos_scale=5.0,
 )
 
@@ -104,8 +115,11 @@ def _lin(progress: float, start: float, end: float, v0: float, v1: float) -> flo
 class KSP7ObsEncoder(ModuleAttrMixin):
     def __init__(self, shape_meta: dict, obs_encoder, n_emb: int = 768, ksp7: Optional[dict] = None, **unused):
         super().__init__()
+        user = dict(ksp7 or {})
         cfg = dict(DEFAULT_KSP7)
-        cfg.update(dict(ksp7 or {}))
+        if 'cfg_version' not in user:
+            cfg.update(LEGACY_PRE_V77)
+        cfg.update(user)
         self.cfg = cfg
         d = int(cfg['d'])
         if d != n_emb:
@@ -151,6 +165,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         self.sum_mod = nn.Parameter(torch.randn(6, d) * 0.02)
         self.sum_pool = AttentionPoolLatent(d, num_heads=8, mlp_ratio=4.0, pool_type='token')
         self.scorer = KeyScorer(d, bias_init=cfg['scorer_bias_init'])
+        if cfg['rec_enable']:
+            self.key_rec = KeyReconstructor()
         self.table = nn.Parameter(torch.randn(cfg['max_rank'] + 1, d) * 0.02)
 
         g, gf, dc, c = cfg['grid'], cfg['grid_fine'], cfg['dc'], cfg['gap_dim']
@@ -405,6 +421,17 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         beta = self._beta()
         gamma, zeta = cfg['gamma'], cfg['zeta']
         log_alpha = self.scorer(s.unsqueeze(0), cp).float()                    # (1, n)
+        soft_topk = cfg['gate_mode'] == 'softtopk' and cfg['use_gate'] and not cfg['fixed_keep_method']
+        rho_g = 1.0
+        if soft_topk:
+            # v7.7: no global DOF (centred), never saturated (bounded); "how many" = exact per-prompt threshold
+            B_ = float(cfg['gate_bound'])
+            log_alpha = B_ * torch.tanh((log_alpha - log_alpha.mean(dim=1, keepdim=True)) / B_)
+            rho_g = (self._topk_rho if self._topk_rho is not None else 1.0) if self.training \
+                else float(cfg['gate_topk_rho'])
+            if rho_g < 1.0:
+                tau = self._budget_threshold(log_alpha.detach(), rho_g, beta, gamma, zeta)
+                log_alpha = log_alpha - tau
         pi = expected_l0(log_alpha, beta, gamma, zeta)
         keep = hard_concrete(log_alpha, beta, gamma, zeta, stochastic=False) > 0.5
         hard_phase = self.training and (self.gate_clock() >= cfg['hard_phase_start']
@@ -424,6 +451,21 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         elif not cfg['use_gate']:
             z = torch.ones_like(log_alpha)
             keep = torch.ones_like(keep)
+        elif soft_topk and rho_g >= 1.0:
+            # before the unlock / budget ramp: every chunk kept, no gate noise (no "remove the noise" ratchet, §8.1)
+            z = torch.ones_like(log_alpha)
+            keep = torch.ones_like(keep)
+            pi = pi.detach() * 0.0 + 1.0
+        elif soft_topk:
+            kk = max(1, min(n, int(math.ceil(rho_g * n))))
+            keep = torch.zeros_like(keep).scatter_(1, log_alpha.topk(kk, dim=1).indices, True)
+            if self.training and not hard_phase:
+                z = hard_concrete(log_alpha, beta, gamma, zeta, stochastic=True)
+            elif self.training:
+                sur = torch.sigmoid(log_alpha)
+                z = keep.float() + (sur - sur.detach())
+            else:
+                z = keep.float()
         elif self.training and not hard_phase:
             z = hard_concrete(log_alpha, beta, gamma, zeta, stochastic=True)
         else:
@@ -432,7 +474,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 # forward = hard keep; backward through sigmoid(log alpha) for EVERY chunk (no one-way ratchet)
                 sur = torch.sigmoid(log_alpha)
                 z = z + (sur - sur.detach())
-        if cfg['gate_topk'] and cfg['use_gate'] and not fixed:
+        if cfg['gate_topk'] and cfg['use_gate'] and not fixed and not soft_topk:
             rho = self._topk_rho if self.training else float(cfg['gate_topk_rho'])
             if rho is not None and rho < 1.0:
                 # v7.6 r3 fallback: exactly ceil(rho n) keys (highest log alpha); straight-through to every chunk
@@ -456,7 +498,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                    w_first=widths_first, w_post=widths_post, coarse=coarse, fine=fine, s1sp=s1sp,
                    gate_penalty=(pi.sum() if (cfg['use_gate'] and not fixed) else pi.sum() * 0.0), beta=beta,
                    # v7.4: key configurations (absolute, never tokenised; only differences to the current pose are)
-                   is_event=is_event,
+                   is_event=is_event, acts=acts.detach().float(), rho_gate=rho_g,
                    R_post=rot6d_to_matrix(ori[post_idx]), t_post=pos[post_idx],
                    R_first=rot6d_to_matrix(ori[first]), t_first=pos[first],
                    abs_first=torch.cat([pos[first] * cfg['abs_pos_scale'], ori[first] - self.i6.to(ori.dtype),
@@ -603,6 +645,49 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 self._gap_drop = drop
             gam = gam * (~drop).float()[:, None, None]
         return gam, drop
+
+    @staticmethod
+    def _budget_threshold(log_alpha: torch.Tensor, rho: float, beta: float, gamma: float, zeta: float,
+                          iters: int = 40) -> torch.Tensor:
+        """v7.7: per-prompt tau (1, 1) with sum_i expected_l0(log_alpha_i - tau) = rho * n (bisection, no gradient)."""
+        with torch.no_grad():
+            n = log_alpha.shape[1]
+            target = float(rho) * n
+            lo = torch.full((log_alpha.shape[0], 1), -60.0, device=log_alpha.device)
+            hi = torch.full((log_alpha.shape[0], 1), 60.0, device=log_alpha.device)
+            for _ in range(iters):
+                mid = 0.5 * (lo + hi)
+                tot = expected_l0(log_alpha - mid, beta, gamma, zeta).sum(dim=1, keepdim=True)
+                big = tot > target                      # too many kept -> raise the threshold
+                lo = torch.where(big, mid, lo)
+                hi = torch.where(big, hi, mid)
+            return 0.5 * (lo + hi)
+
+    def rec_loss(self, comp: dict, feas: Optional[torch.Tensor] = None, z: Optional[torch.Tensor] = None):
+        """v7.7 §8.3(b) prompt self-reconstruction. Each chunk j is regenerated from the gaps (action frame, 11-d as
+        gamma) of its first configuration to the first kept key at/after j (leftover -> DONE = last chunk) and to the
+        last kept key before j (leftover -> zero gap = episode start), plus its gripper width. Gradient into z (ranking)
+        and the MLP, not the poses. Returns per-chunk MSE (n,) and the masked mean."""
+        cfg = self.cfg
+        z = comp['z'].reshape(-1).float() if z is None else z.reshape(-1).float()
+        n = z.shape[0]
+        w_next, left_next, w_prev, _ = first_hit_weights(z)
+        with torch.no_grad():
+            dt, dR = pose_gap(comp['R_first'].float(), comp['t_first'].float(), comp['R_post'].float(),
+                              comp['t_post'].float(), cfg['gap_frame'])                       # (n_first, n_post, .)
+            dt = dt.clamp(-1.0, 1.0)
+            r6 = dR[..., :2, :].reshape(n, n, 6) - self.i6.to(dR.dtype)
+            dw = (comp['w_post'].float().unsqueeze(0) - comp['w_first'].float().unsqueeze(1)).unsqueeze(-1)
+            f = torch.cat([dt * cfg['pos_scale_chunk'], r6 * cfg['rot_scale'], dw * cfg['grip_scale']], dim=-1)
+        x_next = torch.einsum('ji,jif->jf', w_next, f) + left_next.unsqueeze(-1) * f[:, -1]
+        x_prev = torch.einsum('ji,jif->jf', w_prev, f)
+        x = torch.cat([x_next, x_prev, comp['w_first'].float().unsqueeze(-1) * cfg['grip_scale']], dim=-1)
+        pred = self.key_rec(x.to(self.key_rec.net[0].weight.dtype)).float()
+        err = (pred - comp['acts'].reshape(n, -1)).pow(2).mean(-1)                              # (n,)
+        if feas is not None:
+            m = feas.reshape(n, -1).float().mean(-1) > 0.5
+            return err, (err * m).sum() / m.sum().clamp_min(1)
+        return err, err.mean()
 
     def _noisy_keys(self, comp: dict, keys: tuple, fresh: bool) -> tuple:
         """v7.6 r3 §7.3.1 key-pose noise. One draw per training step (the true read, fresh=True); the t-1 gap and the

@@ -760,13 +760,158 @@ def _plot_pc(out, overlays, path):
 
 
 # ------------------------------------------------------------------------------------------------- main
+# ------------------------------------------------------------------------------------------------- v7.7 round 4 T1/T2/T4
+def _drop_keys(comp, mask):
+    """comp with the chunks in `mask` (n,) bool dropped (keep False, z 0, ranks recomputed); the last kept key stays."""
+    import torch
+    keep = comp['keep'].reshape(-1).bool()
+    last = int(torch.nonzero(keep).max()) if bool(keep.any()) else keep.numel() - 1
+    m = mask.clone()
+    m[last] = False
+    out = dict(comp)
+    out['keep'] = keep & ~m
+    out['z'] = comp['z'] * (~m).to(comp['z'].dtype)
+    out['ranks'] = torch.cumsum(out['z'], dim=0)
+    return out
+
+
+def cmd_pdrop(args):
+    """T1 + T2 (Fable round 4 §8.2) on a KSP7 checkpoint: per-key drop (each kept key except the last, in turn),
+    drop all event keys, drop all non-event keys, goal only (every key except the last dropped); with --clip also the
+    same-scene-other-goal swap for the full and goal-only reads (share of the goal read carried by the goal group)."""
+    import torch
+    from omegaconf import OmegaConf
+    cfg = OmegaConf.load(args.run / 'resolved_config.yaml')
+    env = build_ksp7(cfg, args.run)
+    clip = json.loads(args.clip.read_text()) if args.clip else None
+    try:
+        if clip is not None:
+            clip['name_to_uid'], clip['uid_to_name'] = task_tables(env['batched'])
+        policy, info = load('ksp7', args.ckpt, args.bpp_root)
+        n_t = int(policy.noise_scheduler.config.num_train_timesteps)
+        plan = sample_plan(env, args.batches, args.seed, clip)
+        conds = ['true', 'drop_key_mean', 'drop_key_max', 'drop_events', 'drop_nonevents', 'goal_only']
+        if clip is not None:
+            conds += ['swap_full', 'swap_goal_only']
+        L = {c: [] for c in conds}
+        meta = dict(phase=[], ts=[], batch=[])
+        per_key = []
+        for b, rec in enumerate(plan):
+            batch, t, T, ep = query_batch(env, rec['task'], rec['choice'], rec['query_seed'])
+            batch = to_dev(batch, 'cuda')
+            noise, nn_, ts = fixed_noise(tuple(batch['action'].shape), n_t, float(policy.input_pertub), 'cuda',
+                                         args.seed * 100003 + b)
+            dok = done_ok_for(policy, t, T)
+            obs = dict(batch['obs'])
+            obs['prompt'] = to_dev(prompt_item(env, rec['prompt_idx']), 'cuda')
+            comp, nact, current, praw = ksp7_prepare(policy, dict(batch, obs=obs))
+            run = lambda c_: ksp7_losses(policy, c_, nact, current, noise, nn_, ts, dok)[0]
+            l_true = run(comp)
+            keep = comp['keep'].reshape(-1).bool()
+            n = keep.numel()
+            ev = (torch.as_tensor(praw['metadata']['ksp7_event_index']).reshape(-1) >= 0).to(keep.device)
+            idx = torch.nonzero(keep).reshape(-1).tolist()
+            drops = []
+            for i in idx[:-1]:
+                m = torch.zeros(n, dtype=torch.bool, device=keep.device)
+                m[i] = True
+                li = run(_drop_keys(comp, m))
+                drops.append(li)
+                per_key.append(dict(batch=b, key=i, n=n, rel=i / max(n - 1, 1), event=bool(ev[i]),
+                                    delta=float(li.mean() / max(l_true.mean(), 1e-12) - 1.0)))
+            D = np.stack(drops) if drops else l_true[None]
+            L['true'].append(l_true)
+            L['drop_key_mean'].append(D.mean(0))
+            L['drop_key_max'].append(D.max(0))
+            L['drop_events'].append(run(_drop_keys(comp, ev & keep)))
+            L['drop_nonevents'].append(run(_drop_keys(comp, ~ev & keep)))
+            goal = _drop_keys(comp, keep.clone())
+            L['goal_only'].append(run(goal))
+            if clip is not None:
+                obs_s = dict(batch['obs'])
+                obs_s['prompt'] = to_dev(prompt_item(env, rec['same_scene_other_goal']), 'cuda')
+                comp_s, _, _, _ = ksp7_prepare(policy, dict(batch, obs=obs_s))
+                L['swap_full'].append(run(comp_s))
+                L['swap_goal_only'].append(run(_drop_keys(comp_s, comp_s['keep'].reshape(-1).bool().clone())))
+            meta['phase'].append(t / np.maximum(T, 1))
+            meta['ts'].append(ts.cpu().numpy())
+            meta['batch'].append(np.full(len(t), b))
+            if b % 20 == 0:
+                print(f'batch {b}: ' + ' '.join(f'{c}={L[c][-1].mean():.4f}' for c in conds), flush=True)
+        pk = per_key
+        extra = dict(per_key_summary=dict(
+            keys=len(pk),
+            mean_delta=float(np.mean([r['delta'] for r in pk])) if pk else None,
+            event_mean_delta=float(np.mean([r['delta'] for r in pk if r['event']])) if any(r['event'] for r in pk) else None,
+            nonevent_mean_delta=float(np.mean([r['delta'] for r in pk if not r['event']])) if any(not r['event'] for r in pk) else None,
+            frac_keys_delta_gt_1pct=float(np.mean([r['delta'] > 0.01 for r in pk])) if pk else None),
+            per_key=pk[:2000])
+        if clip is not None:
+            Lc = {c: np.concatenate(v) for c, v in L.items()}
+            d_full = Lc['swap_full'].mean() / Lc['true'].mean() - 1.0
+            d_goal = Lc['swap_goal_only'].mean() / Lc['goal_only'].mean() - 1.0
+            extra['goal_read_share'] = dict(delta_full=float(d_full), delta_goal_only=float(d_goal),
+                                            share=float(d_goal / d_full) if d_full != 0 else None)
+        summarize(args, L, meta, n_t, plan, info, 'true', extra)
+    finally:
+        env['stack'].close()
+
+
+def cmd_survivor(args):
+    """T4: per training prompt, which chunks the checkpoint's gate keeps in evaluation (and, if it keeps one, which):
+    event / first / last / relative position, log alpha margin top1 - top2."""
+    import torch
+    from omegaconf import OmegaConf
+    cfg = OmegaConf.load(args.run / 'resolved_config.yaml')
+    env = build_ksp7(cfg, args.run)
+    try:
+        policy, info = load('ksp7', args.ckpt, args.bpp_root)
+        enc = policy.obs_encoder
+        enc.progress = PROGRESS
+        bd = env['batched']
+        rows = []
+        for name in sorted(bd._plans):
+            for pidx in bd._plans[name][2]:
+                prompt = to_dev(prompt_item(env, int(pidx)), 'cuda')
+                with _nograd(), torch.autocast('cuda', dtype=torch.bfloat16):
+                    comp = enc.compile_prompt(policy._prep_prompt(prompt))
+                keep = comp['keep'].reshape(-1).bool().cpu()
+                la = comp['log_alpha'].reshape(-1).float().cpu()
+                n = keep.numel()
+                ev = (torch.as_tensor(prompt['metadata']['ksp7_event_index']).reshape(-1) >= 0).cpu()
+                top = la.topk(min(2, n)).values
+                kept = torch.nonzero(keep).reshape(-1).tolist()
+                rows.append(dict(task=name, prompt=int(pidx), n=n, kept=kept, kept_frac=len(kept) / n,
+                                 kept_events=int((keep & ev).sum()), events=int(ev.sum()),
+                                 top1=int(la.argmax()), top1_event=bool(ev[int(la.argmax())]),
+                                 top1_rel=int(la.argmax()) / max(n - 1, 1), top1_is_last=int(la.argmax()) == n - 1,
+                                 top1_is_first=int(la.argmax()) == 0,
+                                 margin=float(top[0] - top[1]) if n > 1 else None,
+                                 log_alpha_range=[float(la.min()), float(la.max())]))
+        R = rows
+        res = dict(ckpt=str(args.ckpt), prompts=len(R), load_info=info,
+                   kept_frac_mean=float(np.mean([r['kept_frac'] for r in R])),
+                   top1_event_rate=float(np.mean([r['top1_event'] for r in R])),
+                   event_base_rate=float(np.sum([r['events'] for r in R]) / max(1, np.sum([r['n'] for r in R]))),
+                   top1_last_rate=float(np.mean([r['top1_is_last'] for r in R])),
+                   top1_first_rate=float(np.mean([r['top1_is_first'] for r in R])),
+                   top1_rel_hist=np.histogram([r['top1_rel'] for r in R], bins=5, range=(0, 1))[0].tolist(),
+                   margin_median=float(np.median([r['margin'] for r in R if r['margin'] is not None])),
+                   rows=R)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(res, indent=1, default=str))
+        print(json.dumps({k: v for k, v in res.items() if k != 'rows'}, indent=1, default=str))
+    finally:
+        env['stack'].close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('clip', 'pa', 'pb', 'pc', 'pe'))
+    ap.add_argument('cmd', choices=('clip', 'pa', 'pb', 'pc', 'pe', 'pdrop', 'survivor'))
     ap.add_argument('--run', type=Path, required=True, help='training run dir (resolved_config.yaml, selection.json)')
     ap.add_argument('--ckpt', type=Path)
     ap.add_argument('--kind', default='bpp', choices=('bpp', 'ksp7'), help='pa only: checkpoint family')
-    ap.add_argument('--clip', type=Path, help='pa only: output of the clip subcommand')
+    ap.add_argument('--clip', type=Path, help='pa (required) / pdrop (optional, adds the goal-read share): output of clip')
     ap.add_argument('--bpp-root', type=Path, default=Path('/home/guanchenhao/BPP'))
     ap.add_argument('--batches', type=int, default=200)
     ap.add_argument('--seed', type=int, default=0)
@@ -782,7 +927,12 @@ def main():
                          'leak = L_prior / L_posterior - 1 from the two npz files (same batches and noise)')
     ap.add_argument('--live-scaffold', action='store_true',
                     help="KSP7 probes (P-a'): scaffold reads keys as in training with p_drop = 0")
+    ap.add_argument('--legacy-v75', action='store_true',
+                    help='checkpoint trained with v7.5 code (C0, C0-full): rebuild with the v7.5 encoder defaults')
     args = ap.parse_args()
+    if args.legacy_v75:
+        import ksp7.encoder as _E
+        _E.DEFAULT_KSP7.update(goal_unbiased=False, eq_enable=False, gate_mode='hc', rec_enable=False)
     global GRAD_ON, PROGRESS, FIX_TAU, LIVE_SCAFFOLD, WINDOW
     if args.grad_on:
         GRAD_ON = True
@@ -790,7 +940,8 @@ def main():
         PROGRESS, FIX_TAU = float(args.progress), True
     LIVE_SCAFFOLD = bool(args.live_scaffold)
     WINDOW = args.window
-    {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc, 'pe': cmd_pe}[args.cmd](args)
+    {'clip': cmd_clip, 'pa': cmd_pa, 'pb': cmd_pb, 'pc': cmd_pc, 'pe': cmd_pe, 'pdrop': cmd_pdrop,
+     'survivor': cmd_survivor}[args.cmd](args)
 
 
 if __name__ == '__main__':

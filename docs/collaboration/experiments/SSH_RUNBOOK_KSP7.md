@@ -218,6 +218,33 @@ Gates (write `results/K7_P1f_<gate>.md`; STOP only on a failed gate):
 * **G-c** (v7.6 low data): ≥ 67.6 % (1000 paired), geometry alive at 1.0T, kept/n ∈ [0.3, 0.5]; the recovery claim also
   needs P1–P4 success ≥ BPP on ≥ 3 of 4 perturbations (else deferred to the hard-window run, not blocking the SOTA run).
 
+### Phase 1g — after the G-b collapse (2026-10-14; `design/v7_6_decision_fable.md` §8, spec `design/v7_6_spec.md` items 10–12)
+Single seed 0. Code ≥ the v7.7 commit; `pytest -q ksp7/tests` first (new: soft top-k exact budget, no-collapse Adam
+simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_geo, E_geo_noise, E_comp_A/B, S2_nc from
+2009f4e) are rebuilt with their own gate automatically (no `cfg_version` → legacy); v7.5 (C0) checkpoints: probes with
+`--legacy-v75`, evals from `0e9a10f`.
+1. **Now — SOTA line does not wait:** start **`S2_nc`** (v7.6 without budget = E_geo config; ws6, 13 ep) on the first 6
+   free GPUs → 1000-episode paired eval (protocol of Phase 1f) → gate **G-c** (≥ 67.6 %, geometry alive at 1.0T).
+   If G-a′ passes later, the noise goes into the full-data run (`S2_nc_noise`), not into a restart of this one.
+2. **Now — stop `E_comp_B`** (same budget, same flip; report its last decile in `K7_P1f_Gb.md`). Its GPUs:
+   * T1/T2: `k7_probes.py pdrop --kind ksp7 --legacy-v75 --run <C0-full run> --ckpt <C0-full final> --clip <clip.json>
+     --batches 100 --out results/k7_p1g/T1_pdrop_c0full.json` (per-key / event / non-event drop, goal-only, goal-read share);
+   * T4: `k7_probes.py survivor --run <E_comp_A run> --ckpt <E_comp_A latest.ckpt> --progress 0.307 --out .../T4_survivor.json`;
+   * then the 1000-episode paired eval queue.
+   * T5 (CPU, ≈ 15 min): `rec_oracle.py --run <a Combination run dir> --out results/k7_p1g/T5_rec_oracle.json`.
+   **T5 decides E_comp_C:** launch only if `events_vs_random` ≤ 0.8 (events reconstruct the demo clearly better than
+   random keys at similar count); otherwise STOP and report (the reconstructor needs more inputs, §8.4).
+3. **When C0 Chain frees A g0–5 (≈ 14:10 UTC):** **`E_comp_C`** (v7.7: soft top-k + L_rec, smoke schedule, ws6,
+   `--stop-after-epoch 6`) and **`E_comp_C_hw`** (+ hard window, ws2, 6 ep) on 2 more GPUs.
+   Gate **G-b′** (E_comp_C at 0.46T): kept/n = 0.4 ± 0.05 (structural), `kept_event_recall` ≥ 0.8, `rec_fidelity`
+   (L_rec(kept)/L_rec(all)) ≤ 1.3, cell loss ≤ 1.03 × C0-full@ep6, Δ_ss ≥ 0.9 × +236 %; report H_q, H_p.
+   Gate **G-hw** (E_comp_C_hw): H_q ≤ 1.5 and H_p ≤ 1.5 by 0.46T, P-b′ nearest-after ≥ 25 %, cell loss ≤ 1.03 × E_comp_C;
+   if it fails on loss → `E_comp_C_ent`.
+4. Full data: **v7.6-nc full-data** (`S2_nc` or `S2_nc_noise`, 50 demos/task) when G-c passes; **v7.7 full-data** (`S2`
+   or `S2_hw`) when G-b′ passes. Paper config = v7.7 if its success ≥ v7.6-nc − 1 pt, else v7.6-nc (compression reported
+   at the ρ* where it is free). Full-data C0 (insurance) continues as scheduled.
+Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
+
 ### Phase 2 — main low-data runs (seed 0) — PRIORITY ORDER (user decision 2026-10-13: prove the full method works
 and beats SOTA first; ablations, S1 and analysis come only after that)
 1. **S2 Combination** full run (official 13 epochs), the full v7.3.1 method. Evaluate the final EMA: clean ≥ 500

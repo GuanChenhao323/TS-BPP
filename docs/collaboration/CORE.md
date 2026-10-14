@@ -91,6 +91,12 @@
 - [x] 第三轮与 Fable 商讨（`design/v7_6_decision_fable.md` §7）：单 seed 不加训练 seed，改为加大配对评测（1000 episode、两组 init、逐任务表）；
   v7.6 保留并加三处修改：key 位姿噪声（让视觉 gap 在恢复/UMI 场景下必需）、预算优化器修正（λ_max 10, η 1e-2，失败则 top-k）、
   硬窗口作为"失败后重定位"的候选机制（闸门 G-hw）；立即在 C0-full 和 BPP 上跑 P1–P4 扰动恢复评测。
+- [x] 闸门 G-b 失败（`results/K7_P1f_Gb.md`）：0.2T 时所有门控同时从全开翻到全关，保留 1/n，无法恢复；且保留 1 个 key 时 l_diff 不变。
+- [x] 第四轮与 Fable（§8）→ **v7.7 压缩**：门控居中有界 + 每个 prompt 精确阈值（soft top-k，不可能坍缩，无对偶变量）；
+  "保留哪些"由 prompt 自重建损失 L_rec 决定（能否从保留的 key 重新生成 demo 动作，AWE/MDL 思路）。
+  诚实结论：在 Combination 上动作损失不需要中间 key，压缩不能靠动作损失证明；key 选择的论据 = 重建准则、Chain 顺序、UMI 不可行段。
+- [ ] 进行中（手册 Phase 1g）：S2_nc（v7.6 无压缩）低数据正式训练立即开跑（SOTA 主线不等压缩）；T1/T2/T4/T5 廉价诊断；
+  T5 通过后跑 E_comp_C（v7.7）冒烟 → 闸门 G-b′。
 - 诚实结论：目前 +4.4 来自"本体感受 gap 读目标"，key 选择、定位、视觉关系 gap、恢复、变速、UMI 都还没有证据。
 - 旧条目：Phase 1c（v7.3 冒烟，旧提交）→ 报告 → v7.3.1 短冒烟；SSH 侧 GPU 同步优化分支待在最新 cvpr27-dev 上 rebase 后合并。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。
