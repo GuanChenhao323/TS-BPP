@@ -878,3 +878,51 @@ def test_hard_window_arm_runs():
     comp = enc.compile_prompt(prompt)
     cond, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
     assert torch.isfinite(cond).all()
+
+
+# ---------------------------------------------------------------------------------------- v7.6 round 3 (Fable §7)
+def test_key_pose_noise_training_only_and_shared():
+    enc = build_encoder(2, gap_noise_p=1.0, eq_enable=False)
+    enc.train()
+    enc.progress = 0.3
+    prompt, n = make_prompt()
+    comp = enc.compile_prompt(prompt)
+    cur = enc.encode_current(make_obs())
+    _, _, width_now, pose_now = cur
+    enc._gap_drop_reuse = False
+    g1, _ = enc._prop_gap(comp, pose_now, width_now)                       # fresh draw
+    g1b, _ = enc._prop_gap(comp, pose_now, width_now, apply_dropout=False)  # t-1 style call reuses it
+    assert torch.allclose(g1, g1b)
+    enc.eval()
+    g0, _ = enc._prop_gap(comp, pose_now, width_now)
+    assert not torch.allclose(g0, g1)                                       # noise only in training
+    enc.train()
+    enc._gap_drop_reuse = False
+    g2, _ = enc._prop_gap(comp, pose_now, width_now)
+    assert not torch.allclose(g1, g2)                                       # new step -> new draw
+
+
+def test_gate_topk_keeps_ceil_rho_n():
+    enc = build_encoder(2, gate_topk=True, gate_topk_rho=0.4, eq_enable=False)
+    enc.train()
+    enc.progress = 0.3
+    prompt, n = make_prompt()
+    enc._topk_rho = 0.5
+    comp = enc.compile_prompt(prompt)
+    assert int(comp['keep'].sum()) == max(1, math.ceil(0.5 * n))
+    assert comp['is_event'] is not None and comp['is_event'].shape[0] == n
+    enc.eval()
+    with torch.no_grad():
+        comp = enc.compile_prompt(prompt)
+    assert int(comp['keep'].sum()) == max(1, math.ceil(0.4 * n))
+
+
+def test_eq_every_skips_when_not_due():
+    enc = build_encoder(2)
+    enc.train()
+    enc.progress = 0.3
+    prompt, _ = make_prompt()
+    enc._eq_due = False
+    assert 'l_eq_corr' not in enc.compile_prompt(prompt)
+    enc._eq_due = True
+    assert 'l_eq_corr' in enc.compile_prompt(prompt)

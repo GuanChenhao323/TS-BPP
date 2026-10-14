@@ -142,3 +142,106 @@ and P-b′ ≥ 25 % at ≤ 3 % loss cost, it goes into the Chain v7.6 config.
   gate input is the lever, not the budget.
 * Three parallel full runs plus smokes saturate both machines; the Chain data transfer and `fix_mtimes` must be complete
   before h 0 (report §7.4).
+
+## 7. Round 3 (single seed, plan + method re-check) — Fable, 2026-10-14
+User decisions in force: single seed (seed 0) everywhere; prove the full method and beat SOTA first; no fallback.
+
+### 7.1 What single seed changes (concrete)
+Not more training seeds — more EVAL evidence per checkpoint, and the honest reading of a 4.4-pt gap:
+* **Paired 1000-episode evals** for every headline number: 100 inits × 10 held-out tasks, ours and BPP on the SAME inits
+  (BPP `r0_native` has 500; add the 500 new inits), task-stratified paired bootstrap, per-task paired table. Half-width
+  drops from ±5 to ≈ ±3.5 pt; the claim is "paired Δ with CI" plus per-task consistency (how many of 10 tasks improve),
+  not a point estimate. Two EVAL init-sets (seed 2, seed 3) are legitimate under a single training seed; report both.
+* **PACE 10 × 10** reported as protocol-matched, never relied on (100 episodes).
+* **Final EMA checkpoint only, chosen before evaluation** (no selection on eval); the ep-4/6/8 copies are diagnostics.
+* **Per-task swings get a failure taxonomy** (wrong-object / wrong-place / grasp-fail / timeout per task; the eval
+  runner logs events): a single seed cannot distinguish variance from a mechanism, a taxonomy can.
+* The same protocol on Chain (paired with BPP R1 Chain on identical inits).
+
+### 7.2 Plan sanity (A)
+* **E_geo_noH → replaced by E_geo_noise** (same GPU, same 2 epochs): an H′ ablation has no value while the priority is
+  the full method; the GPU goes to the new augmentation of §7.3 (key-pose noise), which must be judged before the v7.6
+  low-data launch at h ≈ 9.
+* **Full-data C0 insurance: keep.** A g0–5 are idle from h ≈ 5 to h ≈ 16 otherwise; if v7.6 passes G-c, the C0 full-data
+  run is the "v7.5" row (no visual path, no compression) the paper needs anyway; if v7.6 fails a gate, it is the SOTA
+  attempt. Full-data v7.6 starts at h ≈ 16 on B.
+* **C0 Chain on C0 code: keep.** It debugs the Chain pipeline (data, prompt plans, eval) 7 h earlier than v7.6 could, and
+  it gives the "goal read only" Chain number that v7.6's program must beat; the paper's Chain row comes from v7.6 Chain
+  (starts on B after the full-data v7.6 launch, or on A after full-data C0; W3 at the latest).
+* **Missing from the plan — add now, cheap, decisive for goal (2):** the recovery eval already exists
+  (`eval_run.py --perturbation P1..P4`, `ksp/eval/perturbations.py`). Run P1–P4 on **C0-full and BPP R1** on A g6 right
+  after the BPP Chain eval (≈ 3 GPU-h): success under perturbation, re-localisation accuracy, time-to-relocalise. This
+  tells us TODAY whether a diffuse prior can recover at all, and calibrates the hard-window decision (§7.3.3).
+* **Budget code must be corrected before E_comp launches** (§7.4 item 1): with λ_max = 0.1 the dual variable saturates
+  long before it can move log α against Adam-normalised noise (the same slowness as λ*), and G-b would fail for a reason
+  that is not the method.
+* L_eq re-encodes 2n images per camera (original non-augmented + warped): +12 %, not +6 %. Run it on odd steps (CF swap on
+  even steps) → +6 %; the equivariance signal does not need every step.
+
+### 7.3 Method re-check (B): honest answers
+**7.3.1 Geometry — L_eq is necessary but not sufficient.** It keeps the association alive (content matching under known
+non-identity transforms) and calibrates the IRLS; it does not make the visual gap NEEDED. On clean LIBERO demos the
+visual gap adds little over the proprio gap (objects are where the prompt's key poses say, up to cm placement noise), so
+even a healthy visual path will be lightly used — and on LIBERO that is the truth, not a flaw. Where it is needed is
+exactly the two project goals: (i) **recovery** — after a knocked object or a failed grasp the prompt's grasp pose is
+WRONG and only the relation "where the bowl is now vs in the key frame" is right; (ii) **UMI** — SLAM-to-robot
+registration errors and human-demo placement noise make every proprio gap biased by cm. Clean demos never train this.
+**Add key-pose noise (zero compute):** during training, with p = 0.5 per prompt, perturb the prompt's key poses used in
+γ (both t and t−1, same offsets) by a common frame offset δt ~ N(0, 2 cm)³, δR ~ N(0, 3°) (misregistration) plus a
+per-key jitter N(0, 1 cm)³ (placement noise); clean at test. The proprio gap becomes a coarse pointer and the visual gap
+the residual — the division of labour the spec promised — and B1/B2 become measurable. Flags `gap_noise_p=0.5,
+gap_noise_frame_m=0.02, gap_noise_frame_deg=3, gap_noise_key_m=0.01`. Arm E_geo_noise now; adopted into the v7.6
+low-data launch if its clean-probe read ≥ 0.9 × E_geo and clean cell loss ≤ 1.03 × E_geo.
+**7.3.2 Compression — the budget is an operating point, not a discovery; say so.** ρ* = 0.4 is arbitrary as a constant;
+it is honest as a knob, and success vs ρ* ∈ {0.3, 0.4, 0.5, 1.0} is the redundancy analysis (W3). The redundancy
+SIGNAL is already the right one and does not need a new module: a key is redundant when the action loss is indifferent
+to it — the gate's log α only receives "keep" pressure from keys the decoder/prior use; under the budget the indifferent
+ones go first. Transfer to UMI infeasible segments comes through the feasibility mask (their chunks never explain executed
+actions, so nothing defends them). A "predictability"/surprise-based key score would be a second mechanism and a second
+paper; not now. What must change is the optimiser side (§7.4 item 1) and the read-out: report WHICH keys are kept against
+the event frames (grasp/release recall) — that is the claim "learns key states", not kept/n.
+**7.3.3 Re-localisation — the mechanism exists, the sharpness does not.** The prior p has no clock input (only gaps,
+E[r], m), the filter has back-jump ε and κ = 1, prior-window sampling trains the decoder on p's window; so p CAN move back
+after a perturbation — if p is sharp. H_p = 2.2 at 1.0T means it is not, and a diffuse belief cannot relocalise. Root
+cause §0.5: a diffuse window is free because L_diff rewards it through the bias. Therefore the **hard window is not an
+ablation arm but the candidate mechanism for goal (2)**; E_comp_B decides it at h ≈ 12 (criteria: H_q ≤ 1.5 and H_p ≤
+1.5 by 0.46T, P-b′ nearest-after ≥ 25 %, cell loss ≤ 1.03 × E_comp_A). If it passes it goes into the full-data v7.6 run
+(h ≈ 16) and the v7.6 Chain run; the h-9 low-data Combination run is repeated with it in W3 (5 h) so that one config
+carries every table. If it fails on loss, the replacement is an entropy price on q, β_H·H(q) ramped 0 → 0.05 on the
+compression clock (one line), judged the same way. No training-time state perturbation is added: LIBERO demos cannot be
+re-rendered, and the recovery EVAL (P1–P4, now scheduled) is the deliverable; key-pose noise (7.3.1) is the training-time
+proxy that does exist.
+**7.3.4 Does v7.6 stand?** Yes, with the three amendments: key-pose noise (arm → adopt), budget optimiser fix, hard window
+as the goal-(2) candidate with its gate. The honest paper if the window never sharpens on LIBERO: configuration-gap
+prompting + budgeted keys + recovery on UMI; the ordinal program is then a Chain/UMI claim, decided by those runs.
+
+### 7.4 Code changes for Opus (in order)
+1. **Budget optimiser (before E_comp launches):** `budget_lambda_max` 0.1 → 10, `budget_eta` 1e-3 → 1e-2; log `budget_lambda`,
+   `rho_hat`, `rho_target` per decile; G-b fallback rule: if λ_d saturates at the cap with ρ̂ > ρ* + 0.1 at pc 0.35, switch
+   to straight-through top-⌈ρ* n⌉ gating on log α (`budget_mode='topk'`) and rerun E_comp_A.
+2. **Key-pose noise** in `_prop_gap`: flags above; one frame offset + per-key jitter per prompt, shared by the t and t−1
+   gaps and by the swap read of the same step; training only. Variant `E_geo_noise` = `E_geo` + noise.
+3. **L_eq every 2nd step** (`eq_every=2`, odd steps; CF on even steps) — step time back to ≈ +6 %.
+4. **Recovery eval now:** `eval_run.py --policy-kind ksp7 --perturbation P1..P4` on C0-full and BPP R1 (A g6, after the
+   BPP Chain eval); report success, re-localisation accuracy (belief argmax vs the perturbed stage), time-to-relocalise.
+5. **1000-episode paired eval tooling:** 100 inits × 10 tasks with a second init seed; BPP re-eval on the same inits;
+   per-task paired table + taxonomy in the summary script.
+6. **Kept-key read-out:** log per prompt which chunks are kept vs the event frames (grasp/release recall) once pruning
+   starts; include in the E_comp_A probe.
+7. Diagnostics: per-decile `log_scale` (both cams, fine) and ‖proj_c.weight‖_F to settle the collapse pathway for the
+   write-up.
+8. Hard-window gate wiring: `E_comp_B` criteria of §7.3.3 in the probe queue; entropy-price flag `q_entropy_beta` as the
+   fallback (default 0).
+
+### 7.5 Revised schedule (16 A100; A g0–7, B g0–7; h from launch) and gates
+| h | A | B |
+|---|---|---|
+| 0–5 | g0–5 **E_comp_A** (ws6, 6 ep, smoke schedule; budget fix in) · g6 BPP R1 Chain paired eval (≈ 2 h) → **P1–P4 recovery eval C0-full + BPP** (≈ 3 h) · g7 **E_geo** (2 ep ws1) | g0–5 **C0 Chain seed 0** (C0 code, ws6, 7 ep) · g6 **E_geo_noise** (2 ep ws1) · g7 **E_comp_B** (ws1 → 6 ep is too slow: run at ws2 on g6–7 once E_geo_noise ends, h 4 → lands h ≈ 12) |
+| 5–9 | g0–5 E_comp_A → probes (G-b, h ≈ 7); then **full-data C0 Combination** (ws6, ≈ 11 h) · g6 recovery eval cont. · g7 E_geo/E_geo_noise probes (G-a, h ≈ 5) | g0–5 Chain → eval 1000 paired (h ≈ 7–9) · g6–7 E_comp_B |
+| 9–16 | full-data C0 cont. · g6–7: C0-full 1000-episode paired eval (second init set) + BPP on the new inits | g0–5 **v7.6 low-data Combination** (H′ + L_eq + budget [+ noise if G-a′]) ws6 13 ep (h 9–14) → eval 1000 paired (h 14–16) · g6–7 E_comp_B → gate **G-hw** (h ≈ 12) |
+| 16–27 | full-data C0 → eval (h 20–22) · g6–7 **v7.6 Chain** prep; start v7.6 Chain here when free (h ≈ 22, 6.5 h) | g0–5 **full-data v7.6 Combination** (+ hard window if G-hw) if **G-c** (≥ 67.6 %, geometry alive, kept/n ∈ [0.3, 0.5]); else v7.6′ fix · g6–7 P1–P4 on v7.6 low-data |
+Gates: **G-a** (h 5) as before, on E_geo AND E_geo_noise (noise adopted if read ≥ 0.9 × E_geo, clean cell loss ≤ 1.03 ×).
+**G-b** (h 7): kept/n ∈ 0.4 ± 0.1 at 0.46T with λ_d < cap, grasp/release-key recall ≥ 0.8 among kept keys, cell loss ≤
+1.03 × C0-full@ep6, Δ_ss ≥ 0.9 × +236 %. **G-hw** (h 12): §7.3.3. **G-c** (h 16): as before, plus P1–P4 recovery success ≥
+BPP's on at least 3 of 4 perturbations (otherwise the recovery claim is deferred to the hard-window rerun, not the
+SOTA run). Reports `results/K7_P1f_<gate>.md`; STOP only on a failed gate.

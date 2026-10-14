@@ -421,6 +421,15 @@ def paired_comparison(ref: Sequence[dict], other: Sequence[dict], *, keys=PAIR_K
     res = st.paired_bootstrap_diff(a, b, strata=[r["task_uid"] for r, _ in pairs], n_boot=n_boot, seed=seed)
     res["unmatched_ref"] = len(ref) - len(pairs)
     res["unmatched_other"] = len(other) - len(pairs)
+    # v7.6 r3 §7.1: per-task paired table (single training seed -> report per-task consistency, not only the mean)
+    per: Dict[str, List[Tuple[float, float]]] = defaultdict(list)
+    for (r, _), x, y in zip(pairs, a, b):
+        per[str(r["task_uid"])].append((x, y))
+    table = {t: dict(n=len(v), ref=float(np.mean([x for x, _ in v])), other=float(np.mean([y for _, y in v])),
+                     diff=float(np.mean([y - x for x, y in v]))) for t, v in sorted(per.items())}
+    res["per_task"] = table
+    res["tasks_improved"] = sum(1 for v in table.values() if v["diff"] > 0)
+    res["tasks_worse"] = sum(1 for v in table.values() if v["diff"] < 0)
     return res
 
 

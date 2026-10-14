@@ -38,7 +38,10 @@ DEFAULT_TRAIN7 = dict(
     eq_weight_corr=0.1, eq_weight_fit=0.1, eq_weight_fine=0.05,     # association equivariance L_eq
     keep_budget=0.4,               # Lagrangian budget on the expected kept fraction (None = v7.5 fixed price lambda*)
     budget_ramp=(0.2, 0.5),        # rho*(pc): 1.0 -> keep_budget over this compression-clock interval
-    budget_eta=1e-3, budget_lambda_max=0.1, budget_ema=100,
+    budget_eta=1e-2, budget_lambda_max=10.0, budget_ema=100,      # r3 §7.4.1: 0.1 cap saturated before log alpha moved
+    budget_mode='dual',            # 'dual' (Lagrangian) | 'topk' (r3 fallback: straight-through top-ceil(rho* n), needs gate_topk)
+    eq_every=2,                    # r3 §7.4.3: L_eq on odd steps only (CF swap on even steps) -> +6 % step time
+    q_entropy_beta=0.0,            # r3 §7.3.3 fallback: entropy price beta_H * H(q), ramped on the compression clock
     cf_every=2,                                                                    # F2 per-sample hinge, deterministic steps
     cf_late_phase=0.4, cf_low_t_frac=0.2, cf_low_t_share=0.5,                      # v7.3.1: weight where the goal is readable
     hard_negatives=None, hard_frac=0.7,                                            # F2 {task_name: [3 neighbours]}
@@ -344,6 +347,11 @@ class KSP7Policy(DiffusionUnetPolicy):
                     done_ok = t_q >= (T_q - float(c['done_margin']))
         if self.training and c['use_cf'] and c['prefill_bank'] and not self._prefilled:
             self._prefill()
+        if self.training:
+            s_ = self._ksp_step_value()
+            ee = max(1, int(c['eq_every']))
+            enc._eq_due = (ee == 1) or (s_ % ee == ee - 1)
+            enc._topk_rho = getattr(self, '_topk_rho_host', None) if c['budget_mode'] == 'topk' else None
         comp = enc.compile_prompt(self._prep_prompt(prompt))
         nactions = self.normalizer['action'].normalize(batch['action'])
         current = enc.encode_current(obs)
@@ -432,6 +440,14 @@ class KSP7Policy(DiffusionUnetPolicy):
             if c['keep_budget'] is None:
                 lam = _lin(pc, c['lambda_ramp'][0], c['lambda_ramp'][1], 0.0, c['lambda_star']) if unlocked else 0.0
                 loss = loss + lam * comp['gate_penalty']
+            elif c['budget_mode'] == 'topk':
+                if not enc.cfg.get('gate_topk', False):
+                    raise ValueError("budget_mode='topk' needs the encoder flag gate_topk=True")
+                lam = 0.0
+                rho_target = (_lin(pc, c['budget_ramp'][0], c['budget_ramp'][1], 1.0, float(c['keep_budget']))
+                              if unlocked else 1.0)
+                self._topk_rho_host = rho_target                              # used by the next compile
+                logs.update(rho_hat=comp['pi'].sum().detach() / max(1, int(comp['n'])), rho_target=rho_target)
             else:
                 # v7.6 §2.2: "how many" is a budget (dual ascent), "which" is learned by the gate
                 lam = float(self.budget_lambda.item())
@@ -445,7 +461,14 @@ class KSP7Policy(DiffusionUnetPolicy):
                     new = float(self.budget_lambda.item()) + float(c['budget_eta']) * (
                         float(self.budget_rho_ema.item()) - rho_target)
                     self.budget_lambda.fill_(min(max(new, 0.0), float(c['budget_lambda_max'])))
-                logs.update(rho_hat=rho_hat.detach(), rho_target=rho_target)
+                logs.update(rho_hat=rho_hat.detach(), rho_target=rho_target, budget_lambda=self.budget_lambda.detach().float())
+            if float(c['q_entropy_beta']) > 0 and q is not None:
+                beta_h = (_lin(pc, c['budget_ramp'][0], c['budget_ramp'][1], 0.0, float(c['q_entropy_beta']))
+                          if unlocked else 0.0)
+                if beta_h > 0:
+                    h_q = -(q * torch.log(q.clamp_min(1e-8))).sum(1).mean()
+                    loss = loss + beta_h * h_q
+                    logs['beta_h'] = beta_h
             if 'l_eq_corr' in comp:
                 l_eq = (c['eq_weight_corr'] * comp['l_eq_corr'] + c['eq_weight_fit'] * comp['l_eq_fit']
                         + c['eq_weight_fine'] * comp['l_eq_fine'])
@@ -531,6 +554,19 @@ class KSP7Policy(DiffusionUnetPolicy):
                             compress_shift=(shift if unlocked else None), bank=len(self._cf_bank),
                             bank_mb=round(self._bank_mb(), 1), gate_clock=enc.gate_clock() if hasattr(enc, 'gate_clock') else None,
                             hard_used=(self._cf_stats['hard'] / max(1, self._cf_stats['swaps'])))
+                if hasattr(enc, 'log_scale') and hasattr(enc, 'proj_c'):
+                    # r3 §7.4.7: collapse pathway diagnostics (correspondence temperature, projection norm)
+                    with torch.no_grad():
+                        for ci_, k_ in enumerate(enc.rgb_keys):
+                            logs[f'log_scale_{ci_}'] = float(enc.log_scale[ci_])
+                            logs[f'proj_c_norm_{ci_}'] = float(enc.proj_c[k_].weight.norm())
+                        logs['log_scale_f'] = float(enc.log_scale_f)
+                ev = comp.get('is_event')
+                if ev is not None and int(ev.sum()) > 0:
+                    kp = comp['keep'].reshape(-1).bool()
+                    logs.update(kept_event_recall=float((kp & ev).sum()) / float(ev.sum()),
+                                kept_event_share=float((kp & ev).sum()) / max(1.0, float(kp.sum())),
+                                event_share=float(ev.float().mean()))
                 if hasattr(enc, 'composer_tau'):
                     logs.update(composer_tau=enc.composer_tau(), scaffold_drop=enc.scaffold_drop())
                 for k in ('e_att', 'e_ego', 'e_obj', 'conf'):

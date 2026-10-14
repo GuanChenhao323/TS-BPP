@@ -88,6 +88,9 @@
   H′ 采用、硬窗口作为备选臂。C0-full 记为"v7.5 Combination seed 0"。
 - [ ] 进行中（24 h 计划，手册 Phase 1f；用户决定只用 seed 0）：C0 Chain + BPP R1 Chain 配对评测；v7.6 几何/压缩冒烟（闸门 G-a/G-b）；
   之后全量数据 C0（保险）+ v7.6 低数据 Combination（闸门 G-c）。
+- [x] 第三轮与 Fable 商讨（`design/v7_6_decision_fable.md` §7）：单 seed 不加训练 seed，改为加大配对评测（1000 episode、两组 init、逐任务表）；
+  v7.6 保留并加三处修改：key 位姿噪声（让视觉 gap 在恢复/UMI 场景下必需）、预算优化器修正（λ_max 10, η 1e-2，失败则 top-k）、
+  硬窗口作为"失败后重定位"的候选机制（闸门 G-hw）；立即在 C0-full 和 BPP 上跑 P1–P4 扰动恢复评测。
 - 诚实结论：目前 +4.4 来自"本体感受 gap 读目标"，key 选择、定位、视觉关系 gap、恢复、变速、UMI 都还没有证据。
 - 旧条目：Phase 1c（v7.3 冒烟，旧提交）→ 报告 → v7.3.1 短冒烟；SSH 侧 GPU 同步优化分支待在最新 cvpr27-dev 上 rebase 后合并。
 - [ ] 待做：B10 Perceiver-K 对照；key-swap 在 1/3、2/3 进度处探测（审查 M7）；全量数据 selection（W4 前问用户）。

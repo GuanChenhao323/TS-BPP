@@ -92,6 +92,13 @@ VARIANTS = {
     'S2_budget03': (dict(stage=2), dict(keep_budget=0.3), {}),
     'S2_budget05': (dict(stage=2), dict(keep_budget=0.5), {}),
     'B24_fixed_price': (dict(stage=2), dict(keep_budget=None), {}),          # v7.5 lambda* price (with L_eq + H')
+    # v7.6 round 3 (design/v7_6_decision_fable.md §7)
+    'E_geo_noise': (dict(stage=2, gap_noise_p=0.5), dict(keep_budget=None), {}),   # E_geo + key-pose noise (G-a')
+    'E_comp_A_topk': (dict(stage=2, gate_topk=True), dict(use_floor=0.05, budget_ramp=(0.1, 0.3), budget_mode='topk'), {}),
+    'E_comp_ent': (dict(stage=2), dict(use_floor=0.05, budget_ramp=(0.1, 0.3), q_entropy_beta=0.05), {}),   # G-hw fallback
+    'S2_noise': (dict(stage=2, gap_noise_p=0.5), {}, {}),                    # v7.6 + noise (if G-a')
+    'S2_hw': (dict(stage=2, hard_window=True), {}, {}),                      # v7.6 + hard window (if G-hw)
+    'S2_noise_hw': (dict(stage=2, gap_noise_p=0.5, hard_window=True), {}, {}),
 }
 
 

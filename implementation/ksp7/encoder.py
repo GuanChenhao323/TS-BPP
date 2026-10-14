@@ -77,7 +77,14 @@ DEFAULT_KSP7: Dict = dict(
     # ---- v7.6 (docs/collaboration/design/v7_6_decision_fable.md §2) ----
     eq_enable=True,                # association equivariance L_eq on the prompt's post frames (stage 2, training)
     eq_rot_deg=15.0, eq_scale=(0.85, 1.15), eq_trans=0.15, eq_fine=True,
-    hard_window=False,             # arm: straight-through hard key sample from q (window = k with 0.2 on k +- 1)
+    hard_window=False,
+    # v7.6 round 3 (Fable §7.3.1): key-pose noise on the gamma poses (training only; clean at test). With prob p per
+    # prompt: common frame offset (misregistration) dt ~ N(0, frame_m)^3, dR ~ N(0, frame_deg) about the key centroid,
+    # plus per-key jitter N(0, key_m)^3 (placement noise); shared by the t and t-1 gaps and the swap read of the step.
+    gap_noise_p=0.0, gap_noise_frame_m=0.02, gap_noise_frame_deg=3.0, gap_noise_key_m=0.01,
+    # v7.6 round 3 §7.4.1 fallback: straight-through top-ceil(rho* n) gating on log alpha (policy budget_mode='topk');
+    # gate_topk_rho = the kept fraction used at evaluation (= keep_budget)
+    gate_topk=False, gate_topk_rho=0.4,             # arm: straight-through hard key sample from q (window = k with 0.2 on k +- 1)
     abs_pos_scale=5.0,
 )
 
@@ -233,6 +240,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         self.probe_mix_window: Optional[torch.Tensor] = None   # diagnostics (P-b'): fixes the progress / ego mixture
         self._gap_drop: Optional[torch.Tensor] = None
         self._gap_drop_reuse = False
+        self._gap_noise: Optional[dict] = None      # v7.6 r3 key-pose noise of the current step
+        self._eq_due = True                          # set by the policy (L_eq every eq_every-th step)
+        self._topk_rho: Optional[float] = None       # set by the policy in budget_mode='topk' (training)
         self.compiled: Optional[dict] = None
         self.belief: Optional[torch.Tensor] = None
         self.transition = (0.6, 0.3, 0.1)
@@ -351,6 +361,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         n = int(torch.as_tensor(meta['ksp7_n']).reshape(-1)[0])
         post_idx = torch.as_tensor(meta['ksp7_post_index']).reshape(-1).long().to(self.device)
         cp = torch.as_tensor(meta['ksp7_changepoint']).reshape(1, -1).float().to(self.device)
+        ev = meta.get('ksp7_event_index') if hasattr(meta, 'get') else None
+        is_event = (torch.as_tensor(ev).reshape(-1).to(self.device) >= 0) if ev is not None else None
         if not cfg['use_changepoint_feature']:
             cp = torch.zeros_like(cp)
         obs = prompt['obs']
@@ -420,6 +432,17 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 # forward = hard keep; backward through sigmoid(log alpha) for EVERY chunk (no one-way ratchet)
                 sur = torch.sigmoid(log_alpha)
                 z = z + (sur - sur.detach())
+        if cfg['gate_topk'] and cfg['use_gate'] and not fixed:
+            rho = self._topk_rho if self.training else float(cfg['gate_topk_rho'])
+            if rho is not None and rho < 1.0:
+                # v7.6 r3 fallback: exactly ceil(rho n) keys (highest log alpha); straight-through to every chunk
+                kk = max(1, min(n, int(math.ceil(float(rho) * n))))
+                top_idx = log_alpha.topk(kk, dim=1).indices
+                keep = torch.zeros_like(keep).scatter_(1, top_idx, True)
+                z = keep.float()
+                if self.training:
+                    sur = torch.sigmoid(log_alpha)
+                    z = z + (sur - sur.detach())
         if self.training:
             # same rule without reading keep back to the host: if nothing is kept, keep the argmax chunk (first max)
             top = torch.arange(keep.shape[1], device=keep.device) == log_alpha.argmax(dim=1, keepdim=True)
@@ -433,11 +456,12 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                    w_first=widths_first, w_post=widths_post, coarse=coarse, fine=fine, s1sp=s1sp,
                    gate_penalty=(pi.sum() if (cfg['use_gate'] and not fixed) else pi.sum() * 0.0), beta=beta,
                    # v7.4: key configurations (absolute, never tokenised; only differences to the current pose are)
+                   is_event=is_event,
                    R_post=rot6d_to_matrix(ori[post_idx]), t_post=pos[post_idx],
                    R_first=rot6d_to_matrix(ori[first]), t_first=pos[first],
                    abs_first=torch.cat([pos[first] * cfg['abs_pos_scale'], ori[first] - self.i6.to(ori.dtype),
                                         grip[first] * cfg['grip_scale']], dim=-1))
-        if self.stage == 2 and self.training and update_stats and cfg['eq_enable']:
+        if self.stage == 2 and self.training and update_stats and cfg['eq_enable'] and self._eq_due:
             out.update(self._equivariance(obs, post_idx))
         if compact:
             out = self._compact(out)
@@ -458,6 +482,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         out['coarse'] = {k: v[idx] for k, v in c['coarse'].items()}
         out['fine'] = c['fine'][idx] if c['fine'] is not None else None
         out['s1sp'] = {k: v[idx] for k, v in c['s1sp'].items()}
+        if c.get('is_event') is not None:
+            out['is_event'] = c['is_event'][idx]
         return out
 
     # ------------------------------------------------------------------------------------------- v7.6 L_eq
@@ -553,8 +579,10 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         cfg = self.cfg
         R_now, t_now = pose_now[0], pose_now[1]
         feats = []
-        for R_k, t_k, w_k in ((comp['R_post'], comp['t_post'], comp['w_post']),
-                              (comp['R_first'], comp['t_first'], comp['w_first'])):
+        keys = ((comp['R_post'], comp['t_post'], comp['w_post']), (comp['R_first'], comp['t_first'], comp['w_first']))
+        if self.training and float(cfg['gap_noise_p']) > 0:
+            keys = self._noisy_keys(comp, keys, fresh=(apply_dropout and not self._gap_drop_reuse))
+        for R_k, t_k, w_k in keys:
             dt, dR = pose_gap(R_now.float(), t_now.float(), R_k.float(), t_k.float(), cfg['gap_frame'])
             dt = dt.clamp(-1.0, 1.0)
             r6 = dR[..., :2, :].reshape(*dR.shape[:-2], 6) - self.i6.to(dR.dtype)
@@ -575,6 +603,34 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 self._gap_drop = drop
             gam = gam * (~drop).float()[:, None, None]
         return gam, drop
+
+    def _noisy_keys(self, comp: dict, keys: tuple, fresh: bool) -> tuple:
+        """v7.6 r3 §7.3.1 key-pose noise. One draw per training step (the true read, fresh=True); the t-1 gap and the
+        swap read of the same step reuse it (per-key jitter redrawn only if the swap prompt has another n)."""
+        cfg = self.cfg
+        R_post, t_post = keys[0][0], keys[0][1]
+        n, dev = t_post.shape[0], t_post.device
+        st = self._gap_noise
+        if fresh or st is None:
+            on = bool(torch.rand(()) < float(cfg['gap_noise_p']))
+            w = torch.randn(3, device=dev) * math.radians(float(cfg['gap_noise_frame_deg']))
+            K = torch.zeros(3, 3, device=dev)
+            K[0, 1], K[0, 2], K[1, 2] = -w[2], w[1], -w[0]
+            K = K - K.T
+            st = dict(on=on, dR=torch.linalg.matrix_exp(K), dt=torch.randn(3, device=dev) * float(cfg['gap_noise_frame_m']),
+                      jit=torch.randn(n, 3, device=dev) * float(cfg['gap_noise_key_m']))
+            self._gap_noise = st
+        if not st['on']:
+            return keys
+        if st['jit'].shape[0] != n:
+            st = dict(st, jit=torch.randn(n, 3, device=dev) * float(cfg['gap_noise_key_m']))
+        dR, dt, jit = st['dR'], st['dt'], st['jit']
+        c = t_post.float().mean(0)
+        out = []
+        for R_k, t_k, w_k in keys:
+            t2 = (t_k.float() - c) @ dR.T + c + dt + jit
+            out.append((dR @ R_k.float(), t2, w_k))
+        return tuple(out)
 
     def _gp_tokens(self, gam: torch.Tensor, drop: torch.Tensor, dtype) -> torch.Tensor:
         gp = self.gap_prop_tok(gam.to(self.gap_prop_tok[0].weight.dtype)).to(dtype)        # (B, n, d)

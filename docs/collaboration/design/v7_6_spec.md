@@ -20,3 +20,15 @@ Variants: `S2` / `S1` = v7.6; `S2_v75` = C0 exactly; `E_geo` (C0 + H′ + L_eq);
 (v7.6 with the smoke schedule: unlock floor 0.05, budget ramp pc 0.1–0.3; run to 6 epochs ws6); `E_comp_B` (+ hard
 window); `S2_budget03/05`; `B24_fixed_price`. Assumption to check once: the ViT eval transform does not crop (otherwise
 the warp target needs the crop map) — L_fit on held-out transforms < 0.05 confirms it.
+
+## Round 3 deltas (`v7_6_decision_fable.md` §7; single seed)
+5. **Key-pose noise** (`gap_noise_p`, default 0 = arm; `E_geo_noise`/`S2_noise` use 0.5): per prompt, frame offset
+   N(0, 2 cm)/N(0, 3°) about the key centroid + per-key jitter N(0, 1 cm) on the γ key poses; one draw per step shared by
+   the t and t−1 gaps and the swap read; training only. Purpose: proprio gap = coarse pointer, visual gap = residual
+   (recovery, UMI registration).
+6. **Budget optimiser**: η 1e-2, λ_max 10 (0.1 saturated before log α could move); `budget_lambda` logged. Fallback
+   `budget_mode='topk'` + encoder `gate_topk` (straight-through top-⌈ρ* n⌉; eval keeps ⌈`gate_topk_rho` n⌉) = `E_comp_A_topk`.
+7. **L_eq every 2nd step** (`eq_every=2`, odd steps; CF swap on even steps).
+8. **Hard window = the re-localisation candidate** (gate G-hw), fallback entropy price `q_entropy_beta` (`E_comp_ent`).
+9. Logs: `kept_event_recall` / `kept_event_share` (gripper-event chunks among kept keys), `log_scale_*`, `proj_c_norm_*`.
+   Eval: `paired_comparison` adds `per_task`, `tasks_improved`, `tasks_worse`.

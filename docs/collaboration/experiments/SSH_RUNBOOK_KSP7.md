@@ -186,24 +186,35 @@ Decision doc `design/v7_5_decision_fable.md` (§4 matrix/criteria/decision table
   BPP R1, timeout/stop failure class not inflated.
 Report `results/K7_P1e_v75_matrix.md` (one row per run + C0-full checkpoints + the §4.4 decision-table outcome); STOP.
 
-### Phase 1f / Phase 2 start — 24-h schedule (rev. 2026-10-14; `design/v7_6_decision_fable.md` §4–§5; spec `design/v7_6_spec.md`)
-**User decision: single seed (seed 0) only, like BPP — no extra seeds.** C0-full = **v7.5 Combination seed 0, low data
-(20+5 demos/task), full official schedule** (main result #1, 68.6 %). E_geo and E_comp run in parallel. Machine A = 0414, B = 1012.
-* **C0 code = exact checkout `0e9a10f`** (separate worktree): B g0–5 **C0 Chain seed 0** (ws6, official 7 ep; Chain data +
-  `fix_mtimes` + sha256 complete first) → eval (≥ 500 + PACE 10×10). A g6: **BPP R1 Chain paired eval** (both prompt time
-  domains, ≥ 500), then the C0-full no-GPU read-outs R1–R3 (decision doc §3).
-* **Full-data C0 Combination** (50 demos/task, `0e9a10f`, ws6, 13 ep): prepare the full-data selection on CPU NOW and
-  report plan/sidecar paths; start on A g0–5 as soon as `E_comp_A` frees them (or earlier if the selection is ready first
-  and E_comp_A is moved to B after the Chain run).
-* **v7.6 code (≥ the v7.6 commit; `pytest -q ksp7/tests` first), all seed 0, in parallel from h 0:**
-  A g0–5 **`E_comp_A`** (ws6, `--stop-after-epoch 6`); A g7 **`E_geo`** (2 ep, ws1); B g6 **`E_geo_noH`** (2 ep, ws1) then
-  B g6–7 **`E_comp_B`** (ws2, 6 ep).
-  Gate **G-a** (after E_geo): agentview conf ≥ 0.25, static_map ≥ 0.7, no tie signature, wrist bottom-centre 3 ≥ 0.6,
-  read ≥ 0.9 × C0's Δ, cell loss ≤ 1.03 × C0, L_fit (held-out) < 0.05.
-  Gate **G-b** (after E_comp_A at ep 6): kept/n ∈ 0.4 ± 0.1 at 0.46T, cell loss ≤ 1.03 × C0-full@ep6, Δ_ss ≥ 0.9 × +236 %.
-* If G-a and G-b pass: **v7.6 low-data Combination** (`S2`, ws6, 13 ep) on the first 6 free GPUs. Gate **G-c**: ≥ 67.6 %
-  with geometry alive at 1.0T and kept/n ∈ [0.3, 0.5] → full-data v7.6.
-Report each gate as `results/K7_P1f_<gate>.md`; STOP only if a gate fails (then report and wait).
+### Phase 1f / Phase 2 start — 24-h schedule (rev. 2 2026-10-14; `design/v7_6_decision_fable.md` §4–§5 and **§7 round 3**)
+**Single training seed (seed 0) everywhere (user decision).** Evidence comes from larger PAIRED evals instead (§7.1).
+C0-full = v7.5 Combination seed 0, low data (20+5 demos/task), full official schedule (68.6 %). Machine A = 0414, B = 1012.
+Code: C0 runs = exact checkout `0e9a10f` (own worktree); everything else ≥ the round-3 commit (`pytest -q ksp7/tests` first).
+
+**Eval protocol for every headline number (§7.1):** final EMA only (chosen before eval); `--n-inits 100` × 10 held-out
+tasks (= 1000 episodes) with `--seed 2` (the existing 500 + 500 new inits) AND a second init set `--seed 3`; BPP R1 re-run on
+the SAME inits; `eval_analyze.py compare --ref <bpp> --runs <ours>` (task-stratified paired bootstrap; now prints
+`per_task`, `tasks_improved/worse`) + `taxonomy` / `pace` per run. PACE 10×10 reported, never relied on.
+
+| h | A (0414) | B (1012) |
+|---|---|---|
+| 0–5 | g0–5 **`E_comp_A`** (ws6, `--stop-after-epoch 6`) · g6 **BPP R1 Chain** paired eval (≈ 2 h) → **P1–P4 recovery eval on C0-full and BPP R1** (`eval_run.py --perturbation P1..P4`, ≈ 3 h; then `eval_analyze.py recovery` + `reloc`) · g7 **`E_geo`** (2 ep ws1) | g0–5 **C0 Chain seed 0** (`0e9a10f`, ws6, 7 ep; Chain data + `fix_mtimes` + sha256 first) · g6 **`E_geo_noise`** (2 ep ws1) · g7 free → see h 4 |
+| 4–12 | | g6–7 **`E_comp_B`** (hard window; ws2, 6 ep) once E_geo_noise ends → gate **G-hw** (h ≈ 12) |
+| 5–9 | g0–5 E_comp_A probes → **G-b** (h ≈ 7); then **full-data C0 Combination** (`0e9a10f`, 50 demos/task, ws6, 13 ep; prepare the selection on CPU NOW) · g7 E_geo / E_geo_noise probes → **G-a / G-a′** (h ≈ 5) | g0–5 Chain → 1000-episode paired eval (h ≈ 7–9) |
+| 9–16 | full-data C0 cont. · g6–7 C0-full 1000-episode paired eval on the second init set + BPP on the new inits | g0–5 **v7.6 low-data Combination**: `S2` (or `S2_noise` if G-a′ passes), ws6, 13 ep → 1000 paired eval (h 14–16) |
+| 16–27 | full-data C0 → eval (h 20–22) · then **v7.6 Chain** (same variant as B's run) | g0–5 **full-data v7.6 Combination** (+ hard window = `S2_hw` / `S2_noise_hw` if G-hw) if **G-c** · g6–7 P1–P4 on the v7.6 low-data checkpoint |
+
+Gates (write `results/K7_P1f_<gate>.md`; STOP only on a failed gate):
+* **G-a** (E_geo): agentview conf ≥ 0.25, static_map ≥ 0.7, no tie signature, wrist bottom-centre 3 ≥ 0.6, read ≥ 0.9 × C0's Δ,
+  cell loss ≤ 1.03 × C0, L_fit (held-out) < 0.05; also log `log_scale_*`, `proj_c_norm_*` per decile.
+  **G-a′** (E_geo_noise): noise adopted if its CLEAN probe read ≥ 0.9 × E_geo and clean cell loss ≤ 1.03 × E_geo.
+* **G-b** (E_comp_A, ep 6): kept/n ∈ 0.4 ± 0.1 at 0.46T with `budget_lambda` < 10 (cap), `kept_event_recall` ≥ 0.8
+  (grasp/release chunks among kept keys), cell loss ≤ 1.03 × C0-full@ep6, Δ_ss ≥ 0.9 × +236 %. If λ_d sits at the cap with
+  ρ̂ > ρ* + 0.1 at pc 0.35 → rerun as **`E_comp_A_topk`** (straight-through top-⌈ρ* n⌉) and report.
+* **G-hw** (E_comp_B): H_q ≤ 1.5 and H_p ≤ 1.5 by 0.46T, P-b′ nearest-after ≥ 25 %, cell loss ≤ 1.03 × E_comp_A. If it fails
+  on loss → **`E_comp_ent`** (entropy price β_H·H(q), 0 → 0.05 on the compression clock), judged the same way.
+* **G-c** (v7.6 low data): ≥ 67.6 % (1000 paired), geometry alive at 1.0T, kept/n ∈ [0.3, 0.5]; the recovery claim also
+  needs P1–P4 success ≥ BPP on ≥ 3 of 4 perturbations (else deferred to the hard-window run, not blocking the SOTA run).
 
 ### Phase 2 — main low-data runs (seed 0) — PRIORITY ORDER (user decision 2026-10-13: prove the full method works
 and beats SOTA first; ablations, S1 and analysis come only after that)
