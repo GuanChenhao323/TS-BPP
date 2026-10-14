@@ -474,7 +474,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         """u (N, 2) positions in [-1, 1] (x, y) -> (N, g*g) bilinear weights over cell centres, valid mask (N,)."""
         gx = (u[:, 0] + 1) / 2 * g - 0.5
         gy = (u[:, 1] + 1) / 2 * g - 0.5
-        valid = (gx >= 0) & (gx <= g - 1) & (gy >= 0) & (gy <= g - 1)
+        eps = 1e-4                    # border cell centres land on 0 / g-1 only up to float rounding (fp32: ~1e-7)
+        valid = (gx >= -eps) & (gx <= g - 1 + eps) & (gy >= -eps) & (gy <= g - 1 + eps)
         x0, y0 = gx.floor().clamp(0, g - 1), gy.floor().clamp(0, g - 1)
         x1, y1 = (x0 + 1).clamp(max=g - 1), (y0 + 1).clamp(max=g - 1)
         fx, fy = (gx - x0).clamp(0, 1), (gy - y0).clamp(0, 1)
