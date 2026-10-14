@@ -301,3 +301,29 @@ def test_handle_overlength_modes():
     assert ok is cp and reason is None
     rec = pt.transform_record(pt.handle_overlength(cp, 50, "resample")[0])
     assert rec["n_chunks"] == 50 and len(rec["source_chunks"]) == 50 and rec["resampled"]
+
+
+# ------------------------------------------------------------------------------ v8 Protocol R (retry / mixed)
+def test_retry_backs_off_and_reapproaches_with_zero_net_motion():
+    a = random_actions(150, seed=3)
+    acts, frames, spans = pt.retry_sequence(a, which="first", retry_seconds=1.5)
+    (s, e), = spans
+    assert 0 <= s < e and e == 51
+    assert np.allclose(acts[:, :3].sum(0), a[:, :3].sum(0), atol=1e-6)     # back + forth cancels
+    assert len(acts) == len(a) + 2 * (e - s)
+    assert (acts[:e, 9] < 0).all() or (acts[s:e, 9] < 0).all()             # retreat with the gripper open
+    back = frames[e:e + (e - s)]
+    assert back[0] == e and back[-1] == s + 1 and (np.diff(back) == -1).all()
+    cp = pt.apply_transform("retry", a, seed=0)
+    assert cp.n_chunks > pt.chunk_identity(a).n_chunks and cp.meta["retry_spans"] == [[int(s), int(e)]]
+
+
+def test_inverse_delta_rotation_and_mixed_composes_frames():
+    a = random_actions(150, seed=4)
+    inv = pt._inverse_delta(a[7])
+    assert np.allclose(tw.rot6d_to_matrix(inv[3:9]) @ tw.rot6d_to_matrix(a[7, 3:9]), np.eye(3), atol=1e-6)
+    cp = pt.apply_transform("mixed", a, seed=5)
+    cp.validate()
+    assert cp.meta["retry_spans"] and cp.n_chunks >= pt.chunk_identity(a).n_chunks
+    assert (cp.frames >= 0).all() and (cp.frames < len(a)).all()
+    assert_raises(pt.TransformNotApplicable, pt.apply_transform, "retry", np.where(np.arange(10)[:, None] >= 0, a[:10], a[:10]) * np.r_[np.ones(9), 0.0] - np.r_[np.zeros(9), 1.0], seed=0)

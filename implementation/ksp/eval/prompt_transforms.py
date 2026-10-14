@@ -55,6 +55,7 @@ TRANSFORM_NAMES = (
     "delete_transit", "delete_event",
     "keep",
     "swap_transit", "swap_keys",
+    "retry", "retry_all", "mixed",
 )
 
 
@@ -250,6 +251,96 @@ def pauses(actions, seed: int, *, long: bool = False, n_pauses: int = 2, event_s
         lengths = [int(round(1.5 * control_hz)) for _ in where]
     spec = tw.WarpSpec(boundaries=[0, T], speeds=[1.0], pauses=list(zip(where, lengths)), offset=0)
     return warp_prompt(actions, spec, name, chunk, seed=int(seed), events_used=event_steps is not None)
+
+
+# ----------------------------------------------------------------------------
+# v8 Protocol R: retry surgery and the mixed "UMI-like" prompt
+# ----------------------------------------------------------------------------
+
+
+def _inverse_delta(action: np.ndarray) -> np.ndarray:
+    """Inverse of one delta action [dpos, rot6d, gripper]: -dpos, R^T, gripper held."""
+    out = np.array(action, dtype=np.float64, copy=True)
+    out[:3] = -out[:3]
+    out[3:9] = tw.matrix_to_rot6d(tw.rot6d_to_matrix(out[3:9]).T)
+    return out
+
+
+def _close_events(g: np.ndarray) -> List[int]:
+    """Steps where the gripper command switches open (< 0) -> closed (>= 0)."""
+    return [t for t in range(1, len(g)) if g[t - 1] < 0 <= g[t]]
+
+
+def retry_sequence(actions, *, which: str = "first", retry_seconds: float = 1.5, n_retries: int = 1,
+                   control_hz: int = CONTROL_HZ) -> Tuple[np.ndarray, np.ndarray, List[List[int]]]:
+    """Image-consistent retry: before a grasp at step e the demonstrator approaches, backs off along the same path
+    (real frames e..s shown in reverse with inverted delta actions, gripper open) and approaches again (s..e).
+    The retreat never crosses the previous gripper opening, so no carried object moves. Returns the full-rate
+    (actions (T', 10), source frames (T',), [[s, e], ...])."""
+    a = _check_actions(actions).astype(np.float64)
+    T = len(a)
+    g = a[:, 9]
+    closes = _close_events(g)
+    if not closes:
+        raise TransformNotApplicable("retry needs a gripper closing in the prompt")
+    targets = closes[:1] if which == "first" else closes
+    L = max(1, int(round(float(retry_seconds) * control_hz)))
+    acts: List[np.ndarray] = []
+    frames: List[int] = []
+    spans: List[List[int]] = []
+    prev = 0
+    for e in targets:
+        opens = [t for t in range(prev + 1, e) if g[t - 1] >= 0 > g[t]]
+        floor = max(prev, opens[-1] if opens else prev)
+        s = max(floor, e - L)
+        for t in range(prev, e):
+            acts.append(a[t])
+            frames.append(t)
+        if e - s >= 2:
+            for _ in range(max(1, int(n_retries))):
+                for t in range(e - 1, s - 1, -1):          # back off: frame t+1 -> t
+                    acts.append(_inverse_delta(a[t]))
+                    frames.append(t + 1)
+                for t in range(s, e):                      # approach again
+                    acts.append(a[t])
+                    frames.append(t)
+            spans.append([int(s), int(e)])
+        prev = e
+    for t in range(prev, T):
+        acts.append(a[t])
+        frames.append(t)
+    if not spans:
+        raise TransformNotApplicable("retry: no approach segment of >= 2 steps before a grasp")
+    return np.asarray(acts), np.asarray(frames, np.int64), spans
+
+
+def retry(actions, seed: int, *, which: str = "first", retry_seconds: float = 1.5, n_retries: int = 1,
+          chunk: int = CHUNK) -> ChunkedPrompt:
+    """R3: approach -> retreat -> approach before the first (or every) grasp; no persistent effect is added."""
+    T = len(_check_actions(actions))
+    acts, frames, spans = retry_sequence(actions, which=which, retry_seconds=retry_seconds, n_retries=n_retries)
+    name = "retry" if which == "first" else "retry_all"
+    return _from_warp(acts.astype(np.float32), frames, chunk,
+                      dict(name=name, n_frames=T, n_warped_steps=int(len(acts)), chunk=chunk, seed=int(seed),
+                           retry_spans=spans, retry_seconds=float(retry_seconds), n_retries=int(n_retries)))
+
+
+def mixed(actions, seed: int, *, event_steps=None, chunk: int = CHUNK) -> ChunkedPrompt:
+    """R5 'UMI-like': retry before the first grasp, then two short pauses and an in-range piecewise tempo
+    (LogUniform(0.5, 2.5), 2-5 segments) applied on top; frames are composed through both maps."""
+    T = len(_check_actions(actions))
+    a1, f1, spans = retry_sequence(actions, which="first")
+    rng = _rng(seed, "mixed")
+    T1 = len(a1)
+    where = _transit_pause_positions(T1, 2, rng, None, margin=CONTROL_HZ)
+    spec = tw.sample_warp_spec(T1, rng, n_segments=(2, 5), speed_range=(0.5, 2.5), pause_prob=0.0, offset_max=0)
+    spec = tw.WarpSpec(boundaries=spec.boundaries, speeds=spec.speeds,
+                       pauses=[(int(t), int(round(1.5 * CONTROL_HZ))) for t in where], offset=0)
+    warped, idx = tw.warp_actions(a1, spec)
+    frames = f1[np.asarray(idx, np.int64)]
+    info = dict(name="mixed", n_frames=T, n_warped_steps=int(len(warped)), chunk=chunk, seed=int(seed),
+                retry_spans=spans, warp=_spec_meta(spec))
+    return _from_warp(warped, frames, chunk, info)
 
 
 # ----------------------------------------------------------------------------
@@ -542,6 +633,11 @@ def apply_transform(name: str, actions: np.ndarray, *, seed: int, params: Option
         cp = apply_keep(actions, method=method, fraction=float(p.get("fraction")), seed=seed,
                         application=p.get("application", "delete"), event_steps=event_steps,
                         scores=keep_scores, chunk=chunk)
+    elif name in ("retry", "retry_all"):
+        cp = retry(actions, seed, which="first" if name == "retry" else "all",
+                   retry_seconds=float(p.get("retry_seconds", 1.5)), n_retries=int(p.get("n_retries", 1)), chunk=chunk)
+    elif name == "mixed":
+        cp = mixed(actions, seed, event_steps=event_steps, chunk=chunk)
     elif name in ("swap_transit", "swap_keys"):
         if other_actions is None:
             raise TransformNotApplicable(f"{name} needs a second same-task demo")

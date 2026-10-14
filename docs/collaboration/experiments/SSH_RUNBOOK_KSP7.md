@@ -264,6 +264,22 @@ simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_ge
    at the ρ* where it is free). Full-data C0 (insurance) continues as scheduled.
 Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
 
+### Phase 3 / E0 — v8 falsification matrix (2026-10-14; `experiments/V8_PLAN.md`; START NOW, eval only)
+PI decision: main line = v8 (EKP, `design/v8_insight_fable.md`). Only necessary experiments.
+* **Stop:** `E_comp_C` (cancel), full-data C0 (cancel), `S2_nc --window-source prior` (skip). `E_comp_C_hw`: finish only if
+  < 2 h left, no evals. Finish: S2_nc default eval, C0 Chain paired eval.
+* **Code ≥ the commit adding `retry` / `retry_all` / `mixed` to `ksp.eval.prompt_transforms`** (`pytest -q
+  ksp/tests/test_eval_prompt_transforms.py` first).
+* **Models:** BPP R1 Combination, BPP R1 Chain, C0-full Combination (`--policy-kind ksp7 --ksp7-legacy-v75`),
+  C0 Chain (`0e9a10f` checkpoint, same flag). Same inits (`--seed 2 --n-inits 50`, 500 episodes per condition),
+  same prompt episodes, transform seed = default (paired).
+* **Conditions:** `--prompt-transform` identity (reuse the existing paired clean runs if they used the same inits),
+  `pause_long`, `speed_0.5`, `retry`, `mixed`; `--perturbation P2 --perturbation-param distance_m=0.08`, `P3`,
+  and `P4` on Chain. (P1 and P2-4 cm on Combination exist from Phase 1h — do not rerun.)
+* **Read-outs:** `eval_analyze.py compare --ref <model clean> --runs <model condition>` (paired drop), `taxonomy`,
+  `recovery` / `reloc` for P-conditions, and for BPP `--log-attention` on `retry` and `pause_long` (attention mass on
+  the inserted chunks). Report `results/K8_E0_falsification.md` with the GO / PARTIAL / NO-GO rule of V8_PLAN.md.
+
 ### Phase 1h — method review (2026-10-14; `design/v7_6_decision_fable.md` §11, Fable round 7)
 Protocol unchanged (BPP's fixed LIBERO init states; no object-displacement eval for now — user decision).
 Code ≥ the round-7 commit; `pytest -q ksp7/tests` first. Do NOT restart runs already going (S2_nc, E_comp_C, …).
