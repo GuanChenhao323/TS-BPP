@@ -107,3 +107,24 @@ def test_press_without_motion_is_an_effect_and_set_down_regrasp_merges():
     assert [p['reason'] for p in ep.pairs] == [None, 'merged']
     y = ep.labels([50, 85, 100, 150])
     assert y[:, 0].tolist() == [1, 0, 1, 0] and y[:, 1].tolist() == [0, 0, 0, 1]   # holding in either span
+
+
+def test_round5_touch_terminal_grasp_merge_radius_and_inbound():
+    # a touch (closed 15 steps, nothing moves) before the real grasp elsewhere -> 'touch'
+    a, pos, ori = demo(T=170, close=80, open_=140, extra_closes=[(30, 45)])
+    pos[25:50, 1] = 0.2                                                      # touched something 20 cm away
+    ep = effect_plan(a, pos, ori)
+    assert [p['reason'] for p in ep.pairs] == ['touch', None]
+    # the knob is held until the end -> G F for every such demo
+    a, pos, ori = demo(T=170, close=150, open_=170)
+    assert effect_plan(a, pos, ori).kinds.tolist() == [KIND_GRASP, KIND_FINAL]
+    # set down and re-grasped 8 cm away (bowl rim) -> merged with the 10 cm radius
+    T = 170
+    a = np.zeros((T, 10)); a[:, 3:9] = I6; a[:, 9] = -1.0
+    a[40:80, 9] = 1.0; a[95:140, 9] = 1.0
+    pos = np.zeros((T, 3)); pos[:, 2] = 0.1
+    pos[40:80, 0] = np.linspace(0, 0.1, 40); pos[80:95, 0] = np.linspace(0.1, 0.18, 15)
+    pos[95:140, 0] = np.linspace(0.18, 0.3, 45); pos[140:, 0] = 0.3
+    ep = effect_plan(a, pos, np.tile(I6, (T, 1)).astype(float))
+    assert ep.kinds.tolist() == [KIND_GRASP, KIND_RELEASE] and ep.pairs[1]['reason'] == 'merged'
+    assert ep.inbound.shape == (2, 4) and abs(ep.inbound[1, 0] - (0.3 - 0.0)) < 1e-6

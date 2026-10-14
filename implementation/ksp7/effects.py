@@ -39,7 +39,11 @@ MAX_KEYS = 8
 
 # min_travel_m / min_rot_deg are only reported (rule (b) dropped, §I)
 DEFAULT_EFFECT = dict(min_closed=10, min_travel_m=0.03, min_rot_deg=30.0, regrasp_radius_m=0.04, offset=10,
-                      final_gap=40, gripper_threshold=0.5, chunk=20, max_keys=MAX_KEYS)
+                      final_gap=40, gripper_threshold=0.5, chunk=20, max_keys=MAX_KEYS,
+                      # §J: weak no-motion rule (a 'touch': < 1 cm and < 10 deg while closed, not the last contact)
+                      touch_travel_m=0.01, touch_rot_deg=10.0,
+                      # §J: set-down-and-regrasp merge radius (bowls are grasped at the rim, ~10 cm across)
+                      merge_radius_m=0.10)
 
 
 @dataclass
@@ -53,6 +57,7 @@ class EffectPlan:
     partner: np.ndarray = None       # (n,) for a GRASP key the index of its RELEASE key, else -1
     pairs: List[Dict] = field(default_factory=list)       # every contact pair with its verdict
     hold: List = field(default_factory=list)              # per key: [(close, open), ...] holding spans (GRASP) or None
+    inbound: np.ndarray = None       # (n, 4) net EE displacement (m) and rotation (rad) from the previous key's event
 
     def labels(self, t) -> np.ndarray:
         """y (len(t), n): RELEASE / FINAL = achieved by step t; GRASP = holding (closed since c_k, not yet reopened)."""
@@ -117,7 +122,10 @@ def effect_plan(actions: np.ndarray, ee_pos: Optional[np.ndarray] = None, ee_ori
                 rot = _rot_angle_deg(ori[cs], ori[oe])
             if i + 1 < len(pairs):
                 ok_c = float(np.linalg.norm(pos[pairs[i + 1][0]] - pos[cs])) >= float(c['regrasp_radius_m'])
-        reason = None if (ok_a and ok_b and ok_c) else ('short' if not ok_a else 'regrasp')
+                # §J weak rule (b'): a touch moves nothing and does not turn the wrist; the last contact is exempt
+                ok_b = not (travel < float(c['touch_travel_m']) and
+                            (rot is None or rot < float(c['touch_rot_deg'])))
+        reason = None if (ok_a and ok_b and ok_c) else ('short' if not ok_a else 'regrasp' if not ok_c else 'touch')
         verdicts.append(dict(close=cs, open=oe, closed_steps=dur, travel_m=travel, rot_deg=rot,
                              effect=reason is None, reason=reason))
     # (d) merge "set down and picked up again" into one effect
@@ -125,12 +133,14 @@ def effect_plan(actions: np.ndarray, ee_pos: Optional[np.ndarray] = None, ee_ori
     for v in verdicts:
         if not v['effect']:
             continue
-        if effects and pos is not None and effects[-1][1] < T - 1 and \
-                float(np.linalg.norm(pos[v['close']] - pos[effects[-1][1]])) < float(c['regrasp_radius_m']):
-            effects[-1][1] = v['open']
-            effects[-1][2].append((v['close'], v['open']))
-            v['reason'] = 'merged'
-            continue
+        if effects and pos is not None and effects[-1][1] < T - 1:
+            dist = float(np.linalg.norm(pos[v['close']] - pos[effects[-1][1]]))
+            v['dist_to_prev_release_m'] = dist
+            if dist < float(c['merge_radius_m']):
+                effects[-1][1] = v['open']
+                effects[-1][2].append((v['close'], v['open']))
+                v['reason'] = 'merged'
+                continue
         effects.append([v['close'], v['open'], [(v['close'], v['open'])]])
     events, kinds, partner, hold = [], [], [], []
     for cs, oe, spans in effects:
@@ -144,7 +154,8 @@ def effect_plan(actions: np.ndarray, ee_pos: Optional[np.ndarray] = None, ee_ori
             kinds.append(KIND_RELEASE)
             partner.append(-1)
             hold.append(None)
-    if not events or (T - 1) - events[-1] > int(c['final_gap']):
+    # §J: a terminal GRASP that is never released (e.g. the knob is held at the end) always gets the FINAL key
+    if not events or kinds[-1] == KIND_GRASP or (T - 1) - events[-1] > int(c['final_gap']):
         events.append(max(0, T - 1 - int(c['offset'])))
         kinds.append(KIND_FINAL)
         partner.append(-1)
@@ -156,12 +167,20 @@ def effect_plan(actions: np.ndarray, ee_pos: Optional[np.ndarray] = None, ee_ori
         partner = [p if p < mk - 1 else -1 for p in partner[:mk - 1]] + [-1]
         hold = hold[:mk - 1] + hold[-1:]
     ev = np.asarray(events, dtype=np.int64)
+    inbound = np.zeros((len(ev), 4), dtype=np.float32)
+    if pos is not None:
+        prev = 0
+        for k, e in enumerate(ev):                 # path statistics, invariant to tempo, pauses and detours
+            inbound[k, :3] = pos[e] - pos[prev]
+            if ori is not None:
+                inbound[k, 3] = np.radians(_rot_angle_deg(ori[prev], ori[e]))
+            prev = int(e)
     off = int(c['offset'])
     pre = np.clip(ev - off, 0, T - 1)
     post = np.clip(ev + off, 0, T - 1)
     return EffectPlan(n=len(ev), event_steps=ev, pre_steps=pre, post_steps=post,
                       kinds=np.asarray(kinds, dtype=np.int64), T=T, pairs=verdicts,
-                      partner=np.asarray(partner, dtype=np.int64), hold=hold)
+                      partner=np.asarray(partner, dtype=np.int64), hold=hold, inbound=inbound)
 
 
 def to_prompt_plan(ep: EffectPlan, actions: np.ndarray, chunk: int = 20) -> PromptPlan:
@@ -182,7 +201,8 @@ def to_prompt_plan(ep: EffectPlan, actions: np.ndarray, chunk: int = 20) -> Prom
 
 def effect_metadata(ep: EffectPlan) -> Dict[str, np.ndarray]:
     return dict(ksp8_kinds=ep.kinds.astype(np.int64), ksp8_event_steps=ep.event_steps.astype(np.int64),
-                ksp8_partner=ep.partner.astype(np.int64))
+                ksp8_partner=ep.partner.astype(np.int64),
+                ksp8_inbound=(ep.inbound if ep.inbound is not None else np.zeros((ep.n, 4))).astype(np.float32))
 
 
 def aggregate_progress(y: np.ndarray, partner: np.ndarray) -> np.ndarray:

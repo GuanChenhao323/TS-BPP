@@ -584,3 +584,22 @@ Inputs: `k8_effect_stats` on all training demos (stove 0.35 label-valid; black-b
    expected on them in Tier 1 — stated in the paper.
 4. **Label-valid threshold 0.8 — a report, not a gate.** Rows without valid labels already train without L_g; never
    exclude tasks (it would change the training data vs BPP). After (1)+(2) expect ≥ 0.85 mean; log per task.
+
+---
+
+## J. Round 5 (E1 smoke) — Fable, 2026-10-14
+E1: labels/g/j all pass (eff_valid 0.986, g_acc 0.986, j_mae 0.034); l_diff 1.08× BPP at 2 ep, ratio falling
+(1.28× → 1.08×), vs v7.5 C0 Chain 1.6× in the same window.
+**(A) E2: GO NOW, no method change, in parallel with E0.** The 1.03× gate was written for a model with every chunk in
+memory; S8 keeps 2–4 keys and no transit path, so an 8 % loss gap at 0.15T with a falling ratio is expected, not a
+defect, and loss is not success (C0 Chain at 1.6× still ran). Do NOT add all-chunk tokens as unwindowed memory: it
+puts the redundant chunks back and voids the invariance claim. The only addition consistent with the thesis is the
+inbound-path summary per key (§C.2: net displacement, rotation, duration from the previous key — path *statistics*,
+not chunks); it is data-level (`to_prompt_plan`), ≈ 2 h. Run it as a 2-ep smoke on the idle 1012 GPUs while E2 Chain
+trains; adopt for E2 Combination only if it closes the gap to ≤ 1.03× with g_acc unchanged. E2 does not wait for E0:
+E0 decides the paper's framing (which rows are headline), not whether S8 must exist.
+**(B)** (i) accept: a terminal GRASP without release always gets FINAL (kinds G F). (ii) accept the weak rule: reject
+a contact only if travel < 1 cm AND rotation < 10° AND it is not the demo's last contact; log 'touch'. (iii) accept
+10 cm merge radius (rim grasps), with two guards: log every merge with its distances, and report the per-task kinds
+histogram; if a Chain task's valid rate drops after the change, a genuine effect was merged — revert to 4 cm for
+that suite. **(C)** parallel.

@@ -114,6 +114,7 @@ VARIANTS = {
     # v8 EKP (design/v8_insight_fable.md; experiments/V8_PLAN.md): effect keys + effect function g + progress j.
     # Ablation (a) "keys = all chunks" = S2_nc; (b) = S8_noprog; (c) history-trusting progress = eval flag --v8-history.
     'S8': (dict(V8_ENC), dict(V8_TRAIN), dict(mode='effect')),
+    'S8_path': (dict(V8_ENC, v8_inbound=True), dict(V8_TRAIN), dict(mode='effect')),   # §J arm: inbound path stats
     'S8_noprog': (dict(V8_ENC, v8_window_tau=1e6), dict(V8_TRAIN, effect_weight=0.0), dict(mode='effect')),
     'S2_noise': (dict(stage=2, gap_noise_p=0.5), {}, {}),
     'S2_hw': (dict(stage=2, hard_window=True), {}, {}),

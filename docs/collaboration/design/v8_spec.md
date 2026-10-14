@@ -25,3 +25,10 @@ Implemented inside the KSP7 code base (one encoder, flag `v8=True`; plan mode `e
 * Logs: `l_g`, `g_acc`, `j_mae`, `eff_valid` (fraction of labelled rows), `n_keys`. Eval traces: `effect` (B, n),
   `progress` (B,).
 * Tier 2 (later, only if E1/E3 need it): candidates ∪ pauses/turns filtered by g; non-gripper effects (stove, plate).
+
+## §J revision (after E1)
+Compiler: weak no-motion rule (reject a non-final contact with < 1 cm travel and < 10° rotation: 'touch'); merge radius
+10 cm (`merge_radius_m`); a terminal unreleased grasp always gets FINAL. `EffectPlan.inbound` (n, 4) = net EE
+displacement (m) and rotation (rad) from the previous key's event (tempo/pause/detour invariant) → metadata
+`ksp8_inbound` → optional `v8_inbound` arm (zero-initialised Linear added to the key's p token), variant `S8_path`.
+G-E1's loss clause waived for v8 (memory of 2–4 keys vs all chunks).

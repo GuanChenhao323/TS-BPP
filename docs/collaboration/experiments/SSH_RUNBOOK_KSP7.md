@@ -264,6 +264,24 @@ simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_ge
    at the ρ* where it is free). Full-data C0 (insurance) continues as scheduled.
 Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
 
+### Phase 3 / E2 — start now (Fable §J, after G-E1; supersedes the E1 "STOP on loss")
+* **G-E1's loss clause is waived for v8** (§J: the 1.03× gate assumed every chunk in memory; S8 keeps 2–4 keys; the
+  ratio fell 1.28× → 1.08× and C0 Chain ran at 1.6×). All other G-E1 items passed.
+* **Code:** ≥ the §J commit in a FRESH worktree (`pytest -q ksp7/tests/test_effects.py` → 7 passed; full `ksp7/tests` on
+  GPU). Compiler changes: weak no-motion rule (reject a contact only if < 1 cm AND < 10° AND not the last contact;
+  reason 'touch'), merge radius 10 cm (every merge logged with its distance), a terminal grasp never released always
+  gets FINAL. Re-run `k8_effect_stats.py` (both suites) and report per-task kinds histograms + label-valid rates;
+  if any Chain task's valid rate DROPS vs 32968cb because of a merge, set `ksp_data.plan.effect.merge_radius_m: 0.04`
+  for Chain and say so.
+* **E2 Chain now:** `S8` Chain, ws6, 7 ep, `--no-warp` on 1012 g0–5.
+* **In parallel, 2-ep smoke of the inbound-path arm:** `S8_path` Chain, ws2 on 1012 g6–7, `--stop-after-epoch 2`,
+  `--no-warp`; compare l_diff with E1 (S8) at the same steps. Adopt for **E2 Combination** (`S8_path` instead of `S8`)
+  only if it closes the gap to ≤ 1.03 × BPP with g_acc unchanged; otherwise E2 Combination = `S8`, 13 ep, ws6, as soon
+  as 6 GPUs are free.
+* E0 continues; it decides the headline framing, not whether E2 runs.
+* Engineering fix approved: point TMPDIR of training jobs to a local disk (the 94 dataloader-exit Tracebacks are NFS
+  `Device or resource busy`), committed separately.
+
 ### Phase 3 / E1 — v8 smoke (after E0 is running; spec `design/v8_spec.md`)
 1. `pytest -q ksp7/tests` (new: `test_effects.py`, v8 encoder/label tests in `test_ksp7_server.py`).
 2. CPU: prepare a Chain run dir with `--variant S8 --no-warp` and run `tools/ksp7/checks/k8_effect_stats.py --run <dir>

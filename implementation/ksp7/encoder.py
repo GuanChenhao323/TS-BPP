@@ -103,6 +103,7 @@ DEFAULT_KSP7: Dict = dict(
     # g_k = sigma(MLP(footprint-pooled post/pre similarities, confidence, gripper gap, gamma)); progress
     # j = sum_k prod_{i<=k} g_i; window on the pending key j (0-based) and the next one; no prior/posterior/filter.
     v8=False, v8_window_tau=0.5, v8_foot_tau=0.1, v8_grip_mask=0.3, v8_teacher_p=0.5,
+    v8_inbound=False,              # §J arm: per-key inbound path statistics (net displacement, rotation) in the key token
     rec_enable=True,               # v7.7 KeyReconstructor (prompt self-reconstruction L_rec; weight in the policy)             # arm: straight-through hard key sample from q (window = k with 0.2 on k +- 1)
     abs_pos_scale=5.0,
 )
@@ -227,6 +228,10 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.register_buffer('static_map', torch.full((2, g * g), 0.5))   # F4 M_c, EMA (not gradient-learned)
             self.fuse = nn.Linear(2 * c + 1, c)
             self.m_head = mlp(2 * c + 16 + G, 128, 1)
+            if cfg['v8'] and cfg['v8_inbound']:
+                self.inbound_tok = nn.Linear(4, d)
+                nn.init.zeros_(self.inbound_tok.weight)
+                nn.init.zeros_(self.inbound_tok.bias)
             if cfg['v8']:
                 # v8 effect function; NO gamma input (review: a pose gap makes g solvable without vision on a fixed
                 # layout) -> footprint similarities, confidence and the (masked) gripper gap only
@@ -428,7 +433,11 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         rel_in = torch.cat([rel[:, :3] * cfg['pos_scale_chunk'],
                             (rel[:, 3:] - self.i6.to(rel.dtype)) * cfg['rot_scale'],
                             grip[first] * cfg['grip_scale'], grip[post_idx] * cfg['grip_scale']], dim=-1)
-        p_tok = self.prop_tok(rel_in)                                          # (n, d)
+        p_tok = self.prop_tok(rel_in)
+        if cfg['v8'] and cfg['v8_inbound'] and hasattr(meta, 'get') and meta.get('ksp8_inbound') is not None:
+            inb = torch.as_tensor(meta['ksp8_inbound']).reshape(-1, 4).float().to(self.device)[:n]
+            inb = inb * torch.tensor([10.0, 10.0, 10.0, 1.0], device=inb.device)           # m -> dm, rad
+            p_tok = p_tok + self.inbound_tok(inb.to(self.inbound_tok.weight.dtype)).to(p_tok.dtype)                                          # (n, d)
         acts = prompt['action'].reshape(n, -1)
         if acts.shape[-1] != 200:
             raise ValueError(f'expected 20x10 actions per chunk, got {acts.shape}')

@@ -1109,3 +1109,15 @@ def test_v8_labels_validity_and_label_progress():
     out = KSP7Policy._v8_labels(dummy, meta, prompt, dict(n=n))
     assert out['valid'].tolist() == [True, True, False]
     assert out['label_j'][0] == n and out['label_j'][1] == 1 and torch.isnan(out['label_j'][2])
+
+
+def test_v8_inbound_arm_gets_gradients():
+    enc = build_v8_encoder(v8_inbound=True)
+    enc.train()
+    enc.progress = 0.5
+    prompt, ep = make_effect_prompt()
+    assert 'ksp8_inbound' in prompt['metadata']
+    comp = enc.compile_prompt(prompt)
+    cond, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
+    cond.float().pow(2).mean().backward()
+    assert enc.inbound_tok.weight.grad is not None and float(enc.inbound_tok.weight.grad.abs().sum()) > 0
