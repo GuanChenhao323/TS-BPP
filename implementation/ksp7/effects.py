@@ -1,0 +1,165 @@
+"""v8 (EKP) effect-key compiler, Tier 1 (pure numpy; design/v8_insight_fable.md §C.1, §G, §H).
+
+A prompt is compiled into its EFFECT keys: the scene states right after each persistent effect, plus the goal.
+Tier 1 detects effects from the prompt's own contact channel (gripper command) with a persistence rule:
+
+    contact pair (close c_i, next open o_i) is an effect iff
+      (a) the gripper stayed closed >= min_closed steps, and
+      (b) the end effector translated >= min_travel_m OR rotated >= min_rot_deg while closed
+          (it carried / pulled / turned something), and
+      (c) the NEXT closing does not happen within regrasp_radius_m of p(c_i) (a re-grasp at the same spot means
+          the earlier contact achieved nothing: failed grasp / retry).
+
+Keys (time order): a GRASP key at c_i and a RELEASE key at o_i for every effect pair (no release key if the
+demo never opens again), plus a FINAL key at the end unless the last release is within `final_gap` steps of the
+end (then that release key is the goal). Pauses, tempo, detours and back-off-and-retry segments produce no
+contact pair and therefore no key; failed grasps are removed by (a)-(c).
+
+Each key k has an event step e_k, a PRE frame (e_k - offset) and a POST frame (e_k + offset). The same compiler
+run on a query demo of the same task gives the self-supervised effect labels y_k(t) = [t >= e_k] (successful demos:
+an achieved effect persists; the grasp of an object counts as achieved once it has happened).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional
+
+import numpy as np
+
+from .prompt_plan import GRIPPER_INDEX, PromptPlan, _gripper_signs
+
+KIND_GRASP, KIND_RELEASE, KIND_FINAL = 0, 1, 2
+KIND_NAMES = ('grasp', 'release', 'final')
+MAX_KEYS = 8
+
+DEFAULT_EFFECT = dict(min_closed=10, min_travel_m=0.03, min_rot_deg=30.0, regrasp_radius_m=0.04, offset=10,
+                      final_gap=40, gripper_threshold=0.5, chunk=20, max_keys=MAX_KEYS)
+
+
+@dataclass
+class EffectPlan:
+    n: int
+    event_steps: np.ndarray          # (n,) e_k
+    pre_steps: np.ndarray            # (n,) e_k - offset (clipped)
+    post_steps: np.ndarray           # (n,) e_k + offset (clipped)
+    kinds: np.ndarray                # (n,) KIND_*
+    T: int
+    pairs: List[Dict] = field(default_factory=list)       # every contact pair with its verdict
+
+    def labels(self, t) -> np.ndarray:
+        """y (len(t), n) = effect k achieved by step t (query-demo self-supervision)."""
+        t = np.asarray(t, dtype=np.int64).reshape(-1, 1)
+        return (t >= self.event_steps.reshape(1, -1)).astype(np.float32)
+
+
+def _rot_angle_deg(r6_a: np.ndarray, r6_b: np.ndarray) -> float:
+    from ksp.data.timewarp import rot6d_to_matrix
+    ra, rb = rot6d_to_matrix(r6_a), rot6d_to_matrix(r6_b)
+    c = (np.trace(ra.T @ rb) - 1.0) / 2.0
+    return float(np.degrees(np.arccos(np.clip(c, -1.0, 1.0))))
+
+
+def contact_pairs(actions: np.ndarray, threshold: float = 0.5) -> List[tuple]:
+    """[(close step, open step or T-1 if it never opens)] from the gripper command (+1 close, -1 open)."""
+    a = np.asarray(actions, dtype=np.float64)
+    T = len(a)
+    s = _gripper_signs(a, threshold)
+    closes = [t for t in range(1, T) if s[t - 1] < 0 < s[t]]
+    if T and s[0] > 0:
+        closes = [0] + closes
+    opens = [t for t in range(1, T) if s[t - 1] > 0 > s[t]]
+    out = []
+    for c in closes:
+        nxt = [o for o in opens if o > c]
+        out.append((int(c), int(nxt[0]) if nxt else T - 1))
+    return out
+
+
+def effect_plan(actions: np.ndarray, ee_pos: Optional[np.ndarray] = None, ee_ori: Optional[np.ndarray] = None,
+                cfg: Optional[dict] = None) -> EffectPlan:
+    """Tier-1 effect keys of one demonstration (raw (T, 10) actions; ee_pos (T, 3) m and ee_ori (T, 6) rot6d at the
+    same steps; without ee_pos rule (b) and (c) are skipped and every long-enough contact is an effect)."""
+    c = dict(DEFAULT_EFFECT)
+    c.update(cfg or {})
+    a = np.asarray(actions, dtype=np.float64)
+    if a.ndim != 2 or a.shape[1] <= GRIPPER_INDEX or len(a) == 0:
+        raise ValueError(f'expected raw (T, 10) actions, got {a.shape}')
+    T = len(a)
+    pos = None if ee_pos is None else np.asarray(ee_pos, dtype=np.float64).reshape(T, -1)[:, :3]
+    ori = None if ee_ori is None else np.asarray(ee_ori, dtype=np.float64).reshape(T, -1)[:, :6]
+    pairs = contact_pairs(a, float(c['gripper_threshold']))
+    verdicts = []
+    for i, (cs, oe) in enumerate(pairs):
+        dur = oe - cs
+        travel = rot = None
+        ok_a = dur >= int(c['min_closed'])
+        ok_b = ok_c = True
+        if pos is not None:
+            travel = float(np.max(np.linalg.norm(pos[cs:oe + 1] - pos[cs], axis=1))) if oe > cs else 0.0
+            if ori is not None and oe > cs:
+                rot = _rot_angle_deg(ori[cs], ori[oe])
+            ok_b = travel >= float(c['min_travel_m']) or (rot is not None and rot >= float(c['min_rot_deg']))
+            if i + 1 < len(pairs):
+                ok_c = float(np.linalg.norm(pos[pairs[i + 1][0]] - pos[cs])) >= float(c['regrasp_radius_m'])
+        reason = None if (ok_a and ok_b and ok_c) else ('short' if not ok_a else 'no_motion' if not ok_b else 'regrasp')
+        verdicts.append(dict(close=cs, open=oe, closed_steps=dur, travel_m=travel, rot_deg=rot,
+                             effect=reason is None, reason=reason))
+    events, kinds = [], []
+    for v in verdicts:
+        if not v['effect']:
+            continue
+        events.append(v['close'])
+        kinds.append(KIND_GRASP)
+        if v['open'] < T - 1:
+            events.append(v['open'])
+            kinds.append(KIND_RELEASE)
+    if not events or (T - 1) - events[-1] > int(c['final_gap']):
+        events.append(max(0, T - 1 - int(c['offset'])))
+        kinds.append(KIND_FINAL)
+    mk = int(c['max_keys'])
+    if len(events) > mk:                       # keep the first mk-1 effects and the goal
+        events = events[:mk - 1] + events[-1:]
+        kinds = kinds[:mk - 1] + kinds[-1:]
+    ev = np.asarray(events, dtype=np.int64)
+    off = int(c['offset'])
+    pre = np.clip(ev - off, 0, T - 1)
+    post = np.clip(ev + off, 0, T - 1)
+    return EffectPlan(n=len(ev), event_steps=ev, pre_steps=pre, post_steps=post,
+                      kinds=np.asarray(kinds, dtype=np.int64), T=T, pairs=verdicts)
+
+
+def to_prompt_plan(ep: EffectPlan, actions: np.ndarray, chunk: int = 20) -> PromptPlan:
+    """EffectPlan -> the KSP7 PromptPlan layout (frames = n PRE frames, then n POST frames; one 'chunk' of actions per
+    key = the `chunk` steps starting at its pre frame, zero padded), so the KSP7 encoder/data path is reused."""
+    a = np.asarray(actions, dtype=np.float32)
+    T, n = len(a), ep.n
+    acts = np.zeros((n, chunk, a.shape[1]), dtype=np.float32)
+    for k, s in enumerate(ep.pre_steps):
+        seg = a[int(s):int(s) + chunk]
+        acts[k, :len(seg)] = seg
+    frame_steps = np.concatenate([ep.pre_steps, ep.post_steps]).astype(np.int64)
+    post_index = np.arange(n, 2 * n, dtype=np.int64)
+    return PromptPlan(n=n, first_steps=ep.pre_steps.astype(np.int64), event_steps=ep.event_steps.astype(np.int64),
+                      post_steps=ep.post_steps.astype(np.int64), frame_steps=frame_steps, post_index=post_index,
+                      event_index=post_index.copy(), changepoint=np.zeros(n, dtype=np.float32), chunk_actions=acts)
+
+
+def effect_metadata(ep: EffectPlan) -> Dict[str, np.ndarray]:
+    return dict(ksp8_kinds=ep.kinds.astype(np.int64), ksp8_event_steps=ep.event_steps.astype(np.int64))
+
+
+def query_labels(ep: EffectPlan, t, max_keys: int = MAX_KEYS) -> Dict[str, np.ndarray]:
+    """Padded per-sample labels of a QUERY demo at steps t: y (B, max_keys), kinds (B, max_keys) (-1 = pad), m (B,)."""
+    t = np.asarray(t, dtype=np.int64).reshape(-1)
+    B = len(t)
+    y = np.zeros((B, max_keys), dtype=np.float32)
+    kinds = np.full((B, max_keys), -1, dtype=np.int64)
+    m = min(ep.n, max_keys)
+    y[:, :m] = ep.labels(t)[:, :m]
+    kinds[:, :m] = ep.kinds[:m]
+    return dict(y=y, kinds=kinds, m=np.full(B, m, dtype=np.int64))
+
+
+__all__ = ['DEFAULT_EFFECT', 'EffectPlan', 'KIND_FINAL', 'KIND_GRASP', 'KIND_NAMES', 'KIND_RELEASE', 'MAX_KEYS',
+           'contact_pairs', 'effect_metadata', 'effect_plan', 'query_labels', 'to_prompt_plan']

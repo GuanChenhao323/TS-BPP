@@ -25,10 +25,12 @@ from typing import Dict, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from .effects import effect_metadata, effect_plan, to_prompt_plan
 from .prompt_plan import PromptPlan, plan_prompt
 
 # Mirror of ksp7.data.DEFAULT_PLAN (that module imports torch); eval_run cross-checks the two on the server.
-DEFAULT_PLAN = dict(chunk=20, gripper_threshold=0.5, dwell_ratio=0.1, event_offset=4, use_events=True)
+DEFAULT_PLAN = dict(chunk=20, gripper_threshold=0.5, dwell_ratio=0.1, event_offset=4, use_events=True, mode='chunk',
+                    effect=None)
 PLAN_KEYS = tuple(DEFAULT_PLAN)
 MAX_RANK = 50   # KSP7 ordinal-rank table size (encoder cfg max_rank); ranks of later kept keys clamp
 
@@ -89,22 +91,39 @@ def gather_obs(frames: np.ndarray, sources: np.ndarray, accessors: Sequence) -> 
     return out
 
 
-def build_ksp7_prompt(cp, accessors: Sequence, plan_cfg: Optional[Mapping] = None) -> Tuple[dict, PromptPlan, dict]:
-    """-> (prompt dict with batch dim 1 (numpy), PromptPlan, JSON-safe info record)."""
+def build_ksp7_prompt(cp, accessors: Sequence, plan_cfg: Optional[Mapping] = None,
+                      lowdim: Optional[Sequence[Mapping]] = None) -> Tuple[dict, PromptPlan, dict]:
+    """-> (prompt dict with batch dim 1 (numpy), PromptPlan, JSON-safe info record). v8 effect mode needs
+    `lowdim` = per source demo {'ee_pos': (T_src, 3), 'ee_ori': (T_src, 6)} (raw, full rate)."""
     cfg = resolve_plan_config(plan_cfg)
     actions, frames, sources, mid_pad = full_rate_sequence(cp)
-    plan = plan_prompt(actions, chunk=cfg['chunk'], gripper_threshold=cfg['gripper_threshold'],
-                       dwell_ratio=cfg['dwell_ratio'], event_offset=cfg['event_offset'], use_events=cfg['use_events'])
-    if plan.n != cp.n_chunks:
-        raise AssertionError(f'plan has {plan.n} chunks, prompt {cp.n_chunks}')
-    if not np.allclose(plan.chunk_actions, np.asarray(cp.actions, np.float32), atol=1e-6):
-        raise AssertionError('plan chunk actions differ from the chunked prompt actions')
+    eff = None
+    if cfg.get('mode', 'chunk') == 'effect':
+        def per_step(key):
+            if lowdim is None:
+                return None
+            out = []
+            for f, s in zip(frames, sources):
+                out.append(np.asarray(lowdim[int(s)][key])[int(f)])
+            return np.asarray(out, dtype=np.float64)
+        eff = effect_plan(actions, per_step('ee_pos'), per_step('ee_ori'), cfg.get('effect'))
+        plan = to_prompt_plan(eff, actions, chunk=cfg['chunk'])
+    else:
+        plan = plan_prompt(actions, chunk=cfg['chunk'], gripper_threshold=cfg['gripper_threshold'],
+                           dwell_ratio=cfg['dwell_ratio'], event_offset=cfg['event_offset'],
+                           use_events=cfg['use_events'])
+        if plan.n != cp.n_chunks:
+            raise AssertionError(f'plan has {plan.n} chunks, prompt {cp.n_chunks}')
+        if not np.allclose(plan.chunk_actions, np.asarray(cp.actions, np.float32), atol=1e-6):
+            raise AssertionError('plan chunk actions differ from the chunked prompt actions')
     fs = np.asarray(plan.frame_steps, dtype=np.int64)
     src_frames, src_ids = frames[fs], sources[fs]
     obs = gather_obs(src_frames, src_ids, accessors)
     prompt = dict(obs={k: v[None] for k, v in obs.items()},
                   action=plan.chunk_actions.reshape(1, -1, plan.chunk_actions.shape[-1]).astype(np.float32),
                   metadata={k: np.asarray(v)[None] for k, v in plan.as_metadata().items()})
+    if eff is not None:
+        prompt['metadata'].update({k: np.asarray(v)[None] for k, v in effect_metadata(eff).items()})
     info = dict(n=int(plan.n), n_steps=int(len(actions)), n_frames=int(len(fs)),
                 n_event_frames=int((plan.event_steps >= 0).sum()), n_mid_padding_steps=int(mid_pad.sum()),
                 exceeds_rank_table=bool(plan.n > MAX_RANK), plan_config=cfg,
@@ -112,6 +131,9 @@ def build_ksp7_prompt(cp, accessors: Sequence, plan_cfg: Optional[Mapping] = Non
                 frame_steps=fs.astype(int).tolist(), source_frames=src_frames.astype(int).tolist(),
                 source_ids=src_ids.astype(int).tolist(),
                 changepoint=[round(float(x), 4) for x in plan.changepoint])
+    if eff is not None:
+        info['effect'] = dict(kinds=eff.kinds.astype(int).tolist(), event_steps=eff.event_steps.astype(int).tolist(),
+                              pairs=[{k: v for k, v in p.items()} for p in eff.pairs])
     return prompt, plan, info
 
 

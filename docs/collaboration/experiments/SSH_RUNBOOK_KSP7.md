@@ -264,6 +264,16 @@ simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_ge
    at the ρ* where it is free). Full-data C0 (insurance) continues as scheduled.
 Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
 
+### Phase 3 / E1 — v8 smoke (after E0 is running; spec `design/v8_spec.md`)
+1. `pytest -q ksp7/tests` (new: `test_effects.py`, v8 encoder/label tests in `test_ksp7_server.py`).
+2. CPU: prepare a Chain run dir with `--variant S8 --no-warp` and run `tools/ksp7/checks/k8_effect_stats.py --run <dir>
+   --out results/k8_e1/effect_stats_chain.json` (same for Combination). Report key-kind sequences per task, the
+   label-valid fraction (must be ≥ 0.8 on average; list tasks below 0.8) and rejected-pair reasons.
+3. GPU: `S8` Chain, ws6, `--stop-after-epoch 2`, `--no-warp`. Gate **G-E1**: `eff_valid` ≥ 0.8, `g_acc` ≥ 0.9 and
+   `j_mae` ≤ 0.3 in the last 10 % of logs; cell / all-sample loss ≤ 1.03 × BPP R1 Chain @2 ep (pmatch-style or train
+   log); no NaN. Report `results/K8_E1_smoke.md`. If it passes, start **E2** (`S8` Chain 7 ep and `S8` Combination
+   13 ep, ws6 each, `--no-warp`).
+
 ### Phase 3 / E0 — v8 falsification matrix (2026-10-14; `experiments/V8_PLAN.md`; START NOW, eval only)
 PI decision: main line = v8 (EKP, `design/v8_insight_fable.md`). Only necessary experiments.
 * **Stop:** `E_comp_C` (cancel), full-data C0 (cancel), `S2_nc --window-source prior` (skip). `E_comp_C_hw`: finish only if

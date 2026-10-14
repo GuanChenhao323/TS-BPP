@@ -25,9 +25,32 @@ from tsbpp import cross_episode_batching as r1
 from ksp.data import timewarp as tw
 from ksp.data.ksp_batching import DEFAULT_WARP, KSPCrossEpisodeBatchedByTaskDataset, _TaggedSubset, segment_raw_actions
 
+from .effects import MAX_KEYS, effect_metadata, effect_plan, query_labels, to_prompt_plan
 from .prompt_plan import plan_prompt
 
-DEFAULT_PLAN = dict(chunk=20, gripper_threshold=0.5, dwell_ratio=0.1, event_offset=4, use_events=True)
+# mode 'chunk' = KSP7 chunk keys; 'effect' = v8 effect keys (ksp7.effects; `effect` = overrides of DEFAULT_EFFECT)
+DEFAULT_PLAN = dict(chunk=20, gripper_threshold=0.5, dwell_ratio=0.1, event_offset=4, use_events=True, mode='chunk',
+                    effect=None)
+LOWDIM_KEYS = ('ee_pos', 'ee_ori')
+
+
+def segment_raw_lowdim(sampler, task_idx: int, keys=LOWDIM_KEYS):
+    """Full-rate raw (T, 10) actions and low-dim obs {key: (T, ...)} of one replay segment (rgb skipped)."""
+    rb = sampler.replay_buffer
+    length = int(rb.task_lengths[task_idx])
+    end = int(rb.task_data_ends[task_idx])
+    lend = int(rb.task_labels_ends[task_idx])
+    previous = sampler.ignore_rgb_is_applied
+    sampler.ignore_rgb(True)
+    try:
+        full = sampler.sample_prompting_data(np.arange(end - length, end, dtype=np.int64),
+                                             np.arange(lend - length, lend, dtype=np.int64), None, multi_step=False,
+                                             trim_to_sequence_length=False, downsample_obs_by_chunk=False)
+    finally:
+        sampler.ignore_rgb(previous)
+    obs = full['obs']
+    low = {k: np.asarray(obs[k]).reshape(length, -1) for k in keys if k in obs}
+    return np.asarray(full['action']), low
 
 
 def ksp7_prompt(sampler, idx: int, *, spec_fn=None, plan_cfg: Optional[dict] = None) -> dict:
@@ -41,7 +64,12 @@ def ksp7_prompt(sampler, idx: int, *, spec_fn=None, plan_cfg: Optional[dict] = N
     length = int(rb.task_lengths[task_idx])
     start = int(rb.task_data_ends[task_idx]) - length
     lstart = int(rb.task_labels_ends[task_idx]) - length
-    actions = segment_raw_actions(sampler, task_idx)
+    effect_mode = cfg.get('mode', 'chunk') == 'effect'
+    low = None
+    if effect_mode:
+        actions, low = segment_raw_lowdim(sampler, task_idx)
+    else:
+        actions = segment_raw_actions(sampler, task_idx)
     attempts = 0
     if spec_fn is None:
         warped, frames = actions, np.arange(len(actions), dtype=np.int64)
@@ -54,9 +82,16 @@ def ksp7_prompt(sampler, idx: int, *, spec_fn=None, plan_cfg: Optional[dict] = N
         else:
             attempts = -1
             warped, frames = actions, np.arange(len(actions), dtype=np.int64)
-    plan = plan_prompt(warped, chunk=int(cfg['chunk']), gripper_threshold=cfg['gripper_threshold'],
-                       dwell_ratio=cfg['dwell_ratio'], event_offset=int(cfg['event_offset']),
-                       use_events=bool(cfg['use_events']))
+    eff = None
+    if effect_mode:
+        fr = np.asarray(frames, dtype=np.int64)          # warped step -> source frame (identity without warp)
+        eff = effect_plan(warped, low['ee_pos'][fr] if 'ee_pos' in low else None,
+                          low['ee_ori'][fr] if 'ee_ori' in low else None, cfg.get('effect'))
+        plan = to_prompt_plan(eff, warped, chunk=int(cfg['chunk']))
+    else:
+        plan = plan_prompt(warped, chunk=int(cfg['chunk']), gripper_threshold=cfg['gripper_threshold'],
+                           dwell_ratio=cfg['dwell_ratio'], event_offset=int(cfg['event_offset']),
+                           use_events=bool(cfg['use_events']))
     src = np.asarray(frames, dtype=np.int64)[plan.frame_steps]
     at = sampler.sample_prompting_data(start + src, lstart + src, None, multi_step=False,
                                        trim_to_sequence_length=False, downsample_obs_by_chunk=False)
@@ -67,6 +102,8 @@ def ksp7_prompt(sampler, idx: int, *, spec_fn=None, plan_cfg: Optional[dict] = N
             'episode_indices': np.array([sampler.task_to_episode_idxs[task_idx]]),
             'ksp_warp_attempts': np.array([attempts])}
     meta.update(plan.as_metadata())
+    if eff is not None:
+        meta.update(effect_metadata(eff))
     prompt['metadata'] = meta
     return {'prompt': prompt}
 
@@ -87,6 +124,14 @@ class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
     def live(cls):
         ref = cls._live_ref
         return ref() if ref is not None else None
+
+    def _query_effects(self, task_idx: int):
+        cache = self.__dict__.setdefault('_eff_cache', {})
+        if task_idx not in cache:
+            actions, low = segment_raw_lowdim(self.dataset.sampler, task_idx)
+            cache[task_idx] = effect_plan(actions, low.get('ee_pos'), low.get('ee_ori'),
+                                          (self.plan_config or {}).get('effect'))
+        return cache[task_idx]
 
     def _prompt_item(self, prompt_dataset_index: int) -> dict:
         cfg = self.warp_config or {}
@@ -137,6 +182,15 @@ class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
             raise ValueError('query time outside its episode (t >= T)')
         batch['ksp7_query'] = {'t': torch.as_tensor(trip[:, 0]), 'episode': torch.as_tensor(trip[:, 1]),
                                'T': torch.as_tensor(lengths)}
+        if (self.plan_config or {}).get('mode', 'chunk') == 'effect':
+            # v8: self-supervised effect labels of every query row from ITS OWN demo's effect timeline
+            ys, ks, ms = [], [], []
+            for (t, _ep, task_idx) in trip[:, :3]:
+                ep_plan = self._query_effects(int(task_idx))
+                lab = query_labels(ep_plan, [int(t)], MAX_KEYS)
+                ys.append(lab['y'][0]); ks.append(lab['kinds'][0]); ms.append(lab['m'][0])
+            batch['ksp7_query'].update(eff_y=torch.as_tensor(np.stack(ys)), eff_kinds=torch.as_tensor(np.stack(ks)),
+                                       eff_m=torch.as_tensor(np.asarray(ms)))
         batch['obs']['prompt'] = add_batch_dim(prompt)
         batch['metadata']['task_name'] = task_name
         return batch

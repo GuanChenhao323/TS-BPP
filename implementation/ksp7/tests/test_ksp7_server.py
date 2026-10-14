@@ -1020,3 +1020,92 @@ def test_eval_window_prior_is_memoryless_and_legacy_is_filter():
     assert torch.allclose(a1['w'], a2['w'], atol=1e-5)          # same observation -> same window (no memory)
     from ksp7.encoder import LEGACY_PRE_V77
     assert LEGACY_PRE_V77['eval_window'] == 'filter'      # runs prepared before v7.7 keep their temporal filter
+
+
+# ---------------------------------------------------------------------------------------- v8 EKP
+def make_effect_prompt(T=170, seed=0):
+    from ksp7.effects import effect_metadata, effect_plan, to_prompt_plan
+    rng = np.random.default_rng(seed)
+    a = np.zeros((T, 10), dtype=np.float32)
+    a[:, :3] = rng.normal(0, 0.01, (T, 3))
+    a[:, 3:9] = [1, 0, 0, 0, 1, 0]
+    a[:, 9] = -1
+    a[60:140, 9] = 1
+    pos = np.zeros((T, 3))
+    pos[60:140, 0] = np.linspace(0, 0.2, 80)
+    pos[140:, 0] = 0.2
+    ep = effect_plan(a, pos, np.tile([1., 0, 0, 0, 1, 0], (T, 1)))
+    plan = to_prompt_plan(ep, a)
+    F_ = len(plan.frame_steps)
+    g = torch.Generator().manual_seed(seed)
+    obs = {'agentview_rgb': torch.rand(1, F_, 3, 224, 224, generator=g),
+           'eye_in_hand_rgb': torch.rand(1, F_, 3, 224, 224, generator=g),
+           'ee_pos': torch.as_tensor(pos[plan.frame_steps], dtype=torch.float32).unsqueeze(0),
+           'ee_ori': torch.tensor([1., 0, 0, 0, 1, 0]).expand(1, F_, 6).clone(),
+           'gripper_states': torch.rand(1, F_, 2, generator=g) * 0.04}
+    meta = {k: torch.as_tensor(v).unsqueeze(0) for k, v in plan.as_metadata().items()}
+    meta.update({k: torch.as_tensor(v).unsqueeze(0) for k, v in effect_metadata(ep).items()})
+    act = torch.as_tensor(plan.chunk_actions.reshape(1, -1, 10))
+    return dict(obs=obs, action=act, action_raw=act, metadata=meta), ep
+
+
+def build_v8_encoder(**over):
+    cfg = dict(v8=True, use_gate=False, gate_mode='hc', rec_enable=False, goal_unbiased=True)
+    cfg.update(over)
+    return build_encoder(2, **cfg)
+
+
+def test_v8_effect_logits_progress_and_grads():
+    enc = build_v8_encoder()
+    enc.train()
+    enc.progress = 0.5
+    prompt, ep = make_effect_prompt()
+    comp = enc.compile_prompt(prompt)
+    assert comp['n'] == ep.n and set(comp['coarse_pre']) == set(enc.rgb_keys)
+    enc._v8_label_j = torch.tensor([0.0, float('nan'), 2.0])
+    cond, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
+    assert aux['g_logit'].shape == (3, ep.n) and aux['j'].shape == (3,)
+    assert torch.allclose(aux['wt'].sum(1), torch.ones(3), atol=1e-4)
+    loss = cond.float().pow(2).mean() + torch.nn.functional.binary_cross_entropy_with_logits(
+        aux["g_logit"], torch.ones_like(aux["g_logit"]))
+    loss.backward()
+    assert enc.g_head[0].weight.grad is not None and float(enc.g_head[0].weight.grad.abs().sum()) > 0
+
+
+def test_v8_eval_memoryless_and_history_ablation():
+    enc = build_v8_encoder()
+    enc.eval()
+    prompt, ep = make_effect_prompt()
+    with torch.no_grad():
+        comp = enc.compile_prompt(prompt, compact=True)
+        enc.compiled = comp
+        o1, o2 = make_obs(B=2, seed=1), make_obs(B=2, seed=2)
+        _, a1 = enc.read(o1, comp, actions=None, mode='eval')
+        _, a2 = enc.read(o2, comp, actions=None, mode='eval')
+        _, a1b = enc.read(o1, comp, actions=None, mode='eval')
+        assert torch.allclose(a1['wt'], a1b['wt'], atol=1e-5)             # memoryless
+        enc.reset()
+        enc.v8_history = True
+        js = []
+        for o in (o1, o2, o1):
+            _, a = enc.read(o, comp, actions=None, mode='eval')
+            js.append(enc._v8_jmax.clone())
+        assert (js[1] >= js[0] - 1e-6).all() and (js[2] >= js[1] - 1e-6).all()
+
+
+def test_v8_labels_validity_and_label_progress():
+    import types
+    from ksp7.policy import KSP7Policy
+    prompt, ep = make_effect_prompt()
+    n = ep.n
+    y = torch.zeros(3, 8)
+    y[0, :n] = 1.0
+    y[1, :1] = 1.0
+    kinds = torch.full((3, 8), -1, dtype=torch.long)
+    kinds[:, :n] = torch.as_tensor(ep.kinds)
+    kinds[2, 0] = 2                                                        # a demo with other key kinds -> invalid
+    meta = dict(eff_y=y, eff_kinds=kinds, eff_m=torch.tensor([n, n, n]))
+    dummy = types.SimpleNamespace(device=torch.device('cpu'))
+    out = KSP7Policy._v8_labels(dummy, meta, prompt, dict(n=n))
+    assert out['valid'].tolist() == [True, True, False]
+    assert out['label_j'][0] == n and out['label_j'][1] == 1 and torch.isnan(out['label_j'][2])

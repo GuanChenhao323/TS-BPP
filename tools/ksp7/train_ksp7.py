@@ -44,6 +44,10 @@ KSP7_ENCODER = 'ksp7.encoder.KSP7ObsEncoder'
 
 HC = dict(gate_mode='hc', rec_enable=False)      # the v7.2-v7.6 hard-concrete gate, no reconstructor
 NOREC = dict(rec_weight=0.0)
+V8_ENC = dict(stage=2, v8=True, use_gate=False, gate_mode='hc', rec_enable=False, goal_unbiased=True, eq_enable=True,
+              hard_window=False, gap_noise_p=0.0)
+V8_TRAIN = dict(keep_budget=None, use_cf=False, beta_cf=0.0, beta_kl=0.0, flat_start=False, mono_weight=0.0,
+                rate_weight=0.0, necessity_weight=0.0, rec_weight=0.0, effect_weight=0.5)
 # variant -> (encoder overrides, train overrides, plan overrides)
 VARIANTS = {
     'S1': (dict(stage=1), {}, {}),                                   # stage 1 = generic reader (ablation B9)
@@ -107,6 +111,10 @@ VARIANTS = {
     'S2_budget03': (dict(stage=2, gate_topk_rho=0.3), dict(keep_budget=0.3), {}),
     'S2_budget05': (dict(stage=2, gate_topk_rho=0.5), dict(keep_budget=0.5), {}),
     'B26_rec_off': (dict(stage=2, rec_enable=False), dict(rec_weight=0.0), {}),          # soft top-k without L_rec
+    # v8 EKP (design/v8_insight_fable.md; experiments/V8_PLAN.md): effect keys + effect function g + progress j.
+    # Ablation (a) "keys = all chunks" = S2_nc; (b) = S8_noprog; (c) history-trusting progress = eval flag --v8-history.
+    'S8': (dict(V8_ENC), dict(V8_TRAIN), dict(mode='effect')),
+    'S8_noprog': (dict(V8_ENC, v8_window_tau=1e6), dict(V8_TRAIN, effect_weight=0.0), dict(mode='effect')),
     'S2_noise': (dict(stage=2, gap_noise_p=0.5), {}, {}),
     'S2_hw': (dict(stage=2, hard_window=True), {}, {}),
     'S2_noise_hw': (dict(stage=2, gap_noise_p=0.5, hard_window=True), {}, {}),
@@ -188,6 +196,9 @@ def prepare(args):
             train['total_train_steps'] = int(args.smoke_steps) * int(cfg.training.num_epochs)
         cfg.model.ksp7_train = train
         plan = dict(plan_over)
+        if plan.get('mode') == 'effect' and not args.no_warp and float(args.p_warp) > 0:
+            # v8 claim: invariance to tempo/pauses WITHOUT training on them -> no prompt time-warp augmentation
+            raise ValueError('v8 (effect plan) variants must be trained with --no-warp')
         cfg.ksp_data = dict(warp=dict(p_warp=0.0 if args.no_warp else args.p_warp), plan=plan)
         cfg.training_state = dict(from_state=None, stop_after_epoch=args.stop_after_epoch, save_every=1,
             save_final=True, keep_last=1, storage_budget=dict(root=str(args.out.parent.parent),

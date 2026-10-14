@@ -144,6 +144,8 @@ def condition_label(args):
     bl = belief_label(getattr(args, "belief_mode", None), parse_kv(getattr(args, "belief_param", None)))
     if getattr(args, "window_source", None):
         parts.append(f"win_{args.window_source}")
+    if getattr(args, "v8_history", False):
+        parts.append("v8hist")
     label = "+".join(parts) or "clean"
     return f"{label}+{bl}" if bl else label
 
@@ -234,6 +236,8 @@ def main(argv=None):
     ap.add_argument("--n-boot", type=int, default=10000)
     ap.add_argument("--window-source", choices=("prior", "filter"),
                     help="ksp7 only: test-time window (default: the checkpoint's eval_window; v7.7 'prior', earlier 'filter')")
+    ap.add_argument("--v8-history", action="store_true",
+                    help="v8 checkpoints: history-trusting progress (running max of j; the PACE-like ablation)")
     ap.add_argument("--ksp7-legacy-v75", action="store_true",
                     help="ksp7 only: the checkpoint was trained with v7.5 code (C0, C0-full); rebuild with v7.5 defaults")
     args = ap.parse_args(argv)
@@ -369,9 +373,14 @@ def main(argv=None):
             enc_cfg = dict(getattr(policy.obs_encoder, "cfg", None) or {})
             if args.window_source:
                 policy.obs_encoder.eval_window = args.window_source          # round 7 M1: 'prior' | 'filter'
+            if args.v8_history:
+                if not enc_cfg.get("v8"):
+                    raise ValueError("--v8-history needs a v8 checkpoint")
+                policy.obs_encoder.v8_history = True                        # v8 E4(c): history-trusting progress
             window_effective = args.window_source or enc_cfg.get("eval_window", "filter")
             run["ksp7"] = dict(plan_config=plan_cfg, stage=enc_cfg.get("stage"), max_rank=enc_cfg.get("max_rank"),
-                               window_source=window_effective, legacy_v75=bool(args.ksp7_legacy_v75),
+                               window_source=window_effective, legacy_v75=bool(args.ksp7_legacy_v75), v8=bool(enc_cfg.get("v8")),
+                               v8_history=bool(args.v8_history),
                                transition=list(policy.transition()) if callable(getattr(policy, "transition", None)) else None)
         if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
             raise ValueError("keep override requested but the encoder has no set_keep_override")
@@ -581,8 +590,12 @@ def build_ksp7_item(psource, cp, pidx, partner, plan_cfg):
     """KSP7 prompt (numpy, batch 1) for a transformed ChunkedPrompt: full-rate (warped) actions -> plan_prompt ->
     observations of the planned frames at their mapped source frames via the runner accessor(s)."""
     from ksp7 import eval_prompt as ep
-    accessors = [psource.accessor(i) for i in [pidx] + ([partner] if partner is not None else [])]
-    prompt, plan, info = ep.build_ksp7_prompt(cp, accessors, plan_cfg)
+    srcs = [pidx] + ([partner] if partner is not None else [])
+    accessors = [psource.accessor(i) for i in srcs]
+    lowdim = None
+    if (plan_cfg or {}).get("mode", "chunk") == "effect":       # v8: effect keys need full-rate ee pose
+        lowdim = [{k: psource.raw_lowdim(i, k) for k in ("ee_pos", "ee_ori")} for i in srcs]
+    prompt, plan, info = ep.build_ksp7_prompt(cp, accessors, plan_cfg, lowdim=lowdim)
     tidx = int(psource.task_indices[pidx])
     prompt["metadata"]["task_indices"] = np.array([[tidx]])
     prompt["metadata"]["episode_indices"] = np.array([[int(psource.sampler.task_to_episode_idxs[tidx])]])

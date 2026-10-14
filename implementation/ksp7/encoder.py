@@ -99,6 +99,10 @@ DEFAULT_KSP7: Dict = dict(
     # after a perturbation); 'filter' = the temporal belief (monotone transition + back-jump eps). Eval override:
     # eval_run.py --window-source.
     eval_window='prior',
+    # v8 (EKP, design/v8_insight_fable.md §C/§H): effect keys (plan mode 'effect') read through an effect function
+    # g_k = sigma(MLP(footprint-pooled post/pre similarities, confidence, gripper gap, gamma)); progress
+    # j = sum_k prod_{i<=k} g_i; window on the pending key j (0-based) and the next one; no prior/posterior/filter.
+    v8=False, v8_window_tau=0.5, v8_foot_tau=0.1, v8_grip_mask=0.3, v8_teacher_p=0.5,
     rec_enable=True,               # v7.7 KeyReconstructor (prompt self-reconstruction L_rec; weight in the policy)             # arm: straight-through hard key sample from q (window = k with 0.2 on k +- 1)
     abs_pos_scale=5.0,
 )
@@ -223,6 +227,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.register_buffer('static_map', torch.full((2, g * g), 0.5))   # F4 M_c, EMA (not gradient-learned)
             self.fuse = nn.Linear(2 * c + 1, c)
             self.m_head = mlp(2 * c + 16 + G, 128, 1)
+            if cfg['v8']:
+                self.g_head = mlp(4 * len(self.rgb_keys) + 1 + G, 128, 1)       # v8 effect function
             self.gap_pool = GapTokenPool(c, d, g, 2, cfg['gap_tokens'])
             din = 2 * c + 16 + G
             self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'], gain=cfg['prior_gain'])
@@ -264,6 +270,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         self._eq_due = True                          # set by the policy (L_eq every eq_every-th step)
         self._topk_rho: Optional[float] = None       # set by the policy in budget_mode='topk' (training)
         self.eval_window: Optional[str] = None        # eval override of cfg['eval_window'] ('prior' | 'filter')
+        self._v8_label_j: Optional[torch.Tensor] = None   # v8 training: label progress per query (NaN = unknown)
+        self.v8_history = False                       # v8 eval ablation: history-trusting progress (running max of j)
+        self._v8_jmax: Optional[torch.Tensor] = None
         self.compiled: Optional[dict] = None
         self.belief: Optional[torch.Tensor] = None
         self.transition = (0.6, 0.3, 0.1)
@@ -280,6 +289,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         self.compiled = None
         self.belief = None
         self.trace = None
+        self._v8_jmax = None
 
     def get_optim_groups(self, lr: float, weight_decay: float) -> List[Dict]:
         backbone_lr = lr * self.vit.pretrained_lr_scale if self.vit.pretrained else lr
@@ -387,7 +397,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         if not cfg['use_changepoint_feature']:
             cp = torch.zeros_like(cp)
         obs = prompt['obs']
-        cls, coarse, fine, s1sp, first_coarse = {}, {}, None, {}, {}
+        cls, coarse, fine, s1sp, first_coarse, coarse_pre = {}, {}, None, {}, {}, {}
         stats = (self.stage == 2 and self.training and update_stats and cfg['static_layer']
                  and cfg['static_from_prompt'])
         for k in self.rgb_keys:
@@ -396,6 +406,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             cls[k] = c_
             if self.stage == 2:
                 coarse[k] = self._coarse(k, pen[post_idx])                     # (n, 49, dc)
+                if cfg['v8']:
+                    coarse_pre[k] = self._coarse(k, pen[:n])                    # v8: pre frames (n, 49, dc)
                 if stats:
                     with torch.no_grad():
                         first_coarse[k] = self._coarse(k, pen[:n])
@@ -505,7 +517,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                    w_first=widths_first, w_post=widths_post, coarse=coarse, fine=fine, s1sp=s1sp,
                    gate_penalty=(pi.sum() if (cfg['use_gate'] and not fixed) else pi.sum() * 0.0), beta=beta,
                    # v7.4: key configurations (absolute, never tokenised; only differences to the current pose are)
-                   is_event=is_event, acts=acts.detach().float(), rho_gate=rho_g,
+                   is_event=is_event, acts=acts.detach().float(), rho_gate=rho_g, coarse_pre=coarse_pre,
                    R_post=rot6d_to_matrix(ori[post_idx]), t_post=pos[post_idx],
                    R_first=rot6d_to_matrix(ori[first]), t_first=pos[first],
                    abs_first=torch.cat([pos[first] * cfg['abs_pos_scale'], ori[first] - self.i6.to(ori.dtype),
@@ -529,6 +541,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         out['z'] = torch.ones(out['n'], device=idx.device)
         out['keep'] = torch.ones(out['n'], dtype=torch.bool, device=idx.device)
         out['coarse'] = {k: v[idx] for k, v in c['coarse'].items()}
+        if c.get('coarse_pre'):
+            out['coarse_pre'] = {k: v[idx] for k, v in c['coarse_pre'].items()}
         out['fine'] = c['fine'][idx] if c['fine'] is not None else None
         out['s1sp'] = {k: v[idx] for k, v in c['s1sp'].items()}
         if c.get('is_event') is not None:
@@ -976,6 +990,60 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             res[k] = r
         return res
 
+    def _effect_logits(self, rel: dict, comp: dict, width_now: torch.Tensor, gam, B: int) -> torch.Tensor:
+        """v8 effect function logits (B, n). Footprint F_k = cells where key k's PRE and POST frames disagree
+        (softmax of 1 - cos over the 7x7 cells, temperature v8_foot_tau); r_post / r_pre = footprint-pooled best
+        similarity of each key cell to the CURRENT frame; g sees [r_post, r_pre, r_post - r_pre, conf] per camera,
+        the gripper gap to the key (masked with p = v8_grip_mask in training) and gamma."""
+        cfg = self.cfg
+        feats = []
+        for k in self.rgb_keys:
+            f_cur = rel[k]['f_cur'].float()                                    # (B, 49, dc), unit norm
+            f_post = comp['coarse'][k].float()                                 # (n, 49, dc)
+            f_pre = comp['coarse_pre'][k].float()
+            dis = 1.0 - (f_post * f_pre).sum(-1)                              # (n, 49)
+            wfp = torch.softmax(dis / float(cfg['v8_foot_tau']), dim=-1)
+            s_post = torch.einsum('nbd,Bad->Bnba', f_post, f_cur).amax(-1)    # (B, n, 49)
+            s_pre = torch.einsum('nbd,Bad->Bnba', f_pre, f_cur).amax(-1)
+            r_post = (s_post * wfp.unsqueeze(0)).sum(-1)
+            r_pre = (s_pre * wfp.unsqueeze(0)).sum(-1)
+            feats += [r_post, r_pre, r_post - r_pre, rel[k]['conf'].float()]
+        grip = (width_now.float().unsqueeze(1) - comp['w_post'].float().unsqueeze(0)) * cfg['grip_scale']   # (B, n)
+        if self.training and float(cfg['v8_grip_mask']) > 0:
+            keep = (torch.rand(B, 1, device=grip.device) >= float(cfg['v8_grip_mask'])).float()
+            grip = grip * keep
+        x = torch.stack(feats + [grip], dim=-1)                                # (B, n, 4 * cams + 1)
+        if gam is not None:
+            x = torch.cat([x, gam.float()], dim=-1)
+        return self.g_head(x.to(self.g_head[0].weight.dtype)).squeeze(-1).float()
+
+    def _v8_window_progress(self, j_pred: torch.Tensor) -> torch.Tensor:
+        """Progress used for the window: training = the label progress with prob v8_teacher_p (where known), else
+        the detached prediction; eval = the prediction (or its running max with v8_history: the history-trusting
+        ablation, PACE-like)."""
+        if self.training:
+            lab = self._v8_label_j
+            j = j_pred.detach()
+            if lab is not None and lab.shape == j.shape:
+                lab = lab.to(j)
+                use = torch.isfinite(lab) & (torch.rand_like(j) < float(self.cfg['v8_teacher_p']))
+                j = torch.where(use, torch.nan_to_num(lab), j)
+            return j
+        if self.v8_history:
+            prev = self._v8_jmax
+            j = j_pred if (prev is None or prev.shape != j_pred.shape) else torch.maximum(prev, j_pred)
+            self._v8_jmax = j.detach()
+            return j
+        return j_pred
+
+    def _v8_window(self, j: torch.Tensor, n: int, valid0: torch.Tensor) -> torch.Tensor:
+        """(B, n + 1) window over the keys and DONE, peaked at slot j (0-based pending key; n = DONE)."""
+        s = torch.arange(n + 1, device=j.device, dtype=torch.float32)
+        logit = -(s.unsqueeze(0) - j.float().clamp(0, n).unsqueeze(1)).abs() / float(self.cfg['v8_window_tau'])
+        mask = torch.cat([valid0.reshape(1, -1), torch.ones(1, 1, dtype=torch.bool, device=j.device)], dim=1)
+        logit = logit.masked_fill(~mask, -1e4)
+        return torch.softmax(logit, dim=1)
+
     def _lam(self) -> float:
         return float(self.cfg['lam_rel'] if self.cfg['irls_normalize'] else self.cfg['lam_tikhonov'])
 
@@ -1002,16 +1070,30 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         g_sum = torch.cat([H[k0].mean(2).float(), H[k1].mean(2).float(), v], dim=-1)           # (B, n, 272)
         if gam is not None:
             g_sum = torch.cat([g_sum, gam.float()], dim=-1)                                     # (B, n, 294) v7.4
-        m = torch.sigmoid(self.m_head(g_sum)).squeeze(-1)
-        extra = torch.stack([m, comp['z'].unsqueeze(0).expand(B, -1)], dim=-1)
-        p, z, valid, ranks = self._priors(g_sum, extra, comp, B)
-        q = None
-        if actions is not None:
-            acts = torch.zeros_like(actions) if cfg['hindsight_off'] else actions
-            q = self.posterior(g_sum, acts, z, valid, done_ok)
-            if mode == 'swap':
-                q = q.detach()
-        w, wt, wn = self._window_source(p, q, mode, ranks[:1], comp['z'].unsqueeze(0), valid[:1])
+        g_logit = j_pred = None
+        if cfg['v8']:
+            # v8: effect function on the effect footprint, revocable state-only progress, window on the pending key
+            m = torch.zeros(B, n, device=cur.device)
+            z = comp['z'].unsqueeze(0).expand(B, -1)
+            valid = comp['keep'].unsqueeze(0).expand(B, -1).bool()
+            ranks = comp['ranks'].detach().unsqueeze(0).expand(B, -1)
+            g_logit = self._effect_logits(rel, comp, width_now, gam, B)
+            j_pred = torch.cumprod(torch.sigmoid(g_logit.float()), dim=1).sum(1)          # (B,) achieved effects
+            j_win = self._v8_window_progress(j_pred)
+            wt = self._v8_window(j_win, n, valid[:1])
+            wn = self._v8_window(j_win + 1.0, n, valid[:1])
+            w, p, q = wt, wt, None
+        else:
+            m = torch.sigmoid(self.m_head(g_sum)).squeeze(-1)
+            extra = torch.stack([m, comp['z'].unsqueeze(0).expand(B, -1)], dim=-1)
+            p, z, valid, ranks = self._priors(g_sum, extra, comp, B)
+            q = None
+            if actions is not None:
+                acts = torch.zeros_like(actions) if cfg['hindsight_off'] else actions
+                q = self.posterior(g_sum, acts, z, valid, done_ok)
+                if mode == 'swap':
+                    q = q.detach()
+            w, wt, wn = self._window_source(p, q, mode, ranks[:1], comp['z'].unsqueeze(0), valid[:1])
 
         # select the top-M chunk states by act + next weight (v7.3: the last kept key = the goal configuration is
         # always selected, first); fine level for the top window_fine_k of them
@@ -1062,7 +1144,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         if gam is not None and cfg['ego_prev'] and cfg['reader_bias']:
             ego_prev = self.ego_prev_tok((wm[:, :n, None] * self._gam_prev).sum(1).to(
                 self.ego_prev_tok.weight.dtype)).to(cur.dtype)
-        aux = dict(p=p, q=q, w=w, wt=wt, n=n, m=m, sel=sel, ranks=ranks[0],
+        aux = dict(p=p, q=q, w=w, wt=wt, n=n, m=m, sel=sel, ranks=ranks[0], g_logit=g_logit, j=j_pred,
                    e_att=torch.stack([rel[k0]['e_att'], rel[k1]['e_att']], -1),
                    e_ego=torch.stack([rel[k0]['e_ego'], rel[k1]['e_ego']], -1),
                    e_obj=torch.stack([rel[k0]['e_obj'], rel[k1]['e_obj']], -1),

@@ -47,7 +47,8 @@ DEFAULT_TRAIN7 = dict(
     budget_mode='softtopk',        # v7.7: exact per-prompt soft top-k (encoder gate_mode='softtopk'); 'dual' / 'topk' = ablations
     rec_weight=0.5,                # v7.7 prompt self-reconstruction L_rec (the "which" signal; needs encoder rec_enable)
     eq_every=2,                    # r3 §7.4.3: L_eq on odd steps only (CF swap on even steps) -> +6 % step time
-    q_entropy_beta=0.0,            # r3 §7.3.3 fallback: entropy price beta_H * H(q), ramped on the compression clock
+    q_entropy_beta=0.0,
+    effect_weight=0.5,             # v8: BCE of the effect function g against the query demo's own effect timeline            # r3 §7.3.3 fallback: entropy price beta_H * H(q), ramped on the compression clock
     cf_every=8,                    # meter cadence (v7.3-v7.6: 2); deterministic steps, never step 0
     cf_late_phase=0.4, cf_low_t_frac=0.2, cf_low_t_share=0.5,                      # v7.3.1: weight where the goal is readable
     hard_negatives=None, hard_frac=0.7,                                            # F2 {task_name: [3 neighbours]}
@@ -326,6 +327,28 @@ class KSP7Policy(DiffusionUnetPolicy):
         rate = (F.relu(-di - cap) * pair).sum() / cnt
         return mono, rate
 
+    def _v8_labels(self, meta, prompt, comp):
+        """v8 self-supervision: effect labels y (B, n) of every query row from its own demo, valid where the query
+        demo has the same effect-key kinds as the prompt (same task -> normally all rows); label progress
+        j = sum_k prod_{i<=k} y_i (NaN where invalid)."""
+        if meta is None or 'eff_y' not in meta:
+            return None
+        n = int(comp['n'])
+        pk = prompt['metadata'].get('ksp8_kinds') if isinstance(prompt.get('metadata'), dict) else None
+        if pk is None:
+            return None
+        pk = torch.as_tensor(pk).reshape(-1)[:n].to(self.device)
+        y = meta['eff_y'].to(self.device).float()
+        kq = meta['eff_kinds'].to(self.device)
+        mq = meta['eff_m'].to(self.device).reshape(-1)
+        if y.shape[1] < n:
+            return None
+        y = y[:, :n]
+        valid = (mq == n) & (kq[:, :n] == pk.unsqueeze(0)).all(1)
+        label_j = torch.cumprod(y, dim=1).sum(1)
+        label_j = torch.where(valid, label_j, torch.full_like(label_j, float('nan')))
+        return dict(y=y, valid=valid, label_j=label_j)
+
     # ------------------------------------------------------------------------------------------------ loss
     def compute_loss(self, batch):
         c = self.ksp7_train_cfg
@@ -365,7 +388,10 @@ class KSP7Policy(DiffusionUnetPolicy):
         comp = enc.compile_prompt(self._prep_prompt(prompt))
         nactions = self.normalizer['action'].normalize(batch['action'])
         current = enc.encode_current(obs)
+        eff = self._v8_labels(meta, prompt, comp) if enc.cfg.get('v8') else None
+        enc._v8_label_j = eff['label_j'] if eff is not None else None
         cond, aux = enc.read(None, comp, actions=nactions, mode='train', current=current, done_ok=done_ok)
+        enc._v8_label_j = None
 
         # CF step decided up front (deterministic across ranks): on CF steps half of the samples get a LOW diffusion
         # timestep, where the goal is readable (P1b: BPP's prompt effect is +45 % at low t vs +13.5 % at high t)
@@ -500,6 +526,21 @@ class KSP7Policy(DiffusionUnetPolicy):
                                 rec_fidelity=float(l_kept) / max(1e-8, float(l_all)),
                                 l_rec_random=float(np.mean(l_rand)),
                                 rec_vs_random=float(l_kept) / max(1e-8, float(np.mean(l_rand))))
+            if eff is not None and aux.get('g_logit') is not None:
+                gl = aux['g_logit'].float()
+                ok = eff['valid'].float()
+                bce = F.binary_cross_entropy_with_logits(gl, eff['y'], reduction='none').mean(1)
+                l_g = (bce * ok).sum() / ok.sum().clamp_min(1.0)
+                loss = loss + float(c['effect_weight']) * l_g
+                logs['l_g'] = l_g.detach()
+                if log_now:
+                    with torch.no_grad():
+                        okb = eff['valid']
+                        acc = ((gl > 0).float() == (eff['y'] > 0.5).float()).float().mean(1)
+                        logs.update(g_acc=float(acc[okb].mean()) if bool(okb.any()) else None,
+                                    j_mae=float((aux['j'].float() - eff['label_j'].nan_to_num(0.0)).abs()[okb].mean())
+                                    if bool(okb.any()) else None,
+                                    eff_valid=float(okb.float().mean()), n_keys=int(comp['n']))
             if float(c['q_entropy_beta']) > 0 and q is not None:
                 beta_h = (_lin(pc, c['budget_ramp'][0], c['budget_ramp'][1], 0.0, float(c['q_entropy_beta']))
                           if unlocked else 0.0)
@@ -667,6 +708,10 @@ class KSP7Policy(DiffusionUnetPolicy):
         trace = dict(prior=aux['p'].float().cpu().numpy(), belief=aux['w'].float().cpu().numpy(),
                      window=aux['wt'].float().cpu().numpy(),
                      kept_indices=comp['kept_indices'].cpu().numpy())
+        if aux.get('g_logit') is not None:
+            # v8: effect probabilities and progress per step (re-localisation metrics read these)
+            trace['effect'] = torch.sigmoid(aux['g_logit'].float()).cpu().numpy()
+            trace['progress'] = aux['j'].float().cpu().numpy()
         if 'm' in aux:
             trace['match'] = aux['m'].float().cpu().numpy()
             trace['ego_fraction'] = (aux['e_ego'] / (aux['e_ego'] + aux['e_obj']).clamp_min(1e-8)).float().cpu().numpy()
