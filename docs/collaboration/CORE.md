@@ -86,7 +86,7 @@
   key 压缩（kept/n 始终 1.0）、定位（H_q 2.2）。
 - [x] 与 Fable 商讨 → v7.6（`design/v7_6_spec.md`）：关联等变损失 L_eq（已知随机相似变换监督对应与 IRLS）、key 数 Lagrangian 预算 ρ*=0.4、
   H′ 采用、硬窗口作为备选臂。C0-full 记为"v7.5 Combination seed 0"。
-- [ ] 进行中（24 h 计划，手册 Phase 1f）：C0 Combination seed 1 + C0 Chain + BPP R1 Chain 配对评测；v7.6 几何/压缩冒烟（闸门 G-a/G-b）；
+- [ ] 进行中（24 h 计划，手册 Phase 1f；用户决定只用 seed 0）：C0 Chain + BPP R1 Chain 配对评测；v7.6 几何/压缩冒烟（闸门 G-a/G-b）；
   之后全量数据 C0（保险）+ v7.6 低数据 Combination（闸门 G-c）。
 - 诚实结论：目前 +4.4 来自"本体感受 gap 读目标"，key 选择、定位、视觉关系 gap、恢复、变速、UMI 都还没有证据。
 - 旧条目：Phase 1c（v7.3 冒烟，旧提交）→ 报告 → v7.3.1 短冒烟；SSH 侧 GPU 同步优化分支待在最新 cvpr27-dev 上 rebase 后合并。
