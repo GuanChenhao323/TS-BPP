@@ -13,7 +13,7 @@ pytest.importorskip('behavior_prompting')
 
 import torch.nn.functional as F  # noqa: E402
 
-from ksp7.encoder import KSP7ObsEncoder  # noqa: E402
+from ksp7.encoder import LEGACY_PRE_V77, KSP7ObsEncoder  # noqa: E402
 from ksp7.geometry import _design, fit_similarity_irls, grid_coords, similarity_apply  # noqa: E402
 from ksp7.modules import window_weights  # noqa: E402
 from ksp7.policy import KSP7Policy  # noqa: E402
@@ -170,7 +170,9 @@ def test_last_kept_index_matches_nonzero_reference(device):
 
 
 def test_training_keep_fallback_is_the_argmax_chunk():
-    enc = build_encoder(2)
+    # pre-v7.7 hard-concrete gate (legacy rebuild of runs prepared before v7.7): a uniform bias drops every chunk
+    # and the keep falls back to the argmax chunk. v7.7's centred gate has no free bias (spec item 10).
+    enc = build_encoder(2, **LEGACY_PRE_V77)
     enc.train()
     enc.progress = 0.8                                   # hard phase: deterministic keep
     with torch.no_grad():
