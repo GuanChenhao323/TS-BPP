@@ -403,3 +403,98 @@ on the server in week 1. Never return to the gate/budget line: its "which" signa
 2. Approve removing the gate/budget/belief/IRLS machinery from the main model (kept in the repo as ablations).
 3. Approve running the falsification matrix today, before any new code beyond the retry-surgery transform.
 4. Start UMI collection in week 2 with deliberately messy demos (hesitation, re-grasps, detours).
+
+---
+
+## G. Round 2 (PI critique, learned effect detector, literature, G-a/G-a′) — Fable, 2026-10-14
+
+### G.1 Verdict on "what actually changed vs BPP?"
+The PI is right about the architecture: ViT, cross-attention decoder and U-Net are BPP's. That is deliberate (one
+backbone, one clean ablation ladder), but it is not enough: a reviewer who sees "fewer memory tokens + a progress
+head + a window bias" with *thresholded gripper keys* will call it incremental and heuristic, and gripper-transition
+keyframes are standard (AWE's velocity+gripper baseline, PerAct, Instant-Fold, OGPO). The Round-1 compiler is also
+factually weak on Chain: 3 of the 10 test tasks have a non-gripper first effect (push plate, turn on stove, open
+drawer by hooking) which rules (a)–(c) miss; "4 keys on Chain" was optimistic.
+**The contribution must therefore be a learned quantity BPP does not have — an *effect function* — plus the protocol
+in which its absence breaks BPP/PACE.** In the strongest form the method has exactly ONE new module and one new
+training signal:
+* **Effect function g(s, κ) ∈ [0, 1]** = "the effect recorded by key κ holds in scene s". κ = (frame pair before/after
+  the effect, both cameras, gripper state after); s = the current observation (2 frames, 2 cameras, 7×7 patch tokens
+  from the healthy correspondence path of G-a, gripper state). Architecture: the G-a soft-correspondence block
+  (key-frame patches ↔ current patches, L_eq-trained) feeding a 2-layer cross-attention reader; ~1 M new parameters.
+* g is used **twice**: (i) at compile time, along the prompt itself — a candidate boundary b is an effect key iff
+  g(x_t, κ_b) is a *persistent step*: ≈ 0 for t < b, ≈ 1 for all t ≥ b until the end (a failed grasp steps up and
+  back down → rejected; a pause or a detour has no step → rejected; a knob turn / plate push steps and stays →
+  accepted even without a gripper event); (ii) at execution — progress j = Σ_k Π_{i≤k} g(s_t, κ_i), revocable, no
+  history, no time. The compiler and the achievement reader are the same function; the method is "one module".
+* **Candidates** at compile time: gripper crossings ∪ velocity minima/pauses ∪ direction changes (PACE's action-cue
+  set). PACE's weakness ("a pause is a boundary cue, so pauses create spurious stages") becomes our illustration: the
+  cues are only candidates; effects are what survive g's persistence test.
+* Diagram in words: prompt → candidates → g-persistence filter → m effect keys (frames, gripper, ordinal, inbound
+  summary, γ) → key tokens; current obs → tokens (no absolute pose) → g per key → j → window bias on key j+1 (+ goal
+  unbiased) → BPP decoder → U-Net. Losses: L_diff + 0.5 L_g (+ 0.1 L_eq). Nothing else.
+
+### G.2 Decision on the learned effect detector — **adopt as main, merged with the reader**
+Label sources (in order of cleanliness; all training-time only, test uses the prompt alone):
+1. Gripper-rule effects on natural demos (label-free; covers all Combination tasks and 7/10 Chain test-task types);
+2. **Offline goal-predicate traces of training demos** — already implemented (`tools/prepare_native_predicate_supervision.py`,
+   `oracle_events.stage_completion_steps`): persistent predicate changes give the non-gripper effects (plate pushed,
+   stove on, drawer open). Privileged (simulator state), training tasks only, stated as such; on UMI replaced by the
+   gripper rule + ≈ 100 human-marked effects (1 h of labelling);
+3. Negatives: every non-effect candidate along a demo (pauses, velocity minima, direction changes) with the target
+   "no step"; synthetic reversals (R3 surgery) and, when the datagen runs, EC failed attempts.
+   The persistence target for g along a demo is derived from 1–2: y(t, κ_b) = 1 iff t ≥ b and the effect still holds.
+   Cross-demo positives use effect order within a task (same count; mismatches skipped and counted).
+Failure modes and mitigations: **wrist-camera motion** (everything changes) → the wrist branch of g sees object-in-
+gripper cues only, the agentview branch carries scene differencing; on UMI (moving camera) g relies on the wrist branch
+and gripper width, so UMI effect recall is reported separately. **Occlusion at the effect moment** → κ uses the frame
+10 steps after the candidate (arm has retreated) and the frame before the approach. **Identical bowls** → the key
+frame fixes *which* location changed; with a fixed layout g compares the same region; under displacement (UMI) the
+ambiguity is real and is reported as a limitation. **Shortcut via gripper state + ordinal** → gripper token masked
+with p = 0.3 in L_g; the "vision off" ablation must lose on Chain P4 and stove/plate tasks. **Persistence threshold**
+→ step detection on g's trace is parameter-light (mean after − mean before ≥ 0.5, min after ≥ 0.5); reported.
+Cost: labels = one offline pass over 475 training tasks (predicate traces exist for the formal plan; otherwise ≈ 2 h
+CPU); g adds < 5 % step time. Readiness: +3 engineer-days over Round 1 (12 total, Oct 16–28) because the reader
+exists in both uses — Tier 1 (rule keys + g at execution) lands Oct 24 as the safety net, the g-based compiler Oct 28.
+
+### G.3 Novelty and positioning (revised)
+* **Framing adopted**: *prompt progress is a function of the world, not of the past; the prompt's keys are effects,
+  not motions.* Headline figure: undo a completed effect mid-task (P4 drawer closed again / P1–P3 grasp undone) —
+  history-based progress (PACE's fast-weight memory; our "history-trusting" ablation = running-max filter on j) keeps
+  advancing, BPP's attention jumps back only when the state is observable and never tells you *where*, EKP's j goes
+  back and its pending key is measurable (accuracy, latency).
+* **vs PACE**: their boundaries are action change-points (pauses included) aligned by monotone DP and used only as a
+  training-time attention target; their gain comes from history (fast weights). Ours: effects filtered by a learned
+  persistence test (pauses/retries rejected), revocable state-based progress, no DP, no stateful memory, and the two
+  protocols they did not run (messy prompts, perturbations). Reproducing PACE (dual-edge supervision + TTT memory) is
+  ≈ 1 week — not affordable; check for public code on day 1; if absent, cite their numbers with the protocol caveat
+  and run PACE-lite = BPP + history-trusting progress window as the in-house analogue of the mechanism.
+* **vs BPP-revised**: they show pause/slowdown/jitter sensitivity and attention jump-back on *drawing*; so pause/tempo
+  rows are confirmatory, not the headline. Our new rows are contradictory content (retry, detour), manipulation
+  failures with object-relative recovery (P2/P3; now feasible with the G-a geometry), and the re-localisation
+  quantity. Their jump-back result also supports my prediction that BPP recovers observable regressions (P1/P4) —
+  state it, and make P2/P3 + latency the differentiators.
+* **vs OGPO**: gripper-segment key states as VLA post-training goals; not prompt-conditioned, gripper-only, no
+  persistence/retry semantics. **vs AWE/keyframe heuristics**: path criteria (keep bends); ours is an effect criterion.
+* **Main suite = Chain** (effects, order, non-gripper effects, P4). Combination = no-regression + P1–P3. LIBERO-Gen
+  overlap (issue #3) was checked in P0: no overlap with our selection (`K7_P0_tests.md` §d).
+
+### G.4 G-a / G-a′ consequences
+G-a PASS: the correspondence path (L_eq + H′) is healthy → it becomes the visual front-end of g and of the P2/P3
+object-relative read; no new geometry work. G-a′ FAIL (key-pose noise → 0.82× read): **noise OFF on LIBERO** (γ is a
+clean input; on a fixed layout noise only deletes information). Noise ON only in the UMI model (σ 5 cm, table-tag
+frame) and in an optional P2/P3 arm with noise on *non-goal* keys only (goal γ clean). The ablation "γ only / vision
+only" quantifies γ's share honestly.
+
+### G.5 Falsification matrix (start today on existing checkpoints) and schedule
+Models: BPP R1 Combination (`768fd270…`), BPP R1 Chain, BPP author checkpoints (both suites; shows the failure is not
+low-data), C0-full. Paired, 50 inits × 10 tasks, `--log-attention` on BPP.
+Conditions: R0 identity; R1 `pause_short`, `pause_long`; R2 `speed_0.5`, `speed_2`, `piecewise_in`; R3 retry surgery
+(implement first, ≈ 2 h: reverse-replay 1–2 s of the first transit, inverted deltas, gripper held); R6 `delete_event`,
+`delete_transit` (30 %); P1, P2 (4 cm and 8 cm), P3, P4 (Chain). Read-outs: paired drop from R0 per condition and
+suite; attention mass on inserted chunks; attention-argmax jump-back after each P trigger (the BPP-revised metric) and
+its latency; failure taxonomy. Go/partial/no-go as §E.2, with the undo test (P1/P3/P4) added to the Go criterion:
+Go also if BPP's post-trigger attention argmax is wrong-stage ≥ 30 % of steps or recovery ≤ 60 % on ≥ 2 of P2/P3/P4.
+Schedule: Oct 14–15 matrix + datagen probe + PACE code check + BPP goal-only/aug training; Oct 16–24 Tier 1 (rule keys
++ g reader, smokes from Oct 21); Oct 25–28 g-based compiler + candidates; Oct 28–Nov 3 main low-data runs (Chain
+first) + R/P/C matrices; Nov 3–7 ablations (9 runs), full-data insurance, UMI pilot; **Nov 8 freeze**.
