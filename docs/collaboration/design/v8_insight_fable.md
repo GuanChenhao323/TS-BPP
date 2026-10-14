@@ -1,0 +1,405 @@
+# v8 — Effects, not poses: a principled redesign for CVPR 2027 (Fable, 2026-10-14)
+
+Status: proposal for the PI. Written from scratch after reading BPP's code (`prompt_obs_encoder.py`, `sampler.py`,
+`libero_image_runner.py`, LIBERO-Gen BDDL/generator), our repo (`CORE.md`, `v7_6_decision_fable.md` §1–§11,
+`v7_6_spec.md`, `results/K7_P1b/P1e/P1f/P1g*`, `ksp7/encoder.py`, `ksp/eval/{perturbations,prompt_transforms}.py`,
+`ksp/datagen/*`, `tools/ksp/gen_ksp_*`). Deadline mid-November 2026; main results must exist ≈ 2026-11-08.
+
+Working name of the method: **EKP — Effect-Keyed Prompting**. Baseline: BPP. Benchmark: LIBERO-Gen (Spatial
+Combination, Goal Chain), low-data protocol (20 + 5 demos/task, from scratch, seed 0, paired evals).
+
+---
+
+## 0. The proposal in one paragraph
+
+A behaviour prompt is not a trajectory to be followed in time; it is **evidence of a sequence of persistent effects**
+the demonstrator produced in the environment (grasped X, opened Y, placed X on Z). Everything in the prompt that
+produced no persistent effect — approach paths, pauses, detours, failed attempts, operator hesitation, tempo — is path,
+not program, and is replaceable. BPP reads the prompt the other way round: one token per second of demonstration, each
+carrying the robot's *absolute pose*, attended uniformly by the current observation; it therefore reads the demo by
+*time and pose*, which is exactly what redundancy corrupts and what a failure invalidates. EKP compiles the prompt into
+its **effect keys** (label-free, from the prompt's own contact/gripper channel plus the final state), reads **which
+effects currently hold** from the scene (a learned achievement reader, self-supervised by the demos' own effect
+timelines), and acts on the **gap to the next pending effect** with the goal always in view. Redundancy invariance
+then holds largely *by construction* (pauses, detours, tempo changes produce no effects), retries are removed by a
+persistence rule, and re-localisation after a failure is not a separate mechanism: an undone effect lowers the
+achievement index and the next pending key moves back. The thesis becomes a falsifiable claim with a protocol in
+which BPP must break and we must not.
+
+---
+
+## A. Diagnosis
+
+### A.1 What BPP actually does (from the code)
+
+| mechanism | code | consequence for the thesis |
+|---|---|---|
+| Prompt = one token per 20-step chunk (1 Hz): `AttentionPoolLatent` over [agentview CLS, wrist CLS, **absolute** `ee_pos`(3), `ee_ori`(rot6d), `gripper_states`(2), MLP(20×10 delta actions)] | `PairPromptTransformerTokenizer`, `merge_prompt_tokens: obs_and_action`; `libero_defaults.yaml` `prompt_type: proprioception` for `ee_pos/ee_ori` | every chunk is a memory slot of equal status; a pause chunk, a detour chunk and the grasp chunk are the same kind of object; the goal is readable as an absolute pose (our D1: 72 % of the goal read is proprio) |
+| Learned **absolute** index embedding `prompt_pos_emb (1, 50, 768)`; demos are 9–12 chunks, so slots ≳ 15 are essentially untrained | `PairPromptObsEncoder.__init__` / `prepare_prompt_tokens` | "where in the prompt" = chunk index. Slower prompts, pauses and detours shift every later chunk to under-trained slots and change the index of the goal; nothing in the model knows that index ≠ progress |
+| **No intra-prompt interaction** (`prompt_encoder_enabled: False`) | `prompt_diffusion_unet.yaml` | a chunk cannot be described relative to the rest of the demo (e.g. "this is the state after the last persistent change"); key-ness is not representable |
+| Reader = 6-layer transformer decoder; queries = 10 current tokens (2 frames × {2 CLS, 3 absolute proprio}); memory = all prompt chunks + 4 attention sinks; output concatenated with the current tokens and flattened into the U-Net global condition | `PairPromptObsEncoder.forward`, `use_attention_sink: true` | **Markov state matching**: the current (pose, image) is matched against chunk content, and the matched chunks' content (incl. their action tokens) conditions the action. No notion of achieved vs pending, no progress variable, no memory beyond 2 frames |
+| Training pairs: query step from demo B, prompt = random other demo A of the same task; prompts never redundant, never failed (`p_drop_prompt_tokens: 0`; upstream already excludes EC demos from prompts) | `setup_indices_with_pair_prompting` | the model has never seen a prompt whose chunks disagree with each other, nor a query state that lies off every chunk |
+| Evaluation: first 50 init states of LIBERO's pre-generated file per task; prompts = other demos of the same held-out task; BDDL init regions are 2 cm × 2 cm boxes | `libero_image_runner.py` l. 201–313; `*.bddl :ranges` | the prompt's key poses are a ± 1 cm oracle for every configuration the test episode must reach |
+
+### A.2 What LIBERO-Gen shows and what it hides
+
+* **Combination is goal-conditioned.** The pick is scene-fixed (87 % of hard pairs share the pick phrase, §8.1 of the
+  decision log); only the place target varies; the layout is identical between prompt and test. The task is specified
+  by the last chunk's absolute pose. That is why: T1 (dropping any one intermediate key ≈ 0), T6 (any 40 % subset
+  costs 4–5 %, greedy 0.4 %), T7 (without the goal the loss rises only 3–7 % but the read dies), and why BPP's P-a says
+  "same task, other demo ≈ 0". **On Combination both of the PI's goals are vacuous by construction**: there is no
+  redundancy to separate from keys, and a failure state is observable from the image. Every v7.x module that tried to
+  learn "which" or "where" on this suite was optimising a quantity the action loss does not depend on — the diffuse
+  belief (H ≈ 2.2), the gates that never closed (kept/n = 1.0) and the collapse of the visual path are all the same
+  fact seen three times.
+* **Chain is a two-effect program** (open drawer / turn on stove → place). Order and an intermediate effect matter;
+  this is where PACE found "stage confusion" (BPP 88.9 → 94.0). It is the only suite where keys can matter, and it
+  received almost no attention so far (one C0 Chain run, no analysis).
+* **What the benchmark hides**: layout generalisation (2 cm), redundancy of real demos, infeasible segments, embodiment
+  gap, and — crucially — whether a learned key selection does anything, because success is insensitive to it.
+* **Single-seed per-task swings** (C0-full vs BPP: 50/4, 16/41, 34/11 on identical layouts) mean a 4-pt aggregate gap on
+  Combination is not evidence of a mechanism. The only robust statistic available is the **paired within-model,
+  within-task drop from clean to a perturbed condition**, which cancels the clean-success variance.
+
+### A.3 Why the current line cannot produce the insight
+
+1. The gain (+4.4) is the proprio configuration gap γ. It is BPP's own absolute-pose read, re-parametrised relative to
+   the current pose. On a fixed layout it is an oracle; on UMI it is wrong by construction. It is a good input, not a
+   contribution.
+2. **The key criterion drifted to the wrong notion.** v7.7's "which" signal is prompt self-reconstruction (AWE/MDL):
+   keep the chunks from which the demo's own actions can be regenerated. That is a *path* criterion — it keeps every
+   bend. A detour waypoint, a retreat-and-retry turning point and a pause boundary are bends, so **L_rec keeps exactly
+   the redundancy the thesis wants removed**. The same holds for AWE, arclength and changepoint heuristics
+   (`KEEP_METHODS`). Reconstruction can justify token efficiency on clean demos; it cannot justify goal (1).
+3. Localisation was built as a latent variable with no self-supervised target (prior/posterior/filter/window bias),
+   so it collapsed (to DONE), then went diffuse, then was pinned by a hard window — three fixes for one missing
+   quantity: *a state-based definition of progress with a label-free training signal*.
+4. The visual relational path (IRLS similarity fit, 523-channel gap maps) was never necessary on the reported benchmark,
+   so it was silenced by the objective; the patches (L_eq, key-pose noise) keep it alive without making it needed.
+5. The method is ~3 000 lines a reviewer cannot hold in their head, and its story changed every round. CVPR wants one
+   mechanism, one protocol in which the baseline visibly breaks, and a clean ablation.
+
+### A.4 Where BPP genuinely fails, by mechanism (predictions to be checked in ≤ 1 day, §E.2)
+
+| condition | BPP mechanism that breaks | expected |
+|---|---|---|
+| pauses in the prompt (zero-action chunks, repeated frames) | a current state near the pause pose matches the pause chunk; its action token says "do nothing"; later chunks shift to under-trained index slots | stalls → timeouts (all BPP failures are already timeouts: 184/500) |
+| slower prompt (×0.5: 20 chunks) | goal chunk lands at index ≈ 19 (untrained slot); 2× as many near-duplicate chunks dilute attention | degraded goal read, more timeouts |
+| retry surgery (approach → retreat → approach, image-consistent reversal of a transit segment) | the same state matches two chunks with opposite actions | oscillation / stall |
+| detours (B2-generated prompts) | matched chunk's action points away from the goal; index shift | slower, more timeouts |
+| P2/P3 (object displaced before grasp / dropped elsewhere) | absolute-pose goal/grasp read is wrong; no chunk resembles the new state | goes to the old location, grasps air — needs object-relative reading |
+| P4 (effect reversed, Chain) | Markov, so probably re-opens the drawer; failure only if the aliased image is matched to a later chunk | uncertain; this is where a history-trusting model (PACE-like) would fail, not BPP |
+| P1 (slip) | Markov: open gripper + object on table matches the pre-grasp chunk | probably recovers (Fable §11.3); recovery here is not a differentiator |
+
+Honest statement for the PI: on LIBERO, BPP's Markov read is *already* a reasonable re-localiser for observable
+state regressions (P1, P4). Our goal-(2) evidence on LIBERO must therefore come from (i) re-localisation *accuracy and
+latency* as an explicit, measurable quantity (BPP has no such quantity; its attention argmax is the analogue), (ii)
+P2/P3 where the prompt's pose is wrong, and (iii) Chain under redundancy + P4 together. On UMI it comes for free.
+
+---
+
+## B. The research insight
+
+### B.1 Statement
+
+**Effects, not poses.** A behaviour prompt is a program of *persistent effects*; its key states are the environment
+states right after each effect, not the robot's poses along the way. Progress in that program is a function of the
+*current scene* (which effects hold now), not of elapsed time, chunk index, or execution history. Consequently:
+
+* redundancy = prompt segments without persistent effect (pauses, tempo, detours, failed-and-reversed attempts,
+  operator noise) — separable without labels because "no effect" is a property of the prompt's own channels;
+* re-localisation after failure = re-reading which effects hold — the same computation as normal progress reading,
+  so recovery needs no extra mechanism, data or memory;
+* the policy's conditioning should be *the gap to the next pending effect* (plus the goal), not the content of the
+  time-nearest chunk.
+
+### B.2 Hypothesis (falsifiable)
+
+> H: A prompted policy whose prompt conditioning is restricted to (i) the prompt's effect keys and (ii) a
+> state-inferred achievement index is **invariant** to prompt redundancy (pauses, tempo ×0.5/×2, detours, retries;
+> success drop from clean ≤ 3 pt) and **re-localises** after execution failures (P1–P4; re-localisation accuracy ≥
+> 0.8, latency ≤ 20 steps; recovery success ≥ BPP + 10 pt on P2/P3), with **no regression** on clean prompts
+> (≥ BPP − 1 pt paired), **without ever training on a redundant prompt or a failure**. BPP (time/pose read of all
+> chunks) is not invariant (drop ≥ 10 pt on at least two redundancy conditions) and has no re-localisation quantity.
+
+H is falsified if BPP's success under redundancy is within 5 pt of clean on every condition (then the benchmark cannot
+carry goal 1 and the paper moves to Chain + recovery + UMI, §E), or if EKP degrades as much as BPP.
+
+### B.3 Related work and why this is new
+
+* **In-context / behaviour prompting**: ICRT (Fu et al. 2024), BPP (Patel et al. 2026), Vid2Robot, Dasari & Gupta
+  (one-shot visual imitation transformers), MOSAIC, BC-Z, DITTO. All condition on the demonstration as a sequence
+  (time-indexed tokens or a pooled embedding) and read it by attention from the current state. None defines what
+  in the demonstration is binding; none handles failures beyond Markov matching. **New**: a prompt is compiled to
+  effects; conditioning is restricted to effect keys and a scene-read progress.
+* **PACE** (Chen et al. 2026, arXiv 2610.07917): progress-aligned attention supervision via a hand-designed action
+  boundary detector + DTW across demos, and a fast-weight episodic memory. Their boundaries are *action-pattern*
+  events (speed, jerk, gripper) with a monotone-correspondence assumption; their memory trusts realised history.
+  Their own limitations list "optional, repeated, or reordered subgoals", fixed chunk resolution, and "learn boundary
+  discovery end to end". **New vs PACE**: keys are effects (environment changes), not action changes — a retreat or a
+  pause produces action boundaries but no effect; progress is read from state and *can go backwards* (P4), where a
+  history memory cannot; no boundary supervision, no DTW, no test-time state. We include a "history-trusting
+  progress" ablation that reproduces PACE's failure mode on reversals.
+* **Keyframe / waypoint extraction**: AWE (Shi et al. 2023), arclength/changepoint heuristics, MDL keyframes, our
+  v7.7 L_rec. Path criteria: they keep bends. **New**: an effect criterion; we show AWE-style keys keep detours and
+  retries while effect keys do not (ablation "keys = reconstruction").
+* **Subgoal-conditioned policies / visual subgoal decomposition**: UVD (goal-distance drops in frozen embeddings),
+  SGPT (learned subgoal transitions), hierarchical skill methods. They decompose *known* tasks offline with thresholds
+  on frozen features. **New**: unseen task, one prompt, keys from the prompt's own contact channel, achievement read
+  learned with cross-demo self-supervision.
+* **Progress / reward estimators**: ProcVLM, SARM (annotated stages), RARM (accumulated max progress, history), GVL.
+  They need annotations or trust monotone history. **New**: labels come for free from effect timelines of demos of the
+  same task; progress is revocable.
+* **Temporal alignment**: TCC/TCN, DTW-based imitation, time-contrastive. Alignment presumes the prompt is a valid
+  trajectory to align to. **New**: we align *effects*, not time; redundant time is discarded before alignment.
+* **Recovery**: RoboRecover, RaC, RACER, EC demos in BPP/iPhUMI. Recovery via data or an external supervisor. **New**:
+  recovery is a consequence of reading progress from state; no recovery data needed (EC data, if used, goes to all
+  methods equally).
+* **Retrieval / nearest-neighbour imitation** (VINN, behaviour retrieval): what BPP's cross-attention is, in effect.
+  **New**: we show the failure of state matching under redundancy and replace it with effect matching.
+
+### B.4 Why this is the right forward-looking claim
+
+It is embodiment-agnostic (effects are in the environment), it is what UMI needs (handheld demos are 30 % path noise and
+the robot's poses are not the human's), it subsumes PACE's stage problem and adds the reversal case PACE cannot
+handle, and it makes "learned key states" an honest claim: the model learns to *recognise* when an effect holds for an
+unseen task and to act toward the next one; what counts as an effect is a principle, not a gate.
+
+---
+
+## C. The method (EKP)
+
+Everything below reuses BPP's backbone (ViT-B/16 CLIP per camera, attention pool, 6-layer decoder, U-Net head, pair
+prompting, EMA, schedule) and ksp7's existing pieces (`_encode_images`, `sum_pool`, `_prop_gap` γ, H′ goal-in-view,
+`BiasedComposer`, prompt plans, eval runner). It **removes**: scorer/gate/budget/L_rec, SetNet prior, hindsight
+posterior, filter, hard window, scaffold, CF hinge, necessity head, IRLS/gap-map geometry (kept only as a later arm).
+
+### C.1 Effect-key compiler (prompt side; label-free; numpy; also used on query demos for labels)
+
+Input: a demo at 20 Hz: gripper state g_t (measured finger positions; UMI: width), EE pose p_t, frames x_t, actions.
+
+1. **Contact events**: crossings of the gripper state through a closed/open threshold with hysteresis (LIBERO: finger
+   gap; UMI: width), after a 5-step median filter. Each closing c_i is paired with the next opening o_i.
+2. **Persistence rule** (what makes a contact pair an *effect*): the pair (c_i, o_i) is an effect iff
+   (a) the gripper stayed closed ≥ T_min = 0.5 s, and
+   (b) the EE translated ≥ d_min = 3 cm between c_i and o_i (it carried / pulled something), and
+   (c) no later closing occurs within r = 4 cm of p_{c_i} before the demo's next effect (a re-grasp at the same spot
+   means the earlier pair achieved nothing).
+   Effect keys are **E = {post-closing state of each effect pair (grasp/handle-contact), post-opening state of each
+   effect pair (release / drawer open / placed)} ∪ {final state (goal)}**, in time order. Each key stores: the two
+   camera frames at that time (plus the frame 10 steps later for the "post" state), the gripper state after, the EE
+   pose (for γ only), the ordinal k/m, and an inbound-path summary (displacement and duration from the previous key).
+3. **What is dropped by construction**: pauses (no contact event), tempo changes (events are time-free), detours
+   (robot pose changes, no effect), retreat-and-retry (no contact event), failed grasp-and-release (rule b/c),
+   operator hesitation. On LIBERO-Gen clean prompts this yields 2 keys on Combination (grasp; release = goal) and 4 on
+   Chain (handle contact; drawer-open release; grasp; place = goal); the goal key is the final state, which coincides
+   with the last release. Key recall against BDDL stage changes (`oracle_events`) is a reported statistic (expect
+   ≥ 0.95).
+4. Why a rule and not a gate: on clean demos a learned gate has no signal (T1/T6/G-b), on redundant demos it has
+   never seen the redundancy; a principle that is correct on both and transfers to UMI is worth more than a gate
+   that cannot be validated. A learned *effect detector* (vision-based: did the object/articulation move between
+   c_i and o_i) is the Tier-2 refinement once EC/B2 data exists (§D.5); its labels are the rule's output on natural
+   demos plus EC negatives.
+
+### C.2 Key tokens (prompt encoding)
+
+For key k: `sum_pool` over [CLS_av(k), CLS_wrist(k), CLS_av(k+10 steps), CLS_wrist(k+10 steps), MLP(gripper after),
+MLP(ordinal k/m, m), MLP(inbound summary)] → s_k ∈ ℝ^768. **No absolute pose anywhere** (as in ksp7). Per control
+step, the gap token γ_k = `_prop_gap`(key pose ⊖ current pose, action frame, 11-d incl. gripper gap) is added:
+key token = s_k + MLP(γ_k). Goal key = last key, always unmasked (H′). Memory size m + 1 ≤ 8 (vs 10–20 chunks in BPP).
+
+### C.3 Achievement reader (progress from state)
+
+For each key k, a logit a_k = R(current, key k): a 2-layer cross-attention block (queries = key token s_k ⊕ MLP(γ_k);
+memory = the 10 current tokens of BPP's tokenizer *without* absolute proprio + the 7×7 coarse patch tokens of the
+current agentview and wrist frames (`_coarse`, 98 tokens) + 2 current gripper-state tokens) → σ(a_k) ∈ [0, 1] =
+"effect k currently holds". Monotone chain: A_k = Π_{i≤k} σ(a_i); achievement index **j = Σ_k A_k** (expected number of
+achieved keys); next pending key = j + 1. Window weights over keys w_k ∝ exp(−|k − (j + 1)| / τ), τ = 0.5, applied as an
+additive log-bias on the decoder's cross-attention (`BiasedComposer`), goal key unbiased (H′). The top-1 pending key's
+γ and its two frames also enter as query tokens (as v7.5's gap tokens).
+
+**Self-supervision (exists in the data, no labels):** training query = step t of demo B, prompt = demo A of the same
+task. Compile both with C.1. Demos of the same LIBERO-Gen task have the same effect count m (scripted stages; pairs
+with m_A ≠ m_B are skipped and counted). Label y_k(t) = 1 iff the k-th effect of B has occurred by t and still holds
+at t (for a grasp key: the k-th closing has happened and the gripper has not opened since; for a release/goal key: the
+k-th opening has happened; EC query demos, if used, get their reversals from the same rule). L_ach = BCE(a_k, y_k)
+averaged over keys, weight 0.5. This is the missing quantity of v7.2–7.7: a state-based progress target that is
+consistent with the key definition and needs no simulator state.
+
+**No time input, no history**: R sees only the current 2-frame observation and the key; j is recomputed every step
+(memoryless, Fable §11.3 M1). An optional temporal filter is an ablation ("history-trusting"), expected to *hurt* on
+P4 — that row is the PACE-mode comparison.
+
+### C.4 Action head conditioning
+
+Unchanged U-Net; global condition = [10 current tokens (no absolute proprio), 2 × γ-gap tokens (next pending key,
+goal), the decoder's read of the key memory under the window bias, j as a scalar token]. L_diff as BPP.
+
+### C.5 Objectives and training recipe
+
+L = L_diff + 0.5 L_ach (+ 0.1 L_eq on the patch projection if the relational arm is on). No KL, no gate penalty, no
+hinge, no budget, no reconstruction. Prompt redundancy augmentation is **off** in the main model (the claim is
+invariance by construction); it is an *ablation* for us and a *baseline* for BPP. Key-pose noise (σ 2 cm frame
+offset, p = 0.5) stays on, so γ is a pointer and not an oracle, and the reader must look at the image. Schedule,
+EMA, lr, batch as BPP R1 (low data: ws6, 13 epochs ≈ 5 h Combination, 7 epochs ≈ 6.5 h Chain).
+
+### C.6 Test time
+
+Compile the prompt once (C.1, C.2; ≈ 1 ms + m ViT passes). Per step: encode current obs, compute γ_k, a_k, j, window,
+decode, diffuse. Log j, argmax pending key, a_k per step → re-localisation metrics for free. Cost < BPP (memory 8
+tokens vs 10–20).
+
+### C.7 What replaces / keeps the proprio gap
+
+γ stays as an input to the key tokens and the reader; it is no longer the contribution and no longer the only read:
+(i) the achievement reader cannot be solved by γ (holding a grasp or having opened a drawer are not pose facts once
+the arm moves on — the labels force vision + gripper), (ii) key-pose noise makes γ coarse, (iii) the ablation "γ
+only" vs "γ + vision" is reported. The object-relative visual read (where the bowl is *now* relative to the key frame)
+is the **relational arm** (week 2): a single soft-correspondence of the key frame's gripper-neighbourhood patches to
+the current agentview patches → displacement token; trained with key-pose noise + L_eq + (if available) EC P3 queries.
+It is what P2/P3 and UMI need; on LIBERO-clean it is expected ≈ 0 and reported so.
+
+### C.8 Why each piece is necessary
+
+| piece | removes which failure | ablation that proves it |
+|---|---|---|
+| effect-key compiler | redundancy invariance (pauses/tempo/detours/retries) | keys = all chunks (BPP memory); keys = AWE/L_rec |
+| achievement reader + L_ach | progress without time/index; re-localisation after failure | reader off (window by elapsed fraction = time read); reader with temporal filter (history read) |
+| window on pending key + goal in view | acting on the next effect, not the matched chunk | window off (uniform over keys) |
+| γ to pending key | precise target on a shared frame | γ off (vision only) / vision off (γ only) |
+| key-pose noise | γ not an oracle; vision used | noise off |
+| relational arm | object-relative targets (P2/P3/UMI) | arm off |
+
+Implementation estimate (engineer, reusing ksp7 + BPP pipeline): compiler + dataset labels 2 days; key tokens +
+reader + window 3 days; eval logging (j, a_k) + reloc metrics 1 day; retry-surgery transform + condition matrix
+scripts 1 day; tests/smokes 2 days → **9 working days**. Relational arm: +3 days (week 2).
+
+---
+
+## D. Experimental design — the thesis decides success
+
+All runs: low-data protocol, seed 0, EMA final checkpoint chosen before eval, paired designs (same inits, same prompt
+episodes, same transform seeds across models and conditions; `transform_seed`), 500 episodes per condition (50 inits
+× 10 held-out tasks), 1 000 for the headline clean rows (two init sets), task-stratified paired bootstrap, per-task
+tables, failure taxonomy (`eval_analyze taxonomy`). PACE 10 × 10 reported as protocol-matched only.
+
+### D.1 Protocol R — redundant prompts (eval only; pure numpy; `eval_run.py --prompt-transform`)
+
+| id | condition | tool | tests |
+|---|---|---|---|
+| R0 | clean | identity | no regression |
+| R1 | pauses: 2 × 1.5 s (`pause_short`), 2 × 3 s (`pause_long`) at transit times | exists | stalls, index shift |
+| R2 | tempo: `speed_0.5`, `speed_2`, `piecewise_in` | exists | index/slot shift, dilution |
+| R3 | **retry surgery** (new, ≤ 0.5 day): reverse-replay a 1–2 s transit segment before the first grasp (frames reversed, delta actions inverted, gripper held) then continue — approach → retreat → approach | new in `prompt_transforms.py` | contradictory chunks |
+| R4 | detour prompts (B2 generator: waypoints, dwell, speed; prompt-only demos) | `gen_ksp_detour_demos.py` — **never run; 1-day probe first** | detours |
+| R5 | mixed "UMI-like": R1 + R2 + R3 on the same prompt | composition | the real target |
+| R6 | delete-event vs delete-transit (`delete_event`, `delete_transit`, 30 %) | exists | which chunks carry the task (BPP) / key recall (ours) |
+
+Metrics: success; **paired drop from R0** (the headline); timeouts; for EKP: keys compiled (count, recall vs oracle
+events, precision = no pause/retry chunk kept); for BPP: attention mass on redundant chunks (`eval_analyze attention`,
+`--log-attention`).
+
+### D.2 Protocol P — failures during execution (`eval_run.py --perturbation P1..P4`)
+
+P1 slip, P2 target displaced (4 cm; and 8 cm), P3 drop, P4 effect reversal (Chain). Metrics: recovery success rate,
+**re-localisation accuracy** (EKP: pending key vs oracle next-unsatisfied stage from `oracle_events`/
+`next_unsatisfied_sequence`, per step after the trigger; BPP: attention-argmax chunk vs oracle stage,
+`eval_analyze reloc`), **time-to-relocalise** (steps until the predicted pending key equals the oracle's), per-kind
+rows. Prediction: EKP ≥ BPP on P2/P3 (object-relative) and P4 (reversal), ≈ BPP on P1.
+
+### D.3 Protocol C — clean (no-regression + SOTA context)
+
+Combination and Chain clean, 1 000 paired episodes vs BPP R1; full-data (50 demos) rows for both as insurance vs the
+author checkpoints (78.4 / 86.8) and PACE (83.3 / 94.0, cited with the protocol caveat).
+
+### D.4 Baselines and ablations
+
+Baselines (all on identical data and schedule):
+1. **BPP R1** (exists; Chain paired eval pending).
+2. **BPP + redundancy augmentation** (train with R1–R3 transforms on the prompt; 2 runs). The strongest fair
+   baseline for goal (1); if it matches EKP on R, the claim narrows to recovery + 4× fewer tokens + explicit keys.
+3. **BPP + test-time keyframe prompts** (`--keep-method gripper_event | arclength | changepoint`, keep 40 %, delete):
+   "simple fix" baselines; AWE-like.
+4. **BPP goal-only** (`only_use_last_step_of_prompt: true`, 1 run per suite): shows what the benchmark hides — if
+   goal-only ≈ full on Combination, the suite is goal-conditioned (we say so in the paper).
+5. **C0-full** (ours v7.5; γ goal read only): the "pose read" version of us.
+6. PACE: numbers cited; "history-trusting progress" ablation of EKP (C.3 filter) as the in-house analogue.
+
+EKP ablations (Chain first, Combination second): keys = all chunks; keys = reconstruction/AWE; reader off (time
+window); reader with history filter; window off; γ off; vision off; key-pose noise off; relational arm on/off; prompt
+augmentation on (shows it is not needed).
+
+### D.5 Data generation (risk-managed)
+
+B2 detours and EC (P1/P3 replanned) generation exist but have never run on the server. Day-1 probe (5 tasks × 20
+demos, 5 GPUs, ≤ 2 h). B2 prompts are eval-only (R4). EC demos are **not** in the main model's training (the claim is
+no failure training); they serve (i) the Tier-2 learned effect detector negatives and (ii) a "+EC data" row for *both*
+BPP and EKP in week 3 if time permits (RaC-style fairness).
+
+### D.6 Schedule (16 A100; A g0–7, B g0–7)
+
+| dates | what | GPUs |
+|---|---|---|
+| Oct 14–15 | **Falsification day** (§E.2): BPP R1 + C0-full × {R0, R1a/b, R2a/b/c, R3} × {Comb, Chain} (500 ep each ≈ 1 GPU-h) + P1–P4 both models (already scheduled) → 40 GPU-h, done in ≈ 4 h on 12 GPUs; B2/EC probe on 4 GPUs; BPP goal-only training (2 × 5 h) | 16 |
+| Oct 16–24 | implement EKP (9 days); from Oct 20: 2-epoch smokes (reader val BCE/accuracy ≥ 0.9, key recall ≥ 0.95, cell loss ≤ 1.03 × BPP@2ep); BPP + aug training (2 × 6 h); keyframe baselines eval | 4–8 |
+| Oct 24–27 | EKP low-data Combination (ws6, 5 h) and Chain (ws6, 6.5 h); full R/P/C matrices (≈ 25 GPU-h per model-suite) | 12–16 |
+| Oct 27–Nov 2 | ablations (10 runs × 30 GPU-h = 300 GPU-h ≈ 1 day on 16 GPUs) + their R/P evals; relational arm smoke → Combination/Chain rerun with arm if P2/P3 improve ≥ 5 pt | 16 |
+| Nov 2–7 | full-data EKP + BPP (insurance; 2 × 11 h on 6 GPUs); R4 detour evals if B2 ran; UMI pilot (user) | 12 |
+| **Nov 8** | **results frozen**; Nov 8–15 writing, figures (key timelines, j traces under P-conditions, attention vs keys) | 2 |
+
+UMI must start in week 2 (collection), not week 4.
+
+### D.7 UMI experiments that complete the story (W3–W4, RealMan RML63III-6FB)
+
+5 tasks (pick-place variants, drawer/lid), 20 handheld demos/task with natural hesitation and re-grasps (the 30 %),
+feasibility labels post hoc (`gen_ksp_feasibility_labels.py`). Keys = width events + goal (C.1 with width thresholds);
+γ in the table-tag frame with σ 5 cm noise; relational arm on. Rows: (i) clean vs messy prompt (same task) —
+invariance on real redundancy; (ii) objects displaced 5–15 cm vs the prompt — object-relative read; (iii) a knock /
+forced release during execution — re-localisation; (iv) BPP trained on the same UMI data for every row; (v) key
+timelines vs human-labelled effects. 20 trials per row is enough for ≥ 20-pt gaps.
+
+---
+
+## E. Honest risk assessment
+
+### E.1 What could fail
+1. **BPP does not break on LIBERO redundancy** (goal read makes the path irrelevant on Combination; Chain unknown).
+   Likelihood: real on Combination, moderate on Chain. Consequence: goal (1) has no LIBERO row; the paper's goal-(1)
+   evidence is Chain (if it breaks there), key-recall/precision analysis, token efficiency, and UMI.
+2. **BPP recovers from P1/P4 as well as we do** (Markov state matching on observable states). Likelihood: high for P1,
+   medium for P4. Consequence: goal-(2) LIBERO evidence = P2/P3 + the explicit re-localisation quantity; P2/P3 need the
+   relational arm, which has collapsed before (now: key-pose noise + L_eq + patch-level reader; still a risk).
+3. **Reader shortcut**: a_k solved from gripper state + ordinal without vision (works on clean, fails on Chain P4 /
+   UMI). Detect by the "vision off" ablation and by reader accuracy on P4 states; fix by masking the gripper token
+   with p = 0.3 in L_ach.
+4. **Effect counts differ between demos of a task** (teleop-prefix tasks, stove tasks without gripper events): pairs
+   skipped; stove/turn-on tasks have no contact pair → goal-only program (reported; it is honest and still works).
+5. **Datagen never ran** (B2/EC): R4 and the Tier-2 detector may not exist by Nov 8; R1–R3/R5 do not depend on it.
+6. **Single seed**: per-task swings dominate aggregates; mitigated by paired drops-from-clean and 1 000-episode
+   headline rows; stated plainly.
+7. **PACE**: if Chain clean ends below their relative gain, position on the axes they never tested (redundancy,
+   reversal, no boundary supervision) and include the history ablation.
+
+### E.2 The 1-day falsification test (run first; ≈ 4 h wall on 12 GPUs, tooling exists except R3)
+BPP R1 (Combination ckpt `768fd270…`, Chain R1 ckpt) and C0-full, paired on the same 50 inits × 10 tasks, conditions
+R0, R1a (pause_short), R1b (pause_long), R2a (speed_0.5), R2b (speed_2), R2c (piecewise_in), R3 (retry surgery —
+implement first, 2 h), R6 (delete_event / delete_transit), plus P1–P4. Read-out:
+* **Go**: BPP drops ≥ 10 pt (paired, CI excl. 0) on ≥ 2 of {R1, R2a, R3, R5} on either suite, or ≥ 15 pt on P2/P3.
+  → build EKP as specified; the paper's main table is Protocol R + P.
+* **Partial**: BPP drops only on Chain → Chain is the main suite; Combination is the no-regression row.
+* **No-go**: BPP within 5 pt of clean everywhere and recovers P1–P4 → LIBERO cannot carry the thesis. Fallback (E.3).
+
+### E.3 Fallback that still respects the thesis
+Keep EKP (it is simpler than v7.7 and no worse on clean), make the paper's evidence (i) the explicit re-localisation
+quantity and its accuracy/latency under P2/P3 with the relational arm, (ii) Chain order under R + P4 with the
+history-trusting ablation, (iii) UMI redundancy/displacement rows, and (iv) a 3-step LIBERO-Gen chain suite (generator
+supports chaining; 10 tasks, 20 demos each ≈ 1 day of generation) *only* if the B2/EC probe shows the generator works
+on the server in week 1. Never return to the gate/budget line: its "which" signal is the wrong notion (A.3.2).
+
+---
+
+## F. Decisions requested from the PI
+1. Approve the reorientation: Chain + Protocol R/P are the main results; Combination is a no-regression row.
+2. Approve removing the gate/budget/belief/IRLS machinery from the main model (kept in the repo as ablations).
+3. Approve running the falsification matrix today, before any new code beyond the retry-surgery transform.
+4. Start UMI collection in week 2 with deliberately messy demos (hesitation, re-grasps, detours).
