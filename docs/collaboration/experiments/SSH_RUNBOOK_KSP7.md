@@ -211,6 +211,8 @@ Gates (write `results/K7_P1f_<gate>.md`; STOP only on a failed gate):
 * **G-b** (E_comp_A, ep 6): kept/n ∈ 0.4 ± 0.1 at 0.46T with `budget_lambda` < 10 (cap), `kept_event_recall` ≥ 0.8
   (grasp/release chunks among kept keys), cell loss ≤ 1.03 × C0-full@ep6, Δ_ss ≥ 0.9 × +236 %. If λ_d sits at the cap with
   ρ̂ > ρ* + 0.1 at pc 0.35 → rerun as **`E_comp_A_topk`** (straight-through top-⌈ρ* n⌉) and report.
+  Watch (Fable review): if `budget_lambda` > 1 and `l_diff`, `log_scale_*` or `proj_c_norm_*` move > 20 % within 500 steps,
+  restart as **`E_comp_A_cap1`** (budget_lambda_max 1.0) and report.
 * **G-hw** (E_comp_B): H_q ≤ 1.5 and H_p ≤ 1.5 by 0.46T, P-b′ nearest-after ≥ 25 %, cell loss ≤ 1.03 × E_comp_A. If it fails
   on loss → **`E_comp_ent`** (entropy price β_H·H(q), 0 → 0.05 on the compression clock), judged the same way.
 * **G-c** (v7.6 low data): ≥ 67.6 % (1000 paired), geometry alive at 1.0T, kept/n ∈ [0.3, 0.5]; the recovery claim also
