@@ -210,9 +210,41 @@ def fixed_noise(shape, n_t, input_pertub, device, seed):
     return noise.to(device), (noise + input_pertub * extra).to(device), ts.to(device)
 
 
+LEGACY_V75 = False         # --legacy-v75: checkpoint trained with v7.5 code (C0, C0-full)
+# buffers added after v7.5 (v7.6 budget); absent from v7.5 checkpoints and unused at inference -> filled with their init
+V75_MISSING_BUFFERS = ('budget_lambda', 'budget_rho_ema')
+
+
+def _load_legacy_v75(ckpt):
+    import dill
+    import hydra
+    import torch
+    payload = torch.load(str(ckpt), map_location='cpu', pickle_module=dill)
+    cfg, states = payload['cfg'], payload['state_dicts']
+    target = str(cfg.model.get('_target_', ''))
+    if not target.startswith('ksp7.'):
+        raise ValueError(f'--legacy-v75 expects a ksp7 checkpoint, got {target!r}')
+    policy = hydra.utils.instantiate(cfg.model)
+    sd = dict(states['model'])
+    missing = sorted(set(policy.state_dict()) - set(sd))
+    if any(k not in V75_MISSING_BUFFERS for k in missing):
+        raise ValueError(f'--legacy-v75: unexpected missing keys {missing}')
+    fresh = policy.state_dict()
+    sd.update({k: fresh[k] for k in missing})
+    keys = policy.load_state_dict(sd, strict=True)
+    info = dict(kind='ksp7', state_key='model', model_target=target, legacy_v75=True, filled_buffers=missing,
+                strict_loading=dict(missing=list(keys.missing_keys), unexpected=list(keys.unexpected_keys)),
+                checkpoint_task=str(cfg.task.name))
+    return policy, info
+
+
 def load(kind, ckpt, bpp_root):
     import torch
     from ksp.eval.libero_rollout import load_policy
+    if LEGACY_V75 and kind == 'ksp7':
+        policy, info = _load_legacy_v75(ckpt)
+        policy.eval().cuda()
+        return policy, info
     policy, cfg, info = load_policy(kind, ckpt, bpp_root, state_key='model')
     policy.eval().cuda()
     return policy, info
@@ -932,6 +964,8 @@ def main():
     args = ap.parse_args()
     if args.legacy_v75:
         import ksp7.encoder as _E
+        global LEGACY_V75
+        LEGACY_V75 = True
         _E.DEFAULT_KSP7.update(goal_unbiased=False, eq_enable=False, gate_mode='hc', rec_enable=False)
     global GRAD_ON, PROGRESS, FIX_TAU, LIVE_SCAFFOLD, WINDOW
     if args.grad_on:
