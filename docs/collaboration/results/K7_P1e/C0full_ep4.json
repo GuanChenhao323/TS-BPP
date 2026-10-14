@@ -1,0 +1,290 @@
+{
+ "id": "C0full_ep4",
+ "run": "/data/guanchenhao/ts_bpp/runs/k7_v75_C0full",
+ "stage": "S2",
+ "ckpt_sha256": "391221a766ddabf9b9fed53930f749b7b20720b19fd6ccb92e35d3245dcc440c",
+ "paq": {
+  "ss": 1.524,
+  "lo": 1.36457,
+  "hi": 1.70198,
+  "n": 2390,
+  "st_max_abs": 0.00169,
+  "mode": {
+   "progress": 0.3077,
+   "fix_tau": true,
+   "live_scaffold": false,
+   "grad_on": false,
+   "window": "posterior"
+  }
+ },
+ "pap": {
+  "ss": 1.54941,
+  "lo": 1.38745,
+  "hi": 1.73054,
+  "n": 2390,
+  "st_max_abs": 0.00113,
+  "mode": {
+   "progress": 0.3077,
+   "fix_tau": true,
+   "live_scaffold": false,
+   "grad_on": false,
+   "window": "prior"
+  }
+ },
+ "loss_q_vs_bpp": {
+  "late_low": {
+   "ratio": 0.9043,
+   "lo": 0.89,
+   "hi": 0.9175,
+   "n": 2390
+  },
+  "all": {
+   "ratio": 0.9897,
+   "lo": 0.9853,
+   "hi": 0.9945,
+   "n": 20000
+  }
+ },
+ "leak": {
+  "late_low": {
+   "ratio": 1.0058,
+   "lo": 1.004,
+   "hi": 1.0076,
+   "n": 2390
+  },
+  "all": {
+   "ratio": 1.0082,
+   "lo": 1.0071,
+   "hi": 1.0094,
+   "n": 20000
+  }
+ },
+ "pb_prime": {
+  "early_key": {
+   "n": 7999,
+   "match_rate": 0.24040505063132891,
+   "argmin_done_rate": 0.03787973496687086,
+   "nearest_done_rate": 0.0
+  },
+  "spread_all": 0.77542
+ },
+ "pc_prime": {
+  "agentview_rgb": {
+   "theta_scale": 0.0934,
+   "p05": 0.0934,
+   "p95": 0.0934,
+   "std": 0.0003,
+   "theta_constant": true,
+   "static_mean": 0.0204,
+   "static_bottom2": 0.0,
+   "static_bottom_centre3": 0.0,
+   "map": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ]
+  },
+  "eye_in_hand_rgb": {
+   "theta_scale": 0.4415,
+   "p05": 0.0693,
+   "p95": 0.846,
+   "std": 0.2776,
+   "theta_constant": false,
+   "static_mean": 0.0551,
+   "static_bottom2": 0.0456,
+   "static_bottom_centre3": 0.037,
+   "map": [
+    [
+     0.25,
+     0.06,
+     0.04,
+     0.04,
+     0.05,
+     0.04,
+     0.06
+    ],
+    [
+     0.03,
+     0.03,
+     0.02,
+     0.02,
+     0.02,
+     0.02,
+     0.05
+    ],
+    [
+     0.02,
+     0.02,
+     0.03,
+     0.03,
+     0.03,
+     0.03,
+     0.04
+    ],
+    [
+     0.05,
+     0.08,
+     0.04,
+     0.02,
+     0.13,
+     0.17,
+     0.05
+    ],
+    [
+     0.05,
+     0.07,
+     0.11,
+     0.05,
+     0.23,
+     0.07,
+     0.02
+    ],
+    [
+     0.05,
+     0.05,
+     0.04,
+     0.05,
+     0.05,
+     0.04,
+     0.01
+    ],
+    [
+     0.15,
+     0.06,
+     0.04,
+     0.03,
+     0.04,
+     0.02,
+     0.0
+    ]
+   ]
+  }
+ },
+ "variant": "S2 ws6",
+ "log": {
+  "deciles": [
+   {
+    "decile": 2,
+    "steps": [
+     3851,
+     5701
+    ],
+    "progress": 0.2971,
+    "l_diff": 0.0382,
+    "l_cf": 0.0014,
+    "swap_ratio": 0.7318,
+    "s_hard": 1.1769,
+    "use_s": 1.1769,
+    "use_unlock": 0.1,
+    "nec_acc": 0.7034,
+    "nec_acc_hard": 0.6879,
+    "nec_acc_rand": 0.747,
+    "rank_phase_corr_p": 0.9842,
+    "H_q": 1.793,
+    "H_p": 1.8169,
+    "agree": 0.5316,
+    "kl": 0.1104,
+    "lam": 0.0,
+    "beta_cf": 0.1489,
+    "tau": 0.6279,
+    "composer_tau": 0.7209,
+    "hard_used": 0.7005,
+    "bank_mb": 606.7316,
+    "expected_keys": 10.4473,
+    "kept_frac": 1.0,
+    "conf": [
+     0.028,
+     0.055
+    ],
+    "ego_fraction": [
+     0.729,
+     0.304
+    ],
+    "transition": [
+     0.6,
+     0.3,
+     0.1
+    ],
+    "static_av_mean": 0.02,
+    "static_wrist_bottom_centre3": 0.035,
+    "static_wrist_bottom2": 0.044,
+    "s_per_step": 0.817
+   }
+  ]
+ },
+ "judge": {
+  "primary": true,
+  "geometry": {
+   "av_conf": false,
+   "av_static": false,
+   "av_theta": false,
+   "wrist_theta_not_const": true,
+   "wrist_conf": false,
+   "wrist_bottom_centre3": false
+  },
+  "geometry_ok": false,
+  "s_hard_ok": false,
+  "flag_prior_lt_half_q": false,
+  "flag_leak_gt_10pct": false
+ }
+}
