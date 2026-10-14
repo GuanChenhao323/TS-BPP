@@ -509,8 +509,12 @@ class KSP7Policy(DiffusionUnetPolicy):
                 l_eq = (c['eq_weight_corr'] * comp['l_eq_corr'] + c['eq_weight_fit'] * comp['l_eq_fit']
                         + c['eq_weight_fine'] * comp['l_eq_fine'])
                 loss = loss + l_eq
-                logs.update(l_eq_corr=comp['l_eq_corr'].detach(), l_eq_fit=comp['l_eq_fit'].detach(),
-                            l_eq_fine=comp['l_eq_fine'].detach())
+                self._last_eq_logs = dict(l_eq_corr=comp['l_eq_corr'].detach(), l_eq_fit=comp['l_eq_fit'].detach(),
+                                          l_eq_fine=comp['l_eq_fine'].detach())
+                logs.update(self._last_eq_logs)
+            elif getattr(self, '_last_eq_logs', None) is not None:
+                # L_eq runs on odd steps (eq_every=2) but logs are written on even steps: log the last computed values
+                logs.update(self._last_eq_logs)
             if c['cf_clock'] == 'compression':
                 beta_cf = _lin(pc, c['cf_ramp'][0], c['cf_ramp'][1], 0.0, c['beta_cf']) if unlocked else 0.0
             else:
