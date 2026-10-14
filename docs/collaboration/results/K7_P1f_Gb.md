@@ -39,10 +39,20 @@ Reading:
   * The `l_diff` 500-step means stayed within 20 %, so the `E_comp_A_cap1` rule did not formally trigger.
   * The collapse is in the gate logits, which the watch list does not cover.
 
-## 2. Same mechanism in E_comp_B (A100 g4–5, hard window, same budget schedule)
-* At 0.137 T: budget_lambda 0.97, ρ̂ = 1.000, ρ* 0.90, and the gates are still saturated.
-* It is left running as a diagnostic, because the same flip is expected at ≈ 0.19–0.20 T (≈ 08:15 UTC).
-* If it flips, G-hw cannot be judged on this schedule. I will report it in `K7_P1f_Ghw.md` / here without restarting it.
+## 2. E_comp_B (A100 g4–5, hard window, same budget schedule, ws2): the same flip, earlier
+
+E_comp_B was stopped at 08:06 UTC (runbook Phase 1g step 2). Its last log rows:
+
+| step | progress | ρ* | budget_lambda | ρ̂ | kept / n | log_alpha_mean | kept_event_recall | H_q | l_diff |
+|---|---|---|---|---|---|---|---|---|---|
+| 7831 | 0.136 | 0.904 | 0.889 | 1.000 | 5/5 | +9.5 | 1.00 | 1.54 | 0.086 |
+| 8701 | 0.151 | 0.858 | **1.923** | **0.129** | 1/8 | **−3.5** | 0.20 | 0.00 | 0.039 |
+| 9571 | 0.166 | 0.813 | 0.000 | 0.0003 | 1/10 | −9.8 | 0.00 | 0.00 | 0.034 |
+| 10471 | 0.182 | 0.766 | 0.000 | 0.0003 | 1/12 | −9.8 | 0.00 | 0.00 | 0.033 |
+
+* With the hard window, the flip came at 0.15 T instead of 0.20 T, at the same λ ≈ 1.9.
+* After the flip there was no recovery: λ = 0, one key kept, event recall 0. G-hw cannot be judged on this schedule.
+* Full trajectory: `k7/p1f/E_comp_B_traj.txt` on the A100.
 
 ## 3. Options the runbook lists, and why I did not start one without a decision
 | option | runbook trigger | fits this failure? |
