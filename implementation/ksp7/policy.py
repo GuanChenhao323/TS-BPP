@@ -345,7 +345,12 @@ class KSP7Policy(DiffusionUnetPolicy):
             return None
         y = y[:, :n]
         valid = (mq == n) & (kq[:, :n] == pk.unsqueeze(0)).all(1)
-        label_j = torch.cumprod(y, dim=1).sum(1)
+        yt = y
+        part = prompt['metadata'].get('ksp8_partner')
+        if part is not None:                                   # a release supersedes its grasp ('holding' labels)
+            part = torch.as_tensor(part).reshape(-1)[:n].to(self.device).long()
+            yt = torch.where((part >= 0).unsqueeze(0), torch.maximum(y, y[:, part.clamp_min(0)]), y)
+        label_j = torch.cumprod(yt, dim=1).sum(1)
         label_j = torch.where(valid, label_j, torch.full_like(label_j, float('nan')))
         return dict(y=y, valid=valid, label_j=label_j)
 

@@ -7,12 +7,14 @@ Implemented inside the KSP7 code base (one encoder, flag `v8=True`; plan mode `e
   `to_prompt_plan` maps keys onto the KSP7 prompt layout (frames = n pre, then n post; key actions = 20 steps from pre).
   Training prompts (`ksp7/data.py`, plan mode `effect`), eval prompts (`ksp7/eval_prompt.py`, `eval_run.py` passes
   full-rate ee pose) and query labels (`batch['ksp7_query']['eff_y' | 'eff_kinds' | 'eff_m']`, from each query demo's own
-  effect timeline: y_k(t) = [t ≥ e_k]).
+  effect timeline: GRASP = holding [c_k ≤ t < o_k] (revocable), RELEASE / FINAL = [t ≥ e_k]; `ksp8_partner` links a
+  grasp to its release).
 * **B — Relational Gap Reader**: unchanged v7.6 (L_eq on, H′ on); new: pre-frame coarse features `comp['coarse_pre']`.
-* **C — effect function + progress** (`encoder._effect_logits`, `_v8_window_progress`, `_v8_window`): footprint
+* **C — effect function + progress** (`encoder._effect_logits`, `_v8_supersede`, `_v8_window_progress`, `_v8_window`): footprint
   F_k = softmax over cells of (1 − cos(pre, post)) / 0.1; r_post / r_pre = footprint-pooled best similarity of key cells
   to the current frame (per camera); g_k = σ(MLP([r_post, r_pre, r_post − r_pre, conf] × cams, gripper gap (masked
-  p 0.3 in training), γ)); j = Σ_k Π_{i≤k} g_i; window over keys + DONE peaked at slot j (τ 0.5), next window at j + 1.
+  p 0.3 in training))) — NO γ input (review: γ makes g solvable without vision on a fixed layout); a release
+  supersedes its own grasp (g~_grasp = max(g_grasp, g_release)); j = Σ_k Π_{i≤k} g~_i; window over keys + DONE peaked at slot j (τ 0.5), next window at j + 1.
   Training window: label progress with p 0.5 (teacher), else the detached prediction. No prior / posterior / filter.
   Eval ablation `--v8-history`: running max of j (history-trusting, PACE-like).
 * **D — head**: KSP7 biased composer + U-Net unchanged.

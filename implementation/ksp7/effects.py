@@ -16,8 +16,10 @@ end (then that release key is the goal). Pauses, tempo, detours and back-off-and
 contact pair and therefore no key; failed grasps are removed by (a)-(c).
 
 Each key k has an event step e_k, a PRE frame (e_k - offset) and a POST frame (e_k + offset). The same compiler
-run on a query demo of the same task gives the self-supervised effect labels y_k(t) = [t >= e_k] (successful demos:
-an achieved effect persists; the grasp of an object counts as achieved once it has happened).
+run on a query demo of the same task gives the self-supervised effect labels: GRASP k = 'holding' =
+[c_k <= t < o_k] (revocable: a dropped object is not held), RELEASE / FINAL k = [t >= e_k]. Progress aggregates a grasp
+with its own release (the release supersedes the grasp): g~_grasp = max(g_grasp, g_release of the same pair), so clean
+demos give a monotone progress and a drop sends the pending key back to the grasp (Fable review of 1ed1b99).
 """
 
 from __future__ import annotations
@@ -45,12 +47,18 @@ class EffectPlan:
     post_steps: np.ndarray           # (n,) e_k + offset (clipped)
     kinds: np.ndarray                # (n,) KIND_*
     T: int
+    partner: np.ndarray = None       # (n,) for a GRASP key the index of its RELEASE key, else -1
     pairs: List[Dict] = field(default_factory=list)       # every contact pair with its verdict
 
     def labels(self, t) -> np.ndarray:
-        """y (len(t), n) = effect k achieved by step t (query-demo self-supervision)."""
+        """y (len(t), n): RELEASE / FINAL = achieved by step t; GRASP = holding (closed since c_k, not yet reopened)."""
         t = np.asarray(t, dtype=np.int64).reshape(-1, 1)
-        return (t >= self.event_steps.reshape(1, -1)).astype(np.float32)
+        y = (t >= self.event_steps.reshape(1, -1))
+        part = self.partner if self.partner is not None else np.full(self.n, -1)
+        for k in range(self.n):
+            if self.kinds[k] == KIND_GRASP and part[k] >= 0:
+                y[:, k] &= (t[:, 0] < self.event_steps[part[k]])
+        return y.astype(np.float32)
 
 
 def _rot_angle_deg(r6_a: np.ndarray, r6_b: np.ndarray) -> float:
@@ -105,28 +113,34 @@ def effect_plan(actions: np.ndarray, ee_pos: Optional[np.ndarray] = None, ee_ori
         reason = None if (ok_a and ok_b and ok_c) else ('short' if not ok_a else 'no_motion' if not ok_b else 'regrasp')
         verdicts.append(dict(close=cs, open=oe, closed_steps=dur, travel_m=travel, rot_deg=rot,
                              effect=reason is None, reason=reason))
-    events, kinds = [], []
+    events, kinds, partner = [], [], []
     for v in verdicts:
         if not v['effect']:
             continue
         events.append(v['close'])
         kinds.append(KIND_GRASP)
+        partner.append(-1)
         if v['open'] < T - 1:
+            partner[-1] = len(events)
             events.append(v['open'])
             kinds.append(KIND_RELEASE)
+            partner.append(-1)
     if not events or (T - 1) - events[-1] > int(c['final_gap']):
         events.append(max(0, T - 1 - int(c['offset'])))
         kinds.append(KIND_FINAL)
+        partner.append(-1)
     mk = int(c['max_keys'])
     if len(events) > mk:                       # keep the first mk-1 effects and the goal
         events = events[:mk - 1] + events[-1:]
         kinds = kinds[:mk - 1] + kinds[-1:]
+        partner = [p if p < mk - 1 else -1 for p in partner[:mk - 1]] + [-1]
     ev = np.asarray(events, dtype=np.int64)
     off = int(c['offset'])
     pre = np.clip(ev - off, 0, T - 1)
     post = np.clip(ev + off, 0, T - 1)
     return EffectPlan(n=len(ev), event_steps=ev, pre_steps=pre, post_steps=post,
-                      kinds=np.asarray(kinds, dtype=np.int64), T=T, pairs=verdicts)
+                      kinds=np.asarray(kinds, dtype=np.int64), T=T, pairs=verdicts,
+                      partner=np.asarray(partner, dtype=np.int64))
 
 
 def to_prompt_plan(ep: EffectPlan, actions: np.ndarray, chunk: int = 20) -> PromptPlan:
@@ -146,7 +160,18 @@ def to_prompt_plan(ep: EffectPlan, actions: np.ndarray, chunk: int = 20) -> Prom
 
 
 def effect_metadata(ep: EffectPlan) -> Dict[str, np.ndarray]:
-    return dict(ksp8_kinds=ep.kinds.astype(np.int64), ksp8_event_steps=ep.event_steps.astype(np.int64))
+    return dict(ksp8_kinds=ep.kinds.astype(np.int64), ksp8_event_steps=ep.event_steps.astype(np.int64),
+                ksp8_partner=ep.partner.astype(np.int64))
+
+
+def aggregate_progress(y: np.ndarray, partner: np.ndarray) -> np.ndarray:
+    """(B, n) effect states -> progress j (B,): a release supersedes its grasp, then sum of the running product."""
+    y = np.asarray(y, dtype=np.float64).copy()
+    part = np.asarray(partner, dtype=np.int64)
+    for k, r in enumerate(part):
+        if r >= 0:
+            y[:, k] = np.maximum(y[:, k], y[:, r])
+    return np.cumprod(y, axis=1).sum(1)
 
 
 def query_labels(ep: EffectPlan, t, max_keys: int = MAX_KEYS) -> Dict[str, np.ndarray]:

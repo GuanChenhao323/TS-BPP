@@ -70,7 +70,13 @@ def test_knob_turn_counts_by_rotation_and_labels_are_monotone():
     lab = query_labels(ep, [0, 55, 95, 199])
     assert lab['m'].tolist() == [ep.n] * 4
     y = lab['y'][:, :ep.n]
-    assert (np.diff(y, axis=0) >= 0).all() and y[0].sum() == 0 and y[2, 0] == 1
+    assert y[0].sum() == 0 and y[1, 0] == 1 and y[2, 0] == 0 and y[2, 1] == 1     # grasp = holding; release persists
+    from ksp7.effects import aggregate_progress
+    j = aggregate_progress(y, ep.partner)
+    assert (np.diff(j) >= 0).all() and j[1] == 1 and j[2] >= 2                     # monotone on a clean demo
+    dropped = y[1:2].copy()
+    dropped[0, 0] = 0                                                               # object dropped: not held, not placed
+    assert aggregate_progress(dropped, ep.partner)[0] == 0
 
 
 def test_prompt_plan_layout():

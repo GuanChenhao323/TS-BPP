@@ -228,7 +228,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             self.fuse = nn.Linear(2 * c + 1, c)
             self.m_head = mlp(2 * c + 16 + G, 128, 1)
             if cfg['v8']:
-                self.g_head = mlp(4 * len(self.rgb_keys) + 1 + G, 128, 1)       # v8 effect function
+                # v8 effect function; NO gamma input (review: a pose gap makes g solvable without vision on a fixed
+                # layout) -> footprint similarities, confidence and the (masked) gripper gap only
+                self.g_head = mlp(4 * len(self.rgb_keys) + 1, 128, 1)
             self.gap_pool = GapTokenPool(c, d, g, 2, cfg['gap_tokens'])
             din = 2 * c + 16 + G
             self.prior = SetNetPrior(din, cfg['setnet_dim'], max_rank=cfg['max_rank'], gain=cfg['prior_gain'])
@@ -394,6 +396,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         cp = torch.as_tensor(meta['ksp7_changepoint']).reshape(1, -1).float().to(self.device)
         ev = meta.get('ksp7_event_index') if hasattr(meta, 'get') else None
         is_event = (torch.as_tensor(ev).reshape(-1).to(self.device) >= 0) if ev is not None else None
+        pv = meta.get('ksp8_partner') if hasattr(meta, 'get') else None
+        partner = torch.as_tensor(pv).reshape(-1).long().to(self.device) if pv is not None else None
         if not cfg['use_changepoint_feature']:
             cp = torch.zeros_like(cp)
         obs = prompt['obs']
@@ -518,6 +522,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                    gate_penalty=(pi.sum() if (cfg['use_gate'] and not fixed) else pi.sum() * 0.0), beta=beta,
                    # v7.4: key configurations (absolute, never tokenised; only differences to the current pose are)
                    is_event=is_event, acts=acts.detach().float(), rho_gate=rho_g, coarse_pre=coarse_pre,
+                   partner=partner,
                    R_post=rot6d_to_matrix(ori[post_idx]), t_post=pos[post_idx],
                    R_first=rot6d_to_matrix(ori[first]), t_first=pos[first],
                    abs_first=torch.cat([pos[first] * cfg['abs_pos_scale'], ori[first] - self.i6.to(ori.dtype),
@@ -543,6 +548,12 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         out['coarse'] = {k: v[idx] for k, v in c['coarse'].items()}
         if c.get('coarse_pre'):
             out['coarse_pre'] = {k: v[idx] for k, v in c['coarse_pre'].items()}
+        if c.get('partner') is not None:                     # re-index grasp -> release pointers to kept keys
+            n_old = c['partner'].numel()
+            pos = torch.full((n_old,), -1, dtype=torch.long, device=idx.device)
+            pos[idx] = torch.arange(idx.numel(), device=idx.device)
+            p_old = c['partner'][idx]
+            out['partner'] = torch.where(p_old >= 0, pos[p_old.clamp_min(0)], torch.full_like(p_old, -1))
         out['fine'] = c['fine'][idx] if c['fine'] is not None else None
         out['s1sp'] = {k: v[idx] for k, v in c['s1sp'].items()}
         if c.get('is_event') is not None:
@@ -1013,9 +1024,17 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             keep = (torch.rand(B, 1, device=grip.device) >= float(cfg['v8_grip_mask'])).float()
             grip = grip * keep
         x = torch.stack(feats + [grip], dim=-1)                                # (B, n, 4 * cams + 1)
-        if gam is not None:
-            x = torch.cat([x, gam.float()], dim=-1)
         return self.g_head(x.to(self.g_head[0].weight.dtype)).squeeze(-1).float()
+
+    @staticmethod
+    def _v8_supersede(g: torch.Tensor, comp: dict) -> torch.Tensor:
+        """A release supersedes its own grasp: g~_grasp = max(g_grasp, g_release) (grasp labels are 'holding')."""
+        part = comp.get('partner')
+        if part is None:
+            return g
+        part = part.to(g.device).long()
+        gp = g[:, part.clamp_min(0)]
+        return torch.where((part >= 0).unsqueeze(0), torch.maximum(g, gp), g)
 
     def _v8_window_progress(self, j_pred: torch.Tensor) -> torch.Tensor:
         """Progress used for the window: training = the label progress with prob v8_teacher_p (where known), else
@@ -1078,7 +1097,7 @@ class KSP7ObsEncoder(ModuleAttrMixin):
             valid = comp['keep'].unsqueeze(0).expand(B, -1).bool()
             ranks = comp['ranks'].detach().unsqueeze(0).expand(B, -1)
             g_logit = self._effect_logits(rel, comp, width_now, gam, B)
-            j_pred = torch.cumprod(torch.sigmoid(g_logit.float()), dim=1).sum(1)          # (B,) achieved effects
+            j_pred = torch.cumprod(self._v8_supersede(torch.sigmoid(g_logit.float()), comp), dim=1).sum(1)
             j_win = self._v8_window_progress(j_pred)
             wt = self._v8_window(j_win, n, valid[:1])
             wn = self._v8_window(j_win + 1.0, n, valid[:1])
