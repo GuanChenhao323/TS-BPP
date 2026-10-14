@@ -1,0 +1,526 @@
+{
+ "ckpt": "/data/guanchenhao/ts_bpp/runs/k7_p1f_E_comp_A/checkpoints/latest.ckpt",
+ "run": "/data/guanchenhao/ts_bpp/runs/k7_p1f_E_comp_A",
+ "batches": 100,
+ "samples": 10000,
+ "probe_modes": {
+  "progress": 0.307,
+  "fix_tau": true,
+  "live_scaffold": false,
+  "grad_on": false,
+  "window": "prior"
+ },
+ "phase_range": [
+  0.0,
+  0.9959677419354839
+ ],
+ "early_frac": 0.4045,
+ "load_info": {
+  "ref": {
+   "kind": "ksp7",
+   "state_key": "model",
+   "model_target": "ksp7.policy.KSP7Policy",
+   "legacy_v75": true,
+   "filled_buffers": [
+    "budget_lambda",
+    "budget_rho_ema"
+   ],
+   "strict_loading": {
+    "missing": [],
+    "unexpected": []
+   },
+   "checkpoint_task": "liberogen_spatial_combination"
+  },
+  "test": {
+   "kind": "ksp7",
+   "state_key": "model",
+   "model_config_overrides": [],
+   "model_target": "ksp7.policy.KSP7Policy",
+   "strict_loading": {
+    "missing": [],
+    "unexpected": []
+   },
+   "checkpoint_task": "liberogen_spatial_combination"
+  }
+ },
+ "mean_loss": {
+  "ref": 0.020183399319648743,
+  "test": 0.02047000639140606,
+  "ref_swap": 0.033613502979278564,
+  "test_swap": 0.02191336639225483
+ },
+ "delta": {
+  "test": {
+   "all": {
+    "n": 10000,
+    "batches": 100,
+    "delta": 0.0142,
+    "lo": 0.00854,
+    "hi": 0.02014
+   },
+   "early": {
+    "n": 4045,
+    "batches": 100,
+    "delta": -0.02643,
+    "lo": -0.03135,
+    "hi": -0.02121
+   },
+   "late": {
+    "n": 5955,
+    "batches": 100,
+    "delta": 0.04699,
+    "lo": 0.03758,
+    "hi": 0.05706
+   },
+   "low_t": {
+    "n": 2031,
+    "batches": 100,
+    "delta": 0.00024,
+    "lo": -0.00745,
+    "hi": 0.00789
+   },
+   "high_t": {
+    "n": 7969,
+    "batches": 100,
+    "delta": 0.02347,
+    "lo": 0.01673,
+    "hi": 0.03024
+   },
+   "early_low_t": {
+    "n": 813,
+    "batches": 100,
+    "delta": -0.03607,
+    "lo": -0.04655,
+    "hi": -0.02533
+   },
+   "early_high_t": {
+    "n": 3232,
+    "batches": 100,
+    "delta": -0.01875,
+    "lo": -0.02304,
+    "hi": -0.01444
+   },
+   "late_low_t": {
+    "n": 1218,
+    "batches": 100,
+    "delta": 0.03596,
+    "lo": 0.02235,
+    "hi": 0.05161
+   },
+   "late_high_t": {
+    "n": 4737,
+    "batches": 100,
+    "delta": 0.05329,
+    "lo": 0.04202,
+    "hi": 0.06424
+   }
+  },
+  "ref_swap": {
+   "all": {
+    "n": 10000,
+    "batches": 100,
+    "delta": 0.6654,
+    "lo": 0.59589,
+    "hi": 0.73418
+   },
+   "early": {
+    "n": 4045,
+    "batches": 100,
+    "delta": 0.059,
+    "lo": 0.02477,
+    "hi": 0.10325
+   },
+   "late": {
+    "n": 5955,
+    "batches": 100,
+    "delta": 1.15488,
+    "lo": 1.02195,
+    "hi": 1.28876
+   },
+   "low_t": {
+    "n": 2031,
+    "batches": 100,
+    "delta": 0.75508,
+    "lo": 0.64714,
+    "hi": 0.87051
+   },
+   "high_t": {
+    "n": 7969,
+    "batches": 100,
+    "delta": 0.60586,
+    "lo": 0.54397,
+    "hi": 0.66355
+   },
+   "early_low_t": {
+    "n": 813,
+    "batches": 100,
+    "delta": 0.04571,
+    "lo": 0.01818,
+    "hi": 0.07883
+   },
+   "early_high_t": {
+    "n": 3232,
+    "batches": 100,
+    "delta": 0.06957,
+    "lo": 0.02751,
+    "hi": 0.12797
+   },
+   "late_low_t": {
+    "n": 1218,
+    "batches": 100,
+    "delta": 1.45297,
+    "lo": 1.23347,
+    "hi": 1.6871
+   },
+   "late_high_t": {
+    "n": 4737,
+    "batches": 100,
+    "delta": 0.98464,
+    "lo": 0.87425,
+    "hi": 1.09142
+   }
+  },
+  "test_swap": {
+   "all": {
+    "n": 10000,
+    "batches": 100,
+    "delta": 0.08571,
+    "lo": 0.06914,
+    "hi": 0.10288
+   },
+   "early": {
+    "n": 4045,
+    "batches": 100,
+    "delta": 0.0064,
+    "lo": -0.01465,
+    "hi": 0.03362
+   },
+   "late": {
+    "n": 5955,
+    "batches": 100,
+    "delta": 0.14973,
+    "lo": 0.12927,
+    "hi": 0.17236
+   },
+   "low_t": {
+    "n": 2031,
+    "batches": 100,
+    "delta": 0.04784,
+    "lo": 0.0331,
+    "hi": 0.06213
+   },
+   "high_t": {
+    "n": 7969,
+    "batches": 100,
+    "delta": 0.11086,
+    "lo": 0.08809,
+    "hi": 0.13428
+   },
+   "early_low_t": {
+    "n": 813,
+    "batches": 100,
+    "delta": -0.01645,
+    "lo": -0.03425,
+    "hi": 0.00392
+   },
+   "early_high_t": {
+    "n": 3232,
+    "batches": 100,
+    "delta": 0.02457,
+    "lo": -0.00209,
+    "hi": 0.05991
+   },
+   "late_low_t": {
+    "n": 1218,
+    "batches": 100,
+    "delta": 0.11109,
+    "lo": 0.08669,
+    "hi": 0.13619
+   },
+   "late_high_t": {
+    "n": 4737,
+    "batches": 100,
+    "delta": 0.1718,
+    "lo": 0.14465,
+    "hi": 0.2008
+   }
+  }
+ },
+ "load_info_models": {
+  "ref": {
+   "kind": "ksp7",
+   "state_key": "model",
+   "model_target": "ksp7.policy.KSP7Policy",
+   "legacy_v75": true,
+   "filled_buffers": [
+    "budget_lambda",
+    "budget_rho_ema"
+   ],
+   "strict_loading": {
+    "missing": [],
+    "unexpected": []
+   },
+   "checkpoint_task": "liberogen_spatial_combination"
+  },
+  "test": {
+   "kind": "ksp7",
+   "state_key": "model",
+   "model_config_overrides": [],
+   "model_target": "ksp7.policy.KSP7Policy",
+   "strict_loading": {
+    "missing": [],
+    "unexpected": []
+   },
+   "checkpoint_task": "liberogen_spatial_combination"
+  }
+ },
+ "kept_frac": {
+  "ref": 1.0,
+  "test": 0.10853949025273323
+ },
+ "ref_ckpt": "/data/guanchenhao/ts_bpp/runs/k7_v75_C0full/checkpoints/ep4.ckpt",
+ "delta_ss": {
+  "ref": {
+   "all": {
+    "n": 10000,
+    "batches": 100,
+    "delta": 0.6654,
+    "lo": 0.59589,
+    "hi": 0.73418
+   },
+   "early": {
+    "n": 4045,
+    "batches": 100,
+    "delta": 0.059,
+    "lo": 0.02477,
+    "hi": 0.10325
+   },
+   "late": {
+    "n": 5955,
+    "batches": 100,
+    "delta": 1.15488,
+    "lo": 1.02195,
+    "hi": 1.28876
+   },
+   "low_t": {
+    "n": 2031,
+    "batches": 100,
+    "delta": 0.75508,
+    "lo": 0.64714,
+    "hi": 0.87051
+   },
+   "high_t": {
+    "n": 7969,
+    "batches": 100,
+    "delta": 0.60586,
+    "lo": 0.54397,
+    "hi": 0.66355
+   },
+   "early_low_t": {
+    "n": 813,
+    "batches": 100,
+    "delta": 0.04571,
+    "lo": 0.01818,
+    "hi": 0.07883
+   },
+   "early_high_t": {
+    "n": 3232,
+    "batches": 100,
+    "delta": 0.06957,
+    "lo": 0.02751,
+    "hi": 0.12797
+   },
+   "late_low_t": {
+    "n": 1218,
+    "batches": 100,
+    "delta": 1.45297,
+    "lo": 1.23347,
+    "hi": 1.6871
+   },
+   "late_high_t": {
+    "n": 4737,
+    "batches": 100,
+    "delta": 0.98464,
+    "lo": 0.87425,
+    "hi": 1.09142
+   }
+  },
+  "test": {
+   "all": {
+    "n": 10000,
+    "batches": 100,
+    "delta": 0.07051,
+    "lo": 0.05356,
+    "hi": 0.08773
+   },
+   "early": {
+    "n": 4045,
+    "batches": 100,
+    "delta": 0.03371,
+    "lo": 0.01232,
+    "hi": 0.06147
+   },
+   "late": {
+    "n": 5955,
+    "batches": 100,
+    "delta": 0.09813,
+    "lo": 0.07805,
+    "hi": 0.11914
+   },
+   "low_t": {
+    "n": 2031,
+    "batches": 100,
+    "delta": 0.04759,
+    "lo": 0.03529,
+    "hi": 0.05992
+   },
+   "high_t": {
+    "n": 7969,
+    "batches": 100,
+    "delta": 0.08538,
+    "lo": 0.0638,
+    "hi": 0.1084
+   },
+   "early_low_t": {
+    "n": 813,
+    "batches": 100,
+    "delta": 0.02036,
+    "lo": 0.00482,
+    "hi": 0.03898
+   },
+   "early_high_t": {
+    "n": 3232,
+    "batches": 100,
+    "delta": 0.04415,
+    "lo": 0.01675,
+    "hi": 0.08125
+   },
+   "late_low_t": {
+    "n": 1218,
+    "batches": 100,
+    "delta": 0.07252,
+    "lo": 0.05551,
+    "hi": 0.09195
+   },
+   "late_high_t": {
+    "n": 4737,
+    "batches": 100,
+    "delta": 0.11251,
+    "lo": 0.08669,
+    "hi": 0.13952
+   }
+  }
+ },
+ "plan_head": [
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_cookie_box_demo.hdf5",
+   "choice": 12,
+   "prompt_idx": 2792,
+   "query_seed": 1097657231,
+   "same_task_other_demo": 2785,
+   "same_scene_other_goal": 2846,
+   "neighbour_task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center",
+   "other_scene": 341,
+   "far_task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate"
+  },
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_cookie_box_demo.hdf5",
+   "choice": 3,
+   "prompt_idx": 43,
+   "query_seed": 1746484539,
+   "same_task_other_demo": 53,
+   "same_scene_other_goal": 158,
+   "neighbour_task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_wooden_cabinet",
+   "other_scene": 2112,
+   "far_task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_table_center"
+  },
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_ramekin_demo.hdf5",
+   "choice": 14,
+   "prompt_idx": 3194,
+   "query_seed": 1357791198,
+   "same_task_other_demo": 3190,
+   "same_scene_other_goal": 3091,
+   "neighbour_task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_2",
+   "other_scene": 1985,
+   "far_task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate_2"
+  },
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_stove_and_place_it_next_to_the_cookie_box_demo.hdf5",
+   "choice": 13,
+   "prompt_idx": 2673,
+   "query_seed": 5880883,
+   "same_task_other_demo": 2667,
+   "same_scene_other_goal": 2837,
+   "neighbour_task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_table_center_2",
+   "other_scene": 1580,
+   "far_task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_3"
+  },
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_ramekin_and_place_it_next_to_the_ramekin_demo.hdf5",
+   "choice": 14,
+   "prompt_idx": 2514,
+   "query_seed": 1818006482,
+   "same_task_other_demo": 2503,
+   "same_scene_other_goal": 2441,
+   "neighbour_task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_between_the_plate_and_the_ramekin",
+   "other_scene": 960,
+   "far_task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_table_center_2"
+  },
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_wooden_cabinet_3_demo.hdf5",
+   "choice": 1,
+   "prompt_idx": 1761,
+   "query_seed": 643626383,
+   "same_task_other_demo": 1770,
+   "same_scene_other_goal": 1368,
+   "neighbour_task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_between_the_plate_and_the_ramekin_2",
+   "other_scene": 2240,
+   "far_task": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_ramekin_2"
+  },
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5",
+   "choice": 2,
+   "prompt_idx": 2,
+   "query_seed": 17790419,
+   "same_task_other_demo": 13,
+   "same_scene_other_goal": 130,
+   "neighbour_task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_table_center",
+   "other_scene": 725,
+   "far_task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_next_to_the_ramekin_2"
+  },
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate_demo.hdf5",
+   "choice": 15,
+   "prompt_idx": 2015,
+   "query_seed": 823941273,
+   "same_task_other_demo": 2008,
+   "same_scene_other_goal": 1939,
+   "neighbour_task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_next_to_the_plate",
+   "other_scene": 1699,
+   "far_task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_stove_2"
+  },
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate_demo.hdf5",
+   "choice": 13,
+   "prompt_idx": 1253,
+   "query_seed": 2040324894,
+   "same_task_other_demo": 1252,
+   "same_scene_other_goal": 1196,
+   "neighbour_task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_cookie_box_2",
+   "other_scene": 2574,
+   "far_task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_table_center"
+  },
+  {
+   "task": "austinpatel/libero_gen_spatial_combination_hdf5%3A%3Ademonstration_data/libero_spatial_selected_combinations_inverse_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_ramekin_2_demo.hdf5",
+   "choice": 17,
+   "prompt_idx": 1277,
+   "query_seed": 290117534,
+   "same_task_other_demo": 1270,
+   "same_scene_other_goal": 1334,
+   "neighbour_task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_wooden_cabinet_2",
+   "other_scene": 2270,
+   "far_task": "pick_up_the_black_bowl_on_the_plate_and_place_it_next_to_the_ramekin"
+  }
+ ]
+}
