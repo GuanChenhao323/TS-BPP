@@ -498,3 +498,66 @@ Go also if BPP's post-trigger attention argmax is wrong-stage ≥ 30 % of steps 
 Schedule: Oct 14–15 matrix + datagen probe + PACE code check + BPP goal-only/aug training; Oct 16–24 Tier 1 (rule keys
 + g reader, smokes from Oct 21); Oct 25–28 g-based compiler + candidates; Oct 28–Nov 3 main low-data runs (Chain
 first) + R/P/C matrices; Nov 3–7 ablations (9 runs), full-data insurance, UMI pilot; **Nov 8 freeze**.
+
+---
+
+## H. Round 3 (P1–P4 result, E_comp_C_hw, merging g with the Relational Gap Reader) — Fable, 2026-10-14
+
+### H.1 Does v8 change after P1–P4? In emphasis, yes; in structure, no.
+C0-full ≈ BPP under P1–P4 (better only P4, behind P1/P3 by 2–6, P2 tied; prior vs filter irrelevant) confirms §A.4 and
+§11.3: BPP's Markov read recovers observable regressions, and the v7 belief machinery adds nothing — it is dropped
+from v8 without regret. The informative part is **C0 < BPP on P3** (object teleported): a policy that reads the
+prompt's *pose* (γ to the grasp pose) is worse than one that reads the image when the pose is invalidated. That is the
+paper's motivation for B stated by our own data. Goal-(2) evidence is therefore: (1) P2 at 8 cm and P3, where the
+prompt's poses are wrong — expected ordering C0 (pose) < BPP (image match) < v8 (object-relative residual to the
+pending key); (2) the re-localisation quantity (pending key vs oracle stage: accuracy, latency) — BPP has none; (3)
+Chain P4 and the undo test against the history-trusting ablation; (4) UMI displaced objects. Both at 65–70 % leaves
+headroom; whichever method reads the object's current location wins it.
+C needs nothing beyond j in the main model: training queries already cover every "before effect k" state (y_k = 0),
+which is what a slip or drop looks like, and the claim stays "no failure training". Displaced-object states are never
+rendered in natural data; the main model relies on B's correspondence (L_eq-trained) for them, and a "+EC data" row
+(both BPP and v8, W3, only if the datagen runs) quantifies what failure data adds. No rewinding of demos is needed.
+
+### H.2 Merge g with the Relational Gap Reader — **adopt, with one modification (the effect footprint)**
+"Effect k holds ⇔ small residual between the current frame and key k's post frame" is not sufficient: before the
+effect most of the scene also matches the post frame, and the arm is a large residual wherever it stands. Define g
+**contrastively inside the effect's own footprint**: from the prompt alone, correspond key k's *pre* frame (b − 10) to
+its *post* frame (b + 10); the region where they disagree (after the similarity fit removes camera motion) is the
+footprint F_k — the bowl that moved, the drawer front, the knob. Then r_k^post / r_k^pre = residual of the current frame
+to the post / pre frame pooled over F_k, and g_k = σ(MLP(r_k^post, r_k^pre, confidence, gripper gap, γ_k)): effect holds
+iff the footprint looks like *after*, not *before*. This fixes the arm problem (the arm is rarely in F_k except at
+grasp, where the wrist branch and gripper carry the signal), the occlusion problem (pre/post frames are 10 steps
+away from the contact) and gives g a scale-free target. B keeps its original role: the residual map to the *pending*
+key (what still has to change) feeds the action tokens; so one correspondence computation serves A (persistence
+filter along the prompt), C (progress) and the head (conditioning). L_g finally gives B a gradient that *needs* the
+object-relative read on clean LIBERO (the labels cannot be solved by γ once the arm has moved on), which is what
+every previous attempt to keep B alive lacked.
+v7.7 gate as candidate scorer: **no** (ablation/figure only). Its "which" signal (L_rec + L_diff) is a path criterion
+that keeps bends; as a candidate proposer it adds a budget knob and training noise for no recall gain — the rule
+candidates (gripper crossings ∪ velocity minima/pauses ∪ direction changes > 30° ∪ final state) already have recall
+≈ 1 and cost nothing, and g does the filtering. Use E_comp_C_hw's kept set in the paper as "learned path keys": on
+retry/detour prompts it keeps the turning points, g rejects them — one figure, no code.
+
+### H.3 Final module list for the figure
+* **A — Effect-key compiler** (no parameters of its own). In: prompt at 20 Hz (2 cameras, gripper state, EE pose,
+  actions). Candidates: gripper crossings, velocity minima/pauses, direction changes > 30°, final state. For each
+  candidate b: pre frame x_{b−10}, post frame x_{b+10}, footprint F_b from B(pre ↔ post), g trace g(x_t, κ_b) along the
+  prompt (B + C) → persistent-step test (mean after − mean before ≥ 0.5, min after ≥ 0.5). Out: keys E_1..E_m (+ goal
+  = final state): pre/post frames, F_k, gripper after, EE pose after (for γ only), ordinal, inbound summary. Labels:
+  none. Reported: recall vs oracle stage completions; precision on R-prompts (no pause/retry/detour key kept).
+* **B — Relational Gap Reader** (v7.6, validated at G-a). In: key k pre/post frames (7×7 coarse, wrist 14×14 fine),
+  current frames. Out per key: correspondence P, similarity θ (camera motion), residual map G_k (object motion),
+  confidence c_k, footprint-pooled residuals r_k^pre, r_k^post, residual tokens for the pending key and the goal.
+  Loss: 0.1 L_eq (known random similarities; label-free).
+* **C — Effect function and progress** (new). In: (r_k^pre, r_k^post, c_k, gripper gap, γ_k) per key. Out: g_k;
+  j = Σ_k Π_{i≤k} g_i; pending key j + 1; window bias on it (goal unbiased); scalar token j. Loss: 0.5 L_g = BCE(g_k,
+  y_k(t)) with y_k(t) from the query demo's own effect timeline (gripper-rule effects, label-free; offline
+  goal-predicate traces of training demos for non-gripper effects, privileged and stated); cross-demo pairing by
+  effect order. Gripper token masked p = 0.3. No time, no history.
+* **D — BPP head** (unchanged): decoder cross-attending to the key tokens under the window bias, current tokens
+  without absolute pose, γ and residual tokens of the pending key and goal → U-Net; L_diff.
+Total new parameters ≈ 1 M (C) ; B and D exist. Total loss L_diff + 0.5 L_g + 0.1 L_eq.
+
+### H.4 rec_weight
+§10.2 meant the *relative* clause: "L_rec-greedy subset worse than events-first (+10.2 % late cell)" → 0.5; not an
+absolute +8 %. E_comp_C_hw ran at 0.5 with recall 1.0 and no collapse: keep 0.5 for E_comp_C.
