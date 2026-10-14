@@ -141,8 +141,8 @@ def select_demos(demos, task_uid, split, train_count, val_count):
     ranked = sorted(demos, key=key)
     if split == "test":
         return {"train": [], "val": [], "test": ranked}
-    if train_count < 2 or val_count < 2:
-        raise ValueError("Training subsets require at least 2 train and 2 val demos")
+    if train_count < 2 or val_count < 0 or val_count == 1:
+        raise ValueError("Training subsets require at least 2 train and either 0 or at least 2 val demos")
     if len(demos) < train_count + val_count:
         raise ValueError(f"Insufficient demos: found {len(demos)}, require {train_count + val_count}")
     # Keep validation stable when the training-depth budget changes.

@@ -43,6 +43,9 @@ def selection_from_snapshot(plan_path, sidecar_path, suite):
     snapshot = json.loads(snapshot_path.read_text())
     if sha(plan_path) != snapshot['plan_sha256']:
         raise ValueError('Acquisition plan changed')
+    n_train, n_val = plan['train_demos_per_task'], plan['validation_demos_per_task']
+    if any(type(n) is not int for n in (n_train, n_val)) or n_train < 1 or n_val < 0:
+        raise ValueError('Plan quotas must be integers with train >= 1 and val >= 0')
     planned = {item['task_uid'] for item in plan['files'] if item['suite'] == suite and item['split'] == 'train'}
     items = [item for item in snapshot['files'] if item['suite'] == suite]
     if len(items) != len(planned) or {item['task_uid'] for item in items} != planned:
@@ -63,8 +66,8 @@ def selection_from_snapshot(plan_path, sidecar_path, suite):
             raise ValueError('Canonical source changed after time audit')
         roles = {role: [e['episode_uid'] for e in record['episodes'] if e['role'] == role]
                  for role in ('train', 'val', 'test')}
-        if len(roles['train']) != 20 or len(roles['val']) != 5 or roles['test']:
-            raise ValueError('Require the fixed 20 TRAIN / 5 validation episodes per task')
+        if len(roles['train']) != n_train or len(roles['val']) != n_val or roles['test']:
+            raise ValueError(f'Require the fixed {n_train} TRAIN / {n_val} validation episodes per task')
         train.extend(roles['train']); validation.extend(roles['val'])
         receipts.append({'task_uid': item['task_uid'], 'manifest_path': str(path),
                          'manifest_sha256': item['manifest_sha256'],
@@ -74,10 +77,12 @@ def selection_from_snapshot(plan_path, sidecar_path, suite):
     return dict(suite=suite, task_uids=[r['task_uid'] for r in items],
                 manifest_paths=[r['manifest_path'] for r in items],
                 train_episode_uids=train, validation_episode_uids=validation,
-                manifest_receipts=receipts, expected_train_demos=20, expected_val_demos=5,
+                manifest_receipts=receipts, expected_train_demos=n_train, expected_val_demos=n_val,
                 causal_sidecar_manifest=str(sidecar_path), causal_sidecar_sha256=sha(sidecar_path),
                 time_protocol='r1_post_action', plan_sha256=sha(plan_path),
-                note='Full task coverage, fixed 20/5 demos; not the author full-demonstration pool')
+                note=('Full task coverage, fixed 20/5 demos; not the author full-demonstration pool'
+                      if (n_train, n_val) == (20, 5) else
+                      f'Full task coverage, fixed {n_train}/{n_val} demos per task (plan quotas)'))
 
 
 def prepare(args):
