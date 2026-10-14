@@ -88,3 +88,22 @@ def test_prompt_plan_layout():
     assert (pp.frame_steps[:n] == ep.pre_steps).all() and (pp.frame_steps[pp.post_index] == ep.post_steps).all()
     assert pp.chunk_actions.shape == (n, 20, 10)
     assert np.allclose(pp.chunk_actions[0], a[ep.pre_steps[0]:ep.pre_steps[0] + 20])
+
+
+def test_press_without_motion_is_an_effect_and_set_down_regrasp_merges():
+    # knob press: closed 20 steps, nothing moves -> still an effect (rule (b) dropped, §I)
+    a, pos, ori = demo(T=170, close=60, open_=80, carry=0.0)
+    ep = effect_plan(a, pos, ori)
+    assert ep.pairs[0]['effect'] and ep.kinds[:2].tolist() == [KIND_GRASP, KIND_RELEASE]
+    # pick at x=0, carry to x=0.1, set down (open 80), pick it up again there (close 95), place at x=0.2 (open 140)
+    T = 170
+    a = np.zeros((T, 10)); a[:, 3:9] = I6; a[:, 9] = -1.0
+    a[40:80, 9] = 1.0; a[95:140, 9] = 1.0
+    pos = np.zeros((T, 3)); pos[:, 2] = 0.1
+    pos[40:80, 0] = np.linspace(0, 0.1, 40); pos[80:95, 0] = 0.1
+    pos[95:140, 0] = np.linspace(0.1, 0.2, 45); pos[140:, 0] = 0.2
+    ep = effect_plan(a, pos, np.tile(I6, (T, 1)).astype(float))
+    assert ep.kinds.tolist() == [KIND_GRASP, KIND_RELEASE] and ep.event_steps.tolist() == [40, 140]
+    assert [p['reason'] for p in ep.pairs] == [None, 'merged']
+    y = ep.labels([50, 85, 100, 150])
+    assert y[:, 0].tolist() == [1, 0, 1, 0] and y[:, 1].tolist() == [0, 0, 0, 1]   # holding in either span

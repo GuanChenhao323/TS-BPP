@@ -561,3 +561,26 @@ Total new parameters ≈ 1 M (C) ; B and D exist. Total loss L_diff + 0.5 L_g + 
 ### H.4 rec_weight
 §10.2 meant the *relative* clause: "L_rec-greedy subset worse than events-first (+10.2 % late cell)" → 0.5; not an
 absolute +8 %. E_comp_C_hw ran at 0.5 with recall 1.0 and no collapse: keep 0.5 for E_comp_C.
+
+---
+
+## I. Round 4 (effect stats before E2) — Fable, 2026-10-14
+Inputs: `k8_effect_stats` on all training demos (stove 0.35 label-valid; black-bowl set-down-and-regrasp 0.64–0.73;
+3 non-gripper tasks with only FINAL; 'no_motion' the top rejection).
+1. **Rule (b) — drop (accepted).** A sustained contact that is not followed by a nearby re-grasp is an effect even
+   without EE travel (knob turn, press); failed grasps are caught by (a) short and the re-grasp rules. Keep
+   `min_closed = 10`. Kinds stay GRASP/RELEASE; the knob's RELEASE post frame (stove on) is the persistent effect.
+2. **Set-down-and-regrasp — MERGE, not drop.** If c_{i+1} lies within 4 cm of p(o_i), treat pairs i and i+1 as ONE
+   effect: GRASP key at c_i (first grasp, key frame shows the object at its pick location — what must be re-pursued
+   after a drop), RELEASE key at o_{i+1}; reason 'merged'. Dropping pair i would label the demonstrator's first hold
+   as "not yet grasped" and put the grasp key frame at the set-down spot. With holding labels (§review item 2),
+   holding = closed within either pair. Kinds sequence stays G R, so alignment recovers.
+3. **Non-gripper first effects — (a) accept for Tier 1, report it.** (b) rejected: dwell/turn candidates are the
+   redundancy we claim to ignore; without a learned persistence filter they are the wrong key. (c) rejected for now:
+   a train/test compiler mismatch is a reviewer's first question; it becomes legitimate only as Tier 2, where the
+   same learned g filters motion candidates at train AND test (predicate traces then serve as g's labels, not as
+   keys). Affected Chain test tasks after (1): push-plate and the two hooked-drawer tasks = up to 3/10; they are
+   goal-conditioned on the first step (keys = second-step G R + FINAL), so first-step P4 re-localisation is not
+   expected on them in Tier 1 — stated in the paper.
+4. **Label-valid threshold 0.8 — a report, not a gate.** Rows without valid labels already train without L_g; never
+   exclude tasks (it would change the training data vs BPP). After (1)+(2) expect ≥ 0.85 mean; log per task.

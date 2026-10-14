@@ -273,6 +273,13 @@ Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
    `j_mae` ≤ 0.3 in the last 10 % of logs; cell / all-sample loss ≤ 1.03 × BPP R1 Chain @2 ep (pmatch-style or train
    log); no NaN. Report `results/K8_E1_smoke.md`. If it passes, start **E2** (`S8` Chain 7 ep and `S8` Combination
    13 ep, ws6 each, `--no-warp`).
+4. **Compiler revision for E2 (Fable §I, after the effect stats):** rule (b) "no motion" DROPPED (knob turns / presses are
+   effects), rule (d) "set down and picked up again" MERGES the two pairs into one effect, holding labels span both
+   pairs. Before launching E2: `git pull` (≥ the §I commit), re-run `k8_effect_stats.py` on both suites from that
+   commit and report the per-task label-valid fractions (expect mean ≥ 0.85; a report, not a gate — rows without valid
+   labels simply train without L_g; never exclude tasks). E1 keeps running on the old compiler (it only tests whether
+   g / j learn); E2 MUST be prepared from the new commit (fresh run dirs). Known Tier-1 limitation (stated in the
+   paper): tasks whose first effect is not a gripper contact (push plate, hooked drawer) get no key for that step.
 
 ### Phase 3 / E0 — v8 falsification matrix (2026-10-14; `experiments/V8_PLAN.md`; START NOW, eval only)
 PI decision: main line = v8 (EKP, `design/v8_insight_fable.md`). Only necessary experiments.

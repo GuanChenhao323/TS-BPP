@@ -2,7 +2,8 @@
 
 Implemented inside the KSP7 code base (one encoder, flag `v8=True`; plan mode `effect`), Tier 1:
 * **A — effect-key compiler** `ksp7/effects.py` (numpy): contact pairs from the gripper command; persistence rule
-  (closed ≥ 10 steps; EE travel ≥ 3 cm or rotation ≥ 30° while closed; no re-grasp within 4 cm); keys = GRASP (close),
+  (closed ≥ 10 steps; no re-grasp within 4 cm of the close; §I: the "EE moved" rule is dropped, and a re-grasp within
+  4 cm of the previous RELEASE merges the two pairs into one effect, holding = closed within either pair); keys = GRASP (close),
   RELEASE (open), FINAL (end, unless the last release is within 40 steps of it); pre/post frames = event ∓ 10 steps;
   `to_prompt_plan` maps keys onto the KSP7 prompt layout (frames = n pre, then n post; key actions = 20 steps from pre).
   Training prompts (`ksp7/data.py`, plan mode `effect`), eval prompts (`ksp7/eval_prompt.py`, `eval_run.py` passes
