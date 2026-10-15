@@ -172,10 +172,13 @@ def reconstruction(m, rho_ik, pre, post):
     return (m * (1.0 - rho_ik)) @ pre + (m * rho_ik) @ post
 
 
-def recon_loss(W, m, rho_ik, pre, post, normalize: str = 'variance'):
+def recon_loss(W, m, rho_ik, pre, post, normalize: str = 'variance', target=None):
     """L_rec = (1/N) sum_i |w_i - recon_i|^2; 'variance' divides by the prompt's (detached) mean squared deviation
-    from its mean, so the loss is scale-free (1 - R^2 of the event model).               # FABLE-REVIEW"""
-    err = xp.xmean(xp.xsum((W - reconstruction(m, rho_ik, pre, post)) ** 2, -1))
+    from its mean, so the loss is scale-free (1 - R^2 of the event model).               # FABLE-REVIEW
+    target: the reconstruction target (default W). v9.1 passes W.detach(): the target cannot be reshaped by its own
+    gradient; the reconstruction (pre / post / rho, built from W) keeps its gradient."""
+    tgt = W if target is None else target
+    err = xp.xmean(xp.xsum((tgt - reconstruction(m, rho_ik, pre, post)) ** 2, -1))
     if normalize == 'variance':
         var = xp.detach(xp.xmean(xp.xsum((W - xp.xmean(W, 0, keepdims=True)) ** 2, -1)))
         return err / (var + 1e-6)

@@ -50,9 +50,24 @@ def ksp9_workspace_scope(workspace):
         _lock.release()
 
 
+WORLD_HEAD_PREFIX = 'obs_encoder.ksp9_world.'
+
+
+def check_stage1_keys(missing, unexpected, source_world_proj) -> None:
+    """v9.1: a Stage 0 run with the FIXED world head has no head weights; the Stage 1 head ('trainable') is
+    initialised from the same seed (= the Stage 0 features) and is the only thing allowed to be missing."""
+    if unexpected:
+        raise ValueError(f'Stage 0 checkpoint has unexpected keys: {sorted(unexpected)[:10]}')
+    allowed = {k for k in missing if k.startswith(WORLD_HEAD_PREFIX)} if source_world_proj == 'fixed' else set()
+    bad = sorted(set(missing) - allowed)
+    if bad:
+        raise ValueError(f'Stage 0 checkpoint lacks non-head keys: {bad[:10]}')
+
+
 def warm_start_stage1(policy, checkpoint) -> dict:
-    """Stage 1 initialisation from a Stage 0 run: state_dicts['model'] (raw weights), strict; the step counter is reset
-    (the Stage 1 curriculum starts at 0).                                                       # FABLE-REVIEW"""
+    """Stage 1 initialisation from a Stage 0 run: state_dicts['model'] (raw weights); the step counter is reset (the
+    Stage 1 curriculum starts at 0). Strict except for the world head of a fixed-head Stage 0 (v9.1, spec §14.3.2:
+    "Stage 1 loads nothing from the projector"; it starts from the seeded fixed values).          # FABLE-REVIEW"""
     import hashlib
     from pathlib import Path
 
@@ -61,7 +76,9 @@ def warm_start_stage1(policy, checkpoint) -> dict:
     payload = torch.load(str(checkpoint), map_location='cpu', pickle_module=dill, weights_only=False)
     state = dict(payload['state_dicts']['model'])
     state['ksp_step'] = torch.zeros_like(state.get('ksp_step', torch.zeros((), dtype=torch.long)))
-    keys = policy.load_state_dict(state, strict=True)
+    source_proj = OmegaConf.select(payload['cfg'], 'model.obs_encoder.ksp9.world_proj', default='learned_v90')
+    keys = policy.load_state_dict(state, strict=False)
+    check_stage1_keys(keys.missing_keys, keys.unexpected_keys, source_proj)
     policy._ksp_step_host = None
     for p in policy.parameters():
         p.requires_grad_(True)
@@ -70,7 +87,7 @@ def warm_start_stage1(policy, checkpoint) -> dict:
     with Path(checkpoint).open('rb') as f:
         for block in iter(lambda: f.read(8 << 20), b''):
             h.update(block)
-    return dict(checkpoint=str(checkpoint), checkpoint_sha256=h.hexdigest(),
+    return dict(checkpoint=str(checkpoint), checkpoint_sha256=h.hexdigest(), source_world_proj=source_proj,
                 missing=list(keys.missing_keys), unexpected=list(keys.unexpected_keys),
                 source_stage=OmegaConf.select(payload['cfg'], 'model.ksp9_train.stage', default=None))
 

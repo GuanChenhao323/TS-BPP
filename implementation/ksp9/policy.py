@@ -40,11 +40,11 @@ from . import events as E
 from . import locate as L
 from . import match as M
 from .pe import TaskPE, normalized_event_index
-from .world import WorldProjector, fill_masked
+from .world import WorldFeatures, WorldProjector, fill_masked
 
 KSP9_PREFIX = 'ksp9_'
 MASK_META = 'ksp9_mask'
-STAGE0_TRAINABLE = ('ksp9_world.', 'ksp9_gate.', 'ksp9_comp.')
+STAGE0_TRAINABLE = ('ksp9_world.', 'ksp9_gate.', 'ksp9_comp.')   # v9.1: ksp9_world has no parameter when fixed
 
 
 def _rank() -> int:
@@ -116,8 +116,13 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             dv = int(getattr(model, 'num_features', getattr(model, 'embed_dim', self.n_emb_ksp9)))
             n_patches = int(model.patch_embed.num_patches)
             self.world_prefix = int(getattr(model, 'num_prefix_tokens', 1))
-            d_w = int(cfg['d_w'])
-            self.ksp9_world = WorldProjector(dv, d_w, n_patches, int(cfg['layout_channels']))
+            if cfg['world_proj'] == 'learned_v90':
+                d_w = int(cfg['d_w'])
+                self.ksp9_world = WorldProjector(dv, d_w, n_patches, int(cfg['layout_channels']))
+            else:
+                self.ksp9_world = WorldFeatures(dv, n_patches, int(cfg['fixed_layout_dim']), int(cfg['fixed_seed']),
+                                                trainable=cfg['world_proj'] == 'trainable')
+                d_w = self.ksp9_world.d_out
             self.ksp9_gate = GateMLP(3 * d_w + 1 + int(cfg['topk_change']), int(cfg['gate_hidden']),
                                      float(cfg['gate_bias_init']))
             self.ksp9_comp = L.EffectComparator(d_w, int(cfg['comp_hidden']))
@@ -223,6 +228,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             raise ValueError('KSP9 needs ViT token outputs (N, prefix + P, C): BPP config global_pool must be empty')
         patches = self.ksp9_world.to_grid(out[:, self.world_prefix:])
         W = self.ksp9_world(patches).float()
+        if isinstance(self.ksp9_world, WorldFeatures):
+            # v9.1: fixed / released head; patch features without trainable parameters (gate top-k, reg centroid)
+            Wp = F.layer_norm(patches.float(), (patches.shape[-1],))
+            return W, Wp
         if self.ksp9_cfg['world_unit_norm']:
             W = F.normalize(W, dim=-1)
         Wp = self.ksp9_world.ln(patches.to(self.ksp9_world.ln.weight.dtype)).float()
@@ -352,7 +361,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
     # ------------------------------------------------------------------------------------------- training
     def forward_train(self, nobs: dict, *, partner_img: Optional[torch.Tensor] = None,
                       partner_mask: Optional[torch.Tensor] = None, query_mask: Optional[torch.Tensor] = None,
-                      diffusion: bool = True, train_cfg: Optional[dict] = None):
+                      diffusion: bool = True, train_cfg: Optional[dict] = None, match_mode: Optional[str] = None):
         """-> (global_cond or None, losses {name: tensor}, diag {name: float})."""
         tc = C.resolve_train(train_cfg)
         prompt = nobs['prompt']
@@ -366,7 +375,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         W = comp['W']
         losses, diag = {}, {}
         zero = W.sum() * 0.0
-        losses['l_rec'] = E.recon_loss(W, ev['m'], ev['rho_ik'], ev['pre'], ev['post'], tc['rec_normalize'])
+        detach_t = bool(tc['rec_target_detach'])
+        losses['l_rec'] = E.recon_loss(W, ev['m'], ev['rho_ik'], ev['pre'], ev['post'], tc['rec_normalize'],
+                                       target=W.detach() if detach_t else None)
         gate_touch = sum(p.sum() for p in self.ksp9_gate.parameters()) * 0.0     # 2-chunk prompts have no gate (DDP)
         losses['l_gate'] = float(tc['lambda_g']) * ev['l_gate'] + gate_touch
         diag.update(K=float(ev['K_hard']), K_soft=float(ev['K_soft']), n=float(comp['n']))
@@ -381,10 +392,11 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             Wb, Wpb = self.world_vectors(partner_img, partner_mask, augment=True)
             evb = self.events(Wb, Wpb, self.training)
             if tc['events_on_partner']:
-                losses['l_rec'] = 0.5 * (losses['l_rec'] + E.recon_loss(Wb, evb['m'], evb['rho_ik'], evb['pre'],
-                                                                         evb['post'], tc['rec_normalize']))
+                losses['l_rec'] = 0.5 * (losses['l_rec'] + E.recon_loss(
+                    Wb, evb['m'], evb['rho_ik'], evb['pre'], evb['post'], tc['rec_normalize'],
+                    target=Wb.detach() if detach_t else None))
                 losses['l_gate'] = losses['l_gate'] + float(tc['lambda_g']) * evb['l_gate']
-            inv = M.inv_loss(ev, evb, tc, W, Wb)
+            inv = M.inv_loss(ev, evb, tc, W, Wb, mode=match_mode or C.match_mode_at(int(tc['stage']), 1.0, tc))
             losses['l_inv'] = inv['loss']
             r2p = M.partner_to_prompt(inv['pairs'], int(evb['K_hard']))
             s_part = self.ksp9_comp(Wb, ev['pre'], ev['post'], ev['reg'])
@@ -393,7 +405,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             met = L.localization_metrics(s_part.detach(), kh, mk)
             diag.update(K_partner=float(evb['K_hard']), inv_matched=float(len(inv['pairs'])),
                         inv_unmatched=float(inv['unmatched_a'].sum() + inv['unmatched_b'].sum()),
-                        inv_inversions=float(inv['n_inversions']), loc_acc=met['acc'], loc_overshoot=met['overshoot'],
+                        inv_inversions=float(inv['n_inversions']), match_mode=inv['mode'], mu_eff=inv['mu_eff'],
+                        matched_cost_median=inv['matched_cost_median'], n_unmatched=float(inv['n_unmatched']),
+                        loc_acc=met['acc'], loc_overshoot=met['overshoot'],
                         loc_rows=float(met['n']))
         if rows_s:
             s_all = torch.cat(rows_s, 0)
@@ -634,7 +648,8 @@ class KSP9Policy(DiffusionUnetPolicy):
                 pm = pm.reshape(-1, *pm.shape[-2:])
         cond, losses, diag = enc.forward_train(nobs, partner_img=pimg, partner_mask=pm,
                                                query_mask=None if qmask is None else qmask.reshape(-1, *qmask.shape[-2:]),
-                                               diffusion=bool(sched['diffusion']), train_cfg=c)
+                                               diffusion=bool(sched['diffusion']), train_cfg=c,
+                                               match_mode=sched['match_mode'])
         loss = (float(c['lambda_rec']) * losses['l_rec'] + float(c['lambda_inv']) * losses['l_inv']
                 + losses['l_gate'] + float(c['lambda_loc']) * losses['l_loc'])
         l_diff = None
