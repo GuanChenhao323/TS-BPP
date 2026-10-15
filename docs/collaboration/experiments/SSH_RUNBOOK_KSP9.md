@@ -72,7 +72,10 @@ with clear messages (only docs / small JSON); large artifacts stay on the server
    --bpp-root $BPP_ROOT` → `passed: true`. Report: robot-pixel fractions (a), motion-inside-mask ratio and the 3 mask
    strips (m), the query frame-convention result (`best_shift` must be all 0; if it is consistently ±1 → STOP, the
    query-mask index must be fixed in `ksp9/data.py` — engineering, but report it), and the online-mask flip (`r`:
-   `flip`, IoU > 0.9). Use that `flip` for every eval below (`--ksp9-mask-flip`).
+   the raw render equals the stored mask with `flip: none`, IoU > 0.9; eval then uses `--ksp9-mask-flip vertical` because
+   the env wrapper returns images flipped upright). Check a must show `rgb_swap` arrays of (…, 256, 256, 3).
+   Orientation of the ONLINE mask vs the online image: run step 4 with `KSP9_DUMP_MASK=$AUD/k9_p0/eval` and overlay
+   `image` / `mask` of the dumped npz (the arm must be covered).
 4. Eval plumbing smoke: one task × 2 inits with a random-init Stage 1 model is enough:
    `eval_run.py --policy-kind ksp9 --checkpoint <prepared smoke latest.ckpt> --n-inits 2 --task-filter <one stem> …`
    (plus once with `--relocation`). Check: trial npz has `ksp9_k_star`, `ksp9_rho_t`, `ksp9_s`, `ksp9_pi` with one row
@@ -118,7 +121,7 @@ accelerate launch --num_processes 6 $CODE/tools/ksp9/train_ksp9.py --worker --ou
 REAL schedule (7-epoch curriculum: w_diff 0.1 → 1 over the first 20 %, β frozen at 0 for the first 10 %), stopped after
 epoch 2. BPP reference at the same point: the `bpp_r1_regression` config prepared with the same selection, world size
 and `--stop-after-epoch 2` (it is the R1 code path; it also gives the BPP step time on the same GPUs).
-Evaluate (held-out Chain, `--seed 2 --n-inits 50`, 500 episodes per condition, `--ksp9-mask-flip <P0 result>`):
+Evaluate (held-out Chain, `--seed 2 --n-inits 50`, 500 episodes per condition, `--ksp9-mask-flip vertical --image-root $DATA=$DATA256`):
 clean for both; `--prompt-transform pause_long --log-attention` for the v9 smoke. Then
 ```
 $PY $CODE/tools/ksp9/k9_gate_a.py … --suite-run chain=$RUNS/k9_s1_chain_smoke --checkpoint epoch_0002_ema.ckpt --out $AUD/k9_gb_ga
@@ -140,16 +143,18 @@ Only after G-b passes (or the user says go). Priority: Chain first (W2), Combina
    … train_ksp9.py --config ksp9_chain --suite chain --out $RUNS/k9_s1_chain --init-checkpoint $RUNS/k9_s0_chain/checkpoints/latest.ckpt …
    … train_ksp9.py --config ksp9_combination --suite combination --out $RUNS/k9_s1_comb --init-checkpoint $RUNS/k9_s0_comb/checkpoints/latest.ckpt …
    ```
-2. Baselines (same selection, from scratch, official epochs, seed 0): **BPP R1** (existing checkpoints; re-evaluate with
-   the identical protocol) and **M0_tempo** = `--config m0_tempo` (the BPP R1 code path + exactly the v9 prompt
-   augmentation), both suites.
+2. Baselines (same selection, from scratch, official epochs, seed 0): **BPP R1** (existing 128 px checkpoints;
+   re-evaluate with the identical protocol), **BPP R1 @256** = `--config bpp_r1_256` (resolution-matched: v9 and M0_tempo
+   train on canonical_256), and **M0_tempo** = `--config m0_tempo` (the BPP R1 code path @256 + exactly the v9 prompt
+   augmentation), both suites. G-c compares against the better of BPP R1 and BPP R1 @256.
 3. Checkpoint selection (BPP / PACE rule, state it in the paper): every epoch's EMA is saved as
    `checkpoints/epoch_XXXX_ema.ckpt`; evaluate each on the held-out tasks (clean, `--seed 2 --n-inits 20`) and pick the
    best `unseen_test_mean_score`; apply the same rule to M0_tempo. BPP R1: as reported (record which rule).
 4. Evaluation matrix on the selected checkpoints (Chain and Combination, held-out tasks, `--seed 2 --n-inits 100` = 1000
-   paired episodes for clean; `--n-inits 50` for the others; v9 with `--ksp9-mask-flip <P0>`):
+   paired episodes for clean; `--n-inits 50` for the others; v9 with `--ksp9-mask-flip vertical`; every 256-trained model with
+   `--image-root $DATA=$DATA256`):
    clean; `pause_long`; `speed_0.5`; `mixed`; `retry`; `--perturbation P1|P2|P3|P4`; `--relocation` (objects shifted
-   5 cm, new condition) — for v9, BPP R1 and M0_tempo. Add `--log-attention` on clean and pause_long (figure 1).
+   5 cm, new condition) — for v9, BPP R1 (@128 and @256) and M0_tempo. Add `--log-attention` on clean and pause_long (figure 1).
 **Gate G-c (spec §8, verbatim)**: clean ≥ BPP R1; pause_long / speed_0.5 drop ≤ 5; P2–P4 recovery ≥ 50 %; object
 relocation ≥ BPP + 10.
 Report per suite: success with Wilson / bootstrap 95 % CI, paired differences vs BPP R1 and M0_tempo
