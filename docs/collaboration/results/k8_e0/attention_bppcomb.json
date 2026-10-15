@@ -1,0 +1,104 @@
+{
+  "retry": {
+    "n_trials": 500,
+    "spearman_argmax_time": {
+      "mean": -0.05437345645091407,
+      "lo": -0.0960015488731321,
+      "hi": -0.012542656161543982,
+      "n": 452,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "spearman_argmax_progress": {
+      "mean": -0.07816962564978906,
+      "lo": -0.12713325242787596,
+      "hi": -0.029391421101945616,
+      "n": 382,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "spearman_argmax_source_progress": {
+      "mean": -0.06067199862162342,
+      "lo": -0.11160396542466487,
+      "hi": -0.00877658460976609,
+      "n": 342,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "slope_argmax_per_s": {
+      "mean": -0.026561892712665767,
+      "lo": -0.037266887658016536,
+      "hi": -0.015848550095438795,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "slope_argmax_source_per_s": {
+      "mean": -0.013846408709689275,
+      "lo": -0.021077439828173318,
+      "hi": -0.006667232311181196,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "sink_mass": {
+      "mean": 0.655759459912777,
+      "lo": 0.6435679915457964,
+      "hi": 0.6681765113443137,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    }
+  },
+  "pause_long": {
+    "n_trials": 500,
+    "spearman_argmax_time": {
+      "mean": -0.15090443440403348,
+      "lo": -0.18959845228156136,
+      "hi": -0.11143878421226801,
+      "n": 352,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "spearman_argmax_progress": {
+      "mean": -0.05475440126028192,
+      "lo": -0.10409056231079769,
+      "hi": -0.006092841151447183,
+      "n": 292,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "spearman_argmax_source_progress": {
+      "mean": -0.05923234536653704,
+      "lo": -0.11022476490338631,
+      "hi": -0.0068158199527202385,
+      "n": 282,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "slope_argmax_per_s": {
+      "mean": -0.0190266214410524,
+      "lo": -0.03097397985404447,
+      "hi": -0.007438046047897924,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "slope_argmax_source_per_s": {
+      "mean": -0.010527700688662713,
+      "lo": -0.014590934320073953,
+      "hi": -0.006727705827937043,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "sink_mass": {
+      "mean": 0.6262810924500227,
+      "lo": 0.6114431874893606,
+      "hi": 0.6407028339143842,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "P2": {
+    "n_trials": 0,
+    "tol": 1,
+    "window_steps": 40,
+    "sustain": 1,
+    "sources": {}
+  },
+  "k8_e0_bppcomb_P2_8cm.claim": {
+    "n_trials": 0,
+    "tol": 1,
+    "window_steps": 40,
+    "sustain": 1,
+    "sources": {}
+  }
+}

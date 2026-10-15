@@ -1,0 +1,44 @@
+{
+  "P2": {
+    "n_trials": 0,
+    "tol": 1,
+    "window_steps": 40,
+    "sustain": 1,
+    "sources": {}
+  },
+  "k8_e0_c0chain_P2_8cm.claim": {
+    "n_trials": 0,
+    "tol": 1,
+    "window_steps": 40,
+    "sustain": 1,
+    "sources": {}
+  },
+  "P3": {
+    "n_trials": 0,
+    "tol": 1,
+    "window_steps": 40,
+    "sustain": 1,
+    "sources": {}
+  },
+  "k8_e0_c0chain_P3.claim": {
+    "n_trials": 0,
+    "tol": 1,
+    "window_steps": 40,
+    "sustain": 1,
+    "sources": {}
+  },
+  "P4": {
+    "n_trials": 0,
+    "tol": 1,
+    "window_steps": 40,
+    "sustain": 1,
+    "sources": {}
+  },
+  "k8_e0_c0chain_P4.claim": {
+    "n_trials": 0,
+    "tol": 1,
+    "window_steps": 40,
+    "sustain": 1,
+    "sources": {}
+  }
+}

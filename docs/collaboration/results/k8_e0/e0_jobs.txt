@@ -1,0 +1,27 @@
+# E0 falsification matrix (runbook Phase 3 / E0): KIND|SUITE|CKPT|OUT|TP|SEED|NINITS|PERT|CODE|EXTRA; claimed via OUT.claim (mkdir)
+bpp|chain|/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppchain_pause_long|r0_native|2|50|||--prompt-transform pause_long --log-attention
+ksp7|chain|/data/guanchenhao/ts_bpp/runs/k7_p1f_C0_chain/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0chain_pause_long||2|50|||--ksp7-legacy-v75 --prompt-transform pause_long
+bpp|combination|/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppcomb_pause_long|r0_native|2|50|||--prompt-transform pause_long --log-attention
+ksp7|combination|/data/guanchenhao/ts_bpp/runs/k7_v75_C0full/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0full_pause_long||2|50|||--ksp7-legacy-v75 --prompt-transform pause_long
+bpp|chain|/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppchain_speed_0.5|r0_native|2|50|||--prompt-transform speed_0.5
+ksp7|chain|/data/guanchenhao/ts_bpp/runs/k7_p1f_C0_chain/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0chain_speed_0.5||2|50|||--ksp7-legacy-v75 --prompt-transform speed_0.5
+bpp|combination|/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppcomb_speed_0.5|r0_native|2|50|||--prompt-transform speed_0.5
+ksp7|combination|/data/guanchenhao/ts_bpp/runs/k7_v75_C0full/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0full_speed_0.5||2|50|||--ksp7-legacy-v75 --prompt-transform speed_0.5
+bpp|chain|/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppchain_retry|r0_native|2|50|||--prompt-transform retry --log-attention
+ksp7|chain|/data/guanchenhao/ts_bpp/runs/k7_p1f_C0_chain/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0chain_retry||2|50|||--ksp7-legacy-v75 --prompt-transform retry
+bpp|combination|/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppcomb_retry|r0_native|2|50|||--prompt-transform retry --log-attention
+ksp7|combination|/data/guanchenhao/ts_bpp/runs/k7_v75_C0full/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0full_retry||2|50|||--ksp7-legacy-v75 --prompt-transform retry
+bpp|chain|/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppchain_mixed|r0_native|2|50|||--prompt-transform mixed
+ksp7|chain|/data/guanchenhao/ts_bpp/runs/k7_p1f_C0_chain/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0chain_mixed||2|50|||--ksp7-legacy-v75 --prompt-transform mixed
+bpp|combination|/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppcomb_mixed|r0_native|2|50|||--prompt-transform mixed
+ksp7|combination|/data/guanchenhao/ts_bpp/runs/k7_v75_C0full/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0full_mixed||2|50|||--ksp7-legacy-v75 --prompt-transform mixed
+bpp|chain|/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppchain_P2_8cm|r0_native|2|50|P2||--perturbation-param distance_m=0.08
+ksp7|chain|/data/guanchenhao/ts_bpp/runs/k7_p1f_C0_chain/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0chain_P2_8cm||2|50|P2||--ksp7-legacy-v75 --perturbation-param distance_m=0.08
+bpp|combination|/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppcomb_P2_8cm|r0_native|2|50|P2||--perturbation-param distance_m=0.08
+ksp7|combination|/data/guanchenhao/ts_bpp/runs/k7_v75_C0full/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0full_P2_8cm||2|50|P2||--ksp7-legacy-v75 --perturbation-param distance_m=0.08
+bpp|chain|/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppchain_P3|r0_native|2|50|P3||
+ksp7|chain|/data/guanchenhao/ts_bpp/runs/k7_p1f_C0_chain/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0chain_P3||2|50|P3||--ksp7-legacy-v75
+bpp|chain|/data/guanchenhao/ts_bpp/runs/bpp_r1_chain311_7epochs_seed0_20261001/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_bppchain_P4|r0_native|2|50|P4||
+ksp7|chain|/data/guanchenhao/ts_bpp/runs/k7_p1f_C0_chain/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0chain_P4||2|50|P4||--ksp7-legacy-v75
+ksp7|combination|/data/guanchenhao/ts_bpp/runs/k7_v75_C0full/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0full_clean_legacy||2|50|||--ksp7-legacy-v75
+ksp7|chain|/data/guanchenhao/ts_bpp/runs/k7_p1f_C0_chain/checkpoints/latest.ckpt|/data/guanchenhao/ts_bpp/runs/k8_e0_c0chain_clean_legacy||2|50|||--ksp7-legacy-v75
