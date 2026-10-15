@@ -26,6 +26,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from behavior_prompting.common.pytorch_util import add_batch_dim, remove_batch_dim
+from behavior_prompting.common.np_util import add_batch_dim as np_add_batch_dim, remove_batch_dim as np_remove_batch_dim
 from tsbpp import cross_episode_batching as r1
 from tsbpp.cross_episode_batching import CrossEpisodeBatchedByTaskDataset
 
@@ -117,9 +118,11 @@ def augmented_prompt(sampler, task_idx: int, cp) -> dict:
         prompt['labels'] = at['labels']
     prompt['metadata'] = {'task_indices': np.array([task_idx]),
                           'episode_indices': np.array([sampler.task_to_episode_idxs[task_idx]])}
-    prompt = add_batch_dim(prompt)
+    # numpy batch dim (as the native sampler, common/np_util): pytorch_util.add_batch_dim is a no-op on the numpy arrays
+    # returned by sample_prompting_data, which made chunk_prompt mis-read (B, T) and scramble every key
+    prompt = np_add_batch_dim(prompt)
     prompt = sampler.prompt_action_chunker.chunk_prompt(prompt, obs_predownsampled=True)
-    return remove_batch_dim(prompt)
+    return np_remove_batch_dim(prompt)
 
 
 class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
@@ -170,7 +173,15 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
             inserted = np.zeros(n, bool)
             src = np.arange(n, dtype=np.int64)
         else:
-            prompt = augmented_prompt(sampler, task_idx, cp)
+            # route the augmented prompt through the prompt dataset's __getitem__ (image transforms, channel order,
+            # dtype) exactly like the native / KSP warped prompts; the raw sampler dict has HWC uint8 images and
+            # mis-ordered dims (normalizer crash 'shape [-1, 3] is invalid' at the first augmented batch)
+            native_fn = sampler.sample_sequence_with_pair_prompting
+            sampler.sample_sequence_with_pair_prompting = lambda idx: {'prompt': augmented_prompt(sampler, task_idx, cp)}
+            try:
+                prompt = self.prompt_dataset[int(prompt_index)]['obs']['prompt']
+            finally:
+                sampler.sample_sequence_with_pair_prompting = native_fn
             frames = np.asarray(cp.frames, np.int64)
             inserted = A.inserted_chunk_mask(cp)
             src = A.chunk_source_chunks(cp)
