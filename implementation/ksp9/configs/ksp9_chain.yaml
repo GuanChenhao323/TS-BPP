@@ -1,0 +1,15 @@
+# v9 Stage 1 joint end-to-end training, LIBERO-Gen Chain (official 7 epochs, R1 low-data protocol, seed 0).
+# Start from the Stage 0 checkpoint (--init-checkpoint). Smoke (G-b): --stop-after-epoch 2 on the REAL schedule.
+name: ksp9_chain
+suite: chain
+stage: 1
+encoder: {}
+train:
+  stage: 1                         # w_diff 0.1 -> 1 over 20 %, beta = 0 for the first 10 %
+data:
+  aug: {p_aug: 0.5}
+  partner: true
+  masks: true
+  query_masks: true
+training: {}                       # official epochs / LR / batch / EMA / bf16 / cosine 5 % warm-up (as R1)
+init: stage0

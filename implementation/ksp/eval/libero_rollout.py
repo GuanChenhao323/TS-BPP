@@ -345,12 +345,14 @@ def load_policy(kind: str, checkpoint, bpp_root, *, state_key: str = "auto", ksp
     cfg = payload["cfg"]
     states = payload["state_dicts"]
     target = str(cfg.model.get("_target_", "")) if hasattr(cfg.model, "get") else ""
+    if kind == "ksp9" and not target.startswith("ksp9."):
+        raise ValueError(f"--policy-kind ksp9 but the checkpoint model targets {target!r} (expected ksp9.policy.KSP9Policy)")
     if kind == "ksp7" and not target.startswith("ksp7."):
         raise ValueError(f"--policy-kind ksp7 but the checkpoint model targets {target!r} (expected ksp7.policy.KSP7Policy)")
     if kind == "ksp" and target.startswith("ksp7."):
         raise ValueError(f"checkpoint model targets {target!r}: use --policy-kind ksp7")
     if state_key == "auto":
-        state_key = "ema_model" if (kind in ("ksp", "ksp7") and "ema_model" in states) else "model"
+        state_key = "ema_model" if (kind in ("ksp", "ksp7", "ksp9") and "ema_model" in states) else "model"
     overrides = []
     model_config = cfg.model
     if kind == "bpp":

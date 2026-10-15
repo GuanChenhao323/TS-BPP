@@ -152,18 +152,38 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             for name, p in self.named_parameters():
                 p.requires_grad_(name.startswith(STAGE0_TRAINABLE))
 
-    def _vit_tokens(self, key: str, img: torch.Tensor, augment: bool) -> torch.Tensor:
-        """img (N, 3, H, W), policy-normalised -> full ViT tokens (N, prefix + P, C). One transform call: every image
-        of the call shares the crop / ColorJitter draw (torchvision samples once per call)."""
+    def _transform(self, key: str, imgs, augment: bool):
+        """Apply the camera's BPP transform to one or more image batches of equal size with IDENTICAL random
+        parameters: the torch RNG state is replayed for every batch, so crop and ColorJitter draws coincide whether
+        the transform samples once per call or once per image (spec §5.1: world image uses the same ColorJitter)."""
         vit = self.obs_encoder.prompt_obs_encoder
         tf = vit.key_train_transform_map[key] if (self.training and augment) else vit.key_eval_transform_map[key]
-        x = tf(img)
+        if len(imgs) == 1:
+            return [tf(imgs[0])]
+        cpu = torch.get_rng_state()
+        dev = imgs[0].device
+        cuda = torch.cuda.get_rng_state(dev) if dev.type == 'cuda' else None
+        out = []
+        for j, img in enumerate(imgs):
+            if j:
+                torch.set_rng_state(cpu)
+                if cuda is not None:
+                    torch.cuda.set_rng_state(cuda, dev)
+            out.append(tf(img))
+        return out
+
+    def _vit_forward(self, key: str, x: torch.Tensor) -> torch.Tensor:
+        vit = self.obs_encoder.prompt_obs_encoder
         if vit.use_vision_norm:
             x = vit.model_normalization_transform(x)
         if self.vit_frozen:
             with torch.no_grad():
                 return vit.key_model_map[key](x)
         return vit.key_model_map[key](x)
+
+    def _vit_tokens(self, key: str, img: torch.Tensor, augment: bool) -> torch.Tensor:
+        """img (N, 3, H, W), policy-normalised -> full ViT tokens (N, prefix + P, C)."""
+        return self._vit_forward(key, self._transform(key, [img], augment)[0])
 
     def _cls_token(self, key: str, out: torch.Tensor) -> torch.Tensor:
         """Native CLS -> projection (tsbpp.temporal_visual / prompt_tokenizer replicate the same order)."""
@@ -233,7 +253,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             if key == self.world_key and self.use_events:
                 wimg = self._world_images(img, self._mask_for(meta, n, device))
                 if content:
-                    out = self._vit_tokens(key, torch.cat([img, wimg], 0), augment=True)
+                    x_raw, x_world = self._transform(key, [img, wimg], augment=True)
+                    out = self._vit_forward(key, torch.cat([x_raw, x_world], 0))
                     out_c, out_world = out[:n], out[n:]
                 else:
                     out_world = self._vit_tokens(key, wimg, augment=True)
@@ -337,7 +358,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         losses, diag = {}, {}
         zero = W.sum() * 0.0
         losses['l_rec'] = E.recon_loss(W, ev['m'], ev['rho_ik'], ev['pre'], ev['post'], tc['rec_normalize'])
-        losses['l_gate'] = float(tc['lambda_g']) * ev['l_gate']
+        gate_touch = sum(p.sum() for p in self.ksp9_gate.parameters()) * 0.0     # 2-chunk prompts have no gate (DDP)
+        losses['l_gate'] = float(tc['lambda_g']) * ev['l_gate'] + gate_touch
         diag.update(K=float(ev['K_hard']), K_soft=float(ev['K_soft']), n=float(comp['n']))
         rows_s, rows_t, rows_m, rows_k = [], [], [], []
         K = int(ev['K_hard'])
@@ -552,10 +574,28 @@ class KSP9Policy(DiffusionUnetPolicy):
         return (per_sample * weight).sum() / weight.sum().clamp_min(1.0)
 
     # ------------------------------------------------------------------------------------------- loss
+    def _step_log(self, record: Dict) -> None:
+        c = self.ksp9_train_cfg
+        with torch.no_grad():
+            self.ksp_step += 1
+        step = (self._ksp_step_host if self._ksp_step_host is not None else int(self.ksp_step.item()) - 1) + 1
+        self._ksp_step_host = step
+        log_every = int(c['log_every'])
+        if step == 1 or step % log_every == 1:
+            now = time.time()
+            record = {k: (float(v.detach()) if isinstance(v, torch.Tensor) else v) for k, v in record.items()}
+            record.update(step=step, time=now,
+                          step_seconds=None if self._t_last is None else (now - self._t_last) / max(1, log_every))
+            self._t_last = now
+            self._log(record)
+
     def compute_loss(self, batch):
         enc = self.obs_encoder
         if enc.degenerate:
-            return super().compute_loss(strip_ksp9(batch))            # the BPP R1 code path
+            loss = super().compute_loss(strip_ksp9(batch))            # the BPP R1 code path
+            if self.training:
+                self._step_log(dict(stage='bpp', loss=loss, degenerate=True))
+            return loss
         c = self.ksp9_train_cfg
         if self.training and self.ksp_total_train_steps is None:
             raise RuntimeError('KSP9 needs ksp_total_train_steps (set by the KSP9 workspace or ksp9_train)')
@@ -593,21 +633,9 @@ class KSP9Policy(DiffusionUnetPolicy):
             l_diff = self.diffusion_loss(cond, native)
             loss = loss + float(sched['w_diff']) * l_diff
         if self.training:
-            with torch.no_grad():
-                self.ksp_step += 1
-            step = (self._ksp_step_host or 0) + 1
-            self._ksp_step_host = step
-            log_every = int(c['log_every'])
-            if step == 1 or step % log_every == 1:
-                now = time.time()
-                rec = dict(step=step, time=now, progress=progress, stage=int(c['stage']), w_diff=sched['w_diff'],
-                           beta_frozen=bool(sched['beta_frozen']), loss=float(loss.detach()),
-                           l_diff=None if l_diff is None else float(l_diff.detach()),
-                           **{k: float(v.detach()) for k, v in losses.items()}, **diag,
-                           beta_value=enc.ksp9_beta.value(), missing_mask_calls=enc.missing_mask_calls,
-                           step_seconds=None if self._t_last is None else (now - self._t_last) / max(1, log_every))
-                self._t_last = now
-                self._log(rec)
+            self._step_log(dict(progress=progress, stage=int(c['stage']), w_diff=sched['w_diff'],
+                                beta_frozen=bool(sched['beta_frozen']), loss=loss, l_diff=l_diff, **losses, **diag,
+                                beta_value=enc.ksp9_beta.value(), missing_mask_calls=enc.missing_mask_calls))
         return loss
 
 

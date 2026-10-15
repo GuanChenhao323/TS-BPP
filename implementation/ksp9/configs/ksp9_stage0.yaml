@@ -1,0 +1,18 @@
+# v9 Stage 0 warm-up (spec §5.3): world projector + boundary gates + comparator only; ViT frozen; beta = 0;
+# no diffusion forward. Losses L_rec + L_inv + L_gate + L_loc. Produces the G-a numbers (tools/ksp9/k9_gate_a.py).
+name: ksp9_stage0
+stage: 0
+encoder: {}                        # spec defaults (prompt_pe task, prompt_proprio none, bias on, world_mask on)
+train:
+  stage: 0
+data:
+  aug: {p_aug: 0.5}                # prompt tempo augmentation on D only (D' never augmented)
+  partner: true
+  masks: true
+  query_masks: false               # Stage 0 never reads the query rows
+dataloader:
+  batch_size: 8                    # FABLE-REVIEW: query rows are unused in Stage 0; 8 instead of 100 cuts IO
+training:
+  num_epochs: 1
+  max_train_steps: 3000            # per rank (x world size prompt pairs); ~1-2 GPU-h on 6 GPUs, measured in Phase 0
+init: null

@@ -1,0 +1,19 @@
+# Baseline row "BPP R1 + tempo augmentation" (M0_tempo, spec §5.2): the BPP R1 code path (degenerate switches) trained
+# with exactly the v9 prompt augmentation (same kinds, same ranges, p 0.5). Augmented prompts longer than BPP's 50
+# absolute slots are redrawn (max_steps 1000), as v9's are.
+name: m0_tempo
+stage: 1
+encoder:
+  prompt_pe: absolute
+  prompt_proprio: absolute
+  bias: 'off'
+  world_mask: 'off'
+train:
+  stage: 1
+data:
+  aug: {p_aug: 0.5}
+  partner: false
+  masks: false
+  query_masks: false
+training: {}
+init: null

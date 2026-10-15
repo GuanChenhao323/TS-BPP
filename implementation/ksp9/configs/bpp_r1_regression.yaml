@@ -1,0 +1,21 @@
+# Regression: the ksp9 classes with all four degradation switches at the BPP setting (spec §5.4):
+# prompt_pe absolute + prompt_proprio absolute + bias off + world_mask off, and NO augmentation / partner / masks.
+# KSP9ObsEncoder / KSP9Policy then route every call to the inherited PairPromptObsEncoder / DiffusionUnetPolicy code,
+# and KSP9CrossEpisodeBatchedByTaskDataset reproduces the R1 batch stream (same torch RNG draws).
+# Must match BPP R1 numerically (tools/ksp9/checks/k9_regression.py: same loss on a fixed batch, bf16 tolerance).
+name: bpp_r1_regression
+stage: 1
+encoder:
+  prompt_pe: absolute
+  prompt_proprio: absolute
+  bias: 'off'
+  world_mask: 'off'
+train:
+  stage: 1
+data:
+  aug: {p_aug: 0.0}
+  partner: false
+  masks: false
+  query_masks: false
+training: {}
+init: null

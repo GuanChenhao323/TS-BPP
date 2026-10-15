@@ -1,0 +1,67 @@
+"""v9 run configs (implementation/ksp9/configs/*.yaml) and the launcher's config rules (needs pyyaml only)."""
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+yaml = pytest.importorskip('yaml')
+
+from ksp9 import config as C  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[3]
+CONFIGS = ROOT / 'implementation' / 'ksp9' / 'configs'
+
+
+def load(name):
+    return yaml.safe_load((CONFIGS / f'{name}.yaml').read_text())
+
+
+def launcher():
+    spec = importlib.util.spec_from_file_location('ksp9_launcher_test', ROOT / 'tools' / 'ksp9' / 'train_ksp9.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_all_configs_resolve():
+    names = sorted(p.stem for p in CONFIGS.glob('*.yaml'))
+    assert {'ksp9_chain', 'ksp9_combination', 'ksp9_stage0', 'bpp_r1_regression', 'm0_tempo'} <= set(names)
+    for n in names:
+        cfg = load(n)
+        enc = C.resolve(cfg['encoder'])
+        tr = C.resolve_train(cfg['train'])
+        assert int(cfg['stage']) == int(tr['stage'])
+        if enc['world_mask'] == 'on':
+            assert cfg['data']['masks']
+
+
+def test_bpp_r1_regression_is_the_degenerate_path_without_extras():
+    cfg = load('bpp_r1_regression')
+    enc = C.resolve(cfg['encoder'])
+    assert C.is_bpp_degenerate(enc) and not C.events_enabled(enc)
+    assert cfg['data']['aug']['p_aug'] == 0.0 and not cfg['data']['partner'] and not cfg['data']['masks']
+    m0 = load('m0_tempo')
+    assert C.is_bpp_degenerate(C.resolve(m0['encoder'])) and m0['data']['aug']['p_aug'] == 0.5
+
+
+def test_stage_configs():
+    s0 = load('ksp9_stage0')
+    assert s0['train']['stage'] == 0 and not s0['data']['query_masks']
+    for n in ('ksp9_chain', 'ksp9_combination'):
+        c = load(n)
+        assert c['train']['stage'] == 1 and c['init'] == 'stage0' and c['data']['query_masks']
+        assert C.resolve(c['encoder']) == C.resolve({})          # spec defaults, no silent overrides
+
+
+def test_launcher_config_rules():
+    try:
+        mod = launcher()
+    except ImportError as exc:          # the launcher imports tools/ksp/train_ksp.py (stdlib only) - should not fail
+        pytest.skip(str(exc))
+    args = NS(init_checkpoint=None, allow_no_init=False)
+    with pytest.raises(ValueError):
+        mod.check_run_config(mod.load_run_config('ksp9_chain'), args)
+    mod.check_run_config(mod.load_run_config('ksp9_chain'), NS(init_checkpoint='x.ckpt', allow_no_init=False))
+    mod.check_run_config(mod.load_run_config('bpp_r1_regression'), args)
+    mod.check_run_config(mod.load_run_config('ksp9_stage0'), args)

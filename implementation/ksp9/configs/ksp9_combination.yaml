@@ -1,0 +1,14 @@
+# v9 Stage 1 joint end-to-end training, LIBERO-Gen Combination (official 13 epochs, R1 low-data protocol, seed 0).
+name: ksp9_combination
+suite: combination
+stage: 1
+encoder: {}
+train:
+  stage: 1
+data:
+  aug: {p_aug: 0.5}
+  partner: true
+  masks: true
+  query_masks: true
+training: {}
+init: stage0

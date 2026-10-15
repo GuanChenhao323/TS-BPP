@@ -86,6 +86,36 @@ class KSP9TrainPolicyWorkspace(ResumableCrossEpisodeTrainPolicyWorkspace):
                 raise ValueError('ksp9_init.checkpoint is for Stage 1 runs')
             self.ksp_warm_start_report = warm_start_stage1(self.model, init)
 
+    def on_training_epoch_end(self, *, accelerator, ema_model, checkpoint_managers):
+        """Native in-training rollouts are disabled (they would need online robot masks), so the BPP / PACE rule
+        "select the checkpoint by unseen_test_mean_score" is applied OFFLINE: the EMA weights of every epoch are saved
+        as checkpoints/epoch_XXXX_ema.ckpt (eval_run.py-loadable: cfg + state_dicts.ema_model).   # FABLE-REVIEW"""
+        stop = super().on_training_epoch_end(accelerator=accelerator, ema_model=ema_model,
+                                             checkpoint_managers=checkpoint_managers)
+        if bool(OmegaConf.select(self.cfg, 'ksp9_save_epoch_ema', default=True)) and accelerator.is_main_process:
+            import os
+            from pathlib import Path
+
+            import dill
+            import torch
+            policy = accelerator.unwrap_model(self.model)
+            key = 'model'
+            if ema_model is not None:           # the native loop has restored the live weights at this point
+                ema_model.store(policy.parameters())
+                ema_model.copy_to(policy.parameters())
+                key = 'ema_model'
+            try:
+                state = {k: v.detach().cpu().clone() for k, v in policy.state_dict().items()}
+            finally:
+                if ema_model is not None:
+                    ema_model.restore(policy.parameters())
+            path = Path(self.output_dir) / 'checkpoints' / f'epoch_{int(self.epoch):04d}_ema.ckpt'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(path.name + f'.tmp{os.getpid()}')
+            torch.save(dict(cfg=self.cfg, state_dicts={key: state}, epoch=int(self.epoch)), tmp, pickle_module=dill)
+            os.replace(tmp, path)
+        return stop
+
     def run(self):
         import os
         self._ksp_world_size = int(os.environ.get('WORLD_SIZE', '1'))

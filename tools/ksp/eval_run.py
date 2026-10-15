@@ -92,12 +92,24 @@ def bddl_for(bpp_root: Path, hdf5: str) -> Path:
 
 
 BELIEF_MODES = ("filter", "off", "history")
-POLICY_KINDS = ("bpp", "ksp", "ksp7")
+POLICY_KINDS = ("bpp", "ksp", "ksp7", "ksp9")
 
 
 def ksp7_argument_errors(args):
     """Flags that do not apply to --policy-kind ksp7 (or --key-swap without it); None when consistent."""
     kind = getattr(args, "policy_kind", None)
+    if kind != "ksp9" and (getattr(args, "ksp9_no_ema", False) or getattr(args, "ksp9_allow_missing_masks", False)):
+        return "--ksp9-* flags need --policy-kind ksp9"
+    if kind == "ksp9":
+        if getattr(args, "batching", "auto") == "native":
+            return "ksp9 prompts carry per-prompt robot masks: use --batching by-prompt (default)"
+        if getattr(args, "keep_application", "auto") == "override":
+            return "keep-mask overrides are not applicable to ksp9 (use --keep-application delete)"
+        if getattr(args, "window_source", None) or getattr(args, "ksp7_legacy_v75", False) or getattr(args, "key_swap", False):
+            return "--window-source/--ksp7-legacy-v75/--key-swap are ksp7 flags"
+        if getattr(args, "belief_mode", None) or getattr(args, "belief_param", None):
+            return "--belief-mode/--belief-param are KSP v5 flags"
+        return None
     if kind != "ksp7":
         if getattr(args, "window_source", None) or getattr(args, "ksp7_legacy_v75", False):
             return "--window-source/--ksp7-legacy-v75 need --policy-kind ksp7"
@@ -259,6 +271,17 @@ def main(argv=None):
                     help="v8 diagnosis D6: window on j + shift (e.g. +1 / -1)")
     ap.add_argument("--ksp7-legacy-v75", action="store_true",
                     help="ksp7 only: the checkpoint was trained with v7.5 code (C0, C0-full); rebuild with v7.5 defaults")
+    ap.add_argument("--relocation", action="store_true",
+                    help="v9 object-relocation condition (any policy kind): at reset every movable task object is "
+                         "shifted --relocation-param distance_m (default 0.05 m) in a seeded collision-free direction")
+    ap.add_argument("--relocation-param", action="append", default=[], help="key=value (JSON value)")
+    ap.add_argument("--ksp9-mask-key", default="agentview_robot_mask",
+                    help="ksp9: HDF5 obs key of the prompt robot masks (canonical_256)")
+    ap.add_argument("--ksp9-mask-flip", choices=("none", "vertical", "both"), default="vertical",
+                    help="ksp9: orientation of the online-rendered robot mask (set from tools/ksp9/checks/k9_p0_data_checks.py)")
+    ap.add_argument("--ksp9-mask-size", type=int, default=256, help="ksp9: online mask render size (dataset resolution)")
+    ap.add_argument("--ksp9-no-ema", action="store_true", help="ksp9 diagnosis: no test-time EMA of s_k")
+    ap.add_argument("--ksp9-allow-missing-masks", action="store_true", help="ksp9 plumbing smoke only: unmasked world images")
     args = ap.parse_args(argv)
 
     err = ksp7_argument_errors(args)
@@ -282,12 +305,12 @@ def main(argv=None):
         tparams.update(method=args.keep_method, fraction=args.keep_fraction)
     keep_application = args.keep_application
     if keep_application == "auto":
-        keep_application = "override" if args.policy_kind == "ksp" else "delete"   # ksp7: delete (no override API)
+        keep_application = "override" if args.policy_kind == "ksp" else "delete"   # ksp7 / ksp9: delete (no override API)
     if transform == "keep":
         tparams["application"] = keep_application
     batching = args.batching
     if batching == "auto":
-        batching = "by-prompt" if args.policy_kind in ("ksp", "ksp7") else "native"
+        batching = "by-prompt" if args.policy_kind in ("ksp", "ksp7", "ksp9") else "native"
     if transform == "keep" and keep_application == "override" and batching != "by-prompt":
         ap.error("keep override is per prompt; use --batching by-prompt")
     needs_oracle = transform in ("delete_transit", "delete_event", "swap_transit", "swap_keys") or \
@@ -312,6 +335,7 @@ def main(argv=None):
                prompt_slots=args.prompt_slots, seed=args.seed, log_attention=args.log_attention,
                overlength=None if args.policy_kind == "ksp7" else args.overlength, key_swap=bool(args.key_swap),
                belief=dict(requested=dict(mode=args.belief_mode, params=bparams)),
+               relocation=dict(enabled=bool(args.relocation), params=parse_kv(args.relocation_param)),
                native_environment_seed=7, native_prompt_sampler_seed=0, tasks=[])
     run_path = args.out / "run.json"
 
@@ -411,6 +435,15 @@ def main(argv=None):
                                v8_history=bool(args.v8_history), v8_window_tau_override=args.v8_window_tau,
                                v8_oracle_progress=bool(args.v8_oracle_progress), v8_window_shift=args.v8_window_shift,
                                transition=list(policy.transition()) if callable(getattr(policy, "transition", None)) else None)
+        if args.policy_kind == "ksp9":
+            enc9 = policy.obs_encoder
+            if not hasattr(enc9, "ksp9_cfg"):
+                raise ValueError("--policy-kind ksp9 but the policy encoder is not a KSP9ObsEncoder")
+            enc9.use_ema = not args.ksp9_no_ema
+            enc9.allow_missing_masks = bool(args.ksp9_allow_missing_masks)
+            run["ksp9"] = dict(cfg=dict(enc9.ksp9_cfg), degenerate=bool(enc9.degenerate), ema=enc9.use_ema,
+                               mask_key=args.ksp9_mask_key, mask_flip=args.ksp9_mask_flip, mask_size=args.ksp9_mask_size,
+                               beta=enc9.ksp9_beta.value() if hasattr(enc9, "ksp9_beta") else None)
         if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
             raise ValueError("keep override requested but the encoder has no set_keep_override")
         args.belief_effective = apply_belief_settings(policy, args.belief_mode, bparams)
@@ -422,7 +455,8 @@ def main(argv=None):
         horizon = int(args.max_steps if args.max_steps is not None else cfg.task.env_runner.max_steps)
         exec_h = int(cfg.task.env_runner.exec_action_horizon)
         # ksp7: no chunk limit (ordinal ranks clamp at max_rank; n and K are recorded per trial)
-        max_chunks = None if args.policy_kind == "ksp7" else (args.max_prompt_chunks or lr.max_prompt_chunks(policy))
+        task_pe = args.policy_kind == "ksp9" and policy.obs_encoder.ksp9_cfg["prompt_pe"] == "task"
+        max_chunks = None if (args.policy_kind == "ksp7" or task_pe) else (args.max_prompt_chunks or lr.max_prompt_chunks(policy))
         run.update(torch=torch.__version__, python=sys.version.split()[0], max_steps=horizon,
                    exec_action_horizon=exec_h, max_prompt_chunks=max_chunks, checkpoint_task=str(cfg.task.name))
         discover_and_register_benchmarks()
@@ -430,7 +464,7 @@ def main(argv=None):
         keep_scores = json.loads(args.keep_scores.read_text()) if args.keep_scores else {}
         keep_scores = keep_scores.get("scores", keep_scores)
         roles = args.prompt_roles or (["test"] if args.split == "test" else ["train"])
-        ptp = args.prompt_time_protocol or ("r1_post_action" if args.policy_kind == "ksp7" else "r0_native")
+        ptp = args.prompt_time_protocol or ("r1_post_action" if args.policy_kind in ("ksp7", "ksp9") else "r0_native")
         run.update(prompt_time_protocol=ptp)
         cache_dir = args.out / "forbidden-replay-cache"
         save()
@@ -525,12 +559,21 @@ def main(argv=None):
             runner = None
             try:
                 if batches:
-                    runner = lr.build_runner(canonical_path=hdf5, shape_meta=shape_meta, out_dir=task_dir,
-                                             n_inits=args.n_inits, n_envs=n_envs, max_steps=horizon,
-                                             exec_action_horizon=exec_h, render_gpu_device_id=args.gpu,
-                                             cache_dir=cache_dir)
-                    engine = lr.RolloutEngine(runner, policy, log_attention=args.log_attention,
-                                              attention_layer=args.attention_layer)
+                    build = lr.build_runner
+                    if args.policy_kind == "ksp9" or args.relocation:
+                        from ksp9 import eval as k9e
+                        build = k9e.build_runner           # instrumented env + the relocation condition
+                    runner = build(canonical_path=hdf5, shape_meta=shape_meta, out_dir=task_dir,
+                                   n_inits=args.n_inits, n_envs=n_envs, max_steps=horizon,
+                                   exec_action_horizon=exec_h, render_gpu_device_id=args.gpu,
+                                   cache_dir=cache_dir)
+                    if args.policy_kind == "ksp9":
+                        engine = k9e.make_engine(runner, policy, log_attention=args.log_attention,
+                                                 attention_layer=args.attention_layer, mask_size=args.ksp9_mask_size,
+                                                 mask_flip=args.ksp9_mask_flip)
+                    else:
+                        engine = lr.RolloutEngine(runner, policy, log_attention=args.log_attention,
+                                                  attention_layer=args.attention_layer)
                 for b_idx, batch in enumerate(batches):
                     swap_prompt = swap_n = None
                     if args.policy_kind == "ksp7":
@@ -551,6 +594,12 @@ def main(argv=None):
                         items = [psource.build_item(p["cp"], [p["prompt_index"]] + ([p["partner"]] if p["partner"] is not None else []))
                                  for p in batch]
                         prompt_batch = lr.collate_items(items[:1], policy.device)
+                        if args.policy_kind == "ksp9":
+                            import torch as _torch
+                            p0 = batch[0]
+                            srcs = [p0["prompt_index"]] + ([p0["partner"]] if p0["partner"] is not None else [])
+                            pm = ksp9_prompt_masks(psource, p0["cp"], srcs, args.ksp9_mask_key)
+                            policy.obs_encoder.prompt_mask = _torch.as_tensor(pm, device=policy.device)
                     else:
                         items = [psource.build_item(p["cp"], [p["prompt_index"]] + ([p["partner"]] if p["partner"] is not None else []))
                                  for p in batch]
@@ -559,7 +608,10 @@ def main(argv=None):
                     cfgs = [dict(stages=stages, alt_goal_atoms=alt_atoms,
                                  perturbation=None if args.perturbation == "none" else dict(
                                      kind=args.perturbation, params=pparams,
-                                     seed=pt.transform_seed(args.seed, record["task_uid"], p["init_index"], args.perturbation)))
+                                     seed=pt.transform_seed(args.seed, record["task_uid"], p["init_index"], args.perturbation)),
+                                 relocation=None if not args.relocation else dict(
+                                     parse_kv(args.relocation_param),
+                                     seed=pt.transform_seed(args.seed, record["task_uid"], p["init_index"], "relocation")))
                             for p in batch]
                     keep_override = batch[0]["cp"].keep_mask if (batching == "by-prompt" and args.policy_kind != "ksp7") else None
                     bseed = pt.transform_seed(args.seed, record["task_uid"], "batch",
@@ -631,6 +683,18 @@ def build_prompt(psource, pidx, transform, tparams, args, oracle, keep_scores, t
     return cp, None, partner
 
 
+def ksp9_prompt_masks(psource, cp, srcs, mask_key):
+    """(n, h, w) uint8 robot masks of the prompt chunk frames, read from the canonical HDF5 at the SOURCE frames
+    (r1_post_action: logical frame t = stored observation t; r0_native: identity)."""
+    import h5py
+    out = []
+    with h5py.File(psource.hdf5_path, "r") as f:
+        for src, frame in zip(np.asarray(cp.sources, np.int64), np.asarray(cp.frames, np.int64)):
+            m = np.asarray(f[f"data/{psource.demo_key(srcs[int(src)])}/obs/{mask_key}"][int(frame)])
+            out.append((m[..., 0] if m.ndim == 3 else m) > 0)
+    return np.stack(out).astype(np.uint8)
+
+
 def build_ksp7_item(psource, cp, pidx, partner, plan_cfg):
     """KSP7 prompt (numpy, batch 1) for a transformed ChunkedPrompt: full-rate (warped) actions -> plan_prompt ->
     observations of the planned frames at their mapped source frames via the runner accessor(s)."""
@@ -678,6 +742,9 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
     cp = plan.get("cp")
     if cp is not None:
         meta["transform"] = pt.transform_record(cp)
+        if cp.step_frames is not None:
+            from ksp9.augment import inserted_chunk_mask
+            meta["prompt_inserted_chunks"] = inserted_chunk_mask(cp).astype(int).tolist()   # v9 figure 1
         rec = oracle.get(plan["prompt_episode_uid"])
         if rec:
             masks = [oe.event_mask(rec["event_steps"], rec["n_chunks"])]
@@ -732,6 +799,12 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
         k7 = res["ksp7"]
         meta["ksp7_summary"] = ksp7_summary(k7, meta)
         arrays.update({f"ksp7_{k}": np.asarray(v) for k, v in k7.items() if k != "mapping_error"})
+    if res.get("ksp9") is not None:
+        from ksp9.eval import trace_summary
+        meta["ksp9_summary"] = trace_summary(res["ksp9"])
+        arrays.update({f"ksp9_{k}": np.asarray(v) for k, v in res["ksp9"].items()})
+    if res.get("relocation") is not None:
+        meta["relocation"] = res["relocation"]
     if res.get("ksp8") is not None:
         arrays.update({f"ksp8_{k}": np.asarray(v) for k, v in res["ksp8"].items()})
     if res.get("key_swap") is not None and meta.get("key_swap") is not None:

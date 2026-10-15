@@ -1,0 +1,277 @@
+"""Server tests for KSP v9 (need torch, timm, diffusers and behavior_prompting); skipped elsewhere.
+
+Run: cd $CODE/implementation && PYTHONPATH=.:$BPP_ROOT python -m pytest -q ksp9/tests/test_ksp9_server.py
+Tiny randomly initialised ViT (vit_tiny_patch16_224, d = 192) so it runs on CPU; one CUDA bf16 test if available.
+Covers: BPP equivalence of the degenerate switches (encoder output, loss on a fixed batch), beta = 0 -> exactly the
+unbiased read, gradients into every v9 parameter, Stage 0 freezing, world images (mask fill + identical augmentation),
+eval prompt / EMA / trace plumbing, numpy/torch agreement of the event math.
+"""
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip('torch')
+pytest.importorskip('timm')
+pytest.importorskip('diffusers')
+pytest.importorskip('behavior_prompting')
+
+from diffusers import DDPMScheduler  # noqa: E402
+from timm.layers import AttentionPoolLatent  # noqa: E402
+
+from behavior_prompting.train_network.model.common.normalizer import LinearNormalizer, SingleFieldLinearNormalizer  # noqa: E402
+from behavior_prompting.train_network.model.prompt.prompt_obs_encoder import (  # noqa: E402
+    PairPromptObsEncoder, PairPromptTransformerTokenizer)
+from behavior_prompting.train_network.model.vision.transformer_obs_encoder import TransformerObsEncoder  # noqa: E402
+from behavior_prompting.train_network.policy.diffusion_unet_policy import DiffusionUnetPolicy  # noqa: E402
+
+from ksp9 import config as C  # noqa: E402
+from ksp9 import events as E  # noqa: E402
+from ksp9 import locate as L  # noqa: E402
+from ksp9.policy import KSP9ObsEncoder, KSP9Policy  # noqa: E402
+from ksp9.world import fill_masked, fill_masked_np  # noqa: E402
+
+D = 192
+N_CHUNKS = 6
+B = 3
+
+
+def shape_meta():
+    rgb = dict(shape=[3, 224, 224], type='rgb', horizon=2, prompt_type='observation', include_in_prompt_current_obs=True)
+    low = lambda d: dict(shape=[d], type='low_dim', horizon=2, prompt_type='proprioception', include_in_prompt_current_obs=True)  # noqa: E731
+    return {'prompt_chunk_n_actions': 20, 'max_sequence_length': 1000, 'image_resolution': 224,
+            'action': {'shape': [10], 'horizon': 16},
+            'obs': {'agentview_rgb': dict(rgb), 'eye_in_hand_rgb': dict(rgb),
+                    'ee_pos': low(3), 'ee_ori': low(6), 'gripper_states': low(2)}}
+
+
+class _TinyRandomViTEncoder(TransformerObsEncoder):
+    def init_weights(self):          # BPP's init only supports the pretrained CLIP path (see ksp7 server tests)
+        pass
+
+
+def build(cls, ksp9=None, seed=0):
+    torch.manual_seed(seed)
+    sm = shape_meta()
+    vit = _TinyRandomViTEncoder(sm, model_name='vit_tiny_patch16_224', pretrained=False, n_emb=D,
+                                feature_aggregation='cls', concat_time_dimension=False, use_group_norm=True)
+    tok = PairPromptTransformerTokenizer(sm, vit, n_emb=D, concat_prompt_and_receding=False,
+                                         merge_prompt_tokens='obs_and_action',
+                                         prompt_attention_pool=AttentionPoolLatent(D, num_heads=4, mlp_ratio=4.0, pool_type='token'),
+                                         use_pool_modality_pos_embed=False)
+    kwargs = dict(n_emb=D, prompt_with_obs_decoder_n_layer=2, prompt_with_obs_decoder_n_head=4,
+                  use_attention_sink=True, flatten_output=True, p_drop_attn=0.0)
+    if cls is KSP9ObsEncoder:
+        cfg = dict(d_w=32, gate_hidden=32, comp_hidden=32, topk_change=4)
+        cfg.update(ksp9 or {})
+        return cls(sm, tok, ksp9=cfg, **kwargs)
+    return cls(sm, tok, **kwargs)
+
+
+def inputs(n=N_CHUNKS, b=B, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    prompt = {'obs': {'agentview_rgb': torch.rand(1, n, 3, 224, 224, generator=g),
+                      'eye_in_hand_rgb': torch.rand(1, n, 3, 224, 224, generator=g),
+                      'ee_pos': torch.randn(1, n, 3, generator=g), 'ee_ori': torch.randn(1, n, 6, generator=g),
+                      'gripper_states': torch.randn(1, n, 2, generator=g)},
+              'action': torch.randn(1, n, 20, 10, generator=g), 'metadata': {}}
+    obs = {'agentview_rgb': torch.rand(b, 2, 3, 224, 224, generator=g),
+           'eye_in_hand_rgb': torch.rand(b, 2, 3, 224, 224, generator=g),
+           'ee_pos': torch.randn(b, 2, 3, generator=g), 'ee_ori': torch.randn(b, 2, 6, generator=g),
+           'gripper_states': torch.randn(b, 2, 2, generator=g)}
+    return prompt, obs
+
+
+def masks(n, seed=0, h=256):
+    g = torch.Generator().manual_seed(seed)
+    m = torch.zeros(n, h, h, dtype=torch.uint8)
+    for i in range(n):
+        r = int(torch.randint(40, 200, (1,), generator=g))
+        m[i, r:r + 30, 100:140] = 1
+    return m
+
+
+def run(enc, prompt, obs, **kw):
+    d = dict(obs)
+    d['prompt'] = prompt
+    with torch.no_grad():
+        return enc(d, **kw)
+
+
+# ------------------------------------------------------------------------------------------------ BPP equivalence
+def test_degenerate_switches_equal_native_encoder():
+    native = build(PairPromptObsEncoder)
+    model = build(KSP9ObsEncoder, dict(C.BPP_SWITCHES), seed=1)
+    res = model.load_state_dict(native.state_dict(), strict=True)
+    assert not res.missing_keys and not res.unexpected_keys
+    assert not model.ksp9_parameter_names()                       # no extra parameters at all
+    native.eval(); model.eval()
+    prompt, obs = inputs()
+    a, _ = run(native, prompt, obs)
+    b, _ = run(model, prompt, obs)
+    assert torch.equal(a, b)
+
+
+def _policy(enc, train=None):
+    norm = LinearNormalizer()
+    for key in ['agentview_rgb', 'eye_in_hand_rgb', 'ee_pos', 'ee_ori', 'gripper_states', 'action']:
+        f = SingleFieldLinearNormalizer.create_identity()
+        norm[key] = f
+        if hasattr(norm, 'prompt_normalizer'):
+            norm.prompt_normalizer[key] = f
+    sm = shape_meta()
+    kw = dict(num_inference_steps=2, diffusion_step_embed_dim=16, down_dims=(16, 32), n_groups=4, input_pertub=0.0)
+    if isinstance(enc, KSP9ObsEncoder):
+        pol = KSP9Policy(sm, DDPMScheduler(num_train_timesteps=8, clip_sample=False), enc, ksp9_train=train, **kw)
+    else:
+        pol = DiffusionUnetPolicy(sm, DDPMScheduler(num_train_timesteps=8, clip_sample=False), enc, **kw)
+    pol.set_normalizer(norm)
+    return pol
+
+
+def _batch(seed=0, n=N_CHUNKS, with_masks=False):
+    prompt, obs = inputs(n=n, seed=seed)
+    batch = dict(obs=dict(obs, prompt=prompt), action=torch.randn(B, 16, 10))
+    if with_masks:
+        prompt['metadata']['ksp9_mask'] = masks(n, seed)
+        batch['ksp9_query_mask'] = masks(B, seed + 1)
+        batch['ksp9_partner'] = {'agentview_rgb': torch.rand(n + 2, 3, 224, 224), 'mask': masks(n + 2, seed + 2)}
+    return batch
+
+
+def test_bpp_r1_regression_loss_equals_native_on_fixed_batch():
+    native = _policy(build(PairPromptObsEncoder))
+    model = _policy(build(KSP9ObsEncoder, dict(C.BPP_SWITCHES), seed=1), dict(total_train_steps=10))
+    model.load_state_dict({**native.state_dict(), 'ksp_step': torch.zeros((), dtype=torch.long)}, strict=True)
+    native.train(); model.train()
+    batch = _batch(with_masks=True)                                  # ksp9 side inputs must be ignored
+    torch.manual_seed(7)
+    la = native.compute_loss({k: v for k, v in batch.items() if not k.startswith('ksp9_')} | dict(
+        obs=dict(batch['obs'], prompt=dict(batch['obs']['prompt'], metadata={}))))
+    torch.manual_seed(7)
+    lb = model.compute_loss(batch)
+    assert torch.equal(la, lb), (la, lb)
+
+
+# ------------------------------------------------------------------------------------------------ v9 encoder
+def test_beta_zero_read_equals_unbiased_read():
+    enc = build(KSP9ObsEncoder, dict(world_mask='off'))
+    enc.eval()
+    prompt, obs = inputs()
+    with torch.no_grad():
+        comp = enc.compile_prompt(prompt, stochastic=False)
+        enc.ksp9_beta.frozen = True
+        a, _, loc = enc.read(obs, comp)
+        enc.ksp9_cfg['bias'] = 'off'
+        b, _, loc_b = enc.read(obs, comp)
+    assert loc is not None and loc_b is None
+    assert torch.allclose(a, b, atol=1e-6)
+    enc.ksp9_cfg['bias'] = 'on'
+    enc.ksp9_beta.frozen = False
+    with torch.no_grad():
+        enc.ksp9_beta.theta.fill_(5.0)
+        c, _, _ = enc.read(obs, comp)
+    assert (c - a).abs().max() > 1e-6                               # a large beta changes the read
+
+
+def test_all_v9_parameters_get_gradients_stage1():
+    enc = build(KSP9ObsEncoder)
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)                                           # beta free (progress 0.5)
+    loss = pol.compute_loss(_batch(with_masks=True))
+    loss.backward()
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    assert float(enc.ksp9_beta.theta.grad.abs()) > 0
+    assert float(enc.ksp9_gate.net[-1].weight.grad.abs().sum()) > 0
+
+
+def test_stage0_freezes_everything_but_events_and_skips_diffusion():
+    enc = build(KSP9ObsEncoder)
+    pol = _policy(enc, dict(stage=0, total_train_steps=10))
+    trainable = sorted({n.split('.')[1] for n, p in pol.named_parameters() if p.requires_grad})
+    assert trainable == ['ksp9_comp', 'ksp9_gate', 'ksp9_world']
+    pol.train()
+    called = []
+    pol.model.register_forward_hook(lambda *a: called.append(1))
+    loss = pol.compute_loss(_batch(with_masks=True))
+    loss.backward()
+    assert not called and torch.isfinite(loss)
+    assert pol.obs_encoder.ksp9_beta.value() == 0.0
+
+
+def test_world_mask_required_and_fill_matches_numpy():
+    img = torch.rand(2, 3, 64, 64)
+    m = torch.zeros(2, 256, 256, dtype=torch.uint8); m[:, 100:130, 40:90] = 1
+    a = fill_masked(img, m)
+    b = fill_masked_np(img.numpy(), m.numpy())
+    assert np.allclose(a.numpy(), b, atol=1e-5)
+    enc = build(KSP9ObsEncoder)
+    prompt, obs = inputs()
+    with pytest.raises(ValueError):
+        enc.compile_prompt(prompt, stochastic=False)
+
+
+def test_raw_and_world_images_share_augmentation():
+    enc = build(KSP9ObsEncoder)
+    enc.train()
+    img = torch.rand(4, 3, 224, 224)
+    torch.manual_seed(3)
+    x1, x2 = enc._transform('agentview_rgb', [img, img.clone()], augment=True)
+    assert torch.equal(x1, x2)
+
+
+def test_eval_prompt_cache_ema_and_trace():
+    enc = build(KSP9ObsEncoder, dict(world_mask='off'))
+    enc.eval()
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+        info = enc.compiled_info
+        assert info['K'] >= 2 and len(info['k']) == N_CHUNKS
+        out1, meta1 = enc(dict(obs))
+        out2, meta2 = enc(dict(obs), need_weights=True)
+    tr = meta2['ksp9_trace']
+    assert tr['s'].shape == (B, info['K']) and np.allclose(tr['pi'].sum(1), 1.0, atol=1e-5)
+    w = meta2['prompt_with_obs_transfomer_attention_weights']
+    assert w.shape[-1] == N_CHUNKS                                   # sinks removed, one column per chunk (all kept)
+    enc.reset()
+    assert enc.compiled_info is None
+
+
+def test_task_pe_handles_more_than_50_chunks():
+    enc = build(KSP9ObsEncoder, dict(world_mask='off'))
+    enc.eval()
+    prompt, obs = inputs(n=55)
+    out, _ = run(enc, prompt, obs)
+    assert torch.isfinite(out).all()
+
+
+def test_torch_event_math_matches_numpy():
+    rng = np.random.default_rng(0)
+    W = rng.normal(size=(9, 5)); la = rng.normal(0, 3, 8)
+    cfg = dict(C.DEFAULT_KSP9, lambda_g=0.01)
+    a = E.extract(W, la, stochastic=False, hard=False, cfg=cfg)
+    b = E.extract(torch.tensor(W), torch.tensor(la), stochastic=False, hard=False, cfg=cfg)
+    for key in ('m', 'pre', 'post', 'rho', 'rho_ik'):
+        assert np.allclose(a[key], b[key].numpy(), atol=1e-8), key
+    s = rng.uniform(size=(3, a['m'].shape[1]))
+    assert np.allclose(L.first_unmet(s), L.first_unmet(torch.tensor(s)).numpy())
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason='CUDA only')
+def test_bf16_cuda_stage1_step():
+    enc = build(KSP9ObsEncoder)
+    pol = _policy(enc, dict(total_train_steps=100)).cuda()
+    pol.train()
+    pol.ksp_step.fill_(50)
+    batch = _batch(with_masks=True)
+
+    def dev(v):
+        if isinstance(v, dict):
+            return {k: dev(x) for k, x in v.items()}
+        return v.cuda() if isinstance(v, torch.Tensor) else v
+    with torch.autocast('cuda', dtype=torch.bfloat16):
+        loss = pol.compute_loss(dev(batch))
+    loss.backward()
+    assert torch.isfinite(loss)

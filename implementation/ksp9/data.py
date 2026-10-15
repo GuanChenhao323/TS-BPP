@@ -39,6 +39,7 @@ DEFAULT_DATA9 = dict(
     aug=dict(A.DEFAULT_AUG),       # prompt tempo augmentation (p_aug 0.5); p_aug 0 = off
     partner=True,                  # load D' (needed for L_inv / L_loc; off only for the BPP regression / M0_tempo)
     masks=True,                    # read robot masks (world_mask on)
+    query_masks=True,              # masks of the query rows' current frames (Stage 1 with bias on; off in Stage 0)
     mask_key='agentview_robot_mask',   # FABLE-REVIEW: confirm the data256 HDF5 key
     world_key='agentview_rgb',
     max_open_files=16,
@@ -213,7 +214,7 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         rows = rows.tolist() if hasattr(rows, 'tolist') else list(rows)
         trip = np.asarray([self._query_indices[r][:3] for r in rows], dtype=np.int64)
         batch['ksp9_query'] = {'t': torch.as_tensor(trip[:, 0]), 'episode': torch.as_tensor(trip[:, 1])}
-        if self._masks is not None:
+        if self._masks is not None and self.cfg9['query_masks']:
             # FABLE-REVIEW: the LAST current frame of query row (t, episode) is logical frame t (native sampler window
             # [t - 1, t]); verified against the pixels by tools/ksp9/checks/k9_p0_data_checks.py (check m)
             qm = [self._masks.read(str(self._episode_uids[int(ep)]), [int(t)])[0] for t, ep, _ in trip]
