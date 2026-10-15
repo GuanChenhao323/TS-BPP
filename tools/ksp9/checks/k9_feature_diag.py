@@ -48,9 +48,17 @@ def kv(items):
 def load_encoder(run_dir, r1_ckpt, bpp_root, device):
     """ksp9 policy of `run_dir` (image path / transforms / mask fill) with the ViT weights of the R1 checkpoint."""
     import dill
+    import hydra
     import torch
-    from ksp.eval import libero_rollout as lr
-    policy, cfg, _ = lr.load_policy('ksp9', Path(run_dir) / 'checkpoints' / 'latest.ckpt', bpp_root, state_key='auto')
+    # only the run's CONFIG is used (image path, transforms, mask fill, token layout); its trained ksp9 heads are never
+    # read by these diagnostics, so the model is instantiated fresh (this also works when the run predates a change of
+    # the ksp9 head layout) and receives the R1 ViT weights below
+    run_payload = torch.load(str(Path(run_dir) / 'checkpoints' / 'latest.ckpt'), map_location='cpu', pickle_module=dill,
+                             weights_only=False)
+    cfg = run_payload['cfg']
+    del run_payload
+    torch.manual_seed(0)
+    policy = hydra.utils.instantiate(cfg.model)
     payload = torch.load(str(r1_ckpt), map_location='cpu', pickle_module=dill, weights_only=False)
     sd = payload['state_dicts'].get('ema_model', payload['state_dicts']['model'])
     vit = {k: v for k, v in sd.items() if VIT_TAG in k}
