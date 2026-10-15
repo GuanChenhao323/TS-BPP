@@ -104,14 +104,18 @@ def main():
         native_batch = strip_ksp9(batch)
         for mode in ('fp32', 'bf16'):
             ctx = torch.autocast('cuda', dtype=torch.bfloat16) if mode == 'bf16' else torch.autocast('cuda', enabled=False)
-            with ctx:
+            # no_grad: the check compares loss VALUES only; keeping both autograd graphs of a full R1 batch alive
+            # ran out of memory on an 80 GB A100 (values are identical with or without grad tracking)
+            with ctx, torch.no_grad():
                 torch.manual_seed(7)
-                la = native.compute_loss(native_batch)
+                la = float(native.compute_loss(native_batch))
+                torch.cuda.empty_cache()
                 torch.manual_seed(7)
-                lb = model.compute_loss(batch)
-            rel = float((la - lb).abs() / la.abs().clamp_min(1e-12))
+                lb = float(model.compute_loss(batch))
+                torch.cuda.empty_cache()
+            rel = abs(la - lb) / max(abs(la), 1e-12)
             tol = 1e-6 if mode == 'fp32' else 2e-2
-            rows.append(dict(batch=i, mode=mode, native=float(la), ksp9=float(lb), rel_diff=rel, pass_=rel <= tol,
+            rows.append(dict(batch=i, mode=mode, native=la, ksp9=lb, rel_diff=rel, pass_=rel <= tol,
                              dataset_deterministic=bool(same_prompt)))
             ok &= rel <= tol
     scope.__exit__(None, None, None)
