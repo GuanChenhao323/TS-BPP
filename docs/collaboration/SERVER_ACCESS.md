@@ -1,4 +1,4 @@
-# 服务器连接与日常操作速查（A100 / 0414 / 1012 / 旧 VOLC）
+# 服务器连接与日常操作速查（A100 / 0414 / 1012 / 1010）
 
 > 写于 2026-10-15，由 SSH 执行代理整理，供用户和后续接手的代理使用。
 > 隧道的原理和从零重建步骤见同目录 `VOLC_SERVER_ACCESS.md`；本文件只讲"现在怎么连、怎么用"。
@@ -8,15 +8,18 @@
 
 ## 1. 机器一览
 
-| 叫法 | 是什么 | 主机名 | 怎么进 | GPU / CPU | 现状 |
-|---|---|---|---|---|---|
-| **LOCAL** | 用户的 Windows 电脑（运行 Claude Code） | — | — | — | **唯一有 GitHub 凭据的地方**；私钥 `~/.ssh/id_ed25519`（注释 `claude-ksp7`） |
-| **A100** | 租用的共享服务器 | `A100-server` | 公网直连：`ssh guanchenhao@117.148.167.221` | 8×A100，112 CPU | 跳板机 + 小任务；`/data` 已用 95%，别放大文件 |
-| **0414** | 火山开发机（主力） | `di-20260414171222-n5wzl` | 经 A100 的反向隧道，端口 **22023** | 8×A100-SXM4-80GB，112 CPU | 主力；g4/g5 偶尔被容器外的进程占 |
-| **1012**（也叫 **1010**） | 火山开发机（主力） | `di-20261010174004-c6x4w` | 经 A100 的反向隧道，端口 **22024** | 8×A100-SXM4-80GB，112 CPU | 主力 |
-| 旧 VOLC | 火山开发机（旧） | `di-20261009220153-8pvmx` | 经 A100 的反向隧道，端口 **22022** | 8×A100-SXM4-80GB（常被别人占满） | 只用来搬数据；根盘只有 20G；**没有** `/data/guanchenhao` 软链 |
+| 叫法 | 是什么 | 主机名 | 怎么进（A100 上的隧道端口） | 平台页面的公网 SSH（不可用，只用来对号） | GPU / CPU | 现状 |
+|---|---|---|---|---|---|---|
+| **LOCAL** | 用户的 Windows 电脑（运行 Claude Code） | — | — | — | — | **唯一有 GitHub 凭据的地方**；私钥 `~/.ssh/id_ed25519`（注释 `claude-ksp7`） |
+| **A100** | 租用的共享服务器 | `A100-server` | 公网直连：`ssh guanchenhao@117.148.167.221` | — | 8×A100，112 CPU | 跳板机 + 小任务；`/data` 已用 95%，别放大文件 |
+| **0414** | 火山开发机（主力） | `di-20260414171222-n5wzl` | **22023** | `ssh -p 36002 root@115.190.60.96` | 8×A100-SXM4-80GB，112 CPU | 主力；g4/g5 偶尔被容器外的进程占 |
+| **1012** | 火山开发机（主力） | `di-20261010174004-c6x4w`（**主机名里是 1010，但它是 1012**） | **22024** | `ssh -p 13598 root@115.190.60.96` | 8×A100-SXM4-80GB，112 CPU | 主力；GPU 常被 chenhaoyu 的进程占 |
+| **1010**（以前文档里叫"旧 VOLC"） | 火山开发机 | `di-20261009220153-8pvmx` | **22022** | `ssh -p 20208 root@115.190.60.96` | 8×A100-SXM4-80GB，112 CPU（GPU 常被别人占一部分） | CPU 可用；根盘只有 20G；**没有** `/data/guanchenhao`、`/home/guanchenhao` 软链 |
 
-- **1010 和 1012 是同一台机器**：主机名里的日期是 1010，用户习惯叫 1012。它的隧道日志也叫 `~/tunnel_1010.log`。
+- **三台火山机器是 0414、1012、1010，互不相同。** 按隧道端口区分最可靠：22023 = 0414，22024 = 1012，22022 = 1010。
+  - 易混点：1012 的主机名是 `di-20261010…`，它机器上的隧道日志也叫 `~/tunnel_1010.log`（历史命名），但它是 **1012**。
+  - 真正的 1010 主机名是 `di-20261009…`，隧道日志是 `~/volc_tunnel.log`。
+  - 平台页面的公网 SSH 端口（36002 / 13598 / 20208）连不上，只用来和平台页面对号。
 - 火山三台的 `/mnt/data` 是**同一个火山 NAS**，`/mnt/data/gch/` 在三台上内容相同，数据只需要搬一次。
 - 火山机器**公网进不来，但能出网**。它们主动连到 A100，在 A100 的 `localhost:2202x` 上开反向隧道（详见 `VOLC_SERVER_ACCESS.md`）。
 - 火山机器和 A100 **都没有 GitHub 凭据**，代码进出都要经过 LOCAL（见 §5）。
@@ -37,7 +40,7 @@ ssh guanchenhao@117.148.167.221
 ssh guanchenhao@117.148.167.221
 ssh -i ~/.ssh/id_a100_volc -p 22023 root@localhost   # 0414
 ssh -i ~/.ssh/id_a100_volc -p 22024 root@localhost   # 1012
-ssh -i ~/.ssh/id_a100_volc -p 22022 root@localhost   # 旧 VOLC
+ssh -i ~/.ssh/id_a100_volc -p 22022 root@localhost   # 1010
 ```
 - `~/.ssh/id_a100_volc` 在 A100 上（注释 `a100-to-volc-transfer`），已加进三台火山机器 root 的 `authorized_keys`。
 
@@ -45,6 +48,7 @@ ssh -i ~/.ssh/id_a100_volc -p 22022 root@localhost   # 旧 VOLC
 ```bash
 ssh -J guanchenhao@117.148.167.221 -p 22023 root@localhost   # 0414
 ssh -J guanchenhao@117.148.167.221 -p 22024 root@localhost   # 1012
+ssh -J guanchenhao@117.148.167.221 -p 22022 root@localhost   # 1010
 ```
 
 ### 2.3 在脚本里远程执行（推荐写法）
@@ -69,7 +73,7 @@ ssh guanchenhao@117.148.167.221 'ssh -i ~/.ssh/id_a100_volc -p 22024 root@localh
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| A100 上 `ssh -p 2202x root@localhost` 报 `Connection refused` | 火山容器重启，反向隧道断了 | 用户在火山平台 WebIDE 终端里重跑隧道命令（见 `VOLC_SERVER_ACCESS.md` 速查表下方：0414 用 `-R 22023`，1012 用 `-R 22024`） |
+| A100 上 `ssh -p 2202x root@localhost` 报 `Connection refused` | 火山容器重启，反向隧道断了 | 用户在火山平台 WebIDE 终端里重跑隧道命令（见 `VOLC_SERVER_ACCESS.md` 速查表下方：0414 用 `-R 22023`，1012 用 `-R 22024`，1010 用 `-R 22022`） |
 | `Permission denied (publickey)` | 火山平台在用户改"SSH 公钥"框时会**覆盖** `authorized_keys` | 用户去平台页面把 `claude-ksp7`（LOCAL 公钥）和 `a100-to-volc-transfer`（A100 公钥）两行加回 |
 | WebIDE 里跑隧道命令报 `remote port forwarding failed for listen port …` | 在这台机器上跑了别台的命令（端口不对）；A100 上每把隧道钥匙只允许自己的端口 | 先 `pkill -f "<错端口>:localhost:2222"`，再跑正确端口的命令 |
 | 平台页面上的公网 SSH 命令连不上 | 资源组没有安全组，公网端口映射不生效 | 正常现象，只能走隧道 |
@@ -83,7 +87,7 @@ ssh guanchenhao@117.148.167.221 'ssh -i ~/.ssh/id_a100_volc -p 22024 root@localh
 
 - **环境**：`source /data/guanchenhao/ts_bpp/k7/env.sh`
   - 设置 `CODE`、`BPP_ROOT=/home/guanchenhao/BPP`、`PY=/data/guanchenhao/envs/bpp-cu128/bin/python`、`RUNS`、`DATA`、`AUD`、`TMPDIR=/tmp/gch_tmp`、`TSBPP_MTIME_TOLERANCE_NS=1000` 等。
-- **软链**：`/data/guanchenhao → /mnt/data/gch/data_guanchenhao`；`/home/guanchenhao` 也在 NAS 上。旧 VOLC 没有这两个软链，要直接用 `/mnt/data/gch/...`。
+- **软链**：`/data/guanchenhao → /mnt/data/gch/data_guanchenhao`；`/home/guanchenhao` 也在 NAS 上。1010 没有这两个软链，要直接用 `/mnt/data/gch/...`（`/mnt/data/gch/data_guanchenhao`、`/mnt/data/gch/home_guanchenhao`）。
 - **代码**：
   - 主 clone `/home/guanchenhao/BPP_cvpr` 停在旧 commit，**不要在这里 pull**，因为老的 eval 直接从它 import。
   - 新代码一律放进新的 worktree：`/home/guanchenhao/BPP_cvpr_<名字>`。
@@ -92,10 +96,10 @@ ssh guanchenhao@117.148.167.221 'ssh -i ~/.ssh/id_a100_volc -p 22024 root@localh
   - run：`/data/guanchenhao/ts_bpp/runs/`
   - 脚本和日志：`/data/guanchenhao/ts_bpp/k7/`
   - 临时：`/data/guanchenhao/ts_bpp/tmp/`
-- **根盘**：0414 和 1012 的根盘约 47G，旧 VOLC 只有 20G。大东西一律放 NAS。
+- **根盘**：0414 和 1012 的根盘约 47G，1010 只有 20G。大东西一律放 NAS。
 
 ### GPU 使用规则（用户 2026-10-14）
-- A100、0414、1012 上任何空卡都可以用；**从不动别人的进程，一张卡只跑一个训练**。
+- A100、0414、1012 上任何空卡都可以用（1010 的 CPU 也可以用）；**从不动别人的进程，一张卡只跑一个训练**。
 - 判断空卡用 `bash /data/guanchenhao/ts_bpp/k7/free_gpus.sh`：显存 < 2GB、间隔 60 秒连查两次都满足，并且没被我方进程认领。
 - 其他用户有些进程在容器外，`nvidia-smi` 看得到显存，`ps` 却看不到。
 
@@ -147,4 +151,4 @@ ssh guanchenhao@117.148.167.221 'ssh -i ~/.ssh/id_a100_volc -p 22024 root@localh
 2. **多层引号**：`ssh A100 'ssh 火山 "..."'` 里一出现单引号就会截断。复杂命令写成脚本文件（§2.3）。
 3. **改正在运行的 bash 脚本**之前先停掉它，因为 bash 是边读边执行的。
 4. **删除服务器文件**时只写字面量绝对路径；Claude Code 会拦截含变量或通配符的 `rm`。
-5. **A100 的 `/data`** 已用 95%；旧 VOLC 的根盘只有 20G，曾被写满过。
+5. **A100 的 `/data`** 已用 95%；1010 的根盘只有 20G，曾被写满过。
