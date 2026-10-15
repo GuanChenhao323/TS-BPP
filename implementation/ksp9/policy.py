@@ -136,6 +136,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         self.ema = L.EffectEMA(int(cfg['ema_span']))
         self.use_ema = True
         self._cache: Optional[dict] = None
+        # NOTE: no attribute named `compiled` (ksp.eval.libero_rollout.is_ksp7 keys on it)
         self.trace: Optional[dict] = None
         self.compiled_info: Optional[dict] = None
 
@@ -242,6 +243,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         cfg = self.ksp9_cfg
         tok = self.obs_encoder
         obs = prompt['obs']
+        if int(obs[self.rgb_keys[0]].shape[0]) != 1:
+            raise ValueError('KSP9 compiles one prompt at a time (shared-prompt batches / by-prompt evaluation)')
         n = int(obs[self.rgb_keys[0]].shape[1])
         device = obs[self.rgb_keys[0]].device
         meta = prompt.get('metadata', {}) or {}
