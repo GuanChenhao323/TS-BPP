@@ -22,7 +22,7 @@ SSH executor, 2026-10-15 (UTC). Scripts `tools/data256/` (this commit). Output `
 | Chain train (R1) | 311 | 7 775 | 1 812 066 | 346.9 GB |
 | Combination train (R1) | 164 | 4 100 | 744 583 | 150.4 GB |
 
-Stage 2 (all 50 demos of every training task) is planned (`render256.py plan --stage full`, appends to the same files) and NOT run.
+Stage 2 (all 50 demos of every training task, appended to the same files): see §8 (Combination done, Chain in progress).
 
 ### Per-demo file content
 Every rendered demo keeps **all original keys and attributes** (`actions, abs_actions, states, robot_states, rewards, dones,
@@ -141,3 +141,36 @@ demo_0, 135 steps, `tools/data256/verify_online_mask.py`):
   `verify_online_mask_demo0.json`, `vis_demo_0_{0,1}.png`, `empty_mask_demo_8_t80.png`.
 * On the NAS: per-job results `canonical_256/_results/*.json` (per-demo PSNR / coverage / timing), job list
   `canonical_256/_jobs/jobs_r1.json`, worker logs `k7/data256/logs/`.
+
+## 8. Stage 2: all 50 demos of every training task (appended to the stage-1 files)
+
+* Sources: `canonical/` keeps only the 25 R1 demos of a training task. Combination: the full 50-demo files are in
+  `data/canonical_fulldata50/` (164 files). Chain: the original 50-demo files were no longer on the NAS or the A100;
+  they are re-fetched from the Hub (`austinpatel/libero_gen_goal_chain_hdf5`, through `hf-mirror.com`, since
+  huggingface.co is unreachable from the volc machines) at the revision recorded in each canonical manifest and
+  verified against the manifest's `source_sha256` (`tools/data256/fetch_full_sources.py`, 311 files ≈ 340 GB,
+  into `data/source_fulldata50/libero_gen_goal_chain_hdf5/`).
+* `render256.py plan --stage full_combination|full_chain` reads the full source, checks its demo keys equal the
+  manifest's `source_demo_names`, and appends to the canonical_256 file of the same canonical path; the 25 stage-1
+  demos are kept (skipped), the other 25 are rendered. Check on one file: the 25 canonical demos are identical
+  (states, actions, 128 rgb) to the same-named demos of the full source; after the append the file holds 50 demos and
+  the stage-1 256 data is byte-identical (sha1 of `demo_0/obs/agentview_rgb_256` unchanged).
+
+### Combination (done, 2026-10-15 11:58 → 12:57 UTC)
+
+| | value |
+|---|---|
+| files | 164 (each now 50 demos) |
+| demos rendered / kept from stage 1 | 4 100 / 4 100 |
+| new frames | 745 100 |
+| failures | 0 |
+| Combination training files on disk | 300.9 GB (was 150.4 GB) |
+| PSNR per-demo median, p50 (p5) | agentview 33.6 (33.0); eye_in_hand 33.1 (32.0) dB |
+| frames < 30 dB | agentview 123 (one per demo, last frames); eye_in_hand 2 858 in 1 559 demos |
+| mask coverage per-demo mean, p50 | agentview 11.6 %; eye_in_hand 18.5 %; empty frames 0 |
+
+### Chain (in progress)
+
+Download running (3 of the first 110 files failed after 8 attempts on mirror connection drops; the server-side waiter
+`k7/data256/wait_chain_stage2.sh` re-fetches failed files for up to 5 more rounds, then plans `full_chain` and starts
+the render workers once every file is verified). Results will be added here.

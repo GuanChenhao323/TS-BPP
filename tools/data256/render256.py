@@ -14,8 +14,10 @@ one sequential write (direct chunked writes to the NAS stalled most workers in I
 The original 128 files are never modified. Frame t is rendered from states[t + 1] (post-action mapping, per demo), the
 last frame from states[T - 1] (its post-action state is not stored; pilot: closer than one extra physics step).
 
-Selection (stage 1): every demo of the 20 held-out task files + the R1 low-data demos (train + val uids of
-runs/bpp_r1_*_seed0_20261001/selection.json, 20 + 5 per task). Stage 2 (--stage full): every demo of every file.
+Selection (stage 1, --stage r1): every demo of the 20 held-out task files + the R1 low-data demos (train + val uids
+of runs/bpp_r1_*_seed0_20261001/selection.json, 20 + 5 per task). Stage 2 (--stage full_combination|full_chain):
+all 50 demos of every R1 training task, read from the full-source files (FULL_SOURCES; canonical/ keeps only the
+25 R1 demos) and appended to the same output files; the 25 stage-1 demos are kept, not re-rendered.
 
 Work distribution: `plan` writes a job list (one job = one task file, priority: Chain test, Combination test, then
 training files); `worker` processes claim jobs with O_EXCL lock files, so any number of workers on any number of
@@ -23,7 +25,7 @@ machines (shared NAS) can run; failures are recorded per demo and never stop a w
 (a job is finished when its result JSON exists); demos already in an output file are kept (stage 2 appends).
 
 usage:
-  render256.py plan   --out-root OUT [--stage r1|full]
+  render256.py plan   --out-root OUT [--stage r1|full_combination|full_chain]
   render256.py worker --out-root OUT --bpp-root BPP [--asset-marker M] [--max-jobs N]     (MUJOCO_EGL_DEVICE_ID set)
   render256.py status --out-root OUT
 """
@@ -54,6 +56,10 @@ SUITES = (  # (suite, R1 run, held-out view dir relative to canonical)
     ("combination", "bpp_r1_combination164_13epochs_seed0_20261001",
      "libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view"),
 )
+FULL_SOURCES = {  # stage 2: full 50-demo source files, same relative layout as canonical/<repo>/
+    "combination": "/data/guanchenhao/ts_bpp/data/canonical_fulldata50/libero_gen_spatial_combination_hdf5",
+    "chain": "/data/guanchenhao/ts_bpp/data/source_fulldata50/libero_gen_goal_chain_hdf5",   # fetch_full_sources.py
+}
 IMG_KEYS = {"agentview": "agentview_rgb", "eye_in_hand": "eye_in_hand_rgb"}
 MASK_METHOD = "geom_body"
 
@@ -64,6 +70,33 @@ def out_path(out_root: Path, hdf5: str) -> Path:
 
 def job_id(hdf5: str) -> str:
     return hashlib.sha1(hdf5.encode()).hexdigest()[:16]
+
+
+def plan_full(suite: str):
+    """Stage 2: every demo (50) of every R1 training task of one suite, read from the full-source file and appended to
+    the stage-1 output file of the same canonical path (demos already rendered are skipped by the worker). Only
+    tasks whose full source exists are planned (re-plan after more sources arrive)."""
+    import h5py
+    run = dict((s, r) for s, r, _ in SUITES)[suite]
+    sel = json.loads(Path(f"{RUNS}/{run}/selection.json").read_text())
+    jobs, missing = [], 0
+    for m in sel["manifest_paths"]:
+        rec = json.loads(Path(m).read_text())
+        h = rec.get("canonical_path") or rec["canonical"]["path"]
+        src = Path(FULL_SOURCES[suite]) / Path(h).relative_to(Path(CANON) / Path(h).relative_to(CANON).parts[0])
+        if not src.exists():
+            missing += 1
+            continue
+        with h5py.File(src, "r") as f:
+            demos = sorted(f["data"].keys(), key=lambda k: int(k.split("_")[1]))
+            lengths = [int(f[f"data/{k}/actions"].shape[0]) for k in demos]
+        expected = rec["selection"]["source_demo_names"]
+        if sorted(demos) != sorted(expected):
+            raise ValueError(f"{src}: demo keys differ from the manifest's source_demo_names")
+        jobs.append(dict(suite=suite, split="train", hdf5=h, src=str(src), demos=demos, lengths=lengths,
+                         id=job_id(h) + "_full"))
+    print(json.dumps(dict(full_source_missing=missing)))
+    return jobs
 
 
 # ----------------------------------------------------------------------------------------------------------- plan
@@ -86,7 +119,9 @@ def cmd_plan(args):
                                    lengths=[e["length"] for e in eps]))
     jobs = jobs_test + jobs_train
     for j in jobs:
-        j["id"] = job_id(j["hdf5"]) + ("" if args.stage == "r1" else "_full")
+        j["id"] = job_id(j["hdf5"])
+    if args.stage != "r1":
+        jobs = plan_full(args.stage.split("_", 1)[1])
     root = Path(args.out_root)
     (root / "_jobs").mkdir(parents=True, exist_ok=True)
     (root / "_jobs" / f"jobs_{args.stage}.json").write_text(json.dumps(jobs, indent=0))
@@ -111,8 +146,8 @@ def down128(imgs):
 def render_job(job, out_root: Path, bpp_root: Path, markers):
     import h5py
     import render_core as rc
-    src = Path(job["hdf5"])
-    dst = out_path(out_root, str(src))
+    src = Path(job.get("src", job["hdf5"]))           # stage 2 reads the full 50-demo source file
+    dst = out_path(out_root, job["hdf5"])              # ... and appends to the stage-1 output of the canonical path
     dst.parent.mkdir(parents=True, exist_ok=True)
     rc.libero_config(bpp_root, src.parent.parent)
     r = rc.DemoRenderer(bpp_root, rc.bddl_for(bpp_root, src), 256, markers, mask_method=MASK_METHOD)
@@ -240,7 +275,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=("plan", "worker", "status"))
     ap.add_argument("--out-root", type=Path, default=Path("/data/guanchenhao/ts_bpp/data/canonical_256"))
-    ap.add_argument("--stage", choices=("r1", "full"), default="r1")
+    ap.add_argument("--stage", choices=("r1", "full_combination", "full_chain"), default="r1")
     ap.add_argument("--bpp-root", type=Path, default=Path("/home/guanchenhao/BPP"))
     ap.add_argument("--asset-marker", action="append", default=[])
     ap.add_argument("--max-jobs", type=int, default=0)
