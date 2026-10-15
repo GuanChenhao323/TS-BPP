@@ -4,7 +4,7 @@ Executor, 2026-10-14.
 - **Code:** `02d9386` (old compiler, as instructed by Fable §I: "E1 continues on the old compiler").
 - **Run:** variant `S8`, Chain, R1 selection, seed 0, ws6 (Volcano 1012 g0–3,6,7), `--stop-after-epoch 2`, `--no-warp` (resolved `p_warp: 0.0`), `hard_negatives_chain.json`.
 - **Run dir:** `runs/k7_p1f_S8_chain_e1`, 16:17 → 18:29 UTC, 8 708 gradient steps.
-- **Checkpoint:** `checkpoints/latest.ckpt` (end of epoch 2) sha256 `baf6ef691f8a1b811970dcdd3b91aecbc90f35a7f37b68c377ff0c9ef6145`. Kept for diagnosis.
+- **Checkpoint:** `checkpoints/latest.ckpt` (end of epoch 2) sha256 `587baf6ef691f8a1b811970dcdd3b91aecbc90f35a7f37b68c377ff0c9ef6145`. Kept for diagnosis.
 - **Compute:** about 13.2 GPU-h.
 
 ## Verdict

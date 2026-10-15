@@ -1,0 +1,94 @@
+{
+  "label": "natmess",
+  "n_planned": 300,
+  "n_applicable": 300,
+  "n_not_applicable": 0,
+  "not_applicable_reasons": {},
+  "pair_keys": [
+    "task_uid",
+    "init_index",
+    "prompt_episode_uid"
+  ],
+  "overall": {
+    "mean": 0.7566666666666667,
+    "lo": 0.7166666666666667,
+    "hi": 0.7966666666666666,
+    "n": 300,
+    "n_boot": 10000,
+    "stratified": true,
+    "successes": 227,
+    "trials": 300
+  },
+  "overall_strict": {
+    "mean": 0.7566666666666667,
+    "lo": 0.7166666666666667,
+    "hi": 0.7966666666666666,
+    "n": 300,
+    "n_boot": 10000,
+    "stratified": true,
+    "successes": 227,
+    "trials": 300
+  },
+  "per_task": {
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+      "mean": 0.86,
+      "lo": 0.76,
+      "hi": 0.94,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 43,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5": {
+      "mean": 0.98,
+      "lo": 0.94,
+      "hi": 1.0,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 49,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+      "mean": 0.22,
+      "lo": 0.12,
+      "hi": 0.34,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 11,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+      "mean": 0.84,
+      "lo": 0.74,
+      "hi": 0.94,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 42,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+      "mean": 0.78,
+      "lo": 0.66,
+      "hi": 0.88,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 39,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+      "mean": 0.86,
+      "lo": 0.76,
+      "hi": 0.94,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 43,
+      "trials": 50
+    }
+  }
+}
