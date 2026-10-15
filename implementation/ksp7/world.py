@@ -254,7 +254,8 @@ def _joint_moved(w: WorldTrack, t1: int, t2: int, eps: float) -> np.ndarray:
 
 
 # ------------------------------------------------------------------------------------------------ labels
-def kinematic_holding(w: WorldTrack, actions: np.ndarray, ee_pos: np.ndarray, cfg: Optional[dict] = None) -> WorldTrack:
+def kinematic_holding(w: WorldTrack, actions: np.ndarray, ee_pos: np.ndarray, cfg: Optional[dict] = None,
+                      stats: Optional[dict] = None) -> WorldTrack:
     """held |= "carried": inside every closed span [c, e) of the gripper command, from c + offset (fingers closed) on,
     an object whose offset to the EE stays within hold_rel_m of its value at c + offset and that is carried at least
     hold_move_m is held (until its offset first drifts: a slip / drop). Independent of the contact geometry, so rim
@@ -284,6 +285,10 @@ def kinematic_holding(w: WorldTrack, actions: np.ndarray, ee_pos: np.ndarray, cf
             end = c1 + (int(drift[0]) if drift.size else e - c1)
             if end - c1 >= 5 and np.linalg.norm(w.obj_pos[end - 1, o] - w.obj_pos[c1, o]) >= float(c['hold_move_m']):
                 held[c1:end, o] = True
+                if stats is not None:                     # §N.1: holds ending by drift while still closed (swing)
+                    stats['holds'] = stats.get('holds', 0) + 1
+                    if end < e - 1:
+                        stats['drift_mid_span'] = stats.get('drift_mid_span', 0) + 1
     return WorldTrack(w.obj_pos[:T], w.obj_quat[:T], held, w.joints[:T], w.names)
 
 

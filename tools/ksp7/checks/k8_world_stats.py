@@ -36,6 +36,7 @@ def main():
         sampler = bd.dataset.sampler
         rows, per_task, missing = [], {}, collections.Counter()
         native_w = []                                   # §M.11: native window path length at gripper crossings
+        hold_stats = {}                                 # §N.1 kinematic holds / drift mid-span
         for name, (qi, qe, pi, pe) in sorted(bd._plans.items()):
             seqs = []
             for e in sorted({int(x) for x in np.asarray(qe).tolist()}):
@@ -52,7 +53,7 @@ def main():
                 w = side.track(uid, wcfg).truncate(len(actions))
                 n_flag = int(w.held.any(axis=0).sum())
                 if 'ee_pos' in low:
-                    w = W.kinematic_holding(w, actions, low['ee_pos'], wcfg)
+                    w = W.kinematic_holding(w, actions, low['ee_pos'], wcfg, stats=hold_stats)
                 kin_added = int(w.held.any(axis=0).sum()) - n_flag
                 lab = W.world_labels(w, cand, wcfg)
                 order = lab['teacher_order']
@@ -75,7 +76,7 @@ def main():
                                               if v['kinds'] and all(len(s) <= 1 for s, _ in v['kinds'])],
                    n_keys_hist=dict(collections.Counter(len(r['keys']) for r in rows)),
                    n_cand_mean=float(np.mean([r['n_cand'] for r in rows])) if rows else None,
-                   missing_total=int(sum(missing.values())),
+                   missing_total=int(sum(missing.values())), kinematic_hold_stats=hold_stats,
                    # §M.11: the frozen chunk window of this suite -> pass it to train_ksp7.py --arc-window-m
                    # median native-window path length (physical commanded set-point path, m); no clamp: the window
                    # only has to be the same constant at training and test

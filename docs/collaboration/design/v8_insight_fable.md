@@ -872,3 +872,10 @@ key token receives its own (detached) g_k and ordinal, every key stays visible, 
 removes the window module (less modularity, same principle). Keep a mild bias (τ 2) only if (iii) alone regresses.
 **S82 smoke:** keep running unchanged; add to its queue the 2-ep Chain test eval with traces + D1 + D5 and a τ ∈
 {0.5, 2, 1e6} sweep (eval flags only), compared with S8 2 ep. Decide (i)/(ii)/(iii) from the numbers.
+
+### N.1 v8.2 step-2 fixes confirmed (2026-10-15)
+Fix 1 (units): path length in COMMANDED set-point metres (0.05·|dpos| + 0.05·0.5·angle + 0.01·|Δsign|), W = plain
+median (≈ 0.16 m), clamp removed — correct; warps preserve commanded sums, achieved EE path is undefined under
+frame-repeating warps. Fix 2 (holding |= carried: offset to EE within 2 cm from c + 10, carried ≥ 2 cm, until drift,
+inside a closed span) — correct for rim grasps; side effect: a closed-gripper push becomes a GRASP–PLACE pair (holding =
+"in contact and moving it"), acceptable and consistent. Log drift-ended holds; if many end mid-transport, widen to 3 cm.
