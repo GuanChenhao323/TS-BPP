@@ -187,27 +187,61 @@ def test_release_in_the_last_steps_and_goal_survives_the_cap():
     assert (kinds >= 0).sum() <= 8 and kinds[11] == 1
 
 
+def delta_demo(T=200):
+    """Raw DELTA actions: approach down, stop and close at 60, carry +x while turning about z, stop and open at 140,
+    retreat up."""
+    from ksp.data.timewarp import axis_angle_to_matrix, matrix_to_rot6d
+    a = np.zeros((T, 10))
+    a[:, 3:9] = I6
+    a[:, 9] = -1.0
+    a[10:55, 2] = -0.004
+    a[66:135, 0] = 0.003
+    a[66:135, 3:9] = matrix_to_rot6d(axis_angle_to_matrix(np.array([0.0, 0.0, np.radians(0.6)])))
+    a[146:190, 2] = 0.004
+    a[60:140, 9] = 1.0
+    return a
+
+
+def _chunk_stats(ch):
+    from ksp.data.timewarp import _compose_rot6d
+    flip = int(np.flatnonzero(np.diff(np.sign(ch[:, 9])))[0]) if np.any(np.diff(np.sign(ch[:, 9]))) else -1
+    return ch[:, :3].sum(0), _compose_rot6d(ch[:, 3:9]), np.abs(ch[:, :3]).sum(), flip
+
+
 def test_arc_chunks_are_tempo_and_pause_invariant():
-    a, w = pick_place(T=200)
-    a[:60, 2] = np.linspace(0.3, 0.1, 60)            # approach from above, carry in x (pick_place), retreat up
-    a[140:, 2] = np.linspace(0.1, 0.3, 60)
-    a[60:140, 0] = np.linspace(0, 0.2, 80)
-    a[140:, 0] = 0.2
-    cand = candidates(a)
-    ch0 = candidate_chunks(a, cand)
-    k0 = {int(b): i for i, b in enumerate(cand['steps'])}
+    from ksp.data import timewarp as tw
+    a = delta_demo()
     T = len(a)
-    for idx in (np.r_[np.arange(0, 55), np.full(80, 55), np.arange(55, T)],      # 4 s pause next to the grasp
-                np.repeat(np.arange(T), 2)):                                     # x0.5 tempo
-        cw = candidates(a[idx])
-        chw = candidate_chunks(a[idx], cw)
-        for i, b in enumerate(cw['steps']):
-            src = int(idx[int(b)])
-            if cw['types'][i] in (1, 2) and src in k0:                         # the gripper crossings
-                assert np.allclose(chw[i], ch0[k0[src]]), (src, i)
-    # the step chunk is NOT invariant (the E1 leak)
-    slow = np.repeat(np.arange(T), 2)
-    cw = candidates(a[slow])
-    i = [j for j, b in enumerate(cw['steps']) if int(slow[int(b)]) == 60 and cw['types'][j] == 1][0]
-    assert not np.allclose(candidate_chunks(a[slow], cw, dict(chunk_mode='step'))[i],
-                           candidate_chunks(a, cand, dict(chunk_mode='step'))[k0[60]])
+    cfg = dict(arc_half_m=0.02)
+    cand = candidates(a, cfg)
+    ch0 = candidate_chunks(a, cand, cfg)
+    ref = {int(b): _chunk_stats(ch0[i]) for i, (b, t) in enumerate(zip(cand['steps'], cand['types'])) if t in (1, 2)}
+    assert set(ref) == {60, 140} and ref[60][3] >= 0 and ref[140][3] >= 0
+    specs = {'slow': tw.global_speed_spec(T, 0.5),
+             'pause': tw.WarpSpec(boundaries=[0, T], speeds=[1.0], pauses=[(58, 80), (100, 60)], offset=0)}
+    for name, spec in specs.items():
+        wa, fr = tw.warp_actions(a, spec)
+        cw = candidates(wa, cfg)
+        chw = candidate_chunks(wa, cw, cfg)
+        seen = set()
+        for i, (b, t) in enumerate(zip(cw['steps'], cw['types'])):
+            if t not in (1, 2):
+                continue
+            src = int(fr[int(b)])
+            assert src in ref, (name, src)
+            seen.add(src)
+            dp, R, adp, flip = _chunk_stats(chw[i])
+            assert np.allclose(dp, ref[src][0], atol=1e-3) and np.allclose(R, ref[src][1], atol=1e-3), (name, src)
+            assert abs(adp - ref[src][2]) < 1e-3 and flip == ref[src][3], (name, src, flip, ref[src][3])
+        assert seen == {60, 140}, name
+    # the step-timed chunk is NOT invariant (the E1 leak)
+    wa, fr = tw.warp_actions(a, specs['slow'])
+    cw = candidates(wa, dict(cfg, chunk_mode='step'))
+    i = [j for j, (b, t) in enumerate(zip(cw['steps'], cw['types'])) if t == 1][0]
+    k = [j for j, (b, t) in enumerate(zip(cand['steps'], cand['types'])) if t == 1][0]
+    assert not np.allclose(np.abs(candidate_chunks(wa, cw, dict(cfg, chunk_mode='step'))[i][:, :3]).sum(),
+                           np.abs(candidate_chunks(a, cand, dict(cfg, chunk_mode='step'))[k][:, :3]).sum(), atol=1e-3)
+    # the native window path length is available for the frozen per-suite window
+    from ksp7.world import native_window_lengths
+    nw = native_window_lengths(a, cand)
+    assert len(nw) == 2 and (nw > 0.019).all()

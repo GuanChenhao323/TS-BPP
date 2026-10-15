@@ -31,10 +31,13 @@ DEFAULT_WORLD = dict(chunk=20, offset=10, max_cand=32, gripper_threshold=0.5, fi
                      eps_pos=0.01, eps_rot_deg=10.0, eps_joint=0.02,          # "changed"
                      epsf_pos=0.02, epsf_rot_deg=10.0, epsf_joint=0.02,       # "the same state" (persistence, targets)
                      held_fill=3, final_window=10,
-                     # §L/§M: a key's action chunk is sampled by PATH LENGTH (+-arc_half_m around the event; translation
-                     # + arc_rot_m_per_rad x rotation of the commanded EE pose), so tempo and pauses cannot leak through
-                     # it (E1 measurement: speed_0.5 -14.8 pt with the step chunk); frames stay at b -/+ offset steps
-                     chunk_mode='arc', arc_half_m=0.03, arc_rot_m_per_rad=0.05)
+                     # §L/§M.11: a key's action chunk is sampled by PATH LENGTH (+-arc_half_m around the event; |dpos|
+                     # + arc_rot_m_per_rad x rotation + arc_grip_m x gripper switch per delta action), each sample the
+                     # aggregate of its path interval, so tempo and pauses cannot leak through it (E1: speed_0.5
+                     # -14.8 pt with the step chunk); frames stay at b -/+ offset steps
+                     # arc_half_m = half of the frozen per-suite window (median native-window path length at gripper
+                     # crossings of the training demos, clamped to [2, 6] cm; k8_world_stats.py -> --arc-window-m)
+                     chunk_mode='arc', arc_half_m=0.015, arc_rot_m_per_rad=0.05, arc_grip_m=0.01)
 
 
 # ------------------------------------------------------------------------------------------------ candidates
@@ -87,38 +90,81 @@ def frame_layout(cand: Dict[str, np.ndarray], cfg: Optional[dict] = None) -> Dic
                 self_index=np.asarray([idx[int(x)] for x in ss], np.int64), self_steps=ss)
 
 
-def path_length(actions: np.ndarray, rot_m_per_rad: float = 0.05) -> np.ndarray:
-    """(T,) cumulative path length of the commanded EE pose (actions[:, :3] position, [:, 3:9] rot6d)."""
+def step_lengths(actions: np.ndarray, rot_m_per_rad: float = 0.05, grip_m: float = 0.01,
+                 gripper_threshold: float = 0.5) -> np.ndarray:
+    """(T,) path length of every raw DELTA action [dpos, drot rot6d, gripper] (ksp.data.timewarp convention):
+    |dpos| + rot_m_per_rad * angle(drot) + grip_m * |change of the debounced gripper sign| (a full close or open = 2
+    units = 2 grip_m, so the event is represented in the chunk). A pause (zero delta, held gripper) has length 0."""
+    from ksp.data.timewarp import rot6d_to_matrix
     a = np.asarray(actions, dtype=np.float64)
-    T = len(a)
-    s = np.zeros(T)
-    if T > 1:
-        step = np.linalg.norm(np.diff(a[:, :3], axis=0), axis=1)
-        from ksp.data.timewarp import rot6d_to_matrix
-        R = np.stack([rot6d_to_matrix(r) for r in a[:, 3:9]])
-        cosang = (np.einsum('tij,tij->t', R[:-1], R[1:]) - 1.0) / 2.0
-        step = step + float(rot_m_per_rad) * np.arccos(np.clip(cosang, -1.0, 1.0))
-        s[1:] = np.cumsum(step)
-    return s
+    R = rot6d_to_matrix(a[:, 3:9])
+    ang = np.arccos(np.clip((np.trace(R, axis1=-2, axis2=-1) - 1.0) / 2.0, -1.0, 1.0))
+    sg = _gripper_signs(a, gripper_threshold)
+    dg = np.zeros(len(a))
+    dg[1:] = np.abs(np.diff(sg))
+    return np.linalg.norm(a[:, :3], axis=1) + float(rot_m_per_rad) * ang + float(grip_m) * dg
+
+
+def native_window_lengths(actions: np.ndarray, cand: Dict[str, np.ndarray], cfg: Optional[dict] = None) -> np.ndarray:
+    """Path length of the native step window b - offset ... b + offset - 1 at every gripper crossing (for the
+    frozen per-suite chunk window, §M.11)."""
+    c = dict(DEFAULT_WORLD)
+    c.update(cfg or {})
+    ell = step_lengths(actions, float(c['arc_rot_m_per_rad']), float(c['arc_grip_m']), float(c['gripper_threshold']))
+    T, off = len(ell), int(c['offset'])
+    out = [ell[max(0, int(b) - off):min(T, int(b) + off)].sum() for b, t in zip(cand['steps'], cand['types'])
+           if t in (CT_CLOSE, CT_OPEN)]
+    return np.asarray(out, dtype=np.float64)
+
+
+def _aggregate_interval(a: np.ndarray, ell: np.ndarray, c0: np.ndarray, lo: float, hi: float, fallback: int):
+    """One chunk sample = the aggregate of every delta action whose path segment [c0_t, c0_t + ell_t) overlaps
+    [lo, hi): positions summed by overlap fraction, rotations scaled (axis-angle) and composed in time order, gripper
+    = the last overlapping step (as ksp.data.timewarp.warp_actions does for speed warps)."""
+    from ksp.data.timewarp import _scaled_rot, matrix_to_rot6d
+    out = np.zeros(a.shape[1])
+    total = np.eye(3)
+    last = None
+    t0 = max(0, int(np.searchsorted(c0 + ell, lo, side='right')))
+    for t in range(t0, len(a)):
+        if c0[t] >= hi:
+            break
+        if ell[t] <= 0:
+            continue
+        ov = min(hi, c0[t] + ell[t]) - max(lo, c0[t])
+        if ov <= 0:
+            continue
+        f = min(1.0, ov / ell[t])
+        out[:3] += f * a[t, :3]
+        total = _scaled_rot(a[t, 3:9], f) @ total
+        last = t
+    out[3:9] = matrix_to_rot6d(total)
+    out[9] = a[last if last is not None else fallback, 9]
+    return out
 
 
 def candidate_chunks(actions: np.ndarray, cand: Dict[str, np.ndarray], cfg: Optional[dict] = None) -> np.ndarray:
-    """(C, chunk, 10) raw actions of every candidate. chunk_mode 'arc' (default): `chunk` actions sampled uniformly in
-    path length over [s_b - arc_half_m, s_b + arc_half_m] (nearest earlier step; pauses add no path, tempo only
-    re-times it, so the chunk is tempo / pause invariant). 'step': b - offset ... b + offset - 1 (zero padded)."""
+    """(C, chunk, 10) raw delta actions of every candidate.
+    chunk_mode 'arc' (default, §M.11): the path window [s_b - arc_half_m, s_b + arc_half_m] (s = cumulative
+    step_lengths, s_b = path position of step b) is split into `chunk` equal path intervals and every sample is the
+    aggregate of the deltas in its interval, so pauses (no path) and tempo (re-timing only) leave the chunk unchanged.
+    'step': the native b - offset ... b + offset - 1 (zero padded)."""
     c = dict(DEFAULT_WORLD)
     c.update(cfg or {})
-    a = np.asarray(actions, dtype=np.float32)
+    a = np.asarray(actions, dtype=np.float64)
     T, ch, off = len(a), int(c['chunk']), int(c['offset'])
     out = np.zeros((len(cand['steps']), ch, a.shape[1]), dtype=np.float32)
-    if c.get('chunk_mode', 'arc') == 'arc' and T > 1:
-        s = path_length(a, float(c['arc_rot_m_per_rad']))
+    if c.get('chunk_mode', 'arc') == 'arc' and T > 0:
+        ell = step_lengths(a, float(c['arc_rot_m_per_rad']), float(c['arc_grip_m']), float(c['gripper_threshold']))
+        c0 = np.concatenate([[0.0], np.cumsum(ell)[:-1]])
+        total = float(ell.sum())
         L = float(c['arc_half_m'])
         for k, b in enumerate(cand['steps']):
-            s0 = s[min(int(b), T - 1)]
-            u = np.clip(np.linspace(s0 - L, s0 + L, ch), 0.0, s[-1])
-            idx = np.minimum(np.searchsorted(s, u - 1e-12, side='left'), T - 1)
-            out[k] = a[idx]
+            b = min(int(b), T - 1)
+            sb = c0[b]
+            edges = np.linspace(max(0.0, sb - L), min(total, sb + L), ch + 1)
+            for i in range(ch):
+                out[k, i] = _aggregate_interval(a, ell, c0, edges[i], edges[i + 1], fallback=b)
         return out
     if c.get('chunk_mode', 'arc') not in ('arc', 'step'):
         raise ValueError(f"chunk_mode must be 'arc' or 'step', got {c.get('chunk_mode')}")

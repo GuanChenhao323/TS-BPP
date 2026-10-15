@@ -823,3 +823,25 @@ rows) + tests on 3 tasks incl. stove, push-plate, drawer. Day 2: E (cell attenti
 `_effect_logits`; self/change rows in `policy`; compile function + alignment + teacher/compiled mixing; CPU tests
 (compile invariance under transforms, failed-grasp / set-down rejection on synthetic sidecars). Day 3: eval path
 (compile at eval, traces, key P/R tool against sidecars of test prompts), smoke launch. E2 S8 continues as `S82_rule`.
+
+### M.11 Path-length chunk window (decision, 2026-10-15)
+E1 leak: pause_long −3.2, speed_0.5 −14.8 (S8, 2 ep) — the step-timed action chunk, as diagnosed. Decisions:
+1. **L = a frozen, data-derived constant per suite**, not 3 cm by guess: L = median over all gripper crossings of the
+   training demos of the path length s(b + 9) − s(b − 10) (same s as below, incl. the gripper term), computed once
+   and stored in the plan config; clamp to [2, 6] cm; expect 2–4 cm. The native chunk content is thereby preserved
+   on clean prompts and the constant is tempo-invariant at test. Same L for grid and crossing candidates.
+   Rotation weight 0.05 m/rad (30° ≈ 2.6 cm) is fine.
+2. **Gripper pseudo-path: yes** — s also accumulates |Δ gripper command| × 0.01 m on the debounced sign (full close
+   = 2 units = 2 cm), so a close/open occupies ≈ 2 cm / 2L × 20 ≈ 5–7 samples of the chunk and its timing is
+   represented; a pause adds nothing (Δgrip = 0), tempo re-times it. Include the term in the derivation of L.
+3. **Symmetric ±L.** The event sits at the chunk centre; the old b − 10 … b + 9 asymmetry was one step and meaningless.
+4. **Correction to the implementation (must change):** "nearest earlier step per sample" leaks tempo through the
+   MAGNITUDE of each delta action (at 0.5× every step's delta is half). Each of the 20 samples must be the
+   **aggregate over its path interval** [s_i, s_{i+1}): translation = sum of the per-step position deltas of the steps
+   in the interval, rotation = composition of their rot6d deltas, gripper = last command — exactly what
+   `ksp.data.timewarp` does for speed warps. Then the chunk is invariant in content AND magnitude. Add a test:
+   Σ|Δpos| and the composed rotation of the chunk equal (± 1e-3) between the 1× and 0.5× versions of the same demo,
+   and the gripper flip lands on the same sample index.
+5. Gates added to the S82 smoke: speed_0.5 drop ≤ 5 pt and pause_long ≤ 3 pt (S8: −14.8 / −3.2) on the 2-ep
+   checkpoint; compile Jaccard ≥ 0.95 unchanged. Frames stay step-timed (b ∓ 10): their leak is the −3.2 and is
+   measured again in E3.

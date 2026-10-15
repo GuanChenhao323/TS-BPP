@@ -209,6 +209,12 @@ def prepare(args):
             if args.world_sidecar is None or not (Path(args.world_sidecar) / 'index.json').exists():
                 raise ValueError('v8.2 (plan mode world) needs --world-sidecar DIR (tools/ksp7/gen_k8_world_sidecar.py)')
             plan['world_sidecar'] = str(Path(args.world_sidecar).resolve())
+            if args.arc_window_m is None:
+                raise ValueError('v8.2 needs --arc-window-m (the suite\'s frozen chunk window, k8_world_stats.py '
+                                 'arc_window_m; §M.11)')
+            if not 0.02 <= float(args.arc_window_m) <= 0.06:
+                raise ValueError('--arc-window-m must be in [0.02, 0.06] m (§M.11 clamp)')
+            plan['world'] = dict(plan.get('world') or {}, arc_half_m=float(args.arc_window_m) / 2.0)
             if not args.no_warp and float(args.p_warp) > 0:
                 raise ValueError('v8.2 variants must be trained with --no-warp')
         if plan.get('mode') == 'effect' and not args.no_warp and float(args.p_warp) > 0:
@@ -279,6 +285,7 @@ if __name__ == '__main__':
     parser.add_argument('--p-warp', type=float, default=0.5)
     parser.add_argument('--no-warp', action='store_true')
     parser.add_argument('--world-sidecar', type=Path, help='v8.2: object-state sidecar dir (gen_k8_world_sidecar.py)')
+    parser.add_argument('--arc-window-m', type=float, help='v8.2: full path window of a key chunk (k8_world_stats arc_window_m)')
     parser.add_argument('--fixed-keep-fraction', type=float)
     parser.add_argument('--smoke-steps', type=int, help='cap optimizer steps per epoch (COMPRESSED schedule; plumbing only)')
     parser.add_argument('--stop-after-epoch', type=int,

@@ -109,6 +109,11 @@ Training logs:
 Eval:
 - `ksp_compiled.key_steps` / `key_kinds` per trial.
 - The `ksp8_pending` re-localisation source falls back to them.
-7. **Key action chunks are sampled by path length** (`chunk_mode='arc'`: 20 actions uniformly over ±3 cm of commanded
-   EE path around the event, rotation weighted 0.05 m/rad; frames stay at b ∓ 10 steps) after the E1 tempo measurement
-   (S8 Chain: pause_long −3.2 pt, speed_0.5 −14.8 pt). This is the §L "chunk-only" fix; v8.1 (moving frames) stays withdrawn.
+7. **Key action chunks are sampled by path length (§M.11)** after the E1 tempo measurement (S8 Chain: pause_long −3.2
+   pt, speed_0.5 −14.8 pt); the §L "chunk-only" fix (v8.1 moving frames stays withdrawn).
+   - Per delta action, ℓ_t = |dpos| + 0.05·angle(drot) + 0.01·|Δ debounced gripper sign| (a switch = 2 cm; a pause = 0).
+   - The window is s_b ± W/2. W is the frozen per-suite median native-window path length at gripper crossings, clamped
+     to [2, 6] cm (`k8_world_stats` `arc_window_m` → `--arc-window-m`).
+   - The window is split into 20 equal path intervals. Each sample aggregates its deltas: position by overlap-weighted
+     sum, rotation composed in time order, gripper = the last overlapping step (the `warp_actions` rule).
+   - Frames stay at b ∓ 10 steps.

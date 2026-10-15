@@ -266,8 +266,10 @@ Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
 
 ### Phase 3 / v8.2 — one learned effect function (Fable §M, PI-approved 2026-10-15). E2 S8 keeps running (= the S82_rule row)
 **Tempo leak (E1 2-ep S8, Chain): pause_long −3.2 pt (BPP −18), speed_0.5 −14.8 pt (BPP −17.4)** → the frames are
-fine, the step-timed key ACTION chunk leaks tempo (§L). Fixed inside v8.2: key chunks are sampled by path length
-(`ksp_data.plan.world.chunk_mode: arc`, default), frames unchanged. **S8_arc is cancelled** (v8.1 withdrawn, §L);
+fine, the step-timed key ACTION chunk leaks tempo (§L). Fixed inside v8.2 (§M.11): key chunks are sampled by path
+length (`chunk_mode: arc`, default; window W frozen per suite = `k8_world_stats` `arc_window_m`, passed as
+`train_ksp7 --arc-window-m W`; every S82 run of a suite uses the same W), frames unchanged. Extra smoke gates:
+S82 2-ep `speed_0.5` drop ≤ 5 pt and `pause_long` ≤ 3 pt (S8: −14.8 / −3.2). **S8_arc is cancelled** (v8.1 withdrawn, §L);
 the 7-ep S8 tempo re-measure is not needed now (S8 = the rule row; its tempo rows come with E3). M0_tempo waits until
 the S82 smoke has passed.
 Code ≥ the v8.2 commit, FRESH worktree. CPU: `pytest -q ksp7/tests/test_world.py ksp7/tests/test_effects.py

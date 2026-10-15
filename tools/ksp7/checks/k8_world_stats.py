@@ -35,6 +35,7 @@ def main():
         bd = env['batched']
         sampler = bd.dataset.sampler
         rows, per_task, missing = [], {}, collections.Counter()
+        native_w = []                                   # §M.11: native window path length at gripper crossings
         for name, (qi, qe, pi, pe) in sorted(bd._plans.items()):
             seqs = []
             for e in sorted({int(x) for x in np.asarray(qe).tolist()}):
@@ -47,6 +48,7 @@ def main():
                     continue
                 actions = segment_raw_actions(sampler, tidx[0])
                 cand = W.candidates(actions, wcfg)
+                native_w.extend(W.native_window_lengths(actions, cand, wcfg).tolist())
                 lab = W.world_labels(side.track(uid, wcfg).truncate(len(actions)), cand, wcfg)
                 order = lab['teacher_order']
                 kinds = tuple(W.KIND_NAMES[int(lab['teacher_kind'][k])] for k in order)
@@ -68,7 +70,13 @@ def main():
                                               if v['kinds'] and all(len(s) <= 1 for s, _ in v['kinds'])],
                    n_keys_hist=dict(collections.Counter(len(r['keys']) for r in rows)),
                    n_cand_mean=float(np.mean([r['n_cand'] for r in rows])) if rows else None,
-                   missing_total=int(sum(missing.values())), per_task=per_task, rows=rows)
+                   missing_total=int(sum(missing.values())),
+                   # §M.11: the frozen chunk window of this suite = median native-window path length at gripper
+                   # crossings, clamped to [2, 6] cm -> pass it to train_ksp7.py --arc-window-m
+                   arc_window_m=float(np.clip(np.median(native_w), 0.02, 0.06)) if native_w else None,
+                   native_window_quantiles_m=[float(np.quantile(native_w, q)) for q in (0.1, 0.25, 0.5, 0.75, 0.9)]
+                   if native_w else None,
+                   per_task=per_task, rows=rows)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(res, indent=1))
         print(json.dumps({k: v for k, v in res.items() if k not in ('per_task', 'rows')}, indent=1))
