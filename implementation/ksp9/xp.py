@@ -97,6 +97,31 @@ def log_softmax(x, axis):
     return x - logsumexp(x, axis, keepdims=True)
 
 
+def logaddexp(a, b):
+    return torch.logaddexp(a, b) if is_torch(a) else np.logaddexp(a, b)
+
+
+def log_sigmoid(x):
+    if is_torch(x):
+        return torch.nn.functional.logsigmoid(x)
+    return -np.logaddexp(0.0, -np.asarray(x, dtype=np.float64))
+
+
+def softplus(x):
+    if is_torch(x):
+        return torch.nn.functional.softplus(x)
+    return np.logaddexp(0.0, np.asarray(x, dtype=np.float64))
+
+
+def tanh(x):
+    return torch.tanh(x) if is_torch(x) else np.tanh(x)
+
+
+def median(x):
+    """Median of a 1-d array (torch: lower median, as torch.median)."""
+    return x.median() if is_torch(x) else np.median(x)
+
+
 def softmax(x, axis):
     if is_torch(x):
         return torch.softmax(x, dim=axis)

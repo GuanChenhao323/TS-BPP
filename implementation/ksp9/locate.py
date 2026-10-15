@@ -10,7 +10,7 @@ demo's terminal state, forced by construction), so pi sums to exactly 1.        
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Dict, List, Optional
 
 import numpy as np
 
@@ -81,6 +81,67 @@ def attention_bias(d, beta):
     return -beta * d
 
 
+# ------------------------------------------------------------------------------------------------ v9.2 geometric
+def transit_polylines(W, phase, kk, S) -> List[np.ndarray]:
+    """Polyline of transit k -> k+1: [S_k, w of the transit chunks ..., S_{k+1}] (numpy, detached); one per k < K-1."""
+    Wn = np.asarray(xp.to_numpy(W), np.float64)
+    Sn = np.asarray(xp.to_numpy(S), np.float64)
+    K = len(Sn)
+    ph, kk = np.asarray(phase), np.asarray(kk)
+    out = []
+    for k in range(K - 1):
+        idx = np.flatnonzero((ph == 1) & (kk == k))
+        out.append(np.concatenate([Sn[k:k + 1], Wn[idx], Sn[k + 1:k + 2]], 0))
+    return out
+
+
+def _nearest_on_polyline(p: np.ndarray, line: np.ndarray):
+    """-> (distance, arc-length fraction of the nearest point) for point p (d,) and polyline (m, d)."""
+    seg = line[1:] - line[:-1]
+    L = np.linalg.norm(seg, axis=-1)
+    total = L.sum()
+    best_d, best_s = np.inf, 0.0
+    cum = 0.0
+    for a, v, l in zip(line[:-1], seg, L):
+        t = 0.0 if l <= 0 else float(np.clip(np.dot(p - a, v) / (l * l), 0.0, 1.0))
+        dist = float(np.linalg.norm(p - (a + t * v)))
+        if dist < best_d - 1e-12:
+            best_d, best_s = dist, cum + t * l
+        cum += l
+    return best_d, (best_s / total if total > 0 else 0.0)
+
+
+def geometric_localize(w_t, S, polylines: List[np.ndarray], band: float) -> Dict:
+    """Parameter-free stateless localisation (spec §15.3.6). w_t (B, d); S (K, d) plateau states; polylines (K-1)
+    transit paths; band = c sigma_s (in w units). At plateau k if min_k |w_t - S_k| <= band (tau_t = (k, 0)), else on
+    the nearest transit polyline k -> k+1 with rho_t = arc-length fraction of the nearest point (tau_t = (k, rho_t)).
+    -> dict(k_star (B,), rho_t (B,), in_plateau (B,), d_plateau (B, K), d_transit (B, K), rho_transit (B, K))
+    (transit columns: index k = transit k -> k+1; the last column repeats the last plateau)."""
+    w = np.asarray(xp.to_numpy(w_t), np.float64)
+    Sn = np.asarray(xp.to_numpy(S), np.float64)
+    B, K = len(w), len(Sn)
+    dP = np.linalg.norm(w[:, None, :] - Sn[None], axis=-1)
+    dT = dP.copy()
+    rT = np.zeros((B, K))
+    for b in range(B):
+        for k, line in enumerate(polylines):
+            dT[b, k], rT[b, k] = _nearest_on_polyline(w[b], line)
+    kP = dP.argmin(1)
+    inP = dP[np.arange(B), kP] <= band
+    kT = dT[:, :max(K - 1, 1)].argmin(1) if K > 1 else np.zeros(B, np.int64)
+    k_star = np.where(inP, kP, kT)
+    rho = np.where(inP, 0.0, rT[np.arange(B), kT])
+    return dict(k_star=k_star.astype(np.int64), rho_t=rho, in_plateau=inP, d_plateau=dP, d_transit=dT,
+                rho_transit=rT)
+
+
+def geometric_features(geo: Dict, band: float) -> np.ndarray:
+    """(B, K, 4) comparator refinement inputs (Stage 1): [d_plateau / band, d_transit / band, rho_transit, in_band]."""
+    s = max(float(band), 1e-8)
+    inb = (geo['d_plateau'] <= band).astype(np.float64)
+    return np.stack([geo['d_plateau'] / s, geo['d_transit'] / s, geo['rho_transit'], inb], -1)
+
+
 # ------------------------------------------------------------------------------------------------ L_loc targets
 def comparator_targets(k_rows, rho_rows, row_to_prompt: Optional[np.ndarray], K: int):
     """Targets for s_k on rows (chunks of D' or of D itself).
@@ -149,15 +210,21 @@ if torch is not None:
         return torch.cat([wt, pr, po, rg, wt - po, wt - pr], dim=-1)
 
     class EffectComparator(nn.Module):
-        """f(w_t, e_k) -> s_k = sigmoid(MLP([w_t, pre_k, post_k, reg_k, w_t - post_k, w_t - pre_k]))."""
+        """f(w_t, e_k) -> s_k = sigmoid(MLP([w_t, pre_k, post_k, reg_k, w_t - post_k, w_t - pre_k] [; geo_k])).
+        v9.2 (plateau extractor): geo_k (n_extra = 4) = the geometric localiser's distances / rho (refinement)."""
 
-        def __init__(self, d_w: int = 256, hidden: int = 256):
+        def __init__(self, d_w: int = 256, hidden: int = 256, n_extra: int = 0):
             super().__init__()
-            self.net = nn.Sequential(nn.Linear(5 * d_w + 2, hidden), nn.GELU(), nn.Linear(hidden, hidden), nn.GELU(),
-                                     nn.Linear(hidden, 1))
+            self.n_extra = int(n_extra)
+            self.net = nn.Sequential(nn.Linear(5 * d_w + 2 + self.n_extra, hidden), nn.GELU(), nn.Linear(hidden, hidden),
+                                     nn.GELU(), nn.Linear(hidden, 1))
 
-        def forward(self, w_t, pre, post, reg):
+        def forward(self, w_t, pre, post, reg, extra=None):
             x = comparator_inputs(w_t.float(), pre.float(), post.float(), reg.float())
+            if self.n_extra:
+                if extra is None:
+                    raise ValueError('this comparator needs the geometric features')
+                x = torch.cat([x, torch.as_tensor(extra, dtype=x.dtype, device=x.device)], -1)
             return torch.sigmoid(self.net(x.to(self.net[0].weight.dtype)).squeeze(-1).float())
 
     class BetaBias(nn.Module):
@@ -179,4 +246,5 @@ if torch is not None:
 
 
 __all__ = ['first_unmet', 'localize', 'EffectEMA', 'task_distance', 'attention_bias', 'comparator_targets',
-           'loc_loss', 'localization_metrics', 'EffectComparator', 'BetaBias', 'comparator_inputs']
+           'loc_loss', 'localization_metrics', 'transit_polylines', 'geometric_localize', 'geometric_features',
+           'EffectComparator', 'BetaBias', 'comparator_inputs']

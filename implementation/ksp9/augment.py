@@ -121,6 +121,33 @@ def inserted_step_mask(cp: pt.ChunkedPrompt, eps: float = 1e-9) -> np.ndarray:
     return out.reshape(n, ch)
 
 
+def pause_step_mask(cp: pt.ChunkedPrompt, eps: float = 1e-9) -> np.ndarray:
+    """(n, chunk) bool: inserted PAUSE steps only (zero motion, held gripper, the same source frame as the previous
+    step). Retry revisits are excluded (the world need not be still there)."""
+    sf = np.asarray(cp.step_frames, np.int64)
+    acts = np.asarray(cp.actions, np.float64)
+    n, ch = sf.shape
+    flat_f, flat_a = sf.reshape(-1), acts.reshape(-1, acts.shape[-1])
+    eye6 = np.array([1, 0, 0, 0, 1, 0], np.float64)
+    still = (np.abs(flat_a[:, :3]).sum(1) < eps) & (np.abs(flat_a[:, 3:9] - eye6).sum(1) < 1e-6)
+    out = np.zeros(n * ch, bool)
+    prev = None
+    for j, f in enumerate(flat_f):
+        if f < 0:
+            continue
+        out[j] = prev is not None and f == prev and still[j]
+        prev = f
+    return out.reshape(n, ch)
+
+
+def static_chunk_indices(cp: pt.ChunkedPrompt, frac: float = 0.5) -> np.ndarray:
+    """Chunks known to be STILL because the pause augmentation inserted them (> frac of their real steps are pause
+    steps): the free labels of L_static (spec §15.3.5)."""
+    ins = pause_step_mask(cp)
+    real = np.asarray(cp.step_frames) >= 0
+    return np.flatnonzero(ins.sum(1) / np.maximum(real.sum(1), 1) > frac).astype(np.int64)
+
+
 def inserted_chunk_mask(cp: pt.ChunkedPrompt, frac: float = 0.5) -> np.ndarray:
     """(n,) bool: chunks whose real step slots are more than `frac` inserted redundancy."""
     ins = inserted_step_mask(cp)
@@ -135,4 +162,4 @@ def chunk_source_chunks(cp: pt.ChunkedPrompt, chunk: int = 20) -> np.ndarray:
 
 
 __all__ = ['KINDS', 'DEFAULT_AUG', 'augment', 'sample', 'inserted_step_mask', 'inserted_chunk_mask',
-           'chunk_source_chunks']
+           'pause_step_mask', 'static_chunk_indices', 'chunk_source_chunks']

@@ -1,0 +1,193 @@
+"""v9.2 plateau extractor (ksp9.plateau), geometric localiser (ksp9.locate), L_static labels (ksp9.augment)."""
+import itertools
+
+import numpy as np
+import pytest
+
+from ksp9 import augment as A
+from ksp9 import locate as L
+from ksp9 import match as M
+from ksp9 import plateau as Pl
+from ksp9 import config as C
+
+D = 5
+
+
+def brute(eP, eT, lpt, ltp):
+    la, l1a = -np.logaddexp(0, -lpt), -np.logaddexp(0, lpt)
+    lb, l1b = -np.logaddexp(0, -ltp), -np.logaddexp(0, ltp)
+    tr = {(0, 0): l1a, (0, 1): la, (1, 1): l1b, (1, 0): lb}
+    n = len(eP)
+    paths = []
+    for lab in itertools.product([0, 1], repeat=n):
+        if lab[0] or lab[-1] or 1 not in lab:
+            continue
+        s = eP[0] + sum((eP[i] if lab[i] == 0 else eT[i]) + tr[(lab[i - 1], lab[i])] for i in range(1, n))
+        paths.append((s, lab))
+    logZ = np.logaddexp.reduce([s for s, _ in paths])
+    qP = sum(np.exp(s - logZ) * (np.array(lab) == 0) for s, lab in paths)
+    K = sum(np.exp(s - logZ) * (1 + sum(lab[i - 1] == 1 and lab[i] == 0 for i in range(1, n))) for s, lab in paths)
+    kpost = np.zeros((n, (n + 1) // 2))
+    for s, lab in paths:
+        k = 0
+        for i in range(n):
+            if i and lab[i - 1] == 1 and lab[i] == 0:
+                k += 1
+            if lab[i] == 0:
+                kpost[i, k] += np.exp(s - logZ)
+    return logZ, qP, K, max(paths)[1], kpost
+
+
+def test_forward_backward_and_viterbi_equal_brute_force():
+    rng = np.random.default_rng(0)
+    for n in range(3, 9):
+        for _ in range(3):
+            eP, eT = rng.normal(size=n) * 2, rng.normal(size=n) * 2
+            lpt, ltp = rng.normal(), rng.normal()
+            post = Pl.posteriors(eP, eT, lpt, ltp)
+            logZ, qP, K, lab, kpost = brute(eP, eT, lpt, ltp)
+            assert abs(post['logZ'] - logZ) < 1e-8
+            assert np.allclose(post['qP'], qP) and abs(post['K_soft'] - K) < 1e-8
+            assert np.allclose(post['gP'], kpost, atol=1e-10)                  # plateau-index posterior
+            phase, kk, Kh = Pl.viterbi(eP, eT, lpt, ltp)
+            assert list(phase) == list(lab) and Kh == 1 + sum(lab[i - 1] == 1 and lab[i] == 0 for i in range(1, n))
+            E = post['E']
+            assert E[0] == pytest.approx(1.0) and E[1] == pytest.approx(1.0) and (np.diff(E) <= 1e-12).all()
+
+
+def flat_ramp(levels=(0.0, 1.0, 2.5), plateau=(4, 5, 4), ramp=(3, 4), noise=0.0, seed=0):
+    """Piecewise world path: flat, ramp, flat, ramp, flat along a 2-d direction (+ tiny noise)."""
+    rng = np.random.default_rng(seed)
+    pts, phase = [], []
+    for j, lv in enumerate(levels):
+        for _ in range(plateau[j]):
+            pts.append([lv, 0.0]); phase.append(0)
+        if j < len(ramp):
+            nxt = levels[j + 1]
+            for t in range(1, ramp[j] + 1):
+                pts.append([lv + (nxt - lv) * t / (ramp[j] + 1), 0.3 * np.sin(np.pi * t / (ramp[j] + 1))])
+                phase.append(1)
+    W = np.concatenate([np.asarray(pts), np.zeros((len(pts), D - 2))], 1) + rng.normal(0, noise, (len(pts), D))
+    return W, np.asarray(phase)
+
+
+def gaussian_ev(W, log_sig_s=0.0, log_ratio=np.log(4.0), lpt=np.log(0.2 / 0.8), ltp=np.log(0.3 / 0.7)):
+    f = Pl.window_features(W, None, topk=0)
+    eP, eT = Pl.gaussian_emissions(f['adj'], log_sig_s, log_sig_s + log_ratio)
+    return Pl.extract(W, dict(eP=eP, eT=eT), lpt, ltp), f
+
+
+def test_viterbi_recovers_plateau_edges_and_K_on_flat_ramp_signal():
+    W, truth = flat_ramp(noise=1e-3)
+    ev, f = gaussian_ev(W)
+    assert ev['K_hard'] == 3
+    true_edges = Pl.edges_from_path(truth)
+    assert len(ev['edges']) == len(true_edges)
+    assert np.all(np.abs(ev['edges'] - true_edges) <= 1)                 # plateau edges within +-1 chunk (G-a)
+    assert (ev['phase'] == truth).all()                                  # min-of-adjacent statistic: exact here
+    assert abs(float(ev['K_soft']) - 3.0) < 0.5
+    S = ev['pre']
+    assert np.allclose(S[:, 0], [0.0, 1.0, 2.5], atol=0.15)              # plateau states = the flat levels
+    assert np.allclose(ev['post'][-1], ev['pre'][-1])                    # last plateau: no outgoing transit
+
+
+def test_sigma0_floor_handles_exactly_static_renders():
+    W, _ = flat_ramp(noise=0.0)                                          # robot-invisible: exact zero change
+    f = Pl.window_features(W, None, topk=0)
+    assert f['sigma0'] > 0 and np.isfinite(f['x']).all()
+    ev, _ = gaussian_ev(W)
+    assert ev['K_hard'] == 3
+    slow = np.repeat(W, 2, axis=0)[:-1]                                  # half speed ~ every change halved / doubled
+    slow = 0.5 * (slow + np.roll(slow, -1, 0)); slow[-1] = W[-1]
+    ev2, f2 = gaussian_ev(slow)
+    assert ev2['K_hard'] == 3 and f2['sigma0'] < f['sigma0']             # floor follows the demo's own change scale
+
+
+def test_rho_monotone_in_transits_and_invariant_to_pauses_and_resampling():
+    W, phase = flat_ramp(noise=0.0)
+    kk = np.cumsum(np.r_[0, (phase[1:] == 0) & (phase[:-1] == 1)])
+    rho = Pl.transit_rho(W, phase, kk)
+    assert (rho[phase == 0] == 0).all() and (rho[phase == 1] > 0).all() and (rho <= 1).all()
+    for k in np.unique(kk[phase == 1]):
+        r = rho[(phase == 1) & (kk == k)]
+        assert (np.diff(r) > 0).all()
+    # pause inside a transit: duplicate a transit chunk -> the duplicate has the same rho, the others are unchanged
+    i = int(np.flatnonzero(phase == 1)[1])
+    W2 = np.insert(W, i, W[i], axis=0)
+    ph2, kk2 = np.insert(phase, i, 1), np.insert(kk, i, kk[i])
+    rho2 = Pl.transit_rho(W2, ph2, kk2)
+    assert rho2[i] == pytest.approx(rho2[i + 1]) and np.allclose(np.delete(rho2, i), rho)
+    # speed: resample the same transit path 3x denser -> rho at the original points is unchanged
+    s = int(np.flatnonzero(phase == 1)[0]) - 1
+    e = s + 4                                                            # plateau end, 3 transit chunks, next start
+    seg = W[s:e + 1]
+    t = np.linspace(0, len(seg) - 1, 3 * (len(seg) - 1) + 1)
+    dense = np.stack([np.interp(t, np.arange(len(seg)), seg[:, c]) for c in range(D)], 1)
+    phd = np.r_[0, np.ones(len(dense) - 2, int), 0]
+    rd = Pl.transit_rho(dense, phd, np.zeros(len(dense), int))
+    assert np.allclose(rd[3::3][:3], rho[s + 1:s + 4], atol=1e-9)
+
+
+def test_static_indices_only_cover_inserted_pause_chunks():
+    a = np.zeros((200, 10)); a[:, 3:9] = [1, 0, 0, 0, 1, 0]; a[:, 9] = -1; a[80:150, 9] = 1; a[:, 0] = 0.01
+    cp = A.augment(a, 'pause', np.random.default_rng(3), dict(pause_chunks=(2, 2)))
+    idx = A.static_chunk_indices(cp)
+    assert 1 <= len(idx) <= 3 and set(idx) <= set(np.flatnonzero(A.inserted_chunk_mask(cp)))
+    cr = A.augment(a, 'retry', np.random.default_rng(1))
+    assert len(A.static_chunk_indices(cr)) == 0 and A.inserted_chunk_mask(cr).any()   # retry: not a static label
+    q = np.array([0.9, 0.1, 0.5])
+    assert float(Pl.static_loss(q, np.array([True, False, True]))) == pytest.approx(-(np.log(0.9) + np.log(0.5)) / 2)
+    assert float(Pl.static_loss(q, np.zeros(3, bool))) == 0.0
+
+
+def test_geometric_localiser_plateaus_and_transit_rho():
+    W, phase = flat_ramp(noise=0.0)
+    ev, f = gaussian_ev(W)
+    lines = L.transit_polylines(W, ev['phase'], ev['k'], ev['pre'])
+    assert len(lines) == ev['K_hard'] - 1
+    band = 0.05
+    S = ev['pre']
+    on_line = lines[0][0] + 0.5 * (lines[0][-1] - lines[0][0])           # roughly half way along transit 0
+    pts = np.stack([S[0] + 0.01, S[1], S[2] - 0.01, lines[0][1], on_line])
+    geo = L.geometric_localize(pts, S, lines, band)
+    assert geo['k_star'].tolist()[:3] == [0, 1, 2] and geo['in_plateau'].tolist()[:3] == [True, True, True]
+    assert geo['rho_t'][:3].tolist() == [0.0, 0.0, 0.0]
+    assert not geo['in_plateau'][3] and geo['k_star'][3] == 0 and 0 < geo['rho_t'][3] < 0.6
+    feats = L.geometric_features(geo, band)
+    assert feats.shape == (5, 3, 4) and feats[0, 0, 3] == 1.0
+    # stateless: the same point gives the same answer whatever came before
+    again = L.geometric_localize(pts[::-1], S, lines, band)
+    assert again['k_star'].tolist() == geo['k_star'][::-1].tolist()
+
+
+def test_plateau_matching_uses_existence_and_state_term():
+    W, _ = flat_ramp(noise=1e-3)
+    ea, _ = gaussian_ev(W)
+    Wb, _ = flat_ramp(plateau=(6, 3, 5), ramp=(2, 5), noise=1e-3, seed=1)     # other demo: other dwell / speed
+    eb, _ = gaussian_ev(Wb)
+    cfg = dict(C.DEFAULT_TRAIN9, inv_normalize='rms', lambda_state=1.0)
+    out = M.inv_loss(ea, eb, cfg, W, Wb, mode='hungarian_adaptive')
+    assert out['pairs'] == [(0, 0), (1, 1), (2, 2)] and out['n_unmatched'] == 0
+    assert np.allclose(M.event_weights(ea), ea['exist'])
+
+
+def test_config_defaults_v92():
+    c = C.resolve({})
+    assert c['extractor'] == 'plateau' and c['world_image'] == 'invisible'
+    with pytest.raises(ValueError):
+        C.resolve(dict(extractor='hmm'))
+
+
+def test_torch_plateau_matches_numpy_and_has_gradients():
+    torch = pytest.importorskip('torch')
+    W, _ = flat_ramp(noise=1e-3)
+    f = Pl.window_features(W, None, topk=0)
+    em = Pl.PlateauEmission(3, hidden=8)
+    ft = {k: torch.as_tensor(v) if isinstance(v, np.ndarray) else v for k, v in f.items()}
+    e = em(ft)
+    ev = Pl.extract(torch.as_tensor(W), e, em.logit_pt, em.logit_tp)
+    ls, lc = em.sigmas()
+    ref, _ = gaussian_ev(W, float(ls), float(lc - ls), float(em.logit_pt), float(em.logit_tp))
+    assert abs(float(ev['logZ']) - float(ref['logZ'])) < 1e-4 and ev['K_hard'] == ref['K_hard']
+    (-ev['logZ']).backward()
+    assert em.log_sig_s.grad is not None and em.logit_pt.grad is not None and torch.isfinite(em.u.grad)

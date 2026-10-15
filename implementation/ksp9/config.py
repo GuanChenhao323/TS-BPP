@@ -11,7 +11,18 @@ from typing import Dict, Optional
 
 # --------------------------------------------------------------------------------------------- encoder / method
 DEFAULT_KSP9: Dict = dict(
-    cfg_version='v9.1',
+    cfg_version='v9.2',
+    # v9.2 (spec §15): 'plateau' = two-regime plateau / transit chain (ksp9.plateau); 'gates' = v9.0/v9.1 boundary
+    # gates + chord reconstruction (kept for the record)
+    extractor='plateau',
+    # world image: 'invisible' = robot-invisible render (obs/agentview_world_256; eval renders it per step);
+    # 'masked' = arm mask + fill (v9.0/v9.1, ablation). Missing invisible renders fall back to masked LOUDLY.
+    world_image='invisible',
+    plateau_hidden=64, plateau_log_sig_s=0.0, plateau_log_ratio=1.3862943611198906,   # sigma_c / sigma_s = 4 at init
+    plateau_p_pt=0.2, plateau_p_tp=0.3,  # FABLE-REVIEW: initial switch probabilities per chunk (learnable)
+    plateau_r_max=2.0,             # FABLE-REVIEW: bound of the residual likelihood-ratio MLP (nats); keeps L_seq proper
+    plateau_sig_min=0.05,          # FABLE-REVIEW: floor of sigma_s in sigma0 units (invisible renders: exact zeros)
+    band_c=2.0,                    # geometric localiser: at plateau k if |w_t - S_k| <= band_c sigma_s sigma0
     # ---- degradation switches (spec §5.4). absolute + absolute + off + off = the BPP R1 code path.
     prompt_pe='task',              # 'task' = PE(tau_i) replaces the 50 absolute slots | 'absolute' = BPP slots
     prompt_proprio='none',         # 'none' = prompt chunks carry images + delta actions only | 'absolute' = BPP
@@ -73,6 +84,10 @@ DEFAULT_TRAIN9: Dict = dict(
     match_mode='curriculum', match_forced_frac=0.3, mu_factor=2.0, mu_high_factor=10.0,
     mu_floor=0.05,                 # FABLE-REVIEW: floor of the median matched cost (cost units: RMS-normalised w_bar)
     rec_target_detach=True,        # v9.1 §14.3.2: L_rec target = detached W (the target cannot be reshaped by itself)
+    # v9.2 plateau path: L = L_seq + L_static + L_inv (+ L_loc in Stage 1); no L_rec / L_gate
+    lambda_seq=1.0,                # L_seq = -log p(w_1:N) / N                                         # FABLE-REVIEW (/N)
+    lambda_static=1.0,             # L_static = BCE(q_i(P), 1) on pause-inserted chunks
+    plateau_lambda_state=1.0,      # FABLE-REVIEW: |S_k - S'_k'| term of the plateau matching cost
     rec_normalize='variance',      # FABLE-REVIEW: L_rec / total prompt variance (1 - R^2); 'none' = spec literal
     inv_normalize='rms',           # FABLE-REVIEW: event deltas / prompt RMS deviation before the matching cost
     loc_self=True,                 # L_loc also on D's own chunks (spec §4 "simple samples")
@@ -94,6 +109,10 @@ def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dic
     for key, allowed in SWITCH_VALUES.items():
         if key in base and base[key] not in allowed:
             raise ValueError(f'ksp9.{key} must be one of {allowed}, got {base[key]!r}')
+    if base.get('extractor', 'plateau') not in ('plateau', 'gates'):
+        raise ValueError("ksp9.extractor must be 'plateau' or 'gates'")
+    if base.get('world_image', 'invisible') not in ('invisible', 'masked'):
+        raise ValueError("ksp9.world_image must be 'invisible' or 'masked'")
     if base.get('world_proj', 'trainable') not in ('fixed', 'trainable', 'learned_v90'):
         raise ValueError("ksp9.world_proj must be 'fixed', 'trainable' or 'learned_v90'")
     if base.get('match_mode', 'curriculum') not in ('curriculum', 'forced_monotone', 'hungarian_adaptive',

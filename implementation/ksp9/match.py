@@ -21,6 +21,8 @@ def event_weights(ev):
     """Soft gate mass of every event slot (K,): event 0 exists by construction (weight 1, no gradient); event k >= 1
     exists because the gate that STARTS it is open: w_k = sum_j g_j m_k(j + 1) (= 1 for hard gates; differentiable
     in the gate values, so an unmatched event pushes its own opening gate closed).          # FABLE-REVIEW"""
+    if 'exist' in ev:                   # v9.2 plateau extractor: P(K > k), differentiable in emissions / switches
+        return ev['exist']
     g, m = ev['g'], ev['m']
     K = m.shape[1]
     if g.shape[0] == 0:
@@ -36,11 +38,16 @@ def prompt_scale(W):
     return xp.sqrt(xp.xmean(xp.xsum((W - xp.xmean(W, 0, keepdims=True)) ** 2, -1)) + 1e-12)
 
 
-def cost_matrix(ev_a, ev_b, lambda_pos: float = 1.0, scale=1.0):
-    """(K, K') differentiable cost. `scale` divides the event deltas (inv_normalize='rms': the joint prompt RMS)."""
+def cost_matrix(ev_a, ev_b, lambda_pos: float = 1.0, scale=1.0, lambda_state: float = 0.0):
+    """(K, K') differentiable cost. `scale` divides the event deltas (inv_normalize='rms': the joint prompt RMS).
+    v9.2 plateaus: pre = S_k, post = S_{k+1} (transit delta), reg = where the next change happens; lambda_state > 0
+    adds |S_k - S'_k'| / scale (the plateau state itself).                                     # FABLE-REVIEW"""
     da = (ev_a['post'] - ev_a['pre']) / scale
     db = (ev_b['post'] - ev_b['pre']) / scale
-    return xp.pairwise_dist(da, db) + lambda_pos * xp.pairwise_dist(ev_a['reg'], ev_b['reg'])
+    c = xp.pairwise_dist(da, db) + lambda_pos * xp.pairwise_dist(ev_a['reg'], ev_b['reg'])
+    if lambda_state:
+        c = c + lambda_state * xp.pairwise_dist(ev_a['pre'] / scale, ev_b['pre'] / scale)
+    return c
 
 
 def hungarian(cost: np.ndarray, mu: float) -> Tuple[List[Tuple[int, int]], np.ndarray, np.ndarray]:
@@ -134,7 +141,7 @@ def inv_loss(ev_a, ev_b, cfg: dict, W_a=None, W_b=None, mode: Optional[str] = No
     scale = 1.0
     if cfg.get('inv_normalize', 'rms') == 'rms' and W_a is not None and W_b is not None:
         scale = xp.sqrt((prompt_scale(W_a) ** 2 + prompt_scale(W_b) ** 2) / 2.0)
-    C = cost_matrix(ev_a, ev_b, float(cfg.get('lambda_pos', 1.0)), scale)
+    C = cost_matrix(ev_a, ev_b, float(cfg.get('lambda_pos', 1.0)), scale, float(cfg.get('lambda_state', 0.0)))
     Cn = xp.to_numpy(C)
     floor = float(cfg.get('mu_floor', 0.05))
     median = None
