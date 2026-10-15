@@ -25,8 +25,8 @@ uniform and random by ≥ 30 % **yes** (both); K medians equal **yes with the te
 
 ## Setup
 
-* Same 40 + 40 demos (20 training tasks + 10 held-out × 2 per suite; Combination has 39: one held-out demo has < 6
-  chunks and is skipped), same frozen CLIP ViT-B/16 (BPP R1 Chain checkpoint weights, 302 tensors) and image path as P1b.
+* Same 40 + 40 demos (20 training tasks + 10 held-out × 2 per suite; Combination has 39: one demo was dropped by the
+  script's filter, i.e. fewer than 6 chunks or no sidecar entry), same frozen CLIP ViT-B/16 (BPP R1 Chain checkpoint weights, 302 tensors) and image path as P1b.
 * (a) canonical_256 rgb, robot masked (loader orientation, dilated 7 px, run-config fill `unmasked_mean`);
   (b) canonical_256 rgb unmasked; (c) the stored MuJoCo state (frame t ← states[t+1], data256 path) rendered at 256 with
   every robot0_* / gripper0_* geom set to rgba alpha 0 (the static mount stays), area-resized to the loader's 224 px,
