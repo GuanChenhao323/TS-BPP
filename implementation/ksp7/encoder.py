@@ -288,6 +288,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         self.eval_window: Optional[str] = None        # eval override of cfg['eval_window'] ('prior' | 'filter')
         self._v8_label_j: Optional[torch.Tensor] = None   # v8 training: label progress per query (NaN = unknown)
         self.v8_history = False                       # v8 eval ablation: history-trusting progress (running max of j)
+        self.v8_oracle = False                        # v8 diagnosis D5: window from the simulator's true progress
+        self.v8_oracle_j: Optional[torch.Tensor] = None   # (B,) set by the rollout before every call
+        self.v8_window_shift = 0.0                    # v8 diagnosis D6: window on j + shift
         self._v8_jmax: Optional[torch.Tensor] = None
         self.compiled: Optional[dict] = None
         self.belief: Optional[torch.Tensor] = None
@@ -1203,12 +1206,14 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 use = torch.isfinite(lab) & (torch.rand_like(j) < float(self.cfg['v8_teacher_p']))
                 j = torch.where(use, torch.nan_to_num(lab), j)
             return j
+        if self.v8_oracle and self.v8_oracle_j is not None and self.v8_oracle_j.shape == j_pred.shape:
+            return self.v8_oracle_j.to(j_pred) + float(self.v8_window_shift)
         if self.v8_history:
             prev = self._v8_jmax
             j = j_pred if (prev is None or prev.shape != j_pred.shape) else torch.maximum(prev, j_pred)
             self._v8_jmax = j.detach()
-            return j
-        return j_pred
+            return j + float(self.v8_window_shift)
+        return j_pred + float(self.v8_window_shift)
 
     def _v8_window(self, j: torch.Tensor, n: int, valid0: torch.Tensor) -> torch.Tensor:
         """(B, n + 1) window over the keys and DONE, peaked at slot j (0-based pending key; n = DONE)."""

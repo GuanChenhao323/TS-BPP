@@ -1204,3 +1204,20 @@ def test_v82_eval_compiles_without_labels_and_traces():
     assert comp['n'] >= 1 and len(comp['key_steps']) == comp['n']
     assert enc.compiled_info['key_steps'] == comp['key_steps'].tolist()
     assert aux['g_logit'].shape == (2, comp['n'])
+
+
+def test_v8_oracle_progress_and_window_shift_drive_the_window():
+    enc = build_v8_encoder()
+    enc.eval()
+    prompt, ep = make_effect_prompt()
+    with torch.no_grad():
+        comp = enc.compile_prompt(prompt, compact=True)
+        enc.compiled = comp
+        enc.v8_oracle = True
+        enc.v8_oracle_j = torch.tensor([0.0, 1.0])
+        _, aux = enc.read(make_obs(B=2), comp, mode='eval')
+        assert aux['wt'][0].argmax().item() == 0 and aux['wt'][1].argmax().item() == 1
+        enc.v8_window_shift = 1.0
+        _, aux = enc.read(make_obs(B=2), comp, mode='eval')
+        assert aux['wt'][0].argmax().item() == 1
+        enc.v8_oracle, enc.v8_window_shift = False, 0.0

@@ -845,3 +845,30 @@ E1 leak: pause_long −3.2, speed_0.5 −14.8 (S8, 2 ep) — the step-timed acti
 5. Gates added to the S82 smoke: speed_0.5 drop ≤ 5 pt and pause_long ≤ 3 pt (S8: −14.8 / −3.2) on the 2-ep
    checkpoint; compile Jaccard ≥ 0.95 unchanged. Frames stay step-timed (b ∓ 10): their leak is the −3.2 and is
    measured again in E3.
+
+---
+
+## N. E2 Chain diagnosis plan (S8 15.4 % vs BPP 81.4 %; worse with training) — Fable, 2026-10-15
+Reading of the taxonomy: 7 ep places sub-goal 1 more precisely, then stalls (stall 7 → 55, step_transition 227 →
+284). A stall right after an achieved effect is what a LAGGING j produces: the window stays on an achieved key, the
+policy is "at the key" and outputs ≈ 0. Getting worse with training is the signature of a shortcut that fits the
+training tasks and not their held-out compositions — the first suspect is γ inside g (S8 was built before the
+review fix); check the flag on the S8 checkpoint before anything else.
+**Add to D1–D3:** D5 oracle-progress eval (j from the simulator's achieved stages at every step) — the single most
+discriminating test: success recovers → g is the problem, head is fine; no recovery → read/head. D6 window-shift eval
+(force j + 1 and j − 1): identical success → the head ignores the window (then key-token content is the issue, not
+gating). D7 g with γ zeroed vs intact on training rows (shortcut test) and per-key g traces vs sidecar truth on the
+test tasks (which key fails: place-1 or grasp-2). D8 j_mae on VAL demos of training tasks (cheap generalisation
+check inside the training distribution).
+**Pre-thought fixes (minimal, within "effects, not time; one effect function"):**
+(i) j lags on test only → g generalisation: v8.2 as specified already removes the causes (no γ in E, world-state
+labels, learned footprint instead of arm-dominated hand footprint); add held-out VAL-scene validation of g to the
+smoke gates and a softer progress (τ 1.0) so a 0.6 on one key does not freeze the window. No new module.
+(ii) j fine, no transition → the head does not act on the pending key: condition the head DIRECTLY on the pending
+key's γ and residual tokens as query tokens (argmax j at eval, teacher at train) instead of only a bias on the memory;
+this is §C.4 as written and is one wiring change in the composer. Same for v8.2.
+(iii) uniform window recovers → gating is the bottleneck: replace the hand window by progress-as-a-feature — each
+key token receives its own (detached) g_k and ordinal, every key stays visible, and attention learns what to read;
+removes the window module (less modularity, same principle). Keep a mild bias (τ 2) only if (iii) alone regresses.
+**S82 smoke:** keep running unchanged; add to its queue the 2-ep Chain test eval with traces + D1 + D5 and a τ ∈
+{0.5, 2, 1e6} sweep (eval flags only), compared with S8 2 ep. Decide (i)/(ii)/(iii) from the numbers.

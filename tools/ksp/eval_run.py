@@ -148,6 +148,10 @@ def condition_label(args):
         parts.append("v8hist")
     if getattr(args, "v8_window_tau", None) is not None:
         parts.append(f"wtau{args.v8_window_tau:g}")
+    if getattr(args, "v8_oracle_progress", False):
+        parts.append("oraclej")
+    if getattr(args, "v8_window_shift", 0.0):
+        parts.append(f"wshift{args.v8_window_shift:+g}")
     if getattr(args, "prompt_pool", "native") == "natural_mess":
         parts.append("natmess")
     label = "+".join(parts) or "clean"
@@ -249,6 +253,10 @@ def main(argv=None):
     ap.add_argument("--v8-window-tau", type=float, default=None,
                     help="v8 diagnosis: override the read-window temperature v8_window_tau at test time (training 0.5; "
                          "1e6 = uniform over all keys, i.e. no progress gating)")
+    ap.add_argument("--v8-oracle-progress", action="store_true",
+                    help="v8 diagnosis D5: read window from the simulator's true stage progress (not the model's j)")
+    ap.add_argument("--v8-window-shift", type=float, default=0.0,
+                    help="v8 diagnosis D6: window on j + shift (e.g. +1 / -1)")
     ap.add_argument("--ksp7-legacy-v75", action="store_true",
                     help="ksp7 only: the checkpoint was trained with v7.5 code (C0, C0-full); rebuild with v7.5 defaults")
     args = ap.parse_args(argv)
@@ -388,6 +396,11 @@ def main(argv=None):
                 if not enc_cfg.get("v8"):
                     raise ValueError("--v8-history needs a v8 checkpoint")
                 policy.obs_encoder.v8_history = True                        # v8 E4(c): history-trusting progress
+            if args.v8_oracle_progress or args.v8_window_shift:
+                if not enc_cfg.get("v8"):
+                    raise ValueError("--v8-oracle-progress / --v8-window-shift need a v8 checkpoint")
+                policy.obs_encoder.v8_oracle = bool(args.v8_oracle_progress)
+                policy.obs_encoder.v8_window_shift = float(args.v8_window_shift)
             if args.v8_window_tau is not None:
                 if not enc_cfg.get("v8"):
                     raise ValueError("--v8-window-tau needs a v8 checkpoint")
@@ -396,6 +409,7 @@ def main(argv=None):
             run["ksp7"] = dict(plan_config=plan_cfg, stage=enc_cfg.get("stage"), max_rank=enc_cfg.get("max_rank"),
                                window_source=window_effective, legacy_v75=bool(args.ksp7_legacy_v75), v8=bool(enc_cfg.get("v8")),
                                v8_history=bool(args.v8_history), v8_window_tau_override=args.v8_window_tau,
+                               v8_oracle_progress=bool(args.v8_oracle_progress), v8_window_shift=args.v8_window_shift,
                                transition=list(policy.transition()) if callable(getattr(policy, "transition", None)) else None)
         if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
             raise ValueError("keep override requested but the encoder has no set_keep_override")

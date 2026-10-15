@@ -152,6 +152,19 @@ def _env_get_log(env):
     return env.env.env.get_trial_log()
 
 
+def _env_true_progress(env):
+    """v8 diagnosis D5: number of leading execution stages achieved in the CURRENT sim state (grasp stages count
+    while held or once the next stage holds; place / open / turn-on while their predicate holds)."""
+    from ksp.eval.oracle_events import stage_achievement, transient_flags
+    inner = env.env.env
+    rows, spec = getattr(inner, "_rows", None), getattr(inner, "_spec", None)
+    if not rows or spec is None or not spec.stages:
+        return 0
+    ach = stage_achievement(np.asarray(rows[-1]["stage_values"], bool)[None], transient_flags(spec.stages))[0]
+    bad = np.flatnonzero(~ach)
+    return int(bad[0]) if bad.size else int(len(ach))
+
+
 # ----------------------------------------------------------------------------
 # prompt source (native prompt slots + raw full-rate access)
 # ----------------------------------------------------------------------------
@@ -593,6 +606,9 @@ class RolloutEngine:
         while not done:
             if ksp7 and swap_prompt is not None and first_action is None:
                 swap = self._ksp7_swap_call(pod, swap_prompt, swap_n_chunks)
+            if ksp7 and getattr(policy.obs_encoder, "v8_oracle", False):
+                prog = env.call_each("run_dill_function", args_list=[(dill.dumps(_env_true_progress),)] * n_envs)
+                policy.obs_encoder.v8_oracle_j = torch.as_tensor(np.asarray(prog, np.float32), device=device)
             with torch.inference_mode():
                 ad = policy.predict_action(pod, **kwargs)
             if ksp7:
