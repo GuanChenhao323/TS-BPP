@@ -113,6 +113,13 @@
 - [x] **用户决定（2026-10-14）：主线转 v8（EKP，效果 key + 效果函数 g + 可回退进度 j），只做必要实验**（`experiments/V8_PLAN.md`：E0 证伪、
   E1 冒烟、E2 主训练、E3 主评测、E4 三个消融、E5 全量数据）。v8 Tier-1 代码已实现（`design/v8_spec.md`，d219244）；
   Fable 复查后修正：g 不输入 γ（防捷径）、抓取标签 = 正在持有（可回退）且由其释放取代。PACE 视为同期工作，不复现。
+- [x] E1（2700a04）：g/j 学会；loss 1.075× BPP，Fable §J 豁免 loss 条款 → E2 已开（4491f5d：touch 规则、10 cm 合并、末尾抓取→FINAL、S8_path）。
+- [x] **E0（208cd4c）：GO。** BPP 在节奏变化下大幅掉点（Comb −31/−32，Chain −17/−18）；Chain 扰动恢复只有 10–22 %；
+  BPP 对插入片段的注意力与片段数量成比例（停顿帧上约 40 %）。retry 拉不开（→ 不退化行）；C0-full 掉得和 BPP 差不多
+  （→ 基线行"没有效果语义的 key 选择"）；C0 Chain 干净场景 1.6 %（不报告）。
+- [ ] **Fable §K（2c9ed73）：** Chain 闸门 = E1 2-ep S8 干净成功率 ≥20 % 继续 / 5–20 % 并行诊断 / <5 % 先诊断；
+  v8.1 弧长锚定（`anchor='arc'`，S8_arc）已实现，S8 自身在 pause_long/speed_0.5 掉 >5 pt 才重启 E2；
+  E3 新增：ksp8_pending 重定位读数、P3/P4 上 --v8-history、natural_mess 行；唯一新训练基线 = BPP+节奏增强（M0_tempo）。
 - [ ] 历史记录：用户担心本体感受 gap 是捷径、缺 CVPR insight。新开 Fable 会话提出 v8「Effects, not poses」
   （`design/v8_insight_fable.md`）：prompt = 持久效果的程序；关键状态 = 效果发生后的场景状态；进度由当前场景推断（不靠时间/历史）。
   文献调研：组合是新的；最接近 PACE（arXiv 2610.07917，历史记忆式进度）→ 定位为"无历史、基于场景状态"的对应方法。
