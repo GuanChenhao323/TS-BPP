@@ -32,3 +32,17 @@ Compiler: weak no-motion rule (reject a non-final contact with < 1 cm travel and
 displacement (m) and rotation (rad) from the previous key's event (tempo/pause/detour invariant) → metadata
 `ksp8_inbound` → optional `v8_inbound` arm (zero-initialised Linear added to the key's p token), variant `S8_path`.
 G-E1's loss clause waived for v8 (memory of 2–4 keys vs all chunks).
+
+## §K revision (after E0)
+v8.1 anchoring, `ksp_data.plan.effect.anchor: arc` (default `step` = v8): PRE / POST = the last / first step whose EE
+pose is ≥ `anchor_dist_m` (4 cm) or ≥ `anchor_rot_deg` (20°) from the event pose, bounded by the neighbouring keys'
+events (FINAL: anchored at the last step, POST = last step; its label event stays T−1−offset); the key's 20 actions
+are sampled by arc length (translation + 0.05 m/rad × rotation) between PRE and POST (`EffectPlan.chunk_index`), steps
+without motion when there is none. Pauses add no arc length and tempo only re-times it, so key frames and key chunks
+are invariant by construction (test `test_v81_arc_anchors_are_tempo_and_pause_invariant`). Variants `S8_arc`,
+`S8_path_arc`; used only if S8's own tempo drop is > 5 pt (§K.4).
+Evaluation: v8 traces logged per env (`ksp8_t`, `ksp8_progress`, `ksp8_effect`); re-localisation source
+`ksp8_pending` (pending key round(j), n = done → the key's event chunk → oracle stage, via `call_stage_hits`).
+`--prompt-pool natural_mess` (`ksp.eval.natural_mess`): held-out prompt demos with rejected / merged contacts or a
+≥ 2 s dwell away from the edges; model-independent selection from the stored demo. Baseline `M0_tempo --r1-protocol`
+(tools/ksp/train_ksp.py): BPP from scratch as R1 + online prompt tempo augmentation covering the E3 test family.

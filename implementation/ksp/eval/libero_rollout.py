@@ -634,6 +634,13 @@ class RolloutEngine:
                 rows = [{k: c[k][b] for k in ("prior", "belief", "window", "match", "ego_fraction")
                          if k in c and len(c[k]) > b} for c in ksp7_calls]
                 res["ksp7"] = att.summarize_ksp7_calls([c["t"] for c in ksp7_calls], rows, kept, int(n_chunks[b]))
+                if ksp7_calls[0].get("progress") is not None:
+                    # v8 (§K.5a): progress j (pending key = round(j), n = done) and effect probabilities per call
+                    res["ksp8"] = dict(t=np.asarray([c["t"] for c in ksp7_calls], np.int32),
+                                       progress=np.asarray([np.asarray(c["progress"]).reshape(-1)[b] for c in ksp7_calls],
+                                                           np.float32),
+                                       effect=np.stack([np.asarray(c["effect"])[b].reshape(-1) for c in ksp7_calls]
+                                                       ).astype(np.float16))
             if swap is not None:
                 res["key_swap"] = dict(first_action=swap["action"][b], compiled=swap["compiled"],
                                        trace={k: (v[b] if k != "kept_indices" else v) for k, v in (swap["trace"] or {}).items()})

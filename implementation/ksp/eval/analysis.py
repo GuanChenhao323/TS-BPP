@@ -544,12 +544,34 @@ RELOC_SOURCES: Dict[str, Tuple[str, str]] = {
     "ksp7_belief": ("ksp7_belief", "ksp7_t"),        # KSP7 filtered belief b_t over kept keys (+ done, separate)
     "ksp7_prior": ("ksp7_prior", "ksp7_t"),          # KSP7 cumulative-link prior p_t (filter input)
     "ksp7_window": ("ksp7_window", "ksp7_t"),        # KSP7 read window w~_t
+    "ksp8_pending": ("ksp8_progress", "ksp8_t"),     # v8: pending effect key round(j) -> its event chunk (§K.5a)
 }
 # sources with a separate "done" state (K + 1-th): a call whose argmax is done counts as a miss while the task is
 # unfinished (never a hit, never a wrong-stage call)
 RELOC_DONE: Dict[str, str] = {"ksp7_belief": "ksp7_belief_done", "ksp7_prior": "ksp7_prior_done",
                               "ksp7_window": "ksp7_window_done"}
-DEFAULT_RELOC_SOURCES = ("belief", "q0", "readout", "attention", "ksp7_belief", "ksp7_prior")
+DEFAULT_RELOC_SOURCES = ("belief", "q0", "readout", "attention", "ksp7_belief", "ksp7_prior", "ksp8_pending")
+
+
+def ksp8_pending_series(meta: dict, arrays: dict, chunk: int = 20):
+    """v8: per call the pending effect key k = round(j) (j = logged progress; k = n means done) as a one-hot over
+    the transformed prompt's chunks at the key's EVENT step (ksp7_prompt.effect.event_steps, full-rate steps of the
+    transformed prompt), so call_stage_hits maps it through transform.source_chunks to the oracle stage segments like
+    every other source. -> (chunks (C, n_chunks), done (C,)) or None."""
+    if "ksp8_progress" not in arrays or len(arrays["ksp8_progress"]) == 0:
+        return None
+    ev = ((meta.get("ksp7_prompt") or {}).get("effect") or {}).get("event_steps")
+    src = (meta.get("transform") or {}).get("source_chunks")
+    if not ev or src is None:
+        return None
+    n, n_chunks = len(ev), len(src)
+    j = np.asarray(arrays["ksp8_progress"], dtype=np.float64).reshape(-1)
+    k = np.clip(np.floor(np.nan_to_num(j, nan=0.0) + 0.5).astype(np.int64), 0, n)
+    out = np.zeros((len(j), n_chunks), dtype=np.float64)
+    done = (k >= n).astype(np.float64)
+    for c in np.flatnonzero(k < n):
+        out[c, min(int(ev[k[c]]) // chunk, n_chunks - 1)] = 1.0
+    return out, done
 
 
 def offline_belief_chunks(readout_chunks: np.ndarray, kept_indices: Sequence[int], params: Optional[dict] = None) -> np.ndarray:
@@ -576,6 +598,11 @@ def _source_series(meta: dict, arrays: dict, source: str, offline_params: Option
     ck, tk = RELOC_SOURCES[source]
     if ck not in arrays or tk not in arrays or len(arrays[ck]) == 0:
         return None
+    if source == "ksp8_pending":
+        ser = ksp8_pending_series(meta, arrays)
+        if ser is None:
+            return None
+        return ser[0], np.asarray(arrays[tk], dtype=np.int64), ser[1]
     chunks = np.asarray(arrays[ck], dtype=np.float64)
     steps = np.asarray(arrays[tk], dtype=np.int64)
     if source == "offline_filter":

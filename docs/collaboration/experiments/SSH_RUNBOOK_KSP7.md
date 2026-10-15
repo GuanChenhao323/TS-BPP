@@ -264,6 +264,32 @@ simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_ge
    at the ρ* where it is free). Full-data C0 (insurance) continues as scheduled.
 Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
 
+### Phase 3 / after E0 (Fable §K, 2026-10-15) — E2 keeps running; four additions, nothing else new
+Code ≥ the §K commit (fresh worktree; `pytest -q ksp7/tests/test_effects.py ksp/tests/test_ksp8_reloc.py` → 10 passed).
+None of the changes touches a running job: v8.1 is behind `anchor='arc'` (default stays `'step'`).
+1. **Chain gate (E1 2-ep S8 clean eval, already running on 0414):** ≥ 20 % → proceed; 5–20 % → E2 continues and the
+   diagnostics below run in parallel; < 5 % → stop E2 Combination planning, diagnose Chain first. Diagnostics, in order:
+   (i) `eval_analyze taxonomy` (wrong_object dominant = the pending key's object is not read); (ii) prompt sensitivity:
+   the same checkpoint with `--wrong-task-prompt` (Δ ≈ 0 = S8 reads nothing from the prompt); (iii) report the 7-ep
+   l_diff/BPP ratio trajectory (must keep falling below 1.08×). An oracle-progress eval is NOT implemented; ask first.
+2. **Tempo-leak measurement (decides an E2 restart):** the same S8 checkpoint on `pause_long` and `speed_0.5` (Chain,
+   `--seed 2 --n-inits 50`, paired with its clean). Drop ≤ 5 pt on both → no restart (v8.1 only in full-data/final
+   runs). Drop > 5 pt on either → restart E2 Chain as **`S8_arc`** (or `S8_path_arc` if the §J path arm was adopted),
+   same settings, and report. Re-measure on the E2 7-ep checkpoint when it lands; the 2-ep number is provisional.
+3. **BPP + tempo augmentation baseline (Combination, the reviewer's first objection):**
+   `python tools/ksp/train_ksp.py --variant M0_tempo --r1-protocol --suite combination --out RUN --bpp-root … --plan …
+   --sidecar … --world-size 6` (from scratch, official epochs 13 and LR as R1; online prompt warp p 0.5, speeds
+   0.5–2.5, 1–3 pauses of 0.5–8 s — covers pause_long / speed_0.5). Start when 6 GPUs are free AFTER E2 Combination.
+   Sanity: its first-epoch train loss ≈ R1's (same data / LR / seed; only the prompt warp differs). Report
+   `ksp_warp_attempts = -1` (fallback) rate.
+4. **E3 additions (eval only, when the E2 checkpoints exist):** (a) `eval_analyze relocalize --sources ksp8_pending` on
+   every P row (new v8 source: pending key round(j) → its event chunk → oracle stage; BPP n/a); v8 evals now log
+   `ksp8_t / ksp8_progress / ksp8_effect`; (b) `--v8-history` on P3 and P4 (Chain) only; (c) natural-mess rows:
+   `--prompt-pool natural_mess` (BPP and S8, both suites, clean otherwise) — only held-out prompt demos with real
+   redundancy (rejected / merged contacts or a ≥ 2 s dwell); report per task how many demos qualified (`run.json`
+   tasks[].natural_mess) and which tasks were skipped. `retry` stays as a no-regression row.
+* C0-full is kept as a baseline row ("key selection without effect semantics"); C0 Chain is not reported (1.6 % clean).
+
 ### Phase 3 / E2 — start now (Fable §J, after G-E1; supersedes the E1 "STOP on loss")
 * **G-E1's loss clause is waived for v8** (§J: the 1.03× gate assumed every chunk in memory; S8 keeps 2–4 keys; the
   ratio fell 1.28× → 1.08× and C0 Chain ran at 1.6×). All other G-E1 items passed.

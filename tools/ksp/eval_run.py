@@ -146,6 +146,8 @@ def condition_label(args):
         parts.append(f"win_{args.window_source}")
     if getattr(args, "v8_history", False):
         parts.append("v8hist")
+    if getattr(args, "prompt_pool", "native") == "natural_mess":
+        parts.append("natmess")
     label = "+".join(parts) or "clean"
     return f"{label}+{bl}" if bl else label
 
@@ -196,6 +198,10 @@ def main(argv=None):
     ap.add_argument("--n-inits", type=int, default=20)
     ap.add_argument("--n-envs", type=int, default=10)
     ap.add_argument("--prompt-slots", type=int, default=10, help="native prompt slot count (native n_envs)")
+    ap.add_argument("--prompt-pool", choices=("native", "natural_mess"), default="native",
+                    help="natural_mess (§K.1): only held-out prompt demos with REAL redundancy (rejected / merged "
+                         "contacts or >= 2 s natural dwell, ksp.eval.natural_mess); init i uses messy demo "
+                         "(i %% prompt_slots) %% n_messy; tasks without a messy demo are skipped and recorded")
     ap.add_argument("--prompt-time-protocol", choices=["r0_native", "r1_post_action"], default=None,
                     help="time domain of the prompt (obs/action pairing). Default: r1_post_action for ksp7 (its "
                          "training domain), r0_native otherwise. Evaluate BPP R1 with BOTH and report both.")
@@ -434,6 +440,20 @@ def main(argv=None):
                 prompt_task = other["task_uid"]
             task_info = dict(task_uid=record["task_uid"], canonical=hdf5, stem=stem, bddl=str(bddl), stages=stages,
                              n_prompts=psource.n_prompts, prompt_task_uid=prompt_task, identity_verification={})
+            pool_idx = None
+            if args.prompt_pool == "natural_mess":
+                from ksp.eval.natural_mess import natural_mess_pool
+                nm = natural_mess_pool(psource)
+                pool_idx = nm["indices"]
+                task_info["natural_mess"] = dict(indices=pool_idx, episode_uids=[psource.episode_uid(i) for i in pool_idx],
+                                                 records=nm["records"])
+                if not pool_idx:
+                    task_info["skipped"] = "no natural-mess prompt demo"
+                    run["tasks"].append(task_info)
+                    for src in {id(x): x for x in (source, psource, swap_source) if x is not None}.values():
+                        src.close()
+                    save()
+                    continue
             run["tasks"].append(task_info)
             task_dir = args.out / "trials" / stem
             task_dir.mkdir(parents=True)
@@ -442,6 +462,8 @@ def main(argv=None):
             cp_cache, plans = {}, []
             for i in range(args.n_inits):
                 pidx = psource.prompt_index_for_init(i, args.prompt_slots)
+                if pool_idx is not None:
+                    pidx = pool_idx[(i % args.prompt_slots) % len(pool_idx)]
                 ep = psource.episode_uid(pidx)
                 plan = dict(init_index=i, prompt_index=pidx, prompt_episode_uid=ep, status="ok", reason=None)
                 if pidx not in cp_cache:
@@ -687,6 +709,8 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
         k7 = res["ksp7"]
         meta["ksp7_summary"] = ksp7_summary(k7, meta)
         arrays.update({f"ksp7_{k}": np.asarray(v) for k, v in k7.items() if k != "mapping_error"})
+    if res.get("ksp8") is not None:
+        arrays.update({f"ksp8_{k}": np.asarray(v) for k, v in res["ksp8"].items()})
     if res.get("key_swap") is not None and meta.get("key_swap") is not None:
         ks = res["key_swap"]
         meta["key_swap"].update(key_swap_record(res, ks))

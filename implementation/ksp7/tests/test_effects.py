@@ -128,3 +128,49 @@ def test_round5_touch_terminal_grasp_merge_radius_and_inbound():
     ep = effect_plan(a, pos, np.tile(I6, (T, 1)).astype(float))
     assert ep.kinds.tolist() == [KIND_GRASP, KIND_RELEASE] and ep.pairs[1]['reason'] == 'merged'
     assert ep.inbound.shape == (2, 4) and abs(ep.inbound[1, 0] - (0.3 - 0.0)) < 1e-6
+
+
+def test_v81_arc_anchors_are_tempo_and_pause_invariant():
+    # approach from 20 cm above (steps 0-60), grasp, carry 20 cm in x, release at 140, retreat up
+    a, pos, ori = demo(T=200)
+    pos[:60, 2] = np.linspace(0.3, 0.1, 60)
+    pos[140:, 2] = np.linspace(0.1, 0.3, 60)
+    a[:, :3] = pos                                                           # absolute EE targets
+    arc = dict(anchor='arc')
+    T = len(a)
+    variants = {'pause': np.r_[np.arange(0, 55), np.full(80, 55), np.arange(55, T)],   # 4 s pause next to the grasp
+                'slow': np.repeat(np.arange(T), 2)}                                  # x0.5 tempo
+    ep0 = effect_plan(a, pos, ori, arc)
+    pp0 = to_prompt_plan(ep0, a)
+    assert ep0.chunk_index.shape == (ep0.n, 20)
+    assert np.linalg.norm(pos[ep0.pre_steps[0]] - pos[ep0.event_steps[0]]) >= 0.04 - 1e-9
+    for name, idx in variants.items():
+        ep1 = effect_plan(a[idx], pos[idx], ori[idx], arc)
+        pp1 = to_prompt_plan(ep1, a[idx])
+        assert ep1.kinds.tolist() == ep0.kinds.tolist(), name
+        # same key poses (frames) and the same key-chunk actions, whatever the tempo
+        assert np.allclose(pos[idx][pp1.frame_steps], pos[pp0.frame_steps]), name
+        assert np.allclose(pp1.chunk_actions, pp0.chunk_actions), name
+    # the v8 step anchoring is NOT invariant (this is the leak v8.1 removes)
+    slow = variants['slow']
+    assert not np.allclose(to_prompt_plan(effect_plan(a[slow], pos[slow], ori[slow]), a[slow]).chunk_actions,
+                           to_prompt_plan(effect_plan(a, pos, ori), a).chunk_actions)
+    # default stays 'step' (running E2 unaffected)
+    assert effect_plan(a, pos, ori).chunk_index is None
+
+
+def test_natural_mess_selection():
+    from ksp.eval.natural_mess import mess_record
+    a, pos, ori = demo(T=200)
+    pos[:60, 2] = np.linspace(0.3, 0.1, 60)
+    a[:, :3] = pos
+    clean = mess_record(a, pos, ori)
+    assert not clean['mess'] and clean['reasons'] == []
+    # a failed grasp before the real one -> messy ('short')
+    a2, pos2, ori2 = demo(T=180, close=80, open_=160, extra_closes=[(40, 46)])
+    pos2[:40, 2] = np.linspace(0.3, 0.1, 40)
+    assert mess_record(a2, pos2, ori2)['reasons'] == ['short']
+    # a 3 s natural dwell mid-approach -> messy ('dwell')
+    idx = np.r_[np.arange(0, 30), np.full(60, 30), np.arange(30, 200)]
+    r = mess_record(a[idx], pos[idx], ori[idx])
+    assert r['mess'] and 'dwell' in r['reasons'] and r['max_dwell_s'] >= 2.0

@@ -116,6 +116,9 @@ VARIANTS = {
     'S8': (dict(V8_ENC), dict(V8_TRAIN), dict(mode='effect')),
     'S8_path': (dict(V8_ENC, v8_inbound=True), dict(V8_TRAIN), dict(mode='effect')),   # §J arm: inbound path stats
     'S8_noprog': (dict(V8_ENC, v8_window_tau=1e6), dict(V8_TRAIN, effect_weight=0.0), dict(mode='effect')),
+    # §K.4 v8.1: pose-anchored keys + arc-length key chunks (tempo/pause invariant by construction)
+    'S8_arc': (dict(V8_ENC), dict(V8_TRAIN), dict(mode='effect', effect=dict(anchor='arc'))),
+    'S8_path_arc': (dict(V8_ENC, v8_inbound=True), dict(V8_TRAIN), dict(mode='effect', effect=dict(anchor='arc'))),
     'S2_noise': (dict(stage=2, gap_noise_p=0.5), {}, {}),
     'S2_hw': (dict(stage=2, hard_window=True), {}, {}),
     'S2_noise_hw': (dict(stage=2, gap_noise_p=0.5, hard_window=True), {}, {}),

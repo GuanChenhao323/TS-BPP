@@ -17,7 +17,10 @@ demo never opens again), plus a FINAL key at the end unless the last release is 
 end (then that release key is the goal). Pauses, tempo, detours and back-off-and-retry segments produce no
 contact pair and therefore no key; failed grasps are removed by (a)-(c).
 
-Each key k has an event step e_k, a PRE frame (e_k - offset) and a POST frame (e_k + offset). The same compiler
+Each key k has an event step e_k, a PRE frame (e_k - offset) and a POST frame (e_k + offset). v8.1 (§K.4,
+`anchor='arc'`): PRE / POST are instead the last / first step whose EE pose differs from the event pose by
+>= anchor_dist_m or >= anchor_rot_deg (bounded by the neighbouring keys), and the key's action chunk is resampled
+uniformly in arc length between PRE and POST, so a key is invariant to tempo and pauses by construction. The same compiler
 run on a query demo of the same task gives the self-supervised effect labels: GRASP k = 'holding' =
 [c_k <= t < o_k] (revocable: a dropped object is not held), RELEASE / FINAL k = [t >= e_k]. Progress aggregates a grasp
 with its own release (the release supersedes the grasp): g~_grasp = max(g_grasp, g_release of the same pair), so clean
@@ -43,7 +46,9 @@ DEFAULT_EFFECT = dict(min_closed=10, min_travel_m=0.03, min_rot_deg=30.0, regras
                       # §J: weak no-motion rule (a 'touch': < 1 cm and < 10 deg while closed, not the last contact)
                       touch_travel_m=0.01, touch_rot_deg=10.0,
                       # §J: set-down-and-regrasp merge radius (bowls are grasped at the rim, ~10 cm across)
-                      merge_radius_m=0.10)
+                      merge_radius_m=0.10,
+                      # §K.4 v8.1: 'step' (v8: e -/+ offset steps, chunk = 20 steps from pre) | 'arc' (pose anchors)
+                      anchor='step', anchor_dist_m=0.04, anchor_rot_deg=20.0, arc_rot_m_per_rad=0.05)
 
 
 @dataclass
@@ -58,6 +63,7 @@ class EffectPlan:
     pairs: List[Dict] = field(default_factory=list)       # every contact pair with its verdict
     hold: List = field(default_factory=list)              # per key: [(close, open), ...] holding spans (GRASP) or None
     inbound: np.ndarray = None       # (n, 4) net EE displacement (m) and rotation (rad) from the previous key's event
+    chunk_index: np.ndarray = None   # (n, chunk) v8.1: step index of every key-chunk action (arc-length resampled)
 
     def labels(self, t) -> np.ndarray:
         """y (len(t), n): RELEASE / FINAL = achieved by step t; GRASP = holding (closed since c_k, not yet reopened)."""
@@ -176,11 +182,73 @@ def effect_plan(actions: np.ndarray, ee_pos: Optional[np.ndarray] = None, ee_ori
                 inbound[k, 3] = np.radians(_rot_angle_deg(ori[prev], ori[e]))
             prev = int(e)
     off = int(c['offset'])
-    pre = np.clip(ev - off, 0, T - 1)
-    post = np.clip(ev + off, 0, T - 1)
+    kinds_a = np.asarray(kinds, dtype=np.int64)
+    chunk_index = None
+    if c.get('anchor', 'step') == 'arc' and pos is not None:
+        pre, post, chunk_index = _arc_anchors(ev, kinds_a, pos, ori, T, c)
+    else:
+        if c.get('anchor', 'step') not in ('step', 'arc'):
+            raise ValueError(f"anchor must be 'step' or 'arc', got {c.get('anchor')}")
+        pre = np.clip(ev - off, 0, T - 1)
+        post = np.clip(ev + off, 0, T - 1)
     return EffectPlan(n=len(ev), event_steps=ev, pre_steps=pre, post_steps=post,
-                      kinds=np.asarray(kinds, dtype=np.int64), T=T, pairs=verdicts,
-                      partner=np.asarray(partner, dtype=np.int64), hold=hold, inbound=inbound)
+                      kinds=kinds_a, T=T, pairs=verdicts,
+                      partner=np.asarray(partner, dtype=np.int64), hold=hold, inbound=inbound,
+                      chunk_index=chunk_index)
+
+
+def _pose_far(pos, ori, t, e, c) -> bool:
+    if float(np.linalg.norm(pos[t] - pos[e])) >= float(c['anchor_dist_m']):
+        return True
+    return ori is not None and _rot_angle_deg(ori[t], ori[e]) >= float(c['anchor_rot_deg'])
+
+
+def _arc_anchors(ev, kinds, pos, ori, T, c):
+    """v8.1 (§K.4): pose-anchored PRE / POST frames and arc-length key chunks. PRE = the last step before e_k whose
+    pose is >= anchor_dist_m / anchor_rot_deg from the event pose (not before the previous key's event); POST = the
+    first such step after e_k (not after the next key's event; the FINAL key's POST is the last step). Steps without
+    motion (pauses) add no arc length, and the chunk is sampled by arc length, so tempo and pauses cancel."""
+    n, L = len(ev), int(c['chunk'])
+    # the FINAL key is anchored at the end of the demo (its event step stays e = T-1-offset for the query labels)
+    anchor_e = np.array([T - 1 if kinds[k] == KIND_FINAL else int(ev[k]) for k in range(n)], dtype=np.int64)
+    pre = np.zeros(n, dtype=np.int64)
+    post = np.zeros(n, dtype=np.int64)
+    for k in range(n):
+        e = int(anchor_e[k])
+        lo = int(ev[k - 1]) if k > 0 else 0
+        hi = int(ev[k + 1]) if k + 1 < n else T - 1
+        hi = max(hi, e)
+        t = e
+        while t > lo and not _pose_far(pos, ori, t, e, c):
+            t -= 1
+        pre[k] = t
+        if kinds[k] == KIND_FINAL:
+            post[k] = T - 1
+        else:
+            t = e
+            while t < hi and not _pose_far(pos, ori, t, e, c):
+                t += 1
+            post[k] = t
+    # arc length per step: translation + arc_rot_m_per_rad * rotation (rotation from consecutive rot6d)
+    step = np.zeros(T, dtype=np.float64)
+    if T > 1:
+        step[1:] = np.linalg.norm(np.diff(pos, axis=0), axis=1)
+        if ori is not None:
+            from ksp.data.timewarp import rot6d_to_matrix
+            R = np.stack([rot6d_to_matrix(o) for o in ori])
+            cosang = (np.einsum('tij,tij->t', R[:-1], R[1:]) - 1.0) / 2.0
+            step[1:] += float(c['arc_rot_m_per_rad']) * np.arccos(np.clip(cosang, -1.0, 1.0))
+    s = np.cumsum(step)
+    idx = np.zeros((n, L), dtype=np.int64)
+    for k in range(n):
+        a0, a1 = int(pre[k]), int(post[k])
+        seg = s[a0:a1 + 1] - s[a0]
+        if a1 <= a0 or seg[-1] <= 1e-9:          # no motion between the anchors: sample in steps
+            idx[k] = np.round(np.linspace(a0, max(a0, a1), L)).astype(np.int64)
+        else:
+            u = np.linspace(0.0, seg[-1], L)
+            idx[k] = a0 + np.minimum(np.searchsorted(seg, u - 1e-12, side='left'), len(seg) - 1)
+    return pre, post, idx
 
 
 def to_prompt_plan(ep: EffectPlan, actions: np.ndarray, chunk: int = 20) -> PromptPlan:
@@ -190,6 +258,9 @@ def to_prompt_plan(ep: EffectPlan, actions: np.ndarray, chunk: int = 20) -> Prom
     T, n = len(a), ep.n
     acts = np.zeros((n, chunk, a.shape[1]), dtype=np.float32)
     for k, s in enumerate(ep.pre_steps):
+        if ep.chunk_index is not None:                 # v8.1: arc-length resampled key chunk
+            acts[k] = a[np.clip(ep.chunk_index[k], 0, T - 1)]
+            continue
         seg = a[int(s):int(s) + chunk]
         acts[k, :len(seg)] = seg
     frame_steps = np.concatenate([ep.pre_steps, ep.post_steps]).astype(np.int64)

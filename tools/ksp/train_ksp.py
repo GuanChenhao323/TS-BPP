@@ -42,6 +42,7 @@ A1 = dict(use_gate=True, ordinal_pe=True, use_detail=False, symmetric_reader=Fal
 VARIANTS = {
     # name: (native?, ksp encoder overrides, warp on?)
     'M0': (True, None, False),                                     # BPP fine-tune, same steps/data
+    'M0_tempo': (True, None, True),                                # §K.5c BPP + prompt tempo augmentation (use --r1-protocol)
     'M1': (False, dict(DENSE), True),                              # BPP + pose dropout + time-warp
     'A1': (False, dict(A1), True),                                 # + learned gate + ordinal time
     'A2': (False, dict(A1, use_detail=True), True),                # + detail tokens in memory
@@ -60,6 +61,11 @@ VARIANTS = {
     'arclengthK': (False, dict(A1, fixed_keep_method='arclength'), True),
     'changepointK': (False, dict(A1, fixed_keep_method='changepoint'), True),   # PACE-style action-change cues
 }
+# per-variant overrides of ksp.data.ksp_batching.DEFAULT_WARP. §K.5c: the tempo-augmented BPP baseline gets an
+# augmentation that COVERS the E3 test family (speed 0.5 in range; pauses up to 8 s like pause_long), so it is the
+# strongest honest version of "just augment BPP".
+VARIANT_WARP = {'M0_tempo': dict(pause_seconds=[0.5, 8.0])}
+
 # synthetic training-belief corruption mix (clean, flat, stale, ahead) for belief variants
 BELIEF_DATA = {
     'K1': (0.40, 0.30, 0.15, 0.15),
@@ -118,7 +124,9 @@ def prepare(args):
     official = load_official_protocol(args.bpp_root, args.suite)
     cfg = copy.deepcopy(official.cfg)
     OmegaConf.set_readonly(cfg, False)
-    epochs = args.epochs or EPOCHS[args.suite]
+    if args.r1_protocol and args.init_checkpoint:
+        raise ValueError('--r1-protocol trains from scratch like R1 (no --init-checkpoint)')
+    epochs = args.epochs or (None if args.r1_protocol else EPOCHS[args.suite])
     with open_dict(cfg):
         cfg._target_ = 'ksp.train_workspace.KSPTrainPolicyWorkspace'
         cfg.exp_name = args.out.name
@@ -127,11 +135,14 @@ def prepare(args):
         cfg.logging.resume = False
         cfg.training.rollout_every = -1
         cfg.training.sample_every = -1
-        cfg.training.num_epochs = epochs
+        if epochs is not None:                     # --r1-protocol: official epochs (Combination 13 / Chain 7)
+            cfg.training.num_epochs = epochs
+        epochs = int(cfg.training.num_epochs)
         if args.smoke_steps:
             cfg.training.max_train_steps = args.smoke_steps   # smoke only; never a reported run
         cfg.training.seed = args.seed
-        cfg.optimizer.lr = args.lr
+        if not args.r1_protocol:                   # --r1-protocol: official LR, as R1
+            cfg.optimizer.lr = args.lr
         cfg.checkpoint.topk.monitor_key = 'val_loss'
         cfg.checkpoint.topk.mode = 'min'
         cfg.checkpoint.topk.k = 1
@@ -181,7 +192,7 @@ def prepare(args):
                             keep_checkpoint_normalizer=not args.dataset_normalizer)
         # belief data for EVERY variant (identical batches / RNG streams across variants; non-belief
         # models ignore it except for the q0-vs-rho* offset diagnostic); only the mix / EC rule differ
-        cfg.ksp_data = dict(warp=dict(p_warp=args.p_warp if warp_on else 0.0),
+        cfg.ksp_data = dict(warp=dict(VARIANT_WARP.get(args.variant, {}), p_warp=args.p_warp if warp_on else 0.0),
                             belief=dict(enabled=True,
                                         mix=list(BELIEF_DATA.get(args.variant, (0.4, 0.3, 0.15, 0.15))),
                                         ec_rule='state' if args.variant == 'K1_hist' else 'history'))
@@ -224,7 +235,7 @@ def prepare(args):
         status='prepared_not_started', created_utc=utc(), variant=args.variant, suite=args.suite,
         world_size=args.world_size, bpp_root=str(args.bpp_root), source_root=str(frozen),
         config_sha256=sha(args.out / 'resolved_config.yaml'), command=sys.argv, epochs=epochs,
-        lr=args.lr, lambda_star=None if native else args.lambda_star, warp=warp_on, p_warp=args.p_warp,
+        lr=float(cfg.optimizer.lr), r1_protocol=bool(args.r1_protocol), lambda_star=None if native else args.lambda_star, warp=warp_on, p_warp=args.p_warp,
         init_checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None,
         generated_data=bool(generated), feasibility_sidecar=str(args.feasibility_sidecar) if args.feasibility_sidecar else None,
         task_count=len(selected['task_uids']),
@@ -332,6 +343,9 @@ if __name__ == '__main__':
     parser.add_argument('--lambda-star', type=float, default=1e-3)
     parser.add_argument('--p-warp', type=float, default=0.5)
     parser.add_argument('--no-warp', action='store_true')
+    parser.add_argument('--r1-protocol', action='store_true',
+                        help='§K.5c baseline: from scratch with the official epochs and LR (as BPP R1); with M0_tempo '
+                             'the only difference from R1 is the online prompt tempo augmentation (--p-warp)')
     parser.add_argument('--detail-tokens', type=int)
     parser.add_argument('--belief-center-offset', type=float,
                         help='keys added to the training belief centre; set ONLY from the W2 offset diagnostic (runbook v5 P3.3)')

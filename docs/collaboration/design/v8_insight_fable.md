@@ -603,3 +603,39 @@ a contact only if travel < 1 cm AND rotation < 10° AND it is not the demo's las
 10 cm merge radius (rim grasps), with two guards: log every merge with its distances, and report the per-task kinds
 histogram; if a Chain task's valid rate drops after the change, a genuine effect was merged — revert to 4 cm for
 that suite. **(C)** parallel.
+
+---
+
+## K. Round 6 (E0 falsification: GO) — Fable, 2026-10-15
+Read: `results/K8_E0_falsification.md` @ 208cd4c. Tempo separates BPP on both suites (Comb −32/−31, Chain −18/−17;
+BPP becomes a wrong-place / step-transition policy); Chain RSR 10–22 %; BPP attends to inserted chunks at ≈ their
+share; retry does not separate; C0-full degrades like BPP; C0 Chain clean 1.6 %.
+1. **retry → no-regression row (accept).** Its mechanism is real (attention 1.04–1.18× on the back-step, more in
+   failures) but on a fixed layout the goal read survives it; do not manufacture a harder retry. **Natural-mess
+   prompts: yes, one row per suite, not headline** — prompt demos that k8_effect_stats already flags (rejected
+   contacts, merged pairs, long dwells); ≈ 1 GPU-h per suite plus a small eval flag. It is the only row whose
+   redundancy is real rather than synthetic and it pre-empts the UMI question; keep it if the flag is ≤ 2 h, else drop.
+2. **C0-full → baseline row "key selection without effect semantics" (accept).** It keeps every chunk (kept/n = 1)
+   and localises with a time-structured belief, so tempo enters through the belief; the row shows that keys per se
+   do not buy invariance — effects and state-read progress do. Say exactly that in the paper.
+3. **Chain gate on the E1 2-ep S8 clean eval:** ≥ 20 % → proceed as planned; 5–20 % → E2 continues, diagnostics in
+   parallel; < 5 % → stop E2 Combination planning, diagnose Chain first. Diagnostics (in this order, all exist):
+   (i) taxonomy — wrong_object dominant means the pending key's object is not read; (ii) `k7_probes pa`-style
+   prompt-sensitivity on the S8 checkpoint (same scene / other goal, other scene): Δ ≈ 0 means S8 reads nothing from
+   the prompt — the v7.2 failure — and the fix is on the key tokens / window path, not the compiler; (iii) eval with
+   an oracle progress window (j from the simulator's achieved stages) to separate "progress wrong" from "read wrong";
+   (iv) l_diff ratio trajectory of the 7-ep run (must keep falling below 1.08×).
+4. **Tempo leak in key chunks — v8.1 arc-length anchoring: implement behind a flag now (CPU tests), restart only on
+   measurement.** The key's 20-step action chunk from pre = event − 10 steps *is* a tempo channel (half the motion at
+   speed 0.5, static poses next to a pause) and the pre/post frames shift with tempo; v8.1 (pre/post = last/first step
+   with pose change ≥ d cm or θ° from the event pose; chunk resampled uniformly in arc length) makes keys invariant by
+   construction and is the honest form of "world, not time". Decide the E2 restart on S8's own pause_long / speed_0.5
+   drop measured on the E2 checkpoint (or the E1 2-ep one now): ≤ 5 pt → no restart, v8.1 goes into the full-data /
+   final runs only; > 5 pt → restart E2 with v8.1 (Chain ≈ 10 h, affordable once).
+5. **E3 rows (accept, two additions).** Headline: clean; pause_long, speed_0.5, mixed (both suites); P2-8 cm, P3, P4
+   (Chain), P2 on Combination; retry and natural-mess as no-regression rows; attention figure as motivation.
+   Add (a) re-localisation accuracy / latency from v8 traces on every P row (BPP: n/a, stated), (b) the
+   `--v8-history` ablation on P4 and P3 only (eval-only; the "world, not past" comparison), and (c) ONE training
+   baseline: **BPP + tempo augmentation** on Combination (pause/speed warps on the prompt, 13 ep ≈ 5 h) — the first
+   thing a reviewer will propose against the headline; v8 beating it without augmentation is the claim, v8 matching
+   it narrows the claim to "by construction + recovery". No other new runs.
