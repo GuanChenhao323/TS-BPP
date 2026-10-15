@@ -156,3 +156,30 @@ def test_world_features_torch_matches_numpy_and_trainable_starts_equal():
     a = fixed(torch.as_tensor(tok)).detach().numpy()
     b = rel(torch.as_tensor(tok)).detach().numpy()
     assert np.allclose(a, ref, atol=1e-5) and np.allclose(b, ref, atol=1e-5)
+
+
+def test_index_coded_frames_roundtrip_through_dataset_like_transforms():
+    from ksp9.imagesrc import IndexCodedFrames, decode_index_image, swap_array
+
+    class Like:
+        shape = (300000, 8, 8, 3)
+    arr = IndexCodedFrames(Like())
+    idx = np.array([0, 1, 255, 256, 70000, 299999])
+    frames = arr[idx]                                          # (n, H, W, 3) uint8, THWC like the replay
+    assert frames.shape == (6, 8, 8, 3) and frames.dtype == np.uint8
+    for g, f in zip(idx, frames):
+        chw = f[::-1].transpose(2, 0, 1).astype(np.float64) / 255.0     # loader: flip upright, CHW, [0, 1]
+        assert decode_index_image(chw) == g
+    assert decode_index_image(arr[5].transpose(2, 0, 1), scale=1.0) == 5
+    assert arr[-1][0, 0].tolist() == arr[299999][0, 0].tolist()
+
+    class Replay:
+        pass
+    class Holder:
+        pass
+    rep = Replay(); rep.data = {'agentview_rgb': 'old'}
+    h = Holder(); h.prepared_replay_buffer = {'agentview_rgb': 'old'}
+    old = swap_array(rep, [h], 'agentview_rgb', arr)
+    assert old == 'old' and rep.data['agentview_rgb'] is arr and h.prepared_replay_buffer['agentview_rgb'] is arr
+    swap_array(rep, [h], 'agentview_rgb', old)
+    assert h.prepared_replay_buffer['agentview_rgb'] == 'old'

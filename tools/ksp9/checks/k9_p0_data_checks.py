@@ -4,14 +4,15 @@ never trains.
   a. 5 training batches of ksp9.data.KSP9CrossEpisodeBatchedByTaskDataset built exactly like the workspace: prompt n,
      augmentation kind, inserted chunks, prompt / partner / query mask shapes and robot-pixel fractions (expect ~5-25 %).
   m. mask alignment: for 3 prompts, image strips of (raw agentview | dilated mask overlay | world image) at 6 chunks,
-     and the robot-pixel fraction inside vs outside the mask of |frame - median frame| (motion should sit inside);
-     query rows: mask of logical frame t vs t-1 vs t+1 against the query's LAST current frame (the arm moves, so the
-     correct index has the highest overlap with the motion map) -> confirms the FABLE-REVIEW frame convention.
+     and the robot-pixel fraction inside vs outside the mask of |frame - median frame| (motion should sit inside).
+  q. query-frame convention, deterministic (spec §14.5; replaces the v9.0 thumbnail-MSE test): the replay RGB array is
+     swapped for index-coded constant frames, real query batches go through the dataset's own sampler, and the decoded
+     index of the SECOND obs frame (obs horizon 2 = the current frame) must equal within + query_frame_offset.
   r. online mask flip: render one LIBERO env at the dataset resolution, compare the rendered segmentation mask with the
      stored mask of the matching init state (eval_run --ksp9-mask-flip), only with --render-check.
   t. augmentation: train kinds produce inserted-chunk masks; lengths <= 50 chunks for m0_tempo.
 
-Usage (server, CPU for a/m/t, 1 GPU for r):
+Usage (server, CPU for a/m/q/t, 1 GPU for r):
   python tools/ksp9/checks/k9_p0_data_checks.py --run RUN_DIR --out OUT_DIR [--render-check --bpp-root $BPP_ROOT]
 Writes OUT_DIR/k9_p0_data_checks.json and PNG strips; exit code 1 if a check fails.
 """
@@ -98,47 +99,59 @@ def check_m(batched, out_dir, n=3, seed=1):
             fig.tight_layout(); fig.savefig(out_dir / f'mask_strip_{j}.png', dpi=80); plt.close(fig)
         except Exception as exc:                                             # plots are optional
             res[-1]['plot_error'] = str(exc)
-        if 'ksp9_query' in b:
-            q = query_frame_convention(batched, b)
-            res[-1]['query_frame'] = q
-            ok &= q['passed']
     return dict(rows=res, passed=bool(ok))
 
 
-def _small(img, size=48):
-    """(3, H, W) float -> (3, size, size) nearest-neighbour thumbnail."""
-    H, W = img.shape[-2:]
-    r = np.minimum((np.arange(size) * H / size).astype(int), H - 1)
-    c = np.minimum((np.arange(size) * W / size).astype(int), W - 1)
-    return img[:, r[:, None], c[None, :]]
-
-
-def query_frame_convention(batched, b, rows=8):
-    """Which logical frame is the LAST current agentview frame of a query row (t, episode)? Compare the batch image
-    with the stored HDF5 frames at t-1, t, t+1 (thumbnails, MSE). The ksp9 query masks assume t (shift 0)."""
-    reader = batched._masks
-    cur = _np(b['obs']['agentview_rgb'])[:, -1]                               # (B, 3, H, W) in [0, 1]
-    ts = _np(b['ksp9_query']['t']).reshape(-1)
-    eps = _np(b['ksp9_query']['episode']).reshape(-1)
-    best = []
-    for r in range(min(rows, len(ts))):
-        uid = str(batched._episode_uids[int(eps[r])])
-        ep = reader.replay.episodes[reader.uid_to_pos[uid]]
-        f = reader._file(ep.path)
-        ds = f[f'data/{ep.demo_key}/obs/agentview_rgb']
-        errs = {}
-        for shift in (-1, 0, 1):
-            t = int(ts[r]) + shift
-            if t < 0:
-                continue
-            idx = int(reader.stored_index(uid, [t])[0])
-            if idx >= ds.shape[0]:
-                continue
-            ref = np.asarray(ds[idx])[::-1].astype(np.float64).transpose(2, 0, 1) / 255.0   # stored raw -> upright
-            errs[shift] = float(((_small(ref) - _small(cur[r].astype(np.float64))) ** 2).mean())
-        best.append(min(errs, key=errs.get) if errs else None)
-    vals = [x for x in best if x is not None]
-    return dict(best_shift=best, passed=bool(vals) and all(x == 0 for x in vals))
+def check_q(batched, n_batches=3, seed=2, key='agentview_rgb'):
+    """Deterministic query-frame convention (spec §14.5): the replay's RGB array is replaced by IndexCodedFrames
+    (every frame a constant image encoding its global replay index), real query batches are drawn through the dataset's
+    own sampler / transforms, and the frame index of each obs-horizon slot is decoded from the returned images.
+    With obs horizon 2 the CURRENT frame is the second obs frame; it must be logical frame within + query_frame_offset
+    (ksp9_data config, default 0) on every interior row, and the first obs frame the one before it."""
+    import torch
+    from ksp9.imagesrc import IndexCodedFrames, decode_index_image, swap_array
+    replay = batched.dataset.replay_buffer
+    data = replay.data if hasattr(replay, 'data') else replay.root['data']
+    holders = [batched.dataset.sampler, batched.prompt_dataset.sampler]
+    coded = IndexCodedFrames(data[key])
+    old = swap_array(replay, holders, key, coded)
+    expected = int(batched.cfg9.get('query_frame_offset', 0))
+    ends = np.asarray(replay.task_data_ends if hasattr(replay, 'task_data_ends') else replay.meta['task_data_ends'], np.int64)
+    lengths = np.asarray(replay.task_lengths if hasattr(replay, 'task_lengths') else replay.meta['task_lengths'], np.int64)
+    rows, offs_last, offs_first = [], [], []
+    try:
+        for h in holders:
+            prb = getattr(h, 'prepared_replay_buffer', None)
+            if prb is not None and prb[key] is not coded:
+                return dict(passed=False, error='the sampler does not read the replay RGB array through '
+                                                 'prepared_replay_buffer; the probe cannot be installed')
+        torch.manual_seed(seed)
+        for i in np.random.default_rng(seed).permutation(len(batched))[:n_batches]:
+            b = batched[int(i)]
+            obs = _np(b['obs'][key])                                       # (B, T_obs, 3, H, W)
+            scale = 255.0 if float(obs.max()) <= 1.5 else 1.0
+            qrows = b['metadata']['ksp_query_index']
+            qrows = qrows.tolist() if hasattr(qrows, 'tolist') else list(qrows)
+            for r, qi in enumerate(qrows):
+                within, ep, task = (int(x) for x in batched._query_indices[int(qi)][:3])
+                if not 1 <= within <= int(lengths[task]) - 3:
+                    continue                                               # padded windows at the episode ends
+                base = int(ends[task] - lengths[task]) + within
+                last = decode_index_image(obs[r, -1], 0, scale) - base
+                first = decode_index_image(obs[r, 0], 0, scale) - base
+                offs_last.append(last)
+                offs_first.append(first)
+                if len(rows) < 12:
+                    rows.append(dict(within=within, episode=ep, task=task, last_offset=last, first_offset=first))
+    finally:
+        swap_array(replay, holders, key, old)
+    ok = bool(offs_last) and all(o == expected for o in offs_last) and all(
+        f == l_ - 1 for f, l_ in zip(offs_first, offs_last))
+    measured = sorted(set(offs_last))
+    return dict(passed=ok, expected_query_frame_offset=expected, measured_last_offsets=measured,
+                measured_first_offsets=sorted(set(offs_first)), rows_checked=len(offs_last), examples=rows,
+                action=None if ok else (f'set ksp9_data.query_frame_offset: {measured[0]} (engineering) and re-run'
+                                        if len(measured) == 1 else 'inconsistent offsets: STOP and report'))
 
 
 def check_t():
@@ -207,12 +220,14 @@ def main():
     res = {}
     if 't' not in skip:
         res['t'] = check_t()
-    if not {'a', 'm'} <= skip:
+    if not {'a', 'm', 'q'} <= skip:
         _, batched, scope = build_data(cfg)
         if 'a' not in skip:
             res['a'] = check_a(batched)
         if 'm' not in skip:
             res['m'] = check_m(batched, args.out)
+        if 'q' not in skip:
+            res['q'] = check_q(batched)
         scope.__exit__(None, None, None)
     if args.render_check:
         res['r'] = check_r(args, cfg)

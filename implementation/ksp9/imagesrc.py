@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Optional
 
+import numpy as np
+
 
 def map_path(path: str, root_map: Optional[dict]) -> str:
     """canonical file path -> the same relative path under root_map['to'] (identity when root_map is None)."""
@@ -72,4 +74,59 @@ def _replace_refs(obj, old, new, depth: int = 3, seen=None) -> int:
     return n
 
 
-__all__ = ['map_path', 'swap_rgb_source']
+# ------------------------------------------------------------------------------------------------ frame-index probe
+class IndexCodedFrames:
+    """Stand-in for an RGB replay array (Phase-0 query-frame check, spec §14.5): global replay frame g is a CONSTANT
+    image whose (R, G, B) = base-256 digits of g + 1 (0 never occurs). Any flip / crop / resize / 0-1 scaling the
+    dataset applies keeps a constant image constant, so the frame index can be decoded from the dataset's own output."""
+
+    def __init__(self, like):
+        self.shape = tuple(like.shape)
+        self.dtype = np.dtype(np.uint8)
+        self.ndim = len(self.shape)
+
+    def __len__(self):
+        return self.shape[0]
+
+    def __array__(self, dtype=None, copy=None):
+        raise TypeError('index-coded frames are read by explicit indices only')
+
+    def __getitem__(self, index):
+        scalar = isinstance(index, (int, np.integer)) and not isinstance(index, (bool, np.bool_))
+        if scalar:
+            idx = np.asarray([index])
+        elif isinstance(index, slice):
+            idx = np.arange(*index.indices(len(self)))
+        else:
+            idx = np.asarray(index)
+            if idx.dtype == np.bool_:
+                idx = np.flatnonzero(idx)
+        idx = idx.astype(np.int64)
+        idx[idx < 0] += len(self)
+        v = idx + 1
+        out = np.empty((len(idx),) + self.shape[1:], np.uint8)
+        out[..., 0] = (v % 256)[(...,) + (None,) * (out.ndim - 2)]
+        out[..., 1] = ((v // 256) % 256)[(...,) + (None,) * (out.ndim - 2)]
+        out[..., 2] = (v // 65536)[(...,) + (None,) * (out.ndim - 2)]
+        return out[0] if scalar else out
+
+
+def decode_index_image(img, channel_axis: int = 0, scale: float = 255.0) -> int:
+    """Inverse of IndexCodedFrames for one image as the dataset returns it (CHW float in [0, 1] by default):
+    the per-channel median -> base-256 digits -> global frame index."""
+    x = np.moveaxis(np.asarray(img, np.float64), channel_axis, -1).reshape(-1, 3)
+    d = np.rint(np.median(x, axis=0) * scale).astype(np.int64)
+    return int(d[0] + 256 * d[1] + 65536 * d[2]) - 1
+
+
+def swap_array(replay, holders, key: str, new):
+    """Replace replay.data[key] (and every reference to it inside `holders`) by `new`; returns the old array."""
+    data = replay.data if hasattr(replay, 'data') else replay.root['data']
+    old = data[key]
+    data[key] = new
+    for h in holders:
+        _replace_refs(h, old, new)
+    return old
+
+
+__all__ = ['map_path', 'swap_rgb_source', 'IndexCodedFrames', 'decode_index_image', 'swap_array']
