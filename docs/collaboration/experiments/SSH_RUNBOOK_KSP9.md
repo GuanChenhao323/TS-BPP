@@ -130,7 +130,7 @@ $PY $CODE/tools/ksp9/k9_gate_b.py --out $AUD/k9_gb --smoke-run $RUNS/k9_s1_chain
   --gate-a-json $AUD/k9_gb_ga/ga_chain.json
 ```
 **Gate G-b (spec §8, verbatim)**: clean success ≥ BPP@2ep − 2; β > 0.1; attention mass on inserted chunks < 10 %;
-k* overshoot < 20 %; step time ≤ 1.25×. **β stuck near 0 = the task coordinate gives no better anchor than absolute
+k* overshoot < 20 % (on held-out D′); INFERENCE step time ≤ 1.25× BPP (training step time is reported only; 1.3–1.5× expected). **β stuck near 0 = the task coordinate gives no better anchor than absolute
 pose → method-level failure: STOP and diagnose** (first check whether PE is swamped by p_i: report |PE| vs |p_i| norms
 from one batch; a PE-scale run is a method change → user decision).
 Commit `docs/collaboration/results/K9_P2_gate_b.md` with per-decile log tables (l_diff, l_rec, l_inv, l_loc, K,

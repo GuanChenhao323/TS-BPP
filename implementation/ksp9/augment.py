@@ -4,7 +4,7 @@ trajectory, never the partner D'). Reuses ksp.eval.prompt_transforms (retry surg
 kinds (one per augmented prompt, p_aug = 0.5 overall):
     pause  - 1-4 inserted pause chunks (20 steps each, zero motion, held gripper, repeated frame) at a random step
              (E0 pause implementation = a WarpSpec pause); eval pause_long uses 2 x U(5, 8) s (longer).
-    speed  - ksp.data.timewarp.sample_warp_spec, speeds LogUniform(0.5, 2.0), 2-5 segments, no pauses / offset.
+    speed  - ksp.data.timewarp.sample_warp_spec, speeds LogUniform(0.6, 1.8) (eval speed_0.5 lies strictly outside; Fable decision 2026-10-15), 2-5 segments, no pauses / offset.
     retry  - E0 retry surgery (approach -> back off -> approach before the first grasp) with retry_seconds
              U(0.5, 1.25) (eval: 1.5 s).                                                    # FABLE-REVIEW
     mixed  - retry (train params) + speed warp + one pause (train params) composed.
@@ -27,7 +27,7 @@ DEFAULT_AUG = dict(
     p_aug=0.5,
     kinds=KINDS, weights=(1.0, 1.0, 1.0, 1.0),
     pause_chunks=(1, 4), chunk=20,
-    speed_range=(0.5, 2.0), n_segments=(2, 5),
+    speed_range=(0.6, 1.8), n_segments=(2, 5),
     retry_seconds=(0.5, 1.25),
     max_steps=1000,                  # BPP max_sequence_length (50 chunks): needed for prompt_pe='absolute' (M0_tempo)
     max_attempts=8,

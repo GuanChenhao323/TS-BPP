@@ -124,8 +124,8 @@ FiLM 条件 CNN U-Net 扩散（DDIM 50/16，horizon 16，执行 12）。条件 =
 
 ### 5.2 Prompt 增强（只动 prompt，不动目标轨迹）
 每条 prompt 以 p = 0.5 应用一种：
-- pause：随机位置复制 1–4 个 chunk，动作置零（复用 E0 的 `pause_long` 实现）；
-- speed：`ksp.data.timewarp.sample_warp_spec`（0.5×–2×，2–5 段）；
+- pause：随机位置插入 1–4 个停顿 chunk（≤ 4 s；评测 pause_long 为 2×U(5,8) s，严格更长）；
+- speed：`ksp.data.timewarp.sample_warp_spec`（0.6×–1.8×，2–5 段；评测 speed_0.5 严格落在训练范围之外）；
 - retry：复用 E0 的 retry 变换；
 - mixed：以上组合。
 评测的节奏条件沿用 E0（pause_long / speed_0.5 / mixed / retry），训练增强的参数范围**不得**与评测完全相同（避免"自己造的冗余自己解"的质疑：评测用更长的停顿与更慢的速度）。
@@ -170,9 +170,9 @@ prompt 处理一次：{p_i}, {e_k}, {τ_i}。每个控制周期：掩码 → w̄
 闸门：
 - **G-a（Stage 0 离线，W1）**：Chain 的 K 中位数 > Combination；pause/speed 增强前后边界 Jaccard ≥ 0.8；教师边界召回 ≥ 0.8（±1 chunk）；比较器在 D′ 上的 k* 准确率 ≥ 0.8 且超前率 < 15%。
   不过：先调 λ_rec/λ_inv（塌成 2 → 升 λ_rec；碎成 >10 → 升 λ_inv/λ_g），再查掩码与世界向量的信噪比。
-- **G-b（联合 2 ep 冒烟，Chain）**：干净成功率 ≥ BPP@2ep − 2；β > 0.1；插入 chunk 注意力质量 < 10%；k* 超前率 < 20%；步时 ≤ 1.25×。
+- **G-b（联合 2 ep 冒烟，Chain）**：干净成功率 ≥ BPP@2ep − 2；β > 0.1；插入 chunk 注意力质量 < 10%；k* 超前率 < 20%（留出任务的 D′ 上测）；**推理**步时 ≤ 1.25× BPP（训练步时只报告，预计 1.3–1.5×）。
   β 停在 0 附近 = 任务坐标没有提供比绝对位姿更好的锚点 → 方法层面失败，停下诊断（先查 PE 是否被 p_i 淹没：试 PE 缩放）。
-- **G-c（主结果）**：干净 ≥ BPP R1；pause_long/speed_0.5 掉点 ≤ 5；P2–P4 恢复 ≥ 50%；物体重定位（新增一档，物体在区域外 ±5 cm）≥ BPP + 10。
+- **G-c（主结果）**：干净 ≥ max(BPP R1, BPP R1@256)（256 分辨率基线消除分辨率混淆）；pause_long/speed_0.5 掉点 ≤ 5；P2–P4 恢复 ≥ 50%；物体重定位（新增一档，物体在区域外 ±5 cm）≥ BPP + 10。
 
 ---
 
@@ -212,3 +212,14 @@ prompt 处理一次：{p_i}, {e_k}, {τ_i}。每个控制周期：掩码 → w̄
 ## 12. 对实现（Opus）的要求
 见 `docs/collaboration/experiments/KSP9_IMPLEMENTATION_BRIEF.md`。要点：新包 `implementation/ksp9/`，不改 ksp7；复用 `ksp.model.key_state_encoder.hard_concrete / expected_l0`、`ksp.data.timewarp`、E0 的节奏变换、`ksp7/world.py` 的教师标签（仅指标）、`bpp_controls` 的评测 runner；
 退化开关必须能复现 BPP R1；CPU 小 ViT 单测覆盖门控 / 成员度 / ρ / Hungarian / 定位 / 偏置 / 课程；不在本地跑训练。
+
+---
+
+## 13. 实现阶段采纳的偏差（Fable 复核 2026-10-15，Opus worklog `2026-10-15_opus_ksp9.md` 全部 24 条采纳，以下为改动方法语义的）
+1. K ≥ 2 的实现：强制最后一个相邻门打开，末 chunk 单独成为终止事件（pre = post = 终态，ρ ≡ 0，π 中吸收态）。语义 = "任务完成"事件，比较器对它即完成检测器。
+2. §3.2 段首 / 段尾权重改为"事件内秩"版本（`descriptor_mode: rank`）：原式的绝对索引项会把权重泄漏到相邻事件（Opus 单测量到 62–100% 泄漏）。`spec` 模式保留作消融。
+3. β 用 softplus 时初始 0.05（冻结期精确 0），学习率 ×10；β=0 的 BPP 等价性由 `bias: off` 开关保证。
+4. L_rec 按 prompt 方差归一（1 − R²）、L_inv 代价按 RMS 归一、w̄ L2 归一：使 λ 权重与尺度无关。
+5. 训练节奏增强范围严格不含评测值：speed 0.6–1.8（评测 0.5）、pause ≤ 4 s（评测 10–16 s）、retry 0.5–1.25 s。
+6. 新增基线 `bpp_r1_256`（BPP R1 在 256 数据上重训），G-c 与两者中较高者比。
+7. 事件槽数 = round(c_{N−1}) + 1；教师边界 = key 的 post 帧之后的 chunk；重定位评测 = 每个任务物体从初始位置平移 5 cm。
