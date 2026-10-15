@@ -1,0 +1,110 @@
+"""KSP v9 workspace (server only): R1's resumable shared-prompt workspace with KSP9 batches (partner demo, prompt
+tempo augmentation, robot masks), the per-rank total step count for the curriculum, and the Stage 0 -> Stage 1 warm
+start. Trains FROM SCRATCH in Stage 0 (CLIP-init ViTs exactly as BPP); Stage 1 starts from a Stage 0 checkpoint when
+`ksp9_init.checkpoint` is set.
+"""
+
+from __future__ import annotations
+
+import threading
+from contextlib import contextmanager
+
+from omegaconf import OmegaConf
+
+from behavior_prompting.train_network.dataset.batched_dataset import BatchedByTaskDataset
+from behavior_prompting.train_network.workspace import train_policy_workspace as native_workspace
+
+from tsbpp.cross_episode_batching import shared_prompt_batch_scope
+from tsbpp.resumable_workspace import ResumableCrossEpisodeTrainPolicyWorkspace
+
+from .data import DEFAULT_DATA9, KSP9CrossEpisodeBatchedByTaskDataset
+
+_lock = threading.Lock()
+
+
+@contextmanager
+def ksp9_workspace_scope(workspace):
+    if not _lock.acquire(blocking=False):
+        raise RuntimeError('Concurrent/nested KSP9 workspace scopes are unsupported')
+    original_batched = native_workspace.BatchedByTaskDataset
+    original_scheduler = native_workspace.get_scheduler
+
+    def capture_scheduler(*args, **kwargs):
+        total = kwargs.get('num_training_steps')
+        world = max(1, int(getattr(workspace, '_ksp_world_size', 1)))
+        policy = workspace.model
+        if total is not None and getattr(policy, 'ksp_total_train_steps', 'missing') is None:
+            policy.ksp_total_train_steps = max(1, int(total) // world)
+        return original_scheduler(*args, **kwargs)
+
+    try:
+        if original_batched is not BatchedByTaskDataset:
+            raise RuntimeError('Native batching symbol already replaced; refusing to override')
+        native_workspace.BatchedByTaskDataset = KSP9CrossEpisodeBatchedByTaskDataset
+        native_workspace.get_scheduler = capture_scheduler
+        with shared_prompt_batch_scope():
+            yield
+    finally:
+        native_workspace.BatchedByTaskDataset = original_batched
+        native_workspace.get_scheduler = original_scheduler
+        _lock.release()
+
+
+def warm_start_stage1(policy, checkpoint) -> dict:
+    """Stage 1 initialisation from a Stage 0 run: state_dicts['model'] (raw weights), strict; the step counter is reset
+    (the Stage 1 curriculum starts at 0).                                                       # FABLE-REVIEW"""
+    import hashlib
+    from pathlib import Path
+
+    import dill
+    import torch
+    payload = torch.load(str(checkpoint), map_location='cpu', pickle_module=dill, weights_only=False)
+    state = dict(payload['state_dicts']['model'])
+    state['ksp_step'] = torch.zeros_like(state.get('ksp_step', torch.zeros((), dtype=torch.long)))
+    keys = policy.load_state_dict(state, strict=True)
+    policy._ksp_step_host = None
+    for p in policy.parameters():
+        p.requires_grad_(True)
+    policy.obs_encoder.set_stage(1)
+    h = hashlib.sha256()
+    with Path(checkpoint).open('rb') as f:
+        for block in iter(lambda: f.read(8 << 20), b''):
+            h.update(block)
+    return dict(checkpoint=str(checkpoint), checkpoint_sha256=h.hexdigest(),
+                missing=list(keys.missing_keys), unexpected=list(keys.unexpected_keys),
+                source_stage=OmegaConf.select(payload['cfg'], 'model.ksp9_train.stage', default=None))
+
+
+class KSP9TrainPolicyWorkspace(ResumableCrossEpisodeTrainPolicyWorkspace):
+    ksp_warm_start_report = None
+
+    def __init__(self, cfg, output_dir=None):
+        super().__init__(cfg, output_dir=output_dir)
+        init = OmegaConf.select(cfg, 'ksp9_init.checkpoint', default=None)
+        if init and not OmegaConf.select(cfg, 'training_state.from_state'):
+            if int(OmegaConf.select(cfg, 'model.ksp9_train.stage', default=1)) != 1:
+                raise ValueError('ksp9_init.checkpoint is for Stage 1 runs')
+            self.ksp_warm_start_report = warm_start_stage1(self.model, init)
+
+    def run(self):
+        import os
+        self._ksp_world_size = int(os.environ.get('WORLD_SIZE', '1'))
+        data = dict(DEFAULT_DATA9)
+        user = OmegaConf.select(self.cfg, 'ksp9_data', default=None)
+        if user is not None:
+            user = OmegaConf.to_container(user, resolve=True)
+            aug = dict(data['aug'])
+            aug.update(user.pop('aug', None) or {})
+            data.update(user)
+            data['aug'] = aug
+        KSP9CrossEpisodeBatchedByTaskDataset.data_config = data
+        expected = 'tsbpp.cross_episode_batching.BatchPairedCanonicalDataset'
+        if OmegaConf.select(self.cfg, 'task.dataset._target_') != expected:
+            raise ValueError(f'KSP9 workspace requires dataset _target_={expected}')
+        if self.cfg.training_state.from_state:
+            self._resume_preflight(self._ksp_world_size)
+        with ksp9_workspace_scope(self):
+            return native_workspace.TrainPolicyWorkspace.run(self)
+
+
+__all__ = ['ksp9_workspace_scope', 'warm_start_stage1', 'KSP9TrainPolicyWorkspace']

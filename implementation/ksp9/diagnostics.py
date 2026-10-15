@@ -1,0 +1,158 @@
+"""Offline v9 diagnostics (spec §3.4, §4, §8): pure numpy. Simulator labels appear ONLY here (teacher boundaries from
+ksp7.world, metrics only, never a loss).
+
+    boundary_match / recall_precision   learned event boundaries vs teacher boundaries (+-1 chunk, one-to-one)
+    boundary_jaccard                    boundaries of an augmented prompt mapped back to original chunks vs the clean
+                                        prompt's boundaries (tolerant Jaccard, +-1 chunk)                # FABLE-REVIEW
+    teacher_boundary_chunks             teacher event chunks of a demo from a ksp7.world WorldTrack
+    k_histogram                         K distribution per suite
+    inserted_attention_mass             attention mass on inserted (redundant) chunks
+    gate_a / gate_b                     the spec §8 gates evaluated on collected numbers
+    write_report                        JSON + markdown summary
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Dict, Iterable, List, Optional, Sequence
+
+import numpy as np
+
+GA = dict(jaccard=0.8, recall=0.8, k_acc=0.8, overshoot=0.15)
+GB = dict(clean_margin_pt=2.0, beta=0.1, inserted_mass=0.10, overshoot=0.20, step_time_ratio=1.25)
+
+
+# ------------------------------------------------------------------------------------------------ boundaries
+def boundary_match(pred: Sequence[int], ref: Sequence[int], tol: int = 1) -> List[tuple]:
+    """One-to-one matching of boundary chunks within +-tol (nearest first)."""
+    pred = [int(x) for x in pred]
+    ref = [int(x) for x in ref]
+    cand = sorted((abs(p - r), i, j) for i, p in enumerate(pred) for j, r in enumerate(ref) if abs(p - r) <= tol)
+    used_p, used_r, out = set(), set(), []
+    for d, i, j in cand:
+        if i not in used_p and j not in used_r:
+            used_p.add(i)
+            used_r.add(j)
+            out.append((i, j))
+    return out
+
+
+def recall_precision(pred: Sequence[int], ref: Sequence[int], tol: int = 1) -> Dict:
+    m = boundary_match(pred, ref, tol)
+    tp = len(m)
+    return dict(tp=tp, n_pred=len(pred), n_ref=len(ref), recall=tp / len(ref) if len(ref) else 1.0,
+                precision=tp / len(pred) if len(pred) else 1.0)
+
+
+def boundary_jaccard(clean: Sequence[int], augmented_mapped: Sequence[int], tol: int = 1) -> float:
+    """|matched| / (|A| + |B| - |matched|) with +-tol matching; 1.0 when both are empty."""
+    a = sorted(set(int(x) for x in clean))
+    b = sorted(set(int(x) for x in augmented_mapped))
+    if not a and not b:
+        return 1.0
+    t = len(boundary_match(a, b, tol))
+    return t / (len(a) + len(b) - t)
+
+
+def map_boundaries(boundaries: Sequence[int], src_chunk: Sequence[int]) -> List[int]:
+    """Boundaries (start chunks in the augmented prompt) -> original chunk index of the shown frame, deduplicated."""
+    src = np.asarray(src_chunk, np.int64)
+    return sorted(set(int(src[min(int(b), len(src) - 1)]) for b in boundaries))
+
+
+def teacher_boundary_chunks(track, actions: np.ndarray, ee_pos: Optional[np.ndarray] = None, chunk: int = 20,
+                            world_cfg: Optional[dict] = None) -> List[int]:
+    """Teacher event boundaries of one demo (ksp7.world teacher keys, FINAL excluded): the chunk AFTER the key's
+    post frame starts a new event (completion -> next event).                                     # FABLE-REVIEW"""
+    from ksp7 import world as W
+    cand = W.candidates(actions, world_cfg)
+    lab = W.world_labels(track, cand, world_cfg, actions=actions if ee_pos is not None else None, ee_pos=ee_pos)
+    out = []
+    for k in lab['teacher_order']:
+        if int(lab['teacher_kind'][k]) == W.KIND_FINAL:
+            continue
+        out.append(int(lab['post_steps'][k]) // int(chunk))
+    n = int(np.ceil(len(actions) / chunk))
+    return sorted(set(b for b in out if 0 < b < n))
+
+
+# ------------------------------------------------------------------------------------------------ distributions
+def k_histogram(Ks: Iterable[int], max_k: int = 12) -> Dict:
+    Ks = np.asarray(list(Ks), np.int64)
+    if not len(Ks):
+        return dict(n=0, median=None, mean=None, hist={})
+    hist = {str(k): int((np.minimum(Ks, max_k) == k).sum()) for k in range(1, max_k + 1) if (np.minimum(Ks, max_k) == k).any()}
+    return dict(n=int(len(Ks)), median=float(np.median(Ks)), mean=float(Ks.mean()), hist=hist)
+
+
+def inserted_attention_mass(attn_chunks: np.ndarray, inserted: np.ndarray) -> float:
+    """attn_chunks (C, n) per-call attention per prompt chunk (sinks excluded, rows may sum < 1); fraction of the
+    prompt-chunk mass on inserted chunks, averaged over calls."""
+    a = np.asarray(attn_chunks, np.float64)
+    m = np.asarray(inserted, bool)
+    tot = a.sum(1)
+    ok = tot > 0
+    if not ok.any() or not m.any():
+        return 0.0
+    return float((a[ok][:, m].sum(1) / tot[ok]).mean())
+
+
+# ------------------------------------------------------------------------------------------------ gates
+def gate_a(stats: Dict) -> Dict:
+    """stats: K_median_chain, K_median_combination, jaccard (min over pause/speed), recall, k_acc, overshoot."""
+    checks = dict(
+        K_chain_gt_combination=(stats.get('K_median_chain') is not None and stats.get('K_median_combination') is not None
+                                and stats['K_median_chain'] > stats['K_median_combination']),
+        jaccard=stats.get('jaccard') is not None and stats['jaccard'] >= GA['jaccard'],
+        teacher_recall=stats.get('recall') is not None and stats['recall'] >= GA['recall'],
+        k_star_accuracy=stats.get('k_acc') is not None and stats['k_acc'] >= GA['k_acc'],
+        overshoot=stats.get('overshoot') is not None and stats['overshoot'] < GA['overshoot'])
+    return dict(passed=all(checks.values()), checks=checks, thresholds=GA)
+
+
+def gate_b(stats: Dict) -> Dict:
+    """stats: clean, bpp_clean_2ep (percent), beta, inserted_mass, overshoot, step_time_ratio."""
+    checks = dict(
+        clean=(stats.get('clean') is not None and stats.get('bpp_clean_2ep') is not None
+               and stats['clean'] >= stats['bpp_clean_2ep'] - GB['clean_margin_pt']),
+        beta=stats.get('beta') is not None and stats['beta'] > GB['beta'],
+        inserted_mass=stats.get('inserted_mass') is not None and stats['inserted_mass'] < GB['inserted_mass'],
+        overshoot=stats.get('overshoot') is not None and stats['overshoot'] < GB['overshoot'],
+        step_time=stats.get('step_time_ratio') is not None and stats['step_time_ratio'] <= GB['step_time_ratio'])
+    out = dict(passed=all(checks.values()), checks=checks, thresholds=GB)
+    if stats.get('beta') is not None and stats['beta'] <= GB['beta']:
+        out['note'] = 'beta ~ 0: method-level failure (spec §8 G-b) - stop and diagnose (PE swamped by p_i? try PE scale)'
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ report
+def _fmt(x):
+    if x is None:
+        return 'n/a'
+    if isinstance(x, float):
+        return f'{x:.3f}'
+    return str(x)
+
+
+def write_report(out_dir, name: str, stats: Dict, gate: Optional[Dict] = None) -> Dict:
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rec = dict(stats=stats, gate=gate)
+    (out_dir / f'{name}.json').write_text(json.dumps(rec, indent=2, default=str) + '\n')
+    lines = [f'# {name}', '', '| metric | value |', '|---|---|']
+    for k, v in stats.items():
+        if isinstance(v, (dict, list)):
+            v = json.dumps(v, default=str)
+        lines.append(f'| {k} | {_fmt(v)} |')
+    if gate is not None:
+        lines += ['', f"**gate passed: {gate['passed']}**", '', '| check | pass |', '|---|---|']
+        lines += [f'| {k} | {v} |' for k, v in gate['checks'].items()]
+        if gate.get('note'):
+            lines += ['', gate['note']]
+    (out_dir / f'{name}.md').write_text('\n'.join(lines) + '\n')
+    return rec
+
+
+__all__ = ['GA', 'GB', 'boundary_match', 'recall_precision', 'boundary_jaccard', 'map_boundaries',
+           'teacher_boundary_chunks', 'k_histogram', 'inserted_attention_mass', 'gate_a', 'gate_b', 'write_report']

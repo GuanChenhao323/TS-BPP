@@ -1,0 +1,230 @@
+"""KSP v9 training batches (server only): R1 shared-prompt batching by task (one prompt D per batch, 100 query rows from
+OTHER episodes of the same task) + a PARTNER demonstration D' of the same task (spec §3.3 / §4), prompt tempo
+augmentation on D only (spec §5.2, ksp9.augment), and robot masks for the world branch (canonical_256 `*_robot_mask`).
+
+Batch additions (all tensors):
+    obs.prompt.metadata.ksp9_mask        (n, h, w) uint8 robot mask of every prompt chunk frame (world_mask on)
+    obs.prompt.metadata.ksp9_inserted    (n,) bool: chunk is mostly inserted redundancy (pause / retry), diagnostics
+    obs.prompt.metadata.ksp9_src_chunk   (n,) original chunk index of the shown frame (boundary Jaccard)
+    obs.prompt.metadata.ksp9_aug         (1,) int: 0 none, 1 pause, 2 speed, 3 retry, 4 mixed
+    ksp9_partner = {<world camera>: (n', 3, H, W) float, mask: (n', h, w) uint8}   D' chunk-start frames (no aug)
+    ksp9_query_mask                      (B, h, w) uint8 mask of each query row's LAST current agentview frame
+    ksp9_query                           {t (B,), episode (B,)} logical step / episode of every query row
+Identity prompts (no augmentation drawn) are the NATIVE prompt items, so the degenerate configuration with
+augmentation off is the R1 batch stream (plus side inputs the native loss ignores).
+Masks are read directly from the canonical HDF5 (data/<demo>/obs/<mask_key>) at the R1 logical -> stored frame map
+(causal contract obs_source_index), never through the replay buffer (it would load every mask into memory).
+"""
+
+from __future__ import annotations
+
+import weakref
+from typing import Dict, Optional
+
+import numpy as np
+import torch
+from torch.utils.data import DataLoader
+
+from behavior_prompting.common.pytorch_util import add_batch_dim, remove_batch_dim
+from tsbpp import cross_episode_batching as r1
+from tsbpp.cross_episode_batching import CrossEpisodeBatchedByTaskDataset
+
+from ksp.data.ksp_batching import _TaggedSubset, segment_raw_actions
+
+from . import augment as A
+
+AUG_CODES = dict(none=0, pause=1, speed=2, retry=3, mixed=4)
+
+DEFAULT_DATA9 = dict(
+    aug=dict(A.DEFAULT_AUG),       # prompt tempo augmentation (p_aug 0.5); p_aug 0 = off
+    partner=True,                  # load D' (needed for L_inv / L_loc; off only for the BPP regression / M0_tempo)
+    masks=True,                    # read robot masks (world_mask on)
+    mask_key='agentview_robot_mask',   # FABLE-REVIEW: confirm the data256 HDF5 key
+    world_key='agentview_rgb',
+    max_open_files=16,
+)
+
+
+class MaskReader:
+    """Robot masks straight from the canonical HDF5 files (small LRU of open handles; fork-safe: reopened lazily)."""
+
+    def __init__(self, replay, mask_key: str, max_open: int = 16):
+        self.replay, self.key, self.max_open = replay, mask_key, int(max_open)
+        self._files: Dict[str, object] = {}
+        self._order = []
+        self._pid = None
+        self.uid_to_pos = {e.episode_uid: i for i, e in enumerate(replay.episodes)}
+
+    def _file(self, path):
+        import os
+        import h5py
+        if self._pid != os.getpid():
+            self._files, self._order, self._pid = {}, [], os.getpid()
+        f = self._files.get(path)
+        if f is None:
+            f = h5py.File(path, 'r')
+            self._files[path] = f
+            self._order.append(path)
+            if len(self._order) > self.max_open:
+                old = self._order.pop(0)
+                try:
+                    self._files.pop(old).close()
+                except Exception:
+                    pass
+        return f
+
+    def stored_index(self, uid: str, logical: np.ndarray) -> np.ndarray:
+        logical = np.asarray(logical, np.int64)
+        try:
+            rec = self.replay.get_causal_indices(uid)
+        except (ValueError, AttributeError):
+            return logical
+        src = np.asarray(rec.obs_source_index, np.int64)
+        return src[np.clip(logical, 0, len(src) - 1)]
+
+    def read(self, uid: str, logical_frames) -> np.ndarray:
+        """(F, h, w) uint8 masks at logical frames of episode `uid` (order and duplicates preserved)."""
+        ep = self.replay.episodes[self.uid_to_pos[uid]]
+        idx = self.stored_index(uid, logical_frames)
+        ds = self._file(ep.path)[f'data/{ep.demo_key}/obs/{self.key}']
+        uniq, inv = np.unique(idx, return_inverse=True)
+        vals = np.asarray(ds[uniq])
+        if vals.ndim == 4:                      # (F, h, w, 1)
+            vals = vals[..., 0]
+        return (vals[inv] > 0).astype(np.uint8)
+
+
+def augmented_prompt(sampler, task_idx: int, cp) -> dict:
+    """Prompt dict of a ChunkedPrompt (mirror of ksp.data.ksp_batching.warped_pair_prompt with an explicit cp)."""
+    rb = sampler.replay_buffer
+    length = int(rb.task_lengths[task_idx])
+    start = int(rb.task_data_ends[task_idx]) - length
+    lstart = int(rb.task_labels_ends[task_idx]) - length
+    frames = np.asarray(cp.frames, np.int64)
+    n = len(frames)
+    chunk_n = int(sampler.shape_meta['prompt_chunk_n_actions'])
+    at = sampler.sample_prompting_data(start + frames, lstart + frames, None, multi_step=False,
+                                       trim_to_sequence_length=False, downsample_obs_by_chunk=False)
+    prompt = {'obs': at['obs'], 'action': np.asarray(cp.actions, np.float32).reshape(n * chunk_n, -1)}
+    if 'labels' in at:
+        prompt['labels'] = at['labels']
+    prompt['metadata'] = {'task_indices': np.array([task_idx]),
+                          'episode_indices': np.array([sampler.task_to_episode_idxs[task_idx]])}
+    prompt = add_batch_dim(prompt)
+    prompt = sampler.prompt_action_chunker.chunk_prompt(prompt, obs_predownsampled=True)
+    return remove_batch_dim(prompt)
+
+
+class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
+    """Set `data_config` (class attribute) through ksp9.workspace before construction."""
+
+    data_config: Optional[dict] = None
+    supports_weighted_prompt_choice = True
+    _live_ref = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        cfg = dict(DEFAULT_DATA9)
+        cfg.update(self.data_config or {})
+        aug = dict(A.DEFAULT_AUG)
+        aug.update(cfg.get('aug') or {})
+        cfg['aug'] = aug
+        self.cfg9 = cfg
+        self._masks = MaskReader(self.dataset.replay_buffer, cfg['mask_key'], cfg['max_open_files']) if cfg['masks'] else None
+        KSP9CrossEpisodeBatchedByTaskDataset._live_ref = weakref.ref(self)
+
+    @classmethod
+    def live(cls):
+        ref = cls._live_ref
+        return ref() if ref is not None else None
+
+    # ------------------------------------------------------------------------------------------- pieces
+    def _rng(self) -> np.random.Generator:
+        return np.random.default_rng(int(torch.randint(0, 2 ** 31 - 1, (1,)).item()))
+
+    def _prompt(self, prompt_index: int, rng: np.random.Generator):
+        """-> (prompt dict, logical chunk frames (n,), meta dict)."""
+        sampler = self.prompt_dataset.sampler
+        task_idx = int(self._prompt_indices[prompt_index])
+        cp, rec = (None, dict(kind='none'))
+        if rng is not None:
+            cp, rec = A.sample(segment_raw_actions(sampler, task_idx), rng, self.cfg9['aug'])
+        if cp is None:
+            prompt = self.prompt_dataset[int(prompt_index)]['obs']['prompt']
+            n = int(np.asarray(prompt['action']).reshape(-1, int(sampler.shape_meta['prompt_chunk_n_actions']),
+                                                           10).shape[0])
+            frames = np.arange(n, dtype=np.int64) * int(sampler.shape_meta['prompt_chunk_n_actions'])
+            inserted = np.zeros(n, bool)
+            src = np.arange(n, dtype=np.int64)
+        else:
+            prompt = augmented_prompt(sampler, task_idx, cp)
+            frames = np.asarray(cp.frames, np.int64)
+            inserted = A.inserted_chunk_mask(cp)
+            src = A.chunk_source_chunks(cp)
+        meta = prompt.setdefault('metadata', {})
+        meta['ksp9_inserted'] = torch.as_tensor(inserted)
+        meta['ksp9_src_chunk'] = torch.as_tensor(src)
+        meta['ksp9_aug'] = torch.as_tensor([AUG_CODES[rec['kind']]])
+        return prompt, frames, rec
+
+    def _partner(self, task_name, prompt_episode: int):
+        """D': another prompt demonstration of the same task (different episode UID), native chunk frames."""
+        _, _, prompt_indices, prompt_episodes = self._plans[task_name]
+        uid = self._episode_uids[prompt_episode]
+        others = np.flatnonzero(self._episode_uids[prompt_episodes] != uid)
+        if len(others) == 0:
+            return None
+        j = int(others[torch.randint(0, len(others), (1,)).item()])
+        item = self.prompt_dataset[int(prompt_indices[j])]['obs']['prompt']
+        img = item['obs'][self.cfg9['world_key']]
+        img = torch.as_tensor(np.asarray(img)) if not isinstance(img, torch.Tensor) else img
+        n = int(img.shape[0])
+        frames = np.arange(n, dtype=np.int64) * int(self.prompt_dataset.sampler.shape_meta['prompt_chunk_n_actions'])
+        out = {self.cfg9['world_key']: img}
+        if self._masks is not None:
+            out['mask'] = torch.as_tensor(self._masks.read(str(self._episode_uids[prompt_episodes[j]]), frames))
+        return out
+
+    # ------------------------------------------------------------------------------------------- item
+    def __getitem__(self, idx):
+        self._check_snapshot()
+        task_name = self.dataset_index_to_task_name[idx]
+        query_indices, query_episodes, prompt_indices, prompt_episodes = self._plans[task_name]
+        choice = self._choose_prompt(task_name)
+        prompt_episode = prompt_episodes[choice]
+        prompt_uid = self._episode_uids[prompt_episode]
+        same_uid = self._episode_uids == prompt_uid
+        eligible = query_indices[~same_uid[query_episodes]]
+        # draw only when augmenting: with p_aug = 0, no partner and no masks the torch RNG stream (and therefore the
+        # batch stream) is exactly R1's (bpp_r1_regression)
+        rng = self._rng() if float(self.cfg9['aug']['p_aug']) > 0 else None
+        prompt, frames, _ = self._prompt(int(prompt_indices[choice]), rng)
+        if self._masks is not None:
+            prompt['metadata']['ksp9_mask'] = torch.as_tensor(self._masks.read(str(prompt_uid), frames))
+        prompt_dataset_index = int(prompt_indices[choice])
+        token = r1._query_batch_read.set(True)
+        try:
+            batch = next(iter(DataLoader(_TaggedSubset(self.dataset, eligible.tolist()), **self.dataloader_config)))
+        finally:
+            r1._query_batch_read.reset(token)
+        if 'prompt' in batch['obs']:
+            raise ValueError('Shared batch received an unexpected per-sample prompt')
+        rows = batch['metadata']['ksp_query_index']
+        rows = rows.tolist() if hasattr(rows, 'tolist') else list(rows)
+        trip = np.asarray([self._query_indices[r][:3] for r in rows], dtype=np.int64)
+        batch['ksp9_query'] = {'t': torch.as_tensor(trip[:, 0]), 'episode': torch.as_tensor(trip[:, 1])}
+        if self._masks is not None:
+            # FABLE-REVIEW: the LAST current frame of query row (t, episode) is logical frame t (native sampler window
+            # [t - 1, t]); verified against the pixels by tools/ksp9/checks/k9_p0_data_checks.py (check m)
+            qm = [self._masks.read(str(self._episode_uids[int(ep)]), [int(t)])[0] for t, ep, _ in trip]
+            batch['ksp9_query_mask'] = torch.as_tensor(np.stack(qm))
+        if self.cfg9['partner']:
+            part = self._partner(task_name, prompt_episode)
+            if part is not None:
+                batch['ksp9_partner'] = part
+        batch['obs']['prompt'] = add_batch_dim(prompt)
+        batch['metadata']['task_name'] = task_name
+        return batch
+
+
+__all__ = ['DEFAULT_DATA9', 'AUG_CODES', 'MaskReader', 'augmented_prompt', 'KSP9CrossEpisodeBatchedByTaskDataset']
