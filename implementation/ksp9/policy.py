@@ -39,12 +39,15 @@ from . import config as C
 from . import events as E
 from . import locate as L
 from . import match as M
+from . import plateau as Pl
 from .pe import TaskPE, normalized_event_index
 from .world import WorldFeatures, WorldProjector, fill_masked
 
 KSP9_PREFIX = 'ksp9_'
 MASK_META = 'ksp9_mask'
 STAGE0_TRAINABLE = ('ksp9_world.', 'ksp9_gate.', 'ksp9_comp.')   # v9.1: ksp9_world has no parameter when fixed
+STAGE0_TRAINABLE_PLATEAU = ('ksp9_world.', 'ksp9_plateau.')     # v9.2 §15.3.5: emissions, sigmas, switch logits
+WORLD_META = 'ksp9_world'                                        # v9.2 robot-invisible world images of the prompt
 
 
 def _rank() -> int:
@@ -123,9 +126,17 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                 self.ksp9_world = WorldFeatures(dv, n_patches, int(cfg['fixed_layout_dim']), int(cfg['fixed_seed']),
                                                 trainable=cfg['world_proj'] == 'trainable')
                 d_w = self.ksp9_world.d_out
-            self.ksp9_gate = GateMLP(3 * d_w + 1 + int(cfg['topk_change']), int(cfg['gate_hidden']),
-                                     float(cfg['gate_bias_init']))
-            self.ksp9_comp = L.EffectComparator(d_w, int(cfg['comp_hidden']))
+            self.extractor = cfg['extractor']
+            if self.extractor == 'plateau':
+                self.ksp9_plateau = Pl.PlateauEmission(
+                    3 + int(cfg['topk_change']), int(cfg['plateau_hidden']), float(cfg['plateau_log_sig_s']),
+                    float(cfg['plateau_log_ratio']), float(cfg['plateau_p_pt']), float(cfg['plateau_p_tp']),
+                    float(cfg['plateau_r_max']), float(np.log(cfg['plateau_sig_min'])))
+                self.ksp9_comp = L.EffectComparator(d_w, int(cfg['comp_hidden']), n_extra=4)
+            else:
+                self.ksp9_gate = GateMLP(3 * d_w + 1 + int(cfg['topk_change']), int(cfg['gate_hidden']),
+                                         float(cfg['gate_bias_init']))
+                self.ksp9_comp = L.EffectComparator(d_w, int(cfg['comp_hidden']))
             self.ksp9_beta = L.BetaBias(float(cfg['beta_init']))
             self.register_buffer('ksp9_coords', torch.as_tensor(E.patch_coords(self.ksp9_world.grid),
                                                                 dtype=torch.float32), persistent=False)
@@ -136,6 +147,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         self.vit_frozen = False                  # Stage 0
         self.prompt_mask: Optional[torch.Tensor] = None     # eval: (n, h, w) masks of the prompt frames
         self.current_mask: Optional[torch.Tensor] = None    # eval: (B, h, w) mask of the current agentview frame
+        self.prompt_world: Optional[torch.Tensor] = None    # eval (v9.2): (n, 3, H, W) robot-invisible prompt frames
+        self.current_world_img: Optional[torch.Tensor] = None   # eval (v9.2): (B, 3, H, W) robot-invisible current frame
+        self.world_fallbacks = 0                 # invisible renders missing -> masked fallback (counted, warned)
         self.missing_mask_calls = 0
         self.allow_missing_masks = False         # plumbing smokes only; counted in missing_mask_calls
         self.ema = L.EffectEMA(int(cfg['ema_span']))
@@ -152,11 +166,13 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
     def set_stage(self, stage: int) -> None:
         """Stage 0: only the world projector, gates and comparator train (ViT and everything else frozen)."""
         self.vit_frozen = int(stage) == 0
+        self.ksp9_stage = int(stage)
         if int(stage) == 0:
             if not self.use_events:
                 raise ValueError('Stage 0 needs the event branch (prompt_pe=task or bias=on)')
+            prefixes = STAGE0_TRAINABLE_PLATEAU if getattr(self, 'extractor', 'gates') == 'plateau' else STAGE0_TRAINABLE
             for name, p in self.named_parameters():
-                p.requires_grad_(name.startswith(STAGE0_TRAINABLE))
+                p.requires_grad_(name.startswith(prefixes))
 
     def _transform(self, key: str, imgs, augment: bool):
         """Apply the camera's BPP transform to one or more image batches of equal size with IDENTICAL random
@@ -209,10 +225,27 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             raise ValueError(f'prompt mask has {mask.shape[0]} frames, prompt has {n} chunks')
         return mask
 
-    def _world_images(self, img: torch.Tensor, mask: Optional[torch.Tensor]) -> torch.Tensor:
+    def _world_images(self, img: torch.Tensor, mask: Optional[torch.Tensor], world=None) -> torch.Tensor:
+        """World images for the world branch: the supplied robot-invisible renders (v9.2, resized to img), else the
+        arm-masked + filled image (masked mode / fallback), else the raw image (world_mask off)."""
         cfg = self.ksp9_cfg
+        if world is not None:
+            world = torch.as_tensor(world, device=img.device).to(img.dtype).reshape(-1, *img.shape[1:2],
+                                                                                   *world.shape[-2:])
+            if world.shape[0] != img.shape[0]:
+                raise ValueError(f'{world.shape[0]} world images for {img.shape[0]} frames')
+            if world.shape[-2:] != img.shape[-2:]:
+                world = F.interpolate(world.float(), size=img.shape[-2:], mode='bilinear', align_corners=False
+                                      ).to(img.dtype)
+            return world
         if cfg['world_mask'] == 'off':
             return img
+        if cfg.get('world_image', 'masked') == 'invisible':
+            self.world_fallbacks += 1
+            if self.world_fallbacks in (1, 10, 100, 1000):
+                import warnings
+                warnings.warn(f'KSP9 world_image=invisible but no robot-invisible render was supplied '
+                              f'({self.world_fallbacks} times): falling back to mask + fill')
         if mask is None:
             self.missing_mask_calls += 1
             if not self.allow_missing_masks:
@@ -237,12 +270,23 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         Wp = self.ksp9_world.ln(patches.to(self.ksp9_world.ln.weight.dtype)).float()
         return W, Wp
 
-    def world_vectors(self, img: torch.Tensor, mask: Optional[torch.Tensor], augment: bool):
-        """Arm-masked world images -> (w_bar (N, d_w), patch features (N, P, C))."""
-        return self._world_from_tokens(self._vit_tokens(self.world_key, self._world_images(img, mask), augment))
+    def world_vectors(self, img: torch.Tensor, mask: Optional[torch.Tensor], augment: bool, world=None):
+        """World images (invisible renders or arm-masked) -> (w_bar (N, d_w), patch features (N, P, C))."""
+        return self._world_from_tokens(self._vit_tokens(self.world_key, self._world_images(img, mask, world), augment))
 
     def events(self, W: torch.Tensor, Wp: torch.Tensor, stochastic: bool) -> dict:
         cfg = self.ksp9_cfg
+        if getattr(self, 'extractor', 'gates') == 'plateau':
+            feats = Pl.window_features(W, Wp, int(cfg['topk_change']))
+            em = self.ksp9_plateau(feats)
+            ev = Pl.extract(W, em, self.ksp9_plateau.logit_pt, self.ksp9_plateau.logit_tp, Wp=Wp,
+                            coords=self.ksp9_coords, Wfix=W.detach())
+            ls, _ = self.ksp9_plateau.sigmas()
+            ev['sigma0'] = feats['sigma0']
+            ev['band'] = float(cfg['band_c']) * float(torch.exp(ls.detach())) * feats['sigma0']
+            ev['polylines'] = L.transit_polylines(W.detach(), ev['phase'], ev['k'], ev['pre'].detach())
+            ev['boundaries'] = ev['edges']
+            return ev
         feats = E.gate_features(W, Wp, int(cfg['topk_change']))
         la = self.ksp9_gate(feats) if W.shape[0] > 1 else W.new_zeros(0)
         return E.extract(W, la, stochastic=stochastic, cfg=dict(cfg, lambda_g=1.0), Wp=Wp, coords=self.ksp9_coords)
@@ -264,7 +308,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         for key in self.rgb_keys:
             img = obs[key][0]
             if key == self.world_key and self.use_events:
-                wimg = self._world_images(img, self._mask_for(meta, n, device))
+                pw = meta.get(WORLD_META) if isinstance(meta, dict) else None
+                pw = self.prompt_world if pw is None else pw
+                wimg = self._world_images(img, None if pw is not None else self._mask_for(meta, n, device), pw)
                 if content:
                     x_raw, x_world = self._transform(key, [img, wimg], augment=True)
                     out = self._vit_forward(key, torch.cat([x_raw, x_world], 0))
@@ -306,17 +352,43 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         return comp
 
     # ------------------------------------------------------------------------------------------- B': read
-    def current_world(self, receding: dict, mask: Optional[torch.Tensor]) -> torch.Tensor:
+    def current_world(self, receding: dict, mask: Optional[torch.Tensor], world=None) -> torch.Tensor:
         """w_t from the LAST current agentview frame (masked). Training: the train augmentation with its own draw
         (the native current-obs path draws its augmentation internally, so it cannot be shared with the raw current
         image; w_t only feeds the comparator); evaluation: the deterministic eval transform.     # FABLE-REVIEW"""
         img = receding[self.world_key][:, -1]
-        w, _ = self.world_vectors(img, None if mask is None else torch.as_tensor(mask, device=img.device),
-                                  augment=self.training)
+        if world is None and not self.training:
+            world = self.current_world_img
+        w, _ = self.world_vectors(img, None if (mask is None or world is not None) else torch.as_tensor(mask, device=img.device),
+                                  augment=self.training, world=world)
         return w
 
+    def plateau_localize(self, wt: torch.Tensor, ev: dict, use_ema: bool = False) -> dict:
+        """v9.2 (spec §15.3.6): geometric localisation (parameter-free) refined by the comparator MLP, which receives
+        the geometric distances / rho as extra inputs. Stage 0 (and geometric mode): k* / rho_t are the geometric
+        ones (no parameters, spec §15.3.6). Stage 1: k* = first unmet event of the comparator; rho_t = arc-length
+        fraction on transit k* (0 inside the plateau band)."""
+        geo = L.geometric_localize(wt.detach(), ev['pre'].detach(), ev['polylines'], ev['band'])
+        extra = torch.as_tensor(L.geometric_features(geo, ev['band']), device=wt.device, dtype=torch.float32)
+        s = self.ksp9_comp(wt, ev['pre'], ev['post'], ev['reg'], extra)
+        s_raw = s
+        if use_ema:
+            s = self.ema(s.detach())
+        if getattr(self, 'ksp9_stage', 1) == 0:
+            k_star = np.asarray(geo['k_star'], np.int64)
+            pi = F.one_hot(torch.as_tensor(k_star, device=wt.device), s.shape[1]).float()
+            rho = torch.as_tensor(geo['rho_t'], device=wt.device, dtype=torch.float32)
+            return dict(pi=pi, k_star=k_star, rho_t=rho, s=s, s_raw=s_raw, geo=geo)
+        pi = L.first_unmet(s)
+        k_star = pi.detach().argmax(1).cpu().numpy().astype(np.int64)
+        B = len(k_star)
+        inb = geo['d_plateau'][np.arange(B), k_star] <= ev['band']
+        rho = np.where(inb, 0.0, geo['rho_transit'][np.arange(B), k_star])
+        return dict(pi=pi, k_star=k_star, rho_t=torch.as_tensor(rho, device=wt.device, dtype=torch.float32), s=s,
+                    s_raw=s_raw, geo=geo)
+
     def read(self, receding: dict, comp: dict, *, mask: Optional[torch.Tensor] = None, need_weights: bool = False,
-             average_attn_weights: bool = False, use_ema: bool = False):
+             average_attn_weights: bool = False, use_ema: bool = False, world=None):
         cfg = self.ksp9_cfg
         prompt_receding_tokens, receding_tokens = self.obs_encoder(receding)
         B = receding_tokens.shape[0]
@@ -328,12 +400,16 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         loc = None
         if self.use_events and cfg['bias'] == 'on':
             ev = comp['ev']
-            wt = self.current_world(receding, mask)
-            s = self.ksp9_comp(wt, ev['pre'], ev['post'], ev['reg'])                 # (B, K)
-            s_raw = s
-            if use_ema:
-                s = self.ema(s.detach())
-            loc = L.localize(wt, s, ev['pre'], ev['post'])
+            wt = self.current_world(receding, mask, world)
+            if getattr(self, 'extractor', 'gates') == 'plateau':
+                loc = self.plateau_localize(wt, ev, use_ema)
+                s, s_raw = loc['s'], loc['s_raw']
+            else:
+                s = self.ksp9_comp(wt, ev['pre'], ev['post'], ev['reg'])                 # (B, K)
+                s_raw = s
+                if use_ema:
+                    s = self.ema(s.detach())
+                loc = L.localize(wt, s, ev['pre'], ev['post'])
             d = L.task_distance(comp['k'].float(), comp['rho'], loc['k_star'], loc['rho_t'], float(cfg['dist_a']),
                                 float(cfg['dist_b']))
             beta = self.ksp9_beta.beta()
@@ -361,7 +437,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
     # ------------------------------------------------------------------------------------------- training
     def forward_train(self, nobs: dict, *, partner_img: Optional[torch.Tensor] = None,
                       partner_mask: Optional[torch.Tensor] = None, query_mask: Optional[torch.Tensor] = None,
-                      diffusion: bool = True, train_cfg: Optional[dict] = None, match_mode: Optional[str] = None):
+                      diffusion: bool = True, train_cfg: Optional[dict] = None, match_mode: Optional[str] = None,
+                      partner_world=None, query_world=None, static_mask=None):
         """-> (global_cond or None, losses {name: tensor}, diag {name: float})."""
         tc = C.resolve_train(train_cfg)
         prompt = nobs['prompt']
@@ -371,6 +448,11 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             cond, _, _ = self.read(receding, comp)
             zero = cond.sum() * 0.0
             return cond, dict(l_rec=zero, l_inv=zero, l_gate=zero, l_loc=zero), dict(n=float(comp['n']))
+        if getattr(self, 'extractor', 'gates') == 'plateau':
+            return self._forward_train_plateau(nobs, comp, tc, partner_img=partner_img, partner_mask=partner_mask,
+                                               partner_world=partner_world, query_mask=query_mask,
+                                               query_world=query_world, static_mask=static_mask,
+                                               diffusion=diffusion, match_mode=match_mode)
         ev = comp['ev']
         W = comp['W']
         losses, diag = {}, {}
@@ -423,6 +505,71 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                             rho_t_mean=float(loc['rho_t'].detach().mean()))
         return cond, losses, diag
 
+    def _forward_train_plateau(self, nobs, comp, tc, *, partner_img, partner_mask, partner_world, query_mask,
+                               query_world, static_mask, diffusion, match_mode):
+        """v9.2 losses (spec §15.3.5): L_seq (both demos) + L_static (pause-inserted chunks of D) + L_inv over plateau
+        descriptors (forced monotone -> adaptive mu, unmatched weighted by plateau existence) + L_loc (Stage 1 only:
+        the comparator is not trained in Stage 0)."""
+        ev, W = comp['ev'], comp['W']
+        n = float(comp['n'])
+        zero = W.sum() * 0.0
+        losses = dict(l_rec=zero, l_gate=zero)
+        losses['l_seq'] = -ev['logZ'] / n
+        losses['l_static'] = zero if static_mask is None else Pl.static_loss(ev['qP'], static_mask)
+        ls, lc = self.ksp9_plateau.sigmas()
+        diag = dict(K=float(ev['K_hard']), K_soft=float(ev['K_soft']), n=n, n_edges=float(len(ev['edges'])),
+                    sigma_s=float(torch.exp(ls)), sigma_c=float(torch.exp(lc)), sigma0=float(ev['sigma0']),
+                    p_pt=float(torch.sigmoid(self.ksp9_plateau.logit_pt)),
+                    p_tp=float(torch.sigmoid(self.ksp9_plateau.logit_tp)), qP_mean=float(ev['qP'].mean()))
+        if static_mask is not None and np.asarray(static_mask).any():
+            diag['qP_static'] = float(ev['qP'][torch.as_tensor(np.flatnonzero(np.asarray(static_mask)),
+                                                               device=W.device)].mean())
+        stage1 = int(tc['stage']) == 1
+        K = int(ev['K_hard'])
+        rows_s, rows_t, rows_m = [], [], []
+        if stage1 and tc['loc_self']:
+            loc_self = self.plateau_localize(W, ev)
+            tgt, mk, _ = L.comparator_targets(ev['k'], ev['rho'].detach(), None, K)
+            rows_s.append(loc_self['s']); rows_t.append(tgt); rows_m.append(mk)
+        losses['l_inv'] = zero
+        if partner_img is not None or partner_world is not None:
+            img = partner_img if partner_img is not None else partner_world
+            Wb, Wpb = self.world_vectors(img, None if partner_world is not None else partner_mask, augment=True,
+                                         world=partner_world)
+            evb = self.events(Wb, Wpb, self.training)
+            if tc['events_on_partner']:
+                losses['l_seq'] = 0.5 * (losses['l_seq'] - evb['logZ'] / float(Wb.shape[0]))
+            inv = M.inv_loss(ev, evb, dict(tc, lambda_state=float(tc['plateau_lambda_state'])), W, Wb,
+                             mode=match_mode or C.match_mode_at(int(tc['stage']), 1.0, tc))
+            losses['l_inv'] = inv['loss']
+            r2p = M.partner_to_prompt(inv['pairs'], int(evb['K_hard']))
+            tgt, mk, kh = L.comparator_targets(evb['k'], evb['rho'].detach(), r2p, K)
+            geo = L.geometric_localize(Wb.detach(), ev['pre'].detach(), ev['polylines'], ev['band'])
+            e = geo['k_star'][mk] - kh[mk]
+            diag.update(K_partner=float(evb['K_hard']), inv_matched=float(len(inv['pairs'])),
+                        inv_unmatched=float(inv['unmatched_a'].sum() + inv['unmatched_b'].sum()),
+                        inv_inversions=float(inv['n_inversions']), match_mode=inv['mode'], mu_eff=inv['mu_eff'],
+                        matched_cost_median=inv['matched_cost_median'], n_unmatched=float(inv['n_unmatched']),
+                        geo_acc=float((e == 0).mean()) if len(e) else None,
+                        geo_overshoot=float((e > 0).mean()) if len(e) else None, loc_rows=float(mk.sum()))
+            if stage1:
+                loc_b = self.plateau_localize(Wb, ev)
+                rows_s.append(loc_b['s']); rows_t.append(tgt); rows_m.append(mk)
+                met = L.localization_metrics(loc_b['s'].detach(), kh, mk)
+                diag.update(loc_acc=met['acc'], loc_overshoot=met['overshoot'])
+        if rows_s:
+            losses['l_loc'] = L.loc_loss(torch.cat(rows_s, 0), np.concatenate(rows_t, 0), np.concatenate(rows_m, 0))
+        else:
+            losses['l_loc'] = zero
+        cond = None
+        if diffusion:
+            receding = {k: v for k, v in nobs.items() if k != 'prompt'}
+            cond, _, loc = self.read(receding, comp, mask=query_mask, world=query_world)
+            if loc is not None:
+                diag.update(beta=float(loc['beta'].detach()), k_star_mean=float(np.mean(loc['k_star'])),
+                            rho_t_mean=float(loc['rho_t'].detach().mean()))
+        return cond, losses, diag
+
     # ------------------------------------------------------------------------------------------- BPP interface
     def forward(self, obs_dict: Dict[str, torch.Tensor], need_weights: bool = False,
                 average_attn_weights: bool = False, *args, **kwargs):
@@ -460,7 +607,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             ev = comp['ev']
             info.update(K=int(ev['K_hard']), k=np.asarray(ev['k']).tolist(),
                         rho=[round(float(x), 4) for x in ev['rho'].detach().float().cpu().numpy()],
-                        boundaries=E.boundaries(ev).tolist())
+                        boundaries=(np.asarray(ev['edges']).tolist() if 'edges' in ev else E.boundaries(ev).tolist()))
         self.compiled_info = info
         self.is_prompted = True
 
@@ -629,16 +776,32 @@ class KSP9Policy(DiffusionUnetPolicy):
         qmask = batch.get('ksp9_query_mask')
         prompt_meta = batch['obs']['prompt'].get('metadata', {}) or {}
         pmask = prompt_meta.get(MASK_META)
+        pworld = prompt_meta.get(WORLD_META)                     # v9.2 robot-invisible renders (ksp9.data)
+        qworld = batch.get('ksp9_query_world')
+        static = prompt_meta.get('ksp9_static')
         if enc.ksp9_cfg['world_mask'] == 'on':
-            if pmask is None or (sched['diffusion'] and enc.ksp9_cfg['bias'] == 'on' and qmask is None):
-                raise ValueError('world_mask=on needs prompt masks (prompt metadata ksp9_mask) and query masks '
-                                 '(batch ksp9_query_mask) from ksp9.data')
+            need_q = sched['diffusion'] and enc.ksp9_cfg['bias'] == 'on'
+            if (pmask is None and pworld is None) or (need_q and qmask is None and qworld is None):
+                raise ValueError('world_mask=on needs world images (prompt metadata ksp9_world / batch '
+                                 'ksp9_query_world) or robot masks (ksp9_mask / ksp9_query_mask) from ksp9.data')
+        wnorm = self.normalizer.get_prompt_normalizer()
+        key = enc.world_key
+
+        def norm_world(x, prompt_side=True):
+            if x is None:
+                return None
+            x = torch.as_tensor(x)
+            if x.dtype == torch.uint8:                           # ksp9.data ships uint8 CHW renders
+                x = x.float() / 255.0
+            x = x.reshape(-1, *x.shape[-3:])
+            return (wnorm if prompt_side else self.normalizer).normalize({key: x})[key]
         native = strip_ksp9(batch)
         nobs = normalize_obs_with_optional_prompt(native['obs'], self.normalizer)
         nobs = dict(nobs)
         nobs['prompt'] = dict(nobs['prompt'])
-        nobs['prompt']['metadata'] = dict(nobs['prompt'].get('metadata', {}) or {}, **{MASK_META: pmask})
-        pimg = pm = None
+        nobs['prompt']['metadata'] = dict(nobs['prompt'].get('metadata', {}) or {}, **{MASK_META: pmask,
+                                                                                   WORLD_META: norm_world(pworld)})
+        pimg = pm = pw = None
         if partner is not None:
             key = enc.world_key
             pimg = self.normalizer.get_prompt_normalizer().normalize({key: partner[key]})[key]
@@ -646,12 +809,18 @@ class KSP9Policy(DiffusionUnetPolicy):
             pm = partner.get('mask')
             if pm is not None:
                 pm = pm.reshape(-1, *pm.shape[-2:])
+            pw = norm_world(partner.get('world'))
+        if static is not None:
+            static = np.asarray(torch.as_tensor(static).reshape(-1).cpu().numpy()).astype(bool)
         cond, losses, diag = enc.forward_train(nobs, partner_img=pimg, partner_mask=pm,
                                                query_mask=None if qmask is None else qmask.reshape(-1, *qmask.shape[-2:]),
                                                diffusion=bool(sched['diffusion']), train_cfg=c,
-                                               match_mode=sched['match_mode'])
+                                               match_mode=sched['match_mode'], partner_world=pw,
+                                               query_world=norm_world(qworld, prompt_side=False), static_mask=static)
+        zero = losses['l_inv'] * 0.0
         loss = (float(c['lambda_rec']) * losses['l_rec'] + float(c['lambda_inv']) * losses['l_inv']
-                + losses['l_gate'] + float(c['lambda_loc']) * losses['l_loc'])
+                + losses['l_gate'] + float(c['lambda_loc']) * losses['l_loc']
+                + float(c['lambda_seq']) * losses.get('l_seq', zero) + float(c['lambda_static']) * losses.get('l_static', zero))
         l_diff = None
         if sched['diffusion']:
             l_diff = self.diffusion_loss(cond, native)

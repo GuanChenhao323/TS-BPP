@@ -47,6 +47,9 @@ DEFAULT_DATA9 = dict(
     partner=True,                  # load D' (needed for L_inv / L_loc; off only for the BPP regression / M0_tempo)
     masks=True,                    # read robot masks (world_mask on)
     query_masks=True,              # masks of the query rows' current frames (Stage 1 with bias on; off in Stage 0)
+    # v9.2 world image (spec §15.3.1): 'invisible' = robot-invisible renders (prompt, partner and - with query_masks -
+    # query frames); missing key -> LOUD warning and the mask path. 'masked' = v9.0/v9.1 masks only.
+    world_image='invisible', world_hdf5_key='agentview_world_256',
     # logical frame of a query row's CURRENT (last) obs frame = sampler row 'within' + query_frame_offset; measured
     # deterministically by tools/ksp9/checks/k9_p0_data_checks.py check q (spec §14.5), which fails on a mismatch
     query_frame_offset=0,
@@ -112,6 +115,29 @@ class MaskReader:
         return mask_to_image_orientation((vals[inv] > 0).astype(np.uint8))
 
 
+class WorldImageReader(MaskReader):
+    """v9.2 robot-invisible world images (obs/agentview_world_256, tools/data256/render256.py --robot-invisible) at
+    logical frames -> (F, 3, H, W) uint8, flipped to the loader orientation like the masks (the policy converts to
+    float / 255 and applies the prompt normaliser)."""
+
+    def read(self, uid: str, logical_frames) -> np.ndarray:
+        ep = self.replay.episodes[self.uid_to_pos[uid]]
+        idx = self.stored_index(uid, logical_frames)
+        ds = self._file(map_path(ep.path, self.root_map))[f'data/{ep.demo_key}/obs/{self.key}']
+        uniq, inv = np.unique(idx, return_inverse=True)
+        vals = np.asarray(ds[uniq])[inv]                                      # (F, H, W, 3) raw convention
+        vals = mask_to_image_orientation(vals.transpose(0, 3, 1, 2))           # flip H like the loader, CHW
+        return np.ascontiguousarray(vals.astype(np.uint8))
+
+    def available(self) -> bool:
+        """The key exists in the file of the first episode (rendering is per task file)."""
+        try:
+            ep = self.replay.episodes[0]
+            return f'data/{ep.demo_key}/obs/{self.key}' in self._file(map_path(ep.path, self.root_map))
+        except Exception:
+            return False
+
+
 def augmented_prompt(sampler, task_idx: int, cp) -> dict:
     """Prompt dict of a ChunkedPrompt (mirror of ksp.data.ksp_batching.warped_pair_prompt with an explicit cp)."""
     rb = sampler.replay_buffer
@@ -157,6 +183,20 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
             self.rgb_swap = swap_rgb_source(self.dataset.replay_buffer, holders, cfg['image_root_map'], cfg['rgb_suffix'])
         self._masks = (MaskReader(self.dataset.replay_buffer, cfg['mask_key'], cfg['max_open_files'],
                                   cfg.get('image_root_map')) if cfg['masks'] else None)
+        self._world = None
+        if cfg['masks'] and cfg.get('world_image', 'masked') == 'invisible':
+            reader = WorldImageReader(self.dataset.replay_buffer, cfg['world_hdf5_key'], cfg['max_open_files'],
+                                      cfg.get('image_root_map'))
+            if reader.available():
+                self._world = reader
+            else:
+                import warnings
+                msg = (f"KSP9 world_image=invisible but obs/{cfg['world_hdf5_key']} is missing in the canonical_256 "
+                       "files: FALLING BACK to robot masks + fill (render with tools/data256/render256.py "
+                       "--robot-invisible)")
+                warnings.warn(msg)
+                print('!' * 20 + ' ' + msg, flush=True)
+        self.world_image_effective = 'invisible' if self._world is not None else 'masked'
         KSP9CrossEpisodeBatchedByTaskDataset._live_ref = weakref.ref(self)
 
     @classmethod
@@ -197,6 +237,10 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
             src = A.chunk_source_chunks(cp)
         meta = prompt.setdefault('metadata', {})
         meta['ksp9_inserted'] = torch.as_tensor(inserted)
+        static = np.zeros(len(inserted), bool)
+        if cp is not None:
+            static[A.static_chunk_indices(cp)] = True                          # v9.2 L_static labels (pauses)
+        meta['ksp9_static'] = torch.as_tensor(static)
         meta['ksp9_src_chunk'] = torch.as_tensor(src)
         meta['ksp9_aug'] = torch.as_tensor([AUG_CODES[rec['kind']]])
         return prompt, frames, rec
@@ -215,8 +259,11 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         n = int(img.shape[0])
         frames = np.arange(n, dtype=np.int64) * int(self.prompt_dataset.sampler.shape_meta['prompt_chunk_n_actions'])
         out = {self.cfg9['world_key']: img}
-        if self._masks is not None:
-            out['mask'] = torch.as_tensor(self._masks.read(str(self._episode_uids[prompt_episodes[j]]), frames))
+        uid_j = str(self._episode_uids[prompt_episodes[j]])
+        if self._world is not None:
+            out['world'] = torch.as_tensor(self._world.read(uid_j, frames))
+        elif self._masks is not None:
+            out['mask'] = torch.as_tensor(self._masks.read(uid_j, frames))
         return out
 
     # ------------------------------------------------------------------------------------------- item
@@ -233,7 +280,9 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         # batch stream) is exactly R1's (bpp_r1_regression)
         rng = self._rng() if float(self.cfg9['aug']['p_aug']) > 0 else None
         prompt, frames, _ = self._prompt(int(prompt_indices[choice]), rng)
-        if self._masks is not None:
+        if self._world is not None:
+            prompt['metadata']['ksp9_world'] = torch.as_tensor(self._world.read(str(prompt_uid), frames))
+        elif self._masks is not None:
             prompt['metadata']['ksp9_mask'] = torch.as_tensor(self._masks.read(str(prompt_uid), frames))
         prompt_dataset_index = int(prompt_indices[choice])
         token = r1._query_batch_read.set(True)
@@ -251,9 +300,10 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
             # the LAST current frame of query row (t, episode) is logical frame t + query_frame_offset (check q)
             off = int(self.cfg9.get('query_frame_offset', 0))
             lengths = np.asarray(self.dataset.replay_buffer.task_lengths, np.int64)
-            qm = [self._masks.read(str(self._episode_uids[int(ep)]), [min(int(t) + off, int(lengths[tk]) - 1)])[0]
+            reader = self._world if self._world is not None else self._masks
+            qm = [reader.read(str(self._episode_uids[int(ep)]), [min(int(t) + off, int(lengths[tk]) - 1)])[0]
                   for t, ep, tk in trip]
-            batch['ksp9_query_mask'] = torch.as_tensor(np.stack(qm))
+            batch['ksp9_query_world' if self._world is not None else 'ksp9_query_mask'] = torch.as_tensor(np.stack(qm))
         if self.cfg9['partner']:
             part = self._partner(task_name, prompt_episode)
             if part is not None:
