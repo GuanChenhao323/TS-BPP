@@ -136,7 +136,7 @@ def test_layout_and_chunks():
     fs = lay['frame_steps']
     assert (fs[lay['pre_index']] == cand['pre']).all() and (fs[lay['post_index']] == cand['post']).all()
     assert (fs[lay['self_index']] == lay['self_steps']).all() and lay['self_steps'][-1] == 169
-    ch = candidate_chunks(a, cand)
+    ch = candidate_chunks(a, cand, dict(chunk_mode='step'))
     k = list(cand['steps']).index(60)
     assert np.allclose(ch[k], a[50:70])
     # compile invariance: a 4 s pause before the grasp gives the same keys in source time
@@ -185,3 +185,29 @@ def test_release_in_the_last_steps_and_goal_survives_the_cap():
     steps = np.arange(13) * 20
     _cap_keys(kinds, partner, steps, score=np.ones(13))
     assert (kinds >= 0).sum() <= 8 and kinds[11] == 1
+
+
+def test_arc_chunks_are_tempo_and_pause_invariant():
+    a, w = pick_place(T=200)
+    a[:60, 2] = np.linspace(0.3, 0.1, 60)            # approach from above, carry in x (pick_place), retreat up
+    a[140:, 2] = np.linspace(0.1, 0.3, 60)
+    a[60:140, 0] = np.linspace(0, 0.2, 80)
+    a[140:, 0] = 0.2
+    cand = candidates(a)
+    ch0 = candidate_chunks(a, cand)
+    k0 = {int(b): i for i, b in enumerate(cand['steps'])}
+    T = len(a)
+    for idx in (np.r_[np.arange(0, 55), np.full(80, 55), np.arange(55, T)],      # 4 s pause next to the grasp
+                np.repeat(np.arange(T), 2)):                                     # x0.5 tempo
+        cw = candidates(a[idx])
+        chw = candidate_chunks(a[idx], cw)
+        for i, b in enumerate(cw['steps']):
+            src = int(idx[int(b)])
+            if cw['types'][i] in (1, 2) and src in k0:                         # the gripper crossings
+                assert np.allclose(chw[i], ch0[k0[src]]), (src, i)
+    # the step chunk is NOT invariant (the E1 leak)
+    slow = np.repeat(np.arange(T), 2)
+    cw = candidates(a[slow])
+    i = [j for j, b in enumerate(cw['steps']) if int(slow[int(b)]) == 60 and cw['types'][j] == 1][0]
+    assert not np.allclose(candidate_chunks(a[slow], cw, dict(chunk_mode='step'))[i],
+                           candidate_chunks(a, cand, dict(chunk_mode='step'))[k0[60]])

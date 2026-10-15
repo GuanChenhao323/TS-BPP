@@ -30,7 +30,11 @@ MAX_KEYS = 8
 DEFAULT_WORLD = dict(chunk=20, offset=10, max_cand=32, gripper_threshold=0.5, final_gap=40,
                      eps_pos=0.01, eps_rot_deg=10.0, eps_joint=0.02,          # "changed"
                      epsf_pos=0.02, epsf_rot_deg=10.0, epsf_joint=0.02,       # "the same state" (persistence, targets)
-                     held_fill=3, final_window=10)
+                     held_fill=3, final_window=10,
+                     # §L/§M: a key's action chunk is sampled by PATH LENGTH (+-arc_half_m around the event; translation
+                     # + arc_rot_m_per_rad x rotation of the commanded EE pose), so tempo and pauses cannot leak through
+                     # it (E1 measurement: speed_0.5 -14.8 pt with the step chunk); frames stay at b -/+ offset steps
+                     chunk_mode='arc', arc_half_m=0.03, arc_rot_m_per_rad=0.05)
 
 
 # ------------------------------------------------------------------------------------------------ candidates
@@ -83,13 +87,41 @@ def frame_layout(cand: Dict[str, np.ndarray], cfg: Optional[dict] = None) -> Dic
                 self_index=np.asarray([idx[int(x)] for x in ss], np.int64), self_steps=ss)
 
 
+def path_length(actions: np.ndarray, rot_m_per_rad: float = 0.05) -> np.ndarray:
+    """(T,) cumulative path length of the commanded EE pose (actions[:, :3] position, [:, 3:9] rot6d)."""
+    a = np.asarray(actions, dtype=np.float64)
+    T = len(a)
+    s = np.zeros(T)
+    if T > 1:
+        step = np.linalg.norm(np.diff(a[:, :3], axis=0), axis=1)
+        from ksp.data.timewarp import rot6d_to_matrix
+        R = np.stack([rot6d_to_matrix(r) for r in a[:, 3:9]])
+        cosang = (np.einsum('tij,tij->t', R[:-1], R[1:]) - 1.0) / 2.0
+        step = step + float(rot_m_per_rad) * np.arccos(np.clip(cosang, -1.0, 1.0))
+        s[1:] = np.cumsum(step)
+    return s
+
+
 def candidate_chunks(actions: np.ndarray, cand: Dict[str, np.ndarray], cfg: Optional[dict] = None) -> np.ndarray:
-    """(C, chunk, 10) raw actions b - offset ... b + offset - 1 (centred on the event; zero padded at the ends)."""
+    """(C, chunk, 10) raw actions of every candidate. chunk_mode 'arc' (default): `chunk` actions sampled uniformly in
+    path length over [s_b - arc_half_m, s_b + arc_half_m] (nearest earlier step; pauses add no path, tempo only
+    re-times it, so the chunk is tempo / pause invariant). 'step': b - offset ... b + offset - 1 (zero padded)."""
     c = dict(DEFAULT_WORLD)
     c.update(cfg or {})
     a = np.asarray(actions, dtype=np.float32)
     T, ch, off = len(a), int(c['chunk']), int(c['offset'])
     out = np.zeros((len(cand['steps']), ch, a.shape[1]), dtype=np.float32)
+    if c.get('chunk_mode', 'arc') == 'arc' and T > 1:
+        s = path_length(a, float(c['arc_rot_m_per_rad']))
+        L = float(c['arc_half_m'])
+        for k, b in enumerate(cand['steps']):
+            s0 = s[min(int(b), T - 1)]
+            u = np.clip(np.linspace(s0 - L, s0 + L, ch), 0.0, s[-1])
+            idx = np.minimum(np.searchsorted(s, u - 1e-12, side='left'), T - 1)
+            out[k] = a[idx]
+        return out
+    if c.get('chunk_mode', 'arc') not in ('arc', 'step'):
+        raise ValueError(f"chunk_mode must be 'arc' or 'step', got {c.get('chunk_mode')}")
     for k, b in enumerate(cand['steps']):
         s0 = int(b) - off
         lo, hi = max(0, s0), min(T, s0 + ch)

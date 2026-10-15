@@ -109,3 +109,6 @@ Training logs:
 Eval:
 - `ksp_compiled.key_steps` / `key_kinds` per trial.
 - The `ksp8_pending` re-localisation source falls back to them.
+7. **Key action chunks are sampled by path length** (`chunk_mode='arc'`: 20 actions uniformly over ±3 cm of commanded
+   EE path around the event, rotation weighted 0.05 m/rad; frames stay at b ∓ 10 steps) after the E1 tempo measurement
+   (S8 Chain: pause_long −3.2 pt, speed_0.5 −14.8 pt). This is the §L "chunk-only" fix; v8.1 (moving frames) stays withdrawn.

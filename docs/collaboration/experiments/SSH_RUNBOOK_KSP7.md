@@ -265,8 +265,13 @@ simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_ge
 Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
 
 ### Phase 3 / v8.2 — one learned effect function (Fable §M, PI-approved 2026-10-15). E2 S8 keeps running (= the S82_rule row)
+**Tempo leak (E1 2-ep S8, Chain): pause_long −3.2 pt (BPP −18), speed_0.5 −14.8 pt (BPP −17.4)** → the frames are
+fine, the step-timed key ACTION chunk leaks tempo (§L). Fixed inside v8.2: key chunks are sampled by path length
+(`ksp_data.plan.world.chunk_mode: arc`, default), frames unchanged. **S8_arc is cancelled** (v8.1 withdrawn, §L);
+the 7-ep S8 tempo re-measure is not needed now (S8 = the rule row; its tempo rows come with E3). M0_tempo waits until
+the S82 smoke has passed.
 Code ≥ the v8.2 commit, FRESH worktree. CPU: `pytest -q ksp7/tests/test_world.py ksp7/tests/test_effects.py
-ksp/tests/test_ksp8_reloc.py` (18 passed). GPU: `pytest -q ksp7/tests/test_ksp7_server.py -k "v82 or v8"`, then the full
+ksp/tests/test_ksp8_reloc.py` (19 passed). GPU: `pytest -q ksp7/tests/test_ksp7_server.py -k "v82 or v8"`, then the full
 `ksp7/tests`. Report any failure before launching anything.
 1. **World sidecar (CPU, mujoco state replay; day 1).** Smoke first: `gen_k8_world_sidecar.py --bpp-root … --from-run
    <E2 S8 Chain run dir> --out <data>/k8_world/chain --workers 16 --limit 20`; report seconds/episode, failures and
