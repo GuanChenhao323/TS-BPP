@@ -188,10 +188,11 @@ def test_all_v9_parameters_get_gradients_stage1():
 
 
 def test_stage0_freezes_everything_but_events_and_skips_diffusion():
-    enc = build(KSP9ObsEncoder)
+    enc = build(KSP9ObsEncoder, dict(world_proj='fixed'))
     pol = _policy(enc, dict(stage=0, total_train_steps=10))
     trainable = sorted({n.split('.')[1] for n, p in pol.named_parameters() if p.requires_grad})
-    assert trainable == ['ksp9_comp', 'ksp9_gate', 'ksp9_world']
+    assert trainable == ['ksp9_comp', 'ksp9_gate']                 # v9.1: fixed world head, no trainable projector
+    assert not any(k.startswith('ksp9_world.') for k in enc.state_dict())   # nothing to save / load
     pol.train()
     called = []
     pol.model.register_forward_hook(lambda *a: called.append(1))
@@ -276,3 +277,22 @@ def test_bf16_cuda_stage1_step():
         loss = pol.compute_loss(dev(batch))
     loss.backward()
     assert torch.isfinite(loss)
+
+
+# ------------------------------------------------------------------------------------------------ v9.1
+def test_v91_stage1_head_starts_at_the_fixed_stage0_features_and_key_rules():
+    from ksp9.workspace import check_stage1_keys
+    fixed = build(KSP9ObsEncoder, dict(world_proj='fixed'))
+    rel = build(KSP9ObsEncoder, dict(world_proj='trainable'), seed=1)
+    keys = rel.load_state_dict(fixed.state_dict(), strict=False)
+    assert not keys.unexpected_keys and all(k.startswith('ksp9_world.') for k in keys.missing_keys)
+    check_stage1_keys(['obs_encoder.' + k for k in keys.missing_keys], [], 'fixed')
+    with pytest.raises(ValueError):
+        check_stage1_keys(['obs_encoder.ksp9_gate.net.1.weight'], [], 'fixed')
+    fixed.eval(); rel.eval()
+    img = torch.rand(3, 3, 224, 224)
+    with torch.no_grad():
+        a, _ = fixed.world_vectors(img, None if fixed.ksp9_cfg['world_mask'] == 'off' else torch.zeros(3, 256, 256), False)
+        b, _ = rel.world_vectors(img, torch.zeros(3, 256, 256), False)
+    assert torch.allclose(a, b, atol=1e-5)
+    assert torch.allclose(a.norm(dim=-1), torch.ones(3), atol=1e-5)
