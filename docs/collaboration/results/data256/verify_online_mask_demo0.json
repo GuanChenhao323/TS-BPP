@@ -1,0 +1,175 @@
+{
+ "hdf5": "/data/guanchenhao/ts_bpp/data/canonical/libero_gen_spatial_combination_hdf5/demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5",
+ "demo": "demo_0",
+ "T": 135,
+ "offline_source": "render_core (on the fly)",
+ "cams": {
+  "agentview": {
+   "same_state": {
+    "identical_mask_frames": 7,
+    "frames": 135,
+    "mismatch_examples": [
+     [
+      0,
+      12
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      9,
+      2
+     ],
+     [
+      10,
+      7
+     ],
+     [
+      11,
+      8
+     ],
+     [
+      12,
+      9
+     ]
+    ],
+    "identical_rgb_frames": 0,
+    "identical_mask_frames_after_online_mj_forward": 135
+   },
+   "vs_stored_offline_after_action_replay": {
+    "identical_mask_frames": 0,
+    "mismatched_frames": 135,
+    "mismatch_examples": [
+     [
+      0,
+      85
+     ],
+     [
+      1,
+      185
+     ],
+     [
+      2,
+      201
+     ],
+     [
+      3,
+      197
+     ],
+     [
+      4,
+      194
+     ]
+    ],
+    "mean_mismatched_pixels": 381.6222222222222,
+    "rgb_psnr_min": 26.774182599194546,
+    "rgb_psnr_median": 28.794364007039785
+   }
+  },
+  "eye_in_hand": {
+   "same_state": {
+    "identical_mask_frames": 12,
+    "frames": 135,
+    "mismatch_examples": [
+     [
+      0,
+      58
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      14
+     ],
+     [
+      3,
+      22
+     ],
+     [
+      4,
+      11
+     ],
+     [
+      5,
+      9
+     ],
+     [
+      6,
+      8
+     ],
+     [
+      7,
+      16
+     ],
+     [
+      8,
+      17
+     ],
+     [
+      9,
+      24
+     ]
+    ],
+    "identical_rgb_frames": 0,
+    "identical_mask_frames_after_online_mj_forward": 135
+   },
+   "vs_stored_offline_after_action_replay": {
+    "identical_mask_frames": 0,
+    "mismatched_frames": 135,
+    "mismatch_examples": [
+     [
+      0,
+      883
+     ],
+     [
+      1,
+      1299
+     ],
+     [
+      2,
+      1316
+     ],
+     [
+      3,
+      1067
+     ],
+     [
+      4,
+      720
+     ]
+    ],
+    "mean_mismatched_pixels": 104.74814814814815,
+    "rgb_psnr_min": 19.063884841067903,
+    "rgb_psnr_median": 21.628873765320165
+   }
+  }
+ },
+ "replay_state_err_max": 3.5521847506402207,
+ "replay_state_err_first5": [
+  0.09856913602682525,
+  0.01941537160027544,
+  0.021114623350270992,
+  0.05538391114224634,
+  0.040606856133112136
+ ],
+ "replay_state_err_frames_nonzero": 134
+}
