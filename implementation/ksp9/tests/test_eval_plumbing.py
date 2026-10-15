@@ -88,3 +88,17 @@ def test_eval_run_accepts_ksp9_and_rejects_ksp7_flags():
     assert 'by-prompt' in er.ksp7_argument_errors(NS(policy_kind='ksp9', batching='native'))
     assert er.ksp7_argument_errors(NS(policy_kind='ksp9', key_swap=True)) is not None
     assert er.ksp7_argument_errors(NS(policy_kind='bpp', ksp9_no_ema=True)) is not None
+
+
+def test_canonical_256_path_map_and_reference_swap():
+    from ksp9.imagesrc import _replace_refs, map_path
+    rm = {'from': '/data/x/canonical', 'to': '/data/x/canonical_256'}
+    assert map_path('/data/x/canonical/libero_gen/a/b_demo.hdf5', rm) == '/data/x/canonical_256/libero_gen/a/b_demo.hdf5'
+    assert map_path('/p/q.hdf5', None) == '/p/q.hdf5'
+
+    class Holder:
+        pass
+    old, new = object(), object()
+    h = Holder(); h.arr = old; h.buf = {'agentview_rgb': old, 'ee_pos': 1}; h.inner = Holder(); h.inner.d = {'k': old}
+    assert _replace_refs(h, old, new) == 3
+    assert h.arr is new and h.buf['agentview_rgb'] is new and h.inner.d['k'] is new and h.buf['ee_pos'] == 1

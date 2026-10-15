@@ -280,6 +280,9 @@ def main(argv=None):
     ap.add_argument("--ksp9-mask-flip", choices=("none", "vertical", "both"), default="vertical",
                     help="ksp9: orientation of the online-rendered robot mask (set from tools/ksp9/checks/k9_p0_data_checks.py)")
     ap.add_argument("--ksp9-mask-size", type=int, default=256, help="ksp9: online mask render size (dataset resolution)")
+    ap.add_argument("--image-root", help="FROM=TO: read prompt RGB (obs/<key><suffix>) and robot masks from the same "
+                                          "relative HDF5 paths under TO (canonical_256) and build the runner on that file")
+    ap.add_argument("--image-suffix", default="_256", help="RGB key suffix in the --image-root files")
     ap.add_argument("--ksp9-no-ema", action="store_true", help="ksp9 diagnosis: no test-time EMA of s_k")
     ap.add_argument("--ksp9-allow-missing-masks", action="store_true", help="ksp9 plumbing smoke only: unmasked world images")
     args = ap.parse_args(argv)
@@ -336,6 +339,7 @@ def main(argv=None):
                overlength=None if args.policy_kind == "ksp7" else args.overlength, key_swap=bool(args.key_swap),
                belief=dict(requested=dict(mode=args.belief_mode, params=bparams)),
                relocation=dict(enabled=bool(args.relocation), params=parse_kv(args.relocation_param)),
+               image_root=args.image_root, image_suffix=args.image_suffix if args.image_root else None,
                native_environment_seed=7, native_prompt_sampler_seed=0, tasks=[])
     run_path = args.out / "run.json"
 
@@ -477,6 +481,13 @@ def main(argv=None):
             stages = ls.load_execution_steps(bddl) or []
             source = lr.PromptSource(record, shape_meta, roles=roles, cache_dir=cache_dir,
                                               time_protocol=ptp)
+            image_root = None
+            if args.image_root:
+                from ksp9.imagesrc import map_path, swap_rgb_source
+                frm, to = args.image_root.split("=", 1)
+                image_root = dict({"from": frm, "to": to})
+                swap_rgb_source(source.view, [source.sampler], image_root, args.image_suffix)
+                source.mask_path = map_path(source.hdf5_path, image_root)
             psource, alt_atoms, prompt_task = source, None, record["task_uid"]
             swap_source = None
             if args.key_swap:
@@ -493,6 +504,9 @@ def main(argv=None):
                 other = pool[(uids.index(record["task_uid"]) + 1) % len(pool)]
                 psource = lr.PromptSource(other, shape_meta, roles=roles, cache_dir=cache_dir,
                                               time_protocol=ptp)
+                if image_root is not None:
+                    swap_rgb_source(psource.view, [psource.sampler], image_root, args.image_suffix)
+                    psource.mask_path = map_path(psource.hdf5_path, image_root)
                 alt_atoms = [list(a) for a in ls.goal_atoms_from_bddl(bddl_for(args.bpp_root, canonical_path(other)))]
                 prompt_task = other["task_uid"]
             task_info = dict(task_uid=record["task_uid"], canonical=hdf5, stem=stem, bddl=str(bddl), stages=stages,
@@ -563,7 +577,8 @@ def main(argv=None):
                     if args.policy_kind == "ksp9" or args.relocation:
                         from ksp9 import eval as k9e
                         build = k9e.build_runner           # instrumented env + the relocation condition
-                    runner = build(canonical_path=hdf5, shape_meta=shape_meta, out_dir=task_dir,
+                    runner = build(canonical_path=hdf5 if image_root is None else map_path(hdf5, image_root),
+                                   shape_meta=shape_meta, out_dir=task_dir,
                                    n_inits=args.n_inits, n_envs=n_envs, max_steps=horizon,
                                    exec_action_horizon=exec_h, render_gpu_device_id=args.gpu,
                                    cache_dir=cache_dir)
@@ -688,7 +703,7 @@ def ksp9_prompt_masks(psource, cp, srcs, mask_key):
     (r1_post_action: logical frame t = stored observation t; r0_native: identity)."""
     import h5py
     out = []
-    with h5py.File(psource.hdf5_path, "r") as f:
+    with h5py.File(getattr(psource, "mask_path", psource.hdf5_path), "r") as f:
         for src, frame in zip(np.asarray(cp.sources, np.int64), np.asarray(cp.frames, np.int64)):
             m = np.asarray(f[f"data/{psource.demo_key(srcs[int(src)])}/obs/{mask_key}"][int(frame)])
             out.append((m[..., 0] if m.ndim == 3 else m) > 0)

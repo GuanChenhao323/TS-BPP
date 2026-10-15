@@ -264,6 +264,13 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
             masks = env.call_each('run_dill_function', args_list=[(fn,)] * n)
             enc = self._p.obs_encoder
             enc.current_mask = torch.as_tensor(np.stack(masks), device=self._p.device)
+            import os
+            dump = os.environ.get('KSP9_DUMP_MASK')
+            if dump and not self.__dict__.get('dumped'):
+                self.__dict__['dumped'] = True                 # orientation check: current image + its mask
+                img = obs[enc.world_key][0, -1].detach().float().cpu().numpy()
+                np.savez_compressed(os.path.join(dump, f'ksp9_mask_check_{os.getpid()}.npz'), image=img,
+                                    mask=np.asarray(masks[0]))
             out = self._p.predict_action(obs, **kw)
             if 'compiled' not in self.__dict__ and getattr(enc, 'compiled_info', None):
                 self.__dict__['compiled'] = dict(enc.compiled_info)       # K, k, rho, boundaries of the prompt

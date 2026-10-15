@@ -6,6 +6,7 @@ encoder: {}
 train:
   stage: 1
 data:
+  image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
   aug: {p_aug: 0.5}
   partner: true
   masks: true

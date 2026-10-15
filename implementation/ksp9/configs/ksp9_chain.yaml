@@ -7,6 +7,7 @@ encoder: {}
 train:
   stage: 1                         # w_diff 0.1 -> 1 over 20 %, beta = 0 for the first 10 %
 data:
+  image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
   aug: {p_aug: 0.5}
   partner: true
   masks: true

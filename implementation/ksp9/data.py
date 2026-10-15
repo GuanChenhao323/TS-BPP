@@ -32,10 +32,16 @@ from tsbpp.cross_episode_batching import CrossEpisodeBatchedByTaskDataset
 from ksp.data.ksp_batching import _TaggedSubset, segment_raw_actions
 
 from . import augment as A
+from .imagesrc import map_path, swap_rgb_source  # noqa: F401  (re-exported)
 
 AUG_CODES = dict(none=0, pause=1, speed=2, retry=3, mixed=4)
 
 DEFAULT_DATA9 = dict(
+    # canonical_256 (results/data256_report.md): the same HDF5 files re-rendered at 256 under a parallel root, rgb in
+    # obs/<key>_256, masks in obs/<camera>_robot_mask. Actions / low-dim / R1 causal indices stay on the canonical files
+    # (identical content); only the RGB arrays and the masks are read from the 256 files. None = canonical (128) images.
+    image_root_map=None,           # {'from': '/data/.../canonical', 'to': '/data/.../canonical_256'}
+    rgb_suffix='_256',
     aug=dict(A.DEFAULT_AUG),       # prompt tempo augmentation (p_aug 0.5); p_aug 0 = off
     partner=True,                  # load D' (needed for L_inv / L_loc; off only for the BPP regression / M0_tempo)
     masks=True,                    # read robot masks (world_mask on)
@@ -47,10 +53,10 @@ DEFAULT_DATA9 = dict(
 
 
 class MaskReader:
-    """Robot masks straight from the canonical HDF5 files (small LRU of open handles; fork-safe: reopened lazily)."""
+    """Robot masks straight from the canonical_256 HDF5 files (small LRU of open handles; fork-safe: reopened lazily)."""
 
-    def __init__(self, replay, mask_key: str, max_open: int = 16):
-        self.replay, self.key, self.max_open = replay, mask_key, int(max_open)
+    def __init__(self, replay, mask_key: str, max_open: int = 16, root_map: Optional[dict] = None):
+        self.replay, self.key, self.max_open, self.root_map = replay, mask_key, int(max_open), root_map
         self._files: Dict[str, object] = {}
         self._order = []
         self._pid = None
@@ -87,7 +93,7 @@ class MaskReader:
         """(F, h, w) uint8 masks at logical frames of episode `uid` (order and duplicates preserved)."""
         ep = self.replay.episodes[self.uid_to_pos[uid]]
         idx = self.stored_index(uid, logical_frames)
-        ds = self._file(ep.path)[f'data/{ep.demo_key}/obs/{self.key}']
+        ds = self._file(map_path(ep.path, self.root_map))[f'data/{ep.demo_key}/obs/{self.key}']
         uniq, inv = np.unique(idx, return_inverse=True)
         vals = np.asarray(ds[uniq])
         if vals.ndim == 4:                      # (F, h, w, 1)
@@ -131,7 +137,13 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         aug.update(cfg.get('aug') or {})
         cfg['aug'] = aug
         self.cfg9 = cfg
-        self._masks = MaskReader(self.dataset.replay_buffer, cfg['mask_key'], cfg['max_open_files']) if cfg['masks'] else None
+        self.rgb_swap = None
+        if cfg.get('image_root_map'):
+            # the query and prompt views share ONE replay buffer (R1 adapter invariant)
+            holders = [self.dataset.sampler, self.prompt_dataset.sampler]
+            self.rgb_swap = swap_rgb_source(self.dataset.replay_buffer, holders, cfg['image_root_map'], cfg['rgb_suffix'])
+        self._masks = (MaskReader(self.dataset.replay_buffer, cfg['mask_key'], cfg['max_open_files'],
+                                  cfg.get('image_root_map')) if cfg['masks'] else None)
         KSP9CrossEpisodeBatchedByTaskDataset._live_ref = weakref.ref(self)
 
     @classmethod
@@ -228,4 +240,4 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         return batch
 
 
-__all__ = ['DEFAULT_DATA9', 'AUG_CODES', 'MaskReader', 'augmented_prompt', 'KSP9CrossEpisodeBatchedByTaskDataset']
+__all__ = ['DEFAULT_DATA9', 'AUG_CODES', 'map_path', 'swap_rgb_source', 'MaskReader', 'augmented_prompt', 'KSP9CrossEpisodeBatchedByTaskDataset']

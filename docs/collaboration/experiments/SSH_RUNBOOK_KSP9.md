@@ -33,10 +33,13 @@ with clear messages (only docs / small JSON); large artifacts stay on the server
 - `source /data/guanchenhao/ts_bpp/k7/env.sh` (sets `BPP_ROOT=/home/guanchenhao/BPP`, `PY`, `RUNS`, `DATA`, `AUD`,
   `TMPDIR`, `TSBPP_MTIME_TOLERANCE_NS=1000`). `CODE=/home/guanchenhao/BPP_cvpr_k9`.
   `export PYTHONPATH=$CODE/implementation:$CODE/tools:$BPP_ROOT`. DataLoader workers use `fork`.
-- Data: `DATA256=/data/guanchenhao/ts_bpp/data/canonical_256` (data256 task: agentview / eye_in_hand 256×256 + robot
-  masks). The mask HDF5 key is assumed to be `obs/agentview_robot_mask` — check `results/data256_report.md`; if it
-  differs, pass the real key everywhere (`ksp9_data.mask_key` via a COPY of the config with only that key changed,
-  `--ksp9-mask-key` in eval) and say so in the report (engineering, not method).
+- Data (`results/data256_report.md`): `DATA256=/data/guanchenhao/ts_bpp/data/canonical_256` mirrors `canonical/` file by
+  file; RGB in `obs/<key>_256`, masks in `obs/agentview_robot_mask` (raw robosuite orientation, like the stored rgb).
+  The R1 selection, manifests and causal sidecar stay on `canonical/`; the ksp9 configs re-point only the RGB arrays and
+  the masks (`ksp9_data.image_root_map` canonical → canonical_256, `rgb_suffix: _256`). Eval: `--image-root
+  /data/guanchenhao/ts_bpp/data/canonical=/data/guanchenhao/ts_bpp/data/canonical_256` (prompt RGB + masks from the 256
+  files, runner renders at 256), `--ksp9-mask-flip vertical` (data256 §6: offline mask == online[::-1]; confirmed by
+  check r). Chain stage-2 (50 demos / training task) may still be rendering; the R1 20+5 low-data subset is complete.
 - R1 selection inputs (identical to the BPP R1 baselines; the data256 report says whether canonical_256 needs its own
   plan / sidecar — use those if it does):
   Chain `--plan /data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/scope_plan.json
@@ -57,7 +60,7 @@ with clear messages (only docs / small JSON); large artifacts stay on the server
 2. BPP R1 regression (spec §5.4, must pass before anything else):
    ```
    $PY $CODE/tools/ksp9/train_ksp9.py --config bpp_r1_regression --suite chain --out $RUNS/k9_regression_chain \
-     --bpp-root $BPP_ROOT --plan <chain plan> --sidecar <chain sidecar> --data-root $DATA256 --world-size 1 --smoke-steps 5
+     --bpp-root $BPP_ROOT --plan <chain plan> --sidecar <chain sidecar> --data-root $DATA --world-size 1 --smoke-steps 5
    $PY $CODE/tools/ksp9/checks/k9_regression.py --run $RUNS/k9_regression_chain \
      --r1-checkpoint <BPP R1 Chain latest.ckpt> --out $AUD/k9_p0/regression --batches 3
    ```
