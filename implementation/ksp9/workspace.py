@@ -75,6 +75,26 @@ def warm_start_stage1(policy, checkpoint) -> dict:
                 source_stage=OmegaConf.select(payload['cfg'], 'model.ksp9_train.stage', default=None))
 
 
+def cpu_state_copy(state):
+    """CPU copy of a state_dict for the epoch EMA checkpoint: tensors cloned, any non-tensor entry (the ksp9 policy's
+    state_dict carries dict-valued extra state) deep-copied (a bare v.detach() crashed Stage 0 at its epoch end)."""
+    import copy
+
+    import torch
+    if isinstance(state, torch.Tensor):
+        return state.detach().cpu().clone()
+    if isinstance(state, dict):
+        return type(state)((k, cpu_state_copy(v)) for k, v in state.items()) if not hasattr(state, '_metadata') else             _with_metadata(state, {k: cpu_state_copy(v) for k, v in state.items()})
+    return copy.deepcopy(state)
+
+
+def _with_metadata(src, items):
+    import collections
+    out = collections.OrderedDict(items)
+    out._metadata = getattr(src, '_metadata', None)
+    return out
+
+
 class KSP9TrainPolicyWorkspace(ResumableCrossEpisodeTrainPolicyWorkspace):
     ksp_warm_start_report = None
 
@@ -105,7 +125,7 @@ class KSP9TrainPolicyWorkspace(ResumableCrossEpisodeTrainPolicyWorkspace):
                 ema_model.copy_to(policy.parameters())
                 key = 'ema_model'
             try:
-                state = {k: v.detach().cpu().clone() for k, v in policy.state_dict().items()}
+                state = cpu_state_copy(policy.state_dict())
             finally:
                 if ema_model is not None:
                     ema_model.restore(policy.parameters())
