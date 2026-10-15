@@ -130,9 +130,21 @@ if torch is not None:
             self.layout = nn.Linear(layout_channels * n_patches, d_w // 2)
             self.d_w = d_w
 
-        def forward(self, patches: 'torch.Tensor') -> 'torch.Tensor':
+        def to_grid(self, patches: 'torch.Tensor') -> 'torch.Tensor':
+            """(N, P, C) square patch grid -> (N, grid*grid, C) (adaptive average pooling if the crop changed P)."""
             N, P, dv = patches.shape
-            x = patches.to(self.ln.weight.dtype)
+            s = int(round(math.sqrt(P)))
+            if s * s != P:
+                raise ValueError(f'world patch tokens ({P}) are not a square grid')
+            if s == self.grid:
+                return patches
+            g = patches.transpose(1, 2).reshape(N, dv, s, s)
+            g = F.adaptive_avg_pool2d(g.float(), self.grid).to(patches.dtype)
+            return g.reshape(N, dv, -1).transpose(1, 2)
+
+        def forward(self, patches: 'torch.Tensor') -> 'torch.Tensor':
+            x = self.to_grid(patches).to(self.ln.weight.dtype)
+            N, P, dv = x.shape
             content = self.content(self.ln(x.mean(dim=1)))
             g = x.transpose(1, 2).reshape(N, dv, self.grid, self.grid)
             layout = self.layout(self.layout_conv(g).reshape(N, -1))

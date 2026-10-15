@@ -67,7 +67,7 @@ def run_suite(suite, run_dir, args, device):
     from ksp9 import match as M
 
     ckpt = Path(run_dir) / 'checkpoints' / args.checkpoint
-    policy, cfg, info = lr.load_policy('ksp9', ckpt, args.bpp_root, state_key='model')
+    policy, cfg, info = lr.load_policy('ksp9', ckpt, args.bpp_root, state_key='auto')
     policy.eval().to(device)
     enc = policy.obs_encoder
     shape_meta = cfg.shape_meta

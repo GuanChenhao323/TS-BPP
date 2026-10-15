@@ -99,18 +99,21 @@ def apply_relocation(plan: List[dict], snap: dict, ops, cfg: Optional[dict] = No
         i, name = item['index'], item['name']
         pos0, q0 = obj_pos[i].copy(), obj_quat[i].copy()
         done = None
-        for j, new in enumerate(item['candidates']):
-            if not in_bounds(new[:2], bounds):
-                continue
-            ops.teleport(name, new, q0)
-            if not ops.collisions(name):
-                done = dict(name=name, from_pos=pos0.tolist(), to_pos=np.asarray(new).tolist(), tried=j + 1)
-                break
-        if done is None:
-            ops.teleport(name, pos0, q0)
-            done = dict(name=name, applied=False, reason='no_collision_free_direction')
-        else:
-            done['applied'] = True
+        try:
+            for j, new in enumerate(item['candidates']):
+                if not in_bounds(new[:2], bounds):
+                    continue
+                ops.teleport(name, new, q0)
+                if not ops.collisions(name):
+                    done = dict(name=name, from_pos=pos0.tolist(), to_pos=np.asarray(new).tolist(), tried=j + 1)
+                    break
+            if done is None:
+                ops.teleport(name, pos0, q0)
+                done = dict(name=name, applied=False, reason='no_collision_free_direction')
+            else:
+                done['applied'] = True
+        except Exception as exc:                 # e.g. an object without a free joint: skip it, keep the others
+            done = dict(name=name, applied=False, reason=f'{type(exc).__name__}: {exc}')
         rec['objects'].append(done)
     rec['applied'] = any(o.get('applied') for o in rec['objects'])
     return rec

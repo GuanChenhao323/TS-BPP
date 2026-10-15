@@ -18,7 +18,7 @@ pytest.importorskip('behavior_prompting')
 from diffusers import DDPMScheduler  # noqa: E402
 from timm.layers import AttentionPoolLatent  # noqa: E402
 
-from behavior_prompting.train_network.model.common.normalizer import LinearNormalizer, SingleFieldLinearNormalizer  # noqa: E402
+from behavior_prompting.train_network.model.common.normalizer import Normalizer, SingleFieldLinearNormalizer  # noqa: E402
 from behavior_prompting.train_network.model.prompt.prompt_obs_encoder import (  # noqa: E402
     PairPromptObsEncoder, PairPromptTransformerTokenizer)
 from behavior_prompting.train_network.model.vision.transformer_obs_encoder import TransformerObsEncoder  # noqa: E402
@@ -112,12 +112,13 @@ def test_degenerate_switches_equal_native_encoder():
 
 
 def _policy(enc, train=None):
-    norm = LinearNormalizer()
+    import os
+    norm = Normalizer()                    # as implementation/tests/test_structured_obs_encoder.make_normalizer
     for key in ['agentview_rgb', 'eye_in_hand_rgb', 'ee_pos', 'ee_ori', 'gripper_states', 'action']:
         f = SingleFieldLinearNormalizer.create_identity()
         norm[key] = f
-        if hasattr(norm, 'prompt_normalizer'):
-            norm.prompt_normalizer[key] = f
+        norm.prompt_normalizer[key] = f
+    train = dict(train or {}, log_path=os.devnull) if isinstance(enc, KSP9ObsEncoder) else train
     sm = shape_meta()
     kw = dict(num_inference_steps=2, diffusion_step_embed_dim=16, down_dims=(16, 32), n_groups=4, input_pertub=0.0)
     if isinstance(enc, KSP9ObsEncoder):
@@ -231,7 +232,7 @@ def test_eval_prompt_cache_ema_and_trace():
         assert info['K'] >= 2 and len(info['k']) == N_CHUNKS
         out1, meta1 = enc(dict(obs))
         out2, meta2 = enc(dict(obs), need_weights=True)
-    tr = meta2['ksp9_trace']
+    tr = enc.trace
     assert tr['s'].shape == (B, info['K']) and np.allclose(tr['pi'].sum(1), 1.0, atol=1e-5)
     w = meta2['prompt_with_obs_transfomer_attention_weights']
     assert w.shape[-1] == N_CHUNKS                                   # sinks removed, one column per chunk (all kept)

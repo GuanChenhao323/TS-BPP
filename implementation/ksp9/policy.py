@@ -219,7 +219,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
 
     def _world_from_tokens(self, out: torch.Tensor):
         """ViT tokens of world images -> (w_bar (N, d_w) float32, LayerNormed patch features (N, P, C) float32)."""
-        patches = out[:, self.world_prefix:]
+        if out.dim() != 3:
+            raise ValueError('KSP9 needs ViT token outputs (N, prefix + P, C): BPP config global_pool must be empty')
+        patches = self.ksp9_world.to_grid(out[:, self.world_prefix:])
         W = self.ksp9_world(patches).float()
         if self.ksp9_cfg['world_unit_norm']:
             W = F.normalize(W, dim=-1)
@@ -426,7 +428,6 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             self.trace = dict(s=loc['s'].detach().float().cpu().numpy(), s_raw=loc['s_raw'].detach().float().cpu().numpy(),
                               pi=loc['pi'].detach().float().cpu().numpy(), k_star=np.asarray(loc['k_star']),
                               rho_t=loc['rho_t'].detach().float().cpu().numpy(), beta=float(loc['beta'].detach()))
-            meta['ksp9_trace'] = self.trace
         return out, meta
 
     def prompt(self, prompt_dict: dict):
@@ -452,16 +453,17 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         self.ema.reset()
 
     def output_shape(self):
-        """Native output shape (it may run a dummy prompt forward without masks)."""
-        prev = self.allow_missing_masks
-        self.allow_missing_masks = True
+        """Native output shape: the v9 read returns exactly the native token layout (current tokens + decoded query
+        tokens), so the native computation is used (any dummy forward it runs takes the native path)."""
+        prev = self.degenerate
+        self.degenerate = True
         try:
             return super().output_shape()
         finally:
-            self.allow_missing_masks = prev
-            self.missing_mask_calls = 0
-            if not self.degenerate:
-                self.reset()
+            self.degenerate = prev
+            if not prev:
+                PairPromptObsEncoder.reset(self)
+                self._cache = None
 
     def get_optim_groups(self, lr: float, weight_decay: float):
         """Native groups (BPP LR rules) without the ksp9 parameters, then the ksp9 parameters (beta with

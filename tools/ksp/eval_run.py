@@ -803,8 +803,8 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
         from ksp9.eval import trace_summary
         meta["ksp9_summary"] = trace_summary(res["ksp9"])
         arrays.update({f"ksp9_{k}": np.asarray(v) for k, v in res["ksp9"].items()})
-    if res.get("relocation") is not None:
-        meta["relocation"] = res["relocation"]
+    if log.get("relocation") is not None:
+        meta["relocation"] = log["relocation"]
     if res.get("ksp8") is not None:
         arrays.update({f"ksp8_{k}": np.asarray(v) for k, v in res["ksp8"].items()})
     if res.get("key_swap") is not None and meta.get("key_swap") is not None:
