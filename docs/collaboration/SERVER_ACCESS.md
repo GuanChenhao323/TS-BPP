@@ -1,0 +1,150 @@
+# 服务器连接与日常操作速查（A100 / 0414 / 1012 / 旧 VOLC）
+
+> 写于 2026-10-15，由 SSH 执行代理整理，供用户和后续接手的代理使用。
+> 隧道的原理和从零重建步骤见同目录 `VOLC_SERVER_ACCESS.md`；本文件只讲"现在怎么连、怎么用"。
+> 本文件不含任何密码或私钥。私钥只存在于各台机器的 `~/.ssh/` 下。
+
+---
+
+## 1. 机器一览
+
+| 叫法 | 是什么 | 主机名 | 怎么进 | GPU / CPU | 现状 |
+|---|---|---|---|---|---|
+| **LOCAL** | 用户的 Windows 电脑（运行 Claude Code） | — | — | — | **唯一有 GitHub 凭据的地方**；私钥 `~/.ssh/id_ed25519`（注释 `claude-ksp7`） |
+| **A100** | 租用的共享服务器 | `A100-server` | 公网直连：`ssh guanchenhao@117.148.167.221` | 8×A100，112 CPU | 跳板机 + 小任务；`/data` 已用 95%，别放大文件 |
+| **0414** | 火山开发机（主力） | `di-20260414171222-n5wzl` | 经 A100 的反向隧道，端口 **22023** | 8×A100-SXM4-80GB，112 CPU | 主力；g4/g5 偶尔被容器外的进程占 |
+| **1012**（也叫 **1010**） | 火山开发机（主力） | `di-20261010174004-c6x4w` | 经 A100 的反向隧道，端口 **22024** | 8×A100-SXM4-80GB，112 CPU | 主力 |
+| 旧 VOLC | 火山开发机（旧） | `di-20261009220153-8pvmx` | 经 A100 的反向隧道，端口 **22022** | 8×A100-SXM4-80GB（常被别人占满） | 只用来搬数据；根盘只有 20G；**没有** `/data/guanchenhao` 软链 |
+
+- **1010 和 1012 是同一台机器**：主机名里的日期是 1010，用户习惯叫 1012。它的隧道日志也叫 `~/tunnel_1010.log`。
+- 火山三台的 `/mnt/data` 是**同一个火山 NAS**，`/mnt/data/gch/` 在三台上内容相同，数据只需要搬一次。
+- 火山机器**公网进不来，但能出网**。它们主动连到 A100，在 A100 的 `localhost:2202x` 上开反向隧道（详见 `VOLC_SERVER_ACCESS.md`）。
+- 火山机器和 A100 **都没有 GitHub 凭据**，代码进出都要经过 LOCAL（见 §5）。
+
+---
+
+## 2. 怎么连
+
+### 2.1 从 LOCAL 连 A100
+```bash
+ssh guanchenhao@117.148.167.221
+```
+
+### 2.2 从 LOCAL 连火山机器（两种方式）
+
+**方式 A：两跳（更稳，执行代理一直用这个）**
+```bash
+ssh guanchenhao@117.148.167.221
+ssh -i ~/.ssh/id_a100_volc -p 22023 root@localhost   # 0414
+ssh -i ~/.ssh/id_a100_volc -p 22024 root@localhost   # 1012
+ssh -i ~/.ssh/id_a100_volc -p 22022 root@localhost   # 旧 VOLC
+```
+- `~/.ssh/id_a100_volc` 在 A100 上（注释 `a100-to-volc-transfer`），已加进三台火山机器 root 的 `authorized_keys`。
+
+**方式 B：一步跳板（需要 LOCAL 的公钥 `claude-ksp7` 也在火山机器的授权列表里）**
+```bash
+ssh -J guanchenhao@117.148.167.221 -p 22023 root@localhost   # 0414
+ssh -J guanchenhao@117.148.167.221 -p 22024 root@localhost   # 1012
+```
+
+### 2.3 在脚本里远程执行（推荐写法）
+多层引号很容易出错。复杂命令先在 LOCAL 写成脚本文件，再这样送过去：
+```bash
+sed -i 's/\r$//' x.sh                                   # Windows 写出的文件是 CRLF，必须先转
+scp x.sh guanchenhao@117.148.167.221:/data/guanchenhao/ts_bpp/tmp/x.sh
+ssh guanchenhao@117.148.167.221 'ssh -i ~/.ssh/id_a100_volc -p 22024 root@localhost "bash -s" < /data/guanchenhao/ts_bpp/tmp/x.sh'
+```
+- 在 `while read` 循环里调 ssh 要加 `-n`，否则 ssh 会吃掉循环的 stdin。
+- Python 脚本同理：`... root@localhost "python3 -" < script.py`。
+
+### 2.4 后台任务
+所有长任务都必须放在服务器端，用户关电脑不能影响它：
+```bash
+(setsid nohup bash x.sh > x.log 2>&1 < /dev/null &)
+```
+
+---
+
+## 3. 连不上时怎么办
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| A100 上 `ssh -p 2202x root@localhost` 报 `Connection refused` | 火山容器重启，反向隧道断了 | 用户在火山平台 WebIDE 终端里重跑隧道命令（见 `VOLC_SERVER_ACCESS.md` 速查表下方：0414 用 `-R 22023`，1012 用 `-R 22024`） |
+| `Permission denied (publickey)` | 火山平台在用户改"SSH 公钥"框时会**覆盖** `authorized_keys` | 用户去平台页面把 `claude-ksp7`（LOCAL 公钥）和 `a100-to-volc-transfer`（A100 公钥）两行加回 |
+| WebIDE 里跑隧道命令报 `remote port forwarding failed for listen port …` | 在这台机器上跑了别台的命令（端口不对）；A100 上每把隧道钥匙只允许自己的端口 | 先 `pkill -f "<错端口>:localhost:2222"`，再跑正确端口的命令 |
+| 平台页面上的公网 SSH 命令连不上 | 资源组没有安全组，公网端口映射不生效 | 正常现象，只能走隧道 |
+| LOCAL 推 GitHub 报 `schannel: failed to receive handshake` | 本地网络或代理偶发 | 等几秒重试 |
+
+改服务器 SSH 安全配置（sshd 等）的事由用户本人做。
+
+---
+
+## 4. 路径与环境（火山两台写法相同）
+
+- **环境**：`source /data/guanchenhao/ts_bpp/k7/env.sh`
+  - 设置 `CODE`、`BPP_ROOT=/home/guanchenhao/BPP`、`PY=/data/guanchenhao/envs/bpp-cu128/bin/python`、`RUNS`、`DATA`、`AUD`、`TMPDIR=/tmp/gch_tmp`、`TSBPP_MTIME_TOLERANCE_NS=1000` 等。
+- **软链**：`/data/guanchenhao → /mnt/data/gch/data_guanchenhao`；`/home/guanchenhao` 也在 NAS 上。旧 VOLC 没有这两个软链，要直接用 `/mnt/data/gch/...`。
+- **代码**：
+  - 主 clone `/home/guanchenhao/BPP_cvpr` 停在旧 commit，**不要在这里 pull**，因为老的 eval 直接从它 import。
+  - 新代码一律放进新的 worktree：`/home/guanchenhao/BPP_cvpr_<名字>`。
+- **其他目录**：
+  - 数据：`/data/guanchenhao/ts_bpp/data/`
+  - run：`/data/guanchenhao/ts_bpp/runs/`
+  - 脚本和日志：`/data/guanchenhao/ts_bpp/k7/`
+  - 临时：`/data/guanchenhao/ts_bpp/tmp/`
+- **根盘**：0414 和 1012 的根盘约 47G，旧 VOLC 只有 20G。大东西一律放 NAS。
+
+### GPU 使用规则（用户 2026-10-14）
+- A100、0414、1012 上任何空卡都可以用；**从不动别人的进程，一张卡只跑一个训练**。
+- 判断空卡用 `bash /data/guanchenhao/ts_bpp/k7/free_gpus.sh`：显存 < 2GB、间隔 60 秒连查两次都满足，并且没被我方进程认领。
+- 其他用户有些进程在容器外，`nvidia-smi` 看得到显存，`ps` 却看不到。
+
+---
+
+## 5. 代码与结果怎么同步 GitHub
+
+- 仓库 `https://github.com/chengu-123/TS-BPP.git`，分支 `cvpr27-dev`，**永不 push main**。
+- LOCAL 上有一个 bare clone 作中转：`git clone --bare https://github.com/chengu-123/TS-BPP.git relay.git`。
+
+**拉新代码到 NAS**
+```bash
+# LOCAL
+git -C relay.git fetch origin cvpr27-dev:refs/heads/cvpr27-dev
+git -C relay.git bundle create x.bundle <NAS已有的commit>..cvpr27-dev
+scp x.bundle guanchenhao@117.148.167.221:/data/guanchenhao/ts_bpp/tmp/
+# 经 A100 送到火山，建新 worktree
+ssh guanchenhao@117.148.167.221 'ssh -i ~/.ssh/id_a100_volc -p 22024 root@localhost "cat > /data/guanchenhao/ts_bpp/tmp/x.bundle && cd /home/guanchenhao/BPP_cvpr && git fetch -q /data/guanchenhao/ts_bpp/tmp/x.bundle cvpr27-dev:refs/remotes/origin/cvpr27-dev && git worktree add -q --detach /home/guanchenhao/BPP_cvpr_<新名字> origin/cvpr27-dev" < /data/guanchenhao/ts_bpp/tmp/x.bundle'
+```
+
+**推结果回 GitHub**
+1. 在 NAS 的 worktree 上提交（只加文档或结果）：
+   ```bash
+   git -c user.name=chengu-123 -c user.email=chengu323@gmail.com commit ...
+   git bundle create /data/guanchenhao/ts_bpp/tmp/out.bundle <origin头>..HEAD
+   ```
+2. 把 bundle 流回 A100，再 `scp` 到 LOCAL。
+3. LOCAL：
+   ```bash
+   git -C relay.git fetch out.bundle HEAD
+   git -C relay.git merge-base --is-ancestor cvpr27-dev FETCH_HEAD
+   git -C relay.git push origin FETCH_HEAD:refs/heads/cvpr27-dev
+   ```
+4. 远端如果有了新提交，先把新提交送进 NAS，rebase 后再推。
+
+---
+
+## 6. 数据搬运
+
+- 只在 A100 和火山之间，或火山之间搬。**用 `tar | zstd` 打包后经三条隧道（22022 / 22023 / 22024）并行传，到目标机器上脱离终端解包；不要用 rsync 逐个传小文件。**
+- 搬完数据后要跑 `fix_mtimes.py`：NAS 的 mtime 只有微秒精度，R1 选择协议要求 `TSBPP_MTIME_TOLERANCE_NS=1000`。
+- A100 → 火山的单文件示例：`rsync -a -e "ssh -i ~/.ssh/id_a100_volc -p 22023" <src> root@localhost:/mnt/data/gch/<dst>`。
+
+---
+
+## 7. 常见坑
+
+1. **`pgrep` / `pkill -f` 自匹配**：模式串会出现在你自己的 ssh 命令行里，结果把自己杀掉。用 `[x]yz` 的写法，或者按 pid / 进程组杀（`kill -TERM -- -<pgid>`）。
+2. **多层引号**：`ssh A100 'ssh 火山 "..."'` 里一出现单引号就会截断。复杂命令写成脚本文件（§2.3）。
+3. **改正在运行的 bash 脚本**之前先停掉它，因为 bash 是边读边执行的。
+4. **删除服务器文件**时只写字面量绝对路径；Claude Code 会拦截含变量或通配符的 `rm`。
+5. **A100 的 `/data`** 已用 95%；旧 VOLC 的根盘只有 20G，曾被写满过。
