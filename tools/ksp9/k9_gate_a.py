@@ -47,10 +47,14 @@ def demo_world(enc, psource, pidx, frames, mask_key, device):
     import torch
     obs = psource.accessor(pidx)(np.asarray(frames, np.int64))
     img = torch.as_tensor(obs[enc.world_key], device=device).float()
-    with h5py.File(psource.hdf5_path, 'r') as f:
+    from ksp9.data import mask_to_image_orientation
+    # masks live in the canonical_256 file (mask_path, set like eval_run --image-root) in the raw robosuite
+    # orientation; the prompt images come upright through the BPP loader -> flip like training / eval
+    with h5py.File(getattr(psource, 'mask_path', psource.hdf5_path), 'r') as f:
         ds = f[f'data/{psource.demo_key(pidx)}/obs/{mask_key}']
         m = np.stack([np.asarray(ds[int(t)]) for t in frames])
-    m = torch.as_tensor((m[..., 0] if m.ndim == 4 else m) > 0, device=device).to(torch.uint8)
+    m = mask_to_image_orientation((m[..., 0] if m.ndim == 4 else m) > 0)
+    m = torch.as_tensor(m, device=device).to(torch.uint8)
     W, Wp = enc.world_vectors(img, m, augment=False)
     return W, Wp
 
@@ -87,6 +91,10 @@ def run_suite(suite, run_dir, args, device):
     if sdir:
         from ksp7.world import WorldSidecar
         sidecar = WorldSidecar(sdir)
+    from ksp9.imagesrc import map_path, swap_rgb_source
+    root_map = OmegaConf.select(cfg, 'ksp9_data.image_root_map', default=None)
+    root_map = OmegaConf.to_container(root_map, resolve=True) if root_map is not None else None
+    rgb_suffix = OmegaConf.select(cfg, 'ksp9_data.rgb_suffix', default='_256')
     rng = np.random.default_rng(0)
     out = {}
     cache = Path(args.out) / f'cache_{suite}'
@@ -97,6 +105,9 @@ def run_suite(suite, run_dir, args, device):
         for record in records[:args.max_tasks]:
             role = 'train' if split == 'train' else 'test'
             ps = lr.PromptSource(record, shape_meta, roles=[role], cache_dir=cache, time_protocol='r1_post_action')
+            if root_map is not None:            # prompt RGB + masks from canonical_256, exactly as eval_run --image-root
+                swap_rgb_source(ps.view, [ps.sampler], root_map, rgb_suffix)
+                ps.mask_path = map_path(ps.hdf5_path, root_map)
             idxs = list(range(min(args.demos_per_task, ps.n_prompts)))
             evs = {}
             with torch.no_grad():
