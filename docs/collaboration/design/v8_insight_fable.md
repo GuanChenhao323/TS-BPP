@@ -639,3 +639,73 @@ share; retry does not separate; C0-full degrades like BPP; C0 Chain clean 1.6 %.
    baseline: **BPP + tempo augmentation** on Combination (pause/speed warps on the prompt, 13 ep ≈ 5 h) — the first
    thing a reviewer will propose against the headline; v8 beating it without augmentation is the claim, v8 matching
    it narrows the claim to "by construction + recovery". No other new runs.
+
+---
+
+## L. Round 7 (user pushback on v8.1; deep re-check of v8) — Fable, 2026-10-15
+
+### L.1 Q1 — v8.1 is withdrawn as a plan item; the user is right about the frames
+The pre/post FRAMES at event ∓ 10 steps are fine: under a pause or 0.5× tempo the frame moves a few cm and the
+image is nearly the same; what they show (object on table / in gripper / placed) is what the key means. The only
+tempo channel in a key is its 20-step ACTION chunk (half the motion at 0.5×, static rows next to a pause). Keys are
+states, not motions, so the minimal and principled fix is **no action chunk in the key token** (pre/post frames,
+gripper state after, ordinal, γ remain) — not arc-length anchoring. Since this changes training inputs it is folded
+into the v8.2 retrain below rather than done alone; S8's own tempo drop is still measured in E3 (it is an E3 row).
+
+### L.2 Q2 — audit
+(a) **Confirmed.** Seven task-tuned thresholds patched after seven failure cases is "gripper keyframes + heuristics";
+gripper keyframes are not novel (OGPO, PerAct, AWE baseline). As the *test-time compiler* the rules are the paper's
+weak point; as a *bootstrap for labels* they are unobjectionable. (b) **Half confirmed.** g → j = Σ Π g → window →
+head is one differentiable path with one new loss (L_g; L_eq belongs to B's features) — not a stack. The modularity
+problem is concentrated in the compiler. (c) **Recommended — it is a unification, not a rename (§L.3).** (d) **The
+insight survives, with evidence already in hand:** C0-full had the same γ and lost −18/−22 on tempo, so the
+invariance gain is memory content (effect keys), not proprio; on displacement (P2-8 cm) proprio *hurts* (C0-full
+14.7 % RSR < BPP 27.8 %), so the recovery rows can only be won by the visual residual to the pending key. Rows that
+answer "is it proprio again": P2-8 cm / P3 (primary), plus γ removed from g (done) and, if time, one S8-γ-off Chain
+run. (e) **Today: solid poster. With §L.3 and the E0 numbers (BPP −31 pt, RSR 10–22 %): strong paper; highlight if
+the undo figure and the natural-mess row land.** Sentence: *"A behaviour prompt is a checklist of persistent
+effects, not a trajectory in time: one learned persistence test strips the prompt of whatever left no lasting change
+and tells the robot, from the scene alone, which effect is still missing — so the policy ignores pauses, tempo and
+retries it never trained on, and resumes after failures that undo its progress."* Figure: (top) a messy prompt
+timeline, the effects that survive the test vs BPP's attention spread over paused/retry chunks; (bottom) a P4/P3
+episode, j dropping when the effect is undone and recovering, BPP and the history-trusting ablation flat; inset the
+−31 / −18 pt bars. Riskiest assumption: g, trained on gripper-labelled effects, transfers to unseen tasks' footprints
+(and non-gripper effects) at 7×7 cells — measured by key precision/recall on held-out prompts before E3.
+
+### L.3 v8.2 — one learned persistence test for both jobs (minimal design)
+**Principle.** A key is a change that is still true at the end of the demonstration; a grasp is a key iff its release
+is. Everything else (pause, tempo, detour, touch, failed grasp, set-down-and-regrasp) fails this test with no rule.
+**What g sees (unchanged from §H):** key κ_b = (pre frame b − 10, post frame b + 10, both cameras, gripper after);
+footprint F_b = cells where pre and post disagree; r^pre, r^post = footprint-pooled similarity of the current frame to
+pre / post; g(s, κ_b) = σ(MLP(r^post, r^pre, r^post − r^pre, conf, gripper gap)) — no γ, no time.
+**Compile (motivation 1):** candidates = every 1 Hz chunk boundary ∪ gripper crossings (no thresholds). For each b:
+(1) change: footprint mass concentrated, max_cells(1 − cos(pre, post)) ≥ δ (δ = 0.3, generic; a pause/transit boundary
+has none); (2) persistence: g(x_T, κ_b) ≥ 0.5 — the final frame still shows the change (set-down release, failed-grasp
+release, intermediate push positions fail; drawer open, plate pushed, placed object pass); (3) grasp rule as a
+consequence of (2): a candidate with gripper closing is kept iff the next candidate overlapping its footprint passes
+(2); (4) footprint NMS: among passing candidates with footprint IoU > 0.5 keep the earliest whose post state matches
+the end (one key per effect, tempo-independent). Keys = survivors + FINAL. Two generic constants (δ, IoU) replace
+seven task-tuned ones; non-gripper effects (push plate, hooked drawer, knob) are covered by construction.
+**Progress (motivation 2):** unchanged — j = Σ_k Π_{i≤k} g̃_i on the live scene, g̃_grasp = max(g_grasp,
+g_release_of_same_pair); pending key = first missing effect; revocable.
+**Labels for L_g (training only):** positives/negatives along the query demo from (i) the Tier-1 rule keys (bootstrap)
+with holding semantics for grasps, (ii) offline goal-predicate traces of training demos for non-gripper effects — now
+legitimate, because the test-time compiler is g itself, not a different rule, (iii) "no change" targets at pause /
+transit boundaries (self-defined by pre ≈ post), (iv) end-frame targets: for every candidate b of a training demo,
+y(x_T, κ_b) = 1 iff b is a labelled release/articulation key, 0 for failed/set-down releases and transit boundaries —
+this is the label the compile test needs and it exists in the data.
+**What it removes:** effects.py rules (min_closed, regrasp radius, touch, merge radius, final_gap, terminal-grasp) as
+test-time logic; the key action chunk. **What stays:** B (features), g, j, window, BPP head. The method reads as
+"BPP + one learned effect function used three times (compile, progress, conditioning)".
+**Failure modes:** effects undone by a later effect of the task (place A, then move A again): (2) rejects the first
+placement — correct, it was not persistent; prompts cut before persistence can be checked: the final frame is the
+prompt's last frame by definition (a demo is complete); 7×7 resolution vs small displacements (push by 3 cm): g may
+pass intermediate push positions — NMS keeps one key, the earliest matching the end; identical bowls: footprint fixes
+the location. Transfer of g to held-out footprints is the risk; the read-out is key precision/recall vs oracle stage
+completions on held-out prompts (clean and messy), reported before E3.
+**Cost and slotting:** 3–4 engineer-days (candidates at chunk boundaries, change term, end-frame test + labels, NMS,
+holding labels, no key actions; CPU tests) during E2 (Oct 15–18); 2-ep smoke Oct 18–19 (gate: g_acc ≥ 0.95, key
+precision/recall ≥ 0.9 on held-out prompts, l_diff ≤ 1.08× BPP@2ep); main v8.2 runs Oct 19–21 (Chain 10 h, Comb 5 h);
+E3 on v8.2. **Do not stop E2 S8**: it is the first Chain check for the family and the "rule-compiled keys" row
+(Tier-1 ablation) the paper needs anyway. If the smoke fails the gate, E3 runs on S8 and the paper states the rule
+compiler honestly — poster-level, but true.
