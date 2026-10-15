@@ -146,6 +146,8 @@ def condition_label(args):
         parts.append(f"win_{args.window_source}")
     if getattr(args, "v8_history", False):
         parts.append("v8hist")
+    if getattr(args, "v8_window_tau", None) is not None:
+        parts.append(f"wtau{args.v8_window_tau:g}")
     if getattr(args, "prompt_pool", "native") == "natural_mess":
         parts.append("natmess")
     label = "+".join(parts) or "clean"
@@ -244,6 +246,9 @@ def main(argv=None):
                     help="ksp7 only: test-time window (default: the checkpoint's eval_window; v7.7 'prior', earlier 'filter')")
     ap.add_argument("--v8-history", action="store_true",
                     help="v8 checkpoints: history-trusting progress (running max of j; the PACE-like ablation)")
+    ap.add_argument("--v8-window-tau", type=float, default=None,
+                    help="v8 diagnosis: override the read-window temperature v8_window_tau at test time (training 0.5; "
+                         "1e6 = uniform over all keys, i.e. no progress gating)")
     ap.add_argument("--ksp7-legacy-v75", action="store_true",
                     help="ksp7 only: the checkpoint was trained with v7.5 code (C0, C0-full); rebuild with v7.5 defaults")
     args = ap.parse_args(argv)
@@ -383,10 +388,14 @@ def main(argv=None):
                 if not enc_cfg.get("v8"):
                     raise ValueError("--v8-history needs a v8 checkpoint")
                 policy.obs_encoder.v8_history = True                        # v8 E4(c): history-trusting progress
+            if args.v8_window_tau is not None:
+                if not enc_cfg.get("v8"):
+                    raise ValueError("--v8-window-tau needs a v8 checkpoint")
+                policy.obs_encoder.cfg["v8_window_tau"] = float(args.v8_window_tau)
             window_effective = args.window_source or enc_cfg.get("eval_window", "filter")
             run["ksp7"] = dict(plan_config=plan_cfg, stage=enc_cfg.get("stage"), max_rank=enc_cfg.get("max_rank"),
                                window_source=window_effective, legacy_v75=bool(args.ksp7_legacy_v75), v8=bool(enc_cfg.get("v8")),
-                               v8_history=bool(args.v8_history),
+                               v8_history=bool(args.v8_history), v8_window_tau_override=args.v8_window_tau,
                                transition=list(policy.transition()) if callable(getattr(policy, "transition", None)) else None)
         if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
             raise ValueError("keep override requested but the encoder has no set_keep_override")
