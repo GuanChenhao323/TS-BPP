@@ -3,7 +3,8 @@
 name: ksp9_chain
 suite: chain
 stage: 1
-encoder: {}
+encoder:
+  world_proj: trainable           # v9.1: the fixed Stage 0 head released with the ViT (initialised to the fixed values)
 train:
   stage: 1                         # w_diff 0.1 -> 1 over 20 %, beta = 0 for the first 10 %
 data:

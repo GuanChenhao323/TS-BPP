@@ -80,6 +80,8 @@ def check_run_config(run: dict, args) -> None:
     if int(train['stage']) == 1 and run.get('init') == 'stage0' and not args.init_checkpoint and not args.allow_no_init:
         raise ValueError(f"{run['name']} starts from a Stage 0 checkpoint: pass --init-checkpoint "
                          "(or --allow-no-init for a plumbing smoke)")
+    if int(train['stage']) == 0 and enc['world_proj'] != 'fixed':
+        raise ValueError("v9.1 Stage 0 uses the fixed world head (encoder.world_proj: fixed, spec §14.3.2)")
     if enc['world_mask'] == 'on' and not run['data'].get('masks'):
         raise ValueError('world_mask on needs data.masks')
 
@@ -136,7 +138,7 @@ def prepare(args):
         cfg.model.obs_encoder._target_ = KSP9_ENCODER
         cfg.model.obs_encoder.ksp9 = dict(run['encoder'])
         train = dict(run['train'])
-        train.update(log_every=10 if (args.smoke_steps or args.stop_after_epoch) else 50)
+        train.setdefault('log_every', 10 if (args.smoke_steps or args.stop_after_epoch) else 50)
         if args.smoke_steps:
             train['total_train_steps'] = int(args.smoke_steps) * int(cfg.training.num_epochs)
         cfg.model.ksp9_train = train

@@ -2,7 +2,8 @@
 name: ksp9_combination
 suite: combination
 stage: 1
-encoder: {}
+encoder:
+  world_proj: trainable           # v9.1: the fixed Stage 0 head released with the ViT (initialised to the fixed values)
 train:
   stage: 1
 data:

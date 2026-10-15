@@ -65,12 +65,15 @@ def run_suite(suite, run_dir, args, device):
     from ksp.eval import libero_rollout as lr
     from ksp.eval import prompt_transforms as pt
     from ksp9 import augment as A
+    from ksp9 import config as C
     from ksp9 import diagnostics as G
     from ksp9 import events as E
     from ksp9 import locate as L
     from ksp9 import match as M
 
     ckpt = Path(run_dir) / 'checkpoints' / args.checkpoint
+    # the encoder is rebuilt from the run's own config: a v9.1 Stage 0 checkpoint (world_proj: fixed) regenerates the
+    # same seeded fixed world head, so G-a reads exactly the features Stage 0 was trained on
     policy, cfg, info = lr.load_policy('ksp9', ckpt, args.bpp_root, state_key='auto')
     policy.eval().to(device)
     enc = policy.obs_encoder
@@ -134,7 +137,8 @@ def run_suite(suite, run_dir, args, device):
                     if a == b:
                         continue
                     (Wa_, ea), (Wb_, eb) = evs[a], evs[b]
-                    inv = M.inv_loss(ea, eb, tc, Wa_, Wb_)
+                    # matching as at the END of training (v9.1 curriculum: hungarian_adaptive)
+                    inv = M.inv_loss(ea, eb, tc, Wa_, Wb_, mode=C.match_mode_at(int(tc['stage']), 1.0, tc))
                     r2p = M.partner_to_prompt(inv['pairs'], int(eb['K_hard']))
                     s = enc.ksp9_comp(Wb_, ea['pre'], ea['post'], ea['reg'])
                     tgt, mk, kh = L.comparator_targets(eb['k'], eb['rho'], r2p, int(ea['K_hard']))
@@ -148,7 +152,7 @@ def run_suite(suite, run_dir, args, device):
                           teacher_precision=rec_tp / rec_pred if rec_pred else None,
                           k_acc=float((e == 0).mean()) if len(e) else None,
                           overshoot=float((e > 0).mean()) if len(e) else None, loc_rows=int(len(e)))
-    G.write_report(args.out, f'ga_{suite}', dict(checkpoint=str(ckpt), **{f'{s}_{k}': v for s, d in out.items()
+    G.write_report(args.out, f'ga_{suite}', dict(checkpoint=str(ckpt), world_proj=enc.ksp9_cfg['world_proj'], **{f'{s}_{k}': v for s, d in out.items()
                                                                          for k, v in d.items()}))
     return out
 

@@ -1,10 +1,12 @@
-# v9 Stage 0 warm-up (spec §5.3): world projector + boundary gates + comparator only; ViT frozen; beta = 0;
+# v9.1 Stage 0 warm-up (spec §5.3, §14): boundary gates + comparator only (fixed world head, ViT frozen); beta = 0;
 # no diffusion forward. Losses L_rec + L_inv + L_gate + L_loc. Produces the G-a numbers (tools/ksp9/k9_gate_a.py).
 name: ksp9_stage0
 stage: 0
-encoder: {}                        # spec defaults (prompt_pe task, prompt_proprio none, bias on, world_mask on)
+encoder:                           # spec defaults (prompt_pe task, prompt_proprio none, bias on, world_mask on)
+  world_proj: fixed                # v9.1 §14.3.2: frozen ViT + fixed pooling / seeded random layout; no trainable head
 train:
-  stage: 0
+  stage: 0                         # v9.1 defaults: match curriculum (forced monotone 30 % -> adaptive mu), lambda_g 0,
+  log_every: 1                     #   gates init open; mu_eff / matched_cost_median / n_unmatched logged every step
 data:
   image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
   aug: {p_aug: 0.5}                # prompt tempo augmentation on D only (D' never augmented)
