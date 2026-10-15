@@ -58,7 +58,12 @@
 - [x] `design/v9_spec.md`、`experiments/KSP9_IMPLEMENTATION_BRIEF.md` 写入；SSH data256 提示词已交用户。
 - [x] 2026-10-15 Opus：`implementation/ksp9/` + 测试（CPU 41 passed；server 测试待 Phase 0）+ `SSH_RUNBOOK_KSP9.md`；24 条 FABLE-REVIEW 与规格问题见 `worklog/2026-10-15_opus_ksp9.md`。
 - [ ] SSH：`canonical_256` 低数据子集 + 20 留出任务；env_wrapper 在线掩码开关；`results/data256_report.md`。
-- [ ] 风险：门控塌 / 碎（G-a 可见）；β≈0（G-b 可见）；世界向量被阴影噪声主导；大幅重定位只解决一半。
+- [x] K9 Phase 0 + Phase 1（`results/K9_P1_gate_a.md`）：R1 回归通过（loss 相对差 0.0）；掩码方向 bug 已修；**G-a 失败：Stage 0 两套件全部塌到 K=2**。
+  Fable 诊断（spec §14）：Hungarian 丢弃代价 μ 与归一化匹配代价不在一个尺度 → 初始化时事件 0 匹配不上 → 唯一梯度是"关门"；L_rec 在反抗但输了；局部极小。不是 λ_rec 问题。
+- [ ] **v9.1（spec §14，用户批准 2026-10-15）**：强制单调匹配启动 + 自适应 μ；Stage 0 固定 W（只学门与比较器）；门初始化偏开；λ_g=0 先跑。
+  重训前先跑两个特征级检查（`K9_P1b_feature_diag.md`：事件在冻结特征里可见？重建景观对？），不过则先换特征 / 重建形式。
+- [ ] Stage 1 前：query 帧 ±1 用数据集帧索引做确定性检查。
+- [ ] 风险：β≈0（G-b 可见）；世界向量被阴影噪声主导；大幅重定位只解决一半。
 
 ## 8. 历史摘要（细节在各 design / results 文件）
 - v7.x（Latent Key Programs + Relational Gap Reader）：C0-full Combination 68.6% vs BPP 64.2%，增益来自本体感受 gap（捷径）；Chain 1.6%；节奏变化下与 BPP 同样掉点。
