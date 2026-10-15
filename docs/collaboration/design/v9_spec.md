@@ -292,3 +292,13 @@ K_detected 中位数 = K_teacher 中位数（Chain ≈ 4，Combination ≈ 3）�
 ### 15.5 建前检查（`results/K9_P1c_plateau_diag.md`，SSH）
 三种世界图像（mask+fill / 不遮 / robot-invisible）上：静止相 vs 变化相 ‖Δw‖ 比、阈值平台检测的 K 与边缘召回、平台重建下教师 vs 均匀 / 随机。
 通过：robot-invisible 下 K_detected 中位数 = K_teacher、边缘召回 ≥ 0.8、平台重建教师优于均匀 / 随机 ≥ 30%。不过 → 换 patch 级物体区域特征，不改损失。
+
+### 15.6 实现阶段决定（Fable 复核 Opus `worklog/2026-10-15_opus_ksp9_2.md`，10 条 FABLE-REVIEW 全部采纳；以下为方法决定）
+1. **过渡段中的停顿**（物体悬停）：在世界意义上是真实的瞬时静止状态，模型如实表示为一个平台，不强行抹掉。
+   处理：训练时 L_inv 对"≥50% chunk 为插入停顿"的平台不计未匹配惩罚；L_static 照常；G-a 的 pause Jaccard **排除落在插入 chunk 内的边缘**（度量"停顿是否扰动了别处的平台"）。
+   评测 `pause_long`（E0 的 `_transit_pause_positions` 在远离夹爪事件的随机位置插入，包含搬运中途）按"停顿在平台上 / 停顿在过渡中"分列报告。
+   论文表述：平台上的停顿只改变停留时长；过渡中的停顿产生一个瞬时静止状态，策略对它的注意力被限制在一个坐标上，不随停顿长度增长（对比 BPP 的 ∝ 长度）。
+2. **σ₀**：σ₀ = max(首尾各 2 chunk ‖Δw‖ 中位数, 0.02 × 该示范 ‖Δw‖ 的 90 分位)。robot-invisible 渲染下静止相变化精确为 0，取下限项，尺度随示范自身运动量缩放 → 全局变速不变。真机 / 掩码图像下静止噪声非零，speed_0.5 为已知风险，G-a 单列检查。
+3. **归一化**：G-a 与 P1c 必须使用训练的 prompt 归一化（CLIP mean/std）。P1b 疑似喂了未归一化的 [0,1] 图像 → P1c 顺带重算 P1b 的两列（便宜），结论预计不变（平台 / 曲线几何是世界的性质）。
+4. 发射初始化用 min(x_{i−1}, x_i)（保住 1–2 chunk 的短平台）；MLP 修正项有界、零初始化；L_static 只用停顿 chunk（重试 chunk 不是静止）。
+5. 计算：链只在 D、D′ 上跑（每步 2 条），查询行只过向量化几何定位器；若 GPU 上 `step_seconds` 可见，把链放到 CPU。
