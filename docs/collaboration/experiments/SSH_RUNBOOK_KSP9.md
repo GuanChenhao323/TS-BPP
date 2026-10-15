@@ -82,32 +82,55 @@ with clear messages (only docs / small JSON); large artifacts stay on the server
    per policy call; `ksp_compiled.K ≥ 2`; relocation record `applied: true` with |Δxy| = 0.05 m; no mask errors.
 Commit `docs/collaboration/results/K9_P0.md`. STOP on anything that is not a pure engineering fix.
 
-### Phase 1 — Stage 0 warm-up → gate G-a (≈ 1–2 GPU·h per suite)
+### Phase 1 — Stage 0 warm-up → gate G-a (v9.1, spec §14; ≈ 1–2 GPU·h per suite)
+History: the v9.0 Stage 0 collapsed to K = 2 on both suites (`results/K9_P1_gate_a.md`); diagnosis spec §14.1 (matching
+bootstrap failure, not λ_rec). v9.1 changes (code ≥ the `ksp9: v9.1 …` commits; all are config defaults now):
+forced monotone matching for the first 30 % of Stage 0, then Hungarian with adaptive μ = 2 × median matched cost;
+FIXED world vector in Stage 0 (`encoder.world_proj: fixed`: frozen ViT, mean-pool 768 ⊕ seeded random layout
+projection, no trainable head; G-a reads the same features); gates initialised open (`gate_bias_init +1`); λ_g = 0;
+L_rec target detached. Re-run Phase 0 step 1 tests first (incl. `ksp9/tests/test_v91.py` torch tests) and Phase 0
+check q (below) before Stage 1.
+
+**Order (do not skip):**
+1. **Wait for `results/K9_P1b_feature_diag.md` = pass** (spec §14.4 checks 1 + 2 on the fixed features; a separate SSH
+   task). If it fails, STOP: the feature / reconstruction form is changed by Fable + Opus first, nothing is trained.
+   If the diagnostic selects the pooled-only variant, use a COPY of the config with `encoder.fixed_layout_dim: 0`
+   (and say so); the default is mean-pool ⊕ layout (256).
+2. Stage 0 with the v9.1 defaults:
 ```
-$PY $CODE/tools/ksp9/train_ksp9.py --config ksp9_stage0 --suite chain --out $RUNS/k9_s0_chain \
+$PY $CODE/tools/ksp9/train_ksp9.py --config ksp9_stage0 --suite chain --out $RUNS/k9_s0v91_chain \
   --bpp-root $BPP_ROOT --plan <chain plan> --sidecar <chain sidecar> --data-root $DATA256 --world-size 6
-accelerate launch --num_processes 6 $CODE/tools/ksp9/train_ksp9.py --worker --out $RUNS/k9_s0_chain
-# same for --suite combination --out $RUNS/k9_s0_comb
+accelerate launch --num_processes 6 $CODE/tools/ksp9/train_ksp9.py --worker --out $RUNS/k9_s0v91_chain
+# same for --suite combination --out $RUNS/k9_s0v91_comb
 ```
-Stage 0 trains only the world projector, the boundary gates and the comparator (ViT frozen, β = 0, no diffusion);
-3000 steps per rank (config). Watch `ksp9_train_log.rank0.jsonl`: `l_rec`, `l_inv`, `l_gate`, `l_loc`, `K`, `K_partner`,
-`inv_unmatched`, `loc_acc`, `loc_overshoot`, `step_seconds`. Report the wall time; if 3000 steps take > 2 h, say so
-(do not change the config).
-Then G-a:
+Stage 0 trains only the boundary gates and the comparator (fixed world head, ViT frozen, β = 0, no diffusion);
+3000 steps per rank; the log has one row PER STEP (`log_every: 1`). Watch `ksp9_train_log.rank0.jsonl`: `l_rec`,
+`l_inv`, `l_gate` (0: λ_g = 0), `l_loc`, `K`, `K_partner`, **`match_mode`** (must switch from `forced_monotone` to
+`hungarian_adaptive` at 30 % of the steps — if it never switches or switches at a different point, the step total is
+wrong: report it), **`mu_eff`**, **`matched_cost_median`**, **`n_unmatched`** (≈ 0 on clean pairs after the switch),
+`inv_inversions`, `loc_acc`, `loc_overshoot`, `step_seconds`. Expected: K starts near 0.7 N (gates open) and is pruned
+by the matching cost, NOT collapsing to 2. Report per-decile tables of all fields.
+   Variant only if asked: `--config ksp9_stage0_mdl` (λ_g = 0.01 tie-breaker, spec §14.3.4) once K is reasonable.
+3. Then G-a (unchanged gate; the tool rebuilds the encoder from the run config, so Stage 0 checkpoints are evaluated on
+   the same fixed features):
 ```
-$PY $CODE/tools/ksp9/k9_gate_a.py --bpp-root $BPP_ROOT --out $AUD/k9_ga \
-  --suite-run chain=$RUNS/k9_s0_chain --suite-run combination=$RUNS/k9_s0_comb \
+$PY $CODE/tools/ksp9/k9_gate_a.py --bpp-root $BPP_ROOT --out $AUD/k9_ga_v91 \
+  --suite-run chain=$RUNS/k9_s0v91_chain --suite-run combination=$RUNS/k9_s0v91_comb \
   --test-manifest-glob chain='<chain held-out manifests glob>' --test-manifest-glob combination='<comb held-out glob>' \
   --world-sidecar chain=<object-state sidecar dir> --world-sidecar combination=<dir> --demos-per-task 5
 ```
-(the object-state sidecars come from `tools/ksp7/gen_k8_world_sidecar.py`; build them for the canonical_256 training
-demos if they do not exist — they are metrics only.)
+(object-state sidecars from `tools/ksp7/gen_k8_world_sidecar.py`, metrics only.) `ga_*.json` records `world_proj`.
+
+**Query-frame convention (spec §14.5, before ANY Stage 1 run):** `k9_p0_data_checks.py --run <prepared Stage 1 run>
+--out $AUD/k9_p0/data_v91 --skip a,m` runs check q (deterministic: index-coded replay frames through the dataset's own
+sampler; the second obs frame must be `within + query_frame_offset`). If it fails with a single consistent offset,
+set `ksp9_data.query_frame_offset` to the measured value in a COPY of the Stage 1 configs (engineering; report it);
+inconsistent offsets → STOP.
 
 **Gate G-a (spec §8, verbatim thresholds)**: Chain K median > Combination K median; pause/speed boundary Jaccard
 ≥ 0.8; teacher boundary recall ≥ 0.8 (±1 chunk); comparator k* accuracy on D′ ≥ 0.8 and overshoot < 15 %.
-Not passing: do NOT tune. Report the numbers; the spec's prescribed adjustment (collapse to K = 2 → raise λ_rec;
-fragmentation > 10 → raise λ_inv / λ_g; then mask / world-vector SNR) is decided by Fable + Opus with the user.
-Commit `docs/collaboration/results/K9_P1_gate_a.md` (+ `ga_*.json`, K histograms per suite, 3 example prompts per suite
+Not passing: do NOT tune. Report the numbers (incl. the per-decile match fields); the adjustment is decided by Fable +
+Opus with the user. Commit `docs/collaboration/results/K9_P1c_gate_a_v91.md` (+ `ga_*.json`, K histograms per suite, 3 example prompts per suite
 with boundaries and teacher boundaries marked). STOP and report.
 
 ### Phase 2 — Stage 1 Chain 2-epoch smoke → gate G-b (≈ 12 GPU·h)
@@ -115,7 +138,7 @@ Only after G-a passes (or the user says go).
 ```
 $PY $CODE/tools/ksp9/train_ksp9.py --config ksp9_chain --suite chain --out $RUNS/k9_s1_chain_smoke \
   --bpp-root $BPP_ROOT --plan <chain plan> --sidecar <chain sidecar> --data-root $DATA256 --world-size 6 \
-  --init-checkpoint $RUNS/k9_s0_chain/checkpoints/latest.ckpt --stop-after-epoch 2
+  --init-checkpoint $RUNS/k9_s0v91_chain/checkpoints/latest.ckpt --stop-after-epoch 2
 accelerate launch --num_processes 6 $CODE/tools/ksp9/train_ksp9.py --worker --out $RUNS/k9_s1_chain_smoke
 ```
 REAL schedule (7-epoch curriculum: w_diff 0.1 → 1 over the first 20 %, β frozen at 0 for the first 10 %), stopped after
@@ -140,8 +163,8 @@ beta_value, loc_acc, loc_overshoot, step_seconds). STOP and report.
 Only after G-b passes (or the user says go). Priority: Chain first (W2), Combination in parallel when GPUs allow.
 1. Stage 0 for each suite is reused from Phase 1. Main runs (official epochs: Chain 7, Combination 13):
    ```
-   … train_ksp9.py --config ksp9_chain --suite chain --out $RUNS/k9_s1_chain --init-checkpoint $RUNS/k9_s0_chain/checkpoints/latest.ckpt …
-   … train_ksp9.py --config ksp9_combination --suite combination --out $RUNS/k9_s1_comb --init-checkpoint $RUNS/k9_s0_comb/checkpoints/latest.ckpt …
+   … train_ksp9.py --config ksp9_chain --suite chain --out $RUNS/k9_s1_chain --init-checkpoint $RUNS/k9_s0v91_chain/checkpoints/latest.ckpt …
+   … train_ksp9.py --config ksp9_combination --suite combination --out $RUNS/k9_s1_comb --init-checkpoint $RUNS/k9_s0v91_comb/checkpoints/latest.ckpt …
    ```
 2. Baselines (same selection, from scratch, official epochs, seed 0): **BPP R1** (existing 128 px checkpoints;
    re-evaluate with the identical protocol), **BPP R1 @256** = `--config bpp_r1_256` (resolution-matched: v9 and M0_tempo
