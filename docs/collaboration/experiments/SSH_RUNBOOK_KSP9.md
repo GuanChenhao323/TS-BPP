@@ -16,7 +16,8 @@ only through the bundle relay in `docs/collaboration/SERVER_ACCESS.md` §5; make
 with clear messages (only docs / small JSON); large artifacts stay on the server (record path + SHA256).
 
 **Read first**: `docs/collaboration/ROLES.md`; `docs/collaboration/CORE.md`; `docs/collaboration/design/v9_spec.md`
-(§2–§8); `docs/collaboration/worklog/2026-10-15_opus_ksp9.md` (what was decided in code); this runbook;
+(§2–§8); `docs/collaboration/worklog/2026-10-15_opus_ksp9.md` (what was decided in code; v9.1 / v9.2 additions in
+`…_opus_ksp9_1.md`, `…_opus_ksp9_2.md`; spec §14 / §15); this runbook;
 `docs/collaboration/SERVER_ACCESS.md` (machines, env, GPU rules).
 
 **Rules**
@@ -40,6 +41,10 @@ with clear messages (only docs / small JSON); large artifacts stay on the server
   /data/guanchenhao/ts_bpp/data/canonical=/data/guanchenhao/ts_bpp/data/canonical_256` (prompt RGB + masks from the 256
   files, runner renders at 256), `--ksp9-mask-flip vertical` (data256 §6: offline mask == online[::-1]; confirmed by
   check r). Chain stage-2 (50 demos / training task) may still be rendering; the R1 20+5 low-data subset is complete.
+  v9.2: robot-invisible world view `obs/agentview_world_256` (same files, same raw orientation; Phase 1 step 2 renders
+  it). Eval reads the prompt renders with `--ksp9-world-key agentview_world_256` (default) and renders the current
+  world view in the env workers (robot hidden, same flip as the masks); with `KSP9_DUMP_MASK=<dir>` the dump also
+  holds `world` (normalised) — its static scene must overlay `image` exactly.
 - R1 selection inputs (identical to the BPP R1 baselines; the data256 report says whether canonical_256 needs its own
   plan / sidecar — use those if it does):
   Chain `--plan /data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/scope_plan.json
@@ -82,44 +87,63 @@ with clear messages (only docs / small JSON); large artifacts stay on the server
    per policy call; `ksp_compiled.K ≥ 2`; relocation record `applied: true` with |Δxy| = 0.05 m; no mask errors.
 Commit `docs/collaboration/results/K9_P0.md`. STOP on anything that is not a pure engineering fix.
 
-### Phase 1 — Stage 0 warm-up → gate G-a (v9.1, spec §14; ≈ 1–2 GPU·h per suite)
-History: the v9.0 Stage 0 collapsed to K = 2 on both suites (`results/K9_P1_gate_a.md`); diagnosis spec §14.1 (matching
-bootstrap failure, not λ_rec). v9.1 changes (code ≥ the `ksp9: v9.1 …` commits; all are config defaults now):
-forced monotone matching for the first 30 % of Stage 0, then Hungarian with adaptive μ = 2 × median matched cost;
-FIXED world vector in Stage 0 (`encoder.world_proj: fixed`: frozen ViT, mean-pool 768 ⊕ seeded random layout
-projection, no trainable head; G-a reads the same features); gates initialised open (`gate_bias_init +1`); λ_g = 0;
-L_rec target detached. Re-run Phase 0 step 1 tests first (incl. `ksp9/tests/test_v91.py` torch tests) and Phase 0
-check q (below) before Stage 1.
+### Phase 1 — Stage 0 (plateau model) → gate G-a (v9.2, spec §15; ≈ 1–2 GPU·h per suite + rendering)
+History: v9.0 Stage 0 collapsed to K = 2 (`results/K9_P1_gate_a.md`); v9.1 fixed the matching bootstrap (§14); the P1b
+feature diagnostics then showed that teacher boundaries sit at PLATEAU EDGES and that chord reconstruction rewards
+cutting curves (`results/K9_P1b_feature_diag.md`, spec §15.1). v9.2 replaces the boundary gates + L_rec / L_gate by a
+two-regime plateau chain on robot-invisible world images (code ≥ the `ksp9: v9.2 …` commits; config defaults
+`encoder.extractor: plateau`, `encoder.world_image: invisible`, `data.world_image: invisible`). Policy, encoder,
+data protocol, matching and the evaluator are unchanged. The v9.1 extractor stays available as
+`encoder.extractor: gates` (record only; do not run it unless asked).
 
 **Order (do not skip):**
-1. **Wait for `results/K9_P1b_feature_diag.md` = pass** (spec §14.4 checks 1 + 2 on the fixed features; a separate SSH
-   task). If it fails, STOP: the feature / reconstruction form is changed by Fable + Opus first, nothing is trained.
-   If the diagnostic selects the pooled-only variant, use a COPY of the config with `encoder.fixed_layout_dim: 0`
-   (and say so); the default is mean-pool ⊕ layout (256).
-2. Stage 0 with the v9.1 defaults:
+0. Pull the new head into the k9 worktree; re-run Phase 0 step 1 tests (now incl. `ksp9/tests/test_plateau.py`,
+   `ksp9/tests/test_v92_plumbing.py` and the v9.2 tests at the end of `ksp9/tests/test_ksp9_server.py`). All must pass.
+1. **Wait for `results/K9_P1c_plateau_diag.md` = pass** (spec §15.5; a separate SSH task: still / change ‖Δw‖ ratio,
+   threshold-plateau K and edge recall, plateau reconstruction teacher vs uniform / random, on mask+fill / unmasked /
+   robot-invisible). If it fails, STOP (the spec prescribes patch-level object-region features next, decided by Fable +
+   Opus; nothing is trained).
+2. **Render the robot-invisible world view** (`obs/agentview_world_256`, agentview only, every robot0_ / gripper0_ /
+   mount0_ geom hidden for rendering, physics untouched, same state mapping and flip convention as `agentview_rgb_256`).
+   First the R1 low-data subset + held-out tasks (the existing `jobs_r1.json`), any number of workers, one EGL device each:
 ```
-$PY $CODE/tools/ksp9/train_ksp9.py --config ksp9_stage0 --suite chain --out $RUNS/k9_s0v91_chain \
+cd $CODE/tools/data256
+MUJOCO_EGL_DEVICE_ID=<gpu> setsid nohup $PY render256.py worker --robot-invisible --out-root $DATA256 \
+  --bpp-root $BPP_ROOT [--asset-marker …as for the RGB render] > $AUD/k9_world_render_<gpu>.log 2>&1 &
+$PY render256.py status --robot-invisible --out-root $DATA256     # jobs / finished / failures / leak_demos
+```
+   Claims / results go to `$DATA256/_claims_world` / `_results_world`; a file whose RGB render is not finished is
+   skipped (re-run the worker later). Requirements: `failures = 0`, **`leak_demos = 0`** (robot pixels in the
+   segmentation of the hidden scene). Report per suite: median `first_frames_maxdiff`, `still_pair_frac`,
+   `outside_mask_absdiff` (shadows only; large values = wrong frame mapping), and save side-by-side PNGs (rgb_256 |
+   world_256 at frames 0, T/2, T−1) of 2 demos per suite. The full 50-demo files (`--stage full_*`) are rendered the
+   same way after their RGB stage-2 render finished; they are needed only if a later phase uses those demos.
+3. **Stage 0 v9.2** (fixed world features of the robot-invisible renders; ViT frozen; only the emission MLP,
+   σ_s / σ_c and the two switch logits train; β = 0; no diffusion forward; localisation = parameter-free geometric):
+```
+$PY $CODE/tools/ksp9/train_ksp9.py --config ksp9_stage0 --suite chain --out $RUNS/k9_s0v92_chain \
   --bpp-root $BPP_ROOT --plan <chain plan> --sidecar <chain sidecar> --data-root $DATA256 --world-size 6
-accelerate launch --num_processes 6 $CODE/tools/ksp9/train_ksp9.py --worker --out $RUNS/k9_s0v91_chain
-# same for --suite combination --out $RUNS/k9_s0v91_comb
+accelerate launch --num_processes 6 $CODE/tools/ksp9/train_ksp9.py --worker --out $RUNS/k9_s0v92_chain
+# same for --suite combination --out $RUNS/k9_s0v92_comb
 ```
-Stage 0 trains only the boundary gates and the comparator (fixed world head, ViT frozen, β = 0, no diffusion);
-3000 steps per rank; the log has one row PER STEP (`log_every: 1`). Watch `ksp9_train_log.rank0.jsonl`: `l_rec`,
-`l_inv`, `l_gate` (0: λ_g = 0), `l_loc`, `K`, `K_partner`, **`match_mode`** (must switch from `forced_monotone` to
-`hungarian_adaptive` at 30 % of the steps — if it never switches or switches at a different point, the step total is
-wrong: report it), **`mu_eff`**, **`matched_cost_median`**, **`n_unmatched`** (≈ 0 on clean pairs after the switch),
-`inv_inversions`, `loc_acc`, `loc_overshoot`, `step_seconds`. Expected: K starts near 0.7 N (gates open) and is pruned
-by the matching cost, NOT collapsing to 2. Report per-decile tables of all fields.
-   Variant only if asked: `--config ksp9_stage0_mdl` (λ_g = 0.01 tie-breaker, spec §14.3.4) once K is reasonable.
-3. Then G-a (unchanged gate; the tool rebuilds the encoder from the run config, so Stage 0 checkpoints are evaluated on
-   the same fixed features):
+   The data loader prints a LOUD warning if `obs/agentview_world_256` is missing and falls back to mask + fill: any
+   such warning = STOP, render first. Watch `ksp9_train_log.rank0.jsonl` (one row per step): `l_seq`, `l_static`,
+   `l_inv` (`l_rec` = `l_gate` = 0 by construction), `K`, `K_soft`, `K_partner`, `n_edges`, `sigma0`, `sigma_s`,
+   `sigma_c` (σ_c / σ_s must stay > 1), `p_pt`, `p_tp`, `qP_mean`, `qP_static` (posterior "still" on pause-inserted
+   chunks; expected → ≥ 0.9), `match_mode` (forced_monotone → hungarian_adaptive at 30 %), `mu_eff`,
+   `matched_cost_median`, `n_unmatched`, `geo_acc`, `geo_overshoot` (geometric localiser on D′), `step_seconds`.
+   Expected: K near K_teacher from the first steps (Chain ≈ 4, Combination ≈ 3) because the Gaussian initialisation
+   already separates still from moving on invisible renders; training should mostly sharpen σ_s / σ_c and the switch
+   rates. Report per-decile tables of all fields.
+4. **G-a v9.2** (the tool rebuilds the encoder from the run config; world renders when `world_image: invisible`;
+   prompt images normalised exactly like training):
 ```
-$PY $CODE/tools/ksp9/k9_gate_a.py --bpp-root $BPP_ROOT --out $AUD/k9_ga_v91 \
-  --suite-run chain=$RUNS/k9_s0v91_chain --suite-run combination=$RUNS/k9_s0v91_comb \
+$PY $CODE/tools/ksp9/k9_gate_a.py --bpp-root $BPP_ROOT --out $AUD/k9_ga_v92 --world-key agentview_world_256 \
+  --suite-run chain=$RUNS/k9_s0v92_chain --suite-run combination=$RUNS/k9_s0v92_comb \
   --test-manifest-glob chain='<chain held-out manifests glob>' --test-manifest-glob combination='<comb held-out glob>' \
   --world-sidecar chain=<object-state sidecar dir> --world-sidecar combination=<dir> --demos-per-task 5
 ```
-(object-state sidecars from `tools/ksp7/gen_k8_world_sidecar.py`, metrics only.) `ga_*.json` records `world_proj`.
+   A `WARNING G-a: … missing … masks used` line means a file without world renders was read: render it and re-run.
 
 **Query-frame convention (spec §14.5, before ANY Stage 1 run):** `k9_p0_data_checks.py --run <prepared Stage 1 run>
 --out $AUD/k9_p0/data_v91 --skip a,m` runs check q (deterministic: index-coded replay frames through the dataset's own
@@ -127,11 +151,15 @@ sampler; the second obs frame must be `within + query_frame_offset`). If it fail
 set `ksp9_data.query_frame_offset` to the measured value in a COPY of the Stage 1 configs (engineering; report it);
 inconsistent offsets → STOP.
 
-**Gate G-a (spec §8, verbatim thresholds)**: Chain K median > Combination K median; pause/speed boundary Jaccard
-≥ 0.8; teacher boundary recall ≥ 0.8 (±1 chunk); comparator k* accuracy on D′ ≥ 0.8 and overshoot < 15 %.
-Not passing: do NOT tune. Report the numbers (incl. the per-decile match fields); the adjustment is decided by Fable +
-Opus with the user. Commit `docs/collaboration/results/K9_P1c_gate_a_v91.md` (+ `ga_*.json`, K histograms per suite, 3 example prompts per suite
-with boundaries and teacher boundaries marked). STOP and report.
+**Gate G-a v9.2 (spec §15.4, verbatim thresholds)**: K_detected median = K_teacher median per suite (Chain ≈ 4,
+Combination ≈ 3; K_teacher = teacher boundaries + 1); plateau edges recall the teacher boundaries ≥ 0.8 (±1 chunk);
+plateau-edge Jaccard before / after pause and speed (training ranges) ≥ 0.8, **speed_0.5 reported separately**;
+geometric k* accuracy on D′ ≥ 0.8 and overshoot < 15 %. Also report (not gated): edge precision (all edges / plateau
+starts only), held-out recall and k* numbers, and the pause Jaccard of demos whose inserted pause fell inside a transit
+vs on a plateau if you can tell from the K change (a pause in mid-air creates an extra plateau by construction).
+Not passing: do NOT tune. Commit `docs/collaboration/results/K9_P1d_gate_a_v92.md` (+ `ga_*.json`, K vs K_teacher
+histograms per suite, 3 example prompts per suite with plateau edges (P→T, T→P) and teacher boundaries marked, the
+rendering report of step 2). STOP and report.
 
 ### Phase 2 — Stage 1 Chain 2-epoch smoke → gate G-b (≈ 12 GPU·h)
 Only after G-a passes (or the user says go).
