@@ -11,7 +11,7 @@ from typing import Dict, Optional
 
 # --------------------------------------------------------------------------------------------- encoder / method
 DEFAULT_KSP9: Dict = dict(
-    cfg_version='v9.0',
+    cfg_version='v9.1',
     # ---- degradation switches (spec §5.4). absolute + absolute + off + off = the BPP R1 code path.
     prompt_pe='task',              # 'task' = PE(tau_i) replaces the 50 absolute slots | 'absolute' = BPP slots
     prompt_proprio='none',         # 'none' = prompt chunks carry images + delta actions only | 'absolute' = BPP
@@ -26,11 +26,18 @@ DEFAULT_KSP9: Dict = dict(
     d_w=256,                       # chunk-level world vector width (half content Linear(LN(mean)), half coarse layout)
     layout_channels=8,             # FABLE-REVIEW: Conv(14x14 grid -> d_w/2) = 1x1 conv to 8 ch + Linear(8*P -> d_w/2)
     world_unit_norm=True,          # FABLE-REVIEW: w_bar is L2-normalised (event losses cannot shrink the projection)
+    # v9.1 (spec §14.3.2): world vector head. 'fixed' = frozen-ViT patch tokens -> [mean-pool (768) ; fixed seeded
+    # random projection of the 14x14 grid (layout)], each half L2-normalised, no trainable parameter (Stage 0).
+    # 'trainable' = the same head with its matrices as parameters, initialised to the fixed values (Stage 1: released
+    # together with the ViT, so the Stage 0 gates / comparator see the same features at the start of Stage 1).
+    # 'learned_v90' = the v9.0 head (LN -> Linear d_w/2 ; Conv -> Linear d_w/2), ablation only.
+    world_proj='trainable',
+    fixed_layout_dim=256, fixed_seed=0,
     topk_change=8,                 # top-k local patch-change magnitudes in the gate input (§3.1)
     # ---- boundary gates (§3.1): hard-concrete as ksp.model.key_state_encoder
     gate_beta=2.0 / 3.0, gate_gamma=-0.1, gate_zeta=1.1,
     gate_hidden=256,
-    gate_bias_init=-1.0,           # FABLE-REVIEW: gates start mostly closed (sigma(-1) = 0.27); L_rec opens them
+    gate_bias_init=1.0,            # v9.1 §14.3.3: gates start open (sigma(1) = 0.73); the losses prune them
     force_last_gate=True,          # FABLE-REVIEW reading of "b_0 = b_{N-1} = 1": event 1 starts at chunk 0 by
                                    # construction and the gate before the LAST chunk is forced open -> K >= 2
     # ---- membership / descriptors (§3.2)
@@ -58,7 +65,14 @@ BPP_SWITCHES = dict(prompt_pe='absolute', prompt_proprio='absolute', bias='off',
 DEFAULT_TRAIN9: Dict = dict(
     stage=1,                       # 0 = warm-up (events + comparator only), 1 = joint end-to-end
     total_train_steps=None,        # per rank; set by the workspace from the LR scheduler
-    lambda_rec=1.0, lambda_inv=1.0, lambda_ord=0.1, lambda_pos=1.0, mu=1.0, lambda_g=0.01, lambda_loc=1.0,
+    lambda_rec=1.0, lambda_inv=1.0, lambda_ord=0.1, lambda_pos=1.0, mu=1.0, lambda_loc=1.0,
+    lambda_g=0.0,                  # v9.1 §14.3.4: 0 first (0.01 = configs/ksp9_stage0_mdl.yaml)
+    # v9.1 §14.3.1 matching: 'curriculum' = forced_monotone for the first match_forced_frac of Stage 0, then
+    # hungarian_adaptive (Stage 1: hungarian_adaptive throughout); or a fixed mode from ksp9.match.MATCH_MODES
+    # ('hungarian_fixed' = v9.0 constant mu, ablation)
+    match_mode='curriculum', match_forced_frac=0.3, mu_factor=2.0, mu_high_factor=10.0,
+    mu_floor=0.05,                 # FABLE-REVIEW: floor of the median matched cost (cost units: RMS-normalised w_bar)
+    rec_target_detach=True,        # v9.1 §14.3.2: L_rec target = detached W (the target cannot be reshaped by itself)
     rec_normalize='variance',      # FABLE-REVIEW: L_rec / total prompt variance (1 - R^2); 'none' = spec literal
     inv_normalize='rms',           # FABLE-REVIEW: event deltas / prompt RMS deviation before the matching cost
     loc_self=True,                 # L_loc also on D's own chunks (spec §4 "simple samples")
@@ -80,6 +94,11 @@ def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dic
     for key, allowed in SWITCH_VALUES.items():
         if key in base and base[key] not in allowed:
             raise ValueError(f'ksp9.{key} must be one of {allowed}, got {base[key]!r}')
+    if base.get('world_proj', 'trainable') not in ('fixed', 'trainable', 'learned_v90'):
+        raise ValueError("ksp9.world_proj must be 'fixed', 'trainable' or 'learned_v90'")
+    if base.get('match_mode', 'curriculum') not in ('curriculum', 'forced_monotone', 'hungarian_adaptive',
+                                                    'hungarian_fixed'):
+        raise ValueError('unknown match_mode')
     if base.get('events', 'auto') not in ('auto', 'on', 'off'):
         raise ValueError("ksp9.events must be 'auto', 'on' or 'off'")
     return base
@@ -120,6 +139,18 @@ def ema_alpha(span: int) -> float:
 
 
 # --------------------------------------------------------------------------------------------- curriculum
+def match_mode_at(stage: int, progress: float, cfg: Optional[dict] = None) -> str:
+    """Concrete L_inv matching mode at training progress (v9.1 spec §14.3.1)."""
+    c = dict(DEFAULT_TRAIN9)
+    c.update(cfg or {})
+    mode = c['match_mode']
+    if mode != 'curriculum':
+        return mode
+    if int(stage) == 0 and float(progress) < float(c['match_forced_frac']):
+        return 'forced_monotone'
+    return 'hungarian_adaptive'
+
+
 def curriculum(stage: int, progress: float, cfg: Optional[dict] = None) -> dict:
     """Schedule values at training progress in [0, 1] (spec §5.3).
 
@@ -130,13 +161,14 @@ def curriculum(stage: int, progress: float, cfg: Optional[dict] = None) -> dict:
     c.update(cfg or {})
     p = min(1.0, max(0.0, float(progress)))
     if int(stage) == 0:
-        return dict(stage=0, w_diff=0.0, diffusion=False, vit_frozen=True, beta_frozen=True, events=True)
+        return dict(stage=0, w_diff=0.0, diffusion=False, vit_frozen=True, beta_frozen=True, events=True,
+                    match_mode=match_mode_at(0, p, c))
     ramp = float(c['w_diff_ramp'])
     frac = 1.0 if ramp <= 0 else min(1.0, p / ramp)
     w = float(c['w_diff_start']) + (float(c['w_diff_end']) - float(c['w_diff_start'])) * frac
     return dict(stage=1, w_diff=w, diffusion=True, vit_frozen=False, beta_frozen=p < float(c['beta_freeze']),
-                events=True)
+                events=True, match_mode=match_mode_at(1, p, c))
 
 
 __all__ = ['DEFAULT_KSP9', 'DEFAULT_TRAIN9', 'BPP_SWITCHES', 'SWITCH_VALUES', 'resolve', 'resolve_train',
-           'is_bpp_degenerate', 'events_enabled', 'softplus_inverse', 'ema_alpha', 'curriculum']
+           'is_bpp_degenerate', 'events_enabled', 'softplus_inverse', 'ema_alpha', 'match_mode_at', 'curriculum']

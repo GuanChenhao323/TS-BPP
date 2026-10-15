@@ -7,7 +7,7 @@ cost(k, k') = |(post_k - pre_k) - (post'_k' - pre'_k')|_2 + lambda_pos |reg_k - 
 
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -74,16 +74,86 @@ def inversions(pairs: List[Tuple[int, int]]) -> List[Tuple[int, int]]:
     return out
 
 
-def inv_loss(ev_a, ev_b, cfg: dict, W_a=None, W_b=None) -> Dict:
-    """L_inv between two same-task demonstrations. cfg: lambda_pos, mu, lambda_ord, inv_normalize.
-    The assignment uses detached costs; gradients flow through the matched costs (descriptors) and through the gate
-    masses of unmatched / inverted events (pushes their gates closed: K decreases)."""
+MATCH_MODES = ('forced_monotone', 'hungarian_adaptive', 'hungarian_fixed')
+
+
+def monotone_dp(cost: np.ndarray, tie_eps: float = 1e-6) -> List[Tuple[int, int]]:
+    """v9.1 forced monotone matching (spec §14.3.1): exactly min(K, K') pairs, strictly increasing in both indices
+    (order preserved, each event used at most once), minimum total cost. Standard monotone-alignment DP over the
+    (detached) cost; ties broken toward proportional positions k/K ~ k'/K' (tie_eps x |k/K - k'/K'|)."""
+    c = np.asarray(cost, dtype=np.float64)
+    K, K2 = c.shape
+    if K == 0 or K2 == 0:
+        return []
+    if K > K2:
+        return [(r, q) for q, r in monotone_dp(c.T, tie_eps)]
+    ri = (np.arange(K)[:, None] + 0.5) / K
+    qi = (np.arange(K2)[None, :] + 0.5) / K2
+    c = c + tie_eps * np.abs(ri - qi)
+    D = np.full((K + 1, K2 + 1), np.inf)
+    D[0, :] = 0.0
+    for i in range(1, K + 1):
+        for j in range(i, K2 + 1):
+            D[i, j] = min(D[i, j - 1], D[i - 1, j - 1] + c[i - 1, j - 1])
+    pairs, i, j = [], K, K2
+    while i > 0:
+        if j > i and D[i, j] == D[i, j - 1] and D[i, j - 1] < D[i - 1, j - 1] + c[i - 1, j - 1]:
+            j -= 1
+        elif D[i, j] == D[i - 1, j - 1] + c[i - 1, j - 1]:
+            pairs.append((i - 1, j - 1))
+            i, j = i - 1, j - 1
+        else:
+            j -= 1
+    return sorted(pairs)
+
+
+def matched_cost_median(cost: np.ndarray, pairs: List[Tuple[int, int]], floor: float = 0.05) -> float:
+    """Median of the matched costs, the forced terminal pair (last event <-> last event: single-chunk events with
+    pre = post, cost ~ 0 by construction) excluded when other pairs exist; floored.             # FABLE-REVIEW"""
+    c = np.asarray(cost, dtype=np.float64)
+    K, K2 = c.shape
+    vals = [c[r, q] for r, q in pairs if not (r == K - 1 and q == K2 - 1)]
+    if not vals:
+        vals = [c[r, q] for r, q in pairs]
+    return max(float(np.median(vals)) if vals else 0.0, float(floor))
+
+
+def inv_loss(ev_a, ev_b, cfg: dict, W_a=None, W_b=None, mode: Optional[str] = None) -> Dict:
+    """L_inv between two same-task demonstrations (detached assignment; gradients through the matched costs and the
+    gate masses of unmatched / surplus / inverted events).
+
+    mode (cfg['match_mode'] unless given; v9.1 spec §14.3.1):
+      forced_monotone    no dropping: monotone DP pairs min(K, K') events; surplus events of the longer demo cost
+                         mu_high = mu_high_factor (10) x median matched cost, times their gate mass; no inversions.
+      hungarian_adaptive Hungarian with drop, mu = mu_factor (2) x median matched cost of the FORCED monotone matching
+                         of the same pair (detached) -> dropping is always dearer than a typical match.
+      hungarian_fixed    v9.0: Hungarian with drop at the constant cfg['mu'] (ablation)."""
+    mode = mode or cfg.get('match_mode', 'hungarian_fixed')
+    if mode not in MATCH_MODES:
+        raise ValueError(f'match mode {mode!r} not in {MATCH_MODES} (resolve curriculum first)')
     scale = 1.0
     if cfg.get('inv_normalize', 'rms') == 'rms' and W_a is not None and W_b is not None:
         scale = xp.sqrt((prompt_scale(W_a) ** 2 + prompt_scale(W_b) ** 2) / 2.0)
     C = cost_matrix(ev_a, ev_b, float(cfg.get('lambda_pos', 1.0)), scale)
-    mu = float(cfg.get('mu', 1.0))
-    pairs, ua, ub = hungarian(xp.to_numpy(C), mu)
+    Cn = xp.to_numpy(C)
+    floor = float(cfg.get('mu_floor', 0.05))
+    median = None
+    if mode == 'hungarian_fixed':
+        mu = float(cfg.get('mu', 1.0))
+    else:
+        forced = monotone_dp(Cn)
+        median = matched_cost_median(Cn, forced, floor)
+        if mode == 'forced_monotone':
+            mu = float(cfg.get('mu_high_factor', 10.0)) * median
+            pairs = forced
+            K, K2 = Cn.shape
+            used_a, used_b = {r for r, _ in pairs}, {q for _, q in pairs}
+            ua = np.asarray([k not in used_a for k in range(K)])
+            ub = np.asarray([k not in used_b for k in range(K2)])
+        else:
+            mu = float(cfg.get('mu_factor', 2.0)) * median
+    if mode != 'forced_monotone':
+        pairs, ua, ub = hungarian(Cn, mu)
     wa, wb = event_weights(ev_a), event_weights(ev_b)
     zero = xp.xsum(C) * 0.0
     matched = zero
@@ -103,7 +173,8 @@ def inv_loss(ev_a, ev_b, cfg: dict, W_a=None, W_b=None) -> Dict:
         order = order + wa[a1] * wa[a2] * wb[b1] * wb[b2]
     loss = matched + unmatched + float(cfg.get('lambda_ord', 0.1)) * order
     return dict(loss=loss, pairs=pairs, unmatched_a=ua, unmatched_b=ub, n_inversions=len(inv),
-                matched_cost=float(xp.to_numpy(matched)), cost=C)
+                matched_cost=float(xp.to_numpy(matched)), cost=C, mode=mode, mu_eff=float(mu),
+                matched_cost_median=median, n_unmatched=int(np.sum(ua) + np.sum(ub)))
 
 
 def partner_to_prompt(pairs: List[Tuple[int, int]], K_b: int) -> np.ndarray:
@@ -114,4 +185,5 @@ def partner_to_prompt(pairs: List[Tuple[int, int]], K_b: int) -> np.ndarray:
     return out
 
 
-__all__ = ['event_weights', 'prompt_scale', 'cost_matrix', 'hungarian', 'inversions', 'inv_loss', 'partner_to_prompt']
+__all__ = ['MATCH_MODES', 'event_weights', 'prompt_scale', 'cost_matrix', 'hungarian', 'monotone_dp',
+           'matched_cost_median', 'inversions', 'inv_loss', 'partner_to_prompt']
