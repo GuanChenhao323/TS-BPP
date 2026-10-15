@@ -74,6 +74,7 @@ def check_m(batched, out_dir, n=3, seed=1):
         b = batched[int(i)]
         img = _np(b['obs']['prompt']['obs']['agentview_rgb'])[0]           # (n, 3, H, W)
         m = _np(b['obs']['prompt']['metadata']['ksp9_mask']).astype(bool)
+        m = m.reshape(img.shape[0], *m.shape[-2:])          # drop the batch dim like img (... [0]); (n, h, w)
         world = fill_masked_np(img, m)
         motion = np.abs(img - np.median(img, axis=0, keepdims=True)).mean(1)    # (n, H, W)
         from ksp9.world import resize_mask_np
