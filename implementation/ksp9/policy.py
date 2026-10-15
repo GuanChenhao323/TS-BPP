@@ -357,6 +357,11 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         tc = C.resolve_train(train_cfg)
         prompt = nobs['prompt']
         comp = self.compile_prompt(prompt, stochastic=self.training, content=diffusion)
+        if not self.use_events:                 # e.g. only prompt_proprio='none': no event losses, native read
+            receding = {k: v for k, v in nobs.items() if k != 'prompt'}
+            cond, _, _ = self.read(receding, comp)
+            zero = cond.sum() * 0.0
+            return cond, dict(l_rec=zero, l_inv=zero, l_gate=zero, l_loc=zero), dict(n=float(comp['n']))
         ev = comp['ev']
         W = comp['W']
         losses, diag = {}, {}
