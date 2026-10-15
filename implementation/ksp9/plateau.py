@@ -49,13 +49,16 @@ def chunk_changes(W):
 
 
 def sigma0_of(d, ends: int = 2, floor_rel: float = 0.02, floor_abs: float = 1e-6) -> float:
-    """Static scale: median of the first `ends` and last `ends` chunk changes (detached), floored at floor_rel x the
+    """Static scale: median of the first `ends` chunk changes (detached; the demo starts with a static world), floored at floor_rel x the
     90th-percentile change of the demo (robot-invisible renders have EXACTLY zero change on plateaus; the floor makes
     the scaled transit changes ~1 / floor_rel whatever the demo speed).                               # FABLE-REVIEW"""
     dn = np.asarray(xp.to_numpy(d), np.float64).reshape(-1)
     if dn.size == 0:
         return 1.0
-    sel = np.concatenate([dn[:ends], dn[-ends:]]) if dn.size > 2 * ends else dn
+    # P1c (results/K9_P1c_plateau_diag.md): the LAST interval is a changing one in 78-97 % of the demos (the demo ends
+    # while the released object is still settling), so only the FIRST `ends` chunks calibrate the static scale
+    # (the world is static before the arm reaches anything).                                 # Fable 2026-10-15
+    sel = dn[:ends] if dn.size > ends else dn
     return float(max(np.median(sel), floor_rel * float(np.percentile(dn, 90)), floor_abs))
 
 

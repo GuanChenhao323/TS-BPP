@@ -243,6 +243,7 @@ def test_sigma0_definition_is_configurable():
     Wn, _ = flat_ramp(noise=0.05)
     dn = Pl.chunk_changes(Wn)
     fn = Pl.window_features(Wn, None, topk=0)
-    assert fn['sigma0'] == pytest.approx(max(np.median(np.r_[dn[:2], dn[-2:]]), 0.02 * np.percentile(dn, 90)))
+    # P1c: calibrated from the FIRST 2 chunks only (the last interval is usually still changing)
+    assert fn['sigma0'] == pytest.approx(max(np.median(dn[:2]), 0.02 * np.percentile(dn, 90)))
     c = C.resolve({})
     assert c['plateau_sigma0_ends'] == 2 and c['plateau_sigma0_floor_rel'] == 0.02 and c['plateau_pause_frac'] == 0.5
