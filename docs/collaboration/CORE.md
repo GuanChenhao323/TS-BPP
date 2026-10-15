@@ -56,7 +56,7 @@
 ## 7. 状态与待决
 - [x] 2026-10-15 Fable 文献核查（UMI 不遮夹爪；PACE 威胁；视频进度 / 过程学习相关工作）+ v9 结构讨论四轮 → 用户批准 v9。
 - [x] `design/v9_spec.md`、`experiments/KSP9_IMPLEMENTATION_BRIEF.md` 写入；SSH data256 提示词已交用户。
-- [ ] Opus：`implementation/ksp9/` + 测试 + `SSH_RUNBOOK_KSP9.md`。
+- [x] 2026-10-15 Opus：`implementation/ksp9/` + 测试（CPU 41 passed；server 测试待 Phase 0）+ `SSH_RUNBOOK_KSP9.md`；24 条 FABLE-REVIEW 与规格问题见 `worklog/2026-10-15_opus_ksp9.md`。
 - [ ] SSH：`canonical_256` 低数据子集 + 20 留出任务；env_wrapper 在线掩码开关；`results/data256_report.md`。
 - [ ] 风险：门控塌 / 碎（G-a 可见）；β≈0（G-b 可见）；世界向量被阴影噪声主导；大幅重定位只解决一半。
 
