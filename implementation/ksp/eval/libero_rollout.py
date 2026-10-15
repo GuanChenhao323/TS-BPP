@@ -447,6 +447,11 @@ def ksp7_compiled_info(policy, n_chunks: int) -> Optional[dict]:
     if not comp or comp.get("kept_indices") is None:
         return None
     kept = np.asarray(_to_numpy(comp["kept_indices"]), dtype=np.int64).reshape(-1)
+    if comp.get("key_steps") is not None:          # v8.2: kept_indices index CANDIDATES, not prompt chunks
+        return dict(kept_indices=kept.tolist(), K=int(len(kept)), n_chunks=int(n_chunks),
+                    key_steps=[int(x) for x in np.asarray(comp["key_steps"]).reshape(-1)],
+                    key_kinds=[int(x) for x in np.asarray(comp["key_kinds"]).reshape(-1)],
+                    n_candidates=int(comp.get("n_candidates", 0)))
     keep = np.zeros(int(n_chunks), bool)
     keep[kept[(kept >= 0) & (kept < n_chunks)]] = True
     max_rank = int((getattr(enc, "cfg", None) or {}).get("max_rank", 50))

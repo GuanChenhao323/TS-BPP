@@ -561,6 +561,8 @@ def ksp8_pending_series(meta: dict, arrays: dict, chunk: int = 20):
     if "ksp8_progress" not in arrays or len(arrays["ksp8_progress"]) == 0:
         return None
     ev = ((meta.get("ksp7_prompt") or {}).get("effect") or {}).get("event_steps")
+    if not ev:                                     # v8.2: the keys are compiled by the model (trial ksp_compiled)
+        ev = (meta.get("ksp_compiled") or {}).get("key_steps")
     src = (meta.get("transform") or {}).get("source_chunks")
     if not ev or src is None:
         return None

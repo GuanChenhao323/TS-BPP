@@ -25,12 +25,13 @@ from typing import Dict, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from . import world as W
 from .effects import effect_metadata, effect_plan, to_prompt_plan
 from .prompt_plan import PromptPlan, plan_prompt
 
 # Mirror of ksp7.data.DEFAULT_PLAN (that module imports torch); eval_run cross-checks the two on the server.
 DEFAULT_PLAN = dict(chunk=20, gripper_threshold=0.5, dwell_ratio=0.1, event_offset=4, use_events=True, mode='chunk',
-                    effect=None)
+                    effect=None, world=None, world_sidecar=None)
 PLAN_KEYS = tuple(DEFAULT_PLAN)
 MAX_RANK = 50   # KSP7 ordinal-rank table size (encoder cfg max_rank); ranks of later kept keys clamp
 
@@ -97,6 +98,26 @@ def build_ksp7_prompt(cp, accessors: Sequence, plan_cfg: Optional[Mapping] = Non
     `lowdim` = per source demo {'ee_pos': (T_src, 3), 'ee_ori': (T_src, 6)} (raw, full rate)."""
     cfg = resolve_plan_config(plan_cfg)
     actions, frames, sources, mid_pad = full_rate_sequence(cp)
+    if cfg.get('mode', 'chunk') == 'world':
+        # v8.2: every candidate change of the (transformed) prompt; the model compiles the keys (no labels here)
+        wcfg = cfg.get('world')
+        cand = W.candidates(actions, wcfg)
+        lay = W.frame_layout(cand, wcfg)
+        chunks = W.candidate_chunks(actions, cand, wcfg)
+        fs = lay['frame_steps']
+        src_frames, src_ids = frames[fs], sources[fs]
+        obs = gather_obs(src_frames, src_ids, accessors)
+        prompt = dict(obs={k: v[None] for k, v in obs.items()},
+                      action=chunks.reshape(1, -1, chunks.shape[-1]).astype(np.float32),
+                      metadata={k: np.asarray(v)[None] for k, v in W.prompt_metadata(cand, lay).items()})
+        C = int(len(cand['steps']))
+        info = dict(n=C, n_steps=int(len(actions)), n_frames=int(len(fs)), n_event_frames=0,
+                    n_mid_padding_steps=int(mid_pad.sum()), exceeds_rank_table=False, plan_config=cfg,
+                    frame_steps=fs.astype(int).tolist(), source_frames=src_frames.astype(int).tolist(),
+                    source_ids=src_ids.astype(int).tolist(),
+                    world=dict(cand_steps=cand['steps'].astype(int).tolist(), cand_types=cand['types'].astype(int).tolist(),
+                               cand_source_frames=frames[cand['steps']].astype(int).tolist()))
+        return prompt, None, info
     eff = None
     if cfg.get('mode', 'chunk') == 'effect':
         def per_step(key):

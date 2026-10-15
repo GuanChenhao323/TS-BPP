@@ -116,6 +116,11 @@ VARIANTS = {
     'S8': (dict(V8_ENC), dict(V8_TRAIN), dict(mode='effect')),
     'S8_path': (dict(V8_ENC, v8_inbound=True), dict(V8_TRAIN), dict(mode='effect')),   # §J arm: inbound path stats
     'S8_noprog': (dict(V8_ENC, v8_window_tau=1e6), dict(V8_TRAIN, effect_weight=0.0), dict(mode='effect')),
+    # v8.2 (design/v8_insight_fable.md §M): ONE learned effect function compiles the prompt's candidate changes into keys
+    # (a key = a change that persists) and tracks progress; targets from the object-state sidecar (--world-sidecar).
+    # S82_rule = the rule-compiled S8 row; S82_nopersist = compile by the change head only (persistence ablation).
+    'S82': (dict(V8_ENC, v82=True), dict(V8_TRAIN), dict(mode='world')),
+    'S82_nopersist': (dict(V8_ENC, v82=True, v82_compile='change_only'), dict(V8_TRAIN), dict(mode='world')),
     # §K.4 v8.1: pose-anchored keys + arc-length key chunks (tempo/pause invariant by construction)
     'S8_arc': (dict(V8_ENC), dict(V8_TRAIN), dict(mode='effect', effect=dict(anchor='arc'))),
     'S8_path_arc': (dict(V8_ENC, v8_inbound=True), dict(V8_TRAIN), dict(mode='effect', effect=dict(anchor='arc'))),
@@ -200,6 +205,12 @@ def prepare(args):
             train['total_train_steps'] = int(args.smoke_steps) * int(cfg.training.num_epochs)
         cfg.model.ksp7_train = train
         plan = dict(plan_over)
+        if plan.get('mode') == 'world':
+            if args.world_sidecar is None or not (Path(args.world_sidecar) / 'index.json').exists():
+                raise ValueError('v8.2 (plan mode world) needs --world-sidecar DIR (tools/ksp7/gen_k8_world_sidecar.py)')
+            plan['world_sidecar'] = str(Path(args.world_sidecar).resolve())
+            if not args.no_warp and float(args.p_warp) > 0:
+                raise ValueError('v8.2 variants must be trained with --no-warp')
         if plan.get('mode') == 'effect' and not args.no_warp and float(args.p_warp) > 0:
             # v8 claim: invariance to tempo/pauses WITHOUT training on them -> no prompt time-warp augmentation
             raise ValueError('v8 (effect plan) variants must be trained with --no-warp')
@@ -267,6 +278,7 @@ if __name__ == '__main__':
     parser.add_argument('--lambda-star', type=float, default=3e-4)
     parser.add_argument('--p-warp', type=float, default=0.5)
     parser.add_argument('--no-warp', action='store_true')
+    parser.add_argument('--world-sidecar', type=Path, help='v8.2: object-state sidecar dir (gen_k8_world_sidecar.py)')
     parser.add_argument('--fixed-keep-fraction', type=float)
     parser.add_argument('--smoke-steps', type=int, help='cap optimizer steps per epoch (COMPRESSED schedule; plumbing only)')
     parser.add_argument('--stop-after-epoch', type=int,

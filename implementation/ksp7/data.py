@@ -25,12 +25,16 @@ from tsbpp import cross_episode_batching as r1
 from ksp.data import timewarp as tw
 from ksp.data.ksp_batching import DEFAULT_WARP, KSPCrossEpisodeBatchedByTaskDataset, _TaggedSubset, segment_raw_actions
 
+from . import world as W
 from .effects import MAX_KEYS, effect_metadata, effect_plan, query_labels, to_prompt_plan
 from .prompt_plan import plan_prompt
 
-# mode 'chunk' = KSP7 chunk keys; 'effect' = v8 effect keys (ksp7.effects; `effect` = overrides of DEFAULT_EFFECT)
+# mode 'chunk' = KSP7 chunk keys; 'effect' = v8 effect keys (ksp7.effects; `effect` = overrides of DEFAULT_EFFECT);
+# 'world' = v8.2 (design/v8_insight_fable.md §M): every candidate change is in the prompt, the model's effect function
+# compiles the keys; training targets from the object-state sidecar `world_sidecar` (`world` = overrides of
+# ksp7.world.DEFAULT_WORLD)
 DEFAULT_PLAN = dict(chunk=20, gripper_threshold=0.5, dwell_ratio=0.1, event_offset=4, use_events=True, mode='chunk',
-                    effect=None)
+                    effect=None, world=None, world_sidecar=None)
 LOWDIM_KEYS = ('ee_pos', 'ee_ori')
 
 
@@ -53,7 +57,35 @@ def segment_raw_lowdim(sampler, task_idx: int, keys=LOWDIM_KEYS):
     return np.asarray(full['action']), low
 
 
-def ksp7_prompt(sampler, idx: int, *, spec_fn=None, plan_cfg: Optional[dict] = None) -> dict:
+def world_prompt(sampler, task_idx: int, cfg: dict, world_track=None) -> dict:
+    """v8.2 prompt: every candidate (1 Hz grid + gripper crossings + FINAL) with its PRE / POST frames (shared, unique
+    frames), the self-row scene frames and its centred 20-step action chunk; targets when a world track is given."""
+    rb = sampler.replay_buffer
+    length = int(rb.task_lengths[task_idx])
+    start = int(rb.task_data_ends[task_idx]) - length
+    lstart = int(rb.task_labels_ends[task_idx]) - length
+    actions = segment_raw_actions(sampler, task_idx)
+    wcfg = cfg.get('world')
+    cand = W.candidates(actions, wcfg)
+    lay = W.frame_layout(cand, wcfg)
+    chunks = W.candidate_chunks(actions, cand, wcfg)
+    src = lay['frame_steps']
+    at = sampler.sample_prompting_data(start + src, lstart + src, None, multi_step=False,
+                                       trim_to_sequence_length=False, downsample_obs_by_chunk=False)
+    prompt = {'obs': at['obs'], 'action': chunks.reshape(-1, chunks.shape[-1]).astype(np.float32)}
+    if 'labels' in at:
+        prompt['labels'] = at['labels']
+    meta = {'task_indices': np.array([task_idx]),
+            'episode_indices': np.array([sampler.task_to_episode_idxs[task_idx]]),
+            'ksp_warp_attempts': np.array([0])}
+    meta.update(W.prompt_metadata(cand, lay))
+    if world_track is not None:
+        meta.update(W.label_metadata(world_track.truncate(len(actions)), cand, lay, wcfg))
+    prompt['metadata'] = meta
+    return {'prompt': prompt}
+
+
+def ksp7_prompt(sampler, idx: int, *, spec_fn=None, plan_cfg: Optional[dict] = None, world_track=None) -> dict:
     """KSP7 prompt for prompt-view index `idx` (mirror of SequenceSampler pair prompting for only_prompt views)."""
     if sampler.sample_type != 'task':
         raise NotImplementedError('prompting only supports task sampling')
@@ -61,6 +93,10 @@ def ksp7_prompt(sampler, idx: int, *, spec_fn=None, plan_cfg: Optional[dict] = N
     cfg.update(plan_cfg or {})
     rb = sampler.replay_buffer
     task_idx = int(sampler.prompt_indices[idx])
+    if cfg.get('mode') == 'world':
+        if spec_fn is not None:
+            raise ValueError('v8.2 world prompts are trained without prompt time-warp (--no-warp)')
+        return world_prompt(sampler, task_idx, cfg, world_track)
     length = int(rb.task_lengths[task_idx])
     start = int(rb.task_data_ends[task_idx]) - length
     lstart = int(rb.task_labels_ends[task_idx]) - length
@@ -133,7 +169,26 @@ class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
                                           (self.plan_config or {}).get('effect'))
         return cache[task_idx]
 
-    def _prompt_item(self, prompt_dataset_index: int) -> dict:
+    def _world(self):
+        side = self.__dict__.get('_world_sidecar')
+        if side is None:
+            root = (self.plan_config or {}).get('world_sidecar')
+            if not root:
+                raise ValueError("plan mode 'world' needs ksp_data.plan.world_sidecar (gen_k8_world_sidecar.py output)")
+            side = self.__dict__['_world_sidecar'] = W.WorldSidecar(root)
+        return side
+
+    def _query_world(self, task_idx: int, uid: str):
+        cache = self.__dict__.setdefault('_world_cache', {})
+        if task_idx not in cache:
+            actions = segment_raw_actions(self.dataset.sampler, task_idx)
+            wcfg = (self.plan_config or {}).get('world')
+            cand = W.candidates(actions, wcfg)
+            w = self._world().track(uid, wcfg).truncate(len(actions))
+            cache[task_idx] = (W.world_labels(w, cand, wcfg), w)
+        return cache[task_idx]
+
+    def _prompt_item(self, prompt_dataset_index: int, world_track=None) -> dict:
         cfg = self.warp_config or {}
         spec_fn = None
         if float(cfg.get('p_warp', 0.0)) > 0.0 and torch.rand(1).item() < float(cfg['p_warp']):
@@ -147,7 +202,8 @@ class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
         sampler = self.prompt_dataset.sampler
         original = sampler.__dict__.get('sample_sequence_with_pair_prompting', None)
         sampler.sample_sequence_with_pair_prompting = functools.partial(ksp7_prompt, sampler, spec_fn=spec_fn,
-                                                                        plan_cfg=self.plan_config)
+                                                                        plan_cfg=self.plan_config,
+                                                                        world_track=world_track)
         try:
             item = self.prompt_dataset[prompt_dataset_index]
         finally:
@@ -165,7 +221,9 @@ class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
         prompt_uid = self._episode_uids[prompt_episodes[choice]]
         same_uid = self._episode_uids == prompt_uid
         eligible = query_indices[~same_uid[query_episodes]]
-        prompt = self._prompt_item(int(prompt_indices[choice]))
+        world_mode = (self.plan_config or {}).get('mode', 'chunk') == 'world'
+        wt = self._world().track(str(prompt_uid), (self.plan_config or {}).get('world')) if world_mode else None
+        prompt = self._prompt_item(int(prompt_indices[choice]), world_track=wt)
         token = r1._query_batch_read.set(True)
         try:
             batch = next(iter(DataLoader(_TaggedSubset(self.dataset, eligible.tolist()), **self.dataloader_config)))
@@ -190,6 +248,21 @@ class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
                 lab = query_labels(ep_plan, [int(t)], MAX_KEYS)
                 ys.append(lab['y'][0]); ks.append(lab['kinds'][0]); ms.append(lab['m'][0])
             batch['ksp7_query'].update(eff_y=torch.as_tensor(np.stack(ys)), eff_kinds=torch.as_tensor(np.stack(ks)),
+                                       eff_m=torch.as_tensor(np.asarray(ms)))
+        if world_mode:
+            # v8.2: targets of the PROMPT's teacher keys at every query row, through the query demo's own teacher keys
+            pk = W.prompt_teacher_kinds(prompt['metadata'])
+            wcfg = (self.plan_config or {}).get('world')
+            ys, ms = [], []
+            for (t, ep, task_idx) in trip[:, :3]:
+                lab, w = self._query_world(int(task_idx), str(self._episode_uids[int(ep)]))
+                y, n = W.query_targets(w, lab, pk, int(t), wcfg, W.MAX_KEYS)
+                ys.append(y)
+                ms.append(n)
+            kinds = np.full(W.MAX_KEYS, -1, np.int64)
+            kinds[:len(pk[:W.MAX_KEYS])] = pk[:W.MAX_KEYS]
+            batch['ksp7_query'].update(eff_y=torch.as_tensor(np.stack(ys)),
+                                       eff_kinds=torch.as_tensor(np.tile(kinds, (len(ys), 1))),
                                        eff_m=torch.as_tensor(np.asarray(ms)))
         batch['obs']['prompt'] = add_batch_dim(prompt)
         batch['metadata']['task_name'] = task_name

@@ -120,6 +120,11 @@
 - [ ] **Fable §K（2c9ed73）：** Chain 闸门 = E1 2-ep S8 干净成功率 ≥20 % 继续 / 5–20 % 并行诊断 / <5 % 先诊断；
   v8.1 弧长锚定（`anchor='arc'`，S8_arc）已实现，S8 自身在 pause_long/speed_0.5 掉 >5 pt 才重启 E2；
   E3 新增：ksp8_pending 重定位读数、P3/P4 上 --v8-history、natural_mess 行；唯一新训练基线 = BPP+节奏增强（M0_tempo）。
+- [x] Fable §L：v8.1 撤回（用户：前后帧没问题；key 动作片段保留）。审查结论：规则编译器像手工工程 → v8.2。
+- [ ] **v8.2（用户批准 2026-10-15，Fable §M）：一个学出来的效果函数 E 同时做三件事** —— 在 prompt 自己的帧上判断哪些候选变化
+  持久（编译 key，去冗余 = 动机一）、在当前场景上判断哪些 key 成立（进度/重定位 = 动机二）、作为读取窗口。
+  "key = 持久的世界变化"。训练标签来自模拟器物体状态 sidecar（仅训练用）；规则编译器退为 UMI 兜底和 S82_rule 行。
+  代码已实现（S82 / S82_nopersist，sidecar 生成、k8_world_stats、k8_key_pr）；冒烟闸门见手册 Phase 3 / v8.2。
 - [ ] 历史记录：用户担心本体感受 gap 是捷径、缺 CVPR insight。新开 Fable 会话提出 v8「Effects, not poses」
   （`design/v8_insight_fable.md`）：prompt = 持久效果的程序；关键状态 = 效果发生后的场景状态；进度由当前场景推断（不靠时间/历史）。
   文献调研：组合是新的；最接近 PACE（arXiv 2610.07917，历史记忆式进度）→ 定位为"无历史、基于场景状态"的对应方法。

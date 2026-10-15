@@ -23,7 +23,8 @@ from behavior_prompting.train_network.model.common.module_attr_mixin import Modu
 from ksp.model.key_state_encoder import expected_l0, hard_concrete, install_capture
 
 from .geometry import grid_coords, gripper_width, pose_gap, relative_pose, rot6d_to_matrix, similarity_apply
-from .modules import KeyReconstructor, first_hit_weights
+from .modules import EffectDetector, KeyReconstructor, effect_cells, first_hit_weights
+from . import world as W
 from .modules import (GAP_EXTRA_CHANNELS, THETA_I, BiasedComposer, Composer, GapEncoder, GapTokenPool, GenericReader,
                       HindsightPosterior, KeyScorer, Scaffold, SetNetPrior, interp_table, mlp, pe2d, relational_maps,
                       window_weights)
@@ -104,6 +105,12 @@ DEFAULT_KSP7: Dict = dict(
     # j = sum_k prod_{i<=k} g_i; window on the pending key j (0-based) and the next one; no prior/posterior/filter.
     v8=False, v8_window_tau=0.5, v8_foot_tau=0.1, v8_grip_mask=0.3, v8_teacher_p=0.5,
     v8_inbound=False,              # §J arm: per-key inbound path statistics (net displacement, rotation) in the key token
+    # v8.2 (design/v8_insight_fable.md §M): ONE learned effect function E (ksp7.modules.EffectDetector) compiles the
+    # prompt's candidate changes into keys (a key = a change that persists), tracks progress on the live scene and
+    # windows the read. Prompt plan mode 'world'. v82_compile: 'full' | 'change_only' (S82_nopersist ablation).
+    # Training memory = teacher keys with p_teacher = 1 until v82_teacher_ramp[0], linear to v82_teacher_ramp[2] at
+    # v82_teacher_ramp[1]; otherwise the keys E compiles (no gradient through the selection).
+    v82=False, v82_d=64, v82_compile='full', v82_teacher_ramp=(0.2, 0.5, 0.5),
     rec_enable=True,               # v7.7 KeyReconstructor (prompt self-reconstruction L_rec; weight in the policy)             # arm: straight-through hard key sample from q (window = k with 0.2 on k +- 1)
     abs_pos_scale=5.0,
 )
@@ -232,7 +239,9 @@ class KSP7ObsEncoder(ModuleAttrMixin):
                 self.inbound_tok = nn.Linear(4, d)
                 nn.init.zeros_(self.inbound_tok.weight)
                 nn.init.zeros_(self.inbound_tok.bias)
-            if cfg['v8']:
+            if cfg['v8'] and cfg['v82']:
+                self.effect_det = EffectDetector(len(self.rgb_keys), g * g, int(cfg['v82_d']))
+            elif cfg['v8']:
                 # v8 effect function; NO gamma input (review: a pose gap makes g solvable without vision on a fixed
                 # layout) -> footprint similarities, confidence and the (masked) gripper gap only
                 self.g_head = mlp(4 * len(self.rgb_keys) + 1, 128, 1)
@@ -395,6 +404,8 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         """prompt: obs {rgb (1, F, 3, H, W), lowdim raw (1, F, k)}, action normalised (1, n*20, 10),
         metadata {ksp7_n, ksp7_post_index (n,), ksp7_changepoint (n,)} (batch dim 1 allowed)."""
         cfg = self.cfg
+        if cfg['v8'] and cfg['v82']:
+            return self._compile_v82(prompt, update_stats)
         meta = prompt['metadata']
         n = int(torch.as_tensor(meta['ksp7_n']).reshape(-1)[0])
         post_idx = torch.as_tensor(meta['ksp7_post_index']).reshape(-1).long().to(self.device)
@@ -541,6 +552,135 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         if compact:
             out = self._compact(out)
         out['ranks'] = torch.cumsum(out['z'], dim=0)
+        return out
+
+    # ------------------------------------------------------------------------------------------- v8.2 compile
+    def v82_teacher_p(self) -> float:
+        r = self.cfg['v82_teacher_ramp']
+        return _lin(self.progress, float(r[0]), float(r[1]), 1.0, float(r[2]))
+
+    def _grip_mask(self, grip: torch.Tensor) -> torch.Tensor:
+        """Training: the gripper gap is hidden from E with p = v8_grip_mask (per row) so E must read the scene."""
+        if self.training and float(self.cfg['v8_grip_mask']) > 0:
+            keep = (torch.rand(grip.shape[0], *([1] * (grip.dim() - 1)), device=grip.device)
+                    >= float(self.cfg['v8_grip_mask'])).float()
+            return grip * keep
+        return grip
+
+    def _compile_v82(self, prompt: dict, update_stats: bool = True) -> dict:
+        """v8.2 (§M.5): encode the prompt frames once; E scores every candidate change (h: did the world change; g: does
+        a scene frame show its POST state) against the prompt's own frames; keys = teacher keys (training, p_teacher)
+        or the keys E compiles (ksp7.world.compile_keys; no gradient through the selection). Returns the usual
+        compiled-prompt dict over the selected keys plus the v8.2 tables for the losses."""
+        cfg = self.cfg
+        meta = prompt['metadata']
+        dev = self.device
+        C = int(torch.as_tensor(meta['ksp7_n']).reshape(-1)[0])
+        as_long = lambda k: torch.as_tensor(meta[k]).reshape(-1).long().to(dev)          # noqa: E731
+        pre_all, post_all, self_idx = as_long('ksp8_pre_index'), as_long('ksp7_post_index'), as_long('ksp8_self_index')
+        np_meta = {k: np.asarray(torch.as_tensor(meta[k]).reshape(-1).cpu()) for k in
+                   ('ksp8_cand_steps', 'ksp8_cand_types', 'ksp8_self_steps', 'ksp8_pre_index', 'ksp7_post_index')}
+        T = int(torch.as_tensor(meta['ksp8_T']).reshape(-1)[0])
+        obs = prompt['obs']
+        cls, f_all, pens = {}, {}, {}
+        for k in self.rgb_keys:
+            c_, pen = self._encode_images(k, obs[k][0], is_prompt=True)             # all prompt frames (F, ...)
+            cls[k], pens[k] = c_, pen
+            f_all[k] = self._coarse(k, pen)                                          # (F, 49, dc)
+        pos, ori, grip = (obs[cfg[x]][0].float() for x in ('pos_key', 'ori_key', 'gripper_key'))
+        width = gripper_width(grip)                                                  # (F,)
+        f_pre = {k: f_all[k][pre_all] for k in self.rgb_keys}
+        f_post = {k: f_all[k][post_all] for k in self.rgb_keys}
+        f_self = {k: f_all[k][self_idx] for k in self.rgb_keys}
+        if self.training and update_stats and cfg['static_layer'] and cfg['static_from_prompt']:
+            with torch.no_grad():                                   # M_c from the candidates' own pre -> post pairs
+                mot = relative_pose(pos[pre_all], ori[pre_all], pos[post_all], ori[post_all])[:, :3].norm(dim=-1)
+                self._update_static_from_prompt(f_pre, f_post, mot)
+        # E on every candidate: change head (key only) and the self table (S scene frames x C candidates)
+        cells, dis = [], []
+        for k in self.rgb_keys:
+            c_, d_ = effect_cells(f_pre[k], f_post[k], f_self[k])
+            cells.append(c_)
+            dis.append(d_)
+        h_logit, foot = self.effect_det.change(dis)                                  # (C,), per cam (C, N)
+        grip_s = (width[self_idx].unsqueeze(1) - width[post_all].unsqueeze(0)) * cfg['grip_scale']   # (S, C)
+        self_logit = self.effect_det.effect(cells, self._grip_mask(grip_s))         # (S, C)
+        fsteps = np.asarray(torch.as_tensor(meta['ksp8_frame_steps']).reshape(-1).cpu())
+        cand = dict(steps=np_meta['ksp8_cand_steps'], types=np_meta['ksp8_cand_types'], T=T,
+                    pre=fsteps[np_meta['ksp8_pre_index']], post=fsteps[np_meta['ksp7_post_index']])
+        with torch.no_grad():
+            if self.training:                                    # the compile sees the scene, never a masked gripper
+                g_nm = self.effect_det.effect(cells, grip_s)
+            else:
+                g_nm = self_logit
+            hp = torch.sigmoid(h_logit.detach()).cpu().numpy()
+            gp = torch.sigmoid(g_nm.detach()).float().cpu().numpy().T                  # (C, S)
+            fp = foot[0].detach().float().cpu().numpy()
+        compiled = W.compile_keys(hp, gp, cand, np_meta['ksp8_self_steps'], foot=fp, mode=cfg['v82_compile'])
+        teacher = None
+        if 'ksp8_teacher_kind' in meta:
+            tk = np.asarray(torch.as_tensor(meta['ksp8_teacher_kind']).reshape(-1).cpu())
+            tp = np.asarray(torch.as_tensor(meta['ksp8_partner']).reshape(-1).cpu())
+            idx = np.flatnonzero(tk >= 0)
+            pos_ = {int(k): i for i, k in enumerate(idx)}
+            teacher = dict(index=idx, kinds=tk[idx], partner=np.asarray([pos_.get(int(tp[k]), -1) for k in idx]))
+        use_teacher = bool(self.training and teacher is not None and len(teacher['index'])
+                           and float(torch.rand(())) < self.v82_teacher_p())
+        sel = teacher if use_teacher else compiled
+        if len(sel['index']) == 0:                               # nothing compiled: fall back to the FINAL candidate
+            sel = dict(index=np.array([C - 1]), kinds=np.array([W.KIND_FINAL]), partner=np.array([-1]))
+        # alignment to the teacher keys (labels of the query rows are per teacher key)
+        steps_c = cand['steps']
+        if teacher is not None:
+            t_index = (np.arange(len(sel['index'])) if use_teacher else
+                       W.align_keys(steps_c[sel['index']], sel['kinds'], steps_c[teacher['index']], teacher['kinds']))
+            m_ct = W.align_keys(steps_c[compiled['index']], compiled['kinds'], steps_c[teacher['index']],
+                                teacher['kinds'])
+            pr = W.precision_recall(m_ct, len(compiled['index']), len(teacher['index']))
+        else:
+            t_index, pr = np.full(len(sel['index']), -1), None
+        selt = torch.as_tensor(sel['index'], dtype=torch.long, device=dev)
+        first, post_idx = pre_all[selt], post_all[selt]
+        n = int(selt.numel())
+        rel = relative_pose(pos[first], ori[first], pos[post_idx], ori[post_idx])
+        rel_in = torch.cat([rel[:, :3] * cfg['pos_scale_chunk'],
+                            (rel[:, 3:] - self.i6.to(rel.dtype)) * cfg['rot_scale'],
+                            grip[first] * cfg['grip_scale'], grip[post_idx] * cfg['grip_scale']], dim=-1)
+        p_tok = self.prop_tok(rel_in)
+        acts = prompt['action'].reshape(C, -1)
+        if acts.shape[-1] != 200:
+            raise ValueError(f'expected 20x10 actions per candidate, got {acts.shape}')
+        acts = acts[selt]
+        a_tok = self.act_tok(acts.float())
+        k0, k1 = self.rgb_keys
+        mods = torch.stack([cls[k0][first], cls[k1][first], cls[k0][post_idx], cls[k1][post_idx], p_tok, a_tok],
+                           dim=1) + self.sum_mod
+        s = self.sum_pool(mods)
+        fine = None
+        if self.wrist in self.rgb_keys and cfg['fine_level']:
+            fine = self._fine(pens[self.wrist][post_idx])
+        ones = torch.ones(n, device=dev)
+        out = dict(n=n, s=s, a_tok=a_tok, p_tok=p_tok, z=ones, log_alpha=torch.zeros(n, device=dev), pi=ones,
+                   keep=torch.ones(n, dtype=torch.bool, device=dev), w_first=width[first], w_post=width[post_idx],
+                   coarse={k: f_post[k][selt] for k in self.rgb_keys}, fine=fine, s1sp={},
+                   gate_penalty=h_logit.sum() * 0.0, beta=self._beta(), is_event=None, acts=acts.detach().float(),
+                   rho_gate=1.0, coarse_pre={k: f_pre[k][selt] for k in self.rgb_keys},
+                   partner=torch.as_tensor(sel['partner'], dtype=torch.long, device=dev),
+                   R_post=rot6d_to_matrix(ori[post_idx]), t_post=pos[post_idx],
+                   R_first=rot6d_to_matrix(ori[first]), t_first=pos[first],
+                   abs_first=torch.cat([pos[first] * cfg['abs_pos_scale'], ori[first] - self.i6.to(ori.dtype),
+                                        grip[first] * cfg['grip_scale']], dim=-1),
+                   kept_indices=selt, ranks=torch.cumsum(ones, dim=0),
+                   # v8.2 tables (losses / logs / traces)
+                   v82_h_logit=h_logit, v82_self_logit=self_logit, v82_teacher_index=torch.as_tensor(
+                       np.asarray(t_index, np.int64), device=dev), v82_used_teacher=use_teacher, v82_pr=pr,
+                   key_steps=np.asarray(steps_c[sel['index']], np.int64), key_kinds=np.asarray(sel['kinds'], np.int64),
+                   cand_steps=np.asarray(steps_c, np.int64), n_candidates=C)
+        if self.training and update_stats and cfg['eq_enable'] and self._eq_due:
+            out.update(self._equivariance(obs, post_idx))
+        if not self.training:
+            self.compiled_info = dict(n_chunks=C, kept_indices=selt, key_steps=out['key_steps'].tolist(),
+                                      key_kinds=out['key_kinds'].tolist())
         return out
 
     @staticmethod
@@ -1016,6 +1156,12 @@ class KSP7ObsEncoder(ModuleAttrMixin):
         similarity of each key cell to the CURRENT frame; g sees [r_post, r_pre, r_post - r_pre, conf] per camera,
         the gripper gap to the key (masked with p = v8_grip_mask in training) and gamma."""
         cfg = self.cfg
+        if cfg['v82']:
+            # v8.2: the same E that compiled the keys reads the live scene (no confidence, no gamma)
+            cells = [effect_cells(comp['coarse_pre'][k].float(), comp['coarse'][k].float(), rel[k]['f_cur'].float())[0]
+                     for k in self.rgb_keys]                                    # per cam (B, n, 49, 4)
+            grip = (width_now.float().unsqueeze(1) - comp['w_post'].float().unsqueeze(0)) * cfg['grip_scale']
+            return self.effect_det.effect(cells, self._grip_mask(grip))
         feats = []
         for k in self.rgb_keys:
             f_cur = rel[k]['f_cur'].float()                                    # (B, 49, dc), unit norm

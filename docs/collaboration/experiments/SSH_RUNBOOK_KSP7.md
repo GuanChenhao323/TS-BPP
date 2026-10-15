@@ -264,6 +264,32 @@ simulation, first-hit weights, L_rec gradients). Runs prepared before v7.7 (E_ge
    at the ρ* where it is free). Full-data C0 (insurance) continues as scheduled.
 Reports: `results/K7_P1g_<T1|T4|T5|Gbp|Ghw|Gc>.md`; STOP only on a failed gate.
 
+### Phase 3 / v8.2 — one learned effect function (Fable §M, PI-approved 2026-10-15). E2 S8 keeps running (= the S82_rule row)
+Code ≥ the v8.2 commit, FRESH worktree. CPU: `pytest -q ksp7/tests/test_world.py ksp7/tests/test_effects.py
+ksp/tests/test_ksp8_reloc.py` (18 passed). GPU: `pytest -q ksp7/tests/test_ksp7_server.py -k "v82 or v8"`, then the full
+`ksp7/tests`. Report any failure before launching anything.
+1. **World sidecar (CPU, mujoco state replay; day 1).** Smoke first: `gen_k8_world_sidecar.py --bpp-root … --from-run
+   <E2 S8 Chain run dir> --out <data>/k8_world/chain --workers 16 --limit 20`; report seconds/episode, failures and
+   `object_names` / `joint_names` of 3 tasks. Then the full run with `--resume` (same --out), the Combination run's
+   manifests into `<data>/k8_world/combination`, and the 10 held-out TEST-task manifests of each suite (the eval
+   pool, `--manifest … --roles test`) into the same dirs. Failures are listed in index.json; > 1 % → stop and report.
+2. **Teacher-key check (CPU):** `checks/k8_world_stats.py --run <a run dir whose ksp_data.plan is mode world, e.g. the
+   S82 smoke run prepared in step 3 (prepare only, do not start)> --sidecar DIR --out …`. Report per task the kind
+   sequences, label-valid fraction, `tasks_below_0_8`, `tasks_without_effect_keys`, n_cand. The non-gripper tasks
+   (stove / knob, push, drawer) must have ≥ 1 effect key; label-valid ≥ 0.8 on every task. Send the JSON summary.
+3. **S82 smoke (Chain, 2 ep, ws6, --no-warp, --world-sidecar <data>/k8_world/chain, --stop-after-epoch 2)** on the
+   first 6 free GPUs. Log gates at the end of epoch 2: `g_acc ≥ 0.95`, `self_acc ≥ 0.95`, `change_bacc ≥ 0.95`,
+   `j_mae ≤ 0.1`, training `key_precision/recall ≥ 0.9`, `l_diff ≤ 1.08 × BPP R1 Chain @ 2 ep` (same window as E1).
+   Then `checks/k8_key_pr.py --ckpt <smoke ckpt> --sidecar … --manifest <10 test-task manifests> --roles test` and
+   the same with the training manifests `--roles val` (if the manifests have no 'val' role use `--roles train
+   --max-demos 3`): clean precision/recall ≥ 0.9 (per kind; report per task), invariance Jaccard ≥ 0.95 on
+   pause_long / speed_0.5 / retry / mixed. Also one clean eval of the smoke ckpt (Chain, `--seed 2 --n-inits 50`).
+4. **Pass →** main runs `S82` Chain (7 ep) and Combination (13 ep), ws6 each, then E3 on S82 (rows of §K: clean;
+   pause_long / speed_0.5 / mixed; P2-8cm / P3 / P4 + `relocalize --sources ksp8_pending`; `--v8-history` on P3/P4;
+   retry + natural-mess). **Fail →** report which gate, per kind and per task; E3 runs on S8 meanwhile; do not tune
+   thresholds yourself.
+5. Later (E4): `S82_nopersist` (persistence ablation), `M0_tempo` baseline (§K.5c), S2_nc.
+
 ### Phase 3 / after E0 (Fable §K, 2026-10-15) — E2 keeps running; four additions, nothing else new
 Code ≥ the §K commit (fresh worktree; `pytest -q ksp7/tests/test_effects.py ksp/tests/test_ksp8_reloc.py` → 10 passed).
 None of the changes touches a running job: v8.1 is behind `anchor='arc'` (default stays `'step'`).

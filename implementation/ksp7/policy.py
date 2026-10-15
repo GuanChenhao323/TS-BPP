@@ -327,6 +327,30 @@ class KSP7Policy(DiffusionUnetPolicy):
         rate = (F.relu(-di - cap) * pair).sum() / cnt
         return mono, rate
 
+    def _v82_labels(self, meta, comp):
+        """v8.2: query targets are per TEACHER key of the prompt (data: ksp7.world.query_targets); the memory holds
+        teacher keys or compiled keys, mapped to teacher keys by comp['v82_teacher_index'] (-1 = unmatched: no row).
+        -> y (B, n), mask (B, n), valid (B,) rows with labels, label_j (NaN unless every key of the row is labelled)."""
+        if meta is None or 'eff_y' not in meta or comp.get('v82_teacher_index') is None:
+            return None
+        n = int(comp['n'])
+        y_t = meta['eff_y'].to(self.device).float()                                     # (B, MAX)
+        m_q = meta['eff_m'].to(self.device).reshape(-1)                                 # (B,) number of teacher keys or 0
+        ti = comp['v82_teacher_index'].to(self.device).long().reshape(-1)[:n]
+        ok_key = (ti >= 0) & (ti < y_t.shape[1])
+        y = y_t[:, ti.clamp(0, y_t.shape[1] - 1)]                                       # (B, n)
+        row = m_q > 0
+        mask = row.unsqueeze(1) & ok_key.unsqueeze(0) & (ti.unsqueeze(0) < m_q.unsqueeze(1))
+        yt = y
+        part = comp.get('partner')
+        if part is not None:
+            part = part.to(self.device).long().reshape(-1)[:n]
+            yt = torch.where((part >= 0).unsqueeze(0), torch.maximum(y, y[:, part.clamp_min(0)]), y)
+        label_j = torch.cumprod(yt, dim=1).sum(1)
+        full = mask.all(1)
+        label_j = torch.where(full, label_j, torch.full_like(label_j, float('nan')))
+        return dict(y=y, valid=row, mask=mask, label_j=label_j)
+
     def _v8_labels(self, meta, prompt, comp):
         """v8 self-supervision: effect labels y (B, n) of every query row from its own demo, valid where the query
         demo has the same effect-key kinds as the prompt (same task -> normally all rows); label progress
@@ -393,7 +417,10 @@ class KSP7Policy(DiffusionUnetPolicy):
         comp = enc.compile_prompt(self._prep_prompt(prompt))
         nactions = self.normalizer['action'].normalize(batch['action'])
         current = enc.encode_current(obs)
-        eff = self._v8_labels(meta, prompt, comp) if enc.cfg.get('v8') else None
+        if enc.cfg.get('v8') and enc.cfg.get('v82'):
+            eff = self._v82_labels(meta, comp)
+        else:
+            eff = self._v8_labels(meta, prompt, comp) if enc.cfg.get('v8') else None
         enc._v8_label_j = eff['label_j'] if eff is not None else None
         cond, aux = enc.read(None, comp, actions=nactions, mode='train', current=current, done_ok=done_ok)
         enc._v8_label_j = None
@@ -531,7 +558,52 @@ class KSP7Policy(DiffusionUnetPolicy):
                                 rec_fidelity=float(l_kept) / max(1e-8, float(l_all)),
                                 l_rec_random=float(np.mean(l_rand)),
                                 rec_vs_random=float(l_kept) / max(1e-8, float(np.mean(l_rand))))
-            if eff is not None and aux.get('g_logit') is not None:
+            if enc.cfg.get('v82') and aux.get('g_logit') is not None:
+                # v8.2 (§M.7): one effect function, three row types (query / self / change), equal weights
+                pm = prompt['metadata']
+                gl = aux['g_logit'].float()
+                l_q = gl.sum() * 0.0
+                if eff is not None:
+                    mk = eff['mask'].float()
+                    bce = F.binary_cross_entropy_with_logits(gl, eff['y'], reduction='none')
+                    l_q = (bce * mk).sum() / mk.sum().clamp_min(1.0)
+                sl = comp['v82_self_logit'].float()
+                sy = torch.as_tensor(pm['ksp8_self_y']).to(self.device).float().reshape(sl.shape)
+                sm = torch.as_tensor(pm['ksp8_self_m']).to(self.device).float().reshape(sl.shape)
+                l_s = (F.binary_cross_entropy_with_logits(sl, sy, reduction='none') * sm).sum() / sm.sum().clamp_min(1.0)
+                hl = comp['v82_h_logit'].float()
+                hy = torch.as_tensor(pm['ksp8_change']).to(self.device).float().reshape(hl.shape)
+                hm = torch.as_tensor(pm['ksp8_change_m']).to(self.device).float().reshape(hl.shape)
+                # class-balanced: most candidates are transit / pauses (no change)
+                pos_w = ((hm * (1 - hy)).sum() / (hm * hy).sum().clamp_min(1.0)).clamp(1.0, 20.0).detach()
+                l_c = (F.binary_cross_entropy_with_logits(hl, hy, reduction='none', pos_weight=pos_w) * hm).sum() \
+                    / hm.sum().clamp_min(1.0)
+                l_g = (l_q + l_s + l_c) / 3.0
+                loss = loss + float(c['effect_weight']) * l_g
+                logs.update(l_g=l_g.detach(), l_gq=l_q.detach(), l_gs=l_s.detach(), l_gc=l_c.detach())
+                if log_now:
+                    with torch.no_grad():
+                        if eff is not None and bool(eff['mask'].any()):
+                            mkb = eff['mask']
+                            logs['g_acc'] = float(((gl > 0) == (eff['y'] > 0.5))[mkb].float().mean())
+                            fj = torch.isfinite(eff['label_j'])
+                            if bool(fj.any()):
+                                logs['j_mae'] = float((aux['j'].float() - eff['label_j'])[fj].abs().mean())
+                            logs['eff_valid'] = float(eff['valid'].float().mean())
+                        smb = sm > 0
+                        if bool(smb.any()):
+                            logs['self_acc'] = float(((sl > 0) == (sy > 0.5))[smb].float().mean())
+                        hp_, hn_ = (hm * hy) > 0, (hm * (1 - hy)) > 0
+                        accs = [float(((hl > 0) == (hy > 0.5))[mm].float().mean()) for mm in (hp_, hn_) if bool(mm.any())]
+                        if accs:
+                            logs['change_bacc'] = float(np.mean(accs))
+                        pr = comp.get('v82_pr')
+                        if pr is not None:
+                            logs.update(key_precision=pr['precision'], key_recall=pr['recall'])
+                        logs.update(n_keys=int(comp['n']), n_cand=int(comp.get('n_candidates', 0)),
+                                    used_teacher=float(bool(comp.get('v82_used_teacher'))),
+                                    p_teacher=float(enc.v82_teacher_p()))
+            elif eff is not None and aux.get('g_logit') is not None:
                 gl = aux['g_logit'].float()
                 ok = eff['valid'].float()
                 bce = F.binary_cross_entropy_with_logits(gl, eff['y'], reduction='none').mean(1)
@@ -651,6 +723,8 @@ class KSP7Policy(DiffusionUnetPolicy):
                         logs['log_scale_f'] = float(enc.log_scale_f)
                 try:
                     from .prompt_plan import bend_mask
+                    if enc.cfg.get('v82'):
+                        raise KeyError('v8.2 prompts hold candidates, not chunks')
                     nb = int(comp['keep'].numel())
                     bm = torch.as_tensor(bend_mask(prompt['action'][0].float().cpu().numpy().reshape(nb, -1, 10)))
                     kp_ = comp['keep'].reshape(-1).bool().cpu()

@@ -709,3 +709,117 @@ precision/recall ≥ 0.9 on held-out prompts, l_diff ≤ 1.08× BPP@2ep); main v
 E3 on v8.2. **Do not stop E2 S8**: it is the first Chain check for the family and the "rule-compiled keys" row
 (Tier-1 ablation) the paper needs anyway. If the smoke fails the gate, E3 runs on S8 and the paper states the rule
 compiler honestly — poster-level, but true.
+
+---
+
+## M. v8.2 spec — one learned effect function (Fable, 2026-10-15; approved by the PI: no modularity, CVPR-strength)
+
+Principle, repeated once: **a key is a change of the world that persists; progress is which persistent changes the
+live scene shows.** Everything below is one function E (an *effect detector*) used three times: on the prompt's own
+frames to decide which candidate changes are keys (compile), on the live scene to decide which keys hold (progress),
+and as the memory the head reads (conditioning). Key ACTION chunks stay (PI/coordinator decision); tempo leak of the
+chunk is measured in E3 and, if large, handled by arc-length resampling of the chunk only.
+
+### M.1 Candidates and frame layout
+* Candidates C = {grid b_i = 20 i, i = 1 … ⌊(T − 11)/20⌋} ∪ {gripper command crossings} (no thresholds on them).
+  Each candidate b has pre = b − 10, post = b + 10 (clipped), so grid candidates share frames (pre_{i+1} = post_i).
+* Frames encoded per prompt: grid frames {10 + 20 i} ∪ {c ∓ 10 for each crossing c} ∪ {T − 1 (final)}: ≈ 12–16 for
+  natural demos, ≈ 25–30 at 0.5× tempo. Cap: MAX_CAND = 32 candidates (subsample the grid uniformly; never drop
+  crossings or the final frame). Cost ≈ today's 2n prompt frames.
+* Key record for a kept candidate: pre/post frames (both cameras), gripper state at post, EE pose at post (γ only),
+  ordinal, action chunk = the 20 raw steps b − 10 … b + 9 (centred on the event, contains the close/open timing).
+
+### M.2 The ego / robot-body confound — decision: (iv) learned footprint + (iii) world-state labels
+The hand footprint softmax((1 − cos(pre, post))/0.1) is replaced by a **learned cell attention** inside E, and E is
+supervised by **world-state labels** from an offline object-pose sidecar; arm/finger cells then receive "no change"
+targets wherever only the robot moved and the attention learns to discount them. No ego-compensation module, no
+agentview-only rule; the wrist branch has its own attention and the labels decide its weight.
+E's trunk, per camera c ∈ {agentview, wrist}, per cell x (49 coarse cells; features unit-norm):
+  dis_x = 1 − cos(pre_x, post_x); s^post_x = max_y cos(post_x, cur_y); s^pre_x = max_y cos(pre_x, cur_y);
+  u_x = MLP_in([dis_x, s^post_x, s^pre_x, s^post_x − s^pre_x]) + pos_emb[x] + cam_emb[c]            (d_e = 64)
+  a_x = softmax_x(w_aᵀ u_x)  (the learned footprint; logged for the figure);  v_c = Σ_x a_x u_x
+  z = [v_av, v_wrist, conf_av, conf_wrist, gripper gap (masked p 0.3 in training)]
+  two heads on z:  h_change = σ(MLP_c(z_without_s-terms))  "the world changed pre → post";
+                   g = σ(MLP_g(z))  "the current scene shows post rather than pre".
+  (h_change uses only [dis_x, pos, cam]; g uses everything.) No γ, no time, no absolute pose. ≈ 0.1 M params.
+`conf` from `relational_maps` stays as today (it is already computed for the current frame).
+
+### M.3 Labels (training only; test uses the prompt alone)
+**Sidecar** (executor, offline, once; mujoco states already in the hdf5): per step, pose of every movable object,
+articulation qpos (drawer joints, knob), EE position, gripper command. ε_pos = 1 cm, ε_rot = 10°, ε_joint = 5 % of
+range; ε_f = 2 cm / 10° / 10 %. holding_o(t) = gripper closed ∧ ‖p_o(t) − p_EE(t)‖ ≤ 4 cm.
+Per candidate b of a demo:
+  change_b = ∃ o: d(o_pre, o_post) > ε  (or holding flips for some o);
+  kind_b = GRASP if ∃ o: holding_o(post) ∧ ¬holding_o(pre); PLACE if change_b ∧ ¬GRASP (placements, drawer, knob,
+           push); NONE otherwise. persist_b (PLACE only) = ∀ changed o: d(o_T, o_post) ≤ ε_f.
+  partner(b) for GRASP = the first later candidate b′ where holding_o(b′ post) = 0 for that o (its release).
+**Teacher keys** of a demo = {b : kind = GRASP ∧ partner(b) is a PLACE with persist} ∪ {b : PLACE ∧ persist} ∪ {FINAL}
+(dedupe PLACE keys of the same object within 20 steps → earliest). This replaces every rule in `effects.py`;
+gripper-rule keys remain only as the UMI fallback.
+**Rows of L_g** — every row is (scene frame s, candidate κ_b, target):
+  (a) query rows: s = query frame at t, κ = teacher key k of the PROMPT demo, aligned to the query demo's own teacher
+      key of the same ordinal (sequence of kinds must match, else the row is masked); target y_k(t) = GRASP: holding
+      the k-th grasped object at t; PLACE: d(o(t), o_post of the query's k-th placement) ≤ ε_f; FINAL: t ≥ T_q − 10.
+      Revocable by definition (a dropped object → 0).
+  (b) self rows: s = a prompt grid frame or the final frame, κ = any candidate of the same prompt (all ≤ 32 × ≈ 15
+      pairs); target = same formulas evaluated in the prompt demo (final-frame rows are the persistence targets).
+  (c) change rows: h_change(κ_b) vs change_b for every candidate.
+Label progress for the training window: j* = Σ_k Π_{i≤k} ỹ_i with ỹ_GRASP = max(y_GRASP, y_partner PLACE).
+
+### M.4 Training-time key set (teacher forcing → compiled)
+p_teacher = 1.0 until 0.2T, linear to 0.5 at 0.5T, then 0.5. With p_teacher the prompt's memory = teacher keys; else =
+E-compiled keys (M.5, no grad, E in eval mode for the compile). Compiled keys are aligned to teacher keys by (same
+kind, |b − b*| ≤ 20 steps); matched keys take the teacher's query labels, unmatched compiled keys carry no L_g (they
+stay in memory for L_diff); teacher keys missed by the compile simply have no row. So L_diff sees compiled keys half
+of the time from 0.5T on (no train/test mismatch at the end); no gradient through the selection (discrete). The
+window uses j* with p 0.5 (existing teacher window), else the detached prediction.
+
+### M.5 Compile rule (test time and the compiled half of training), in order
+1. Encode the prompt frames once; for every candidate b compute h_change(κ_b), and g(s, κ_b) for every encoded prompt
+   frame s (grid + final): a (|C| × |frames|) table.
+2. Changed = {b : h_change ≥ 0.5}.
+3. PLACE-type keys = {b ∈ Changed, not a closing crossing : g(x_{T−1}, κ_b) ≥ 0.5}.
+4. GRASP-type keys = {b ∈ Changed, b is a closing crossing : g(s, κ_b) ≥ 0.5 for all grid frames s ∈ (post_b, pre_r)
+   where r = the next opening crossing after b, and r ∈ PLACE-type keys} (holding lasts until the release, and the
+   release persists). partner(b) = r.
+5. Merge: PLACE keys within 20 steps whose attention footprints overlap (Σ_x min(a_b,x, a_b′,x) ≥ 0.5 on agentview)
+   → keep the earliest. Terminal grasp (holding at the final frame, no opening after it) → kept iff g(x_{T−1}, κ_b)
+   ≥ 0.5; then FINAL is added.
+6. FINAL at b = T − 11 (pre T − 21, post T − 1) unless the last kept PLACE key is within 40 steps of the end (then it
+   is the goal). Order by b; MAX_KEYS = 8 (keep the 7 highest min(h_change, persistence) + FINAL).
+No other constants. Thresholds are 0.5 on calibrated probabilities; 20 steps = one chunk; 40 steps = BPP's padding.
+
+### M.6 Efficiency
+One compile per prompt per step: ViT on ≈ 15–30 frames × 2 cameras (≈ today's 2n), E on ≤ 32 × ≈ 16 (self) + B × ≤ 8
+(query) pairs — negligible. Run on all candidates every step; no sampling. Eval: compile once per prompt.
+
+### M.7 Losses and schedule
+L = L_diff + 0.5 · (L_query + L_self + L_change)/3 + 0.1 · L_eq. BCE everywhere; query rows weighted by validity.
+Teacher-forcing ramp as M.4; window teacher p 0.5 unchanged; gripper-gap mask 0.3; L_eq on odd steps as now.
+
+### M.8 Smoke gates (S82, Chain, 2 ep, ws6) and variants
+* g_acc ≥ 0.95 (query rows), self_acc ≥ 0.95, change_acc ≥ 0.95 (balanced), j_mae ≤ 0.1.
+* **Key precision / recall ≥ 0.9** of E-compiled keys vs teacher keys (same kind, |Δb| ≤ 20) on (i) the 5 val demos
+  of 20 training tasks (sidecar exists) and (ii) the 10 held-out test tasks' prompt demos (sidecar replayed for them,
+  eval-only use). Report per kind (GRASP / PLACE / FINAL) and per task; the non-gripper tasks must now have keys.
+* **Invariance of the compile**: on pause_long / speed_0.5 / retry / mixed transforms of the same demos the compiled
+  key set equals the clean one (event steps mapped through the transform; set Jaccard ≥ 0.95).
+* l_diff ≤ 1.08 × BPP@2ep (same window), falling.
+Variants: `S82` (main), `S82_rule` (= current S8: rule-compiled teacher keys, no E compile — the Tier-1 row),
+`S82_nopersist` (compile by h_change only: keeps failed grasps / set-downs — the persistence ablation), `S2_nc`
+(all chunks). `S82_arc` only if the E3 tempo drop of the chunk is > 5 pt.
+
+### M.9 Insight check
+Every piece traces to the principle: candidates = where a change could be; h_change = did the world change; g = does a
+scene show the changed state; persistence = does the end of the demo (or the hold until release) show it; progress =
+which changed states the live scene shows; act toward the first missing one. Deleted for the no-modularity
+requirement: the hand footprint softmax (now attention inside E), every `effects.py` rule at test time, γ inside E,
+prior/posterior/filter/gates (already gone). Not learned and deliberately so: the 1 Hz candidate grid, 0.5 on
+probabilities, one-chunk/one-padding distances. Claim and figure: §L.2(e).
+
+### M.10 Three-day order
+Day 1: sidecar replay + label code (change / kind / persist / holding / partner / teacher keys / query & self & change
+rows) + tests on 3 tasks incl. stove, push-plate, drawer. Day 2: E (cell attention, two heads) replacing
+`_effect_logits`; self/change rows in `policy`; compile function + alignment + teacher/compiled mixing; CPU tests
+(compile invariance under transforms, failed-grasp / set-down rejection on synthetic sidecars). Day 3: eval path
+(compile at eval, traces, key P/R tool against sidecars of test prompts), smoke launch. E2 S8 continues as `S82_rule`.

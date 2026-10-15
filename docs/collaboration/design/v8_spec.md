@@ -46,3 +46,66 @@ Evaluation: v8 traces logged per env (`ksp8_t`, `ksp8_progress`, `ksp8_effect`);
 `--prompt-pool natural_mess` (`ksp.eval.natural_mess`): held-out prompt demos with rejected / merged contacts or a
 ≥ 2 s dwell away from the edges; model-independent selection from the stored demo. Baseline `M0_tempo --r1-protocol`
 (tools/ksp/train_ksp.py): BPP from scratch as R1 + online prompt tempo augmentation covering the E3 test family.
+
+## §M v8.2 (Fable, 2026-10-15) — one learned effect function E
+See `v8_insight_fable.md` §M for the full spec. Summary for implementation:
+* Candidates = 1 Hz grid ∪ gripper crossings (pre/post = b ∓ 10; grid frames shared); frames = grid {10 + 20 i} ∪
+  crossings ∓ 10 ∪ final; MAX_CAND 32. Key record keeps the 20-step action chunk b − 10 … b + 9.
+* E = learned cell attention over per-cell [dis, s_post, s_pre, s_post − s_pre] + pos/cam embeddings (d 64), per
+  camera; z = [v_av, v_wrist, conf_av, conf_wrist, gripper gap (mask 0.3)]; heads h_change (dis/pos/cam only) and g.
+  Replaces `_effect_logits`' hand footprint; no γ in E.
+* Labels from an offline object-pose sidecar (object poses, articulation qpos, EE pos, gripper cmd): change (ε 1 cm /
+  10° / 5 %), kind GRASP (holding = closed ∧ object ≤ 4 cm from EE flips on) / PLACE / NONE, persist (final pose
+  within 2 cm / 10° / 10 % of post), partner = next release of the held object. Teacher keys = GRASP with persisting
+  partner PLACE, persisting PLACE (dedupe 20 steps), FINAL. `effects.py` rules → UMI fallback only.
+* L_g rows: query (teacher key k of the prompt ↔ query's k-th teacher key by kinds sequence; targets holding /
+  within ε_f of post / t ≥ T − 10), self (prompt grid + final frames × all candidates), change. j* with
+  ỹ_GRASP = max(y_GRASP, y_partner).
+* Teacher forcing p = 1 → 0.5 over [0.2T, 0.5T]; compiled keys aligned to teacher keys (same kind, |Δb| ≤ 20);
+  unmatched compiled keys carry no L_g; no gradient through selection.
+* Compile: Changed = h ≥ 0.5; PLACE keys: g(final) ≥ 0.5; GRASP keys: g ≥ 0.5 on all grid frames until the next
+  opening r and r is a PLACE key; merge PLACE keys ≤ 20 steps apart with footprint overlap ≥ 0.5 (earliest);
+  terminal grasp kept iff g(final) ≥ 0.5 then FINAL; FINAL at T − 11 unless last PLACE key within 40 steps; MAX_KEYS 8.
+* L = L_diff + 0.5 (L_query + L_self + L_change)/3 + 0.1 L_eq.
+* Gates (S82 Chain 2 ep): g/self/change acc ≥ 0.95; key P/R ≥ 0.9 vs sidecar teacher keys on val demos and the 10 test
+  tasks' prompt demos; compile Jaccard ≥ 0.95 under pause/speed/retry/mixed; l_diff ≤ 1.08× BPP@2ep. Variants S82,
+  S82_rule (= S8), S82_nopersist, S2_nc; S82_arc only if the chunk's E3 tempo drop > 5 pt.
+
+### §M implementation notes (coordinator, 2026-10-15; code in the v8.2 commit)
+Code map:
+- `ksp7/world.py` (numpy): candidates, frame layout, chunks, world labels / teacher keys, query / self targets,
+  compile rule, alignment, sidecar reader.
+- `ksp7/modules.py` `EffectDetector` / `effect_cells` (E).
+- `ksp7/encoder.py` `_compile_v82` (+ v8.2 branch of `_effect_logits`).
+- `ksp7/data.py` plan mode `world` (`world_prompt`, query targets).
+- `ksp7/policy.py` `_v82_labels` + losses.
+- `ksp7/eval_prompt.py` world branch.
+- Variants: `tools/ksp7/train_ksp7.py` `S82` / `S82_nopersist` (`--world-sidecar`).
+- Tools: `tools/ksp7/gen_k8_world_sidecar.py`, `checks/k8_world_stats.py`, `checks/k8_key_pr.py`.
+
+Deviations from §M, all deliberate:
+1. **No `conf` input to E.** It needs the IRLS association for every (scene, candidate) pair. The per-cell match
+   statistics already carry it, and query, self and compile rows must see identical inputs.
+2. **holding = the simulator grasp check** (`_check_grasp`, gaps ≤ 3 steps filled) instead of "closed ∧ ≤ 4 cm".
+   Bowls are grasped at the rim, so their body centre is more than 4 cm from the EE.
+3. **Place keys.**
+   - Teacher and compile place keys come only from grid / opening candidates.
+   - A grasp's partner is the place key nearest to its release, within one chunk, in both teacher and compile. The
+     release frame may still show the object settling.
+   - Merge groups keep the earliest member, as §M.5 specifies.
+4. **Gripper crossings up to the last step are candidates.** Demos often end less than 0.5 s after the release. FINAL
+   stays the last candidate.
+5. **Key cap (> 8).** Drop the lowest score; ties go to the latest key. Never drop the goal (FINAL, or the last key
+   when FINAL is not added). The teacher uses equal scores.
+6. **The sidecar track may be one frame longer than the training segment** (R1 post-action protocol). Any other
+   length mismatch is an error.
+
+Training logs:
+- `l_gq`, `l_gs`, `l_gc`
+- `g_acc` (query rows), `self_acc`, `change_bacc` (balanced), `j_mae`
+- `key_precision` / `key_recall` (keys E compiles vs teacher keys of the prompt, every logging step)
+- `used_teacher`, `p_teacher`, `n_keys`, `n_cand`
+
+Eval:
+- `ksp_compiled.key_steps` / `key_kinds` per trial.
+- The `ksp8_pending` re-localisation source falls back to them.

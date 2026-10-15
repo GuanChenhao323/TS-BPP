@@ -4,7 +4,7 @@ dc = 256 correlation features, g = 7 coarse grid (49 cells), gf = 14 fine grid (
 from __future__ import annotations
 
 import math
-from typing import Dict, Optional, Union
+from typing import Dict, List, Optional, Union
 
 import torch
 import torch.nn as nn
@@ -526,3 +526,61 @@ class KeyReconstructor(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
+
+
+# ------------------------------------------------------------------------------------------------ v8.2 effect detector
+def effect_cells(f_pre: torch.Tensor, f_post: torch.Tensor, f_cur: torch.Tensor):
+    """Per (scene, key, key cell) statistics of one camera (unit-norm coarse features).
+    f_pre / f_post (K, N, d) or (B, K, N, d) key frames; f_cur (S, N, d) scene frames.
+    -> cells (S, K, N, 4) = [dis, s_post, s_pre, s_post - s_pre] with dis = 1 - cos(pre_x, post_x) and
+    s_post = max_y cos(post_x, cur_y) (similarly s_pre); dis (K, N)."""
+    dt = f_cur.device.type
+    with torch.autocast(device_type=dt, enabled=False):            # fp32: s_post - s_pre is a small difference
+        f_pre, f_post, f_cur = f_pre.float(), f_post.float(), f_cur.float()
+        dis = 1.0 - (f_pre * f_post).sum(-1)                                          # (K, N)
+        s_post = torch.einsum('kxd,syd->skxy', f_post, f_cur).amax(-1)              # (S, K, N)
+        s_pre = torch.einsum('kxd,syd->skxy', f_pre, f_cur).amax(-1)
+        S = f_cur.shape[0]
+        cells = torch.stack([dis.unsqueeze(0).expand(S, -1, -1), s_post, s_pre, s_post - s_pre], dim=-1)
+    return cells, dis
+
+
+class EffectDetector(nn.Module):
+    """v8.2 E (design/v8_insight_fable.md §M.2): ONE learned effect function used to compile the prompt (which
+    candidate changes persist), to track progress (which keys the live scene shows) and as the window over the keys.
+    Per camera and cell x: u_x = MLP([dis, s_post, s_pre, s_post - s_pre]) + pos_x + cam; a learned footprint
+    attention a_x = softmax(w^T u_x) pools v_cam = sum_x a_x u_x; g = sigma(MLP([v_cams, gripper gap])) "the scene
+    shows the key's POST state rather than its PRE state". The change head reads only dis (no scene): h = sigma(MLP(
+    [v^c_cams])) "the world changed pre -> post"; its attention is the key's footprint (merge test, figure).
+    No pose gap, no time, no absolute pose."""
+
+    def __init__(self, n_cams: int, n_cells: int, d: int = 64):
+        super().__init__()
+        self.inp = mlp(4, d, d)
+        self.inp_c = mlp(1, d, d)
+        self.pos = nn.Parameter(torch.randn(n_cells, d) * 0.02)
+        self.cam = nn.Parameter(torch.randn(n_cams, d) * 0.02)
+        self.att = nn.Linear(d, 1)
+        self.att_c = nn.Linear(d, 1)
+        self.head_g = mlp(n_cams * d + 1, 128, 1)
+        self.head_c = mlp(n_cams * d, 128, 1)
+
+    def change(self, dis: List[torch.Tensor]):
+        """dis: per camera (K, N) -> (h_logit (K,), footprints: per camera (K, N))."""
+        vs, foots = [], []
+        for c, x in enumerate(dis):
+            u = self.inp_c(x.unsqueeze(-1).to(self.pos.dtype)) + self.pos + self.cam[c]
+            a = torch.softmax(self.att_c(u).squeeze(-1).float(), dim=-1)
+            vs.append((a.unsqueeze(-1).to(u.dtype) * u).sum(-2))
+            foots.append(a)
+        return self.head_c(torch.cat(vs, dim=-1)).squeeze(-1).float(), foots
+
+    def effect(self, cells: List[torch.Tensor], grip: torch.Tensor) -> torch.Tensor:
+        """cells: per camera (..., N, 4); grip (...) gripper gap -> g logit (...)."""
+        vs = []
+        for c, x in enumerate(cells):
+            u = self.inp(x.to(self.pos.dtype)) + self.pos + self.cam[c]
+            a = torch.softmax(self.att(u).squeeze(-1).float(), dim=-1)
+            vs.append((a.unsqueeze(-1).to(u.dtype) * u).sum(-2))
+        z = torch.cat(vs + [grip.unsqueeze(-1).to(vs[0].dtype)], dim=-1)
+        return self.head_g(z).squeeze(-1).float()

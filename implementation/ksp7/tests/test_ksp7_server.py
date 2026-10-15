@@ -1121,3 +1121,86 @@ def test_v8_inbound_arm_gets_gradients():
     cond, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
     cond.float().pow(2).mean().backward()
     assert enc.inbound_tok.weight.grad is not None and float(enc.inbound_tok.weight.grad.abs().sum()) > 0
+
+
+# ----------------------------------------------------------------------------------------------- v8.2 (§M)
+def make_world_prompt(T=170, seed=0, labels=True):
+    """Pick-and-place demo with a synthetic world track: every candidate in the prompt, teacher keys and targets."""
+    from ksp7 import world as W
+    rng = np.random.default_rng(seed)
+    a = np.zeros((T, 10), dtype=np.float32)
+    a[:, :3] = rng.normal(0, 0.01, (T, 3))
+    a[:, 3:9] = [1, 0, 0, 0, 1, 0]
+    a[:, 9] = -1
+    a[60:140, 9] = 1
+    w = W.WorldTrack(np.zeros((T, 2, 3)), np.tile([1.0, 0, 0, 0], (T, 2, 1)), np.zeros((T, 2), bool), np.zeros((T, 0)))
+    w.held[62:142, 0] = True
+    w.obj_pos[62:140, 0, 0] = np.linspace(0, 0.2, 78)
+    w.obj_pos[140:, 0, 0] = 0.2
+    cand = W.candidates(a)
+    lay = W.frame_layout(cand)
+    chunks = W.candidate_chunks(a, cand)
+    F_ = len(lay['frame_steps'])
+    g = torch.Generator().manual_seed(seed)
+    obs = {'agentview_rgb': torch.rand(1, F_, 3, 224, 224, generator=g),
+           'eye_in_hand_rgb': torch.rand(1, F_, 3, 224, 224, generator=g),
+           'ee_pos': torch.randn(1, F_, 3, generator=g) * 0.1,
+           'ee_ori': torch.tensor([1., 0, 0, 0, 1, 0]).expand(1, F_, 6).clone(),
+           'gripper_states': torch.rand(1, F_, 2, generator=g) * 0.04}
+    md = W.prompt_metadata(cand, lay)
+    if labels:
+        md.update(W.label_metadata(w, cand, lay))
+    meta = {k: torch.as_tensor(v).unsqueeze(0) for k, v in md.items()}
+    act = torch.as_tensor(chunks.reshape(1, -1, 10))
+    return dict(obs=obs, action=act, action_raw=act, metadata=meta), cand, md
+
+
+def build_v82_encoder(**over):
+    cfg = dict(v8=True, v82=True, use_gate=False, gate_mode='hc', rec_enable=False, goal_unbiased=True)
+    cfg.update(over)
+    return build_encoder(2, **cfg)
+
+
+def test_v82_teacher_and_compiled_keys_train_and_grads():
+    enc = build_v82_encoder()
+    enc.train()
+    prompt, cand, md = make_world_prompt()
+    teacher = np.flatnonzero(md['ksp8_teacher_kind'] >= 0)
+    enc.progress = 0.0                                              # p_teacher = 1
+    comp = enc.compile_prompt(prompt)
+    assert comp['v82_used_teacher'] and comp['n'] == len(teacher)
+    assert comp['kept_indices'].tolist() == teacher.tolist()
+    assert comp['v82_self_logit'].shape == (len(md['ksp8_self_index']), len(cand['steps']))
+    assert comp['v82_h_logit'].shape == (len(cand['steps']),)
+    assert comp['v82_teacher_index'].tolist() == list(range(len(teacher)))
+    cond, aux = enc.read(make_obs(), comp, actions=torch.randn(3, 16, 10), mode='train')
+    assert aux['g_logit'].shape == (3, comp['n']) and aux['j'].shape == (3,)
+    F_ = torch.nn.functional
+    sy = torch.as_tensor(md['ksp8_self_y']).float()
+    loss = (cond.float().pow(2).mean() + F_.binary_cross_entropy_with_logits(aux['g_logit'], torch.ones_like(aux['g_logit']))
+            + F_.binary_cross_entropy_with_logits(comp['v82_self_logit'], sy)
+            + F_.binary_cross_entropy_with_logits(comp['v82_h_logit'], torch.as_tensor(md['ksp8_change']).float()))
+    loss.backward()
+    det = enc.effect_det
+    for name, prm in (('inp', det.inp[0].weight), ('inp_c', det.inp_c[0].weight), ('head_g', det.head_g[0].weight),
+                      ('head_c', det.head_c[0].weight)):
+        assert prm.grad is not None and float(prm.grad.abs().sum()) > 0, name
+    # p_teacher = 0.5 at the end; with the teacher forced off the keys come from the compile (any count >= 1)
+    enc.progress = 1.0
+    enc.cfg['v82_teacher_ramp'] = (0.0, 0.0, 0.0)
+    comp2 = enc.compile_prompt(prompt)
+    assert not comp2['v82_used_teacher'] and comp2['n'] >= 1 and comp2['v82_pr'] is not None
+    assert len(comp2['v82_teacher_index']) == comp2['n']
+
+
+def test_v82_eval_compiles_without_labels_and_traces():
+    enc = build_v82_encoder()
+    enc.eval()
+    prompt, cand, md = make_world_prompt(labels=False)
+    with torch.no_grad():
+        comp = enc.compile_prompt(prompt, compact=True)
+        enc.compiled = comp
+        cond, aux = enc.read(make_obs(B=2), comp, mode='eval')
+    assert comp['n'] >= 1 and len(comp['key_steps']) == comp['n']
+    assert enc.compiled_info['key_steps'] == comp['key_steps'].tolist()
+    assert aux['g_logit'].shape == (2, comp['n'])
