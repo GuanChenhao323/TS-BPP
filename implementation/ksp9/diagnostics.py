@@ -20,6 +20,8 @@ from typing import Dict, Iterable, List, Optional, Sequence
 import numpy as np
 
 GA = dict(jaccard=0.8, recall=0.8, k_acc=0.8, overshoot=0.15)
+GA_PLATEAU = dict(GA, K_median_tol=0.5)     # v9.2 §15.4: K_detected median = K_teacher median (+-0.5: medians of
+                                            # an even number of integers)                          # FABLE-REVIEW
 GB = dict(clean_margin_pt=2.0, beta=0.1, inserted_mass=0.10, overshoot=0.20, step_time_ratio=1.25)
 
 
@@ -111,6 +113,33 @@ def gate_a(stats: Dict) -> Dict:
     return dict(passed=all(checks.values()), checks=checks, thresholds=GA)
 
 
+def plateau_starts(phase: Sequence[int]) -> List[int]:
+    """Chunks where a plateau starts after a transit (T -> P edges) of a Viterbi phase path (0 = P, 1 = T)."""
+    ph = np.asarray(phase, np.int64)
+    return (np.flatnonzero((ph[1:] == 0) & (ph[:-1] == 1)) + 1).astype(int).tolist()
+
+
+def gate_a_plateau(stats: Dict) -> Dict:
+    """v9.2 G-a (spec §15.4). stats: K_median_{chain,combination}, K_teacher_median_{chain,combination},
+    jaccard (min over pause / speed, training ranges), recall (plateau edges vs teacher boundaries, +-1), k_acc,
+    overshoot (geometric localiser on D'). jaccard_speed_0_5 is reported, not gated."""
+    t = GA_PLATEAU
+
+    def k_ok(suite):
+        a, b = stats.get(f'K_median_{suite}'), stats.get(f'K_teacher_median_{suite}')
+        return a is not None and b is not None and abs(float(a) - float(b)) <= t['K_median_tol']
+    checks = dict(
+        K_chain_eq_teacher=k_ok('chain'), K_combination_eq_teacher=k_ok('combination'),
+        jaccard=stats.get('jaccard') is not None and stats['jaccard'] >= t['jaccard'],
+        teacher_recall=stats.get('recall') is not None and stats['recall'] >= t['recall'],
+        k_star_accuracy=stats.get('k_acc') is not None and stats['k_acc'] >= t['k_acc'],
+        overshoot=stats.get('overshoot') is not None and stats['overshoot'] < t['overshoot'])
+    out = dict(passed=all(checks.values()), checks=checks, thresholds=t)
+    if stats.get('jaccard_speed_0_5') is not None:
+        out['speed_0_5_jaccard'] = stats['jaccard_speed_0_5']
+    return out
+
+
 def gate_b(stats: Dict) -> Dict:
     """stats: clean, bpp_clean_2ep (percent), beta, inserted_mass, overshoot, step_time_ratio."""
     checks = dict(
@@ -155,4 +184,5 @@ def write_report(out_dir, name: str, stats: Dict, gate: Optional[Dict] = None) -
 
 
 __all__ = ['GA', 'GB', 'boundary_match', 'recall_precision', 'boundary_jaccard', 'map_boundaries',
-           'teacher_boundary_chunks', 'k_histogram', 'inserted_attention_mass', 'gate_a', 'gate_b', 'write_report']
+           'teacher_boundary_chunks', 'k_histogram', 'inserted_attention_mass', 'gate_a', 'gate_b', 'write_report',
+           'GA_PLATEAU', 'plateau_starts', 'gate_a_plateau']

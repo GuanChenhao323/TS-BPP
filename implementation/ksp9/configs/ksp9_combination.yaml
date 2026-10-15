@@ -4,6 +4,8 @@ suite: combination
 stage: 1
 encoder:
   world_proj: trainable           # v9.1: the fixed Stage 0 head released with the ViT (initialised to the fixed values)
+  extractor: plateau               # v9.2
+  world_image: invisible
 train:
   stage: 1
 data:
@@ -12,5 +14,6 @@ data:
   partner: true
   masks: true
   query_masks: true
+  world_image: invisible
 training: {}
 init: stage0

@@ -61,7 +61,10 @@ def build(cls, ksp9=None, seed=0):
     kwargs = dict(n_emb=D, prompt_with_obs_decoder_n_layer=2, prompt_with_obs_decoder_n_head=4,
                   use_attention_sink=True, flatten_output=True, p_drop_attn=0.0)
     if cls is KSP9ObsEncoder:
-        cfg = dict(d_w=32, gate_hidden=32, comp_hidden=32, topk_change=4)
+        # the v9.0 / v9.1 tests below run the gates extractor on masked world images (kept for the record); the v9.2
+        # plateau tests pass extractor='plateau' explicitly
+        cfg = dict(d_w=32, gate_hidden=32, comp_hidden=32, topk_change=4, extractor='gates', world_image='masked',
+                   plateau_hidden=16)
         cfg.update(ksp9 or {})
         return cls(sm, tok, ksp9=cfg, **kwargs)
     return cls(sm, tok, **kwargs)
@@ -129,13 +132,32 @@ def _policy(enc, train=None):
     return pol
 
 
-def _batch(seed=0, n=N_CHUNKS, with_masks=False):
+def worlds(n, seed=0, h=256):
+    """uint8 (n, 3, h, h) robot-invisible renders as ksp9.data ships them: a static scene with one object moving
+    between two still phases."""
+    g = torch.Generator().manual_seed(seed)
+    base = (torch.rand(3, h, h, generator=g) * 255).to(torch.uint8)
+    out = base.unsqueeze(0).repeat(n, 1, 1, 1)
+    for i in range(n):
+        x = 40 + 20 * min(max(i - n // 3, 0), n // 3)
+        out[i, :, 100:140, x:x + 40] = 255
+    return out
+
+
+def _batch(seed=0, n=N_CHUNKS, with_masks=False, with_world=False, static=False):
     prompt, obs = inputs(n=n, seed=seed)
     batch = dict(obs=dict(obs, prompt=prompt), action=torch.randn(B, 16, 10))
     if with_masks:
         prompt['metadata']['ksp9_mask'] = masks(n, seed)
         batch['ksp9_query_mask'] = masks(B, seed + 1)
         batch['ksp9_partner'] = {'agentview_rgb': torch.rand(n + 2, 3, 224, 224), 'mask': masks(n + 2, seed + 2)}
+    if with_world:
+        prompt['metadata']['ksp9_world'] = worlds(n, seed)
+        batch['ksp9_query_world'] = worlds(B, seed + 1)
+        batch.setdefault('ksp9_partner', {'agentview_rgb': torch.rand(n + 2, 3, 224, 224)})
+        batch['ksp9_partner']['world'] = worlds(n + 2, seed + 2)
+    if static:
+        prompt['metadata']['ksp9_static'] = torch.as_tensor([1, 2])
     return batch
 
 
@@ -296,3 +318,57 @@ def test_v91_stage1_head_starts_at_the_fixed_stage0_features_and_key_rules():
         b, _ = rel.world_vectors(img, torch.zeros(3, 256, 256), False)
     assert torch.allclose(a, b, atol=1e-5)
     assert torch.allclose(a.norm(dim=-1), torch.ones(3), atol=1e-5)
+
+
+# ------------------------------------------------------------------------------------------------ v9.2 plateau
+def test_v92_stage0_plateau_trains_only_the_emission_and_has_no_rec_gate():
+    enc = build(KSP9ObsEncoder, dict(world_proj='fixed', extractor='plateau', world_image='invisible'))
+    pol = _policy(enc, dict(stage=0, total_train_steps=10))
+    trainable = sorted({n.split('.')[1] for n, p in pol.named_parameters() if p.requires_grad})
+    assert trainable == ['ksp9_plateau']                     # fixed world head; Stage 0 localisation is geometric
+    assert not hasattr(enc, 'ksp9_gate')
+    pol.train()
+    records = []
+    pol._log = records.append
+    loss = pol.compute_loss(_batch(with_world=True, static=True))
+    loss.backward()
+    assert torch.isfinite(loss)
+    assert enc.ksp9_plateau.log_sig_s.grad is not None and enc.ksp9_plateau.logit_pt.grad is not None
+    assert enc.world_fallbacks == 0                          # the renders were used, no mask fallback
+
+
+def test_v92_stage1_plateau_gradients_and_geometric_extra_inputs():
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    loss = pol.compute_loss(_batch(with_world=True))
+    loss.backward()
+    assert torch.isfinite(loss)
+    assert float(enc.ksp9_comp.net[0].weight.grad.abs().sum()) > 0
+    assert enc.ksp9_comp.n_extra == 4 and enc.ksp9_comp.net[0].in_features == 5 * 32 + 2 + 4
+
+
+def test_v92_invisible_falls_back_to_masks_with_warning():
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    with pytest.warns(UserWarning):
+        loss = pol.compute_loss(_batch(with_masks=True))
+    assert torch.isfinite(loss) and enc.world_fallbacks > 0
+
+
+def test_v92_eval_world_images_and_geometric_stage0_localisation():
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    enc.eval()
+    prompt, obs = inputs()
+    enc.prompt_world = worlds(N_CHUNKS).float() / 255.0
+    enc.current_world_img = worlds(B, 1).float() / 255.0
+    enc.set_stage(0)
+    with torch.no_grad():
+        enc.prompt(prompt)
+        out, _ = enc(dict(obs))
+    assert torch.isfinite(out).all() and enc.world_fallbacks == 0
+    tr = enc.trace
+    assert np.allclose(tr['pi'].sum(1), 1.0) and enc.compiled_info['K'] >= 2

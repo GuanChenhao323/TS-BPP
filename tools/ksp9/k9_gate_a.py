@@ -10,6 +10,16 @@ Per suite (one Stage 0 run each) and per split (training tasks / held-out tasks)
     event, rows of unmatched events excluded                          -> acc >= 0.8, overshoot < 15 %
 Writes OUT/ga_<suite>.json|md and OUT/gate_a.json|md (spec thresholds; ksp9.diagnostics.gate_a).
 
+v9.2 (extractor: plateau, spec §15.4; ksp9.diagnostics.gate_a_plateau):
+  * K_detected (Viterbi plateaus) vs K_teacher (= teacher boundaries + 1) per demo -> medians must agree per suite
+  * plateau edges (both P->T and T->P) vs teacher boundaries (+-1)  -> recall >= 0.8 (precision of all edges and of
+    plateau starts T->P reported)
+  * plateau-edge Jaccard clean vs pause / speed (training ranges) -> min >= 0.8; speed_0.5 (eval transform) reported
+    separately
+  * GEOMETRIC localiser (parameter-free) on partner demos D': k* accuracy >= 0.8, overshoot < 15 %
+  World images: obs/<--world-key> robot-invisible renders when the run uses world_image: invisible (fallback: masks,
+  with a warning); images are normalised with the policy's prompt normaliser as in training.
+
 Usage (server, 1 GPU):
   python tools/ksp9/k9_gate_a.py --bpp-root $BPP_ROOT --out OUT \
       --suite-run chain=RUN_CHAIN_STAGE0 --suite-run combination=RUN_COMB_STAGE0 \
@@ -41,18 +51,33 @@ def kv(items):
     return out
 
 
-def demo_world(enc, psource, pidx, frames, mask_key, device):
-    """World vectors of chunk frames `frames` of prompt demo pidx (masked agentview, eval transform)."""
+WARNED = set()
+
+
+def demo_world(policy, psource, pidx, frames, mask_key, device, world_key=None):
+    """World vectors of chunk frames `frames` of prompt demo pidx (eval transform): robot-invisible renders
+    (world_image: invisible and obs/<world_key> present) or masked agentview; images normalised like training."""
     import h5py
     import torch
+    enc = policy.obs_encoder
     obs = psource.accessor(pidx)(np.asarray(frames, np.int64))
     img = torch.as_tensor(obs[enc.world_key], device=device).float()
+    img = policy.normalizer.get_prompt_normalizer().normalize({enc.world_key: img})[enc.world_key]
     from ksp9.data import mask_to_image_orientation
-    # masks live in the canonical_256 file (mask_path, set like eval_run --image-root) in the raw robosuite
-    # orientation; the prompt images come upright through the BPP loader -> flip like training / eval
-    with h5py.File(getattr(psource, 'mask_path', psource.hdf5_path), 'r') as f:
-        ds = f[f'data/{psource.demo_key(pidx)}/obs/{mask_key}']
-        m = np.stack([np.asarray(ds[int(t)]) for t in frames])
+    # masks / world renders live in the canonical_256 file (mask_path, set like eval_run --image-root) in the raw
+    # robosuite orientation; the prompt images come upright through the BPP loader -> flip like training / eval
+    path = getattr(psource, 'mask_path', psource.hdf5_path)
+    with h5py.File(path, 'r') as f:
+        g = f[f'data/{psource.demo_key(pidx)}/obs']
+        if world_key and enc.ksp9_cfg.get('world_image') == 'invisible':
+            if world_key in g:
+                w = np.stack([np.asarray(g[world_key][int(t)]) for t in frames]).transpose(0, 3, 1, 2)
+                w = policy.normalize_world(mask_to_image_orientation(w.astype(np.uint8)), prompt_side=True)
+                return enc.world_vectors(img, None, augment=False, world=w)
+            if path not in WARNED:
+                WARNED.add(path)
+                print(f'WARNING G-a: world_image=invisible but obs/{world_key} missing in {path}: masks used')
+        m = np.stack([np.asarray(g[mask_key][int(t)]) for t in frames])
     m = mask_to_image_orientation((m[..., 0] if m.ndim == 4 else m) > 0)
     m = torch.as_tensor(m, device=device).to(torch.uint8)
     W, Wp = enc.world_vectors(img, m, augment=False)
@@ -101,9 +126,17 @@ def run_suite(suite, run_dir, args, device):
     rng = np.random.default_rng(0)
     out = {}
     cache = Path(args.out) / f'cache_{suite}'
+    plateau = getattr(enc, 'extractor', 'gates') == 'plateau'
+    kinds = ('pause', 'speed', 'speed_0.5') if plateau else ('pause', 'speed')
+    wkey = args.world_key
+
+    def edges(ev):
+        return [int(b) for b in (ev['edges'] if plateau else E.boundaries(ev))]
+
     for split, records in splits.items():
-        Ks, jac = [], {'pause': [], 'speed': []}
+        Ks, Kt, jac = [], [], {k: [] for k in kinds}
         rec_tp = rec_ref = rec_pred = 0
+        st_tp = st_pred = 0
         loc_rows = []
         for record in records[:args.max_tasks]:
             role = 'train' if split == 'train' else 'test'
@@ -117,33 +150,43 @@ def run_suite(suite, run_dir, args, device):
                 for i in idxs:
                     acts = ps.raw_actions(i)
                     cp = pt.chunk_identity(acts)
-                    W, Wp = demo_world(enc, ps, i, cp.frames, args.mask_key, device)
+                    W, Wp = demo_world(policy, ps, i, cp.frames, args.mask_key, device, wkey)
                     ev = enc.events(W, Wp, stochastic=False)
                     evs[i] = (W, ev)
                     Ks.append(int(ev['K_hard']))
-                    clean_b = E.boundaries(ev).tolist()
-                    for kind in ('pause', 'speed'):
-                        cpa = A.augment(acts, kind, rng)
-                        Wa, Wpa = demo_world(enc, ps, i, cpa.frames, args.mask_key, device)
+                    clean_b = edges(ev)
+                    for kind in kinds:
+                        cpa = pt.global_speed(acts, 0.5) if kind == 'speed_0.5' else A.augment(acts, kind, rng)
+                        Wa, Wpa = demo_world(policy, ps, i, cpa.frames, args.mask_key, device, wkey)
                         eva = enc.events(Wa, Wpa, stochastic=False)
-                        mapped = G.map_boundaries(E.boundaries(eva), A.chunk_source_chunks(cpa))
+                        mapped = G.map_boundaries(edges(eva), A.chunk_source_chunks(cpa))
                         jac[kind].append(G.boundary_jaccard(clean_b, mapped))
                     if sidecar is not None and ps.episode_uid(i) in sidecar:
                         tb = G.teacher_boundary_chunks(sidecar.track(ps.episode_uid(i)), acts,
                                                        ps.raw_lowdim(i, 'ee_pos')[:len(acts)])
+                        Kt.append(len(tb) + 1)
                         r = G.recall_precision(clean_b, tb)
                         rec_tp += r['tp']; rec_ref += r['n_ref']; rec_pred += r['n_pred']
+                        if plateau:
+                            r2 = G.recall_precision(G.plateau_starts(ev['phase']), tb)
+                            st_tp += r2['tp']; st_pred += r2['n_pred']
                 for a, b in zip(idxs, idxs[1:] + idxs[:1]):
                     if a == b:
                         continue
                     (Wa_, ea), (Wb_, eb) = evs[a], evs[b]
                     # matching as at the END of training (v9.1 curriculum: hungarian_adaptive)
-                    inv = M.inv_loss(ea, eb, tc, Wa_, Wb_, mode=C.match_mode_at(int(tc['stage']), 1.0, tc))
+                    tcm = dict(tc, lambda_state=float(tc.get('plateau_lambda_state', 0.0))) if plateau else tc
+                    inv = M.inv_loss(ea, eb, tcm, Wa_, Wb_, mode=C.match_mode_at(int(tc['stage']), 1.0, tc))
                     r2p = M.partner_to_prompt(inv['pairs'], int(eb['K_hard']))
-                    s = enc.ksp9_comp(Wb_, ea['pre'], ea['post'], ea['reg'])
                     tgt, mk, kh = L.comparator_targets(eb['k'], eb['rho'], r2p, int(ea['K_hard']))
-                    pi = L.first_unmet(s).float().cpu().numpy()
-                    loc_rows += [(int(pi[r].argmax()), int(kh[r])) for r in np.flatnonzero(mk)]
+                    if plateau:                       # spec §15.4: the parameter-free geometric localiser
+                        geo = L.geometric_localize(Wb_.detach().float().cpu().numpy(),
+                                                   ea['pre'].detach().float().cpu().numpy(), ea['polylines'], ea['band'])
+                        kstar = np.asarray(geo['k_star'])
+                    else:
+                        s = enc.ksp9_comp(Wb_, ea['pre'], ea['post'], ea['reg'])
+                        kstar = L.first_unmet(s).float().cpu().numpy().argmax(1)
+                    loc_rows += [(int(kstar[r]), int(kh[r])) for r in np.flatnonzero(mk)]
             ps.close()
         e = np.asarray([p - t for p, t in loc_rows]) if loc_rows else np.zeros(0)
         out[split] = dict(K=G.k_histogram(Ks), jaccard_pause=float(np.mean(jac['pause'])) if jac['pause'] else None,
@@ -152,8 +195,14 @@ def run_suite(suite, run_dir, args, device):
                           teacher_precision=rec_tp / rec_pred if rec_pred else None,
                           k_acc=float((e == 0).mean()) if len(e) else None,
                           overshoot=float((e > 0).mean()) if len(e) else None, loc_rows=int(len(e)))
-    G.write_report(args.out, f'ga_{suite}', dict(checkpoint=str(ckpt), world_proj=enc.ksp9_cfg['world_proj'], **{f'{s}_{k}': v for s, d in out.items()
-                                                                         for k, v in d.items()}))
+        if plateau:
+            out[split].update(K_teacher=G.k_histogram(Kt),
+                              jaccard_speed_0_5=float(np.mean(jac['speed_0.5'])) if jac['speed_0.5'] else None,
+                              teacher_precision_starts=st_tp / st_pred if st_pred else None)
+    G.write_report(args.out, f'ga_{suite}', dict(checkpoint=str(ckpt), world_proj=enc.ksp9_cfg['world_proj'],
+                                                 extractor=getattr(enc, 'extractor', 'gates'),
+                                                 world_image=enc.ksp9_cfg.get('world_image'),
+                                                 **{f'{s}_{k}': v for s, d in out.items() for k, v in d.items()}))
     return out
 
 
@@ -166,6 +215,7 @@ def main():
     ap.add_argument('--world-sidecar', action='append', default=[], help='suite=DIR (tools/ksp7/gen_k8_world_sidecar.py)')
     ap.add_argument('--checkpoint', default='latest.ckpt')
     ap.add_argument('--mask-key', default='agentview_robot_mask')
+    ap.add_argument('--world-key', default='agentview_world_256', help='v9.2 robot-invisible renders (obs key)')
     ap.add_argument('--demos-per-task', type=int, default=5)
     ap.add_argument('--max-tasks', type=int, default=10 ** 6)
     ap.add_argument('--device', default='cuda:0')
@@ -183,6 +233,23 @@ def main():
         vals = [res[s][split][key] for s in res if (suite is None or s == suite) and split in res[s]
                 and res[s][split].get(key) is not None]
         return agg(vals) if vals else None
+    if any('K_teacher' in d.get('train', {}) for d in res.values()):       # v9.2 plateau extractor, spec §15.4
+        def med(suite, key):
+            return (res.get(suite, {}).get('train', {}).get(key) or {}).get('median')
+        stats = dict(K_median_chain=med('chain', 'K'), K_teacher_median_chain=med('chain', 'K_teacher'),
+                     K_median_combination=med('combination', 'K'),
+                     K_teacher_median_combination=med('combination', 'K_teacher'),
+                     jaccard=min([v for v in (pick('train', 'jaccard_pause'), pick('train', 'jaccard_speed'))
+                                  if v is not None], default=None),
+                     jaccard_speed_0_5=pick('train', 'jaccard_speed_0_5'),
+                     recall=pick('train', 'teacher_recall'), precision=pick('train', 'teacher_precision'),
+                     precision_starts=pick('train', 'teacher_precision_starts'),
+                     k_acc=pick('train', 'k_acc'), overshoot=pick('train', 'overshoot', agg=max),
+                     k_acc_heldout=pick('test', 'k_acc'), overshoot_heldout=pick('test', 'overshoot', agg=max),
+                     recall_heldout=pick('test', 'teacher_recall'))
+        G.write_report(args.out, 'gate_a', stats, G.gate_a_plateau(stats))
+        print(json.dumps(dict(stats=stats, gate=G.gate_a_plateau(stats)), indent=2, default=str))
+        return
     stats = dict(K_median_chain=(res.get('chain', {}).get('train', {}).get('K') or {}).get('median'),
                  K_median_combination=(res.get('combination', {}).get('train', {}).get('K') or {}).get('median'),
                  jaccard=min([v for v in (pick('train', 'jaccard_pause'), pick('train', 'jaccard_speed')) if v is not None],
