@@ -138,6 +138,9 @@ def inv_loss(ev_a, ev_b, cfg: dict, W_a=None, W_b=None, mode: Optional[str] = No
     mode = mode or cfg.get('match_mode', 'hungarian_fixed')
     if mode not in MATCH_MODES:
         raise ValueError(f'match mode {mode!r} not in {MATCH_MODES} (resolve curriculum first)')
+    ex_a, ex_b = _exempt(ev_a), _exempt(ev_b)
+    if ex_a.any() or ex_b.any():
+        return _inv_loss_exempt(ev_a, ev_b, cfg, W_a, W_b, mode, ex_a, ex_b)
     scale = 1.0
     if cfg.get('inv_normalize', 'rms') == 'rms' and W_a is not None and W_b is not None:
         scale = xp.sqrt((prompt_scale(W_a) ** 2 + prompt_scale(W_b) ** 2) / 2.0)
@@ -182,6 +185,46 @@ def inv_loss(ev_a, ev_b, cfg: dict, W_a=None, W_b=None, mode: Optional[str] = No
     return dict(loss=loss, pairs=pairs, unmatched_a=ua, unmatched_b=ub, n_inversions=len(inv),
                 matched_cost=float(xp.to_numpy(matched)), cost=C, mode=mode, mu_eff=float(mu),
                 matched_cost_median=median, n_unmatched=int(np.sum(ua) + np.sum(ub)))
+
+
+def _exempt(ev) -> np.ndarray:
+    """(K,) bool: events without an unmatched penalty (v9.2 §15.6.1: plateaus made mostly of inserted pause chunks)."""
+    K = int(ev['pre'].shape[0])
+    ex = ev.get('unmatched_exempt')
+    return np.zeros(K, bool) if ex is None else np.asarray(ex, bool).reshape(-1)[:K]
+
+
+def _inv_loss_exempt(ev_a, ev_b, cfg, W_a, W_b, mode, ex_a, ex_b) -> Dict:
+    """Exempt events take no part in the assignment (a pause-in-transit plateau has no counterpart by construction)
+    and cost nothing when unmatched; the rest is the ordinary L_inv on the remaining events, whose transit deltas
+    bridge over the removed plateaus (post of a kept plateau = state of the NEXT KEPT plateau; reg unchanged).
+                                                                                                # FABLE-REVIEW"""
+    keep_a, keep_b = np.flatnonzero(~ex_a), np.flatnonzero(~ex_b)
+
+    def sub(ev, keep):
+        out = dict(ev)
+        torch_ = xp.is_torch(ev['pre'])
+        idx = keep if not torch_ else xp.torch.as_tensor(keep, device=ev['pre'].device)
+        for key in ('pre', 'post', 'reg'):
+            out[key] = ev[key][idx]
+        if len(keep) > 1:                                   # bridge: S_k -> S_{next kept}
+            nxt = keep[1:] if not torch_ else xp.torch.as_tensor(keep[1:], device=ev['pre'].device)
+            out['post'] = xp.concat([ev['pre'][nxt], out['post'][-1:]], 0)
+        w = event_weights(ev)
+        out['exist'] = w[idx]
+        out.pop('unmatched_exempt', None)
+        return out
+    if len(keep_a) == 0 or len(keep_b) == 0:
+        zero = xp.xsum(ev_a['pre']) * 0.0 + xp.xsum(ev_b['pre']) * 0.0
+        return dict(loss=zero, pairs=[], unmatched_a=np.ones(len(ex_a), bool), unmatched_b=np.ones(len(ex_b), bool),
+                    n_inversions=0, matched_cost=0.0, cost=None, mode=mode, mu_eff=0.0, matched_cost_median=None,
+                    n_unmatched=0, n_exempt=int(ex_a.sum() + ex_b.sum()))
+    out = inv_loss(sub(ev_a, keep_a), sub(ev_b, keep_b), cfg, W_a, W_b, mode)
+    out['pairs'] = [(int(keep_a[r]), int(keep_b[q])) for r, q in out['pairs']]
+    ua, ub = np.ones(len(ex_a), bool), np.ones(len(ex_b), bool)
+    ua[keep_a], ub[keep_b] = out['unmatched_a'], out['unmatched_b']
+    out.update(unmatched_a=ua, unmatched_b=ub, n_exempt=int(ex_a.sum() + ex_b.sum()))
+    return out
 
 
 def partner_to_prompt(pairs: List[Tuple[int, int]], K_b: int) -> np.ndarray:

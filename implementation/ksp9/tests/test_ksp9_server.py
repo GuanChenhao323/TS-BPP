@@ -156,8 +156,8 @@ def _batch(seed=0, n=N_CHUNKS, with_masks=False, with_world=False, static=False)
         batch['ksp9_query_world'] = worlds(B, seed + 1)
         batch.setdefault('ksp9_partner', {'agentview_rgb': torch.rand(n + 2, 3, 224, 224)})
         batch['ksp9_partner']['world'] = worlds(n + 2, seed + 2)
-    if static:
-        prompt['metadata']['ksp9_static'] = torch.as_tensor([1, 2])
+    if static:                                                       # (n,) bool, as ksp9.data ships it
+        prompt['metadata']['ksp9_static'] = torch.as_tensor(np.isin(np.arange(n), [1, 2]))
     return batch
 
 

@@ -134,3 +134,41 @@ def test_gate_a_plateau():
     g = G.gate_a_plateau(dict(stats, K_median_chain=3.0))
     assert not g['passed'] and not g['checks']['K_chain_eq_teacher']
     assert G.plateau_starts([0, 0, 1, 1, 0, 1, 0]) == [4, 6]
+
+
+def test_check_vit_input_rejects_raw_and_double_normalised():
+    rng = np.random.default_rng(0)
+    raw = rng.uniform(0, 1, (2, 3, 8, 8))
+    mean = np.array([0.48145466, 0.4578275, 0.40821073])[None, :, None, None]
+    std = np.array([0.26862954, 0.26130258, 0.27577711])[None, :, None, None]
+    once = (raw - mean) / std
+    G.check_vit_input(once)
+    for bad in (raw, raw * 255, (once - mean) / std):
+        try:
+            G.check_vit_input(bad)
+        except ValueError:
+            continue
+        raise AssertionError('not rejected')
+
+
+class _Track:
+    def __init__(self, T=60):
+        self.obj_pos = np.zeros((T, 2, 3))
+        self.obj_pos[20:35, 0, 0] = np.linspace(0, 0.2, 15)          # object 0 carried during frames 20-34
+        self.obj_pos[35:, 0, 0] = 0.2
+        self.obj_quat = np.tile([1.0, 0, 0, 0], (T, 2, 1))
+        self.held = np.zeros((T, 2), bool)
+        self.held[18:36, 0] = True
+        self.joints = np.zeros((T, 0))
+
+
+def test_teacher_phase_and_pause_long_split():
+    tr = G.teacher_transit_frames(_Track())
+    assert not tr[:10].any() and tr[25] and not tr[50:].any()
+    assert G.classify_pauses([[5, 100], [26, 100]], tr) == ['plateau', 'transit']
+    split = _load('pause_split_t', REPO / 'tools/ksp9/k9_pause_split.py')
+    metas = [dict(transform=dict(name='pause_long', warp=dict(pauses=p)), prompt_episode_uid='u', success=s)
+             for p, s in (([[5, 100], [50, 100]], True), ([[26, 100], [30, 100]], False), ([[5, 1], [26, 1]], True))]
+    res = split.split_trials(metas, lambda uid: tr)
+    assert res['plateau']['trials'] == 1 and res['plateau']['success_pct'] == 100.0
+    assert res['transit']['success_pct'] == 0.0 and res['mixed']['trials'] == 1

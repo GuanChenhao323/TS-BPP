@@ -102,7 +102,13 @@ data protocol, matching and the evaluator are unchanged. The v9.1 extractor stay
 1. **Wait for `results/K9_P1c_plateau_diag.md` = pass** (spec §15.5; a separate SSH task: still / change ‖Δw‖ ratio,
    threshold-plateau K and edge recall, plateau reconstruction teacher vs uniform / random, on mask+fill / unmasked /
    robot-invisible). If it fails, STOP (the spec prescribes patch-level object-region features next, decided by Fable +
-   Opus; nothing is trained).
+   Opus; nothing is trained). **Normalisation (§15.6.3):** P1c, and the re-run of the two P1b columns that P1c
+   includes (check 1 change ratio / recall, check 2 reconstruction landscape), use the TRAINING prompt normaliser:
+   `tools/ksp9/checks/k9_feature_diag.py --normalize prompt` (default; the P1b run fed raw [0, 1]) and the same helpers
+   in the P1c script (`policy.normalizer.get_prompt_normalizer()` on the images, `policy.normalize_world` on the
+   robot-invisible renders, `enc.vit_input_check = True`). The check raises `ViT input … is not CLIP-normalised` if
+   the ViT sees raw / uint8 / doubly normalised pixels — do not bypass it; report the printed min / max / mean.
+   Report the P1b columns side by side: P1b (raw) vs re-run (normalised).
 2. **Render the robot-invisible world view** (`obs/agentview_world_256`, agentview only, every robot0_ / gripper0_ /
    mount0_ geom hidden for rendering, physics untouched, same state mapping and flip convention as `agentview_rgb_256`).
    First the R1 low-data subset + held-out tasks (the existing `jobs_r1.json`), any number of workers, one EGL device each:
@@ -144,6 +150,10 @@ $PY $CODE/tools/ksp9/k9_gate_a.py --bpp-root $BPP_ROOT --out $AUD/k9_ga_v92 --wo
   --world-sidecar chain=<object-state sidecar dir> --world-sidecar combination=<dir> --demos-per-task 5
 ```
    A `WARNING G-a: … missing … masks used` line means a file without world renders was read: render it and re-run.
+   `--normalize prompt` is the default (training prompt normaliser + the loud ViT-input check; never pass `none` for
+   the gate). Pause Jaccard excludes edges inside the inserted chunks (±1) on both sides (§15.6.1: a pause in mid
+   transit is a genuine still state); during Stage 0, plateaus made ≥ 50 % of inserted pause chunks get no unmatched
+   penalty (`n_pause_plateaus` in the log).
 
 **Query-frame convention (spec §14.5, before ANY Stage 1 run):** `k9_p0_data_checks.py --run <prepared Stage 1 run>
 --out $AUD/k9_p0/data_v91 --skip a,m` runs check q (deterministic: index-coded replay frames through the dataset's own
@@ -157,6 +167,8 @@ plateau-edge Jaccard before / after pause and speed (training ranges) ≥ 0.8, *
 geometric k* accuracy on D′ ≥ 0.8 and overshoot < 15 %. Also report (not gated): edge precision (all edges / plateau
 starts only), held-out recall and k* numbers, and the pause Jaccard of demos whose inserted pause fell inside a transit
 vs on a plateau if you can tell from the K change (a pause in mid-air creates an extra plateau by construction).
+σ₀ = max(median first / last-2-chunk change, 0.02 × p90) (§15.6.2; `encoder.plateau_sigma0_*`); speed_0.5 is the
+known risk on masked / real images — report its Jaccard separately.
 Not passing: do NOT tune. Commit `docs/collaboration/results/K9_P1d_gate_a_v92.md` (+ `ga_*.json`, K vs K_teacher
 histograms per suite, 3 example prompts per suite with plateau edges (P→T, T→P) and teacher boundaries marked, the
 rendering report of step 2). STOP and report.
@@ -206,6 +218,9 @@ Only after G-b passes (or the user says go). Priority: Chain first (W2), Combina
    `--image-root $DATA=$DATA256`):
    clean; `pause_long`; `speed_0.5`; `mixed`; `retry`; `--perturbation P1|P2|P3|P4`; `--relocation` (objects shifted
    5 cm, new condition) — for v9, BPP R1 (@128 and @256) and M0_tempo. Add `--log-attention` on clean and pause_long (figure 1).
+   pause_long split (§15.6.1, metrics only) for every model: `$PY $CODE/tools/ksp9/k9_pause_split.py --eval-dir
+   <pause_long eval> --world-sidecar <object-state sidecar> --out $AUD/<model>_pause_split` → success, inserted
+   attention mass and k* back-steps for pauses on a plateau vs in a transit (teacher phases).
 **Gate G-c (spec §8, verbatim)**: clean ≥ BPP R1; pause_long / speed_0.5 drop ≤ 5; P2–P4 recovery ≥ 50 %; object
 relocation ≥ BPP + 10.
 Report per suite: success with Wilson / bootstrap 95 % CI, paired differences vs BPP R1 and M0_tempo

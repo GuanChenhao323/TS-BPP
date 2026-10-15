@@ -69,7 +69,20 @@ def load_encoder(run_dir, r1_ckpt, bpp_root, device):
     if res.unexpected_keys:
         raise ValueError(f'unexpected keys {res.unexpected_keys[:3]}')
     policy.eval().to(device)
-    return policy.obs_encoder, cfg, len(vit)
+    enc = policy.obs_encoder
+    # §15.6.3: the images go through the TRAINING prompt normaliser, and the ViT input is asserted to be
+    # CLIP-normalised (the P1b run fed raw [0, 1]); --normalize none reproduces P1b
+    enc.ksp9_prompt_norm = policy.normalizer.get_prompt_normalizer() if NORMALIZE[0] == 'prompt' else None
+    enc.vit_input_check = NORMALIZE[0] == 'prompt'
+    return enc, cfg, len(vit)
+
+
+NORMALIZE = ['prompt']           # --normalize (set once in main)
+
+
+def prompt_normalize(enc, key, img):
+    norm = getattr(enc, 'ksp9_prompt_norm', None)
+    return img if norm is None else norm.normalize({key: img})[key]
 
 
 def vit_feats(enc, key, img):
@@ -87,8 +100,8 @@ def demo_features(enc, ps, pidx, frames, mask_key, device):
     import torch
     from ksp9.data import mask_to_image_orientation
     obs = ps.accessor(pidx)(np.asarray(frames, np.int64))
-    agent = torch.as_tensor(obs['agentview_rgb'], device=device).float()
-    wrist = torch.as_tensor(obs['eye_in_hand_rgb'], device=device).float()
+    agent = prompt_normalize(enc, 'agentview_rgb', torch.as_tensor(obs['agentview_rgb'], device=device).float())
+    wrist = prompt_normalize(enc, 'eye_in_hand_rgb', torch.as_tensor(obs['eye_in_hand_rgb'], device=device).float())
     with h5py.File(getattr(ps, 'mask_path', ps.hdf5_path), 'r') as f:
         ds = f[f'data/{ps.demo_key(pidx)}/obs/{mask_key}']
         m = np.stack([np.asarray(ds[int(t)]) for t in frames])
@@ -312,11 +325,15 @@ def main():
     ap.add_argument('--mask-key', default='agentview_robot_mask')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--device', default='cuda:0')
+    ap.add_argument('--normalize', choices=('prompt', 'none'), default='prompt',
+                    help="prompt (default): training prompt normaliser + loud CLIP-range assertion on the ViT input; "
+                         "none: raw [0, 1] as the P1b run")
     args = ap.parse_args()
+    NORMALIZE[0] = args.normalize
     import torch
     args.out.mkdir(parents=True, exist_ok=True)
     device = torch.device(args.device)
-    summary = dict(r1_checkpoint=str(args.r1_checkpoint), suites={})
+    summary = dict(r1_checkpoint=str(args.r1_checkpoint), normalize=args.normalize, suites={})
     for suite, run in kv(args.suite_run).items():
         rows, n_vit = run_suite(suite, run, args, device)
         (args.out / f'demos_{suite}.json').write_text(json.dumps(rows) + '\n')

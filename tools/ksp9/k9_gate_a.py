@@ -15,7 +15,7 @@ v9.2 (extractor: plateau, spec §15.4; ksp9.diagnostics.gate_a_plateau):
   * plateau edges (both P->T and T->P) vs teacher boundaries (+-1)  -> recall >= 0.8 (precision of all edges and of
     plateau starts T->P reported)
   * plateau-edge Jaccard clean vs pause / speed (training ranges) -> min >= 0.8; speed_0.5 (eval transform) reported
-    separately
+    separately; pause: edges inside the inserted chunks (+-1) excluded on both sides (§15.6.1)
   * GEOMETRIC localiser (parameter-free) on partner demos D': k* accuracy >= 0.8, overshoot < 15 %
   World images: obs/<--world-key> robot-invisible renders when the run uses world_image: invisible (fallback: masks,
   with a warning); images are normalised with the policy's prompt normaliser as in training.
@@ -52,6 +52,7 @@ def kv(items):
 
 
 WARNED = set()
+NORMALIZE = ['prompt']           # --normalize (module state: set once in main)
 
 
 def demo_world(policy, psource, pidx, frames, mask_key, device, world_key=None):
@@ -62,7 +63,8 @@ def demo_world(policy, psource, pidx, frames, mask_key, device, world_key=None):
     enc = policy.obs_encoder
     obs = psource.accessor(pidx)(np.asarray(frames, np.int64))
     img = torch.as_tensor(obs[enc.world_key], device=device).float()
-    img = policy.normalizer.get_prompt_normalizer().normalize({enc.world_key: img})[enc.world_key]
+    if NORMALIZE[0] == 'prompt':
+        img = policy.normalizer.get_prompt_normalizer().normalize({enc.world_key: img})[enc.world_key]
     from ksp9.data import mask_to_image_orientation
     # masks / world renders live in the canonical_256 file (mask_path, set like eval_run --image-root) in the raw
     # robosuite orientation; the prompt images come upright through the BPP loader -> flip like training / eval
@@ -72,7 +74,9 @@ def demo_world(policy, psource, pidx, frames, mask_key, device, world_key=None):
         if world_key and enc.ksp9_cfg.get('world_image') == 'invisible':
             if world_key in g:
                 w = np.stack([np.asarray(g[world_key][int(t)]) for t in frames]).transpose(0, 3, 1, 2)
-                w = policy.normalize_world(mask_to_image_orientation(w.astype(np.uint8)), prompt_side=True)
+                w = mask_to_image_orientation(w.astype(np.uint8))
+                w = policy.normalize_world(w, prompt_side=True) if NORMALIZE[0] == 'prompt' else \
+                    torch.as_tensor(w, device=device).float() / 255.0
                 return enc.world_vectors(img, None, augment=False, world=w)
             if path not in WARNED:
                 WARNED.add(path)
@@ -102,6 +106,7 @@ def run_suite(suite, run_dir, args, device):
     policy, cfg, info = lr.load_policy('ksp9', ckpt, args.bpp_root, state_key='auto')
     policy.eval().to(device)
     enc = policy.obs_encoder
+    enc.vit_input_check = NORMALIZE[0] == 'prompt'          # §15.6.3: fail loudly on a non-normalised ViT input
     shape_meta = cfg.shape_meta
     tc = dict(policy.ksp9_train_cfg)
     # training tasks: the run's converter manifests (episodes of role 'train'; this includes the training tasks' demos
@@ -159,6 +164,10 @@ def run_suite(suite, run_dir, args, device):
                         cpa = pt.global_speed(acts, 0.5) if kind == 'speed_0.5' else A.augment(acts, kind, rng)
                         Wa, Wpa = demo_world(policy, ps, i, cpa.frames, args.mask_key, device, wkey)
                         eva = enc.events(Wa, Wpa, stochastic=False)
+                        if plateau and kind == 'pause':       # §15.6.1: edges inside inserted chunks excluded
+                            jac[kind].append(G.pause_excluded_jaccard(clean_b, edges(eva), A.inserted_chunk_mask(cpa),
+                                                                      A.chunk_source_chunks(cpa)))
+                            continue
                         mapped = G.map_boundaries(edges(eva), A.chunk_source_chunks(cpa))
                         jac[kind].append(G.boundary_jaccard(clean_b, mapped))
                     if sidecar is not None and ps.episode_uid(i) in sidecar:
@@ -201,7 +210,7 @@ def run_suite(suite, run_dir, args, device):
                               teacher_precision_starts=st_tp / st_pred if st_pred else None)
     G.write_report(args.out, f'ga_{suite}', dict(checkpoint=str(ckpt), world_proj=enc.ksp9_cfg['world_proj'],
                                                  extractor=getattr(enc, 'extractor', 'gates'),
-                                                 world_image=enc.ksp9_cfg.get('world_image'),
+                                                 world_image=enc.ksp9_cfg.get('world_image'), normalize=NORMALIZE[0],
                                                  **{f'{s}_{k}': v for s, d in out.items() for k, v in d.items()}))
     return out
 
@@ -216,10 +225,16 @@ def main():
     ap.add_argument('--checkpoint', default='latest.ckpt')
     ap.add_argument('--mask-key', default='agentview_robot_mask')
     ap.add_argument('--world-key', default='agentview_world_256', help='v9.2 robot-invisible renders (obs key)')
+    ap.add_argument('--normalize', choices=('prompt', 'none'), default='prompt',
+                    help="prompt: the training prompt normaliser + assertion that the ViT input is CLIP-normalised "
+                         "(fails loudly); none: raw [0, 1] images as in P1b (comparison only)")
     ap.add_argument('--demos-per-task', type=int, default=5)
     ap.add_argument('--max-tasks', type=int, default=10 ** 6)
     ap.add_argument('--device', default='cuda:0')
     args = ap.parse_args()
+    NORMALIZE[0] = args.normalize
+    if args.normalize == 'none':
+        print('WARNING G-a: --normalize none (raw [0, 1] images, P1b comparison only; not a gate result)')
     args.out.mkdir(parents=True, exist_ok=True)
     for p in (args.bpp_root, args.bpp_root / 'deps/LIBERO'):
         if str(p) not in sys.path:

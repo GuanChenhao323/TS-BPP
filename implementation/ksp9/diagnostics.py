@@ -113,6 +113,72 @@ def gate_a(stats: Dict) -> Dict:
     return dict(passed=all(checks.values()), checks=checks, thresholds=GA)
 
 
+def pause_excluded_jaccard(clean: Sequence[int], aug_edges: Sequence[int], inserted: Sequence[bool],
+                           src_chunk: Sequence[int], tol: int = 1) -> float:
+    """v9.2 §15.6.1 G-a pause Jaccard: edges that fall inside the inserted chunks (dilated by `tol`: a pause in mid
+    transit makes the last real chunk before it and the first after it the edges of a genuine still state) are
+    excluded from the augmented prompt, and the original chunks they come from are excluded from the clean prompt;
+    measures whether the pause disturbed the plateaus ELSEWHERE."""
+    ins = np.asarray(inserted, bool)
+    n = len(ins)
+    win = ins.copy()
+    for d in range(1, int(tol) + 1):
+        win[d:] |= ins[:-d]
+        win[:-d] |= ins[d:]
+    src = np.asarray(src_chunk, np.int64)
+    excluded = set(int(x) for x in src[win])
+    aug_keep = [int(b) for b in aug_edges if not win[min(int(b), n - 1)]]
+    clean_keep = [int(b) for b in clean if int(b) not in excluded]
+    return boundary_jaccard(clean_keep, map_boundaries(aug_keep, src), tol)
+
+
+def teacher_transit_frames(track, window: int = 5, eps_pos: float = 0.005, eps_rot_deg: float = 2.0,
+                           eps_joint: float = 0.01) -> np.ndarray:
+    """(T,) bool teacher phase from the object-state sidecar track (metrics only): TRANSIT while an object is held or
+    the world (object poses, articulation joints) changes within +-window frames; PLATEAU otherwise.  # FABLE-REVIEW"""
+    pos = np.asarray(track.obj_pos, np.float64)
+    T = pos.shape[0]
+    idx = np.arange(T)
+    lo, hi = np.clip(idx - window, 0, T - 1), np.clip(idx + window, 0, T - 1)
+    held = np.asarray(track.held, bool).reshape(T, -1).any(1)
+    dp = np.linalg.norm(pos[hi] - pos[lo], axis=-1)
+    q = np.asarray(track.obj_quat, np.float64)
+    dr = np.degrees(2.0 * np.arccos(np.clip(np.abs(np.sum(q[hi] * q[lo], -1)), 0.0, 1.0)))
+    moved = (dp > eps_pos).any(-1) | (dr > eps_rot_deg).any(-1)
+    J = np.asarray(track.joints, np.float64).reshape(T, -1)
+    if J.shape[1]:
+        moved |= (np.abs(J[hi] - J[lo]) > eps_joint).any(-1)
+    return held | moved
+
+
+def classify_pauses(pauses: Sequence[Sequence[int]], transit: np.ndarray) -> List[str]:
+    """pauses [[t, n], ...] (source step of every inserted pause, as in the prompt transform record) -> 'transit' /
+    'plateau' per pause (teacher phase of the frame shown during the pause)."""
+    tr = np.asarray(transit, bool)
+    return ['transit' if tr[min(max(int(t), 0), len(tr) - 1)] else 'plateau' for t, _ in pauses]
+
+
+def pause_trial_class(classes: Sequence[str]) -> str:
+    c = set(classes)
+    return 'none' if not c else (c.pop() if len(c) == 1 else 'mixed')
+
+
+CLIP_NORMALISED_RANGE = (-1.85, 2.2)    # (0 - mean) / std and (1 - mean) / std of the CLIP mean / std, all channels
+
+
+def check_vit_input(x, where: str = 'ViT input') -> Dict:
+    """Fails LOUDLY unless x looks like a CLIP-normalised image batch (spec §15.6.3): raw [0, 1] images (min >= 0),
+    uint8 ranges, or double normalisation (outside the single-normalisation bounds) raise ValueError."""
+    lo, hi = float(x.min()), float(x.max())
+    mean = float(x.float().mean()) if hasattr(x, 'float') else float(np.mean(x))
+    stats = dict(min=lo, max=hi, mean=mean)
+    a, b = CLIP_NORMALISED_RANGE
+    if not (lo < -0.2 and lo >= a and hi <= b):
+        raise ValueError(f'{where} is not CLIP-normalised: {stats}; expected min in [{a}, -0.2), max <= {b} '
+                         f'(raw [0, 1] -> min >= 0; double normalisation -> outside the bounds)')
+    return stats
+
+
 def plateau_starts(phase: Sequence[int]) -> List[int]:
     """Chunks where a plateau starts after a transit (T -> P edges) of a Viterbi phase path (0 = P, 1 = T)."""
     ph = np.asarray(phase, np.int64)
@@ -185,4 +251,5 @@ def write_report(out_dir, name: str, stats: Dict, gate: Optional[Dict] = None) -
 
 __all__ = ['GA', 'GB', 'boundary_match', 'recall_precision', 'boundary_jaccard', 'map_boundaries',
            'teacher_boundary_chunks', 'k_histogram', 'inserted_attention_mass', 'gate_a', 'gate_b', 'write_report',
-           'GA_PLATEAU', 'plateau_starts', 'gate_a_plateau']
+           'GA_PLATEAU', 'plateau_starts', 'gate_a_plateau', 'pause_excluded_jaccard', 'teacher_transit_frames',
+           'classify_pauses', 'pause_trial_class', 'check_vit_input', 'CLIP_NORMALISED_RANGE']

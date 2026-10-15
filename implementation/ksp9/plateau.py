@@ -69,23 +69,25 @@ def _window_index(n: int, offset: int) -> np.ndarray:
     return np.clip(np.arange(n) + offset, 0, max(n - 2, 0))
 
 
-def window_features(W, Wp=None, topk: int = 8, sigma0: Optional[float] = None):
-    """-> dict(x (N, 3 [+ topk]) scaled features, adj (N, 1) min of the two adjacent scaled changes, d (N-1,), sigma0)."""
+def window_features(W, Wp=None, topk: int = 8, sigma0: Optional[float] = None, ends: int = 2,
+                    floor_rel: float = 0.02, x_max: float = X_MAX):
+    """-> dict(x (N, 3 [+ topk]) scaled features, adj (N, 1) min of the two adjacent scaled changes, d (N-1,), sigma0).
+    sigma0 = max(median |dw| of the first / last `ends` chunks, floor_rel x p90 |dw|) (spec §15.6.2)."""
     n = int(W.shape[0])
     if n < 2:                                                                  # one chunk: no change at all
         return dict(x=xp.zeros_like_shape((n, 3 + (topk or 0)), W), adj=xp.zeros_like_shape((n, 1), W),
                     d=xp.zeros_like_shape((0,), W), sigma0=1.0)
     d = chunk_changes(W)
-    s0 = sigma0_of(d) if sigma0 is None else float(sigma0)
-    ds = saturate(d / s0)
+    s0 = sigma0_of(d, ends, floor_rel) if sigma0 is None else float(sigma0)
+    ds = saturate(d / s0, x_max)
     cols = [ds[_window_index(n, o)] for o in (-1, 0, 1)]
     x = xp.stack(cols, -1)
     adj = xp.where(cols[0] < cols[1], cols[0], cols[1])[:, None]            # (N, 1) min of the adjacent changes
     if topk and Wp is not None:
         pc = xp.sqrt(xp.xsum((Wp[1:] - Wp[:-1]) ** 2, -1) + 1e-12)            # (N-1, P)
         tk = xp.topk_values(pc, topk, -1)
-        s1 = sigma0_of(xp.xmean(tk, -1))
-        x = xp.concat([x, saturate(tk[_window_index(n, 0)] / s1)], -1)
+        s1 = sigma0_of(xp.xmean(tk, -1), ends, floor_rel)
+        x = xp.concat([x, saturate(tk[_window_index(n, 0)] / s1, x_max)], -1)
     elif topk:
         x = xp.concat([x, xp.zeros_like_shape((n, topk), W)], -1)
     return dict(x=x, adj=adj, d=d, sigma0=s0)
@@ -278,6 +280,21 @@ def extract(W, emissions: Dict, logit_pt, logit_tp, *, Wp=None, coords=None, Wfi
                 edges=edges_from_path(phase), kmax=Kd, gP=gP, gT=gT)
 
 
+def pause_plateaus(phase, kk, static_mask, K: int, frac: float = 0.5) -> np.ndarray:
+    """(K,) bool: Viterbi plateaus whose chunks are >= frac inserted pause chunks (spec §15.6.1: no unmatched
+    penalty in L_inv - a pause in mid transit is a genuine still state without a counterpart in D')."""
+    ph, k = np.asarray(phase), np.asarray(kk)
+    st = np.asarray(xp.to_numpy(static_mask)).astype(bool).reshape(-1) if static_mask is not None else None
+    out = np.zeros(int(K), bool)
+    if st is None or not st.any() or len(st) != len(ph):
+        return out
+    for j in range(int(K)):
+        sel = (ph == 0) & (k == j)
+        if sel.any():
+            out[j] = st[sel].mean() >= frac
+    return out
+
+
 def static_loss(qP, static_mask) -> object:
     """L_static = mean BCE(q_i(P), 1) over the chunks the pause augmentation inserted (0 when there are none)."""
     msk = np.asarray(xp.to_numpy(static_mask)).astype(bool).reshape(-1)
@@ -329,4 +346,4 @@ if torch is not None:
 
 __all__ = ['NEG', 'X_MAX', 'chunk_changes', 'sigma0_of', 'saturate', 'window_features', 'gaussian_emissions', 'kmax_for', 'forward',
            'backward', 'posteriors', 'viterbi', 'plateau_states', 'edges_from_path', 'transit_rho', 'extract',
-           'static_loss', 'PlateauEmission']
+           'static_loss', 'pause_plateaus', 'PlateauEmission']

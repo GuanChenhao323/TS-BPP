@@ -23,6 +23,10 @@ DEFAULT_KSP9: Dict = dict(
     plateau_r_max=2.0,             # FABLE-REVIEW: bound of the residual likelihood-ratio MLP (nats); keeps L_seq proper
     plateau_sig_min=0.05,          # FABLE-REVIEW: floor of sigma_s in sigma0 units (invisible renders: exact zeros)
     band_c=2.0,                    # geometric localiser: at plateau k if |w_t - S_k| <= band_c sigma_s sigma0
+    plateau_sigma0_ends=2,         # §15.6.2: sigma0 = max(median |dw| of the first / last 2 chunks,
+    plateau_sigma0_floor_rel=0.02, #          0.02 x p90 |dw| of the demo) (robot-invisible: static |dw| = 0 exactly)
+    plateau_x_max=30.0,            # FABLE-REVIEW: soft saturation of the scaled changes (x_max tanh(x / x_max))
+    plateau_pause_frac=0.5,        # §15.6.1: plateaus >= 50 % inserted pause chunks have no unmatched penalty
     # ---- degradation switches (spec §5.4). absolute + absolute + off + off = the BPP R1 code path.
     prompt_pe='task',              # 'task' = PE(tau_i) replaces the 50 absolute slots | 'absolute' = BPP slots
     prompt_proprio='none',         # 'none' = prompt chunks carry images + delta actions only | 'absolute' = BPP

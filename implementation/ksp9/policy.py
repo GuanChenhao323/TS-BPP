@@ -147,6 +147,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         self.vit_frozen = False                  # Stage 0
         self.prompt_mask: Optional[torch.Tensor] = None     # eval: (n, h, w) masks of the prompt frames
         self.current_mask: Optional[torch.Tensor] = None    # eval: (B, h, w) mask of the current agentview frame
+        self.vit_input_check = False                        # §15.6.3 diagnostics: assert CLIP-normalised ViT input
         self.prompt_world: Optional[torch.Tensor] = None    # eval (v9.2): (n, 3, H, W) robot-invisible prompt frames
         self.current_world_img: Optional[torch.Tensor] = None   # eval (v9.2): (B, 3, H, W) robot-invisible current frame
         self.world_fallbacks = 0                 # invisible renders missing -> masked fallback (counted, warned)
@@ -198,6 +199,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         vit = self.obs_encoder.prompt_obs_encoder
         if vit.use_vision_norm:
             x = vit.model_normalization_transform(x)
+        if self.vit_input_check:                             # diagnostics (--normalize prompt): fail loudly
+            from .diagnostics import check_vit_input
+            check_vit_input(x.detach(), f'ViT input ({key})')
         if self.vit_frozen:
             with torch.no_grad():
                 return vit.key_model_map[key](x)
@@ -277,7 +281,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
     def events(self, W: torch.Tensor, Wp: torch.Tensor, stochastic: bool) -> dict:
         cfg = self.ksp9_cfg
         if getattr(self, 'extractor', 'gates') == 'plateau':
-            feats = Pl.window_features(W, Wp, int(cfg['topk_change']))
+            feats = Pl.window_features(W, Wp, int(cfg['topk_change']), ends=int(cfg['plateau_sigma0_ends']),
+                                       floor_rel=float(cfg['plateau_sigma0_floor_rel']),
+                                       x_max=float(cfg['plateau_x_max']))
             em = self.ksp9_plateau(feats)
             ev = Pl.extract(W, em, self.ksp9_plateau.logit_pt, self.ksp9_plateau.logit_tp, Wp=Wp,
                             coords=self.ksp9_coords, Wfix=W.detach())
@@ -539,8 +545,13 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             evb = self.events(Wb, Wpb, self.training)
             if tc['events_on_partner']:
                 losses['l_seq'] = 0.5 * (losses['l_seq'] - evb['logZ'] / float(Wb.shape[0]))
-            inv = M.inv_loss(ev, evb, dict(tc, lambda_state=float(tc['plateau_lambda_state'])), W, Wb,
+            # §15.6.1: plateaus made mostly of inserted pause chunks (a pause in mid transit) take no part in L_inv
+            exempt = Pl.pause_plateaus(ev['phase'], ev['k'], static_mask, int(ev['K_hard']),
+                                       float(self.ksp9_cfg['plateau_pause_frac']))
+            inv = M.inv_loss(dict(ev, unmatched_exempt=exempt), evb,
+                             dict(tc, lambda_state=float(tc['plateau_lambda_state'])), W, Wb,
                              mode=match_mode or C.match_mode_at(int(tc['stage']), 1.0, tc))
+            diag['n_pause_plateaus'] = float(exempt.sum())
             losses['l_inv'] = inv['loss']
             r2p = M.partner_to_prompt(inv['pairs'], int(evb['K_hard']))
             tgt, mk, kh = L.comparator_targets(evb['k'], evb['rho'].detach(), r2p, K)

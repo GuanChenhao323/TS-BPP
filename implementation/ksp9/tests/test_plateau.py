@@ -191,3 +191,58 @@ def test_torch_plateau_matches_numpy_and_has_gradients():
     assert abs(float(ev['logZ']) - float(ref['logZ'])) < 1e-4 and ev['K_hard'] == ref['K_hard']
     (-ev['logZ']).backward()
     assert em.log_sig_s.grad is not None and em.logit_pt.grad is not None and torch.isfinite(em.u.grad)
+
+
+# ------------------------------------------------------------------------------------------------ v9.2 §15.6
+def mid_transit_pause(W, phase, n=3):
+    """Pause inside the second transit: the chunk is repeated n times (the world is still in mid air)."""
+    i = int(np.flatnonzero(phase == 1)[5])
+    Wp = np.insert(W, [i + 1] * n, W[i], axis=0)
+    static = np.zeros(len(Wp), bool)
+    static[i + 1:i + 1 + n] = True
+    src = np.r_[np.arange(i + 1), np.full(n, i), np.arange(i + 1, len(W))]
+    return Wp, static, src
+
+
+def test_pause_in_transit_plateau_is_exempt_from_unmatched_penalty_and_bridged():
+    W, phase = flat_ramp(noise=1e-3)
+    Wa, static, _ = mid_transit_pause(W, phase)
+    ea, _ = gaussian_ev(Wa)
+    assert ea['K_hard'] == 4                                     # the pause in mid air is a genuine still state
+    ex = Pl.pause_plateaus(ea['phase'], ea['k'], static, ea['K_hard'])
+    assert ex.tolist() == [False, False, True, False]
+    Wb, _ = flat_ramp(plateau=(6, 3, 5), ramp=(2, 5), noise=1e-3, seed=1)
+    eb, _ = gaussian_ev(Wb)
+    cfg = dict(C.DEFAULT_TRAIN9, inv_normalize='rms', lambda_state=1.0)
+    plain = M.inv_loss(ea, eb, cfg, Wa, Wb, mode='hungarian_adaptive')
+    out = M.inv_loss(dict(ea, unmatched_exempt=ex), eb, cfg, Wa, Wb, mode='hungarian_adaptive')
+    assert out['pairs'] == [(0, 0), (1, 1), (3, 2)] and out['n_unmatched'] == 0 and out['n_exempt'] == 1
+    assert plain['n_unmatched'] >= 1 or plain['pairs'] != out['pairs']
+    assert float(out['loss']) < float(plain['loss'])
+    assert Pl.pause_plateaus(ea['phase'], ea['k'], None, ea['K_hard']).sum() == 0
+
+
+def test_pause_excluded_jaccard_ignores_edges_of_the_pause_itself():
+    from ksp9 import diagnostics as G
+    W, phase = flat_ramp(noise=1e-3)
+    clean, _ = gaussian_ev(W)
+    Wa, static, src = mid_transit_pause(W, phase)
+    aug, _ = gaussian_ev(Wa)
+    raw = G.boundary_jaccard(clean['edges'].tolist(), G.map_boundaries(aug['edges'], src))
+    exc = G.pause_excluded_jaccard(clean['edges'].tolist(), aug['edges'].tolist(), static, src)
+    assert raw < 1.0 and exc == 1.0
+
+
+def test_sigma0_definition_is_configurable():
+    W, _ = flat_ramp(noise=0.0)
+    d = Pl.chunk_changes(W)
+    f = Pl.window_features(W, None, topk=0)
+    assert f['sigma0'] == pytest.approx(0.02 * np.percentile(d, 90))      # static |dw| = 0 -> the floor term
+    f2 = Pl.window_features(W, None, topk=0, floor_rel=0.05)
+    assert f2['sigma0'] == pytest.approx(0.05 * np.percentile(d, 90))
+    Wn, _ = flat_ramp(noise=0.05)
+    dn = Pl.chunk_changes(Wn)
+    fn = Pl.window_features(Wn, None, topk=0)
+    assert fn['sigma0'] == pytest.approx(max(np.median(np.r_[dn[:2], dn[-2:]]), 0.02 * np.percentile(dn, 90)))
+    c = C.resolve({})
+    assert c['plateau_sigma0_ends'] == 2 and c['plateau_sigma0_floor_rel'] == 0.02 and c['plateau_pause_frac'] == 0.5
