@@ -144,7 +144,7 @@ def prepare(args):
         cfg.ksp9_init = dict(checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None)
         cfg.ksp9_save_epoch_ema = True
         cfg.training_state = dict(from_state=None, stop_after_epoch=args.stop_after_epoch, save_every=1,
-            save_final=True, keep_last=1, storage_budget=dict(root=str(args.out.parent.parent),
+            save_final=True, keep_last=1, storage_budget=dict(root=str(args.out.parent),   # runs dir only (datasets on the NAS exceed 400 GB)
                 total_bytes=400_000_000_000, reserve_bytes=16_000_000_000),
             protocol=dict(selection_sha256=hashlib.sha256(json.dumps(selected, sort_keys=True, default=str).encode()).hexdigest(),
                           causal_sidecar_sha256=selected['causal_sidecar_sha256'],
