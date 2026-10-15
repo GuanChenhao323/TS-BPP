@@ -72,7 +72,12 @@ def run_suite(suite, run_dir, args, device):
     enc = policy.obs_encoder
     shape_meta = cfg.shape_meta
     tc = dict(policy.ksp9_train_cfg)
-    splits = {'train': [json.loads(Path(p).read_text()) for p in cfg.task.dataset.manifest_paths]}
+    # training tasks: the run's converter manifests (episodes of role 'train'; this includes the training tasks' demos
+    # outside the 20-demo low-data subset, i.e. unseen demos of seen tasks)
+    paths = [p['path'] if isinstance(p, dict) else p for p in OmegaConf.to_container(cfg.task.dataset.manifest_paths)]
+    splits = {'train': [json.loads(Path(p).read_text()) for p in paths]}
+    for rec in splits['train']:
+        rec['episodes'] = sorted(rec['episodes'], key=lambda e: int(e['demo_key'][5:]))
     tglob = kv(args.test_manifest_glob).get(suite)
     if tglob:
         from evaluate_author_bpp import read_test_records
