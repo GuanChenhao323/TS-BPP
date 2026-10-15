@@ -707,7 +707,8 @@ def ksp9_prompt_masks(psource, cp, srcs, mask_key):
         for src, frame in zip(np.asarray(cp.sources, np.int64), np.asarray(cp.frames, np.int64)):
             m = np.asarray(f[f"data/{psource.demo_key(srcs[int(src)])}/obs/{mask_key}"][int(frame)])
             out.append((m[..., 0] if m.ndim == 3 else m) > 0)
-    return np.stack(out).astype(np.uint8)
+    from ksp9.data import mask_to_image_orientation        # prompt images come upright through the BPP loader
+    return mask_to_image_orientation(np.stack(out).astype(np.uint8))
 
 
 def build_ksp7_item(psource, cp, pidx, partner, plan_cfg):

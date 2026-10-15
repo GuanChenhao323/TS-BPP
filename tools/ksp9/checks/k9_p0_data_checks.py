@@ -134,7 +134,7 @@ def query_frame_convention(batched, b, rows=8):
             idx = int(reader.stored_index(uid, [t])[0])
             if idx >= ds.shape[0]:
                 continue
-            ref = np.asarray(ds[idx]).astype(np.float64).transpose(2, 0, 1) / 255.0
+            ref = np.asarray(ds[idx])[::-1].astype(np.float64).transpose(2, 0, 1) / 255.0   # stored raw -> upright
             errs[shift] = float(((_small(ref) - _small(cur[r].astype(np.float64))) ** 2).mean())
         best.append(min(errs, key=errs.get) if errs else None)
     vals = [x for x in best if x is not None]
@@ -167,6 +167,15 @@ def check_r(args, cfg):
         stored = np.asarray(f[f'data/{demo}/obs/{args.mask_key}'][0])
         states = np.asarray(f[f'data/{demo}/states'][min(1, len(f[f'data/{demo}/states']) - 1)])   # frame 0 <- states[1]
         bddl = f['data'].attrs.get('bddl_file_name')
+    # the stored bddl_file_name is relative to the authors' LIBERO checkout (e.g. libero/libero/bddl_files/libero_goal/
+    # ...bddl); resolve it like the eval / data256 code: BPP's native bddl dir by view + file name, then deps/LIBERO
+    import os
+    bpp = Path(os.environ.get('BPP_ROOT', '/home/guanchenhao/BPP'))
+    bddl = bddl.decode() if isinstance(bddl, bytes) else str(bddl)
+    h = Path(path)
+    cands = [bpp / 'behavior_prompting/train_network/env/libero/bddl_files' / h.parent.name / h.name.replace('_demo.hdf5', '.bddl'),
+             bpp / 'deps/LIBERO' / bddl, Path(bddl)]
+    bddl = str(next((c for c in cands if c.exists()), cands[0]))
     from libero.libero.envs import OffScreenRenderEnv
     env = OffScreenRenderEnv(bddl_file_name=bddl, camera_heights=stored.shape[0], camera_widths=stored.shape[1])
     env.reset()

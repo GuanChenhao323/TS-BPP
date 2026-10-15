@@ -53,6 +53,13 @@ DEFAULT_DATA9 = dict(
 )
 
 
+def mask_to_image_orientation(m: np.ndarray) -> np.ndarray:
+    """Stored canonical_256 masks keep the raw robosuite (upside-down) orientation of the stored rgb; BPP's dataset
+    loader flips the images upright (behavior_prompting libero_replay_image_dataset.py: x[:, :, ::-1]), so the
+    masks must be flipped vertically to stay pixel-aligned with the training / prompt images (Phase-0 check m)."""
+    return np.ascontiguousarray(np.asarray(m)[..., ::-1, :])
+
+
 class MaskReader:
     """Robot masks straight from the canonical_256 HDF5 files (small LRU of open handles; fork-safe: reopened lazily)."""
 
@@ -99,7 +106,7 @@ class MaskReader:
         vals = np.asarray(ds[uniq])
         if vals.ndim == 4:                      # (F, h, w, 1)
             vals = vals[..., 0]
-        return (vals[inv] > 0).astype(np.uint8)
+        return mask_to_image_orientation((vals[inv] > 0).astype(np.uint8))
 
 
 def augmented_prompt(sampler, task_idx: int, cp) -> dict:
@@ -251,4 +258,4 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         return batch
 
 
-__all__ = ['DEFAULT_DATA9', 'AUG_CODES', 'map_path', 'swap_rgb_source', 'MaskReader', 'augmented_prompt', 'KSP9CrossEpisodeBatchedByTaskDataset']
+__all__ = ['mask_to_image_orientation', 'DEFAULT_DATA9', 'AUG_CODES', 'map_path', 'swap_rgb_source', 'MaskReader', 'augmented_prompt', 'KSP9CrossEpisodeBatchedByTaskDataset']
