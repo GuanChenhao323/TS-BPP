@@ -117,3 +117,13 @@ Eval:
    - The window is split into 20 equal path intervals. Each sample aggregates its deltas: position by overlap-weighted
      sum, rotation composed in time order, gripper = the last overlapping step (the `warp_actions` rule).
    - Frames stay at b ∓ 10 steps.
+8. **After the Combination teacher-key check (failed: 59/164 tasks label-valid < 0.8; W at the clamp):**
+   - **Action units.** Raw LIBERO actions are normalised OSC_POSE commands (robosuite `output_max`: 0.05 m and
+     0.5 rad per unit). `step_lengths` now converts them, so ℓ_t = 0.05·|dpos| + 0.05·0.5·angle + 0.01·|Δsign| in m
+     of commanded set-point path. The [2, 6] cm clamp is removed: it assumed the path was the real EE motion.
+     W = the plain median; it only has to be the same constant at training and test.
+   - **Kinematic holding.** 12 % of demos had no grasp key, depending on where the bowl started (on stove 41 %,
+     on ramekin 28 %, in the top drawer 23 %), because the sim grasp check misses rim grasps. Now
+     held |= "carried": inside a closed gripper span, from c + 10 on, the object keeps its offset to the EE within
+     2 cm and is carried ≥ 2 cm (until the offset drifts). This is applied before both labels and targets
+     (`kinematic_holding`), in data, `k8_world_stats` (which reports `kinematic_held_objects_added`) and `k8_key_pr`.

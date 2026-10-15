@@ -24,7 +24,7 @@ def main():
     ap.add_argument('--out', type=Path, required=True)
     args = ap.parse_args()
     from omegaconf import OmegaConf
-    from ksp.data.ksp_batching import segment_raw_actions
+    from ksp7.data import segment_raw_lowdim
     from ksp7 import world as W
     cfg = OmegaConf.load(args.run / 'resolved_config.yaml')
     wcfg = OmegaConf.select(cfg, 'ksp_data.plan.world', default=None)
@@ -46,17 +46,22 @@ def main():
                 if uid not in side:
                     missing[name] += 1
                     continue
-                actions = segment_raw_actions(sampler, tidx[0])
+                actions, low = segment_raw_lowdim(sampler, tidx[0])
                 cand = W.candidates(actions, wcfg)
                 native_w.extend(W.native_window_lengths(actions, cand, wcfg).tolist())
-                lab = W.world_labels(side.track(uid, wcfg).truncate(len(actions)), cand, wcfg)
+                w = side.track(uid, wcfg).truncate(len(actions))
+                n_flag = int(w.held.any(axis=0).sum())
+                if 'ee_pos' in low:
+                    w = W.kinematic_holding(w, actions, low['ee_pos'], wcfg)
+                kin_added = int(w.held.any(axis=0).sum()) - n_flag
+                lab = W.world_labels(w, cand, wcfg)
                 order = lab['teacher_order']
                 kinds = tuple(W.KIND_NAMES[int(lab['teacher_kind'][k])] for k in order)
                 seqs.append(kinds)
                 rows.append(dict(task=name, episode_uid=uid, T=int(cand['T']), n_cand=int(len(cand['steps'])),
                                  keys=[[int(cand['steps'][k]), W.KIND_NAMES[int(lab['teacher_kind'][k])]] for k in order],
                                  change_rate=float(lab['change'][lab['change_mask']].mean()) if lab['change_mask'].any() else 0.0,
-                                 n_persist=int(lab['persist'].sum())))
+                                 n_persist=int(lab['persist'].sum()), kinematic_held_objects_added=kin_added))
             cnt = collections.Counter(seqs)
             total = sum(cnt.values())
             same = sum(c * (c - 1) for c in cnt.values()) / max(1, total * (total - 1))
@@ -71,9 +76,10 @@ def main():
                    n_keys_hist=dict(collections.Counter(len(r['keys']) for r in rows)),
                    n_cand_mean=float(np.mean([r['n_cand'] for r in rows])) if rows else None,
                    missing_total=int(sum(missing.values())),
-                   # §M.11: the frozen chunk window of this suite = median native-window path length at gripper
-                   # crossings, clamped to [2, 6] cm -> pass it to train_ksp7.py --arc-window-m
-                   arc_window_m=float(np.clip(np.median(native_w), 0.02, 0.06)) if native_w else None,
+                   # §M.11: the frozen chunk window of this suite -> pass it to train_ksp7.py --arc-window-m
+                   # median native-window path length (physical commanded set-point path, m); no clamp: the window
+                   # only has to be the same constant at training and test
+                   arc_window_m=float(np.median(native_w)) if native_w else None,
                    native_window_quantiles_m=[float(np.quantile(native_w, q)) for q in (0.1, 0.25, 0.5, 0.75, 0.9)]
                    if native_w else None,
                    per_task=per_task, rows=rows)

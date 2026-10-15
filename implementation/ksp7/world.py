@@ -37,7 +37,13 @@ DEFAULT_WORLD = dict(chunk=20, offset=10, max_cand=32, gripper_threshold=0.5, fi
                      # -14.8 pt with the step chunk); frames stay at b -/+ offset steps
                      # arc_half_m = half of the frozen per-suite window (median native-window path length at gripper
                      # crossings of the training demos, clamped to [2, 6] cm; k8_world_stats.py -> --arc-window-m)
-                     chunk_mode='arc', arc_half_m=0.015, arc_rot_m_per_rad=0.05, arc_grip_m=0.01)
+                     chunk_mode='arc', arc_half_m=0.075, arc_rot_m_per_rad=0.05, arc_grip_m=0.01,
+                     # raw LIBERO actions are NORMALISED OSC_POSE commands (robosuite osc_pose output_max): one unit =
+                     # 0.05 m of set-point offset (position) / 0.5 rad (rotation) per step
+                     act_pos_unit_m=0.05, act_rot_unit_rad=0.5,
+                     # kinematic holding (the sim grasp check misses rim grasps of bowls): while the gripper is closed,
+                     # an object that keeps its offset to the EE within hold_rel_m and is carried >= hold_move_m is held
+                     hold_rel_m=0.02, hold_move_m=0.02)
 
 
 # ------------------------------------------------------------------------------------------------ candidates
@@ -91,7 +97,7 @@ def frame_layout(cand: Dict[str, np.ndarray], cfg: Optional[dict] = None) -> Dic
 
 
 def step_lengths(actions: np.ndarray, rot_m_per_rad: float = 0.05, grip_m: float = 0.01,
-                 gripper_threshold: float = 0.5) -> np.ndarray:
+                 gripper_threshold: float = 0.5, pos_unit_m: float = 0.05, rot_unit_rad: float = 0.5) -> np.ndarray:
     """(T,) path length of every raw DELTA action [dpos, drot rot6d, gripper] (ksp.data.timewarp convention):
     |dpos| + rot_m_per_rad * angle(drot) + grip_m * |change of the debounced gripper sign| (a full close or open = 2
     units = 2 grip_m, so the event is represented in the chunk). A pause (zero delta, held gripper) has length 0."""
@@ -102,7 +108,8 @@ def step_lengths(actions: np.ndarray, rot_m_per_rad: float = 0.05, grip_m: float
     sg = _gripper_signs(a, gripper_threshold)
     dg = np.zeros(len(a))
     dg[1:] = np.abs(np.diff(sg))
-    return np.linalg.norm(a[:, :3], axis=1) + float(rot_m_per_rad) * ang + float(grip_m) * dg
+    return (float(pos_unit_m) * np.linalg.norm(a[:, :3], axis=1) + float(rot_m_per_rad) * float(rot_unit_rad) * ang
+            + float(grip_m) * dg)
 
 
 def native_window_lengths(actions: np.ndarray, cand: Dict[str, np.ndarray], cfg: Optional[dict] = None) -> np.ndarray:
@@ -110,7 +117,8 @@ def native_window_lengths(actions: np.ndarray, cand: Dict[str, np.ndarray], cfg:
     frozen per-suite chunk window, §M.11)."""
     c = dict(DEFAULT_WORLD)
     c.update(cfg or {})
-    ell = step_lengths(actions, float(c['arc_rot_m_per_rad']), float(c['arc_grip_m']), float(c['gripper_threshold']))
+    ell = step_lengths(actions, float(c['arc_rot_m_per_rad']), float(c['arc_grip_m']), float(c['gripper_threshold']),
+                       float(c['act_pos_unit_m']), float(c['act_rot_unit_rad']))
     T, off = len(ell), int(c['offset'])
     out = [ell[max(0, int(b) - off):min(T, int(b) + off)].sum() for b, t in zip(cand['steps'], cand['types'])
            if t in (CT_CLOSE, CT_OPEN)]
@@ -155,7 +163,8 @@ def candidate_chunks(actions: np.ndarray, cand: Dict[str, np.ndarray], cfg: Opti
     T, ch, off = len(a), int(c['chunk']), int(c['offset'])
     out = np.zeros((len(cand['steps']), ch, a.shape[1]), dtype=np.float32)
     if c.get('chunk_mode', 'arc') == 'arc' and T > 0:
-        ell = step_lengths(a, float(c['arc_rot_m_per_rad']), float(c['arc_grip_m']), float(c['gripper_threshold']))
+        ell = step_lengths(a, float(c['arc_rot_m_per_rad']), float(c['arc_grip_m']), float(c['gripper_threshold']),
+                           float(c['act_pos_unit_m']), float(c['act_rot_unit_rad']))
         c0 = np.concatenate([[0.0], np.cumsum(ell)[:-1]])
         total = float(ell.sum())
         L = float(c['arc_half_m'])
@@ -245,7 +254,41 @@ def _joint_moved(w: WorldTrack, t1: int, t2: int, eps: float) -> np.ndarray:
 
 
 # ------------------------------------------------------------------------------------------------ labels
-def world_labels(w: WorldTrack, cand: Dict[str, np.ndarray], cfg: Optional[dict] = None) -> Dict:
+def kinematic_holding(w: WorldTrack, actions: np.ndarray, ee_pos: np.ndarray, cfg: Optional[dict] = None) -> WorldTrack:
+    """held |= "carried": inside every closed span [c, e) of the gripper command, from c + offset (fingers closed) on,
+    an object whose offset to the EE stays within hold_rel_m of its value at c + offset and that is carried at least
+    hold_move_m is held (until its offset first drifts: a slip / drop). Independent of the contact geometry, so rim
+    grasps of bowls count (the sim grasp check misses them, §M.3 audit)."""
+    c = dict(DEFAULT_WORLD)
+    c.update(cfg or {})
+    T = min(w.T, len(actions), len(ee_pos))
+    held = w.held[:T].copy()
+    sg = _gripper_signs(np.asarray(actions, np.float64), float(c['gripper_threshold']))[:T]
+    ee = np.asarray(ee_pos, np.float64).reshape(len(ee_pos), -1)[:T, :3]
+    t = 0
+    while t < T:
+        if sg[t] <= 0:
+            t += 1
+            continue
+        c0 = t
+        while t < T and sg[t] > 0:
+            t += 1
+        e = t                                             # closed on [c0, e)
+        c1 = min(e - 1, c0 + int(c['offset']))
+        if e - c1 < 5:
+            continue
+        for o in range(held.shape[1]):
+            rel = w.obj_pos[c1:e, o] - ee[c1:e]
+            dev = np.linalg.norm(rel - rel[0], axis=1)
+            drift = np.flatnonzero(dev > float(c['hold_rel_m']))
+            end = c1 + (int(drift[0]) if drift.size else e - c1)
+            if end - c1 >= 5 and np.linalg.norm(w.obj_pos[end - 1, o] - w.obj_pos[c1, o]) >= float(c['hold_move_m']):
+                held[c1:end, o] = True
+    return WorldTrack(w.obj_pos[:T], w.obj_quat[:T], held, w.joints[:T], w.names)
+
+
+def world_labels(w: WorldTrack, cand: Dict[str, np.ndarray], cfg: Optional[dict] = None, actions: Optional[np.ndarray] = None,
+                 ee_pos: Optional[np.ndarray] = None) -> Dict:
     """Per candidate: change (C,), change_mask (C,) (FINAL excluded), kind (C,), persist (C,), objs / joints changed,
     grasp objects; TEACHER keys: teacher (C,) bool, teacher_kind (C,) (-1 = not a key), partner (C,) (candidate
     index of a teacher grasp's release, else -1); and teacher_order = candidate indices of the teacher keys."""
@@ -253,6 +296,8 @@ def world_labels(w: WorldTrack, cand: Dict[str, np.ndarray], cfg: Optional[dict]
     c.update(cfg or {})
     T = int(cand['T'])
     w = w.truncate(T)
+    if actions is not None and ee_pos is not None:
+        w = kinematic_holding(w, actions, ee_pos, cfg)
     steps, types, pre, post = cand['steps'], cand['types'], cand['pre'], cand['post']
     C = len(steps)
     end = T - 1
@@ -562,7 +607,7 @@ __all__ = ['DEFAULT_WORLD', 'KIND_GRASP', 'KIND_PLACE', 'KIND_FINAL', 'KIND_NONE
            'CT_OPEN', 'CT_FINAL', 'MAX_KEYS', 'WorldTrack', 'align_keys', 'attach_steps', 'candidate_chunks',
            'candidates', 'compile_keys', 'fill_gaps', 'frame_layout', 'precision_recall', 'query_targets',
            'self_steps', 'self_targets', 'state_target', 'teacher_keys', 'teacher_partner_order', 'track_from_record',
-           'world_labels']
+           'world_labels', 'kinematic_holding']
 
 
 # ------------------------------------------------------------------------------------------------ sidecar access
@@ -612,8 +657,11 @@ def prompt_metadata(cand: Dict[str, np.ndarray], lay: Dict[str, np.ndarray]) -> 
 
 
 def label_metadata(w: WorldTrack, cand: Dict[str, np.ndarray], lay: Dict[str, np.ndarray],
-                   cfg: Optional[dict] = None) -> Dict[str, np.ndarray]:
+                   cfg: Optional[dict] = None, actions: Optional[np.ndarray] = None,
+                   ee_pos: Optional[np.ndarray] = None) -> Dict[str, np.ndarray]:
     """Training targets of a v8.2 prompt from its own world track: change rows, teacher keys, self rows."""
+    if actions is not None and ee_pos is not None:
+        w = kinematic_holding(w.truncate(int(cand['T'])), actions, ee_pos, cfg)
     lab = world_labels(w, cand, cfg)
     y, m = self_targets(w, lab, lay['self_steps'], cfg)
     return dict(ksp8_change=lab['change'].astype(np.float32), ksp8_change_m=lab['change_mask'].astype(bool),

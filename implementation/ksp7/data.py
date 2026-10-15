@@ -64,7 +64,7 @@ def world_prompt(sampler, task_idx: int, cfg: dict, world_track=None) -> dict:
     length = int(rb.task_lengths[task_idx])
     start = int(rb.task_data_ends[task_idx]) - length
     lstart = int(rb.task_labels_ends[task_idx]) - length
-    actions = segment_raw_actions(sampler, task_idx)
+    actions, low = segment_raw_lowdim(sampler, task_idx)
     wcfg = cfg.get('world')
     cand = W.candidates(actions, wcfg)
     lay = W.frame_layout(cand, wcfg)
@@ -80,7 +80,10 @@ def world_prompt(sampler, task_idx: int, cfg: dict, world_track=None) -> dict:
             'ksp_warp_attempts': np.array([0])}
     meta.update(W.prompt_metadata(cand, lay))
     if world_track is not None:
-        meta.update(W.label_metadata(world_track.truncate(len(actions)), cand, lay, wcfg))
+        w = world_track.truncate(len(actions))
+        if 'ee_pos' in low:
+            w = W.kinematic_holding(w, actions, low['ee_pos'], wcfg)
+        meta.update(W.label_metadata(w, cand, lay, wcfg))
     prompt['metadata'] = meta
     return {'prompt': prompt}
 
@@ -181,10 +184,12 @@ class KSP7CrossEpisodeBatchedByTaskDataset(KSPCrossEpisodeBatchedByTaskDataset):
     def _query_world(self, task_idx: int, uid: str):
         cache = self.__dict__.setdefault('_world_cache', {})
         if task_idx not in cache:
-            actions = segment_raw_actions(self.dataset.sampler, task_idx)
+            actions, low = segment_raw_lowdim(self.dataset.sampler, task_idx)
             wcfg = (self.plan_config or {}).get('world')
             cand = W.candidates(actions, wcfg)
             w = self._world().track(uid, wcfg).truncate(len(actions))
+            if 'ee_pos' in low:
+                w = W.kinematic_holding(w, actions, low['ee_pos'], wcfg)
             cache[task_idx] = (W.world_labels(w, cand, wcfg), w)
         return cache[task_idx]
 

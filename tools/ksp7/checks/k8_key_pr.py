@@ -78,7 +78,12 @@ def main():
                     continue
                 actions = psource.raw_actions(pidx)
                 cand0 = W.candidates(actions, wcfg)
-                lab = W.world_labels(side.track(uid, wcfg).truncate(len(actions)), cand0, wcfg)
+                w = side.track(uid, wcfg).truncate(len(actions))
+                try:
+                    w = W.kinematic_holding(w, actions, psource.raw_lowdim(pidx, 'ee_pos'), wcfg)
+                except (KeyError, ValueError):
+                    skipped['no_ee_pos_kinematic_holding'] += 1
+                lab = W.world_labels(w, cand0, wcfg)
                 tk = W.teacher_keys(lab)
                 t_steps, t_kinds = cand0['steps'][tk['index']], tk['kinds']
                 clean = None

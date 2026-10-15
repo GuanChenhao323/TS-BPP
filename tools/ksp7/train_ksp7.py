@@ -212,8 +212,8 @@ def prepare(args):
             if args.arc_window_m is None:
                 raise ValueError('v8.2 needs --arc-window-m (the suite\'s frozen chunk window, k8_world_stats.py '
                                  'arc_window_m; §M.11)')
-            if not 0.02 <= float(args.arc_window_m) <= 0.06:
-                raise ValueError('--arc-window-m must be in [0.02, 0.06] m (§M.11 clamp)')
+            if not 0.0 < float(args.arc_window_m) <= 2.0:
+                raise ValueError('--arc-window-m must be a positive path length in m (k8_world_stats arc_window_m)')
             plan['world'] = dict(plan.get('world') or {}, arc_half_m=float(args.arc_window_m) / 2.0)
             if not args.no_warp and float(args.p_warp) > 0:
                 raise ValueError('v8.2 variants must be trained with --no-warp')

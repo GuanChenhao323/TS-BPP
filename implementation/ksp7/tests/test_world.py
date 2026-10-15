@@ -245,3 +245,20 @@ def test_arc_chunks_are_tempo_and_pause_invariant():
     from ksp7.world import native_window_lengths
     nw = native_window_lengths(a, cand)
     assert len(nw) == 2 and (nw > 0.019).all()
+
+
+def test_kinematic_holding_recovers_rim_grasps():
+    from ksp7.world import kinematic_holding
+    a, w = pick_place(T=170)
+    ee = np.zeros((170, 3))
+    ee[:, 2] = 0.1
+    ee[62:140, 0] = np.linspace(0, 0.2, 78) + 0.05      # the EE holds the bowl at its rim, 5 cm from its centre
+    ee[140:, 0] = 0.25
+    w.held[:] = False                                   # the sim grasp check never fires (rim grasp)
+    cand = candidates(a)
+    assert [int(k) for k in world_labels(w, cand)['teacher_kind'] if k >= 0] == [KIND_PLACE]   # grasp key missing
+    wk = kinematic_holding(w, a, ee)
+    assert wk.held[75:139, 0].all() and not wk.held[:60, 0].any() and not wk.held[145:, 0].any()
+    assert not wk.held[:, 1].any()                      # the object that never moves is not held
+    lab = world_labels(wk, cand)
+    assert [int(lab['teacher_kind'][k]) for k in lab['teacher_order']] == [KIND_GRASP, KIND_PLACE]
