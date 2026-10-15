@@ -1,0 +1,36 @@
+{
+  "stats": {
+    "checkpoint": "/data/guanchenhao/ts_bpp/runs/k9_s0_comb/checkpoints/latest.ckpt",
+    "train_K": {
+      "n": 820,
+      "median": 2.0,
+      "mean": 2.0,
+      "hist": {
+        "2": 820
+      }
+    },
+    "train_jaccard_pause": 1.0,
+    "train_jaccard_speed": 1.0,
+    "train_teacher_recall": 0.0,
+    "train_teacher_precision": null,
+    "train_k_acc": 0.8941389104053705,
+    "train_overshoot": 0.0,
+    "train_loc_rows": 7746,
+    "test_K": {
+      "n": 50,
+      "median": 2.0,
+      "mean": 2.0,
+      "hist": {
+        "2": 50
+      }
+    },
+    "test_jaccard_pause": 1.0,
+    "test_jaccard_speed": 1.0,
+    "test_teacher_recall": 0.0,
+    "test_teacher_precision": null,
+    "test_k_acc": 0.90234375,
+    "test_overshoot": 0.0,
+    "test_loc_rows": 512
+  },
+  "gate": null
+}
