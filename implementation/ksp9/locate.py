@@ -96,19 +96,25 @@ def transit_polylines(W, phase, kk, S) -> List[np.ndarray]:
 
 
 def _nearest_on_polyline(p: np.ndarray, line: np.ndarray):
-    """-> (distance, arc-length fraction of the nearest point) for point p (d,) and polyline (m, d)."""
-    seg = line[1:] - line[:-1]
-    L = np.linalg.norm(seg, axis=-1)
+    """-> (distance (B,), arc-length fraction of the nearest point (B,)) for points p (B, d) (or (d,)) and a polyline
+    (m, d); vectorised over points and segments (first segment wins ties)."""
+    single = np.ndim(p) == 1
+    P = np.atleast_2d(np.asarray(p, np.float64))
+    a, v = line[:-1], line[1:] - line[:-1]                                       # (S, d)
+    L = np.linalg.norm(v, axis=-1)                                               # (S,)
     total = L.sum()
-    best_d, best_s = np.inf, 0.0
-    cum = 0.0
-    for a, v, l in zip(line[:-1], seg, L):
-        t = 0.0 if l <= 0 else float(np.clip(np.dot(p - a, v) / (l * l), 0.0, 1.0))
-        dist = float(np.linalg.norm(p - (a + t * v)))
-        if dist < best_d - 1e-12:
-            best_d, best_s = dist, cum + t * l
-        cum += l
-    return best_d, (best_s / total if total > 0 else 0.0)
+    if len(a) == 0:                                                              # degenerate one-point polyline
+        d = np.linalg.norm(P - line[:1], axis=-1)
+        return (d[0], 0.0) if single else (d, np.zeros(len(P)))
+    den = np.where(L > 0, L * L, 1.0)
+    t = np.clip(np.einsum('bsd,sd->bs', P[:, None, :] - a[None], v) / den, 0.0, 1.0) * (L > 0)
+    dist = np.linalg.norm(P[:, None, :] - (a[None] + t[..., None] * v[None]), axis=-1)       # (B, S)
+    j = dist.argmin(1)
+    rows = np.arange(len(P))
+    cum = np.concatenate([[0.0], np.cumsum(L)[:-1]])
+    frac = (cum[j] + t[rows, j] * L[j]) / total if total > 0 else np.zeros(len(P))
+    d = dist[rows, j]
+    return (float(d[0]), float(frac[0])) if single else (d, frac)
 
 
 def geometric_localize(w_t, S, polylines: List[np.ndarray], band: float) -> Dict:
@@ -123,9 +129,8 @@ def geometric_localize(w_t, S, polylines: List[np.ndarray], band: float) -> Dict
     dP = np.linalg.norm(w[:, None, :] - Sn[None], axis=-1)
     dT = dP.copy()
     rT = np.zeros((B, K))
-    for b in range(B):
-        for k, line in enumerate(polylines):
-            dT[b, k], rT[b, k] = _nearest_on_polyline(w[b], line)
+    for k, line in enumerate(polylines):
+        dT[:, k], rT[:, k] = _nearest_on_polyline(w, np.asarray(line, np.float64))
     kP = dP.argmin(1)
     inP = dP[np.arange(B), kP] <= band
     kT = dT[:, :max(K - 1, 1)].argmin(1) if K > 1 else np.zeros(B, np.int64)
