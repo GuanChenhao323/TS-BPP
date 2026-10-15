@@ -277,6 +277,9 @@ def main(argv=None):
     ap.add_argument("--relocation-param", action="append", default=[], help="key=value (JSON value)")
     ap.add_argument("--ksp9-mask-key", default="agentview_robot_mask",
                     help="ksp9: HDF5 obs key of the prompt robot masks (canonical_256)")
+    ap.add_argument("--ksp9-world-key", default="agentview_world_256",
+                    help="ksp9 v9.2 (world_image=invisible): HDF5 obs key of the robot-invisible prompt renders "
+                         "(tools/data256/render256.py --robot-invisible); missing -> loud fallback to the masks")
     ap.add_argument("--ksp9-mask-flip", choices=("none", "vertical", "both"), default="vertical",
                     help="ksp9: orientation of the online-rendered robot mask (set from tools/ksp9/checks/k9_p0_data_checks.py)")
     ap.add_argument("--ksp9-mask-size", type=int, default=256, help="ksp9: online mask render size (dataset resolution)")
@@ -447,6 +450,7 @@ def main(argv=None):
             enc9.allow_missing_masks = bool(args.ksp9_allow_missing_masks)
             run["ksp9"] = dict(cfg=dict(enc9.ksp9_cfg), degenerate=bool(enc9.degenerate), ema=enc9.use_ema,
                                mask_key=args.ksp9_mask_key, mask_flip=args.ksp9_mask_flip, mask_size=args.ksp9_mask_size,
+                               world_key=args.ksp9_world_key, world_image=enc9.ksp9_cfg.get("world_image", "masked"),
                                beta=enc9.ksp9_beta.value() if hasattr(enc9, "ksp9_beta") else None)
         if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
             raise ValueError("keep override requested but the encoder has no set_keep_override")
@@ -615,6 +619,15 @@ def main(argv=None):
                             srcs = [p0["prompt_index"]] + ([p0["partner"]] if p0["partner"] is not None else [])
                             pm = ksp9_prompt_masks(psource, p0["cp"], srcs, args.ksp9_mask_key)
                             policy.obs_encoder.prompt_mask = _torch.as_tensor(pm, device=policy.device)
+                            policy.obs_encoder.prompt_world = None
+                            if policy.obs_encoder.ksp9_cfg.get("world_image", "masked") == "invisible":
+                                pw = ksp9_prompt_world(psource, p0["cp"], srcs, args.ksp9_world_key)
+                                if pw is None:
+                                    print(f"WARNING ksp9: world_image=invisible but {args.ksp9_world_key} is missing "
+                                          f"in {getattr(psource, 'mask_path', psource.hdf5_path)}: prompt world images "
+                                          f"fall back to mask + fill", flush=True)
+                                else:
+                                    policy.obs_encoder.prompt_world = policy.normalize_world(pw, prompt_side=True)
                     else:
                         items = [psource.build_item(p["cp"], [p["prompt_index"]] + ([p["partner"]] if p["partner"] is not None else []))
                                  for p in batch]
@@ -709,6 +722,21 @@ def ksp9_prompt_masks(psource, cp, srcs, mask_key):
             out.append((m[..., 0] if m.ndim == 3 else m) > 0)
     from ksp9.data import mask_to_image_orientation        # prompt images come upright through the BPP loader
     return mask_to_image_orientation(np.stack(out).astype(np.uint8))
+
+
+def ksp9_prompt_world(psource, cp, srcs, world_key):
+    """v9.2: (n, 3, h, w) uint8 robot-invisible renders of the prompt chunk frames (same file / frames / flip as the
+    masks), or None when the key is missing."""
+    import h5py
+    out = []
+    with h5py.File(getattr(psource, "mask_path", psource.hdf5_path), "r") as f:
+        for src, frame in zip(np.asarray(cp.sources, np.int64), np.asarray(cp.frames, np.int64)):
+            key = f"data/{psource.demo_key(srcs[int(src)])}/obs/{world_key}"
+            if key not in f:
+                return None
+            out.append(np.asarray(f[key][int(frame)]))
+    from ksp9.data import mask_to_image_orientation
+    return mask_to_image_orientation(np.stack(out).astype(np.uint8).transpose(0, 3, 1, 2))
 
 
 def build_ksp7_item(psource, cp, pidx, partner, plan_cfg):

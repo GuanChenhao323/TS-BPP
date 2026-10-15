@@ -759,6 +759,19 @@ class KSP9Policy(DiffusionUnetPolicy):
             self._t_last = now
             self._log(record)
 
+    def normalize_world(self, x, prompt_side: bool = True):
+        """v9.2 robot-invisible renders (uint8 CHW from ksp9.data / the eval env workers, or float in [0, 1]) ->
+        normalised exactly like the observation images of the world camera (prompt or current normaliser)."""
+        if x is None:
+            return None
+        x = torch.as_tensor(x, device=self.device)
+        if x.dtype == torch.uint8:
+            x = x.float() / 255.0
+        x = x.reshape(-1, *x.shape[-3:])
+        norm = self.normalizer.get_prompt_normalizer() if prompt_side else self.normalizer
+        key = self.obs_encoder.world_key
+        return norm.normalize({key: x})[key]
+
     def compute_loss(self, batch):
         enc = self.obs_encoder
         if enc.degenerate:
@@ -784,17 +797,7 @@ class KSP9Policy(DiffusionUnetPolicy):
             if (pmask is None and pworld is None) or (need_q and qmask is None and qworld is None):
                 raise ValueError('world_mask=on needs world images (prompt metadata ksp9_world / batch '
                                  'ksp9_query_world) or robot masks (ksp9_mask / ksp9_query_mask) from ksp9.data')
-        wnorm = self.normalizer.get_prompt_normalizer()
-        key = enc.world_key
-
-        def norm_world(x, prompt_side=True):
-            if x is None:
-                return None
-            x = torch.as_tensor(x)
-            if x.dtype == torch.uint8:                           # ksp9.data ships uint8 CHW renders
-                x = x.float() / 255.0
-            x = x.reshape(-1, *x.shape[-3:])
-            return (wnorm if prompt_side else self.normalizer).normalize({key: x})[key]
+        norm_world = self.normalize_world
         native = strip_ksp9(batch)
         nobs = normalize_obs_with_optional_prompt(native['obs'], self.normalizer)
         nobs = dict(nobs)

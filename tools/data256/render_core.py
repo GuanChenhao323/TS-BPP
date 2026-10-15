@@ -22,6 +22,7 @@ for _p in (HERE, ROOT / "implementation", ROOT / "tools"):
         sys.path.insert(0, str(_p))
 
 from robot_mask import RobotMasker  # noqa: E402
+from ksp9.eval import HIDE_BODY_PREFIXES, MJ_OBJ_GEOM, hidden_geoms, robot_geom_ids as _ids_by_body  # noqa: E402
 
 CAMS = (("agentview", "agentview"), ("robot0_eye_in_hand", "eye_in_hand"))   # (robosuite camera, hdf5 key stem)
 
@@ -44,6 +45,12 @@ def libero_config(bpp_root: Path, dataset_root: Path) -> None:
 def bddl_for(bpp_root: Path, hdf5: Path) -> Path:
     return (Path(bpp_root) / "behavior_prompting/train_network/env/libero/bddl_files" / Path(hdf5).parent.name
             / Path(hdf5).name.replace("_demo.hdf5", ".bddl"))
+
+
+def hide_geom_ids(sim) -> np.ndarray:
+    """v9.2 robot-invisible: geoms of the robot arm, gripper, fingers and mount (live sim)."""
+    m = sim.model
+    return _ids_by_body([m.body_id2name(int(m.geom_bodyid[g])) or "" for g in range(m.ngeom)], HIDE_BODY_PREFIXES)
 
 
 def post_action_mapping(states: np.ndarray, joints) -> bool:
@@ -110,6 +117,32 @@ class DemoRenderer:
             frames.append(self._capture(obs, all_masks))
         out = {k: np.stack([f[k] for f in frames]) for k in frames[0]}
         return out, dict(T=T, post_action_state_mapping=post, last_frame=last_frame if post else "stored")
+
+    def render_world(self, states, actions, joints, camera: str = "agentview", check_every: int = 25):
+        """v9.2 robot-invisible world view: every robot geom hidden (ksp9.eval.hidden_geoms), `camera` only, the same
+        state mapping as render_demo (frame t <- states[t+1], last frame <- states[T-1]) and the same image convention
+        as the stored rgb (robosuite IMAGE_CONVENTION). Returns ((T, size, size, 3) uint8, info) with a leak check:
+        robot pixels in the segmentation render of the hidden scene every `check_every` frames (must be 0)."""
+        sim = self.env.env.sim
+        conv = self.masker.conv
+        ids = hide_geom_ids(sim)
+        T = len(actions)
+        post = post_action_mapping(states, joints)
+        out = np.zeros((T, self.size, self.size, 3), np.uint8)
+        leak = []
+        with hidden_geoms(sim.model, ids):
+            for t in range(T):
+                s = min(t + 1 if post else t, len(states) - 1)
+                sim.set_state_from_flattened(states[s])
+                sim.forward()
+                out[t] = np.asarray(sim.render(camera_name=camera, width=self.size, height=self.size))[::conv]
+                if t % check_every == 0 or t == T - 1:
+                    seg = np.asarray(sim.render(camera_name=camera, width=self.size, height=self.size,
+                                                segmentation=True))
+                    gid = np.where(seg[..., 0] == MJ_OBJ_GEOM, seg[..., 1], -1)
+                    leak.append(int(np.isin(gid, ids).sum()))
+        return out, dict(T=T, post_action_state_mapping=post, hidden_geoms=int(len(ids)),
+                         leak_px_max=int(max(leak) if leak else 0))
 
     def close(self):
         self.env.close()

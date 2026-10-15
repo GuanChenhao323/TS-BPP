@@ -72,6 +72,9 @@ def _window_index(n: int, offset: int) -> np.ndarray:
 def window_features(W, Wp=None, topk: int = 8, sigma0: Optional[float] = None):
     """-> dict(x (N, 3 [+ topk]) scaled features, adj (N, 1) min of the two adjacent scaled changes, d (N-1,), sigma0)."""
     n = int(W.shape[0])
+    if n < 2:                                                                  # one chunk: no change at all
+        return dict(x=xp.zeros_like_shape((n, 3 + (topk or 0)), W), adj=xp.zeros_like_shape((n, 1), W),
+                    d=xp.zeros_like_shape((0,), W), sigma0=1.0)
     d = chunk_changes(W)
     s0 = sigma0_of(d) if sigma0 is None else float(sigma0)
     ds = saturate(d / s0)
@@ -249,6 +252,7 @@ def extract(W, emissions: Dict, logit_pt, logit_tp, *, Wp=None, coords=None, Wfi
         exist (Kd,) = P(K > k), qP (N,), phase (N,), edges, logZ, sigma0-independent.
     Kd = K_hard slots (Viterbi), the slot set used by matching and localisation."""
     eP, eT = emissions['eP'], emissions['eT']
+    min_plateaus = min(int(min_plateaus), kmax_for(int(eP.shape[0])))       # 1-2 chunk prompts: a single plateau
     post = posteriors(eP, eT, logit_pt, logit_tp, min_plateaus)
     phase, kk, K_hard = viterbi(eP, eT, logit_pt, logit_tp, min_plateaus)
     Kd = K_hard

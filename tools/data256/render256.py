@@ -24,10 +24,19 @@ training files); `worker` processes claim jobs with O_EXCL lock files, so any nu
 machines (shared NAS) can run; failures are recorded per demo and never stop a worker. Re-running skips finished jobs
 (a job is finished when its result JSON exists); demos already in an output file are kept (stage 2 appends).
 
+Robot-invisible world view (KSP v9.2, --robot-invisible): appends obs/agentview_world_256 uint8 (T, 256, 256, 3) to
+demos that already have obs/agentview_rgb_256 in the output file (same state mapping and flip convention; every
+robot0_* / gripper0_* / mount0_* geom hidden for rendering only, physics untouched; agentview only). Jobs are the
+same job list; claims / results go to _claims_world / _results_world; a job whose RGB render is claimed but not
+finished is skipped (re-run later). Per demo: leak_px_max (robot pixels in the hidden scene's segmentation, must be
+0), first_frames_maxdiff (max |frame_j - frame_0| over the first 10 frames; the world is usually still there) and
+outside_mask_absdiff (mean |world - rgb| outside the robot mask: shadows / occlusion only).
+
 usage:
   render256.py plan   --out-root OUT [--stage r1|full_combination|full_chain]
-  render256.py worker --out-root OUT --bpp-root BPP [--asset-marker M] [--max-jobs N]     (MUJOCO_EGL_DEVICE_ID set)
-  render256.py status --out-root OUT
+  render256.py worker --out-root OUT --bpp-root BPP [--asset-marker M] [--max-jobs N] [--robot-invisible]
+                                                                                       (MUJOCO_EGL_DEVICE_ID set)
+  render256.py status --out-root OUT [--robot-invisible]
 """
 from __future__ import annotations
 
@@ -62,6 +71,7 @@ FULL_SOURCES = {  # stage 2: full 50-demo source files, same relative layout as 
 }
 IMG_KEYS = {"agentview": "agentview_rgb", "eye_in_hand": "eye_in_hand_rgb"}
 MASK_METHOD = "geom_body"
+WORLD_KEY = "agentview_world_256"        # v9.2 robot-invisible agentview
 
 
 def out_path(out_root: Path, hdf5: str) -> Path:
@@ -226,18 +236,100 @@ def render_job(job, out_root: Path, bpp_root: Path, markers):
     return res
 
 
+def world_stats(world: np.ndarray, rgb: np.ndarray, mask: np.ndarray) -> dict:
+    """Sanity statistics of a robot-invisible render against the stored rgb / robot mask of the same frames."""
+    w = world.astype(np.int16)
+    head = w[: min(10, len(w))]
+    out = dict(first_frames_maxdiff=int(np.abs(head - head[:1]).max()) if len(head) > 1 else 0)
+    keep = (mask == 0)[..., None]
+    n = keep.sum() * 3
+    out["outside_mask_absdiff"] = float((np.abs(w - rgb.astype(np.int16)) * keep).sum() / max(n, 1))
+    d = np.abs(np.diff(w, axis=0)).reshape(len(w) - 1, -1).max(1) if len(w) > 1 else np.zeros(0)
+    out["still_pair_frac"] = float((d == 0).mean()) if len(d) else 1.0
+    return out
+
+
+def render_world_job(job, out_root: Path, bpp_root: Path, markers):
+    """--robot-invisible: append obs/agentview_world_256 to the demos of an existing output file."""
+    import h5py
+    import render_core as rc
+    dst = out_path(out_root, job["hdf5"])
+    res = dict(id=job["id"], out=str(dst), suite=job["suite"], split=job["split"], demos={}, failures={},
+               host=socket.gethostname(), egl_device=os.environ.get("MUJOCO_EGL_DEVICE_ID"), mode="robot_invisible")
+    if not dst.exists():
+        res["job_error"] = "output file missing: run the RGB render (worker without --robot-invisible) first"
+        res["failures"] = {d: "no output file" for d in job["demos"]}
+        return res
+    rc.libero_config(bpp_root, Path(job.get("src", job["hdf5"])).parent.parent)
+    r = rc.DemoRenderer(bpp_root, rc.bddl_for(bpp_root, Path(job.get("src", job["hdf5"]))), 256, markers,
+                        mask_method=MASK_METHOD)
+    t0 = time.time()
+    local_dir = Path(os.environ.get("DATA256_LOCAL_TMP", "/dev/shm/data256"))
+    local_dir.mkdir(parents=True, exist_ok=True)
+    tmp = local_dir / f"{job['id']}_world.hdf5"
+    nas_tmp = dst.with_name(dst.name + f".tmp_world_{job['id']}")
+    try:
+        shutil.copyfile(dst, tmp)
+        with h5py.File(tmp, "a") as fo:
+            for dk in job["demos"]:
+                td = time.time()
+                try:
+                    if f"data/{dk}/obs/agentview_rgb_256" not in fo:
+                        res["failures"][dk] = "no agentview_rgb_256 (RGB render missing / failed)"
+                        continue
+                    go = fo[f"data/{dk}"]
+                    if f"obs/{WORLD_KEY}" in go:
+                        res["demos"][dk] = dict(skipped_existing=True)
+                        continue
+                    states, actions = np.asarray(go["states"]), np.asarray(go["actions"])
+                    joints = np.asarray(go["obs/joint_states"]) if "obs/joint_states" in go else None
+                    r.load(go.attrs["model_file"], int(go.attrs["seed"]) if "seed" in go.attrs else 0)
+                    world, info = r.render_world(states, actions, joints, camera="agentview")
+                    go["obs"].create_dataset(WORLD_KEY, data=world, chunks=(1, 256, 256, 3), compression="gzip",
+                                             compression_opts=4)
+                    go.attrs["world_render"] = "robot_invisible (robot0_/gripper0_/mount0_ geoms hidden), agentview"
+                    st = dict(info, **world_stats(world, np.asarray(go["obs/agentview_rgb_256"]),
+                                                  np.asarray(go["obs/agentview_robot_mask"])))
+                    if st["leak_px_max"] > 0:
+                        res["failures"][dk] = f"robot leak: {st['leak_px_max']} robot pixels in the hidden render"
+                    st["seconds"] = round(time.time() - td, 1)
+                    res["demos"][dk] = st
+                except Exception as exc:
+                    res["failures"][dk] = f"{type(exc).__name__}: {exc}"
+                    if f"data/{dk}/obs/{WORLD_KEY}" in fo:
+                        del fo[f"data/{dk}/obs/{WORLD_KEY}"]
+        tc = time.time()
+        shutil.copyfile(tmp, nas_tmp)
+        os.replace(nas_tmp, dst)
+        res["copy_to_nas_s"] = round(time.time() - tc, 1)
+    finally:
+        r.close()
+        if tmp.exists():
+            tmp.unlink()
+    res["seconds"] = round(time.time() - t0, 1)
+    return res
+
+
+def _dirs(args):
+    sfx = "_world" if getattr(args, "robot_invisible", False) else ""
+    return f"_claims{sfx}", f"_results{sfx}"
+
+
 def cmd_worker(args):
     root = Path(args.out_root)
     jobs = json.loads((root / "_jobs" / f"jobs_{args.stage}.json").read_text())
-    (root / "_claims").mkdir(exist_ok=True)
-    (root / "_results").mkdir(exist_ok=True)
+    cdir, rdir = _dirs(args)
+    (root / cdir).mkdir(exist_ok=True)
+    (root / rdir).mkdir(exist_ok=True)
     done = 0
     for job in jobs:
         if args.max_jobs and done >= args.max_jobs:
             break
-        if (root / "_results" / f"{job['id']}.json").exists():
+        if (root / rdir / f"{job['id']}.json").exists():
             continue
-        claim = root / "_claims" / f"{job['id']}.claim"
+        if args.robot_invisible and not (root / "_results" / f"{job['id']}.json").exists():
+            continue                                  # RGB render of this file not finished (or not started): later
+        claim = root / cdir / f"{job['id']}.claim"
         try:
             fd = os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             os.write(fd, f"{socket.gethostname()} pid {os.getpid()} egl {os.environ.get('MUJOCO_EGL_DEVICE_ID')} "
@@ -246,11 +338,12 @@ def cmd_worker(args):
         except FileExistsError:
             continue
         try:
-            res = render_job(job, root, Path(args.bpp_root), args.asset_marker)
+            fn = render_world_job if args.robot_invisible else render_job
+            res = fn(job, root, Path(args.bpp_root), args.asset_marker)
         except Exception as exc:
             res = dict(id=job["id"], hdf5=job["hdf5"], job_error=f"{type(exc).__name__}: {exc}",
                        trace=traceback.format_exc()[-2000:], demos={}, failures={d: "job failed" for d in job["demos"]})
-        (root / "_results" / f"{job['id']}.json").write_text(json.dumps(res, indent=1))
+        (root / rdir / f"{job['id']}.json").write_text(json.dumps(res, indent=1))
         print(json.dumps(dict(job=job["id"], file=Path(job["hdf5"]).name[:60], demos=len(res["demos"]),
                               failures=len(res["failures"]), seconds=res.get("seconds"),
                               err=res.get("job_error"))), flush=True)
@@ -260,15 +353,19 @@ def cmd_worker(args):
 def cmd_status(args):
     root = Path(args.out_root)
     jobs = json.loads((root / "_jobs" / f"jobs_{args.stage}.json").read_text())
-    res = [json.loads(p.read_text()) for p in (root / "_results").glob("*.json")]
+    cdir, rdir = _dirs(args)
+    res = [json.loads(p.read_text()) for p in (root / rdir).glob("*.json")] if (root / rdir).exists() else []
     ids = {j["id"] for j in jobs}
     res = [r for r in res if r["id"] in ids]
-    claims = len([p for p in (root / "_claims").glob("*.claim") if p.stem in ids])
+    claims = len([p for p in (root / cdir).glob("*.claim") if p.stem in ids]) if (root / cdir).exists() else 0
     fr = sum(sum(j["lengths"]) for j in jobs)
     frd = sum(d.get("T", 0) for r in res for d in r["demos"].values())
     print(json.dumps(dict(jobs=len(jobs), claimed=claims, finished=len(res), frames_total=fr, frames_done=frd,
                           failures=sum(len(r["failures"]) for r in res),
-                          job_errors=sum(1 for r in res if r.get("job_error")))))
+                          job_errors=sum(1 for r in res if r.get("job_error")),
+                          **({} if not args.robot_invisible else dict(
+                              leak_demos=sum(1 for r in res for d in r["demos"].values() if d.get("leak_px_max", 0) > 0)))
+                          )))
 
 
 def main():
@@ -279,6 +376,8 @@ def main():
     ap.add_argument("--bpp-root", type=Path, default=Path("/home/guanchenhao/BPP"))
     ap.add_argument("--asset-marker", action="append", default=[])
     ap.add_argument("--max-jobs", type=int, default=0)
+    ap.add_argument("--robot-invisible", action="store_true",
+                    help="v9.2: append obs/agentview_world_256 (robot hidden, agentview only) to rendered demos")
     args = ap.parse_args()
     dict(plan=cmd_plan, worker=cmd_worker, status=cmd_status)[args.cmd](args)
 

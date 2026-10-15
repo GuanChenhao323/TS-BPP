@@ -7,6 +7,9 @@ Pure helpers (numpy; unit tested on CPU):
                                               horizontally in a seeded random collision-free direction (outside its
                                               BDDL init region, which spans ~+-1-2 cm)               # FABLE-REVIEW
     summarize_trace                           per-call v9 trace (k*, rho_t, s_k, pi, beta) -> npz-ready arrays
+    hidden_geoms / orient_image               v9.2 robot-invisible rendering: hide the robot geoms of a MuJoCo model
+                                              (group -> 5, rgba alpha 0, no material; restored on exit), shared by
+                                              tools/data256 --robot-invisible and the eval env workers
 Server pieces (import LIBERO / BPP lazily):
     KSP9 env (InstrumentedControlEnv + relocation at reset), build_runner (same native LiberoImageRunner, env patched),
     worker functions rendering the current robot mask, KSP9RolloutEngine (sets encoder.current_mask before every
@@ -22,6 +25,8 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 
 ROBOT_BODY_PREFIXES = ('robot0_', 'gripper0_')     # robosuite naming: arm links, hand, gripper fingers
+HIDE_BODY_PREFIXES = ('robot0_', 'gripper0_', 'mount0_')   # v9.2 robot-invisible: also the (static) mount  # FABLE-REVIEW
+HIDDEN_GROUP = 5                                   # MjvOption.geomgroup[5] is off by default
 MJ_OBJ_GEOM = 5
 DEFAULT_RELOCATION = dict(distance_m=0.05, n_directions=16, lift_m=0.002, table_margin_m=0.10)
 
@@ -65,6 +70,31 @@ def best_flip(rendered: np.ndarray, reference: np.ndarray) -> Dict:
     scores = {f: mask_iou(orient_mask(rendered, f), reference) for f in ('none', 'vertical', 'both')}
     best = max(scores, key=scores.get)
     return dict(flip=best, iou=scores[best], scores=scores)
+
+
+@contextlib.contextmanager
+def hidden_geoms(model, ids):
+    """Temporarily make the geoms `ids` of a MuJoCo model invisible to every renderer (rgb AND segmentation):
+    geom_group -> HIDDEN_GROUP (off in the default visual options), rgba alpha 0 and no material (MuJoCo skips
+    fully transparent geoms). Physics is untouched (contype / conaffinity / mass unchanged). Restored on exit."""
+    ids = np.asarray(ids, np.int64)
+    rgba, group, matid = (np.array(model.geom_rgba[ids]), np.array(model.geom_group[ids]),
+                          np.array(model.geom_matid[ids]))
+    try:
+        model.geom_rgba[ids, 3] = 0.0
+        model.geom_group[ids] = HIDDEN_GROUP
+        model.geom_matid[ids] = -1
+        yield
+    finally:
+        model.geom_rgba[ids] = rgba
+        model.geom_group[ids] = group
+        model.geom_matid[ids] = matid
+
+
+def orient_image(img: np.ndarray, flip: str) -> np.ndarray:
+    """(H, W, 3) raw render -> (3, H, W) uint8 in the orientation of the policy's observation images (the same flip as
+    the robot masks, orient_mask)."""
+    return np.ascontiguousarray(orient_mask(np.asarray(img).transpose(2, 0, 1), flip))
 
 
 # ------------------------------------------------------------------------------------------------ relocation (pure)
@@ -160,6 +190,31 @@ def _env_robot_mask(env, camera='agentview', size=256, flip='vertical'):
     return _robot_mask_now(env.env.env, camera, size, flip)
 
 
+def _robot_world_now(inner, camera: str, size: int, flip: str) -> np.ndarray:
+    prob = getattr(inner, 'env', inner)
+    sim = prob.sim
+    model = sim.model
+    ids = getattr(inner, '_ksp9_hide_ids', None)
+    if ids is None:
+        names = [model.body_id2name(int(model.geom_bodyid[g])) for g in range(int(model.ngeom))]
+        ids = robot_geom_ids(names, HIDE_BODY_PREFIXES)
+        inner._ksp9_hide_ids = ids
+    with hidden_geoms(model, ids):
+        img = sim.render(width=int(size), height=int(size), camera_name=camera)
+    return orient_image(np.asarray(img, np.uint8), flip)
+
+
+def _env_robot_world(env, camera='agentview', size=256, flip='vertical'):
+    """run_dill_function target (v9.2): robot-invisible world image (3, size, size) uint8 of the CURRENT state of this
+    env worker, rendered like tools/data256 --robot-invisible and flipped like the robot masks."""
+    return _robot_world_now(env.env.env, camera, size, flip)
+
+
+def _env_mask_and_world(env, camera='agentview', size=256, flip='vertical'):
+    inner = env.env.env
+    return _robot_mask_now(inner, camera, size, flip), _robot_world_now(inner, camera, size, flip)
+
+
 _KSP9_ENV_CLASS = None
 
 
@@ -234,9 +289,11 @@ def build_runner(**kwargs):
 
 
 def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -1, mask_size: int = 256,
-                mask_flip: str = 'vertical', camera: str = 'agentview'):
+                mask_flip: str = 'vertical', camera: str = 'agentview', world_image: Optional[str] = None):
     """KSP9 rollout engine: before every policy call the encoder receives the current robot mask of every env
-    (rendered in the env workers), and the v9 trace of every call is recorded."""
+    (rendered in the env workers) and, with world_image='invisible' (v9.2; default: the encoder's ksp9 config), the
+    current robot-invisible world image (normalised like the observation images); the v9 trace of every call is
+    recorded."""
     import dill
     import torch
     from ksp.eval import libero_rollout as lr
@@ -260,17 +317,29 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
         def predict_action(self, obs, **kw):
             env = self._engine.runner.env
             n = len(self._engine.runner.env_fns)
-            fn = dill.dumps(functools.partial(_env_robot_mask, camera=camera, size=mask_size, flip=mask_flip))
-            masks = env.call_each('run_dill_function', args_list=[(fn,)] * n)
             enc = self._p.obs_encoder
+            wmode = world_image or (getattr(enc, 'ksp9_cfg', None) or {}).get('world_image', 'masked')
+            if wmode == 'invisible':
+                fn = dill.dumps(functools.partial(_env_mask_and_world, camera=camera, size=mask_size, flip=mask_flip))
+                pairs = env.call_each('run_dill_function', args_list=[(fn,)] * n)
+                masks = [m for m, _ in pairs]
+                world = torch.as_tensor(np.stack([w for _, w in pairs]), device=self._p.device)
+                enc.current_world_img = self._p.normalize_world(world, prompt_side=False)
+            else:
+                fn = dill.dumps(functools.partial(_env_robot_mask, camera=camera, size=mask_size, flip=mask_flip))
+                masks = env.call_each('run_dill_function', args_list=[(fn,)] * n)
+                enc.current_world_img = None
             enc.current_mask = torch.as_tensor(np.stack(masks), device=self._p.device)
             import os
             dump = os.environ.get('KSP9_DUMP_MASK')
             if dump and not self.__dict__.get('dumped'):
                 self.__dict__['dumped'] = True                 # orientation check: current image + its mask
                 img = obs[enc.world_key][0, -1].detach().float().cpu().numpy()
+                extra = {}
+                if enc.current_world_img is not None:
+                    extra['world'] = enc.current_world_img[0].detach().float().cpu().numpy()
                 np.savez_compressed(os.path.join(dump, f'ksp9_mask_check_{os.getpid()}.npz'), image=img,
-                                    mask=np.asarray(masks[0]))
+                                    mask=np.asarray(masks[0]), **extra)
             out = self._p.predict_action(obs, **kw)
             if 'compiled' not in self.__dict__ and getattr(enc, 'compiled_info', None):
                 self.__dict__['compiled'] = dict(enc.compiled_info)       # K, k, rho, boundaries of the prompt
@@ -308,5 +377,6 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
 
 
 __all__ = ['robot_geom_ids', 'mask_from_segmentation', 'orient_mask', 'mask_iou', 'best_flip', 'relocation_plan',
+           'hidden_geoms', 'orient_image', 'HIDE_BODY_PREFIXES', 'HIDDEN_GROUP',
            'apply_relocation', 'summarize_trace', 'trace_summary', 'ksp9_env_class', 'build_runner', 'make_engine',
            'DEFAULT_RELOCATION']
