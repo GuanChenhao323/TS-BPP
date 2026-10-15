@@ -95,13 +95,47 @@ def check_m(batched, out_dir, n=3, seed=1):
             fig.tight_layout(); fig.savefig(out_dir / f'mask_strip_{j}.png', dpi=80); plt.close(fig)
         except Exception as exc:                                             # plots are optional
             res[-1]['plot_error'] = str(exc)
-        if 'ksp9_query_mask' in b:
-            cur = _np(b['obs']['agentview_rgb'])                             # (B, 2, 3, H, W)
-            mot = np.abs(cur[:, 1] - cur[:, 0]).mean(1)                      # where the arm moved between the 2 frames
-            qm = resize_mask_np(_np(b['ksp9_query_mask']).astype(bool), mot.shape[-2:])
-            res[-1]['query_motion_inside'] = float((mot * qm).sum() / max(1, qm.sum()))
-            res[-1]['query_motion_outside'] = float((mot * ~qm).sum() / max(1, (~qm).sum()))
+        if 'ksp9_query' in b:
+            q = query_frame_convention(batched, b)
+            res[-1]['query_frame'] = q
+            ok &= q['passed']
     return dict(rows=res, passed=bool(ok))
+
+
+def _small(img, size=48):
+    """(3, H, W) float -> (3, size, size) nearest-neighbour thumbnail."""
+    H, W = img.shape[-2:]
+    r = np.minimum((np.arange(size) * H / size).astype(int), H - 1)
+    c = np.minimum((np.arange(size) * W / size).astype(int), W - 1)
+    return img[:, r[:, None], c[None, :]]
+
+
+def query_frame_convention(batched, b, rows=8):
+    """Which logical frame is the LAST current agentview frame of a query row (t, episode)? Compare the batch image
+    with the stored HDF5 frames at t-1, t, t+1 (thumbnails, MSE). The ksp9 query masks assume t (shift 0)."""
+    reader = batched._masks
+    cur = _np(b['obs']['agentview_rgb'])[:, -1]                               # (B, 3, H, W) in [0, 1]
+    ts = _np(b['ksp9_query']['t']).reshape(-1)
+    eps = _np(b['ksp9_query']['episode']).reshape(-1)
+    best = []
+    for r in range(min(rows, len(ts))):
+        uid = str(batched._episode_uids[int(eps[r])])
+        ep = reader.replay.episodes[reader.uid_to_pos[uid]]
+        f = reader._file(ep.path)
+        ds = f[f'data/{ep.demo_key}/obs/agentview_rgb']
+        errs = {}
+        for shift in (-1, 0, 1):
+            t = int(ts[r]) + shift
+            if t < 0:
+                continue
+            idx = int(reader.stored_index(uid, [t])[0])
+            if idx >= ds.shape[0]:
+                continue
+            ref = np.asarray(ds[idx]).astype(np.float64).transpose(2, 0, 1) / 255.0
+            errs[shift] = float(((_small(ref) - _small(cur[r].astype(np.float64))) ** 2).mean())
+        best.append(min(errs, key=errs.get) if errs else None)
+    vals = [x for x in best if x is not None]
+    return dict(best_shift=best, passed=bool(vals) and all(x == 0 for x in vals))
 
 
 def check_t():

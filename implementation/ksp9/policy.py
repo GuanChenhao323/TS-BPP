@@ -199,8 +199,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         if mask is None:
             return None
         mask = torch.as_tensor(mask, device=device)
-        if mask.dim() == 4:            # (1, n, h, w)
-            mask = mask[0]
+        mask = mask.reshape(-1, *mask.shape[-2:])          # (1, n, h, w) / (n, h, w) / collated extra dims
         if mask.shape[0] != n:
             raise ValueError(f'prompt mask has {mask.shape[0]} frames, prompt has {n} chunks')
         return mask

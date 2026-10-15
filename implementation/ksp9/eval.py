@@ -262,6 +262,8 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
             enc = self._p.obs_encoder
             enc.current_mask = torch.as_tensor(np.stack(masks), device=self._p.device)
             out = self._p.predict_action(obs, **kw)
+            if 'compiled' not in self.__dict__ and getattr(enc, 'compiled_info', None):
+                self.__dict__['compiled'] = dict(enc.compiled_info)       # K, k, rho, boundaries of the prompt
             tr = getattr(enc, 'trace', None)
             if tr is not None:
                 self.__dict__['calls'].append(dict(tr))
@@ -276,6 +278,7 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
 
         def run_batch(self, init_indices, prompt_batch, trial_cfgs, **kw):
             self.recorder.__dict__['calls'] = []
+            self.recorder.__dict__.pop('compiled', None)
             calls = self.recorder.__dict__
             results = super().run_batch(init_indices, prompt_batch, trial_cfgs, **kw)
             rows = calls['calls']
@@ -284,6 +287,8 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
             for b, res in enumerate(results):
                 if rows:
                     res['ksp9'] = summarize_trace(t, rows, b)
+                if calls.get('compiled') is not None:
+                    res['ksp_compiled'] = calls['compiled']
                 log = res.get('log') or {}
                 if log.get('relocation') is not None:
                     res['relocation'] = log['relocation']
