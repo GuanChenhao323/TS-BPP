@@ -1,0 +1,8 @@
+{
+  "passed": false,
+  "geo_dp_within": 0.6885060387668748,
+  "n_rows": 50,
+  "geo_dp_within_obj": null,
+  "steps": 500,
+  "threshold": 0.75
+}
