@@ -1277,7 +1277,9 @@ class KSP9Policy(DiffusionUnetPolicy):
             p0 = next((p for p in self.parameters() if p.requires_grad), None)
             if p0 is None or not hasattr(p0, 'register_post_accumulate_grad_hook'):
                 return
-            self._bwd_hook_param = p0
+            # plain attribute, NOT nn.Module registration: `self.x = parameter` would register an alias of p0 as a
+            # policy-level parameter, reordering parameters() after the EMA was built (EMA zip misaligned)
+            self.__dict__['_bwd_hook_param'] = p0
 
             def _end(_p):
                 armed = getattr(self, '_bwd_t0', None) is not None
