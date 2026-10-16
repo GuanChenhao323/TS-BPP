@@ -346,7 +346,9 @@ def test_v92_stage1_plateau_gradients_and_geometric_extra_inputs():
     loss.backward()
     assert torch.isfinite(loss)
     assert float(enc.ksp9_comp.net[0].weight.grad.abs().sum()) > 0
-    assert enc.ksp9_comp.n_extra == 4 and enc.ksp9_comp.net[0].in_features == 5 * 32 + 2 + 4
+    # d_w = the fixed world feature width (v9.2 default world_proj; pooled ViT + layout), not the v9.0 d_w = 32
+    d_w = enc.ksp9_world.d_out
+    assert enc.ksp9_comp.n_extra == 4 and enc.ksp9_comp.net[0].in_features == 5 * d_w + 2 + 4
 
 
 def test_v92_invisible_falls_back_to_masks_with_warning():
