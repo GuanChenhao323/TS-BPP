@@ -234,9 +234,17 @@ frac(|p* − p_obj| ≤ 0.25) ≥ 0.85. Report as P1g, plus `localizer_metric` /
 Commit `docs/collaboration/results/K9_P1h_v93_localiser.md`. If Chain < 0.85: STOP and report (no smoke).
 
 ### Phase 2 — Stage 1 Chain 2-epoch smoke → gate G-a′ (step 500) → gate G-b (≈ 12 GPU·h)
-**Restart from scratch** (the stopped smoke trained under a half-noise bias): new prepare at the v9.3 head; the
-resolved config must show `world_augment: off`, `localizer_metric: task_weighted`, `localizer_phase: static_only`,
-`localizer: geometric`, `distance: continuous`. Set `ksp9_data.object_sidecar` to the Chain object-state sidecar
+**v9.4 (spec §15.13, code ≥ `ksp9: v9.4 …`): the world branch is a frozen measurement.** P2a collapsed because the
+world features were trainable (`world_proj: trainable` + the shared, L_diff-trained content ViT). Now the world
+branch has its OWN frozen ViT copy (`world_vit: frozen_copy`; for the v92c Stage 0 checkpoint it is filled at load
+from that checkpoint's frozen content ViT = the exact weights of the v92c fixed features; the warm-start record in
+the run log shows `world_vit_source`) and `world_proj: fixed`; L_seq / L_static / L_inv train only the HSMM
+parameters. **Restart from scratch** at the v9.4 head (new prepare); the resolved config must show
+`world_vit: frozen_copy`, `world_proj: fixed`, `world_augment: off`, `localizer_metric: task_weighted`,
+`localizer_phase: static_only`, `localizer: geometric`, `distance: continuous`. Report `step_seconds` vs the BPP
+2-epoch reference: if > 1.25×, say so (the per-demo world-feature cache is the prepared engineering fix).
+G-a′ is now a consistency check: training-batch `geo_dp_within` must stay ≈ the G-a value (≈ 0.84) at every logged
+step, threshold 0.75 over the first 500 steps; `l_seq` must not collapse (it should stay near its Stage 0 level). Set `ksp9_data.object_sidecar` to the Chain object-state sidecar
 in a COPY of the config if you want `geo_dp_within_obj` in the log (logging only). Start it together with the P1h
 G-a re-run if GPUs allow; stop it if P1h fails on Chain.
 **Gate G-a′ (§15.12) at step 500:** `$PY $CODE/tools/ksp9/k9_gate_b.py --ga-prime-only --smoke-run

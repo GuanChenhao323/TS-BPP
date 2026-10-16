@@ -451,3 +451,51 @@ def test_v93_world_branch_is_deterministic_in_train_mode():
     W1 = enc.compile_prompt(pn, stochastic=True)['W']
     W2 = enc.compile_prompt(pn, stochastic=True)['W']
     assert torch.equal(W1, W2)                                       # sigma0 / chain / L_inv see the same vectors
+
+
+# ------------------------------------------------------------------------------------------------ v9.4 (§15.13)
+def test_v94_world_branch_is_a_frozen_measurement():
+    """Own frozen ViT copy + fixed projection: after a Stage 1 step no world-feature parameter has a gradient, the
+    event losses reach only the HSMM parameters, and training the content ViT does not move the world vectors."""
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    assert enc.world_vit_frozen_copy and enc.ksp9_cfg['world_proj'] == 'fixed'
+    assert not any(p.requires_grad for p in enc.ksp9_world_vit.parameters())
+    assert not any(True for _ in enc.ksp9_world.parameters())                     # fixed head: no parameters
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    assert not enc.ksp9_world_vit.training                                        # never in train mode
+    pol.ksp_step.fill_(50)
+    img = torch.rand(3, 3, 224, 224)
+    world = worlds(3).float() / 255.0
+    w0, _ = enc.world_vectors(img, None, augment=True, world=world)
+    loss = pol.compute_loss(_batch(with_world=True))
+    loss.backward()
+    assert all(p.grad is None for p in enc.ksp9_world_vit.parameters())
+    assert all(p.grad is not None for p in enc.ksp9_plateau.parameters())       # HSMM params do train
+    content = enc.obs_encoder.prompt_obs_encoder.key_model_map[enc.world_key]
+    with torch.no_grad():
+        for p in content.parameters():
+            p.add_(0.1 * torch.randn_like(p))                                    # "L_diff moved the content ViT"
+    w1, _ = enc.world_vectors(img, None, augment=True, world=world)
+    assert torch.equal(w0, w1) and not w1.requires_grad
+    # warm start / set_stage(1) turns parameters on: the copy stays frozen
+    for p in pol.parameters():
+        p.requires_grad_(True)
+    enc.set_stage(1)
+    assert not any(p.requires_grad for p in enc.ksp9_world_vit.parameters())
+
+
+def test_v94_checkpoint_without_world_vit_fills_it_from_the_content_vit():
+    """v92c Stage 0 checkpoints have no ksp9_world_vit.*: the load hook copies the checkpoint's (frozen) content ViT
+    of the world camera - the weights the v92c fixed features were computed with."""
+    src = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'), seed=3)
+    sd = {k: v for k, v in src.state_dict().items() if not k.startswith('ksp9_world_vit.')}
+    dst = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'), seed=4)
+    res = dst.load_state_dict(sd, strict=True)
+    assert not res.missing_keys and 'content ViT' in dst.world_vit_source
+    key = f'obs_encoder.prompt_obs_encoder.key_model_map.{dst.world_key}.'
+    for k, v in sd.items():
+        if k.startswith(key):
+            assert torch.equal(dst.state_dict()['ksp9_world_vit.' + k[len(key):]], v)
+    dst.load_state_dict(src.state_dict(), strict=True)
+    assert dst.world_vit_source == 'checkpoint ksp9_world_vit'

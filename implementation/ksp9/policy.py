@@ -21,6 +21,7 @@ Spec: docs/collaboration/design/v9_spec.md. Ambiguities resolved by Opus are mar
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import time
@@ -139,6 +140,15 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                                          float(cfg['gate_bias_init']))
                 self.ksp9_comp = L.EffectComparator(d_w, int(cfg['comp_hidden']))
             self.ksp9_beta = L.BetaBias(float(cfg['beta_init']))
+            # §15.13: the world branch is a frozen MEASUREMENT - its own copy of the world camera's ViT, taken at
+            # construction (= the init weights the v92c Stage 0 froze), never trained, always eval / no-grad.
+            # Checkpoints without it (v92c Stage 0) are filled from their (frozen) content ViT at load time.
+            self.ksp9_world_vit = None
+            self.world_vit_source = None
+            if cfg.get('world_vit', 'frozen_copy') == 'frozen_copy':
+                self.ksp9_world_vit = copy.deepcopy(vit.key_model_map[self.world_key])
+                self.world_vit_source = 'construction copy of the content ViT (init weights)'
+                self._register_load_state_dict_pre_hook(self._fill_world_vit)
             self._freeze_unused_comparator()
             self.register_buffer('ksp9_coords', torch.as_tensor(E.patch_coords(self.ksp9_world.grid),
                                                                 dtype=torch.float32), persistent=False)
@@ -188,10 +198,57 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
 
     def _freeze_unused_comparator(self) -> None:
         """The comparator stays in the state dict (v92c Stage 0 checkpoints load strictly) but is frozen and unused
-        with the geometric localiser, so DDP sees no unused trainable parameters."""
+        with the geometric localiser, so DDP sees no unused trainable parameters. §15.13: the world ViT copy is
+        always frozen (also after the Stage 1 warm start turns every parameter on)."""
         if self.geometric_localizer and hasattr(self, 'ksp9_comp'):
             for p in self.ksp9_comp.parameters():
                 p.requires_grad_(False)
+        if getattr(self, 'ksp9_world_vit', None) is not None:
+            for p in self.ksp9_world_vit.parameters():
+                p.requires_grad_(False)
+            self.ksp9_world_vit.eval()
+
+    def _fill_world_vit(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs):
+        """Load pre-hook: a checkpoint without `ksp9_world_vit.*` (v92c Stage 0, frozen content ViT) provides the
+        world ViT from its content ViT of the world camera - exactly the weights its fixed features were computed
+        with. Records the source."""
+        dst = prefix + 'ksp9_world_vit.'
+        if any(k.startswith(dst) for k in state_dict):
+            self.world_vit_source = 'checkpoint ksp9_world_vit'
+            return
+        src = prefix + f'obs_encoder.prompt_obs_encoder.key_model_map.{self.world_key}.'
+        found = [k for k in list(state_dict) if k.startswith(src)]
+        for k in found:
+            state_dict[dst + k[len(src):]] = state_dict[k]
+        if found:
+            self.world_vit_source = f'checkpoint content ViT ({self.world_key}) copied at load'
+
+    def train(self, mode: bool = True):
+        super().train(mode)
+        if getattr(self, 'ksp9_world_vit', None) is not None:
+            self.ksp9_world_vit.eval()                      # §15.13: the measurement never runs in train mode
+        return self
+
+    @property
+    def world_vit_frozen_copy(self) -> bool:
+        return getattr(self, 'ksp9_world_vit', None) is not None
+
+    def _world_vit_forward(self, x: torch.Tensor) -> torch.Tensor:
+        """World-branch ViT tokens: the frozen copy (no grad, eval) or, for the P2a ablation (world_vit: shared), the
+        content ViT."""
+        if not self.world_vit_frozen_copy:
+            return self._vit_forward(self.world_key, x)
+        vit = self.obs_encoder.prompt_obs_encoder
+        with torch.no_grad():
+            if vit.use_vision_norm:
+                x = vit.model_normalization_transform(x)
+            if self.vit_input_check:
+                from .diagnostics import check_vit_input
+                check_vit_input(x.detach(), f'world ViT input ({self.world_key})')
+            return self.ksp9_world_vit(x)
+
+    def _world_tokens(self, img: torch.Tensor, augment: bool) -> torch.Tensor:
+        return self._world_vit_forward(self._transform(self.world_key, [img], augment and self.world_augment)[0])
 
     def _transform(self, key: str, imgs, augment: bool):
         """Apply the camera's BPP transform to one or more image batches of equal size with IDENTICAL random
@@ -302,8 +359,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         honoured only with world_augment = 'on': prompt, partner, query, query_prev and eval world vectors all share
         the deterministic eval transform (§15.12.A), so sigma0, the plateau chain, L_inv and the localiser see
         un-augmented world vectors."""
-        return self._world_from_tokens(self._vit_tokens(self.world_key, self._world_images(img, mask, world),
-                                                        augment and self.world_augment))
+        return self._world_from_tokens(self._world_tokens(self._world_images(img, mask, world), augment))
 
     def events(self, W: torch.Tensor, Wp: torch.Tensor, stochastic: bool) -> dict:
         cfg = self.ksp9_cfg
@@ -345,7 +401,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                 pw = meta.get(WORLD_META) if isinstance(meta, dict) else None
                 pw = self.prompt_world if pw is None else pw
                 wimg = self._world_images(img, None if pw is not None else self._mask_for(meta, n, device), pw)
-                if content:
+                if content and self.world_vit_frozen_copy:    # §15.13: content ViT (trained) + frozen world copy
+                    out_c = self._vit_tokens(key, img, augment=True)
+                    out_world = self._world_tokens(wimg, augment=True)       # augment honoured only if world_augment
+                elif content:                                  # world_vit: shared (P2a ablation)
                     if self.world_augment:            # ablation: shared crop / jitter draw for raw and world
                         x_raw, x_world = self._transform(key, [img, wimg], augment=True)
                     else:                             # §15.12.A: content augmented (BPP), world deterministic
@@ -354,7 +413,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                     out = self._vit_forward(key, torch.cat([x_raw, x_world], 0))
                     out_c, out_world = out[:n], out[n:]
                 else:
-                    out_world = self._vit_tokens(key, wimg, augment=self.world_augment)
+                    out_world = self._world_tokens(wimg, augment=True)
                     continue
             elif not content:
                 continue

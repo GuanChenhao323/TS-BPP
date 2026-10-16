@@ -47,7 +47,10 @@ DEFAULT_KSP9: Dict = dict(
     # 'trainable' = the same head with its matrices as parameters, initialised to the fixed values (Stage 1: released
     # together with the ViT, so the Stage 0 gates / comparator see the same features at the start of Stage 1).
     # 'learned_v90' = the v9.0 head (LN -> Linear d_w/2 ; Conv -> Linear d_w/2), ablation only.
-    world_proj='trainable',
+    world_proj='fixed',            # §15.13: fixed everywhere (Stage 0 and 1); 'trainable' only reproduces the P2a
+                                   # collapse (ablation), 'learned_v90' the v9.0 head
+    world_vit='frozen_copy',       # §15.13: the world branch has its own frozen ViT copy (construction / Stage 0
+                                   # weights); 'shared' = the content ViT (P2a ablation: trained by L_diff)
     fixed_layout_dim=256, fixed_seed=0,
     topk_change=8,                 # top-k local patch-change magnitudes in the gate input (§3.1)
     # ---- boundary gates (§3.1): hard-concrete as ksp.model.key_state_encoder
@@ -140,7 +143,9 @@ def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dic
         raise ValueError("ksp9.world_augment must be 'off' or 'on'")
     if base.get('localizer', 'geometric') not in ('geometric', 'comparator'):
         raise ValueError("ksp9.localizer must be 'geometric' or 'comparator'")
-    if base.get('world_proj', 'trainable') not in ('fixed', 'trainable', 'learned_v90'):
+    if base.get('world_vit', 'frozen_copy') not in ('frozen_copy', 'shared'):
+        raise ValueError("ksp9.world_vit must be 'frozen_copy' or 'shared'")
+    if base.get('world_proj', 'fixed') not in ('fixed', 'trainable', 'learned_v90'):
         raise ValueError("ksp9.world_proj must be 'fixed', 'trainable' or 'learned_v90'")
     if base.get('match_mode', 'curriculum') not in ('curriculum', 'forced_monotone', 'hungarian_adaptive',
                                                     'hungarian_fixed'):
