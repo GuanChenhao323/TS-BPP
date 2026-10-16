@@ -91,18 +91,26 @@ def run_suite(suite, run_dir, args, device):
                     cp = pt.chunk_identity(ps.raw_actions(i))
                     W, Wp = GA.demo_world(policy, ps, i, cp.frames, args.mask_key, device, args.world_key)
                     evs[i] = (W, enc.events(W, Wp, stochastic=False), np.asarray(cp.frames, np.int64),
-                              ps.episode_uid(i))
+                              ps.episode_uid(i), Wp)
                 for a, b in zip(idxs, idxs[1:] + idxs[:1]):
                     if a == b:
                         continue
-                    (Wa_, ea, _, _), (Wb_, eb, frames_b, uid_b) = evs[a], evs[b]
+                    (Wa_, ea, _, _, _), (Wb_, eb, frames_b, uid_b, Wpb_) = evs[a], evs[b]
                     tcm = dict(tc, lambda_state=float(tc.get('plateau_lambda_state', 0.0)))
                     inv = M.inv_loss(ea, eb, tcm, Wa_, Wb_, mode=C.match_mode_at(int(tc['stage']), 1.0, tc))
                     r2p = M.partner_to_prompt(inv['pairs'], int(eb['K_hard']))
                     _, mk, kh = L.comparator_targets(eb['k'], eb['rho'], r2p, int(ea['K_hard']))
-                    geo = L.geometric_localize(Wb_.detach().float().cpu().numpy(),
-                                               ea['pre'].detach().float().cpu().numpy(), ea['polylines'],
-                                               ea.get('polyline_p'))
+                    st_on = enc.online_static_rows(Wb_, Wpb_, ea)          # §15.11 online phase (gates)
+                    st_or = np.asarray(eb['phase']) == 0                     # oracle: the row's Viterbi phase
+                    pm = {}
+                    for mode, st in (('online', st_on), ('oracle', st_or), ('off', None)):
+                        g_ = L.geometric_localize(Wb_.detach().float().cpu().numpy(),
+                                                  ea['pre'].detach().float().cpu().numpy(), ea['polylines'],
+                                                  ea.get('polyline_p'), static=st)
+                        pm[mode] = np.asarray(g_['p_t'])
+                    phase_on = enc.ksp9_cfg.get('localizer_phase', 'on') == 'on'
+                    geo = dict(k_star=np.clip(np.floor(pm['online' if phase_on else 'off'] + 1e-9), 0, None).astype(int),
+                               p_t=pm['online' if phase_on else 'off'])
                     kstar, pstar = np.asarray(geo['k_star']), np.asarray(geo['p_t'])
                     rho_b = np.asarray(eb['rho'].detach().float().cpu() if hasattr(eb['rho'], 'detach') else eb['rho'])
                     rho_obj = (G.object_rho(sidecar.track(uid_b), frames_b, np.asarray(eb['phase']), np.asarray(eb['k']))
@@ -116,6 +124,9 @@ def run_suite(suite, run_dir, args, device):
                                          p_target=float(kh[r] + rho_b[r]),
                                          dp=float(pstar[r] - (kh[r] + rho_b[r])),
                                          p_obj=float(kh[r] + rho_obj[r]),       # §15.10, NaN = no reference
+                                         p_online=float(pm['online'][r]), p_oracle=float(pm['oracle'][r]),
+                                         p_off=float(pm['off'][r]), static_online=bool(st_on[r]),
+                                         static_viterbi=bool(st_or[r]),
                                          phase=phase[r].tolist() if phase.ndim > 1 else int(phase[r]),
                                          edge_dist=edge_distance(r, edges), K_a=int(ea['K_hard']),
                                          K_b=int(eb['K_hard'])))
@@ -146,8 +157,19 @@ def summarise(rows):
             return object_ref_metrics([r['p_star'] for r in sel], [r['p_target'] for r in sel],
                                       [r.get('p_obj', np.nan) for r in sel])
         obj_by_class = {k: objm([r for r in rr if cls(r) == k]) for k in ('edge', 'mid', 'plateau')}
+
+        def objm_mode(sel, mode):                     # §15.11: p* of one phase source vs p_obj
+            return object_ref_metrics([r[f'p_{mode}'] for r in sel], [r['p_target'] for r in sel],
+                                      [r.get('p_obj', np.nan) for r in sel])
+        by_mode = {m: dict(all=objm_mode(rr, m), **{k: objm_mode([r for r in rr if cls(r) == k], m)
+                                                    for k in ('edge', 'mid', 'plateau')})
+                   for m in ('online', 'oracle', 'off') if rr and f'p_{m}' in rr[0]}
+        conf = Counter((r.get('static_online'), r.get('static_viterbi')) for r in rr if 'static_online' in r)
         out[split] = dict(rows=len(rr), k_acc=1 - len(wrong) / max(1, len(rr)), wrong=len(wrong), **dp_metrics(dps),
-                          object_ref=objm(rr), object_ref_by_class=obj_by_class,
+                          object_ref=objm(rr), object_ref_by_class=obj_by_class, object_ref_by_phase_source=by_mode,
+                          phase_confusion_online_vs_viterbi={f'online_{"static" if a else "changing"}_viterbi_'
+                                                             f'{"static" if b else "changing"}': n
+                                                             for (a, b), n in conf.items()},
                           dp_far_by_class={k: v for k, v in Counter(cls(r) for r in far).items()},
                           wrong_by_class={k: c.get(k, 0) for k in ('edge', 'mid', 'plateau')},
                           rows_by_class={k: call.get(k, 0) for k in ('edge', 'mid', 'plateau')},

@@ -155,6 +155,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         self.missing_mask_calls = 0
         self.allow_missing_masks = False         # plumbing smokes only; counted in missing_mask_calls
         self.ema = L.EffectEMA(int(cfg['ema_span']))
+        self._w_hist: list = []                  # §15.11 eval: world vectors of the last policy calls (per episode)
+        self.world_history_stride = 1            # calls per chunk of control steps (ksp9.eval.make_engine)
         self.use_ema = True
         self._cache: Optional[dict] = None
         # NOTE: no attribute named `compiled` (ksp.eval.libero_rollout.is_ksp7 keys on it)
@@ -303,6 +305,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             ev = Pl.extract(W, em, self.ksp9_plateau.logit_pt, self.ksp9_plateau.logit_tp, Wp=Wp,
                             coords=self.ksp9_coords, Wfix=W.detach())
             ev['sigma0'] = feats['sigma0']
+            ev['sigma1'] = feats.get('sigma1')                         # prompt patch top-k scale (online phase)
             ev['polylines'] = L.transit_polylines(W.detach(), ev['phase'], ev['k'], ev['pre'].detach())
             ev['polyline_p'] = L.transit_polyline_p(ev['phase'], ev['k'], ev['rho'], int(ev['K_hard']))
             ev['loc_scale'] = float(M.prompt_scale(W))                  # comparator feature scale (no sigma_s)
@@ -373,24 +376,69 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         return comp
 
     # ------------------------------------------------------------------------------------------- B': read
-    def current_world(self, receding: dict, mask: Optional[torch.Tensor], world=None) -> torch.Tensor:
+    def current_world(self, receding: dict, mask: Optional[torch.Tensor], world=None, with_patches: bool = False):
         """w_t from the LAST current agentview frame (masked). Training: the train augmentation with its own draw
         (the native current-obs path draws its augmentation internally, so it cannot be shared with the raw current
         image; w_t only feeds the comparator); evaluation: the deterministic eval transform.     # FABLE-REVIEW"""
         img = receding[self.world_key][:, -1]
         if world is None and not self.training:
             world = self.current_world_img
-        w, _ = self.world_vectors(img, None if (mask is None or world is not None) else torch.as_tensor(mask, device=img.device),
-                                  augment=self.training, world=world)
-        return w
+        w, wp = self.world_vectors(img, None if (mask is None or world is not None) else torch.as_tensor(mask, device=img.device),
+                                   augment=self.training, world=world)
+        return (w, wp) if with_patches else w
 
-    def plateau_localize(self, wt: torch.Tensor, ev: dict, use_ema: bool = False) -> dict:
+    # ------------------------------------------------------------------------------------- §15.11 online phase
+    @property
+    def phase_aware(self) -> bool:
+        return (getattr(self, 'extractor', 'gates') == 'plateau' and self.use_events
+                and self.ksp9_cfg.get('localizer_phase', 'on') == 'on')
+
+    def online_static(self, w_t, wp_t, w_prev, wp_prev, ev) -> np.ndarray:
+        """Still / changing of the CURRENT rows from their last-chunk world change, scored by the prompt's own plateau
+        emission model (trained MLP + sigma_s / sigma_c, sigma0 / sigma1 of the prompt): static iff e^P > e^T.
+        w_prev None -> all static (episode start: no previous chunk)."""
+        B = int(w_t.shape[0])
+        if w_prev is None:
+            return np.ones(B, bool)
+        cfg = self.ksp9_cfg
+        with torch.no_grad():
+            f = Pl.online_features(w_t.detach().float(), w_prev.detach().float(), float(ev['sigma0']),
+                                   None if wp_t is None else wp_t.detach().float(),
+                                   None if wp_prev is None else wp_prev.detach().float(), ev.get('sigma1'),
+                                   int(cfg['topk_change']), float(cfg['plateau_x_max']))
+            em = self.ksp9_plateau(f)
+        return (em['eP'] > em['eT']).detach().cpu().numpy().astype(bool)
+
+    def online_static_rows(self, W, Wp, ev) -> np.ndarray:
+        """Online phase of a demo's own chunk sequence (diagnostics): row j against row j-1; row 0 static."""
+        st = np.ones(int(W.shape[0]), bool)
+        if W.shape[0] > 1:
+            st[1:] = self.online_static(W[1:], None if Wp is None else Wp[1:], W[:-1],
+                                        None if Wp is None else Wp[:-1], ev)
+        return st
+
+    def _eval_static(self, w_t, wp_t, ev) -> np.ndarray:
+        """Evaluation: a ring buffer of the executing robot's world vectors, one entry per policy call; the entry
+        `world_history_stride` calls back (>= 1 chunk of control steps, set by ksp9.eval.make_engine) is the previous
+        chunk. Reset per episode (prompt / reset). Not a progress memory: only the instantaneous change is used."""
+        stride = max(1, int(getattr(self, 'world_history_stride', 1)))
+        hist = self._w_hist
+        if hist and hist[-1][0].shape != w_t.shape:
+            hist.clear()
+        prev = hist[-stride] if len(hist) >= stride else None
+        st = self.online_static(w_t, wp_t, None if prev is None else prev[0], None if prev is None else prev[1], ev)
+        hist.append((w_t.detach(), None if wp_t is None else wp_t.detach()))
+        del hist[:-stride]
+        return st
+
+    def plateau_localize(self, wt: torch.Tensor, ev: dict, use_ema: bool = False, static=None) -> dict:
         """Spec §15.9.3 / §15.10.2: threshold-free geometric localisation (nearest point on the prompt's path -> p_t,
         k* = floor(p_t), rho_t) in Stage 0 and, by default (localizer: geometric), in Stage 1 and at evaluation.
         localizer: comparator (ablation): the comparator MLP refines it from the geometric distances / rho / p_t - k;
         k* = its first unmet event, rho_t = rho of the nearest point on polyline k* (0 on the last plateau).
                                                                                                     # FABLE-REVIEW"""
-        geo = L.geometric_localize(wt.detach(), ev['pre'].detach(), ev['polylines'], ev.get('polyline_p'))
+        geo = L.geometric_localize(wt.detach(), ev['pre'].detach(), ev['polylines'], ev.get('polyline_p'),
+                                   static=static if self.phase_aware else None)
         K = int(ev['pre'].shape[0])
         if getattr(self, 'ksp9_stage', 1) == 0 or self.geometric_localizer:
             # §15.10.2 default: no comparator, no EMA (stateless); s_k = clip(p_t - k, 0, 1) = how much of event k is
@@ -417,7 +465,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                     p_t=k_star + rho, s=s, s_raw=s_raw, geo=geo)
 
     def read(self, receding: dict, comp: dict, *, mask: Optional[torch.Tensor] = None, need_weights: bool = False,
-             average_attn_weights: bool = False, use_ema: bool = False, world=None):
+             average_attn_weights: bool = False, use_ema: bool = False, world=None, world_prev=None,
+             has_prev=None):
         cfg = self.ksp9_cfg
         prompt_receding_tokens, receding_tokens = self.obs_encoder(receding)
         B = receding_tokens.shape[0]
@@ -429,9 +478,29 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         loc = None
         if self.use_events and cfg['bias'] == 'on':
             ev = comp['ev']
-            wt = self.current_world(receding, mask, world)
+            wt, wpt = self.current_world(receding, mask, world, with_patches=True)
             if getattr(self, 'extractor', 'gates') == 'plateau':
-                loc = self.plateau_localize(wt, ev, use_ema)
+                static = None
+                if self.phase_aware:                                  # §15.11 online phase of the current rows
+                    if self.training:
+                        static = np.ones(int(wt.shape[0]), bool)
+                        if world_prev is not None and world is not None:
+                            # both frames through the SAME deterministic transform (a train-augmentation draw on
+                            # one side only would read as world change); one batched no-grad forward
+                            with torch.no_grad():
+                                img = receding[self.world_key][:, -1]
+                                both = torch.cat([torch.as_tensor(world, device=img.device),
+                                                  torch.as_tensor(world_prev, device=img.device)], 0)
+                                wq, wpq = self.world_vectors(torch.cat([img, img], 0), None, augment=False,
+                                                             world=both)
+                            Bq = int(img.shape[0])
+                            static = self.online_static(wq[:Bq], wpq[:Bq], wq[Bq:], wpq[Bq:], ev)
+                            if has_prev is not None:
+                                static = static | ~np.asarray(has_prev, bool).reshape(-1)
+                    else:
+                        static = self._eval_static(wt, wpt, ev)
+                loc = self.plateau_localize(wt, ev, use_ema, static=static)
+                loc['static'] = static
                 s, s_raw = loc['s'], loc['s_raw']
             else:
                 s = self.ksp9_comp(wt, ev['pre'], ev['post'], ev['reg'])                 # (B, K)
@@ -469,7 +538,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
     def forward_train(self, nobs: dict, *, partner_img: Optional[torch.Tensor] = None,
                       partner_mask: Optional[torch.Tensor] = None, query_mask: Optional[torch.Tensor] = None,
                       diffusion: bool = True, train_cfg: Optional[dict] = None, match_mode: Optional[str] = None,
-                      partner_world=None, query_world=None, static_mask=None):
+                      partner_world=None, query_world=None, static_mask=None, query_world_prev=None,
+                      query_has_prev=None):
         """-> (global_cond or None, losses {name: tensor}, diag {name: float})."""
         tc = C.resolve_train(train_cfg)
         prompt = nobs['prompt']
@@ -483,7 +553,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             return self._forward_train_plateau(nobs, comp, tc, partner_img=partner_img, partner_mask=partner_mask,
                                                partner_world=partner_world, query_mask=query_mask,
                                                query_world=query_world, static_mask=static_mask,
-                                               diffusion=diffusion, match_mode=match_mode)
+                                               diffusion=diffusion, match_mode=match_mode,
+                                               query_world_prev=query_world_prev, query_has_prev=query_has_prev)
         ev = comp['ev']
         W = comp['W']
         losses, diag = {}, {}
@@ -537,7 +608,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         return cond, losses, diag
 
     def _forward_train_plateau(self, nobs, comp, tc, *, partner_img, partner_mask, partner_world, query_mask,
-                               query_world, static_mask, diffusion, match_mode):
+                               query_world, static_mask, diffusion, match_mode, query_world_prev=None,
+                               query_has_prev=None):
         """v9.2 losses (spec §15.3.5): L_seq (both demos) + L_static (pause-inserted chunks of D) + L_inv over plateau
         descriptors (forced monotone -> adaptive mu, unmatched weighted by plateau existence) + L_loc (Stage 1 only:
         the comparator is not trained in Stage 0)."""
@@ -581,7 +653,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             losses['l_inv'] = inv['loss']
             r2p = M.partner_to_prompt(inv['pairs'], int(evb['K_hard']))
             tgt, mk, kh = L.comparator_targets(evb['k'], evb['rho'].detach(), r2p, K)
-            geo = L.geometric_localize(Wb.detach(), ev['pre'].detach(), ev['polylines'], ev.get('polyline_p'))
+            st_b = self.online_static_rows(Wb, Wpb, ev) if self.phase_aware else None
+            geo = L.geometric_localize(Wb.detach(), ev['pre'].detach(), ev['polylines'], ev.get('polyline_p'),
+                                       static=st_b)
             e = geo['k_star'][mk] - kh[mk]
             dp = geo['p_t'][mk] - (kh[mk] + np.asarray(evb['rho'].detach().float().cpu())[mk])
             diag.update(K_partner=float(evb['K_hard']), inv_matched=float(len(inv['pairs'])),
@@ -604,7 +678,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         cond = None
         if diffusion:
             receding = {k: v for k, v in nobs.items() if k != 'prompt'}
-            cond, _, loc = self.read(receding, comp, mask=query_mask, world=query_world)
+            cond, _, loc = self.read(receding, comp, mask=query_mask, world=query_world, world_prev=query_world_prev,
+                                     has_prev=query_has_prev)
+            if loc is not None and loc.get('static') is not None:
+                diag['query_static_frac'] = float(np.mean(loc['static']))
             if loc is not None:
                 diag.update(beta=float(loc['beta'].detach()), k_star_mean=float(np.mean(loc['k_star'])),
                             rho_t_mean=float(loc['rho_t'].detach().mean()))
@@ -634,13 +711,15 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             self.trace = dict(s=loc['s'].detach().float().cpu().numpy(), s_raw=loc['s_raw'].detach().float().cpu().numpy(),
                               pi=loc['pi'].detach().float().cpu().numpy(), k_star=np.asarray(loc['k_star']),
                               rho_t=loc['rho_t'].detach().float().cpu().numpy(), beta=float(loc['beta'].detach()),
-                              p_t=np.asarray(loc['p_t'], np.float64))
+                              p_t=np.asarray(loc['p_t'], np.float64),
+                              static=None if loc.get('static') is None else np.asarray(loc['static'], bool))
         return out, meta
 
     def prompt(self, prompt_dict: dict):
         if self.degenerate:
             return super().prompt(prompt_dict)
         self.ema.reset()
+        self._w_hist.clear()
         comp = self.compile_prompt(prompt_dict, stochastic=False)
         self._cache = comp
         info = dict(n_chunks=int(comp['n']))
@@ -658,6 +737,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         self.trace = None
         self.compiled_info = None
         self.ema.reset()
+        self._w_hist.clear()
 
     def output_shape(self):
         """Native output shape: the v9 read returns exactly the native token layout (current tokens + decoded query
@@ -832,6 +912,8 @@ class KSP9Policy(DiffusionUnetPolicy):
         pmask = prompt_meta.get(MASK_META)
         pworld = prompt_meta.get(WORLD_META)                     # v9.2 robot-invisible renders (ksp9.data)
         qworld = batch.get('ksp9_query_world')
+        qworld_prev = batch.get('ksp9_query_world_prev')         # §15.11: query frame one chunk earlier
+        qhas_prev = batch.get('ksp9_query_has_prev')
         static = prompt_meta.get('ksp9_static')
         if enc.ksp9_cfg['world_mask'] == 'on':
             need_q = sched['diffusion'] and enc.ksp9_cfg['bias'] == 'on'
@@ -860,7 +942,10 @@ class KSP9Policy(DiffusionUnetPolicy):
                                                query_mask=None if qmask is None else qmask.reshape(-1, *qmask.shape[-2:]),
                                                diffusion=bool(sched['diffusion']), train_cfg=c,
                                                match_mode=sched['match_mode'], partner_world=pw,
-                                               query_world=norm_world(qworld, prompt_side=False), static_mask=static)
+                                               query_world=norm_world(qworld, prompt_side=False), static_mask=static,
+                                               query_world_prev=norm_world(qworld_prev, prompt_side=False),
+                                               query_has_prev=None if qhas_prev is None else
+                                               np.asarray(torch.as_tensor(qhas_prev).cpu().numpy(), bool))
         zero = losses['l_inv'] * 0.0
         loss = (float(c['lambda_rec']) * losses['l_rec'] + float(c['lambda_inv']) * losses['l_inv']
                 + losses['l_gate'] + float(c['lambda_loc']) * losses['l_loc']

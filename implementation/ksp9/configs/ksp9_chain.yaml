@@ -7,6 +7,7 @@ encoder:
   world_proj: trainable           # v9.1: the fixed Stage 0 head released with the ViT (initialised to the fixed values)
   extractor: plateau               # v9.2
   localizer: geometric             # §15.10.2: parameter-free localiser, comparator frozen, no L_loc
+  localizer_phase: "on"            # §15.11: still -> plateau vertex, changing -> transit (online 1-chunk phase)
   distance: continuous             # §15.9.2: bias -beta |p_i - p_t|
   world_image: invisible
 train:

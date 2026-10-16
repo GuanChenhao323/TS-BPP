@@ -86,6 +86,7 @@ def window_features(W, Wp=None, topk: int = 8, sigma0: Optional[float] = None, e
     cols = [ds[_window_index(n, o)] for o in (-1, 0, 1)]
     x = xp.stack(cols, -1)
     adj = xp.where(cols[0] < cols[1], cols[0], cols[1])[:, None]            # (N, 1) min of the adjacent changes
+    s1 = None
     if topk and Wp is not None:
         pc = xp.sqrt(xp.xsum((Wp[1:] - Wp[:-1]) ** 2, -1) + 1e-12)            # (N-1, P)
         tk = xp.topk_values(pc, topk, -1)
@@ -93,7 +94,33 @@ def window_features(W, Wp=None, topk: int = 8, sigma0: Optional[float] = None, e
         x = xp.concat([x, saturate(tk[_window_index(n, 0)] / s1, x_max)], -1)
     elif topk:
         x = xp.concat([x, xp.zeros_like_shape((n, topk), W)], -1)
-    return dict(x=x, adj=adj, d=d, sigma0=s0)
+    return dict(x=x, adj=adj, d=d, sigma0=s0, sigma1=s1)
+
+
+def online_features(w_t, w_prev, sigma0: float, Wp_t=None, Wp_prev=None, sigma1: Optional[float] = None,
+                    topk: int = 8, x_max: float = X_MAX):
+    """Spec §15.11 online phase: the emission features of a CURRENT row from its last-chunk change only,
+    d = |w_t - w_{t - 1 chunk}| / sigma0 (sigma0 = the prompt's), the missing neighbours padded with the same value
+    (x = [d, d, d], adjacent statistic d), plus the patch top-k change scaled by the prompt's sigma1.
+    w_t, w_prev (B, d); Wp_t, Wp_prev (B, P, c) or None. -> dict(x (B, 3 [+ topk]), adj (B, 1))."""
+    d = xp.sqrt(xp.xsum((w_t - w_prev) ** 2, -1) + 1e-12)
+    ds = saturate(d / float(sigma0), x_max)
+    x = xp.stack([ds, ds, ds], -1)
+    if topk:
+        if Wp_t is not None and Wp_prev is not None and sigma1:
+            pc = xp.sqrt(xp.xsum((Wp_t - Wp_prev) ** 2, -1) + 1e-12)
+            x = xp.concat([x, saturate(xp.topk_values(pc, topk, -1) / float(sigma1), x_max)], -1)
+        else:
+            x = xp.concat([x, xp.zeros_like_shape((int(ds.shape[0]), topk), ds)], -1)
+    return dict(x=x, adj=ds[:, None])
+
+
+def online_static_gaussian(w_t, w_prev, sigma0: float, log_sig_s: float, log_sig_c: float) -> np.ndarray:
+    """Online phase with the Gaussian emission only (no residual MLP; numpy reference / tests): static iff
+    e^P > e^T on the last-chunk change."""
+    f = online_features(np.asarray(w_t, np.float64), np.asarray(w_prev, np.float64), sigma0, topk=0)
+    eP, eT = gaussian_emissions(f['adj'], log_sig_s, log_sig_c)
+    return np.asarray(eP > eT)
 
 
 def gaussian_emissions(adj, log_sig_s, log_sig_c):
@@ -356,4 +383,4 @@ if torch is not None:
 
 __all__ = ['NEG', 'X_MAX', 'chunk_changes', 'sigma0_of', 'saturate', 'window_features', 'gaussian_emissions', 'kmax_for', 'forward',
            'backward', 'posteriors', 'viterbi', 'plateau_states', 'edges_from_path', 'transit_rho', 'extract',
-           'static_loss', 'pause_plateaus', 'PlateauEmission']
+           'static_loss', 'pause_plateaus', 'online_features', 'online_static_gaussian', 'PlateauEmission']

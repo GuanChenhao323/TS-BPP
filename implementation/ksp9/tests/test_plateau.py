@@ -280,3 +280,45 @@ def test_sigma0_definition_is_configurable():
     assert fn['sigma0'] == pytest.approx(max(np.median(dn[:2]), 0.02 * np.percentile(dn, 90)))
     c = C.resolve({})
     assert c['plateau_sigma0_ends'] == 2 and c['plateau_sigma0_floor_rel'] == 0.02 and c['plateau_pause_frac'] == 0.5
+
+
+# ------------------------------------------------------------------------------------------------ §15.11
+def test_phase_aware_localiser():
+    W, phase = flat_ramp(noise=0.0)
+    ev, _ = gaussian_ev(W)
+    S = ev['pre']
+    lines = L.transit_polylines(W, ev['phase'], ev['k'], S)
+    pv = L.transit_polyline_p(ev['phase'], ev['k'], ev['rho'], ev['K_hard'])
+    tr = ev['phase'] == 1
+    i_last0 = int(np.flatnonzero(tr & (ev['k'] == 0))[-1])
+    i_mid1 = int(np.flatnonzero(tr & (ev['k'] == 1))[1])
+    settle = S[1] + 0.2 * (W[i_last0] - S[1])                         # just after plateau 1 starts, still settling
+    near = S[0] + 0.3 * (W[i_last0 - 2] - S[0])                       # plateau-0 interior row pulled towards the transit
+    pts = np.stack([settle, near, W[i_mid1]])
+    off = L.geometric_localize(pts, S, lines, pv)
+    assert off['p_t'][0] < 1.0 and off['p_t'][1] > 0.0                # unconstrained: both pulled onto transits
+    on = L.geometric_localize(pts, S, lines, pv, static=np.array([True, True, False]))
+    assert on['p_t'][0] == 1.0 and on['k_star'][0] == 1 and on['rho_t'][0] == 0.0      # snaps to S_{k+1}
+    assert on['p_t'][1] == 0.0                                                       # vertex S_0
+    assert on['p_t'][2] == pytest.approx(ev['p'][i_mid1]) and on['rho_t'][2] == pytest.approx(ev['rho'][i_mid1])
+    none = L.geometric_localize(pts, S, lines, pv, static=None)                       # localizer_phase: off
+    assert np.array_equal(none['p_t'], off['p_t']) and none['static'] is None
+    with pytest.raises(ValueError):
+        L.geometric_localize(pts, S, lines, pv, static=np.ones(2, bool))
+
+
+def test_online_phase_from_flat_and_ramping_streams():
+    W, phase = flat_ramp(noise=1e-3)
+    f = Pl.window_features(W, None, topk=0)
+    st = Pl.online_static_gaussian(W[1:], W[:-1], f['sigma0'], 0.0, np.log(4.0))
+    # row j vs row j-1: still exactly where both chunks lie in the same plateau, changing inside every transit
+    same_plateau = (phase[1:] == 0) & (phase[:-1] == 0)
+    moving = phase[1:] == 1
+    assert st[same_plateau].all() and not st[moving].any()
+    feats = Pl.online_features(W[1:], W[:-1], f['sigma0'], topk=4)
+    assert feats['x'].shape == (len(W) - 1, 7) and np.allclose(feats['x'][:, 0], feats['x'][:, 2])
+    assert np.allclose(feats['adj'][:, 0], feats['x'][:, 1]) and (feats['x'][:, 3:] == 0).all()
+    c = C.resolve({})
+    assert c['localizer_phase'] == 'on' and c['localizer_phase_stride_steps'] == 20
+    with pytest.raises(ValueError):
+        C.resolve(dict(localizer_phase='maybe'))

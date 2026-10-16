@@ -17,7 +17,9 @@ v9.2 (extractor: plateau, spec §15.4; ksp9.diagnostics.gate_a_plateau):
     plateau starts T->P reported)
   * plateau-edge Jaccard clean vs pause / speed (training ranges) -> min >= 0.8; speed_0.5 (eval transform) reported
     separately; pause: edges inside the inserted chunks (+-1) excluded on both sides (§15.6.1)
-  * GEOMETRIC localiser (parameter- and threshold-free, §15.9.3) on partner demos D', continuous criteria on
+  * GEOMETRIC localiser (parameter- and threshold-free, §15.9.3; phase-aware §15.11: the partner row's phase from the
+    online 1-chunk emission (gates; localizer_phase on) - oracle Viterbi phase and unconstrained reported as
+    <mode>_obj_* / <mode>_self_*, with the online-vs-Viterbi phase confusion) on partner demos D', continuous criteria on
     dp = p* - p_target (§15.9.4), p_target per --dp-ref (§15.10: object = k_hat + rho_obj from the simulator's object
     state, validation only, default; self = k_hat + the partner's own arc-length rho); both are always reported: frac(|dp| <= 0.25) >= 0.85, wrong plateau frac(|dp| >= 0.75) < 0.10, overshoot
     frac(dp > 0.25) < 0.15, median |dp| reported; integer k* accuracy kept as a reference column
@@ -136,6 +138,7 @@ def run_suite(suite, run_dir, args, device):
     out = {}
     cache = Path(args.out) / f'cache_{suite}'
     plateau = getattr(enc, 'extractor', 'gates') == 'plateau'
+    gate_mode = 'online' if enc.ksp9_cfg.get('localizer_phase', 'on') == 'on' else 'off'   # §15.11
     kinds = ('pause', 'speed', 'speed_0.5') if plateau else ('pause', 'speed')
     wkey = args.world_key
 
@@ -147,6 +150,8 @@ def run_suite(suite, run_dir, args, device):
         rec_tp = rec_ref = rec_pred = 0
         st_tp = st_pred = 0
         loc_rows = []
+        mode_rows = {}                        # §15.11: p*, p_self, p_obj per phase source
+        conf = np.zeros((2, 2), np.int64)     # online static / changing (rows) x Viterbi static / changing (cols)
         for record in records[:args.max_tasks]:
             role = 'train' if split == 'train' else 'test'
             ps = lr.PromptSource(record, shape_meta, roles=[role], cache_dir=cache, time_protocol='r1_post_action')
@@ -161,7 +166,7 @@ def run_suite(suite, run_dir, args, device):
                     cp = pt.chunk_identity(acts)
                     W, Wp = demo_world(policy, ps, i, cp.frames, args.mask_key, device, wkey)
                     ev = enc.events(W, Wp, stochastic=False)
-                    evs[i] = (W, ev, np.asarray(cp.frames, np.int64), ps.episode_uid(i))
+                    evs[i] = (W, ev, np.asarray(cp.frames, np.int64), ps.episode_uid(i), Wp)
                     Ks.append(int(ev['K_hard']))
                     clean_b = edges(ev)
                     for kind in kinds:
@@ -189,18 +194,27 @@ def run_suite(suite, run_dir, args, device):
                 for a, b in zip(idxs, idxs[1:] + idxs[:1]):
                     if a == b:
                         continue
-                    (Wa_, ea, _, _), (Wb_, eb, frames_b, uid_b) = evs[a], evs[b]
+                    (Wa_, ea, _, _, _), (Wb_, eb, frames_b, uid_b, Wpb_) = evs[a], evs[b]
                     # matching as at the END of training (v9.1 curriculum: hungarian_adaptive)
                     tcm = dict(tc, lambda_state=float(tc.get('plateau_lambda_state', 0.0))) if plateau else tc
                     inv = M.inv_loss(ea, eb, tcm, Wa_, Wb_, mode=C.match_mode_at(int(tc['stage']), 1.0, tc))
                     r2p = M.partner_to_prompt(inv['pairs'], int(eb['K_hard']))
                     tgt, mk, kh = L.comparator_targets(eb['k'], eb['rho'], r2p, int(ea['K_hard']))
                     rho_b = np.asarray(eb['rho'].detach().float().cpu() if hasattr(eb['rho'], 'detach') else eb['rho'])
-                    if plateau:                       # spec §15.9.3: threshold-free nearest point on the prompt path
-                        geo = L.geometric_localize(Wb_.detach().float().cpu().numpy(),
-                                                   ea['pre'].detach().float().cpu().numpy(), ea['polylines'],
-                                                   ea.get('polyline_p'))
-                        kstar, pstar = np.asarray(geo['k_star']), np.asarray(geo['p_t'])
+                    modes = {}
+                    if plateau:                       # spec §15.9.3 / §15.11: nearest point on the prompt path
+                        # phase of the partner rows: online (1-chunk emission, prompt's sigma0; gates), oracle (the
+                        # row's own Viterbi phase; upper bound), off (unconstrained, §15.9)
+                        st_on = enc.online_static_rows(Wb_, Wpb_, ea)
+                        st_or = np.asarray(eb['phase']) == 0
+                        conf += np.asarray([[np.sum(st_on[mk] & st_or[mk]), np.sum(st_on[mk] & ~st_or[mk])],
+                                            [np.sum(~st_on[mk] & st_or[mk]), np.sum(~st_on[mk] & ~st_or[mk])]])
+                        for mode, st in (('online', st_on), ('oracle', st_or), ('off', None)):
+                            geo = L.geometric_localize(Wb_.detach().float().cpu().numpy(),
+                                                       ea['pre'].detach().float().cpu().numpy(), ea['polylines'],
+                                                       ea.get('polyline_p'), static=st)
+                            modes[mode] = (np.asarray(geo['k_star']), np.asarray(geo['p_t']))
+                        kstar, pstar = modes[gate_mode]
                     else:
                         s = enc.ksp9_comp(Wb_, ea['pre'], ea['post'], ea['reg'])
                         loc = L.localize(Wb_, s, ea['pre'], ea['post'])
@@ -214,6 +228,10 @@ def run_suite(suite, run_dir, args, device):
                                                np.asarray(eb['k']))
                     loc_rows += [(int(kstar[r]), int(kh[r]), float(pstar[r]), float(kh[r] + rho_b[r]),
                                   float(kh[r] + rho_obj[r])) for r in np.flatnonzero(mk)]
+                    for mode, (ks_, ps_) in modes.items():
+                        mode_rows.setdefault(mode, []).extend(
+                            (float(ps_[r]), float(kh[r] + rho_b[r]), float(kh[r] + rho_obj[r]))
+                            for r in np.flatnonzero(mk))
             ps.close()
         e = np.asarray([r[0] - r[1] for r in loc_rows]) if loc_rows else np.zeros(0)
         lr_ = np.asarray([r[2:] for r in loc_rows], np.float64).reshape(-1, 3)       # p*, p_self, p_obj
@@ -235,6 +253,16 @@ def run_suite(suite, run_dir, args, device):
                           **{f'self_{k}': v for k, v in G.dp_metrics(dp_self).items()},
                           **G.object_ref_metrics(lr_[:, 0], lr_[:, 1], lr_[:, 2]))
         if plateau:
+            for mode, rws in mode_rows.items():            # every phase source, against both references
+                arr = np.asarray(rws, np.float64).reshape(-1, 3)
+                fin = np.isfinite(arr[:, 2])
+                out[split].update({f'{mode}_obj_{k}': v for k, v in G.dp_metrics(arr[fin, 0] - arr[fin, 2]).items()})
+                out[split].update({f'{mode}_self_{k}': v for k, v in G.dp_metrics(arr[:, 0] - arr[:, 1]).items()})
+            n_conf = max(1, int(conf.sum()))
+            out[split].update(phase_gate=gate_mode, phase_confusion=conf.tolist(),
+                              phase_agreement=float(np.trace(conf)) / n_conf,
+                              phase_online_static_frac=float(conf[0].sum()) / n_conf,
+                              phase_viterbi_static_frac=float(conf[:, 0].sum()) / n_conf)
             out[split].update(K_teacher=G.k_histogram(Kt),
                               K_exact_match=(float(sum(Kexact)) / len(Kexact)) if Kexact else None,
                               jaccard_speed_0_5=float(np.mean(jac['speed_0.5'])) if jac['speed_0.5'] else None,
@@ -304,6 +332,8 @@ def main():
                      recall=pick('train', 'teacher_recall'), precision=pick('train', 'teacher_precision'),
                      precision_starts=pick('train', 'teacher_precision_starts'),
                      dp_ref=pick('train', 'dp_ref', agg=lambda v: ','.join(sorted(set(v)))),
+                     **{f'{m}_obj_dp_within{sfx}': pick(sp, f'{m}_obj_dp_within')
+                        for m in ('online', 'oracle', 'off') for sp, sfx in (('train', ''), ('test', '_heldout'))},
                      obj_within_star=pick('train', 'obj_within_star'), obj_within_self=pick('train', 'obj_within_self'),
                      obj_within_star_heldout=pick('test', 'obj_within_star'),
                      obj_within_self_heldout=pick('test', 'obj_within_self'),

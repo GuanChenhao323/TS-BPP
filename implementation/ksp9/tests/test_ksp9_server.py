@@ -154,6 +154,8 @@ def _batch(seed=0, n=N_CHUNKS, with_masks=False, with_world=False, static=False)
     if with_world:
         prompt['metadata']['ksp9_world'] = worlds(n, seed)
         batch['ksp9_query_world'] = worlds(B, seed + 1)
+        batch['ksp9_query_world_prev'] = worlds(B, seed + 1)                # §15.11: same view one chunk earlier
+        batch['ksp9_query_has_prev'] = torch.as_tensor([False] + [True] * (B - 1))
         batch.setdefault('ksp9_partner', {'agentview_rgb': torch.rand(n + 2, 3, 224, 224)})
         batch['ksp9_partner']['world'] = worlds(n + 2, seed + 2)
     if static:                                                       # (n,) bool, as ksp9.data ships it
@@ -401,3 +403,8 @@ def test_v92_stage1_geometric_localizer_default_has_no_comparator_or_l_loc():
         enc(dict(obs))
     tr = enc.trace
     assert tr['p_t'].shape == (B,) and np.allclose(np.floor(tr['p_t'] + 1e-9), tr['k_star'])
+    assert tr['static'] is not None and tr['static'].all()           # first call of the episode: no previous chunk
+    enc.world_history_stride = 1
+    with torch.no_grad():
+        enc(dict(obs))                                               # identical world -> still -> plateau vertex
+    assert enc.trace['static'].all() and np.allclose(enc.trace['p_t'], np.round(enc.trace['p_t']))

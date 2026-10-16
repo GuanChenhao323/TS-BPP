@@ -212,8 +212,20 @@ Opus decide; the smoke checkpoint can be re-evaluated, the localiser has no para
 passes, Chain 7-epoch main training. g6 / g7 → the p_obj diagnostic and the BPP 2-epoch reference. The two Combination
 baselines (≈ 10 h) never block the method line: on 1010 if approved, otherwise after the Chain main training.
 
+**Phase 1 addendum 3 — phase-aware localiser (spec §15.11, code ≥ `ksp9: phase-aware nearest-point localiser …`).**
+Still rows snap to the nearest plateau vertex (p = k), changing rows to the nearest transit point (p = k + ρ); the
+phase comes ONLINE from the plateau emission on the row's last-chunk world change (prompt's σ₀; no progress memory;
+eval keeps a one-chunk ring buffer, reset per episode; training reads the query frame 20 steps earlier).
+`localizer_phase: off` = the §15.9 unconstrained ablation. Re-run G-a (`--dp-ref object`, v92c checkpoints) and
+`k9_loc_errors.py --world-sidecar …` on **g6 / g7 in parallel with the smoke**: the gate uses the online phase; also
+report `oracle_*` (Viterbi phase, upper bound), `off_*` (unconstrained) and the online-vs-Viterbi phase confusion,
+per class as before. **If Chain still fails frac(|p* − p_obj| ≤ 0.25) ≥ 0.85 with the online phase, stop the
+smoke** and report. Commit `docs/collaboration/results/K9_P1g_phase_aware.md`.
+
 ### Phase 2 — Stage 1 Chain 2-epoch smoke → gate G-b (≈ 12 GPU·h)
-Released now (§15.10.3), in parallel with the p_obj diagnostic. **Re-prepare** `k9_s1_chain_smoke` at the current head
+Starts as soon as the §15.11 commit is pushed (do not wait for the G-a re-run above). Re-prepare at that head; the
+resolved config must show `localizer: geometric`, `localizer_phase: on`, `distance: continuous`; the train log
+shows `query_static_frac` and the eval trace `static` / `p_t`. **Re-prepare** `k9_s1_chain_smoke` at the current head
 (the `ksp9_chain` config now names `localizer: geometric` and `distance: continuous`; check the prepared
 `run.json` / resolved config shows them): Stage 1 localises with the parameter-free geometric localiser (comparator
 frozen, no L_loc), losses L_diff + L_seq + L_static + L_inv; the eval trace logs p_t from the geometric localiser.

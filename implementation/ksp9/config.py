@@ -65,6 +65,9 @@ DEFAULT_KSP9: Dict = dict(
     pe_k_freqs=8, pe_rho_freqs=8, pe_scale=1.0,
     # ---- attention bias (§2b.5)
     distance='continuous',         # §15.9.2: |p_i - p_t|, p = k + rho; 'split' = §2b.5 a|dk| + b|drho|[same k]
+    localizer_phase='on',          # §15.11: phase-aware nearest point (still -> plateau vertex, changing -> transit
+                                   # polyline; online phase from the last-chunk change); 'off' = unconstrained ablation
+    localizer_phase_stride_steps=20,   # history used by the online phase: one chunk (20 control steps)
     localizer='geometric',         # §15.10.2 (plateau extractor): Stage 1 localises with the parameter-free geometric
                                    # localiser, comparator MLP frozen and L_loc off; 'comparator' = the ablation
     dist_a=1.0, dist_b=0.5,        # split distance only
@@ -123,6 +126,8 @@ def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dic
         raise ValueError("ksp9.world_image must be 'invisible' or 'masked'")
     if base.get('distance', 'continuous') not in ('continuous', 'split'):
         raise ValueError("ksp9.distance must be 'continuous' or 'split'")
+    if base.get('localizer_phase', 'on') not in ('on', 'off'):
+        raise ValueError("ksp9.localizer_phase must be 'on' or 'off'")
     if base.get('localizer', 'geometric') not in ('geometric', 'comparator'):
         raise ValueError("ksp9.localizer must be 'geometric' or 'comparator'")
     if base.get('world_proj', 'trainable') not in ('fixed', 'trainable', 'learned_v90'):

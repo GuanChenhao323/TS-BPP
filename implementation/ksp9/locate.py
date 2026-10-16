@@ -145,14 +145,18 @@ def _nearest_on_polyline(p: np.ndarray, line: np.ndarray, pv: Optional[np.ndarra
     return (float(d[0]), float(val[0])) if single else (d, val)
 
 
-def geometric_localize(w_t, S, polylines: List[np.ndarray], polyline_p: Optional[List[np.ndarray]] = None) -> Dict:
+def geometric_localize(w_t, S, polylines: List[np.ndarray], polyline_p: Optional[List[np.ndarray]] = None,
+                       static=None) -> Dict:
     """Parameter-free, threshold-free, stateless localisation (spec §15.9.3): the nearest point of w_t on the prompt's
     whole path - plateau vertices S_k (p = k) joined by the transit polylines through the prompt's own world vectors
     (p = k + rho_i at each vertex, linear in between) - gives p_t; k* = floor(p_t), rho_t = p_t - k*.
     w_t (B, d); S (K, d); polylines (K-1) of transit_polylines; polyline_p (K-1) of transit_polyline_p (default: the
     polyline's own arc-length fraction). -> dict(p_t (B,), k_star (B,), rho_t (B,), d_vertex (B, K) |w_t - S_k|,
     d_poly (B, K-1) distance to polyline k -> k+1, p_poly (B, K-1) p of the nearest point on it, rho_poly (B, K-1)
-    = p_poly - k)."""
+    = p_poly - k).
+    static (B,) bool (spec §15.11, phase-aware; None = unconstrained, `localizer_phase: off`): a STILL row snaps to the
+    nearest plateau vertex (p_t = k, rho_t = 0), a CHANGING row takes the nearest point on the transit polylines only
+    (p_t = k + rho)."""
     w = np.asarray(xp.to_numpy(w_t), np.float64)
     Sn = np.asarray(xp.to_numpy(S), np.float64)
     B, K = len(w), len(Sn)
@@ -168,10 +172,16 @@ def geometric_localize(w_t, S, polylines: List[np.ndarray], polyline_p: Optional
         p_t = pT[np.arange(B), best]
     else:
         p_t = np.zeros(B)
+    if static is not None:
+        st = np.asarray(xp.to_numpy(static), bool).reshape(-1)
+        if len(st) != B:
+            raise ValueError(f'static has {len(st)} rows, w_t has {B}')
+        p_t = np.where(st, dV.argmin(1).astype(np.float64) if K else 0.0, p_t)
     k_star = np.clip(np.floor(p_t + 1e-9), 0, max(K - 1, 0)).astype(np.int64)
     rho_t = np.clip(p_t - k_star, 0.0, 1.0)
     return dict(p_t=p_t, k_star=k_star, rho_t=rho_t, d_vertex=dV, d_poly=dT, p_poly=pT,
-                rho_poly=np.clip(pT - np.arange(nT)[None], 0.0, 1.0))
+                rho_poly=np.clip(pT - np.arange(nT)[None], 0.0, 1.0),
+                static=None if static is None else np.asarray(xp.to_numpy(static), bool).reshape(-1))
 
 
 def geometric_features(geo: Dict, scale: float = 1.0) -> np.ndarray:

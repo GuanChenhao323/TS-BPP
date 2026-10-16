@@ -53,6 +53,7 @@ DEFAULT_DATA9 = dict(
     # logical frame of a query row's CURRENT (last) obs frame = sampler row 'within' + query_frame_offset; measured
     # deterministically by tools/ksp9/checks/k9_p0_data_checks.py check q (spec §14.5), which fails on a mismatch
     query_frame_offset=0,
+    phase_stride_steps=20,         # §15.11: the query row's previous-chunk world view (online phase of the localiser)
     mask_key='agentview_robot_mask',   # FABLE-REVIEW: confirm the data256 HDF5 key
     world_key='agentview_rgb',
     max_open_files=16,
@@ -304,6 +305,16 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
             qm = [reader.read(str(self._episode_uids[int(ep)]), [min(int(t) + off, int(lengths[tk]) - 1)])[0]
                   for t, ep, tk in trip]
             batch['ksp9_query_world' if self._world is not None else 'ksp9_query_mask'] = torch.as_tensor(np.stack(qm))
+            if self._world is not None:
+                # §15.11 online phase: the same row's world view one chunk (20 steps) earlier; rows without one are
+                # treated as still (episode start)
+                stride = int(self.cfg9.get('phase_stride_steps', 20))
+                cur = np.asarray([min(int(t) + off, int(lengths[tk]) - 1) for t, ep, tk in trip], np.int64)
+                prev = cur - stride
+                qp = [self._world.read(str(self._episode_uids[int(ep)]), [max(int(f), 0)])[0]
+                      for f, (_, ep, _) in zip(prev, trip)]
+                batch['ksp9_query_world_prev'] = torch.as_tensor(np.stack(qp))
+                batch['ksp9_query_has_prev'] = torch.as_tensor(prev >= 0)
         if self.cfg9['partner']:
             part = self._partner(task_name, prompt_episode)
             if part is not None:

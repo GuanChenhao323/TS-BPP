@@ -159,6 +159,8 @@ def summarize_trace(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[str,
                beta=np.asarray([float(r['beta']) for r in rows], np.float32))
     if rows and 'p_t' in rows[0]:                       # v9.2 §15.9: continuous task coordinate p_t = k* + rho_t
         out['p_t'] = np.asarray([float(np.asarray(r['p_t']).reshape(-1)[b]) for r in rows], np.float32)
+    if rows and rows[0].get('static') is not None:      # §15.11 online phase per call
+        out['static'] = np.asarray([bool(np.asarray(r['static']).reshape(-1)[b]) for r in rows], bool)
     for key in ('s', 's_raw', 'pi'):
         if rows and key in rows[0]:
             out[key] = np.stack([np.asarray(r[key])[b] for r in rows]).astype(np.float32)
@@ -358,6 +360,11 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
             super().__init__(runner, policy, **kw)
             self.recorder = _Recorder(policy, self)
             self.policy = self.recorder
+            # §15.11 online phase: the encoder compares w_t with the call >= one chunk (20 control steps) back
+            enc = policy.obs_encoder
+            steps = int((getattr(enc, 'ksp9_cfg', None) or {}).get('localizer_phase_stride_steps', 20))
+            H = max(1, int(getattr(runner, 'exec_action_horizon', 1) or 1))
+            enc.world_history_stride = max(1, -(-steps // H))
 
         def run_batch(self, init_indices, prompt_batch, trial_cfgs, **kw):
             self.recorder.__dict__['calls'] = []
