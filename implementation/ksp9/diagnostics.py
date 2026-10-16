@@ -202,6 +202,69 @@ def dp_metrics(dp) -> Dict:
                 dp_undershoot=float((d < -t['dp_tol']).mean()), dp_n=int(len(d)))
 
 
+def object_rho(track, frames: Sequence[int], phase: Sequence[int], kk: Sequence[int], joint_scale: float = 1.0,
+               eps: float = 1e-6) -> np.ndarray:
+    """Object-state progress reference rho_obj per chunk of a demo (spec §15.10, VALIDATION ONLY - simulator state,
+    never a model input). For each Viterbi transit (chunks s..e, segment k) the window runs from the frame of chunk
+    s-1 (last plateau chunk) to the frame of chunk e+1 (first chunk of the next plateau), like transit_rho; the mover is
+    the object (position, m) or articulation joint (value x joint_scale; drawers: m) with the largest net
+    displacement over the window; rho_obj(j) = its path length from the window start to the frame of chunk j / its
+    total path length over the window. Plateau chunks 0; NaN when nothing moves in the window.     # FABLE-REVIEW
+    track: WorldTrack-like (obj_pos (T, O, 3), joints (T, J)); frames (N,) logical frame of every chunk."""
+    pos = np.asarray(track.obj_pos, np.float64)
+    T = pos.shape[0]
+    J = np.asarray(track.joints, np.float64).reshape(T, -1) * float(joint_scale)
+    fr = np.clip(np.asarray(frames, np.int64), 0, T - 1)
+    ph, k = np.asarray(phase), np.asarray(kk)
+    n = len(ph)
+    out = np.zeros(n)
+    i = 0
+    while i < n:
+        if ph[i] != 1:
+            i += 1
+            continue
+        s = i
+        while i < n and ph[i] == 1:
+            i += 1
+        e = i - 1
+        lo, hi = fr[max(s - 1, 0)], fr[min(e + 1, n - 1)]
+        if hi <= lo:
+            out[s:e + 1] = np.nan
+            continue
+        paths = [pos[lo:hi + 1, o] for o in range(pos.shape[1])] + [J[lo:hi + 1, q:q + 1] for q in range(J.shape[1])]
+        disp = [float(np.linalg.norm(pth[-1] - pth[0])) for pth in paths]
+        if not paths or max(disp) <= eps:
+            out[s:e + 1] = np.nan
+            continue
+        pth = paths[int(np.argmax(disp))]
+        cum = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pth, axis=0), axis=-1))])
+        total = cum[-1]
+        for j in range(s, e + 1):
+            out[j] = np.clip(cum[min(max(fr[j] - lo, 0), len(cum) - 1)] / total, 0.0, 1.0) if total > eps else np.nan
+    return out
+
+
+def object_ref_metrics(p_star, p_self, p_obj, tol: float = 0.25) -> Dict:
+    """Localiser vs the object-state reference (spec §15.10): frac(|p* - p_obj| <= tol), frac(|p_self - p_obj| <=
+    tol), medians of both, sign of p* - p_obj (fractions beyond +-tol, signed median); rows with undefined p_obj are
+    counted and excluded."""
+    ps, pf, po = (np.asarray(x, np.float64).reshape(-1) for x in (p_star, p_self, p_obj))
+    ok = np.isfinite(po)
+    out = dict(obj_n=int(ok.sum()), obj_undefined=int((~ok).sum()))
+    if not ok.any():
+        return dict(out, obj_within_star=None, obj_within_self=None, obj_median_star=None, obj_median_self=None,
+                    obj_over_star=None, obj_under_star=None, obj_signed_median_star=None)
+    d_star, d_self = ps[ok] - po[ok], pf[ok] - po[ok]
+    return dict(out, obj_within_star=float((np.abs(d_star) <= tol).mean()),
+                obj_within_self=float((np.abs(d_self) <= tol).mean()),
+                obj_median_star=float(np.median(np.abs(d_star))), obj_median_self=float(np.median(np.abs(d_self))),
+                obj_over_star=float((d_star > tol).mean()), obj_under_star=float((d_star < -tol).mean()),
+                obj_signed_median_star=float(np.median(d_star)))
+
+
+DP_REFS = ('object', 'self')
+
+
 def gate_a_plateau(stats: Dict) -> Dict:
     """v9.2 G-a (spec §15.4, localisation criteria §15.9.4). stats: K_median_{chain,combination}[_heldout],
     K_teacher_median_*, jaccard (min over pause / speed, training ranges), recall (plateau edges vs teacher boundaries,
@@ -226,9 +289,12 @@ def gate_a_plateau(stats: Dict) -> Dict:
         dp_within=stats.get('dp_within') is not None and stats['dp_within'] >= t['dp_within'],
         dp_wrong_plateau=stats.get('dp_wrong') is not None and stats['dp_wrong'] < t['dp_wrong_max'],
         dp_overshoot=stats.get('dp_overshoot') is not None and stats['dp_overshoot'] < t['dp_overshoot_max'])
-    out = dict(passed=all(checks.values()), checks=checks, thresholds=t,
+    out = dict(passed=all(checks.values()), checks=checks, thresholds=t, dp_ref=stats.get('dp_ref', 'self'),
                reference=dict(k_acc=stats.get('k_acc'), overshoot_k=stats.get('overshoot'),
                               dp_median=stats.get('dp_median')))
+    if stats.get('dp_ref') == 'object':
+        out['note'] = 'dp_ref=object: simulator object-state reference, validation only (spec §15.10)'
+
     if stats.get('jaccard_speed_0_5') is not None:
         out['speed_0_5_jaccard'] = stats['jaccard_speed_0_5']
     return out
@@ -280,4 +346,5 @@ def write_report(out_dir, name: str, stats: Dict, gate: Optional[Dict] = None) -
 __all__ = ['GA', 'GB', 'boundary_match', 'recall_precision', 'boundary_jaccard', 'map_boundaries',
            'teacher_boundary_chunks', 'k_histogram', 'inserted_attention_mass', 'gate_a', 'gate_b', 'write_report',
            'GA_PLATEAU', 'plateau_starts', 'gate_a_plateau', 'pause_excluded_jaccard', 'teacher_transit_frames',
-           'classify_pauses', 'pause_trial_class', 'check_vit_input', 'CLIP_NORMALISED_RANGE', 'dp_metrics']
+           'classify_pauses', 'pause_trial_class', 'check_vit_input', 'CLIP_NORMALISED_RANGE', 'dp_metrics',
+           'object_rho', 'object_ref_metrics', 'DP_REFS']

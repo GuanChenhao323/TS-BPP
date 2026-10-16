@@ -18,7 +18,8 @@ v9.2 (extractor: plateau, spec §15.4; ksp9.diagnostics.gate_a_plateau):
   * plateau-edge Jaccard clean vs pause / speed (training ranges) -> min >= 0.8; speed_0.5 (eval transform) reported
     separately; pause: edges inside the inserted chunks (+-1) excluded on both sides (§15.6.1)
   * GEOMETRIC localiser (parameter- and threshold-free, §15.9.3) on partner demos D', continuous criteria on
-    dp = p* - p_target (§15.9.4): frac(|dp| <= 0.25) >= 0.85, wrong plateau frac(|dp| >= 0.75) < 0.10, overshoot
+    dp = p* - p_target (§15.9.4), p_target per --dp-ref (§15.10: object = k_hat + rho_obj from the simulator's object
+    state, validation only, default; self = k_hat + the partner's own arc-length rho); both are always reported: frac(|dp| <= 0.25) >= 0.85, wrong plateau frac(|dp| >= 0.75) < 0.10, overshoot
     frac(dp > 0.25) < 0.15, median |dp| reported; integer k* accuracy kept as a reference column
   World images: obs/<--world-key> robot-invisible renders when the run uses world_image: invisible (fallback: masks,
   with a warning); images are normalised with the policy's prompt normaliser as in training.
@@ -160,7 +161,7 @@ def run_suite(suite, run_dir, args, device):
                     cp = pt.chunk_identity(acts)
                     W, Wp = demo_world(policy, ps, i, cp.frames, args.mask_key, device, wkey)
                     ev = enc.events(W, Wp, stochastic=False)
-                    evs[i] = (W, ev)
+                    evs[i] = (W, ev, np.asarray(cp.frames, np.int64), ps.episode_uid(i))
                     Ks.append(int(ev['K_hard']))
                     clean_b = edges(ev)
                     for kind in kinds:
@@ -188,7 +189,7 @@ def run_suite(suite, run_dir, args, device):
                 for a, b in zip(idxs, idxs[1:] + idxs[:1]):
                     if a == b:
                         continue
-                    (Wa_, ea), (Wb_, eb) = evs[a], evs[b]
+                    (Wa_, ea, _, _), (Wb_, eb, frames_b, uid_b) = evs[a], evs[b]
                     # matching as at the END of training (v9.1 curriculum: hungarian_adaptive)
                     tcm = dict(tc, lambda_state=float(tc.get('plateau_lambda_state', 0.0))) if plateau else tc
                     inv = M.inv_loss(ea, eb, tcm, Wa_, Wb_, mode=C.match_mode_at(int(tc['stage']), 1.0, tc))
@@ -206,18 +207,33 @@ def run_suite(suite, run_dir, args, device):
                         kstar = np.asarray(loc['k_star'])
                         pstar = kstar + loc['rho_t'].detach().float().cpu().numpy()
                     # (k*, k_hat, p*, p_target = k_hat + rho' of the partner row mapped to the prompt)
-                    loc_rows += [(int(kstar[r]), int(kh[r]), float(pstar[r]), float(kh[r] + rho_b[r]))
-                                 for r in np.flatnonzero(mk)]
+                    # §15.10 object-state reference (validation only): p_obj = k_hat + rho_obj of the partner row
+                    rho_obj = np.full(len(rho_b), np.nan)
+                    if plateau and sidecar is not None and uid_b in sidecar:
+                        rho_obj = G.object_rho(sidecar.track(uid_b), frames_b, np.asarray(eb['phase']),
+                                               np.asarray(eb['k']))
+                    loc_rows += [(int(kstar[r]), int(kh[r]), float(pstar[r]), float(kh[r] + rho_b[r]),
+                                  float(kh[r] + rho_obj[r])) for r in np.flatnonzero(mk)]
             ps.close()
-        e = np.asarray([p - t for p, t, _, _ in loc_rows]) if loc_rows else np.zeros(0)
-        dp = np.asarray([p - t for _, _, p, t in loc_rows]) if loc_rows else np.zeros(0)
+        e = np.asarray([r[0] - r[1] for r in loc_rows]) if loc_rows else np.zeros(0)
+        lr_ = np.asarray([r[2:] for r in loc_rows], np.float64).reshape(-1, 3)       # p*, p_self, p_obj
+        dp_self = lr_[:, 0] - lr_[:, 1]
+        has_obj = np.isfinite(lr_[:, 2])
+        ref = args.dp_ref
+        if ref == 'object' and len(lr_) and not has_obj.any():
+            print(f'WARNING G-a ({suite}/{split}): dp_ref=object but no object-state reference (no sidecar rows): '
+                  f'dp_ref=self used')
+            ref = 'self'
+        dp = dp_self if ref == 'self' else (lr_[has_obj, 0] - lr_[has_obj, 2])
         out[split] = dict(K=G.k_histogram(Ks), jaccard_pause=float(np.mean(jac['pause'])) if jac['pause'] else None,
                           jaccard_speed=float(np.mean(jac['speed'])) if jac['speed'] else None,
                           teacher_recall=rec_tp / rec_ref if rec_ref else None,
                           teacher_precision=rec_tp / rec_pred if rec_pred else None,
                           k_acc=float((e == 0).mean()) if len(e) else None,              # reference column
                           overshoot=float((e > 0).mean()) if len(e) else None, loc_rows=int(len(e)),
-                          **G.dp_metrics(dp))                                            # §15.9.4 criteria
+                          dp_ref=ref, **G.dp_metrics(dp),                              # §15.9.4 criteria
+                          **{f'self_{k}': v for k, v in G.dp_metrics(dp_self).items()},
+                          **G.object_ref_metrics(lr_[:, 0], lr_[:, 1], lr_[:, 2]))
         if plateau:
             out[split].update(K_teacher=G.k_histogram(Kt),
                               K_exact_match=(float(sum(Kexact)) / len(Kexact)) if Kexact else None,
@@ -243,6 +259,10 @@ def main():
     ap.add_argument('--normalize', choices=('prompt', 'none'), default='prompt',
                     help="prompt: the training prompt normaliser + assertion that the ViT input is CLIP-normalised "
                          "(fails loudly); none: raw [0, 1] images as in P1b (comparison only)")
+    ap.add_argument('--dp-ref', choices=('object', 'self'), default='object',
+                    help="§15.10: reference of dp for the localisation criteria. object (default, SIMULATION "
+                         "VALIDATION ONLY): p_obj = k_hat + rho_obj from the object-state sidecar; self: k_hat + the "
+                         "partner's own arc-length rho (§15.9)")
     ap.add_argument('--demos-per-task', type=int, default=5)
     ap.add_argument('--max-tasks', type=int, default=10 ** 6)
     ap.add_argument('--device', default='cuda:0')
@@ -283,6 +303,10 @@ def main():
                      jaccard_speed_0_5=pick('train', 'jaccard_speed_0_5'),
                      recall=pick('train', 'teacher_recall'), precision=pick('train', 'teacher_precision'),
                      precision_starts=pick('train', 'teacher_precision_starts'),
+                     dp_ref=pick('train', 'dp_ref', agg=lambda v: ','.join(sorted(set(v)))),
+                     obj_within_star=pick('train', 'obj_within_star'), obj_within_self=pick('train', 'obj_within_self'),
+                     obj_within_star_heldout=pick('test', 'obj_within_star'),
+                     obj_within_self_heldout=pick('test', 'obj_within_self'),
                      dp_median=pick('train', 'dp_median', agg=max), dp_within=pick('train', 'dp_within'),
                      dp_wrong=pick('train', 'dp_wrong', agg=max), dp_overshoot=pick('train', 'dp_overshoot', agg=max),
                      dp_median_heldout=pick('test', 'dp_median', agg=max), dp_within_heldout=pick('test', 'dp_within'),

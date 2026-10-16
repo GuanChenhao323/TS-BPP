@@ -184,3 +184,44 @@ def test_dp_metrics_on_synthetic_errors():
     assert m['dp_n'] == 100 and m['dp_within'] == 0.94 and m['dp_wrong'] == 0.03 and m['dp_overshoot'] == 0.03
     assert m['dp_undershoot'] == 0.03 and m['dp_median'] == 0.0
     assert G.dp_metrics([])['dp_within'] is None
+
+
+class _MoveTrack:
+    """Object 0 carried 0.3 m along x with an ease-in / ease-out (slow start, fast middle) over frames 40-79; a drawer
+    joint opens 0.15 m over frames 120-139; object 1 never moves."""
+
+    def __init__(self, T=200):
+        self.obj_pos = np.zeros((T, 2, 3))
+        u = (1 - np.cos(np.linspace(0, np.pi, 41))) / 2
+        self.obj_pos[40:81, 0, 0] = 0.3 * u
+        self.obj_pos[81:, 0, 0] = 0.3
+        self.joints = np.zeros((T, 1))
+        self.joints[120:141, 0] = np.linspace(0, 0.15, 21)
+        self.joints[141:, 0] = 0.15
+        self.obj_quat = np.tile([1.0, 0, 0, 0], (T, 2, 1))
+        self.held = np.zeros((T, 2), bool)
+
+
+def test_object_rho_reference():
+    frames = np.arange(10) * 20                                       # chunk j shows frame 20 j
+    phase = np.array([0, 0, 1, 1, 0, 0, 1, 0, 0, 0])                  # transits: chunks 2-3 (frames 40, 60), chunk 6
+    kk = np.array([0, 0, 0, 0, 1, 1, 1, 2, 2, 2])
+    r = G.object_rho(_MoveTrack(), frames, phase, kk)
+    assert (r[phase == 0] == 0).all()
+    # transit 0 window: frame 20 (chunk 1) .. frame 80 (chunk 4); object 0 path length fraction at frames 40 / 60
+    assert r[2] == pytest_approx(0.0) and r[3] == pytest_approx(0.5)
+    # transit 1 window: frame 100 .. 140: the drawer joint (0.15) is the mover; frame 120 -> 0 of its path
+    assert r[6] == pytest_approx(0.0)
+    r2 = G.object_rho(_MoveTrack(), frames + 10, phase, kk)           # frame 130 -> half of the drawer stroke
+    assert r2[6] == pytest_approx(0.5)
+    still = _MoveTrack(); still.obj_pos[:] = 0; still.joints[:] = 0
+    assert np.isnan(G.object_rho(still, frames, phase, kk)[phase == 1]).all()
+    m = G.object_ref_metrics([1.0, 1.4, 2.0, 0.5], [1.3, 1.4, 2.0, 0.5], [1.0, 1.5, np.nan, 0.1])
+    assert m['obj_n'] == 3 and m['obj_undefined'] == 1
+    assert m['obj_within_star'] == pytest_approx(2 / 3) and m['obj_within_self'] == pytest_approx(1 / 3)
+    assert m['obj_over_star'] == pytest_approx(1 / 3) and m['obj_under_star'] == 0.0
+
+
+def pytest_approx(x):
+    import pytest
+    return pytest.approx(x, abs=1e-9)

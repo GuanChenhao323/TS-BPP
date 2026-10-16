@@ -1,6 +1,8 @@
 """Where do the geometric localiser's k* errors fall? (diagnostic for G-a §15.4 / §15.9, v9.2 plateau extractor)
 §15.9: the localiser is the threshold-free nearest point on the prompt path; every row also carries p*, p_target and
 dp = p* - p_target, summarised with ksp9.diagnostics.dp_metrics (rows with |dp| > 0.25 by class: dp_far_by_class).
+§15.10: with --world-sidecar every row also carries p_obj = k_hat + rho_obj (object-state reference, validation only);
+object_ref / object_ref_by_class report frac(|p* - p_obj| <= 0.25) vs frac(|p_self - p_obj| <= 0.25), medians, sign.
 
 Re-runs ONLY the localiser part of tools/ksp9/k9_gate_a.py (same checkpoint loading, world images, demo choice, partner
 pairing and hungarian_adaptive matching; no augmentations) and records every scored row:
@@ -68,6 +70,12 @@ def run_suite(suite, run_dir, args, device):
     root_map = OmegaConf.to_container(root_map, resolve=True) if root_map is not None else None
     rgb_suffix = OmegaConf.select(cfg, 'ksp9_data.rgb_suffix', default='_256')
     cache = Path(args.out) / f'cache_{suite}'
+    from ksp9 import diagnostics as G
+    sidecar = None
+    sdir = GA.kv(args.world_sidecar).get(suite)
+    if sdir:
+        from ksp7.world import WorldSidecar
+        sidecar = WorldSidecar(sdir)
     rows = []
     for split, records in splits.items():
         for ti, record in enumerate(records[:args.max_tasks]):
@@ -82,11 +90,12 @@ def run_suite(suite, run_dir, args, device):
                 for i in idxs:
                     cp = pt.chunk_identity(ps.raw_actions(i))
                     W, Wp = GA.demo_world(policy, ps, i, cp.frames, args.mask_key, device, args.world_key)
-                    evs[i] = (W, enc.events(W, Wp, stochastic=False))
+                    evs[i] = (W, enc.events(W, Wp, stochastic=False), np.asarray(cp.frames, np.int64),
+                              ps.episode_uid(i))
                 for a, b in zip(idxs, idxs[1:] + idxs[:1]):
                     if a == b:
                         continue
-                    (Wa_, ea), (Wb_, eb) = evs[a], evs[b]
+                    (Wa_, ea, _, _), (Wb_, eb, frames_b, uid_b) = evs[a], evs[b]
                     tcm = dict(tc, lambda_state=float(tc.get('plateau_lambda_state', 0.0)))
                     inv = M.inv_loss(ea, eb, tcm, Wa_, Wb_, mode=C.match_mode_at(int(tc['stage']), 1.0, tc))
                     r2p = M.partner_to_prompt(inv['pairs'], int(eb['K_hard']))
@@ -96,6 +105,8 @@ def run_suite(suite, run_dir, args, device):
                                                ea.get('polyline_p'))
                     kstar, pstar = np.asarray(geo['k_star']), np.asarray(geo['p_t'])
                     rho_b = np.asarray(eb['rho'].detach().float().cpu() if hasattr(eb['rho'], 'detach') else eb['rho'])
+                    rho_obj = (G.object_rho(sidecar.track(uid_b), frames_b, np.asarray(eb['phase']), np.asarray(eb['k']))
+                               if sidecar is not None and uid_b in sidecar else np.full(len(rho_b), np.nan))
                     phase = np.asarray(eb['phase'].detach().cpu() if hasattr(eb['phase'], 'detach') else eb['phase'])
                     edges = [int(e) for e in eb['edges']]
                     kh = np.asarray(kh.detach().cpu() if hasattr(kh, 'detach') else kh)
@@ -104,6 +115,7 @@ def run_suite(suite, run_dir, args, device):
                                          err=int(kstar[r]) - int(kh[r]), p_star=float(pstar[r]),
                                          p_target=float(kh[r] + rho_b[r]),
                                          dp=float(pstar[r] - (kh[r] + rho_b[r])),
+                                         p_obj=float(kh[r] + rho_obj[r]),       # §15.10, NaN = no reference
                                          phase=phase[r].tolist() if phase.ndim > 1 else int(phase[r]),
                                          edge_dist=edge_distance(r, edges), K_a=int(ea['K_hard']),
                                          K_b=int(eb['K_hard'])))
@@ -128,7 +140,14 @@ def summarise(rows):
         from ksp9.diagnostics import dp_metrics
         dps = [r['dp'] for r in rr if 'dp' in r]
         far = [r for r in rr if abs(r.get('dp', 0.0)) > 0.25]
+        from ksp9.diagnostics import object_ref_metrics
+
+        def objm(sel):
+            return object_ref_metrics([r['p_star'] for r in sel], [r['p_target'] for r in sel],
+                                      [r.get('p_obj', np.nan) for r in sel])
+        obj_by_class = {k: objm([r for r in rr if cls(r) == k]) for k in ('edge', 'mid', 'plateau')}
         out[split] = dict(rows=len(rr), k_acc=1 - len(wrong) / max(1, len(rr)), wrong=len(wrong), **dp_metrics(dps),
+                          object_ref=objm(rr), object_ref_by_class=obj_by_class,
                           dp_far_by_class={k: v for k, v in Counter(cls(r) for r in far).items()},
                           wrong_by_class={k: c.get(k, 0) for k in ('edge', 'mid', 'plateau')},
                           rows_by_class={k: call.get(k, 0) for k in ('edge', 'mid', 'plateau')},
@@ -146,6 +165,8 @@ def main():
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--suite-run', action='append', required=True)
     ap.add_argument('--test-manifest-glob', action='append', default=[])
+    ap.add_argument('--world-sidecar', action='append', default=[],
+                    help='suite=DIR: object-state sidecar for the §15.10 reference p_obj (validation only)')
     ap.add_argument('--checkpoint', default='latest.ckpt')
     ap.add_argument('--mask-key', default='agentview_robot_mask')
     ap.add_argument('--world-key', default='agentview_world_256')
