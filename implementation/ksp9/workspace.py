@@ -81,6 +81,14 @@ def check_stage1_keys(missing, unexpected, source_world_proj) -> None:
         raise ValueError(f'Stage 0 checkpoint lacks non-head keys: {bad[:10]}')
 
 
+def stage1_trainable(name: str) -> bool:
+    """Stage 1 trains every parameter except BPP's frozen ones: the `_dummy_variable` placeholders (BPP:
+    nn.Parameter(requires_grad=False)) and the normalizer. Turning everything on made DDP wait for gradients of the
+    dummies that never reach the loss (Stage 1 Chain smoke step 2, 2026-10-16: 'Expected to have finished reduction',
+    unused parameter indices 0 1 5 6 = the four _dummy_variable). The comparator is frozen afterwards by set_stage(1)."""
+    return not (name.endswith('_dummy_variable') or name.startswith('normalizer.'))
+
+
 def stage1_init_state(state: dict) -> dict:
     """The Stage 0 weights a Stage 1 run starts from: the step counter reset to 0 and NO normalizer entries.
     The warm start runs before BPP builds the optimizer; loading the Stage 0 normalizer there materialised its
@@ -108,8 +116,8 @@ def warm_start_stage1(policy, checkpoint) -> dict:
     keys = policy.load_state_dict(state, strict=False)
     check_stage1_keys(keys.missing_keys, keys.unexpected_keys, source_proj)
     policy._ksp_step_host = None
-    for p in policy.parameters():
-        p.requires_grad_(True)
+    for name, p in policy.named_parameters():
+        p.requires_grad_(stage1_trainable(name))
     policy.obs_encoder.set_stage(1)
     h = hashlib.sha256()
     with Path(checkpoint).open('rb') as f:
@@ -202,4 +210,4 @@ class KSP9TrainPolicyWorkspace(ResumableCrossEpisodeTrainPolicyWorkspace):
             return native_workspace.TrainPolicyWorkspace.run(self)
 
 
-__all__ = ['ksp9_workspace_scope', 'warm_start_stage1', 'stage1_init_state', 'KSP9TrainPolicyWorkspace']
+__all__ = ['ksp9_workspace_scope', 'warm_start_stage1', 'stage1_init_state', 'stage1_trainable', 'KSP9TrainPolicyWorkspace']
