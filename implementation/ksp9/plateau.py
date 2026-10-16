@@ -210,8 +210,13 @@ def viterbi(eP, eT, logit_pt, logit_tp, min_plateaus: int = 2):
 def plateau_states(W, gP, Wp=None, eps: float = EPS):
     """S (K, d) = posterior-weighted means of the plateau chunks; Sp (K, P, dp) the same on patch features."""
     w = gP / (xp.xsum(gP, 0, keepdims=True) + eps)                           # (N, K)
+    if xp.is_torch(W):                      # posteriors come from the float32 emission MLP; W may be float64
+        w = w.to(W.dtype)
     S = xp.transpose(w) @ W
-    Sp = xp.einsum('nk,npd->kpd', w, Wp) if Wp is not None else None
+    if Wp is not None and xp.is_torch(Wp):
+        Sp = xp.einsum('nk,npd->kpd', w.to(Wp.dtype), Wp)
+    else:
+        Sp = xp.einsum('nk,npd->kpd', w, Wp) if Wp is not None else None
     return S, Sp
 
 
