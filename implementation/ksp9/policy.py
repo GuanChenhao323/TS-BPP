@@ -762,7 +762,7 @@ class KSP9Policy(DiffusionUnetPolicy):
         step = (self._ksp_step_host if self._ksp_step_host is not None else int(self.ksp_step.item()) - 1) + 1
         self._ksp_step_host = step
         log_every = int(c['log_every'])
-        if step == 1 or step % log_every == 1:
+        if log_due(step, log_every):
             now = time.time()
             record = {k: (float(v.detach()) if isinstance(v, torch.Tensor) else v) for k, v in record.items()}
             record.update(step=step, time=now,
@@ -847,3 +847,8 @@ class KSP9Policy(DiffusionUnetPolicy):
 
 
 __all__ = ['KSP9ObsEncoder', 'KSP9Policy', 'GateMLP', 'strip_ksp9', 'MASK_META']
+
+
+def log_due(step: int, log_every: int) -> bool:
+    """Steps 1, 1 + k, 1 + 2k, ... (the old test step % k == 1 never fired after step 1 when k == 1)."""
+    return step == 1 or (step - 1) % max(1, int(log_every)) == 0
