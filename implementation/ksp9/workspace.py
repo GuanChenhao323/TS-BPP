@@ -208,8 +208,13 @@ class KSP9TrainPolicyWorkspace(ResumableCrossEpisodeTrainPolicyWorkspace):
             raise ValueError(f'KSP9 workspace requires dataset _target_={expected}')
         if self.cfg.training_state.from_state:
             self._resume_preflight(self._ksp_world_size)
-        with ksp9_workspace_scope(self):
-            return native_workspace.TrainPolicyWorkspace.run(self)
+        try:
+            with ksp9_workspace_scope(self):
+                return native_workspace.TrainPolicyWorkspace.run(self)
+        finally:                                  # the step-time profiler's backward hook does not outlive the run
+            policy = getattr(self.model, 'module', self.model)
+            if hasattr(policy, 'remove_profile_hooks'):
+                policy.remove_profile_hooks()
 
 
 __all__ = ['ksp9_workspace_scope', 'warm_start_stage1', 'stage1_init_state', 'stage1_trainable', 'KSP9TrainPolicyWorkspace']

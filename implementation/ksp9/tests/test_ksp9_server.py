@@ -547,3 +547,23 @@ def test_v94_cached_world_equals_online_and_signature_is_checked():
     bad = CachedWorld(W.half(), Wp.half(), torch.zeros(32, dtype=torch.uint8))
     with pytest.raises(ValueError):
         enc.world_vectors(img, None, augment=False, world=bad)
+
+
+def test_profiled_step_keeps_parameter_order_and_ema_steps():
+    """The step-time profiler must not register parameters (2850475): a profiled training step leaves named_parameters()
+    unchanged, no `_bwd_hook_param` at policy level, the EMA (built before the step, as in BPP) steps without a shape
+    error, and remove_profile_hooks() detaches the hook."""
+    from diffusers.training_utils import EMAModel
+    enc = build(KSP9ObsEncoder)
+    pol = _policy(enc, dict(total_train_steps=100))
+    names0 = [n for n, _ in pol.named_parameters()]
+    ema = EMAModel(pol.parameters())
+    pol.train()
+    loss = pol.compute_loss(_batch(with_masks=True))         # step 1: profiled (log_due)
+    loss.backward()
+    assert [n for n, _ in pol.named_parameters()] == names0
+    assert '_bwd_hook_param' not in pol._parameters
+    ema.step(pol.parameters())
+    assert pol.__dict__.get('_prof_state') is not None        # the profiler did arm its backward hook
+    pol.remove_profile_hooks()
+    assert '_prof_state' not in pol.__dict__

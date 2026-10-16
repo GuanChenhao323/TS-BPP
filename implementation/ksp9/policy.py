@@ -1270,16 +1270,19 @@ class KSP9Policy(DiffusionUnetPolicy):
         self._arm_bwd_timer(loss)
         return out
 
+    def remove_profile_hooks(self) -> None:
+        """Remove the backward-timer hook (end of training / profiling off)."""
+        st = self.__dict__.pop('_prof_state', None)
+        if st is not None:
+            st['handle'].remove()
+
     def _arm_bwd_timer(self, loss) -> None:
         if not loss.requires_grad:
             return
-        if getattr(self, '_bwd_hook_param', None) is None:
+        if self.__dict__.get('_prof_state') is None:
             p0 = next((p for p in self.parameters() if p.requires_grad), None)
             if p0 is None or not hasattr(p0, 'register_post_accumulate_grad_hook'):
                 return
-            # plain attribute, NOT nn.Module registration: `self.x = parameter` would register an alias of p0 as a
-            # policy-level parameter, reordering parameters() after the EMA was built (EMA zip misaligned)
-            self.__dict__['_bwd_hook_param'] = p0
 
             def _end(_p):
                 armed = getattr(self, '_bwd_t0', None) is not None
@@ -1290,7 +1293,9 @@ class KSP9Policy(DiffusionUnetPolicy):
                     self._t_bwd_last = now - self._bwd_t0
                     self._bwd_t0 = None
                 self._t_bwd_end = now
-            p0.register_post_accumulate_grad_hook(_end)
+            # a plain dict, NOT an nn.Module attribute: `self.x = parameter` registers a policy-level alias of p0 and
+            # reorders parameters() after BPP built the EMA (EMA zip misaligned); the handle is removed at run end
+            self.__dict__['_prof_state'] = dict(param=p0, handle=p0.register_post_accumulate_grad_hook(_end))
 
         def _start(g):
             self._bwd_t0 = time.perf_counter()
