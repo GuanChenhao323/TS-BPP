@@ -410,17 +410,35 @@ def test_v92_stage1_geometric_localizer_default_has_no_comparator_or_l_loc():
     assert enc.trace['static'].all() and np.allclose(enc.trace['p_t'], np.round(enc.trace['p_t']))
 
 
+class _RandomShift(torch.nn.Module):
+    """Stand-in for BPP's RandomCrop + ColorJitter: a fresh random draw per call (train transform only)."""
+
+    def forward(self, x):
+        return x + 0.1 * torch.rand(1, device=x.device, dtype=x.dtype)
+
+
+def _random_train_transforms(enc):
+    """The test encoders are built with Identity transforms, which made both halves of the v9.3 check vacuous
+    (deterministic = trivially true, ablation = never different). Give every camera a random TRAIN transform; eval
+    stays Identity."""
+    vit = enc.obs_encoder.prompt_obs_encoder
+    for k in list(vit.key_train_transform_map.keys()):
+        vit.key_train_transform_map[k] = _RandomShift()
+    return enc
+
+
 def test_v93_world_branch_is_deterministic_in_train_mode():
     """§15.12.A: the world vectors of the same images are identical across calls in train mode (no crop / jitter);
     world_augment: on (ablation) draws a new augmentation per call."""
-    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    enc = _random_train_transforms(build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible')))
     enc.train()
     img = torch.rand(3, 3, 224, 224)
     world = worlds(3).float() / 255.0
     a, pa = enc.world_vectors(img, None, augment=True, world=world)
     b, pb = enc.world_vectors(img, None, augment=True, world=world)
     assert torch.equal(a, b) and torch.equal(pa, pb)
-    abl = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible', world_augment='on'))
+    abl = _random_train_transforms(build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible',
+                                                              world_augment='on')))
     abl.train()
     c1, _ = abl.world_vectors(img, None, augment=True, world=world)
     c2, _ = abl.world_vectors(img, None, augment=True, world=world)
