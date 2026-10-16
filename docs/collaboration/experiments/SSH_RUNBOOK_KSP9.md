@@ -280,6 +280,33 @@ Commit `docs/collaboration/results/K9_P2_gate_b.md` with per-decile log tables (
 K_partner, n_pause_plateaus, beta_value, geo_dp_within, geo_overshoot, k_star_mean, rho_t_mean, step_seconds; l_loc
 must be 0 with the geometric localiser). STOP and report.
 
+### Phase 2b — world-feature cache (spec §15.13.4; the running v9.4 smoke stays ONLINE, do not restart it)
+The world branch is frozen and deterministic, so main runs and ablations read precomputed world features
+(`ksp9_data.world_source: cache`, `world_cache_root: /data/guanchenhao/ts_bpp/data/world_cache_v94`; encoder
+`patch_space: proj` = every patch-level quantity in the localiser's seeded 768 → 16 projection, the only patch space
+a ~8 KB/frame cache can reproduce exactly). Train-log profile fields on every logged step: `t_data` (previous backward
+end → forward start: data + optimizer + EMA), `t_fwd`, `t_cpu_sync` (HSMM / Hungarian / localiser host sections),
+`t_bwd_prev` — report them for the smoke (online) and for the first cached run.
+1. Build (6 GPUs, one shard each; resumable; expect minutes):
+```
+for i in 0 1 2 3 4 5; do CUDA_VISIBLE_DEVICES=$i setsid nohup $PY $CODE/tools/ksp9/cache_world_features.py build \
+  --checkpoint $RUNS/k9_s0v92c_chain/checkpoints/latest.ckpt --bpp-root $BPP_ROOT --data-root $DATA256 \
+  --cache-root /data/guanchenhao/ts_bpp/data/world_cache_v94 --shard $i --num-shards 6 --device cuda:0 \
+  > $AUD/k9_cache_$i.log 2>&1 & done
+$PY $CODE/tools/ksp9/cache_world_features.py manifest --checkpoint … --bpp-root $BPP_ROOT --cache-root …/world_cache_v94
+```
+   Every file records `world_vit_hash`; the data path / G-a / eval refuse a cache whose signature differs from the
+   model's. Any v9.4 checkpoint of the same world branch has the same hash (the v92c content ViT = the copy).
+2. Equivalence: `cache_world_features.py verify … --demos 3 --random-frames 50` (cached vs online world_vectors,
+   every chunk frame + 50 random frames; must print `passed: true`), the server tests
+   (`test_v94_cached_world_equals_online_and_signature_is_checked`), and G-a on the v92c checkpoints twice:
+   `k9_gate_a.py … --world-cache …/world_cache_v94` and `k9_gate_a.py … --patch-space proj` (online) - must agree to
+   fp16 noise; both differ from P1h only through the projected patch space (top-k change / reg / change-map weights),
+   report the deltas to P1h.
+3. Then main runs and ablations with the cache (configs `ksp9_chain` / `ksp9_combination` already set it; a
+   missing cache file falls back to online LOUDLY). Eval: add `--ksp9-world-cache …/world_cache_v94` (prompt side
+   from the cache; the robot's frames online).
+
 ### Phase 3 — main runs + evaluation matrix → gate G-c
 Only after G-b passes (or the user says go). Priority: Chain first (W2), Combination in parallel when GPUs allow.
 1. Stage 0 for each suite is reused from Phase 1. Main runs (official epochs: Chain 7, Combination 13):
