@@ -164,7 +164,8 @@ inconsistent offsets → STOP.
 **Gate G-a v9.2 (spec §15.4, verbatim thresholds)**: K_detected median = K_teacher median per suite (Chain ≈ 4,
 Combination ≈ 3; K_teacher = teacher boundaries + 1); plateau edges recall the teacher boundaries ≥ 0.8 (±1 chunk);
 plateau-edge Jaccard before / after pause and speed (training ranges) ≥ 0.8, **speed_0.5 reported separately**;
-geometric k* accuracy on D′ ≥ 0.8 and overshoot < 15 %. Also report (not gated): edge precision (all edges / plateau
+geometric k* accuracy on D′ ≥ 0.8 and overshoot < 15 % (**superseded by the §15.9 continuous criteria, addendum
+below**). Also report (not gated): edge precision (all edges / plateau
 starts only), held-out recall and k* numbers, and the pause Jaccard of demos whose inserted pause fell inside a transit
 vs on a plateau if you can tell from the K change (a pause in mid-air creates an extra plateau by construction).
 σ₀ = max(median first / last-2-chunk change, 0.02 × p90) (§15.6.2; `encoder.plateau_sigma0_*`); speed_0.5 is the
@@ -172,6 +173,23 @@ known risk on masked / real images — report its Jaccard separately.
 Not passing: do NOT tune. Commit `docs/collaboration/results/K9_P1d_gate_a_v92.md` (+ `ga_*.json`, K vs K_teacher
 histograms per suite, 3 example prompts per suite with plateau edges (P→T, T→P) and teacher boundaries marked, the
 rendering report of step 2). STOP and report.
+
+**Phase 1 addendum — continuous task coordinate (spec §15.9, code ≥ `ksp9: continuous task coordinate …`).
+No Stage 0 retraining.** The localiser is now threshold-free (nearest point of w_t on the prompt's path; p_t = k + ρ;
+no rest band / σ_s) and the attention distance is |p_i − p_t|; the K / edge / Jaccard parts of G-a are unchanged.
+1. Pull; re-run Phase 0 step 1 tests (`ksp9/tests` incl. the new localiser / distance / dp tests).
+2. Re-run G-a on the **v92c** Stage 0 checkpoints (same command as step 4 above, new `--out $AUD/k9_ga_v92c_p`),
+   and `tools/ksp9/checks/k9_loc_errors.py` on the same runs (its rows now carry p*, p_target, dp).
+3. **Localisation criteria (§15.9.4, replace the k* accuracy / overshoot gate)** on dp = p* − p_target
+   (p_target = k̂ + ρ′ of the partner row mapped to the prompt), training split, every suite:
+   frac(|dp| ≤ 0.25) ≥ 0.85; wrong plateau frac(|dp| ≥ 0.75) < 0.10; overshoot frac(dp > 0.25) < 0.15; report
+   median |dp|. The integer k* accuracy stays as a reference column; report all numbers per split and suite (held-out
+   too), plus the dp_far_by_class table of k9_loc_errors (where |dp| > 0.25 falls: edge / mid / plateau).
+   The K and Jaccard criteria are as in the v92c report (§15.8 K definition).
+4. Commit `docs/collaboration/results/K9_P1e_gate_a_continuous.md`. **On pass** go to Phase 2 (Stage 1 Chain 2-epoch
+   smoke) as soon as GPUs 0–5 are free; Stage 1 starts from the v92c Stage 0 checkpoint (the comparator inputs are
+   the new geometric features: distances to vertex / polyline k, ρ on polyline k, p_t − k). **Not passing**: STOP and
+   report; do not tune.
 
 ### Phase 2 — Stage 1 Chain 2-epoch smoke → gate G-b (≈ 12 GPU·h)
 Only after G-a passes (or the user says go).
