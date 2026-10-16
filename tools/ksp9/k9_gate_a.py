@@ -138,7 +138,7 @@ def run_suite(suite, run_dir, args, device):
     out = {}
     cache = Path(args.out) / f'cache_{suite}'
     plateau = getattr(enc, 'extractor', 'gates') == 'plateau'
-    gate_mode = 'online' if enc.ksp9_cfg.get('localizer_phase', 'on') == 'on' else 'off'   # §15.11
+    gate_mode = 'online' if enc.ksp9_cfg.get('localizer_phase', 'static_only') != 'off' else 'off'   # §15.11
     kinds = ('pause', 'speed', 'speed_0.5') if plateau else ('pause', 'speed')
     wkey = args.world_key
 
@@ -210,9 +210,8 @@ def run_suite(suite, run_dir, args, device):
                         conf += np.asarray([[np.sum(st_on[mk] & st_or[mk]), np.sum(st_on[mk] & ~st_or[mk])],
                                             [np.sum(~st_on[mk] & st_or[mk]), np.sum(~st_on[mk] & ~st_or[mk])]])
                         for mode, st in (('online', st_on), ('oracle', st_or), ('off', None)):
-                            geo = L.geometric_localize(Wb_.detach().float().cpu().numpy(),
-                                                       ea['pre'].detach().float().cpu().numpy(), ea['polylines'],
-                                                       ea.get('polyline_p'), static=st)
+                            # §15.12.B: in the localiser's metric (task-weighted by the prompt's change map)
+                            geo = enc.geo_localize(Wb_, Wpb_, ea, st)
                             modes[mode] = (np.asarray(geo['k_star']), np.asarray(geo['p_t']))
                         kstar, pstar = modes[gate_mode]
                     else:
@@ -270,6 +269,8 @@ def run_suite(suite, run_dir, args, device):
     G.write_report(args.out, f'ga_{suite}', dict(checkpoint=str(ckpt), world_proj=enc.ksp9_cfg['world_proj'],
                                                  extractor=getattr(enc, 'extractor', 'gates'),
                                                  world_image=enc.ksp9_cfg.get('world_image'), normalize=NORMALIZE[0],
+                                                 localizer_metric=enc.ksp9_cfg.get('localizer_metric'),
+                                                 localizer_phase=enc.ksp9_cfg.get('localizer_phase'),
                                                  **{f'{s}_{k}': v for s, d in out.items() for k, v in d.items()}))
     return out
 

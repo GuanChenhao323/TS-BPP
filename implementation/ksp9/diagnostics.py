@@ -300,6 +300,22 @@ def gate_a_plateau(stats: Dict) -> Dict:
     return out
 
 
+GA_PRIME = dict(steps=500, geo_dp_within=0.75)
+
+
+def gate_a_prime(log_rows: Sequence[Dict], steps: int = GA_PRIME['steps'],
+                 threshold: float = GA_PRIME['geo_dp_within']) -> Dict:
+    """G-a' (spec §15.12, before Stage 1 continues): mean geo_dp_within of the training log rows of the first `steps`
+    Stage 1 steps >= threshold (same transform as G-a, so the training/G-a gap must have closed). Also reports
+    geo_dp_within_obj (object-state reference, logged when ksp9_data.object_sidecar is set)."""
+    rows = [r for r in log_rows if r.get('step') is not None and int(r['step']) <= int(steps)]
+    v = [float(r['geo_dp_within']) for r in rows if r.get('geo_dp_within') is not None]
+    vo = [float(r['geo_dp_within_obj']) for r in rows if r.get('geo_dp_within_obj') is not None]
+    val = float(np.mean(v)) if v else None
+    return dict(passed=val is not None and val >= threshold, geo_dp_within=val, n_rows=len(v),
+                geo_dp_within_obj=float(np.mean(vo)) if vo else None, steps=int(steps), threshold=float(threshold))
+
+
 def gate_b(stats: Dict) -> Dict:
     """stats: clean, bpp_clean_2ep (percent), beta, inserted_mass, overshoot, step_time_ratio."""
     checks = dict(
@@ -347,4 +363,4 @@ __all__ = ['GA', 'GB', 'boundary_match', 'recall_precision', 'boundary_jaccard',
            'teacher_boundary_chunks', 'k_histogram', 'inserted_attention_mass', 'gate_a', 'gate_b', 'write_report',
            'GA_PLATEAU', 'plateau_starts', 'gate_a_plateau', 'pause_excluded_jaccard', 'teacher_transit_frames',
            'classify_pauses', 'pause_trial_class', 'check_vit_input', 'CLIP_NORMALISED_RANGE', 'dp_metrics',
-           'object_rho', 'object_ref_metrics', 'DP_REFS']
+           'object_rho', 'object_ref_metrics', 'DP_REFS', 'GA_PRIME', 'gate_a_prime']

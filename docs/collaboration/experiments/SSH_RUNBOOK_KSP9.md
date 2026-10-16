@@ -222,10 +222,27 @@ report `oracle_*` (Viterbi phase, upper bound), `off_*` (unconstrained) and the 
 per class as before. **If Chain still fails frac(|p* − p_obj| ≤ 0.25) ≥ 0.85 with the online phase, stop the
 smoke** and report. Commit `docs/collaboration/results/K9_P1g_phase_aware.md`.
 
-### Phase 2 — Stage 1 Chain 2-epoch smoke → gate G-b (≈ 12 GPU·h)
-Starts as soon as the §15.11 commit is pushed (do not wait for the G-a re-run above). Re-prepare at that head; the
-resolved config must show `localizer: geometric`, `localizer_phase: on`, `distance: continuous`; the train log
-shows `query_static_frac` and the eval trace `static` / `p_t`. **Re-prepare** `k9_s1_chain_smoke` at the current head
+**Phase 1 addendum 4 — v9.3 localiser (spec §15.12, code ≥ `ksp9: v9.3 localiser …`).** Three fixes, no
+retraining: (A) the world branch is NEVER augmented (`world_augment: off`; prompt, partner, query, query_prev and
+eval all use the deterministic eval transform; the content branch keeps BPP's augmentation) — this was the
+training-time localisation gap (0.41–0.52 vs 0.84); (B) the localiser measures distances in the task-weighted patch
+metric (`localizer_metric: task_weighted`: per-patch seeded projection 768 → 16 scaled by √ of the PROMPT's
+patch-change map, floor 0.1/P, 3136-d; vertices, polylines and rows all embedded; extraction unchanged);
+(C) `localizer_phase: static_only` (still → vertices only, changing → unconstrained). Re-run G-a (`--dp-ref object`,
+online phase) and `k9_loc_errors.py --world-sidecar …` on the v92c checkpoints (g6 / g7). Expectation: Chain
+frac(|p* − p_obj| ≤ 0.25) ≥ 0.85. Report as P1g, plus `localizer_metric` / `localizer_phase` recorded in `ga_*.json`.
+Commit `docs/collaboration/results/K9_P1h_v93_localiser.md`. If Chain < 0.85: STOP and report (no smoke).
+
+### Phase 2 — Stage 1 Chain 2-epoch smoke → gate G-a′ (step 500) → gate G-b (≈ 12 GPU·h)
+**Restart from scratch** (the stopped smoke trained under a half-noise bias): new prepare at the v9.3 head; the
+resolved config must show `world_augment: off`, `localizer_metric: task_weighted`, `localizer_phase: static_only`,
+`localizer: geometric`, `distance: continuous`. Set `ksp9_data.object_sidecar` to the Chain object-state sidecar
+in a COPY of the config if you want `geo_dp_within_obj` in the log (logging only). Start it together with the P1h
+G-a re-run if GPUs allow; stop it if P1h fails on Chain.
+**Gate G-a′ (§15.12) at step 500:** `$PY $CODE/tools/ksp9/k9_gate_b.py --ga-prime-only --smoke-run
+$RUNS/k9_s1_chain_smoke --out $AUD/k9_ga_prime` → mean `geo_dp_within` of the first 500 Stage 1 steps (training
+batches, same transform as G-a) ≥ 0.75. Not passing → stop the smoke and report. The train log shows
+`query_static_frac`, `geo_dp_within`(`_obj`) and the eval trace `static` / `p_t`. **Re-prepare** `k9_s1_chain_smoke` at the current head
 (the `ksp9_chain` config now names `localizer: geometric` and `distance: continuous`; check the prepared
 `run.json` / resolved config shows them): Stage 1 localises with the parameter-free geometric localiser (comparator
 frozen, no L_loc), losses L_diff + L_seq + L_static + L_inv; the eval trace logs p_t from the geometric localiser.

@@ -319,6 +319,67 @@ def test_online_phase_from_flat_and_ramping_streams():
     assert feats['x'].shape == (len(W) - 1, 7) and np.allclose(feats['x'][:, 0], feats['x'][:, 2])
     assert np.allclose(feats['adj'][:, 0], feats['x'][:, 1]) and (feats['x'][:, 3:] == 0).all()
     c = C.resolve({})
-    assert c['localizer_phase'] == 'on' and c['localizer_phase_stride_steps'] == 20
+    assert c['localizer_phase'] == 'static_only' and c['localizer_phase_stride_steps'] == 20
     with pytest.raises(ValueError):
         C.resolve(dict(localizer_phase='maybe'))
+
+
+# ------------------------------------------------------------------------------------------------ §15.12
+def test_v93_config_defaults():
+    c = C.resolve({})
+    assert c['world_augment'] == 'off' and c['localizer_metric'] == 'task_weighted'
+    assert c['localizer_phase'] == 'static_only' and c['localizer_proj_dim'] == 16
+    for bad in (dict(world_augment='sometimes'), dict(localizer_metric='cosine'), dict(localizer_phase='both')):
+        with pytest.raises(ValueError):
+            C.resolve(bad)
+
+
+def test_static_only_phase_constraint():
+    W, phase = flat_ramp(noise=0.0)
+    ev, _ = gaussian_ev(W)
+    S = ev['pre']
+    lines = L.transit_polylines(W, ev['phase'], ev['k'], S)
+    pv = L.transit_polyline_p(ev['phase'], ev['k'], ev['rho'], ev['K_hard'])
+    tr = ev['phase'] == 1
+    i_last0 = int(np.flatnonzero(tr & (ev['k'] == 0))[-1])
+    settle = S[1] + 0.2 * (W[i_last0] - S[1])
+    pts = np.stack([settle, settle, W[int(np.flatnonzero(tr)[1])]])
+    st = np.array([True, False, False])
+    off = L.geometric_localize(pts, S, lines, pv)
+    so = L.geometric_localize(pts, S, lines, pv, static=st, phase_mode='static_only')
+    on = L.geometric_localize(pts, S, lines, pv, static=st, phase_mode='on')
+    assert so['p_t'][0] == 1.0                                          # static row: vertex (P1g behaviour)
+    assert np.array_equal(so['p_t'][1:], off['p_t'][1:])                # changing rows: unconstrained
+    assert np.array_equal(on['p_t'], so['p_t'])                         # polylines end at the vertices (K >= 2)
+    assert np.array_equal(L.geometric_localize(pts, S, lines, pv, static=st, phase_mode='off')['p_t'], off['p_t'])
+
+
+def test_task_weighted_metric_separates_plateaus_that_differ_in_a_small_region():
+    """Two plateaus differ only in patch 3 (1 of 16); the partner's row sits at plateau B but its 15 background
+    patches are shifted so that its POOLED vector equals plateau A's. Pooled -> A, task-weighted -> B."""
+    rng = np.random.default_rng(0)
+    P, c = 16, 8
+    a, b = rng.normal(size=c), rng.normal(size=c)
+    Wp = np.zeros((7, P, c))
+    Wp[0:3, 3] = a
+    Wp[3, 3] = (a + b) / 2
+    Wp[4:7, 3] = b
+    phase = np.array([0, 0, 0, 1, 0, 0, 0]); kk = np.array([0, 0, 0, 0, 1, 1, 1])
+    rho = Pl.transit_rho(Wp.reshape(7, -1), phase, kk)
+    pv = L.transit_polyline_p(phase, kk, rho, 2)
+    q = np.zeros((1, P, c))
+    q[0, 3] = b
+    q[0, np.arange(P) != 3] = (a - b) / (P - 1)                        # background drift: pooled(q) = pooled(A)
+
+    def localise(E_, Eq):
+        S = np.stack([E_[0:3].mean(0), E_[4:7].mean(0)])
+        return L.geometric_localize(Eq, S, L.transit_polylines(E_, phase, kk, S), pv)['p_t'][0]
+    pooled = Wp.mean(1)
+    assert np.allclose(q.mean(1), pooled[0]) and localise(pooled, q.mean(1)) == pytest.approx(0.0, abs=1e-9)
+    w = L.patch_change_weights(Wp)
+    assert w[3] == pytest.approx(1.0) and np.allclose(np.delete(w, 3), 0.1 / P)
+    R = L.loc_projection(c, 16, 0)
+    assert np.array_equal(R, L.loc_projection(c, 16, 0))                # seeded, fixed
+    E_ = L.task_weighted_embed(Wp, R, w)
+    assert E_.shape == (7, P * 16)
+    assert localise(E_, L.task_weighted_embed(q, R, w)) == pytest.approx(1.0, abs=1e-9)

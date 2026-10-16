@@ -225,3 +225,11 @@ def test_object_rho_reference():
 def pytest_approx(x):
     import pytest
     return pytest.approx(x, abs=1e-9)
+
+
+def test_gate_a_prime_on_training_log():
+    rows = [dict(step=s, geo_dp_within=0.8 if s <= 500 else 0.1) for s in range(1, 1001, 50)]
+    g = G.gate_a_prime(rows)
+    assert g['passed'] and g['geo_dp_within'] == pytest_approx(0.8) and g['n_rows'] == 10
+    assert not G.gate_a_prime([dict(step=1, geo_dp_within=0.6)])['passed']
+    assert not G.gate_a_prime([dict(step=1)])['passed']

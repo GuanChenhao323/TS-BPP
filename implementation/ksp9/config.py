@@ -65,8 +65,14 @@ DEFAULT_KSP9: Dict = dict(
     pe_k_freqs=8, pe_rho_freqs=8, pe_scale=1.0,
     # ---- attention bias (§2b.5)
     distance='continuous',         # §15.9.2: |p_i - p_t|, p = k + rho; 'split' = §2b.5 a|dk| + b|drho|[same k]
-    localizer_phase='on',          # §15.11: phase-aware nearest point (still -> plateau vertex, changing -> transit
-                                   # polyline; online phase from the last-chunk change); 'off' = unconstrained ablation
+    localizer_phase='static_only', # §15.12.C: still -> plateau vertex only, changing -> unconstrained (online phase
+                                   # from the last-chunk change); 'on' = §15.11 (changing -> polylines), 'off' = none
+    localizer_metric='task_weighted',  # §15.12.B: nearest point in concat_p(w_p R x_p), w_p from the prompt's patch
+    localizer_proj_dim=16,         #   change map (sqrt, floor 0.1 / P), R a fixed seeded 768 -> 16 projection;
+    localizer_proj_seed=0,         #   'pooled' = the pooled world vector (v9.2)
+    localizer_weight_floor=0.1,
+    world_augment='off',           # §15.12.A: the world branch (prompt, partner, query, eval) always uses the
+                                   # deterministic eval transform; 'on' = per-call crop / jitter (ablation)
     localizer_phase_stride_steps=20,   # history used by the online phase: one chunk (20 control steps)
     localizer='geometric',         # §15.10.2 (plateau extractor): Stage 1 localises with the parameter-free geometric
                                    # localiser, comparator MLP frozen and L_loc off; 'comparator' = the ablation
@@ -126,8 +132,12 @@ def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dic
         raise ValueError("ksp9.world_image must be 'invisible' or 'masked'")
     if base.get('distance', 'continuous') not in ('continuous', 'split'):
         raise ValueError("ksp9.distance must be 'continuous' or 'split'")
-    if base.get('localizer_phase', 'on') not in ('on', 'off'):
-        raise ValueError("ksp9.localizer_phase must be 'on' or 'off'")
+    if base.get('localizer_phase', 'static_only') not in ('static_only', 'on', 'off'):
+        raise ValueError("ksp9.localizer_phase must be 'static_only', 'on' or 'off'")
+    if base.get('localizer_metric', 'task_weighted') not in ('task_weighted', 'pooled'):
+        raise ValueError("ksp9.localizer_metric must be 'task_weighted' or 'pooled'")
+    if base.get('world_augment', 'off') not in ('off', 'on'):
+        raise ValueError("ksp9.world_augment must be 'off' or 'on'")
     if base.get('localizer', 'geometric') not in ('geometric', 'comparator'):
         raise ValueError("ksp9.localizer must be 'geometric' or 'comparator'")
     if base.get('world_proj', 'trainable') not in ('fixed', 'trainable', 'learned_v90'):

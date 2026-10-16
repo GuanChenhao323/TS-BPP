@@ -145,8 +145,33 @@ def _nearest_on_polyline(p: np.ndarray, line: np.ndarray, pv: Optional[np.ndarra
     return (float(d[0]), float(val[0])) if single else (d, val)
 
 
+PHASE_MODES = ('static_only', 'on', 'off')
+METRICS = ('task_weighted', 'pooled')
+
+
+def loc_projection(c: int, r: int = 16, seed: int = 0) -> np.ndarray:
+    """Fixed seeded random projection (c, r) of every patch token for the task-weighted metric (spec §15.12.B)."""
+    return np.random.default_rng(int(seed)).normal(size=(int(c), int(r))) / np.sqrt(float(c))
+
+
+def patch_change_weights(Wp, floor_rel: float = 0.1) -> np.ndarray:
+    """The PROMPT's patch weights (P,): m_p = sum_i |Wp_{i+1,p} - Wp_{i,p}| normalised to sum 1, w_p = sqrt(m_p),
+    floored at floor_rel / P (spec §15.12.B: the task's metric is where the demonstration changes the world)."""
+    X = np.asarray(xp.to_numpy(Wp), np.float64)
+    P = X.shape[1]
+    m = np.linalg.norm(np.diff(X, axis=0), axis=-1).sum(0) if len(X) > 1 else np.ones(P)
+    m = m / m.sum() if m.sum() > 0 else np.full(P, 1.0 / P)
+    return np.maximum(np.sqrt(m), float(floor_rel) / P)
+
+
+def task_weighted_embed(Wp, R: np.ndarray, weights: np.ndarray) -> np.ndarray:
+    """(N, P, c) patch tokens -> (N, P r) = concat_p(w_p R^T x_p) (numpy, detached)."""
+    X = np.asarray(xp.to_numpy(Wp), np.float64)
+    return (np.einsum('npc,cr->npr', X, R) * weights[None, :, None]).reshape(len(X), -1)
+
+
 def geometric_localize(w_t, S, polylines: List[np.ndarray], polyline_p: Optional[List[np.ndarray]] = None,
-                       static=None) -> Dict:
+                       static=None, phase_mode: str = 'static_only') -> Dict:
     """Parameter-free, threshold-free, stateless localisation (spec §15.9.3): the nearest point of w_t on the prompt's
     whole path - plateau vertices S_k (p = k) joined by the transit polylines through the prompt's own world vectors
     (p = k + rho_i at each vertex, linear in between) - gives p_t; k* = floor(p_t), rho_t = p_t - k*.
@@ -154,9 +179,10 @@ def geometric_localize(w_t, S, polylines: List[np.ndarray], polyline_p: Optional
     polyline's own arc-length fraction). -> dict(p_t (B,), k_star (B,), rho_t (B,), d_vertex (B, K) |w_t - S_k|,
     d_poly (B, K-1) distance to polyline k -> k+1, p_poly (B, K-1) p of the nearest point on it, rho_poly (B, K-1)
     = p_poly - k).
-    static (B,) bool (spec §15.11, phase-aware; None = unconstrained, `localizer_phase: off`): a STILL row snaps to the
-    nearest plateau vertex (p_t = k, rho_t = 0), a CHANGING row takes the nearest point on the transit polylines only
-    (p_t = k + rho)."""
+    static (B,) bool (spec §15.11 / §15.12.C; None = unconstrained, `localizer_phase: off`): a STILL row snaps to the
+    nearest plateau vertex (p_t = k, rho_t = 0); a CHANGING row is unconstrained (phase_mode 'static_only', default)
+    or restricted to the transit polylines ('on'; the polylines END at the vertices, so for K >= 2 both give the
+    same point - 'on' only differs for K = 1, where a changing row has no polyline)."""
     w = np.asarray(xp.to_numpy(w_t), np.float64)
     Sn = np.asarray(xp.to_numpy(S), np.float64)
     B, K = len(w), len(Sn)
@@ -176,7 +202,10 @@ def geometric_localize(w_t, S, polylines: List[np.ndarray], polyline_p: Optional
         st = np.asarray(xp.to_numpy(static), bool).reshape(-1)
         if len(st) != B:
             raise ValueError(f'static has {len(st)} rows, w_t has {B}')
-        p_t = np.where(st, dV.argmin(1).astype(np.float64) if K else 0.0, p_t)
+        if phase_mode not in PHASE_MODES:
+            raise ValueError(f'phase_mode {phase_mode!r} not in {PHASE_MODES}')
+        if phase_mode != 'off':
+            p_t = np.where(st, dV.argmin(1).astype(np.float64) if K else 0.0, p_t)
     k_star = np.clip(np.floor(p_t + 1e-9), 0, max(K - 1, 0)).astype(np.int64)
     rho_t = np.clip(p_t - k_star, 0.0, 1.0)
     return dict(p_t=p_t, k_star=k_star, rho_t=rho_t, d_vertex=dV, d_poly=dT, p_poly=pT,
@@ -303,5 +332,6 @@ if torch is not None:
 
 __all__ = ['first_unmet', 'localize', 'EffectEMA', 'task_distance', 'attention_bias', 'comparator_targets',
            'loc_loss', 'localization_metrics', 'transit_polylines', 'transit_polyline_p', 'geometric_localize',
-           'geometric_features', 'DISTANCES',
+           'geometric_features', 'DISTANCES', 'PHASE_MODES', 'METRICS', 'loc_projection', 'patch_change_weights',
+           'task_weighted_embed',
            'EffectComparator', 'BetaBias', 'comparator_inputs']

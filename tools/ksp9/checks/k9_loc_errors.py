@@ -104,11 +104,9 @@ def run_suite(suite, run_dir, args, device):
                     st_or = np.asarray(eb['phase']) == 0                     # oracle: the row's Viterbi phase
                     pm = {}
                     for mode, st in (('online', st_on), ('oracle', st_or), ('off', None)):
-                        g_ = L.geometric_localize(Wb_.detach().float().cpu().numpy(),
-                                                  ea['pre'].detach().float().cpu().numpy(), ea['polylines'],
-                                                  ea.get('polyline_p'), static=st)
+                        g_ = enc.geo_localize(Wb_, Wpb_, ea, st)             # §15.12.B localiser metric
                         pm[mode] = np.asarray(g_['p_t'])
-                    phase_on = enc.ksp9_cfg.get('localizer_phase', 'on') == 'on'
+                    phase_on = enc.ksp9_cfg.get('localizer_phase', 'static_only') != 'off'
                     geo = dict(k_star=np.clip(np.floor(pm['online' if phase_on else 'off'] + 1e-9), 0, None).astype(int),
                                p_t=pm['online' if phase_on else 'off'])
                     kstar, pstar = np.asarray(geo['k_star']), np.asarray(geo['p_t'])

@@ -54,6 +54,8 @@ DEFAULT_DATA9 = dict(
     # deterministically by tools/ksp9/checks/k9_p0_data_checks.py check q (spec §14.5), which fails on a mismatch
     query_frame_offset=0,
     phase_stride_steps=20,         # §15.11: the query row's previous-chunk world view (online phase of the localiser)
+    object_sidecar=None,           # §15.12.D: object-state sidecar dir -> geo_dp_within_obj in the train log (LOGGING
+                                   # ONLY: the partner's object track never reaches a model input)
     mask_key='agentview_robot_mask',   # FABLE-REVIEW: confirm the data256 HDF5 key
     world_key='agentview_rgb',
     max_open_files=16,
@@ -198,6 +200,10 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
                 warnings.warn(msg)
                 print('!' * 20 + ' ' + msg, flush=True)
         self.world_image_effective = 'invisible' if self._world is not None else 'masked'
+        self._obj_sidecar = None
+        if self.cfg9.get('object_sidecar'):
+            from ksp7.world import WorldSidecar
+            self._obj_sidecar = WorldSidecar(self.cfg9['object_sidecar'])
         KSP9CrossEpisodeBatchedByTaskDataset._live_ref = weakref.ref(self)
 
     @classmethod
@@ -265,6 +271,12 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
             out['world'] = torch.as_tensor(self._world.read(uid_j, frames))
         elif self._masks is not None:
             out['mask'] = torch.as_tensor(self._masks.read(uid_j, frames))
+        if self._obj_sidecar is not None and uid_j in self._obj_sidecar:
+            # §15.12.D LOGGING ONLY (object-state reference of the localiser metric, never a model input)
+            tr = self._obj_sidecar.track(uid_j)
+            out['track_obj_pos'] = torch.as_tensor(np.asarray(tr.obj_pos, np.float32))
+            out['track_joints'] = torch.as_tensor(np.asarray(tr.joints, np.float32).reshape(tr.T, -1))
+            out['track_frames'] = torch.as_tensor(frames)
         return out
 
     # ------------------------------------------------------------------------------------------- item

@@ -408,3 +408,28 @@ def test_v92_stage1_geometric_localizer_default_has_no_comparator_or_l_loc():
     with torch.no_grad():
         enc(dict(obs))                                               # identical world -> still -> plateau vertex
     assert enc.trace['static'].all() and np.allclose(enc.trace['p_t'], np.round(enc.trace['p_t']))
+
+
+def test_v93_world_branch_is_deterministic_in_train_mode():
+    """§15.12.A: the world vectors of the same images are identical across calls in train mode (no crop / jitter);
+    world_augment: on (ablation) draws a new augmentation per call."""
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    enc.train()
+    img = torch.rand(3, 3, 224, 224)
+    world = worlds(3).float() / 255.0
+    a, pa = enc.world_vectors(img, None, augment=True, world=world)
+    b, pb = enc.world_vectors(img, None, augment=True, world=world)
+    assert torch.equal(a, b) and torch.equal(pa, pb)
+    abl = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible', world_augment='on'))
+    abl.train()
+    c1, _ = abl.world_vectors(img, None, augment=True, world=world)
+    c2, _ = abl.world_vectors(img, None, augment=True, world=world)
+    assert not torch.equal(c1, c2)
+    prompt, _ = inputs()
+    prompt['metadata']['ksp9_world'] = worlds(N_CHUNKS)
+    pol = _policy(enc, dict(total_train_steps=10))
+    pol.train()
+    pn = dict(prompt, metadata=dict(ksp9_world=pol.normalize_world(worlds(N_CHUNKS))))
+    W1 = enc.compile_prompt(pn, stochastic=True)['W']
+    W2 = enc.compile_prompt(pn, stochastic=True)['W']
+    assert torch.equal(W1, W2)                                       # sigma0 / chain / L_inv see the same vectors

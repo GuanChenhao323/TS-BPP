@@ -8,6 +8,8 @@
   overshoot       k* overshoot rate on held-out partner demos (tools/ksp9/k9_gate_a.py run on the smoke checkpoint,
                   test split; falls back to the train split)                                   # FABLE-REVIEW
   step_time_ratio median step_seconds (ksp9 log) / median step_seconds of the bpp_r1_regression run on the same GPUs
+  G-a' (§15.12, --ga-prime-only, run at step 500 of the smoke): mean geo_dp_within of the first 500 Stage 1 steps
+                  (training batches) >= 0.75; geo_dp_within_obj reported when the object sidecar is configured
 
 Usage:
   python tools/ksp9/k9_gate_b.py --out OUT --smoke-run RUN --bpp-ref-run BPP_REG_RUN \
@@ -68,14 +70,28 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--smoke-run', type=Path, required=True)
-    ap.add_argument('--bpp-ref-run', type=Path, required=True)
-    ap.add_argument('--clean-eval', type=Path, required=True)
-    ap.add_argument('--bpp-clean-eval', type=Path, required=True)
-    ap.add_argument('--pause-eval', type=Path, required=True)
-    ap.add_argument('--gate-a-json', type=Path, required=True)
+    ap.add_argument('--ga-prime-only', action='store_true',
+                    help="§15.12 G-a': only the first-500-step training-batch localisation check of the smoke run")
+    ap.add_argument('--ga-prime-steps', type=int, default=500)
+    ap.add_argument('--bpp-ref-run', type=Path)
+    ap.add_argument('--clean-eval', type=Path)
+    ap.add_argument('--bpp-clean-eval', type=Path)
+    ap.add_argument('--pause-eval', type=Path)
+    ap.add_argument('--gate-a-json', type=Path)
     args = ap.parse_args()
     from ksp9 import diagnostics as G
     log = read_log(args.smoke_run)
+    gp = G.gate_a_prime(log, steps=args.ga_prime_steps)
+    if args.ga_prime_only:
+        args.out.mkdir(parents=True, exist_ok=True)
+        G.write_report(args.out, 'gate_a_prime', {k: v for k, v in gp.items() if k != 'passed'},
+                       dict(passed=gp['passed'], checks=dict(geo_dp_within=gp['passed']), thresholds=G.GA_PRIME))
+        print(json.dumps(gp, indent=2))
+        return
+    missing = [a for a in ('bpp_ref_run', 'clean_eval', 'bpp_clean_eval', 'pause_eval', 'gate_a_json')
+               if getattr(args, a) is None]
+    if missing:
+        ap.error(f'G-b needs {missing}')
     ref = read_log(args.bpp_ref_run)
     tail = log[-max(1, len(log) // 20):]
     st = [r['step_seconds'] for r in log if r.get('step_seconds')]
@@ -87,7 +103,8 @@ def main():
     stats = dict(clean=success_pct(args.clean_eval), bpp_clean_2ep=success_pct(args.bpp_clean_eval),
                  beta=float(np.mean([r['beta_value'] for r in tail])), inserted_mass=inserted_mass(args.pause_eval),
                  overshoot=over, step_time_ratio=float(np.median(st) / np.median(st_ref)) if st and st_ref else None,
-                 K_last=float(np.mean([r['K'] for r in tail if 'K' in r])) if tail else None)
+                 K_last=float(np.mean([r['K'] for r in tail if 'K' in r])) if tail else None,
+                 ga_prime_geo_dp_within=gp['geo_dp_within'], ga_prime_geo_dp_within_obj=gp['geo_dp_within_obj'])
     gate = G.gate_b(stats)
     G.write_report(args.out, 'gate_b', stats, gate)
     print(json.dumps(dict(stats=stats, gate=gate), indent=2))
