@@ -104,8 +104,10 @@ def test_comparator_targets_from_partner_and_self():
 
 def test_bias_reduces_to_bpp_at_beta_zero_and_distance_definition():
     k_i = np.array([0, 0, 1, 1, 2]); rho_i = np.array([0.1, 0.9, 0.2, 0.8, 0.0])
-    d = L.task_distance(k_i, rho_i, np.array([1]), np.array([0.5]), a=1.0, b=0.5)
+    d = L.task_distance(k_i, rho_i, np.array([1]), np.array([0.5]), a=1.0, b=0.5, mode='split')   # §2b.5 ablation
     assert np.allclose(d, [[1, 1, 0.15, 0.15, 1]])
+    dc = L.task_distance(k_i, rho_i, np.array([1]), np.array([0.5]))                              # §15.9 default
+    assert np.allclose(dc, [[1.4, 0.6, 0.3, 0.3, 0.5]])
     assert np.all(L.attention_bias(d, 0.0) == 0.0)
     assert np.allclose(L.attention_bias(d, 2.0), -2 * d)
 

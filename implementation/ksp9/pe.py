@@ -25,6 +25,12 @@ def task_features(k_norm, rho, n_k: int = 8, n_rho: int = 8):
     return xp.concat([fourier(k_norm, n_k), fourier(rho, n_rho)], -1)
 
 
+def task_progress(k, rho):
+    """Continuous task coordinate p = k + rho (spec §15.9.1): plateau k chunks p = k exactly, transit k -> k+1 chunks
+    k < p < k + 1 by their arc-length rho; monotone along a demonstration. PE(tau) itself still uses (k, rho)."""
+    return k + rho
+
+
 def normalized_event_index(m, K: int):
     """Soft 1-based event index / K from memberships m (N, Kslots): (sum_k m_k(i) k + 1) / K."""
     k = xp.arange_like(m.shape[1], m)
@@ -50,4 +56,4 @@ if nn is not None:
             return self.scale * self.proj(feats.to(self.proj.weight.dtype))
 
 
-__all__ = ['fourier', 'task_features', 'normalized_event_index', 'TaskPE']
+__all__ = ['fourier', 'task_features', 'task_progress', 'normalized_event_index', 'TaskPE']

@@ -22,7 +22,8 @@ DEFAULT_KSP9: Dict = dict(
     plateau_p_pt=0.2, plateau_p_tp=0.3,  # FABLE-REVIEW: initial switch probabilities per chunk (learnable)
     plateau_r_max=2.0,             # FABLE-REVIEW: bound of the residual likelihood-ratio MLP (nats); keeps L_seq proper
     plateau_sig_min=0.05,          # FABLE-REVIEW: floor of sigma_s in sigma0 units (invisible renders: exact zeros)
-    band_c=2.0,                    # geometric localiser: at plateau k if |w_t - S_k| <= band_c sigma_s sigma0
+    band_c=2.0,                    # DEPRECATED (v9.2 §15.4 rest band); unused since §15.9 (threshold-free
+                                   # localiser); kept so v92c checkpoint configs still resolve
     plateau_sigma0_ends=2,         # §15.6.2 + P1c: sigma0 = max(median |dw| of the FIRST 2 chunks (last ones are still settling),
     plateau_sigma0_floor_rel=0.02, #          0.02 x p90 |dw| of the demo) (robot-invisible: static |dw| = 0 exactly)
     plateau_x_max=30.0,            # FABLE-REVIEW: soft saturation of the scaled changes (x_max tanh(x / x_max))
@@ -63,7 +64,8 @@ DEFAULT_KSP9: Dict = dict(
     # ---- task-coordinate PE (§2a.4)
     pe_k_freqs=8, pe_rho_freqs=8, pe_scale=1.0,
     # ---- attention bias (§2b.5)
-    dist_a=1.0, dist_b=0.5,
+    distance='continuous',         # §15.9.2: |p_i - p_t|, p = k + rho; 'split' = §2b.5 a|dk| + b|drho|[same k]
+    dist_a=1.0, dist_b=0.5,        # split distance only
     beta_init=0.05,                # FABLE-REVIEW: softplus cannot be exactly 0 and is frozen at 0 for the first 10 %
                                    # of Stage 1 anyway; softplus^-1(0.05) keeps a usable gradient when it is released
     beta_lr_scale=10.0,            # FABLE-REVIEW: one scalar under Adam moves <= lr per step; 10x so beta can reach O(1)
@@ -117,6 +119,8 @@ def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dic
         raise ValueError("ksp9.extractor must be 'plateau' or 'gates'")
     if base.get('world_image', 'invisible') not in ('invisible', 'masked'):
         raise ValueError("ksp9.world_image must be 'invisible' or 'masked'")
+    if base.get('distance', 'continuous') not in ('continuous', 'split'):
+        raise ValueError("ksp9.distance must be 'continuous' or 'split'")
     if base.get('world_proj', 'trainable') not in ('fixed', 'trainable', 'learned_v90'):
         raise ValueError("ksp9.world_proj must be 'fixed', 'trainable' or 'learned_v90'")
     if base.get('match_mode', 'curriculum') not in ('curriculum', 'forced_monotone', 'hungarian_adaptive',

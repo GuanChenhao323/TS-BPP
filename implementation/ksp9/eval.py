@@ -151,12 +151,14 @@ def apply_relocation(plan: List[dict], snap: dict, ops, cfg: Optional[dict] = No
 
 # ------------------------------------------------------------------------------------------------ traces (pure)
 def summarize_trace(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[str, np.ndarray]:
-    """rows[c] = encoder.trace of call c (batched over envs); -> arrays of env b: t, k_star, rho_t, beta, s (C, K),
+    """rows[c] = encoder.trace of call c (batched over envs); -> arrays of env b: t, k_star, rho_t, p_t, beta, s (C, K),
     s_raw (C, K), pi (C, K)."""
     out = dict(t=np.asarray(t, np.int32), k_star=np.asarray([int(np.asarray(r['k_star']).reshape(-1)[b]) for r in rows],
                                                           np.int16),
                rho_t=np.asarray([float(np.asarray(r['rho_t']).reshape(-1)[b]) for r in rows], np.float32),
                beta=np.asarray([float(r['beta']) for r in rows], np.float32))
+    if rows and 'p_t' in rows[0]:                       # v9.2 §15.9: continuous task coordinate p_t = k* + rho_t
+        out['p_t'] = np.asarray([float(np.asarray(r['p_t']).reshape(-1)[b]) for r in rows], np.float32)
     for key in ('s', 's_raw', 'pi'):
         if rows and key in rows[0]:
             out[key] = np.stack([np.asarray(r[key])[b] for r in rows]).astype(np.float32)
@@ -168,6 +170,8 @@ def trace_summary(arr: Dict[str, np.ndarray]) -> dict:
     ks = np.asarray(arr.get('k_star', []), np.int64)
     return dict(calls=int(len(ks)), k_star=ks.tolist(), k_star_back_steps=int((np.diff(ks) < 0).sum()) if len(ks) > 1 else 0,
                 rho_t_last=float(arr['rho_t'][-1]) if len(ks) else None,
+                p_t=[round(float(x), 3) for x in arr['p_t']] if 'p_t' in arr else None,
+                p_t_back_steps=int((np.diff(arr['p_t']) < -0.25).sum()) if 'p_t' in arr and len(ks) > 1 else None,
                 beta=float(arr['beta'][-1]) if len(ks) else None)
 
 

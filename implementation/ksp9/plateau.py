@@ -259,7 +259,8 @@ def extract(W, emissions: Dict, logit_pt, logit_tp, *, Wp=None, coords=None, Wfi
     (default W, detached). Returns an event dict compatible with the policy / matching (events.extract keys):
         k (N,) hard segment index (plateau k and its outgoing transit share k), rho (N,), K_hard, K_soft,
         m (N, Kd) soft membership gamma_P + gamma_T, pre (Kd, d) = S_k, post = S_{k+1} (last: S_K), reg (Kd, 2),
-        exist (Kd,) = P(K > k), qP (N,), phase (N,), edges, logZ, sigma0-independent.
+        exist (Kd,) = P(K > k), qP (N,), phase (N,), edges, logZ, sigma0-independent;
+        p (N,) = k + rho, the continuous task coordinate (numpy; spec §15.9.1).
     Kd = K_hard slots (Viterbi), the slot set used by matching and localisation."""
     eP, eT = emissions['eP'], emissions['eT']
     min_plateaus = min(int(min_plateaus), kmax_for(int(eP.shape[0])))       # 1-2 chunk prompts: a single plateau
@@ -283,7 +284,8 @@ def extract(W, emissions: Dict, logit_pt, logit_tp, *, Wp=None, coords=None, Wfi
     rho_np = transit_rho(xp.detach(W) if Wfix is None else Wfix, phase, kk)
     m = gP + gT
     m = m / (xp.xsum(m, 1, keepdims=True) + EPS)
-    return dict(k=kk, phase=phase, rho=xp.asarray_like(rho_np, W), K_hard=K_hard, K_soft=post['K_soft'], m=m,
+    return dict(k=kk, phase=phase, rho=xp.asarray_like(rho_np, W), p=(kk + rho_np).astype(np.float64),
+                K_hard=K_hard, K_soft=post['K_soft'], m=m,
                 pre=S, post=S_next, reg=reg, exist=post['E'][:Kd], qP=post['qP'], logZ=post['logZ'],
                 edges=edges_from_path(phase), kmax=Kd, gP=gP, gT=gT)
 

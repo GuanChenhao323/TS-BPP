@@ -20,8 +20,11 @@ from typing import Dict, Iterable, List, Optional, Sequence
 import numpy as np
 
 GA = dict(jaccard=0.8, recall=0.8, k_acc=0.8, overshoot=0.15)
-GA_PLATEAU = dict(GA, K_median_tol=0.5)     # v9.2 §15.4: K_detected median = K_teacher median (+-0.5: medians of
+GA_PLATEAU = dict(GA, K_median_tol=0.5,     # v9.2 §15.4: K_detected median = K_teacher median (+-0.5: medians of
                                             # an even number of integers)                          # FABLE-REVIEW
+                  dp_tol=0.25, dp_within=0.85,          # §15.9.4: frac(|dp| <= 0.25) >= 0.85
+                  dp_wrong=0.75, dp_wrong_max=0.10,     #          wrong plateau frac(|dp| >= 0.75) < 0.10
+                  dp_overshoot_max=0.15)                #          overshoot frac(dp > 0.25) < 0.15
 GB = dict(clean_margin_pt=2.0, beta=0.1, inserted_mass=0.10, overshoot=0.20, step_time_ratio=1.25)
 
 
@@ -185,10 +188,25 @@ def plateau_starts(phase: Sequence[int]) -> List[int]:
     return (np.flatnonzero((ph[1:] == 0) & (ph[:-1] == 1)) + 1).astype(int).tolist()
 
 
+def dp_metrics(dp) -> Dict:
+    """Continuous localisation criteria (spec §15.9.4) on dp = p* - p_target (p_target = k_hat + rho' of the partner
+    row mapped to the prompt): median |dp|, frac(|dp| <= 0.25), wrong plateau frac(|dp| >= 0.75), overshoot
+    frac(dp > 0.25), undershoot frac(dp < -0.25), n."""
+    d = np.asarray(dp, np.float64).reshape(-1)
+    t = GA_PLATEAU
+    if not len(d):
+        return dict(dp_median=None, dp_within=None, dp_wrong=None, dp_overshoot=None, dp_undershoot=None, dp_n=0)
+    a = np.abs(d)
+    return dict(dp_median=float(np.median(a)), dp_within=float((a <= t['dp_tol']).mean()),
+                dp_wrong=float((a >= t['dp_wrong']).mean()), dp_overshoot=float((d > t['dp_tol']).mean()),
+                dp_undershoot=float((d < -t['dp_tol']).mean()), dp_n=int(len(d)))
+
+
 def gate_a_plateau(stats: Dict) -> Dict:
-    """v9.2 G-a (spec §15.4). stats: K_median_{chain,combination}, K_teacher_median_{chain,combination},
-    jaccard (min over pause / speed, training ranges), recall (plateau edges vs teacher boundaries, +-1), k_acc,
-    overshoot (geometric localiser on D'). jaccard_speed_0_5 is reported, not gated."""
+    """v9.2 G-a (spec §15.4, localisation criteria §15.9.4). stats: K_median_{chain,combination}[_heldout],
+    K_teacher_median_*, jaccard (min over pause / speed, training ranges), recall (plateau edges vs teacher boundaries,
+    +-1), dp_within (min over suites / splits), dp_wrong and dp_overshoot (max), dp_median (reported). The integer
+    k accuracy (k_acc) and jaccard_speed_0_5 are reported, not gated."""
     t = GA_PLATEAU
 
     def k_ok(suite):
@@ -205,9 +223,12 @@ def gate_a_plateau(stats: Dict) -> Dict:
         K_chain_eq_teacher=k_ok('chain'), K_combination_eq_teacher=k_ok('combination'),
         jaccard=stats.get('jaccard') is not None and stats['jaccard'] >= t['jaccard'],
         teacher_recall=stats.get('recall') is not None and stats['recall'] >= t['recall'],
-        k_star_accuracy=stats.get('k_acc') is not None and stats['k_acc'] >= t['k_acc'],
-        overshoot=stats.get('overshoot') is not None and stats['overshoot'] < t['overshoot'])
-    out = dict(passed=all(checks.values()), checks=checks, thresholds=t)
+        dp_within=stats.get('dp_within') is not None and stats['dp_within'] >= t['dp_within'],
+        dp_wrong_plateau=stats.get('dp_wrong') is not None and stats['dp_wrong'] < t['dp_wrong_max'],
+        dp_overshoot=stats.get('dp_overshoot') is not None and stats['dp_overshoot'] < t['dp_overshoot_max'])
+    out = dict(passed=all(checks.values()), checks=checks, thresholds=t,
+               reference=dict(k_acc=stats.get('k_acc'), overshoot_k=stats.get('overshoot'),
+                              dp_median=stats.get('dp_median')))
     if stats.get('jaccard_speed_0_5') is not None:
         out['speed_0_5_jaccard'] = stats['jaccard_speed_0_5']
     return out
@@ -259,4 +280,4 @@ def write_report(out_dir, name: str, stats: Dict, gate: Optional[Dict] = None) -
 __all__ = ['GA', 'GB', 'boundary_match', 'recall_precision', 'boundary_jaccard', 'map_boundaries',
            'teacher_boundary_chunks', 'k_histogram', 'inserted_attention_mass', 'gate_a', 'gate_b', 'write_report',
            'GA_PLATEAU', 'plateau_starts', 'gate_a_plateau', 'pause_excluded_jaccard', 'teacher_transit_frames',
-           'classify_pauses', 'pause_trial_class', 'check_vit_input', 'CLIP_NORMALISED_RANGE']
+           'classify_pauses', 'pause_trial_class', 'check_vit_input', 'CLIP_NORMALISED_RANGE', 'dp_metrics']

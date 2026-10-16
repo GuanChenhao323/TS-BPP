@@ -17,7 +17,9 @@ v9.2 (extractor: plateau, spec §15.4; ksp9.diagnostics.gate_a_plateau):
     plateau starts T->P reported)
   * plateau-edge Jaccard clean vs pause / speed (training ranges) -> min >= 0.8; speed_0.5 (eval transform) reported
     separately; pause: edges inside the inserted chunks (+-1) excluded on both sides (§15.6.1)
-  * GEOMETRIC localiser (parameter-free) on partner demos D': k* accuracy >= 0.8, overshoot < 15 %
+  * GEOMETRIC localiser (parameter- and threshold-free, §15.9.3) on partner demos D', continuous criteria on
+    dp = p* - p_target (§15.9.4): frac(|dp| <= 0.25) >= 0.85, wrong plateau frac(|dp| >= 0.75) < 0.10, overshoot
+    frac(dp > 0.25) < 0.15, median |dp| reported; integer k* accuracy kept as a reference column
   World images: obs/<--world-key> robot-invisible renders when the run uses world_image: invisible (fallback: masks,
   with a warning); images are normalised with the policy's prompt normaliser as in training.
 
@@ -192,22 +194,30 @@ def run_suite(suite, run_dir, args, device):
                     inv = M.inv_loss(ea, eb, tcm, Wa_, Wb_, mode=C.match_mode_at(int(tc['stage']), 1.0, tc))
                     r2p = M.partner_to_prompt(inv['pairs'], int(eb['K_hard']))
                     tgt, mk, kh = L.comparator_targets(eb['k'], eb['rho'], r2p, int(ea['K_hard']))
-                    if plateau:                       # spec §15.4: the parameter-free geometric localiser
+                    rho_b = np.asarray(eb['rho'].detach().float().cpu() if hasattr(eb['rho'], 'detach') else eb['rho'])
+                    if plateau:                       # spec §15.9.3: threshold-free nearest point on the prompt path
                         geo = L.geometric_localize(Wb_.detach().float().cpu().numpy(),
-                                                   ea['pre'].detach().float().cpu().numpy(), ea['polylines'], ea['band'])
-                        kstar = np.asarray(geo['k_star'])
+                                                   ea['pre'].detach().float().cpu().numpy(), ea['polylines'],
+                                                   ea.get('polyline_p'))
+                        kstar, pstar = np.asarray(geo['k_star']), np.asarray(geo['p_t'])
                     else:
                         s = enc.ksp9_comp(Wb_, ea['pre'], ea['post'], ea['reg'])
-                        kstar = L.first_unmet(s).float().cpu().numpy().argmax(1)
-                    loc_rows += [(int(kstar[r]), int(kh[r])) for r in np.flatnonzero(mk)]
+                        loc = L.localize(Wb_, s, ea['pre'], ea['post'])
+                        kstar = np.asarray(loc['k_star'])
+                        pstar = kstar + loc['rho_t'].detach().float().cpu().numpy()
+                    # (k*, k_hat, p*, p_target = k_hat + rho' of the partner row mapped to the prompt)
+                    loc_rows += [(int(kstar[r]), int(kh[r]), float(pstar[r]), float(kh[r] + rho_b[r]))
+                                 for r in np.flatnonzero(mk)]
             ps.close()
-        e = np.asarray([p - t for p, t in loc_rows]) if loc_rows else np.zeros(0)
+        e = np.asarray([p - t for p, t, _, _ in loc_rows]) if loc_rows else np.zeros(0)
+        dp = np.asarray([p - t for _, _, p, t in loc_rows]) if loc_rows else np.zeros(0)
         out[split] = dict(K=G.k_histogram(Ks), jaccard_pause=float(np.mean(jac['pause'])) if jac['pause'] else None,
                           jaccard_speed=float(np.mean(jac['speed'])) if jac['speed'] else None,
                           teacher_recall=rec_tp / rec_ref if rec_ref else None,
                           teacher_precision=rec_tp / rec_pred if rec_pred else None,
-                          k_acc=float((e == 0).mean()) if len(e) else None,
-                          overshoot=float((e > 0).mean()) if len(e) else None, loc_rows=int(len(e)))
+                          k_acc=float((e == 0).mean()) if len(e) else None,              # reference column
+                          overshoot=float((e > 0).mean()) if len(e) else None, loc_rows=int(len(e)),
+                          **G.dp_metrics(dp))                                            # §15.9.4 criteria
         if plateau:
             out[split].update(K_teacher=G.k_histogram(Kt),
                               K_exact_match=(float(sum(Kexact)) / len(Kexact)) if Kexact else None,
@@ -273,6 +283,11 @@ def main():
                      jaccard_speed_0_5=pick('train', 'jaccard_speed_0_5'),
                      recall=pick('train', 'teacher_recall'), precision=pick('train', 'teacher_precision'),
                      precision_starts=pick('train', 'teacher_precision_starts'),
+                     dp_median=pick('train', 'dp_median', agg=max), dp_within=pick('train', 'dp_within'),
+                     dp_wrong=pick('train', 'dp_wrong', agg=max), dp_overshoot=pick('train', 'dp_overshoot', agg=max),
+                     dp_median_heldout=pick('test', 'dp_median', agg=max), dp_within_heldout=pick('test', 'dp_within'),
+                     dp_wrong_heldout=pick('test', 'dp_wrong', agg=max),
+                     dp_overshoot_heldout=pick('test', 'dp_overshoot', agg=max),
                      k_acc=pick('train', 'k_acc'), overshoot=pick('train', 'overshoot', agg=max),
                      k_acc_heldout=pick('test', 'k_acc'), overshoot_heldout=pick('test', 'overshoot', agg=max),
                      recall_heldout=pick('test', 'teacher_recall'))

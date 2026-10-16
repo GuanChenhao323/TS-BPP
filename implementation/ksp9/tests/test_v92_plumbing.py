@@ -127,10 +127,12 @@ def test_world_stats():
 
 def test_gate_a_plateau():
     stats = dict(K_median_chain=4.0, K_teacher_median_chain=4.0, K_median_combination=3.5,
-                 K_teacher_median_combination=3.0, jaccard=0.85, recall=0.9, k_acc=0.85, overshoot=0.1,
-                 jaccard_speed_0_5=0.6)
-    g = G.gate_a_plateau(stats)
-    assert g['passed'] and g['speed_0_5_jaccard'] == 0.6
+                 K_teacher_median_combination=3.0, jaccard=0.85, recall=0.9, k_acc=0.5, overshoot=0.3,
+                 jaccard_speed_0_5=0.6, dp_within=0.9, dp_wrong=0.05, dp_overshoot=0.1, dp_median=0.05)
+    g = G.gate_a_plateau(stats)                     # §15.9.4: integer k_acc / overshoot are reference columns only
+    assert g['passed'] and g['speed_0_5_jaccard'] == 0.6 and g['reference']['k_acc'] == 0.5
+    for bad in (dict(dp_within=0.8), dict(dp_wrong=0.12), dict(dp_overshoot=0.2)):
+        assert not G.gate_a_plateau(dict(stats, **bad))['passed']
     g = G.gate_a_plateau(dict(stats, K_median_chain=3.0))
     assert not g['passed'] and not g['checks']['K_chain_eq_teacher']
     assert G.plateau_starts([0, 0, 1, 1, 0, 1, 0]) == [4, 6]
@@ -172,3 +174,13 @@ def test_teacher_phase_and_pause_long_split():
     res = split.split_trials(metas, lambda uid: tr)
     assert res['plateau']['trials'] == 1 and res['plateau']['success_pct'] == 100.0
     assert res['transit']['success_pct'] == 0.0 and res['mixed']['trials'] == 1
+
+
+def test_dp_metrics_on_synthetic_errors():
+    # 90 rows within 0.25, 4 edge rows at -0.02 (end of transit vs start of the next plateau: fine under §15.9),
+    # 3 wrong-plateau rows (-1), 3 overshoots (+0.5)
+    dp = np.r_[np.full(86, 0.0), np.full(4, -0.02), np.full(3, -1.0), np.full(3, 0.5), np.full(4, 0.1)]
+    m = G.dp_metrics(dp)
+    assert m['dp_n'] == 100 and m['dp_within'] == 0.94 and m['dp_wrong'] == 0.03 and m['dp_overshoot'] == 0.03
+    assert m['dp_undershoot'] == 0.03 and m['dp_median'] == 0.0
+    assert G.dp_metrics([])['dp_within'] is None

@@ -1,4 +1,6 @@
-"""Where do the geometric localiser's k* errors fall? (diagnostic for G-a §15.4, v9.2 plateau extractor)
+"""Where do the geometric localiser's k* errors fall? (diagnostic for G-a §15.4 / §15.9, v9.2 plateau extractor)
+§15.9: the localiser is the threshold-free nearest point on the prompt path; every row also carries p*, p_target and
+dp = p* - p_target, summarised with ksp9.diagnostics.dp_metrics (rows with |dp| > 0.25 by class: dp_far_by_class).
 
 Re-runs ONLY the localiser part of tools/ksp9/k9_gate_a.py (same checkpoint loading, world images, demo choice, partner
 pairing and hungarian_adaptive matching; no augmentations) and records every scored row:
@@ -90,14 +92,18 @@ def run_suite(suite, run_dir, args, device):
                     r2p = M.partner_to_prompt(inv['pairs'], int(eb['K_hard']))
                     _, mk, kh = L.comparator_targets(eb['k'], eb['rho'], r2p, int(ea['K_hard']))
                     geo = L.geometric_localize(Wb_.detach().float().cpu().numpy(),
-                                               ea['pre'].detach().float().cpu().numpy(), ea['polylines'], ea['band'])
-                    kstar = np.asarray(geo['k_star'])
+                                               ea['pre'].detach().float().cpu().numpy(), ea['polylines'],
+                                               ea.get('polyline_p'))
+                    kstar, pstar = np.asarray(geo['k_star']), np.asarray(geo['p_t'])
+                    rho_b = np.asarray(eb['rho'].detach().float().cpu() if hasattr(eb['rho'], 'detach') else eb['rho'])
                     phase = np.asarray(eb['phase'].detach().cpu() if hasattr(eb['phase'], 'detach') else eb['phase'])
                     edges = [int(e) for e in eb['edges']]
                     kh = np.asarray(kh.detach().cpu() if hasattr(kh, 'detach') else kh)
                     for r in np.flatnonzero(np.asarray(mk.detach().cpu() if hasattr(mk, 'detach') else mk)):
                         rows.append(dict(split=split, task=ti, a=a, b=b, r=int(r), k_star=int(kstar[r]), kh=int(kh[r]),
-                                         err=int(kstar[r]) - int(kh[r]),
+                                         err=int(kstar[r]) - int(kh[r]), p_star=float(pstar[r]),
+                                         p_target=float(kh[r] + rho_b[r]),
+                                         dp=float(pstar[r] - (kh[r] + rho_b[r])),
                                          phase=phase[r].tolist() if phase.ndim > 1 else int(phase[r]),
                                          edge_dist=edge_distance(r, edges), K_a=int(ea['K_hard']),
                                          K_b=int(eb['K_hard'])))
@@ -119,7 +125,11 @@ def summarise(rows):
             return 'mid' if changing else 'plateau'
         c = Counter(cls(r) for r in wrong)
         call = Counter(cls(r) for r in rr)
-        out[split] = dict(rows=len(rr), k_acc=1 - len(wrong) / max(1, len(rr)), wrong=len(wrong),
+        from ksp9.diagnostics import dp_metrics
+        dps = [r['dp'] for r in rr if 'dp' in r]
+        far = [r for r in rr if abs(r.get('dp', 0.0)) > 0.25]
+        out[split] = dict(rows=len(rr), k_acc=1 - len(wrong) / max(1, len(rr)), wrong=len(wrong), **dp_metrics(dps),
+                          dp_far_by_class={k: v for k, v in Counter(cls(r) for r in far).items()},
                           wrong_by_class={k: c.get(k, 0) for k in ('edge', 'mid', 'plateau')},
                           rows_by_class={k: call.get(k, 0) for k in ('edge', 'mid', 'plateau')},
                           acc_by_class={k: 1 - c.get(k, 0) / call[k] for k in ('edge', 'mid', 'plateau') if call.get(k)},

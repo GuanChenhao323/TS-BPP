@@ -65,15 +65,26 @@ class EffectEMA:
 
 
 # ------------------------------------------------------------------------------------------------ distance / bias
-def task_distance(k_i, rho_i, k_star, rho_t, a: float = 1.0, b: float = 0.5):
-    """d(tau_i, tau_t) = a |k(i) - k*| + b |rho_i - rho_t| 1[k(i) = k*]. k_i (N,), rho_i (N,), k_star (B,), rho_t (B,)
-    -> (B, N)."""
+DISTANCES = ('continuous', 'split')
+
+
+def task_distance(k_i, rho_i, k_star, rho_t, a: float = 1.0, b: float = 0.5, mode: str = 'continuous'):
+    """Distance between the prompt chunks' task coordinates tau_i = (k_i, rho_i) and the current tau_t = (k*, rho_t)
+    -> (B, N). k_i (N,), rho_i (N,), k_star (B,), rho_t (B,).
+      continuous (spec §15.9, default): |p_i - p_t| with p = k + rho (different plateaus are >= 1 apart, inside a
+                 transit the rho difference; the end of transit k and the start of plateau k+1 are neighbours)
+      split      (§2b.5, ablation): a |k(i) - k*| + b |rho_i - rho_t| 1[k(i) = k*]."""
+    if mode not in DISTANCES:
+        raise ValueError(f'distance {mode!r} not in {DISTANCES}')
     k_i = xp.asarray_like(xp.to_numpy(k_i), rho_i)
-    ks = xp.asarray_like(np.asarray(k_star), rho_i)
+    ks = xp.asarray_like(np.asarray(xp.to_numpy(k_star), np.float64), rho_i)
+    rt = rho_t if xp.is_torch(rho_i) == xp.is_torch(rho_t) else xp.asarray_like(xp.to_numpy(rho_t), rho_i)
+    if mode == 'continuous':
+        return xp.xabs((k_i + rho_i)[None, :] - (ks + rt)[:, None])
     dk = xp.xabs(k_i[None, :] - ks[:, None])
     same = (dk < 0.5)
     same = same.to(rho_i.dtype) if xp.is_torch(same) else same.astype(np.float64)
-    return a * dk + b * xp.xabs(rho_i[None, :] - rho_t[:, None]) * same
+    return a * dk + b * xp.xabs(rho_i[None, :] - rt[:, None]) * same
 
 
 def attention_bias(d, beta):
@@ -95,60 +106,89 @@ def transit_polylines(W, phase, kk, S) -> List[np.ndarray]:
     return out
 
 
-def _nearest_on_polyline(p: np.ndarray, line: np.ndarray):
-    """-> (distance (B,), arc-length fraction of the nearest point (B,)) for points p (B, d) (or (d,)) and a polyline
-    (m, d); vectorised over points and segments (first segment wins ties)."""
+def transit_polyline_p(phase, kk, rho, K: int) -> List[np.ndarray]:
+    """Task progress p = k + rho at the vertices of every transit polyline k -> k+1 (transit_polylines order):
+    [k, k + rho_i of the transit chunks ..., k + 1]."""
+    ph, kk = np.asarray(phase), np.asarray(kk)
+    r = np.asarray(xp.to_numpy(rho), np.float64)
+    out = []
+    for k in range(int(K) - 1):
+        idx = np.flatnonzero((ph == 1) & (kk == k))
+        out.append(np.concatenate([[float(k)], k + r[idx], [float(k + 1)]]))
+    return out
+
+
+def _nearest_on_polyline(p: np.ndarray, line: np.ndarray, pv: Optional[np.ndarray] = None):
+    """Nearest point of a polyline (m, d) to points p (B, d) (or (d,)), vectorised over points and segments (first
+    segment wins ties). pv (m,) = a value at every vertex, interpolated linearly along the nearest segment (default:
+    the arc-length fraction of the vertex). -> (distance (B,), value (B,))."""
     single = np.ndim(p) == 1
     P = np.atleast_2d(np.asarray(p, np.float64))
     a, v = line[:-1], line[1:] - line[:-1]                                       # (S, d)
     L = np.linalg.norm(v, axis=-1)                                               # (S,)
-    total = L.sum()
+    if pv is None:
+        total = L.sum()
+        pv = np.concatenate([[0.0], np.cumsum(L)]) / total if total > 0 else np.zeros(len(line))
+    pv = np.asarray(pv, np.float64)
     if len(a) == 0:                                                              # degenerate one-point polyline
         d = np.linalg.norm(P - line[:1], axis=-1)
-        return (d[0], 0.0) if single else (d, np.zeros(len(P)))
+        val = np.full(len(P), pv[0])
+        return (float(d[0]), float(val[0])) if single else (d, val)
     den = np.where(L > 0, L * L, 1.0)
     t = np.clip(np.einsum('bsd,sd->bs', P[:, None, :] - a[None], v) / den, 0.0, 1.0) * (L > 0)
     dist = np.linalg.norm(P[:, None, :] - (a[None] + t[..., None] * v[None]), axis=-1)       # (B, S)
     j = dist.argmin(1)
     rows = np.arange(len(P))
-    cum = np.concatenate([[0.0], np.cumsum(L)[:-1]])
-    frac = (cum[j] + t[rows, j] * L[j]) / total if total > 0 else np.zeros(len(P))
+    tj = t[rows, j]
+    val = np.where(tj >= 1.0, pv[j + 1], pv[j] + tj * (pv[j + 1] - pv[j]))
     d = dist[rows, j]
-    return (float(d[0]), float(frac[0])) if single else (d, frac)
+    return (float(d[0]), float(val[0])) if single else (d, val)
 
 
-def geometric_localize(w_t, S, polylines: List[np.ndarray], band: float) -> Dict:
-    """Parameter-free stateless localisation (spec §15.3.6). w_t (B, d); S (K, d) plateau states; polylines (K-1)
-    transit paths; band = c sigma_s (in w units). At plateau k if min_k |w_t - S_k| <= band (tau_t = (k, 0)), else on
-    the nearest transit polyline k -> k+1 with rho_t = arc-length fraction of the nearest point (tau_t = (k, rho_t)).
-    -> dict(k_star (B,), rho_t (B,), in_plateau (B,), d_plateau (B, K), d_transit (B, K), rho_transit (B, K))
-    (transit columns: index k = transit k -> k+1; the last column repeats the last plateau)."""
+def geometric_localize(w_t, S, polylines: List[np.ndarray], polyline_p: Optional[List[np.ndarray]] = None) -> Dict:
+    """Parameter-free, threshold-free, stateless localisation (spec §15.9.3): the nearest point of w_t on the prompt's
+    whole path - plateau vertices S_k (p = k) joined by the transit polylines through the prompt's own world vectors
+    (p = k + rho_i at each vertex, linear in between) - gives p_t; k* = floor(p_t), rho_t = p_t - k*.
+    w_t (B, d); S (K, d); polylines (K-1) of transit_polylines; polyline_p (K-1) of transit_polyline_p (default: the
+    polyline's own arc-length fraction). -> dict(p_t (B,), k_star (B,), rho_t (B,), d_vertex (B, K) |w_t - S_k|,
+    d_poly (B, K-1) distance to polyline k -> k+1, p_poly (B, K-1) p of the nearest point on it, rho_poly (B, K-1)
+    = p_poly - k)."""
     w = np.asarray(xp.to_numpy(w_t), np.float64)
     Sn = np.asarray(xp.to_numpy(S), np.float64)
     B, K = len(w), len(Sn)
-    dP = np.linalg.norm(w[:, None, :] - Sn[None], axis=-1)
-    dT = dP.copy()
-    rT = np.zeros((B, K))
-    for k, line in enumerate(polylines):
-        dT[:, k], rT[:, k] = _nearest_on_polyline(w, np.asarray(line, np.float64))
-    kP = dP.argmin(1)
-    inP = dP[np.arange(B), kP] <= band
-    kT = dT[:, :max(K - 1, 1)].argmin(1) if K > 1 else np.zeros(B, np.int64)
-    k_star = np.where(inP, kP, kT)
-    rho = np.where(inP, 0.0, rT[np.arange(B), kT])
-    return dict(k_star=k_star.astype(np.int64), rho_t=rho, in_plateau=inP, d_plateau=dP, d_transit=dT,
-                rho_transit=rT)
+    dV = np.linalg.norm(w[:, None, :] - Sn[None], axis=-1)
+    nT = max(K - 1, 0)
+    dT, pT = np.zeros((B, nT)), np.zeros((B, nT))
+    for k, line in enumerate(polylines[:nT]):
+        pv = None if polyline_p is None else polyline_p[k]
+        dT[:, k], v = _nearest_on_polyline(w, np.asarray(line, np.float64), pv)
+        pT[:, k] = v if polyline_p is not None else k + v
+    if nT:
+        best = dT.argmin(1)
+        p_t = pT[np.arange(B), best]
+    else:
+        p_t = np.zeros(B)
+    k_star = np.clip(np.floor(p_t + 1e-9), 0, max(K - 1, 0)).astype(np.int64)
+    rho_t = np.clip(p_t - k_star, 0.0, 1.0)
+    return dict(p_t=p_t, k_star=k_star, rho_t=rho_t, d_vertex=dV, d_poly=dT, p_poly=pT,
+                rho_poly=np.clip(pT - np.arange(nT)[None], 0.0, 1.0))
 
 
-def geometric_features(geo: Dict, band: float) -> np.ndarray:
-    """(B, K, 4) comparator refinement inputs (Stage 1): [d_plateau / band, d_transit / band, rho_transit, in_band]."""
-    s = max(float(band), 1e-8)
-    inb = (geo['d_plateau'] <= band).astype(np.float64)
-    return np.stack([geo['d_plateau'] / s, geo['d_transit'] / s, geo['rho_transit'], inb], -1)
+def geometric_features(geo: Dict, scale: float = 1.0) -> np.ndarray:
+    """(B, K, 4) Stage 1 comparator inputs per event k (spec §15.9.3, no in-band flag): [|w_t - S_k| / scale,
+    distance to polyline k -> k+1 / scale (last event: its vertex), rho on that polyline (last: 0), p_t - k].
+    scale = the prompt's RMS world-vector spread (match.prompt_scale), not sigma_s.               # FABLE-REVIEW"""
+    s = max(float(scale), 1e-8)
+    dV, dT, rT = geo['d_vertex'], geo['d_poly'], geo['rho_poly']
+    B, K = dV.shape
+    dT_full = np.concatenate([dT, dV[:, -1:]], 1) if K else dT
+    rT_full = np.concatenate([rT, np.zeros((B, 1))], 1) if K else rT
+    rel = geo['p_t'][:, None] - np.arange(K)[None]
+    return np.stack([dV / s, dT_full[:, :K] / s, rT_full[:, :K], rel], -1)
 
 
 # ------------------------------------------------------------------------------------------------ L_loc targets
-def comparator_targets(k_rows, rho_rows, row_to_prompt: Optional[np.ndarray], K: int):
+def comparator_targets(k_rows, rho_rows, row_to_prompt: Optional[np.ndarray], K: int):  # §15.9: unchanged
     """Targets for s_k on rows (chunks of D' or of D itself).
     k_rows (R,) hard event index of each row in ITS OWN demo, rho_rows (R,) its completion, row_to_prompt (K_own,)
     maps own events to prompt events (-1 = unmatched; None = identity, the self term). Row r with prompt event kh:
@@ -216,7 +256,8 @@ if torch is not None:
 
     class EffectComparator(nn.Module):
         """f(w_t, e_k) -> s_k = sigmoid(MLP([w_t, pre_k, post_k, reg_k, w_t - post_k, w_t - pre_k] [; geo_k])).
-        v9.2 (plateau extractor): geo_k (n_extra = 4) = the geometric localiser's distances / rho (refinement)."""
+        v9.2 (plateau extractor): geo_k (n_extra = 4) = geometric_features (distances to vertex / polyline k, rho on
+        polyline k, p_t - k; spec §15.9.3)."""
 
         def __init__(self, d_w: int = 256, hidden: int = 256, n_extra: int = 0):
             super().__init__()
@@ -251,5 +292,6 @@ if torch is not None:
 
 
 __all__ = ['first_unmet', 'localize', 'EffectEMA', 'task_distance', 'attention_bias', 'comparator_targets',
-           'loc_loss', 'localization_metrics', 'transit_polylines', 'geometric_localize', 'geometric_features',
+           'loc_loss', 'localization_metrics', 'transit_polylines', 'transit_polyline_p', 'geometric_localize',
+           'geometric_features', 'DISTANCES',
            'EffectComparator', 'BetaBias', 'comparator_inputs']

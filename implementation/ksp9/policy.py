@@ -287,10 +287,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             em = self.ksp9_plateau(feats)
             ev = Pl.extract(W, em, self.ksp9_plateau.logit_pt, self.ksp9_plateau.logit_tp, Wp=Wp,
                             coords=self.ksp9_coords, Wfix=W.detach())
-            ls, _ = self.ksp9_plateau.sigmas()
             ev['sigma0'] = feats['sigma0']
-            ev['band'] = float(cfg['band_c']) * float(torch.exp(ls.detach())) * feats['sigma0']
             ev['polylines'] = L.transit_polylines(W.detach(), ev['phase'], ev['k'], ev['pre'].detach())
+            ev['polyline_p'] = L.transit_polyline_p(ev['phase'], ev['k'], ev['rho'], int(ev['K_hard']))
+            ev['loc_scale'] = float(M.prompt_scale(W))                  # comparator feature scale (no sigma_s)
             ev['boundaries'] = ev['edges']
             return ev
         feats = E.gate_features(W, Wp, int(cfg['topk_change']))
@@ -370,12 +370,13 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         return w
 
     def plateau_localize(self, wt: torch.Tensor, ev: dict, use_ema: bool = False) -> dict:
-        """v9.2 (spec §15.3.6): geometric localisation (parameter-free) refined by the comparator MLP, which receives
-        the geometric distances / rho as extra inputs. Stage 0 (and geometric mode): k* / rho_t are the geometric
-        ones (no parameters, spec §15.3.6). Stage 1: k* = first unmet event of the comparator; rho_t = arc-length
-        fraction on transit k* (0 inside the plateau band)."""
-        geo = L.geometric_localize(wt.detach(), ev['pre'].detach(), ev['polylines'], ev['band'])
-        extra = torch.as_tensor(L.geometric_features(geo, ev['band']), device=wt.device, dtype=torch.float32)
+        """Spec §15.9.3: threshold-free geometric localisation (nearest point on the prompt's path -> p_t) refined by
+        the comparator MLP, which receives the geometric distances / rho / p_t - k as extra inputs. Stage 0: k*, rho_t
+        are the geometric ones (no parameters). Stage 1: k* = first unmet event of the comparator, rho_t = rho of the
+        nearest point on transit polyline k* (0 on the last plateau).                                # FABLE-REVIEW"""
+        geo = L.geometric_localize(wt.detach(), ev['pre'].detach(), ev['polylines'], ev.get('polyline_p'))
+        extra = torch.as_tensor(L.geometric_features(geo, ev.get('loc_scale', 1.0)), device=wt.device,
+                                dtype=torch.float32)
         s = self.ksp9_comp(wt, ev['pre'], ev['post'], ev['reg'], extra)
         s_raw = s
         if use_ema:
@@ -384,14 +385,15 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             k_star = np.asarray(geo['k_star'], np.int64)
             pi = F.one_hot(torch.as_tensor(k_star, device=wt.device), s.shape[1]).float()
             rho = torch.as_tensor(geo['rho_t'], device=wt.device, dtype=torch.float32)
-            return dict(pi=pi, k_star=k_star, rho_t=rho, s=s, s_raw=s_raw, geo=geo)
+            return dict(pi=pi, k_star=k_star, rho_t=rho, p_t=geo['p_t'], s=s, s_raw=s_raw, geo=geo)
         pi = L.first_unmet(s)
         k_star = pi.detach().argmax(1).cpu().numpy().astype(np.int64)
-        B = len(k_star)
-        inb = geo['d_plateau'][np.arange(B), k_star] <= ev['band']
-        rho = np.where(inb, 0.0, geo['rho_transit'][np.arange(B), k_star])
-        return dict(pi=pi, k_star=k_star, rho_t=torch.as_tensor(rho, device=wt.device, dtype=torch.float32), s=s,
-                    s_raw=s_raw, geo=geo)
+        B, K = len(k_star), int(s.shape[1])
+        rp = geo['rho_poly']
+        rho = np.where(k_star < K - 1, rp[np.arange(B), np.clip(k_star, 0, max(rp.shape[1] - 1, 0))]
+                       if rp.shape[1] else 0.0, 0.0)
+        return dict(pi=pi, k_star=k_star, rho_t=torch.as_tensor(rho, device=wt.device, dtype=torch.float32),
+                    p_t=k_star + rho, s=s, s_raw=s_raw, geo=geo)
 
     def read(self, receding: dict, comp: dict, *, mask: Optional[torch.Tensor] = None, need_weights: bool = False,
              average_attn_weights: bool = False, use_ema: bool = False, world=None):
@@ -417,7 +419,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                     s = self.ema(s.detach())
                 loc = L.localize(wt, s, ev['pre'], ev['post'])
             d = L.task_distance(comp['k'].float(), comp['rho'], loc['k_star'], loc['rho_t'], float(cfg['dist_a']),
-                                float(cfg['dist_b']))
+                                float(cfg['dist_b']), cfg.get('distance', 'continuous'))
+            if 'p_t' not in loc:
+                loc['p_t'] = np.asarray(loc['k_star'], np.float64) + loc['rho_t'].detach().float().cpu().numpy()
             beta = self.ksp9_beta.beta()
             bias = torch.cat([d.new_zeros(B, S), -beta * d], dim=1)
             loc.update(s=s, s_raw=s_raw, beta=beta, d=d, w_t=wt)
@@ -555,14 +559,17 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             losses['l_inv'] = inv['loss']
             r2p = M.partner_to_prompt(inv['pairs'], int(evb['K_hard']))
             tgt, mk, kh = L.comparator_targets(evb['k'], evb['rho'].detach(), r2p, K)
-            geo = L.geometric_localize(Wb.detach(), ev['pre'].detach(), ev['polylines'], ev['band'])
+            geo = L.geometric_localize(Wb.detach(), ev['pre'].detach(), ev['polylines'], ev.get('polyline_p'))
             e = geo['k_star'][mk] - kh[mk]
+            dp = geo['p_t'][mk] - (kh[mk] + np.asarray(evb['rho'].detach().float().cpu())[mk])
             diag.update(K_partner=float(evb['K_hard']), inv_matched=float(len(inv['pairs'])),
                         inv_unmatched=float(inv['unmatched_a'].sum() + inv['unmatched_b'].sum()),
                         inv_inversions=float(inv['n_inversions']), match_mode=inv['mode'], mu_eff=inv['mu_eff'],
                         matched_cost_median=inv['matched_cost_median'], n_unmatched=float(inv['n_unmatched']),
                         geo_acc=float((e == 0).mean()) if len(e) else None,
-                        geo_overshoot=float((e > 0).mean()) if len(e) else None, loc_rows=float(mk.sum()))
+                        geo_dp_median=float(np.median(np.abs(dp))) if len(dp) else None,
+                        geo_dp_within=float((np.abs(dp) <= 0.25).mean()) if len(dp) else None,
+                        geo_overshoot=float((dp > 0.25).mean()) if len(dp) else None, loc_rows=float(mk.sum()))
             if stage1:
                 loc_b = self.plateau_localize(Wb, ev)
                 rows_s.append(loc_b['s']); rows_t.append(tgt); rows_m.append(mk)
@@ -604,7 +611,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         if loc is not None and not self.training:
             self.trace = dict(s=loc['s'].detach().float().cpu().numpy(), s_raw=loc['s_raw'].detach().float().cpu().numpy(),
                               pi=loc['pi'].detach().float().cpu().numpy(), k_star=np.asarray(loc['k_star']),
-                              rho_t=loc['rho_t'].detach().float().cpu().numpy(), beta=float(loc['beta'].detach()))
+                              rho_t=loc['rho_t'].detach().float().cpu().numpy(), beta=float(loc['beta'].detach()),
+                              p_t=np.asarray(loc['p_t'], np.float64))
         return out, meta
 
     def prompt(self, prompt_dict: dict):

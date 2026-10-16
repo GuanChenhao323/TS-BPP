@@ -140,24 +140,57 @@ def test_static_indices_only_cover_inserted_pause_chunks():
     assert float(Pl.static_loss(q, np.zeros(3, bool))) == 0.0
 
 
-def test_geometric_localiser_plateaus_and_transit_rho():
+def test_geometric_localiser_nearest_point_on_the_path():
+    """§15.9.3: threshold-free; plateau vertices p = k, transit vertices p = k + rho_i, linear in between."""
     W, phase = flat_ramp(noise=0.0)
     ev, f = gaussian_ev(W)
-    lines = L.transit_polylines(W, ev['phase'], ev['k'], ev['pre'])
-    assert len(lines) == ev['K_hard'] - 1
-    band = 0.05
     S = ev['pre']
-    on_line = lines[0][0] + 0.5 * (lines[0][-1] - lines[0][0])           # roughly half way along transit 0
-    pts = np.stack([S[0] + 0.01, S[1], S[2] - 0.01, lines[0][1], on_line])
-    geo = L.geometric_localize(pts, S, lines, band)
-    assert geo['k_star'].tolist()[:3] == [0, 1, 2] and geo['in_plateau'].tolist()[:3] == [True, True, True]
-    assert geo['rho_t'][:3].tolist() == [0.0, 0.0, 0.0]
-    assert not geo['in_plateau'][3] and geo['k_star'][3] == 0 and 0 < geo['rho_t'][3] < 0.6
-    feats = L.geometric_features(geo, band)
-    assert feats.shape == (5, 3, 4) and feats[0, 0, 3] == 1.0
-    # stateless: the same point gives the same answer whatever came before
-    again = L.geometric_localize(pts[::-1], S, lines, band)
-    assert again['k_star'].tolist() == geo['k_star'][::-1].tolist()
+    lines = L.transit_polylines(W, ev['phase'], ev['k'], S)
+    pv = L.transit_polyline_p(ev['phase'], ev['k'], ev['rho'], ev['K_hard'])
+    assert len(lines) == ev['K_hard'] - 1 and all(len(a) == len(b) for a, b in zip(lines, pv))
+    assert np.allclose(ev['p'], ev['k'] + ev['rho'])
+    assert (np.diff(ev['p']) >= -1e-12).all()                              # p monotone along the demonstration
+    assert np.all(ev['p'][ev['phase'] == 0] == ev['k'][ev['phase'] == 0])  # plateau chunks: p = k exactly
+    tr = ev['phase'] == 1
+    assert np.all((ev['p'][tr] > ev['k'][tr]) & (ev['p'][tr] < ev['k'][tr] + 1))
+    # rows: plateau interior (+ settling offset), last transit chunk of transit 0 (end of transit), the first
+    # chunk of plateau 1 shifted towards the transit (object still settling), mid transit 1, every prompt chunk itself
+    i_last0 = int(np.flatnonzero(tr & (ev['k'] == 0))[-1])
+    i_mid1 = int(np.flatnonzero(tr & (ev['k'] == 1))[1])
+    settle = S[1] + 0.03 * (W[i_last0] - S[1])
+    pts = np.stack([S[0] + np.r_[0.0, 0.0, 0.01, 0, 0], W[i_last0], settle, W[i_mid1]])   # off-path noise
+    geo = L.geometric_localize(pts, S, lines, pv)
+    assert geo['p_t'][0] == 0.0 and geo['k_star'][0] == 0 and geo['rho_t'][0] == 0.0
+    assert geo['p_t'][1] == pytest.approx(ev['p'][i_last0]) and 0.5 < geo['p_t'][1] < 1.0
+    assert 0.97 < geo['p_t'][2] < 1.0 and geo['k_star'][2] == 0          # settling row: p = k+1 - eps (not k, rho~0)
+    assert geo['p_t'][3] == pytest.approx(ev['p'][i_mid1]) and geo['k_star'][3] == 1
+    assert geo['rho_t'][3] == pytest.approx(ev['rho'][i_mid1])
+    own = L.geometric_localize(W, S, lines, pv)                          # the prompt's own chunks map onto their p
+    assert np.allclose(own['p_t'][tr], ev['p'][tr], atol=1e-9)           # transit vertices exactly
+    assert np.allclose(own['p_t'], ev['p'], atol=0.01)                   # plateau chunks: S_k is a posterior mean
+    feats = L.geometric_features(geo, 1.0)
+    assert feats.shape == (4, 3, 4) and np.allclose(feats[:, :, 3], geo['p_t'][:, None] - np.arange(3))
+    assert np.allclose(feats[:, -1, 1], geo['d_vertex'][:, -1]) and (feats[:, -1, 2] == 0).all()
+    again = L.geometric_localize(pts[::-1], S, lines, pv)                # stateless
+    assert np.allclose(again['p_t'], geo['p_t'][::-1])
+    one = L.geometric_localize(pts, S[:1], [], [])                       # a single plateau: p = 0
+    assert (one['p_t'] == 0).all() and one['d_poly'].shape == (4, 0)
+
+
+def test_continuous_distance_is_continuous_across_a_plateau_edge():
+    """End of transit k (p = k + 0.98) and the start of plateau k + 1 (p = k + 1) are neighbours under |dp|; the
+    split distance put them a whole event apart."""
+    k_i = np.array([0, 0, 1, 1]); rho_i = np.array([0.0, 0.98, 0.0, 0.5])
+    d = L.task_distance(k_i, rho_i, np.array([1, 0]), np.array([0.0, 0.98]))
+    assert np.allclose(d, [[1.0, 0.02, 0.0, 0.5], [0.98, 0.0, 0.02, 0.52]])
+    ds = L.task_distance(k_i, rho_i, np.array([1]), np.array([0.0]), mode='split')
+    assert ds[0, 1] == 1.0
+    eps = np.linspace(-0.05, 0.05, 11)                                   # moving p_t across the edge p = 1
+    vals = [float(L.task_distance(np.array([1]), np.array([0.0]), np.array([int(np.floor(1 + e))]),
+                                  np.array([1 + e - np.floor(1 + e)]))[0, 0]) for e in eps]
+    assert np.allclose(vals, np.abs(eps))
+    with pytest.raises(ValueError):
+        L.task_distance(k_i, rho_i, np.array([0]), np.array([0.0]), mode='hop')
 
 
 def test_plateau_matching_uses_existence_and_state_term():
