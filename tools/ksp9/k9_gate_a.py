@@ -59,6 +59,7 @@ def kv(items):
 
 WARNED = set()
 NORMALIZE = ['prompt']           # --normalize (module state: set once in main)
+WORLD_CACHE = [None, None]       # --world-cache ROOT, canonical_256 root (§15.13.4)
 
 
 def demo_world(policy, psource, pidx, frames, mask_key, device, world_key=None):
@@ -75,6 +76,21 @@ def demo_world(policy, psource, pidx, frames, mask_key, device, world_key=None):
     # masks / world renders live in the canonical_256 file (mask_path, set like eval_run --image-root) in the raw
     # robosuite orientation; the prompt images come upright through the BPP loader -> flip like training / eval
     path = getattr(psource, 'mask_path', psource.hdf5_path)
+    if WORLD_CACHE[0] and enc.ksp9_cfg.get('world_image') == 'invisible':
+        # §15.13.4: world features from the cache (patch_space forced to proj in run_suite)
+        from ksp9 import world_cache as WC
+        from ksp9.policy import CachedWorld, signature_digest
+        cpath = WC.cache_path(path, WORLD_CACHE[1], WORLD_CACHE[0])
+        sig = WC.read_signature(cpath) if cpath.exists() else None
+        if sig is not None:
+            with h5py.File(cpath, 'r') as fc:
+                W, Wp = WC.read_frames(fc, psource.demo_key(pidx), [int(t) for t in frames])
+            cw = CachedWorld(torch.as_tensor(W, device=device), torch.as_tensor(Wp, device=device),
+                             torch.as_tensor(signature_digest(sig)))
+            return enc.world_vectors(img, None, augment=False, world=cw)
+        if cpath not in WARNED:
+            WARNED.add(cpath)
+            print(f'WARNING G-a: no world cache file {cpath}: online world branch')
     with h5py.File(path, 'r') as f:
         g = f[f'data/{psource.demo_key(pidx)}/obs']
         if world_key and enc.ksp9_cfg.get('world_image') == 'invisible':
@@ -113,6 +129,9 @@ def run_suite(suite, run_dir, args, device):
     policy.eval().to(device)
     enc = policy.obs_encoder
     enc.vit_input_check = NORMALIZE[0] == 'prompt'          # §15.6.3: fail loudly on a non-normalised ViT input
+    if WORLD_CACHE[0] or args.patch_space == 'proj':
+        enc.ksp9_cfg['patch_space'] = 'proj'                # the cache's patch space (§15.13.4)
+        enc._cache_sig_digest = None
     shape_meta = cfg.shape_meta
     tc = dict(policy.ksp9_train_cfg)
     # training tasks: the run's converter manifests (episodes of role 'train'; this includes the training tasks' demos
@@ -271,6 +290,7 @@ def run_suite(suite, run_dir, args, device):
                                                  world_image=enc.ksp9_cfg.get('world_image'), normalize=NORMALIZE[0],
                                                  localizer_metric=enc.ksp9_cfg.get('localizer_metric'),
                                                  localizer_phase=enc.ksp9_cfg.get('localizer_phase'),
+                                                 patch_space=enc.ksp9_cfg.get('patch_space'), world_cache=WORLD_CACHE[0],
                                                  **{f'{s}_{k}': v for s, d in out.items() for k, v in d.items()}))
     return out
 
@@ -288,6 +308,11 @@ def main():
     ap.add_argument('--normalize', choices=('prompt', 'none'), default='prompt',
                     help="prompt: the training prompt normaliser + assertion that the ViT input is CLIP-normalised "
                          "(fails loudly); none: raw [0, 1] images as in P1b (comparison only)")
+    ap.add_argument('--world-cache', default=None,
+                    help='§15.13.4: world-feature cache root (forces patch_space proj; online for files it lacks)')
+    ap.add_argument('--data-root-256', default='/data/guanchenhao/ts_bpp/data/canonical_256')
+    ap.add_argument('--patch-space', choices=('proj',), default=None,
+                    help='online G-a in the cache patch space (the equivalence partner of --world-cache)')
     ap.add_argument('--dp-ref', choices=('object', 'self'), default='object',
                     help="§15.10: reference of dp for the localisation criteria. object (default, SIMULATION "
                          "VALIDATION ONLY): p_obj = k_hat + rho_obj from the object-state sidecar; self: k_hat + the "
@@ -297,6 +322,7 @@ def main():
     ap.add_argument('--device', default='cuda:0')
     args = ap.parse_args()
     NORMALIZE[0] = args.normalize
+    WORLD_CACHE[0], WORLD_CACHE[1] = args.world_cache, args.data_root_256
     if args.normalize == 'none':
         print('WARNING G-a: --normalize none (raw [0, 1] images, P1b comparison only; not a gate result)')
     args.out.mkdir(parents=True, exist_ok=True)

@@ -280,6 +280,9 @@ def main(argv=None):
     ap.add_argument("--ksp9-world-key", default="agentview_world_256",
                     help="ksp9 v9.2 (world_image=invisible): HDF5 obs key of the robot-invisible prompt renders "
                          "(tools/data256/render256.py --robot-invisible); missing -> loud fallback to the masks")
+    ap.add_argument("--ksp9-world-cache", default=None,
+                    help="ksp9 v9.4: world-feature cache root (tools/ksp9/cache_world_features.py) for the PROMPT side; "
+                         "the current frames stay online; needs a patch_space: proj model")
     ap.add_argument("--ksp9-mask-flip", choices=("none", "vertical", "both"), default="vertical",
                     help="ksp9: orientation of the online-rendered robot mask (set from tools/ksp9/checks/k9_p0_data_checks.py)")
     ap.add_argument("--ksp9-mask-size", type=int, default=256, help="ksp9: online mask render size (dataset resolution)")
@@ -620,7 +623,16 @@ def main(argv=None):
                             pm = ksp9_prompt_masks(psource, p0["cp"], srcs, args.ksp9_mask_key)
                             policy.obs_encoder.prompt_mask = _torch.as_tensor(pm, device=policy.device)
                             policy.obs_encoder.prompt_world = None
-                            if policy.obs_encoder.ksp9_cfg.get("world_image", "masked") == "invisible":
+                            if policy.obs_encoder.ksp9_cfg.get("world_image", "masked") == "invisible" and \
+                                    args.ksp9_world_cache:
+                                # §15.13.4: prompt-side world features from the cache (deterministic frames); the
+                                # robot's current frames stay online
+                                cw = ksp9_prompt_world_cached(psource, p0["cp"], srcs, args.ksp9_world_cache,
+                                                              image_root, policy.device)
+                                if cw is not None:
+                                    policy.obs_encoder.prompt_world = cw
+                            if policy.obs_encoder.ksp9_cfg.get("world_image", "masked") == "invisible" and \
+                                    policy.obs_encoder.prompt_world is None:
                                 pw = ksp9_prompt_world(psource, p0["cp"], srcs, args.ksp9_world_key)
                                 if pw is None:
                                     print(f"WARNING ksp9: world_image=invisible but {args.ksp9_world_key} is missing "
@@ -722,6 +734,33 @@ def ksp9_prompt_masks(psource, cp, srcs, mask_key):
             out.append((m[..., 0] if m.ndim == 3 else m) > 0)
     from ksp9.data import mask_to_image_orientation        # prompt images come upright through the BPP loader
     return mask_to_image_orientation(np.stack(out).astype(np.uint8))
+
+
+def ksp9_prompt_world_cached(psource, cp, srcs, cache_root, image_root, device):
+    """§15.13.4: CachedWorld of the prompt chunk frames from the world-feature cache, or None (loud) when missing."""
+    import h5py
+    import torch
+    from ksp9 import world_cache as WC
+    from ksp9.policy import CachedWorld, signature_digest
+    src_file = getattr(psource, "mask_path", psource.hdf5_path)
+    if isinstance(image_root, dict):
+        root_256 = image_root.get("to")
+    elif isinstance(image_root, str) and "=" in image_root:
+        root_256 = image_root.split("=", 1)[1]
+    else:
+        root_256 = None
+    path = WC.cache_path(src_file, root_256 or str(Path(src_file).parent), cache_root)
+    sig = WC.read_signature(path) if path.exists() else None
+    if sig is None:
+        print(f"WARNING ksp9: no world-feature cache file {path}: prompt world features online", flush=True)
+        return None
+    Ws, Wps = [], []
+    with h5py.File(path, "r") as f:
+        for src, frame in zip(np.asarray(cp.sources, np.int64), np.asarray(cp.frames, np.int64)):
+            W, Wp = WC.read_frames(f, psource.demo_key(srcs[int(src)]), [int(frame)])
+            Ws.append(W[0]); Wps.append(Wp[0])
+    return CachedWorld(torch.as_tensor(np.stack(Ws), device=device), torch.as_tensor(np.stack(Wps), device=device),
+                       torch.as_tensor(signature_digest(sig)))
 
 
 def ksp9_prompt_world(psource, cp, srcs, world_key):

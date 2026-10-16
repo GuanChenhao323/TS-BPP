@@ -19,6 +19,7 @@ Masks are read directly from the canonical HDF5 (data/<demo>/obs/<mask_key>) at 
 from __future__ import annotations
 
 import weakref
+from pathlib import Path
 from typing import Dict, Optional
 
 import numpy as np
@@ -54,6 +55,8 @@ DEFAULT_DATA9 = dict(
     # deterministically by tools/ksp9/checks/k9_p0_data_checks.py check q (spec §14.5), which fails on a mismatch
     query_frame_offset=0,
     phase_stride_steps=20,         # §15.11: the query row's previous-chunk world view (online phase of the localiser)
+    world_source='cache',          # §15.13.4: 'cache' = precomputed world features when a valid cache exists under
+    world_cache_root=None,         #   world_cache_root (else LOUD fallback to online); 'online' = frozen ViT per batch
     object_sidecar=None,           # §15.12.D: object-state sidecar dir -> geo_dp_within_obj in the train log (LOGGING
                                    # ONLY: the partner's object track never reaches a model input)
     mask_key='agentview_robot_mask',   # FABLE-REVIEW: confirm the data256 HDF5 key
@@ -141,6 +144,47 @@ class WorldImageReader(MaskReader):
             return False
 
 
+class WorldCacheReader(MaskReader):
+    """§15.13.4 precomputed world features (tools/ksp9/cache_world_features.py): (W, Wp) float16 at logical frames,
+    read from <world_cache_root>/<canonical_256 relative path> with the same stored-index mapping as the image
+    readers. `has(uid)` = a complete cache file exists for the episode's task file; `sig(uid)` = the sha256 digest of
+    that file's signature (the policy refuses a digest different from its own)."""
+
+    def __init__(self, replay, cache_root: str, max_open: int = 16, root_map: Optional[dict] = None):
+        super().__init__(replay, 'W', max_open, root_map)
+        self.cache_root = str(cache_root)
+        self.root_256 = (root_map or {}).get('to')
+        self._ok: Dict[str, object] = {}
+
+    def cache_file(self, uid: str):
+        from .world_cache import cache_path
+        ep = self.replay.episodes[self.uid_to_pos[uid]]
+        src = map_path(ep.path, self.root_map)
+        return cache_path(src, self.root_256 or str(Path(src).parent), self.cache_root), ep
+
+    def has(self, uid: str) -> bool:
+        from .world_cache import read_signature
+        path, _ = self.cache_file(uid)
+        key = str(path)
+        if key not in self._ok:
+            sig = read_signature(path) if path.exists() else None
+            self._ok[key] = sig
+        return self._ok[key] is not None
+
+    def sig(self, uid: str) -> np.ndarray:
+        import hashlib
+        import json as _json
+        path, _ = self.cache_file(uid)
+        sig = self._ok.get(str(path))
+        return np.frombuffer(hashlib.sha256(_json.dumps(sig, sort_keys=True).encode()).digest(), np.uint8).copy()
+
+    def read(self, uid: str, logical_frames):
+        from .world_cache import read_frames
+        path, ep = self.cache_file(uid)
+        idx = self.stored_index(uid, logical_frames)
+        return read_frames(self._file(str(path)), ep.demo_key, idx)
+
+
 def augmented_prompt(sampler, task_idx: int, cp) -> dict:
     """Prompt dict of a ChunkedPrompt (mirror of ksp.data.ksp_batching.warped_pair_prompt with an explicit cp)."""
     rb = sampler.replay_buffer
@@ -200,6 +244,22 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
                 warnings.warn(msg)
                 print('!' * 20 + ' ' + msg, flush=True)
         self.world_image_effective = 'invisible' if self._world is not None else 'masked'
+        # §15.13.4: precomputed world features (world_source: cache) - prompt, partner, query and query_prev world
+        # vectors are read instead of running the frozen world ViT; missing files fall back to online LOUDLY
+        self._wcache = None
+        self.cache_fallbacks = 0
+        if self._world is not None and cfg.get('world_source', 'cache') == 'cache':
+            root = cfg.get('world_cache_root')
+            if root and (Path(root) / 'manifest.json').exists():
+                self._wcache = WorldCacheReader(self.dataset.replay_buffer, root, cfg['max_open_files'],
+                                                cfg.get('image_root_map'))
+            else:
+                msg = (f'KSP9 world_source=cache but no world-feature cache manifest under {root!r}: the world '
+                       'branch runs ONLINE (tools/ksp9/cache_world_features.py builds it)')
+                import warnings
+                warnings.warn(msg)
+                print('!' * 20 + ' ' + msg, flush=True)
+        self.world_source_effective = 'cache' if self._wcache is not None else 'online'
         self._obj_sidecar = None
         if self.cfg9.get('object_sidecar'):
             from ksp7.world import WorldSidecar
@@ -252,6 +312,26 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         meta['ksp9_aug'] = torch.as_tensor([AUG_CODES[rec['kind']]])
         return prompt, frames, rec
 
+    def _cached(self, uid: str) -> bool:
+        if self._wcache is None:
+            return False
+        if self._wcache.has(uid):
+            return True
+        self.cache_fallbacks += 1
+        if self.cache_fallbacks in (1, 10, 100, 1000, 10000):
+            print('!' * 20 + f' KSP9 world cache has no file for episode {uid}: online world branch '
+                  f'({self.cache_fallbacks} times)', flush=True)
+        return False
+
+    def _put_world(self, out: dict, stem: str, uid: str, frames) -> None:
+        """out[stem + '_W' / '_Wp' / '_sig'] from the cache, else out[stem] = robot-invisible images."""
+        if self._cached(uid):
+            W, Wp = self._wcache.read(uid, frames)
+            out[stem + '_W'], out[stem + '_Wp'] = torch.as_tensor(W), torch.as_tensor(Wp)
+            out[stem + '_sig'] = torch.as_tensor(self._wcache.sig(uid))
+        else:
+            out[stem] = torch.as_tensor(self._world.read(uid, frames))
+
     def _partner(self, task_name, prompt_episode: int):
         """D': another prompt demonstration of the same task (different episode UID), native chunk frames."""
         _, _, prompt_indices, prompt_episodes = self._plans[task_name]
@@ -268,7 +348,7 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         out = {self.cfg9['world_key']: img}
         uid_j = str(self._episode_uids[prompt_episodes[j]])
         if self._world is not None:
-            out['world'] = torch.as_tensor(self._world.read(uid_j, frames))
+            self._put_world(out, 'world', uid_j, frames)
         elif self._masks is not None:
             out['mask'] = torch.as_tensor(self._masks.read(uid_j, frames))
         if self._obj_sidecar is not None and uid_j in self._obj_sidecar:
@@ -294,7 +374,7 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         rng = self._rng() if float(self.cfg9['aug']['p_aug']) > 0 else None
         prompt, frames, _ = self._prompt(int(prompt_indices[choice]), rng)
         if self._world is not None:
-            prompt['metadata']['ksp9_world'] = torch.as_tensor(self._world.read(str(prompt_uid), frames))
+            self._put_world(prompt['metadata'], 'ksp9_world', str(prompt_uid), frames)
         elif self._masks is not None:
             prompt['metadata']['ksp9_mask'] = torch.as_tensor(self._masks.read(str(prompt_uid), frames))
         prompt_dataset_index = int(prompt_indices[choice])
@@ -314,10 +394,25 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
             off = int(self.cfg9.get('query_frame_offset', 0))
             lengths = np.asarray(self.dataset.replay_buffer.task_lengths, np.int64)
             reader = self._world if self._world is not None else self._masks
-            qm = [reader.read(str(self._episode_uids[int(ep)]), [min(int(t) + off, int(lengths[tk]) - 1)])[0]
-                  for t, ep, tk in trip]
-            batch['ksp9_query_world' if self._world is not None else 'ksp9_query_mask'] = torch.as_tensor(np.stack(qm))
-            if self._world is not None:
+            uids = [str(self._episode_uids[int(ep)]) for _, ep, _ in trip]
+            cur = np.asarray([min(int(t) + off, int(lengths[tk]) - 1) for t, ep, tk in trip], np.int64)
+            stride = int(self.cfg9.get('phase_stride_steps', 20))
+            if self._world is not None and all(self._cached(u) for u in uids):
+                # §15.13.4: query and query_prev world features from the cache (no ViT, no image decode)
+                rows = [self._wcache.read(u, [int(f), max(int(f) - stride, 0)]) for u, f in zip(uids, cur)]
+                batch['ksp9_query_world_W'] = torch.as_tensor(np.stack([r[0][0] for r in rows]))
+                batch['ksp9_query_world_Wp'] = torch.as_tensor(np.stack([r[1][0] for r in rows]))
+                batch['ksp9_query_world_prev_W'] = torch.as_tensor(np.stack([r[0][1] for r in rows]))
+                batch['ksp9_query_world_prev_Wp'] = torch.as_tensor(np.stack([r[1][1] for r in rows]))
+                batch['ksp9_query_world_sig'] = batch['ksp9_query_world_prev_sig'] = \
+                    torch.as_tensor(self._wcache.sig(uids[0]))
+                batch['ksp9_query_has_prev'] = torch.as_tensor(cur - stride >= 0)
+                qm = None
+            else:
+                qm = [reader.read(u, [int(f)])[0] for u, f in zip(uids, cur)]
+            if qm is not None:
+                batch['ksp9_query_world' if self._world is not None else 'ksp9_query_mask'] = torch.as_tensor(np.stack(qm))
+            if self._world is not None and qm is not None:
                 # §15.11 online phase: the same row's world view one chunk (20 steps) earlier; rows without one are
                 # treated as still (episode start)
                 stride = int(self.cfg9.get('phase_stride_steps', 20))

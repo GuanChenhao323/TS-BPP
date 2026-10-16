@@ -51,7 +51,10 @@ def test_stage_configs():
     for n in ('ksp9_chain', 'ksp9_combination'):
         c = load(n)
         assert c['train']['stage'] == 1 and c['init'] == 'stage0' and c['data']['query_masks']
-        assert C.resolve(c['encoder']) == C.resolve({})          # spec defaults, no silent overrides
+        # spec defaults, no silent overrides - except the documented world-cache patch space (§15.13.4): the default
+        # stays 'full' so v9.4 online checkpoints (smoke) rebuild exactly; main runs read the cache -> 'proj'
+        assert C.resolve(c['encoder']) == C.resolve({'patch_space': 'proj'})
+        assert c['data']['world_source'] == 'cache' and c['data']['world_cache_root']
 
 
 def test_launcher_config_rules():

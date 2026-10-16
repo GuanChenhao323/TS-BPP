@@ -21,6 +21,7 @@ Spec: docs/collaboration/design/v9_spec.md. Ambiguities resolved by Opus are mar
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import os
@@ -83,6 +84,33 @@ def strip_ksp9(batch: dict) -> dict:
             prompt['metadata'] = {k: v for k, v in meta.items() if not str(k).startswith(KSP9_PREFIX)}
         out['obs'] = dict(obs, prompt=prompt)
     return out
+
+
+class CachedWorld:
+    """Precomputed world features (ksp9.world_cache): W (N, d_w), Wp (N, P, r) for frames the world branch would
+    otherwise compute online; `sig` = sha256 digest (uint8[32]) of the cache signature, checked against the model."""
+
+    def __init__(self, W, Wp, sig=None):
+        self.W, self.Wp, self.sig = W, Wp, sig
+
+    def to(self, device):
+        return CachedWorld(torch.as_tensor(self.W).to(device), torch.as_tensor(self.Wp).to(device), self.sig)
+
+    def __len__(self):
+        return int(self.W.shape[0])
+
+
+def signature_digest(sig: dict) -> np.ndarray:
+    import hashlib
+    return np.frombuffer(hashlib.sha256(json.dumps(sig, sort_keys=True).encode()).digest(), np.uint8).copy()
+
+
+def cat_world(a, b):
+    """Concatenate two world inputs of the same kind (images or CachedWorld) along the frame axis."""
+    if isinstance(a, CachedWorld):
+        return CachedWorld(torch.cat([torch.as_tensor(a.W), torch.as_tensor(b.W)], 0),
+                           torch.cat([torch.as_tensor(a.Wp), torch.as_tensor(b.Wp)], 0), a.sig)
+    return torch.cat([torch.as_tensor(a), torch.as_tensor(b, device=torch.as_tensor(a).device)], 0)
 
 
 def world_vit_digest(state: dict) -> bytes:
@@ -371,11 +399,35 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         if isinstance(self.ksp9_world, WorldFeatures):
             # v9.1: fixed / released head; patch features without trainable parameters (gate top-k, reg centroid)
             Wp = F.layer_norm(patches.float(), (patches.shape[-1],))
+            if self.ksp9_cfg.get('patch_space', 'full') == 'proj':
+                # cacheable patch space (world_cache): every patch-level quantity (top-k change, reg, change map,
+                # localiser metric) in the localiser's seeded 768 -> 16 projection
+                R = torch.as_tensor(self._loc_R(int(Wp.shape[-1])), device=Wp.device, dtype=torch.float32)
+                Wp = torch.einsum('npc,cr->npr', Wp, R)
             return W, Wp
         if self.ksp9_cfg['world_unit_norm']:
             W = F.normalize(W, dim=-1)
         Wp = self.ksp9_world.ln(patches.to(self.ksp9_world.ln.weight.dtype)).float()
         return W, Wp
+
+    @contextlib.contextmanager
+    def host_section(self):
+        """Profiling (§15.13.4 hook): wall time of host-synchronising sections (HSMM extraction / Viterbi, Hungarian
+        matching, geometric localiser, online phase), CUDA-synchronised at entry and exit, on profiled steps only."""
+        if not getattr(self, '_prof_on', False) or getattr(self, '_host_depth', 0) > 0:
+            yield
+            return
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        t = time.perf_counter()
+        self._host_depth = 1
+        try:
+            yield
+        finally:
+            self._host_depth = 0
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+            self._t_host = getattr(self, '_t_host', 0.0) + time.perf_counter() - t
 
     @property
     def world_augment(self) -> bool:
@@ -387,7 +439,26 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         honoured only with world_augment = 'on': prompt, partner, query, query_prev and eval world vectors all share
         the deterministic eval transform (§15.12.A), so sigma0, the plateau chain, L_inv and the localiser see
         un-augmented world vectors."""
+        if isinstance(world, CachedWorld):                       # world_cache: no ViT, same values
+            self.check_cache(world)
+            return torch.as_tensor(world.W, device=img.device).float(), torch.as_tensor(world.Wp, device=img.device).float()
         return self._world_from_tokens(self._world_tokens(self._world_images(img, mask, world), augment))
+
+    def cache_signature(self) -> dict:
+        from .world_cache import signature
+        return signature(self.world_vit_hash, self.ksp9_cfg)
+
+    def check_cache(self, cw) -> None:
+        """Refuse a cache whose signature (world_vit_hash, head, projection, patch space, transform) differs."""
+        if cw.sig is None:
+            raise ValueError('cached world features without a signature digest')
+        got = np.asarray(torch.as_tensor(cw.sig).reshape(-1)[-32:].cpu(), np.uint8)
+        want = getattr(self, '_cache_sig_digest', None)
+        if want is None:
+            want = self._cache_sig_digest = signature_digest(self.cache_signature())
+        if not np.array_equal(got, want):
+            raise ValueError(f'world-feature cache signature differs from the model: model {self.cache_signature()} '
+                             f'(world_vit_hash {self.world_vit_hash}); rebuild the cache or use world_source: online')
 
     def events(self, W: torch.Tensor, Wp: torch.Tensor, stochastic: bool) -> dict:
         cfg = self.ksp9_cfg
@@ -396,8 +467,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                                        floor_rel=float(cfg['plateau_sigma0_floor_rel']),
                                        x_max=float(cfg['plateau_x_max']))
             em = self.ksp9_plateau(feats)
-            ev = Pl.extract(W, em, self.ksp9_plateau.logit_pt, self.ksp9_plateau.logit_tp, Wp=Wp,
-                            coords=self.ksp9_coords, Wfix=W.detach())
+            with self.host_section():
+                ev = Pl.extract(W, em, self.ksp9_plateau.logit_pt, self.ksp9_plateau.logit_tp, Wp=Wp,
+                                coords=self.ksp9_coords, Wfix=W.detach())
             ev['sigma0'] = feats['sigma0']
             ev['sigma1'] = feats.get('sigma1')                         # prompt patch top-k scale (online phase)
             ev['polyline_p'] = L.transit_polyline_p(ev['phase'], ev['k'], ev['rho'], int(ev['K_hard']))
@@ -422,12 +494,19 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         meta = prompt.get('metadata', {}) or {}
         comp = dict(n=n)
         out_world = None
+        cached_world = None
         tokens = []
         for key in self.rgb_keys:
             img = obs[key][0]
             if key == self.world_key and self.use_events:
                 pw = meta.get(WORLD_META) if isinstance(meta, dict) else None
                 pw = self.prompt_world if pw is None else pw
+                if isinstance(pw, CachedWorld):                       # world_cache: prompt world without the ViT
+                    cached_world = pw
+                    if content:
+                        out_c = self._vit_tokens(key, img, augment=True)
+                        tokens.append(self._cls_token(key, out_c))
+                    continue
                 wimg = self._world_images(img, None if pw is not None else self._mask_for(meta, n, device), pw)
                 if content and self.world_vit_frozen_copy:    # §15.13: content ViT (trained) + frozen world copy
                     out_c = self._vit_tokens(key, img, augment=True)
@@ -449,7 +528,11 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                 out_c = self._vit_tokens(key, img, augment=True)
             tokens.append(self._cls_token(key, out_c))
         if self.use_events:
-            W, Wp = self._world_from_tokens(out_world)
+            if cached_world is not None:
+                W, Wp = self.world_vectors(obs[self.world_key][0][:1], None, False, world=cached_world)
+                W, Wp = W.reshape(n, -1), Wp.reshape(n, *Wp.shape[-2:])
+            else:
+                W, Wp = self._world_from_tokens(out_world)
             ev = self.events(W, Wp, stochastic)
             # PI decision (2026-10-16, after §15.13): the extractor outputs that feed PE(tau) and the bias are
             # DETACHED - L_diff never reaches the HSMM / extractor parameters; the task coordinate is fitted only by
@@ -504,6 +587,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         prompt chunks, partner rows, query rows) or the pooled world vector."""
         if ev.get('loc_weights') is None:
             return np.asarray(xp_to_np(W), np.float64)
+        if self.ksp9_cfg.get('patch_space', 'full') == 'proj':      # Wp is already R^T LN(patch)
+            X = Wp.detach().float() if isinstance(Wp, torch.Tensor) else torch.as_tensor(np.asarray(Wp)).float()
+            wts = torch.as_tensor(ev['loc_weights'], device=X.device, dtype=torch.float32)
+            return (X * wts[None, :, None]).reshape(X.shape[0], -1).cpu().double().numpy()
         if isinstance(Wp, torch.Tensor):              # project on the device (B x P x 768 x 16 per step), then numpy
             with torch.no_grad():
                 R = torch.as_tensor(ev['loc_R'], device=Wp.device, dtype=torch.float32)
@@ -513,6 +600,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         return L.task_weighted_embed(Wp, ev['loc_R'], ev['loc_weights'])
 
     def _localizer_space(self, ev, W, Wp) -> None:
+        with self.host_section():                     # profiling: host-synchronising section
+            return self._localizer_space_impl(ev, W, Wp)
+
+    def _localizer_space_impl(self, ev, W, Wp) -> None:
         """Prompt vertices (posterior plateau means), transit polylines and the comparator scale in the localiser's
         metric (§15.12.B). The plateau extraction itself is unchanged (pooled W)."""
         cfg = self.ksp9_cfg
@@ -529,6 +620,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         ev['loc_scale'] = float(np.sqrt(((E_ - E_.mean(0)) ** 2).sum(-1).mean()) + 1e-12)
 
     def geo_localize(self, W, Wp, ev, static=None) -> dict:
+        with self.host_section():                     # profiling: host-synchronising section
+            return self._geo_localize_impl(W, Wp, ev, static)
+
+    def _geo_localize_impl(self, W, Wp, ev, static=None) -> dict:
         """Geometric localisation of rows (W, Wp) against the prompt event dict ev in the localiser's metric."""
         q = self.loc_embed(W.detach(), None if Wp is None else Wp.detach(), ev)
         return L.geometric_localize(q, ev['loc_S'], ev['loc_polylines'], ev.get('polyline_p'),
@@ -542,6 +637,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                 and self.ksp9_cfg.get('localizer_phase', 'static_only') != 'off')
 
     def online_static(self, w_t, wp_t, w_prev, wp_prev, ev) -> np.ndarray:
+        with self.host_section():                     # profiling: host-synchronising section
+            return self._online_static_impl(w_t, wp_t, w_prev, wp_prev, ev)
+
+    def _online_static_impl(self, w_t, wp_t, w_prev, wp_prev, ev) -> np.ndarray:
         """Still / changing of the CURRENT rows from their last-chunk world change, scored by the prompt's own plateau
         emission model (trained MLP + sigma_s / sigma_c, sigma0 / sigma1 of the prompt): static iff e^P > e^T.
         w_prev None -> all static (episode start: no previous chunk)."""
@@ -636,8 +735,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                             # one side only would read as world change); one batched no-grad forward
                             with torch.no_grad():
                                 img = receding[self.world_key][:, -1]
-                                both = torch.cat([torch.as_tensor(world, device=img.device),
-                                                  torch.as_tensor(world_prev, device=img.device)], 0)
+                                both = cat_world(world, world_prev)
                                 wq, wpq = self.world_vectors(torch.cat([img, img], 0), None, augment=False,
                                                              world=both)
                             Bq = int(img.shape[0])
@@ -794,9 +892,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             # §15.6.1: plateaus made mostly of inserted pause chunks (a pause in mid transit) take no part in L_inv
             exempt = Pl.pause_plateaus(ev['phase'], ev['k'], static_mask, int(ev['K_hard']),
                                        float(self.ksp9_cfg['plateau_pause_frac']))
-            inv = M.inv_loss(dict(ev, unmatched_exempt=exempt), evb,
-                             dict(tc, lambda_state=float(tc['plateau_lambda_state'])), W, Wb,
-                             mode=match_mode or C.match_mode_at(int(tc['stage']), 1.0, tc))
+            with self.host_section():
+                inv = M.inv_loss(dict(ev, unmatched_exempt=exempt), evb,
+                                 dict(tc, lambda_state=float(tc['plateau_lambda_state'])), W, Wb,
+                                 mode=match_mode or C.match_mode_at(int(tc['stage']), 1.0, tc))
             diag['n_pause_plateaus'] = float(exempt.sum())
             losses['l_inv'] = inv['loss']
             r2p = M.partner_to_prompt(inv['pairs'], int(evb['K_hard']))
@@ -1042,6 +1141,9 @@ class KSP9Policy(DiffusionUnetPolicy):
         normalised exactly like the observation images of the world camera (prompt or current normaliser)."""
         if x is None:
             return None
+        if isinstance(x, CachedWorld):                           # world_cache: already features
+            W, Wp = torch.as_tensor(x.W, device=self.device), torch.as_tensor(x.Wp, device=self.device)
+            return CachedWorld(W.reshape(-1, W.shape[-1]), Wp.reshape(-1, *Wp.shape[-2:]), x.sig)
         x = torch.as_tensor(x, device=self.device)
         if x.dtype == torch.uint8:
             x = x.float() / 255.0
@@ -1060,6 +1162,7 @@ class KSP9Policy(DiffusionUnetPolicy):
         c = self.ksp9_train_cfg
         if self.training and self.ksp_total_train_steps is None:
             raise RuntimeError('KSP9 needs ksp_total_train_steps (set by the KSP9 workspace or ksp9_train)')
+        prof = self._prof_begin()
         progress = self.ksp_progress() if self.training else 1.0
         sched = C.curriculum(int(c['stage']), progress, c)
         enc.ksp9_beta.frozen = bool(sched['beta_frozen'])
@@ -1067,14 +1170,18 @@ class KSP9Policy(DiffusionUnetPolicy):
         qmask = batch.get('ksp9_query_mask')
         prompt_meta = batch['obs']['prompt'].get('metadata', {}) or {}
         pmask = prompt_meta.get(MASK_META)
-        pworld = prompt_meta.get(WORLD_META)                     # v9.2 robot-invisible renders (ksp9.data)
-        qworld = batch.get('ksp9_query_world')
-        qworld_prev = batch.get('ksp9_query_world_prev')         # §15.11: query frame one chunk earlier
+        def cached(src, stem):                                   # world_cache features shipped by ksp9.data
+            if src is None or src.get(stem + '_W') is None:
+                return None
+            return CachedWorld(src[stem + '_W'], src[stem + '_Wp'], src.get(stem + '_sig'))
+        pworld = cached(prompt_meta, WORLD_META) or prompt_meta.get(WORLD_META)   # v9.2 robot-invisible renders
+        qworld = cached(batch, 'ksp9_query_world') or batch.get('ksp9_query_world')
+        qworld_prev = cached(batch, 'ksp9_query_world_prev') or batch.get('ksp9_query_world_prev')  # §15.11
         qhas_prev = batch.get('ksp9_query_has_prev')
         static = prompt_meta.get('ksp9_static')
         if enc.ksp9_cfg['world_mask'] == 'on':
             need_q = sched['diffusion'] and enc.ksp9_cfg['bias'] == 'on'
-            if (pmask is None and pworld is None) or (need_q and qmask is None and qworld is None):
+            if (pmask is None and pworld is None) or (need_q and qmask is None and qworld is None):  # noqa: E501
                 raise ValueError('world_mask=on needs world images (prompt metadata ksp9_world / batch '
                                  'ksp9_query_world) or robot masks (ksp9_mask / ksp9_query_mask) from ksp9.data')
         norm_world = self.normalize_world
@@ -1098,7 +1205,7 @@ class KSP9Policy(DiffusionUnetPolicy):
             pm = partner.get('mask')
             if pm is not None:
                 pm = pm.reshape(-1, *pm.shape[-2:])
-            pw = norm_world(partner.get('world'))
+            pw = norm_world(cached(partner, 'world') or partner.get('world'))
         if static is not None:
             static = np.asarray(torch.as_tensor(static).reshape(-1).cpu().numpy()).astype(bool)
         cond, losses, diag = enc.forward_train(nobs, partner_img=pimg, partner_mask=pm,
@@ -1124,8 +1231,69 @@ class KSP9Policy(DiffusionUnetPolicy):
         if self.training:
             self._step_log(dict(progress=progress, stage=int(c['stage']), w_diff=sched['w_diff'],
                                 beta_frozen=bool(sched['beta_frozen']), loss=loss, l_diff=l_diff, **losses, **diag,
-                                beta_value=enc.ksp9_beta.value(), missing_mask_calls=enc.missing_mask_calls))
+                                beta_value=enc.ksp9_beta.value(), missing_mask_calls=enc.missing_mask_calls,
+                                **self._prof_end(prof, loss)))
         return loss
+
+    # ------------------------------------------------------------------------------------------- profiling
+    def _prof_begin(self):
+        """Profile hook (§15.13.4) on logged steps: t_data = time from the previous backward's end to this forward's
+        start (data loading + optimizer + EMA; upper bound), t_fwd = compute_loss wall time (CUDA-synchronised),
+        t_cpu_sync = its host-synchronising sections (HSMM extraction, Hungarian, localiser, online phase), t_bwd
+        (logged one row later as t_bwd_prev) = loss.backward() wall time to the first trainable parameter's
+        gradient. Off with ksp9_train.profile: false."""
+        c = self.ksp9_train_cfg
+        enc = self.obs_encoder
+        enc._prof_on = False
+        if not (self.training and bool(c.get('profile', True))):
+            return None
+        nxt = (self._ksp_step_host if self._ksp_step_host is not None else int(self.ksp_step.item())) + 1
+        if not log_due(nxt, int(c['log_every'])):
+            return None
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        enc._prof_on, enc._t_host = True, 0.0
+        end = getattr(self, '_t_bwd_end', None)
+        return dict(t0=t0, t_data=None if end is None else t0 - end)
+
+    def _prof_end(self, prof, loss) -> dict:
+        enc = self.obs_encoder
+        if prof is None:
+            return {}
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        t1 = time.perf_counter()
+        enc._prof_on = False
+        out = dict(t_data=prof['t_data'], t_fwd=t1 - prof['t0'], t_cpu_sync=enc._t_host,
+                   t_bwd_prev=getattr(self, '_t_bwd_last', None))
+        self._arm_bwd_timer(loss)
+        return out
+
+    def _arm_bwd_timer(self, loss) -> None:
+        if not loss.requires_grad:
+            return
+        if getattr(self, '_bwd_hook_param', None) is None:
+            p0 = next((p for p in self.parameters() if p.requires_grad), None)
+            if p0 is None or not hasattr(p0, 'register_post_accumulate_grad_hook'):
+                return
+            self._bwd_hook_param = p0
+
+            def _end(_p):
+                armed = getattr(self, '_bwd_t0', None) is not None
+                if armed and torch.cuda.is_available():
+                    torch.cuda.synchronize()                 # only on profiled steps
+                now = time.perf_counter()
+                if armed:
+                    self._t_bwd_last = now - self._bwd_t0
+                    self._bwd_t0 = None
+                self._t_bwd_end = now
+            p0.register_post_accumulate_grad_hook(_end)
+
+        def _start(g):
+            self._bwd_t0 = time.perf_counter()
+            return g
+        loss.register_hook(_start)
 
 
 __all__ = ['KSP9ObsEncoder', 'KSP9Policy', 'GateMLP', 'strip_ksp9', 'MASK_META']

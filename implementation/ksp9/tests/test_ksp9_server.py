@@ -524,3 +524,26 @@ def test_v94_world_vit_hash():
     other = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'), seed=6)
     other.load_state_dict(enc.state_dict(), strict=True)
     assert other.world_vit_hash == h
+
+
+# ------------------------------------------------------------------------------------------------ §15.13.4 cache
+def test_v94_cached_world_equals_online_and_signature_is_checked():
+    from ksp9.policy import CachedWorld, signature_digest
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible', patch_space='proj'))
+    enc.eval()
+    img = torch.rand(N_CHUNKS, 3, 224, 224)
+    world = worlds(N_CHUNKS).float() / 255.0
+    W, Wp = enc.world_vectors(img, None, augment=False, world=world)
+    assert Wp.shape[-1] == 16                                        # projected patch space
+    sig = torch.as_tensor(signature_digest(enc.cache_signature()))
+    cw = CachedWorld(W.half(), Wp.half(), sig)
+    W2, Wp2 = enc.world_vectors(img, None, augment=False, world=cw)
+    assert torch.allclose(W, W2, atol=2e-3) and torch.allclose(Wp, Wp2, atol=2e-2)
+    prompt, _ = inputs()
+    online = enc.compile_prompt(dict(prompt, metadata=dict(ksp9_world=world)), stochastic=False)
+    cached = enc.compile_prompt(dict(prompt, metadata=dict(ksp9_world=cw)), stochastic=False)
+    assert torch.allclose(online['W'], cached['W'], atol=2e-3)
+    assert online['K'] == cached['K']
+    bad = CachedWorld(W.half(), Wp.half(), torch.zeros(32, dtype=torch.uint8))
+    with pytest.raises(ValueError):
+        enc.world_vectors(img, None, augment=False, world=bad)

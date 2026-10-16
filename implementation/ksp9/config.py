@@ -49,6 +49,9 @@ DEFAULT_KSP9: Dict = dict(
     # 'learned_v90' = the v9.0 head (LN -> Linear d_w/2 ; Conv -> Linear d_w/2), ablation only.
     world_proj='fixed',            # §15.13: fixed everywhere (Stage 0 and 1); 'trainable' only reproduces the P2a
                                    # collapse (ablation), 'learned_v90' the v9.0 head
+    patch_space='full',            # §15.13.4: 'full' = LayerNormed 768-d patch tokens (v9.4 online); 'proj' = the
+                                   # localiser's seeded 768 -> 16 projection R^T LN(patch) for every patch-level
+                                   # quantity (top-k change, reg, change map, metric) - required by the world cache
     world_vit='frozen_copy',       # §15.13: the world branch has its own frozen ViT copy (construction / Stage 0
                                    # weights); 'shared' = the content ViT (P2a ablation: trained by L_diff)
     fixed_layout_dim=256, fixed_seed=0,
@@ -115,6 +118,7 @@ DEFAULT_TRAIN9: Dict = dict(
     w_diff_start=0.1, w_diff_end=1.0, w_diff_ramp=0.2,     # Stage 1: w_diff 0.1 -> 1 over the first 20 %
     beta_freeze=0.1,               # Stage 1: beta fixed at 0 for the first 10 %
     log_every=50, log_path=None,
+    profile=True,                  # §15.13.4: t_data / t_fwd / t_cpu_sync / t_bwd_prev on logged steps (CUDA-synced)
 )
 
 
@@ -143,6 +147,8 @@ def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dic
         raise ValueError("ksp9.world_augment must be 'off' or 'on'")
     if base.get('localizer', 'geometric') not in ('geometric', 'comparator'):
         raise ValueError("ksp9.localizer must be 'geometric' or 'comparator'")
+    if base.get('patch_space', 'full') not in ('full', 'proj'):
+        raise ValueError("ksp9.patch_space must be 'full' or 'proj'")
     if base.get('world_vit', 'frozen_copy') not in ('frozen_copy', 'shared'):
         raise ValueError("ksp9.world_vit must be 'frozen_copy' or 'shared'")
     if base.get('world_proj', 'fixed') not in ('fixed', 'trainable', 'learned_v90'):

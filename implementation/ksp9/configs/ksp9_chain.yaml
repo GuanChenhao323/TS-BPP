@@ -6,6 +6,7 @@ stage: 1
 encoder:
   world_proj: fixed                # §15.13: frozen measurement (trainable = P2a collapse ablation)
   world_vit: frozen_copy           # §15.13: own frozen ViT copy (Stage 0 weights)
+  patch_space: proj                # §15.13.4: cacheable patch space (16-d projection), with world_source: cache
   extractor: plateau               # v9.2
   localizer: geometric             # §15.10.2: parameter-free localiser, comparator frozen, no L_loc
   localizer_phase: static_only     # §15.12.C: still -> plateau vertex, changing -> unconstrained (online phase)
@@ -22,5 +23,7 @@ data:
   masks: true
   query_masks: true
   world_image: invisible
+  world_source: cache              # §15.13.4 (loud fallback to online when the cache is missing)
+  world_cache_root: /data/guanchenhao/ts_bpp/data/world_cache_v94
 training: {}                       # official epochs / LR / batch / EMA / bf16 / cosine 5 % warm-up (as R1)
 init: stage0
