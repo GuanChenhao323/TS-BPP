@@ -81,6 +81,18 @@ def check_stage1_keys(missing, unexpected, source_world_proj) -> None:
         raise ValueError(f'Stage 0 checkpoint lacks non-head keys: {bad[:10]}')
 
 
+def stage1_init_state(state: dict) -> dict:
+    """The Stage 0 weights a Stage 1 run starts from: the step counter reset to 0 and NO normalizer entries.
+    The warm start runs before BPP builds the optimizer; loading the Stage 0 normalizer there materialised its
+    ParameterDict early, so BPP's validate_optimizer_parameters (every model parameter must be in the optimizer) failed
+    (Stage 1 Chain smoke, 2026-10-16). BPP computes the normalizer from the same R1 training data at the start of the
+    run, exactly as in every other run."""
+    import torch
+    out = {k: v for k, v in dict(state).items() if not k.startswith('normalizer.')}
+    out['ksp_step'] = torch.zeros_like(out.get('ksp_step', torch.zeros((), dtype=torch.long)))
+    return out
+
+
 def warm_start_stage1(policy, checkpoint) -> dict:
     """Stage 1 initialisation from a Stage 0 run: state_dicts['model'] (raw weights); the step counter is reset (the
     Stage 1 curriculum starts at 0). Strict except for the world head of a fixed-head Stage 0 (v9.1, spec §14.3.2:
@@ -91,8 +103,7 @@ def warm_start_stage1(policy, checkpoint) -> dict:
     import dill
     import torch
     payload = torch.load(str(checkpoint), map_location='cpu', pickle_module=dill, weights_only=False)
-    state = dict(payload['state_dicts']['model'])
-    state['ksp_step'] = torch.zeros_like(state.get('ksp_step', torch.zeros((), dtype=torch.long)))
+    state = stage1_init_state(payload['state_dicts']['model'])
     source_proj = OmegaConf.select(payload['cfg'], 'model.obs_encoder.ksp9.world_proj', default='learned_v90')
     keys = policy.load_state_dict(state, strict=False)
     check_stage1_keys(keys.missing_keys, keys.unexpected_keys, source_proj)
@@ -191,4 +202,4 @@ class KSP9TrainPolicyWorkspace(ResumableCrossEpisodeTrainPolicyWorkspace):
             return native_workspace.TrainPolicyWorkspace.run(self)
 
 
-__all__ = ['ksp9_workspace_scope', 'warm_start_stage1', 'KSP9TrainPolicyWorkspace']
+__all__ = ['ksp9_workspace_scope', 'warm_start_stage1', 'stage1_init_state', 'KSP9TrainPolicyWorkspace']
