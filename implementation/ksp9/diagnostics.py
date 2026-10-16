@@ -192,8 +192,15 @@ def gate_a_plateau(stats: Dict) -> Dict:
     t = GA_PLATEAU
 
     def k_ok(suite):
-        a, b = stats.get(f'K_median_{suite}'), stats.get(f'K_teacher_median_{suite}')
-        return a is not None and b is not None and abs(float(a) - float(b)) <= t['K_median_tol']
+        # spec §15.7: K = rest states (grasp/release pairs + 1); medians must agree on the training split AND on
+        # the held-out split (Chain training demos are mostly single-skill, K = 2; held-out chains have K = 3)
+        ok = True
+        for sfx in ('', '_heldout'):
+            a, b = stats.get(f'K_median_{suite}{sfx}'), stats.get(f'K_teacher_median_{suite}{sfx}')
+            if a is None or b is None:
+                continue
+            ok = ok and abs(float(a) - float(b)) <= t['K_median_tol']
+        return ok and stats.get(f'K_median_{suite}') is not None
     checks = dict(
         K_chain_eq_teacher=k_ok('chain'), K_combination_eq_teacher=k_ok('combination'),
         jaccard=stats.get('jaccard') is not None and stats['jaccard'] >= t['jaccard'],

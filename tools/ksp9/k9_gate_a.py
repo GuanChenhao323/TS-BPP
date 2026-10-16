@@ -11,7 +11,8 @@ Per suite (one Stage 0 run each) and per split (training tasks / held-out tasks)
 Writes OUT/ga_<suite>.json|md and OUT/gate_a.json|md (spec thresholds; ksp9.diagnostics.gate_a).
 
 v9.2 (extractor: plateau, spec §15.4; ksp9.diagnostics.gate_a_plateau):
-  * K_detected (Viterbi plateaus) vs K_teacher (= teacher boundaries + 1) per demo -> medians must agree per suite
+  * K_detected (Viterbi plateaus) vs K_teacher (= ceil(teacher boundaries / 2) + 1 = rest states) per demo ->
+    medians must agree per suite and split; per-demo exact-match rate reported (spec §15.7)
   * plateau edges (both P->T and T->P) vs teacher boundaries (+-1)  -> recall >= 0.8 (precision of all edges and of
     plateau starts T->P reported)
   * plateau-edge Jaccard clean vs pause / speed (training ranges) -> min >= 0.8; speed_0.5 (eval transform) reported
@@ -139,7 +140,7 @@ def run_suite(suite, run_dir, args, device):
         return [int(b) for b in (ev['edges'] if plateau else E.boundaries(ev))]
 
     for split, records in splits.items():
-        Ks, Kt, jac = [], [], {k: [] for k in kinds}
+        Ks, Kt, Kexact, jac = [], [], [], {k: [] for k in kinds}
         rec_tp = rec_ref = rec_pred = 0
         st_tp = st_pred = 0
         loc_rows = []
@@ -173,7 +174,10 @@ def run_suite(suite, run_dir, args, device):
                     if sidecar is not None and ps.episode_uid(i) in sidecar:
                         tb = G.teacher_boundary_chunks(sidecar.track(ps.episode_uid(i)), acts,
                                                        ps.raw_lowdim(i, 'ee_pos')[:len(acts)])
-                        Kt.append(len(tb) + 1)
+                        # Fable 2026-10-16 (spec §15.7): under the plateau model K counts world REST states =
+                        # grasp/release PAIRS + 1 (one change phase per pair), not segments between boundaries
+                        Kt.append((len(tb) + 1) // 2 + 1)
+                        Kexact.append(int(ev['K_hard']) == (len(tb) + 1) // 2 + 1)
                         r = G.recall_precision(clean_b, tb)
                         rec_tp += r['tp']; rec_ref += r['n_ref']; rec_pred += r['n_pred']
                         if plateau:
@@ -206,6 +210,7 @@ def run_suite(suite, run_dir, args, device):
                           overshoot=float((e > 0).mean()) if len(e) else None, loc_rows=int(len(e)))
         if plateau:
             out[split].update(K_teacher=G.k_histogram(Kt),
+                              K_exact_match=(float(sum(Kexact)) / len(Kexact)) if Kexact else None,
                               jaccard_speed_0_5=float(np.mean(jac['speed_0.5'])) if jac['speed_0.5'] else None,
                               teacher_precision_starts=st_tp / st_pred if st_pred else None)
     G.write_report(args.out, f'ga_{suite}', dict(checkpoint=str(ckpt), world_proj=enc.ksp9_cfg['world_proj'],
@@ -251,9 +256,18 @@ def main():
     if any('K_teacher' in d.get('train', {}) for d in res.values()):       # v9.2 plateau extractor, spec §15.4
         def med(suite, key):
             return (res.get(suite, {}).get('train', {}).get(key) or {}).get('median')
+        def medt(suite, key):
+            return (res.get(suite, {}).get('test', {}).get(key) or {}).get('median')
         stats = dict(K_median_chain=med('chain', 'K'), K_teacher_median_chain=med('chain', 'K_teacher'),
                      K_median_combination=med('combination', 'K'),
                      K_teacher_median_combination=med('combination', 'K_teacher'),
+                     K_median_chain_heldout=medt('chain', 'K'), K_teacher_median_chain_heldout=medt('chain', 'K_teacher'),
+                     K_median_combination_heldout=medt('combination', 'K'),
+                     K_teacher_median_combination_heldout=medt('combination', 'K_teacher'),
+                     K_exact_match_chain=pick('train', 'K_exact_match', suite='chain'),
+                     K_exact_match_combination=pick('train', 'K_exact_match', suite='combination'),
+                     K_exact_match_chain_heldout=pick('test', 'K_exact_match', suite='chain'),
+                     K_exact_match_combination_heldout=pick('test', 'K_exact_match', suite='combination'),
                      jaccard=min([v for v in (pick('train', 'jaccard_pause'), pick('train', 'jaccard_speed'))
                                   if v is not None], default=None),
                      jaccard_speed_0_5=pick('train', 'jaccard_speed_0_5'),
