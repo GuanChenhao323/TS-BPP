@@ -1,0 +1,37 @@
+{
+  "stats": {
+    "K_median_chain": 2.0,
+    "K_teacher_median_chain": 3.0,
+    "K_median_combination": 2.0,
+    "K_teacher_median_combination": 3.0,
+    "jaccard": 0.8735584137191853,
+    "jaccard_speed_0_5": 0.9136946868779666,
+    "recall": 0.9128650736181511,
+    "precision": 0.9039196940726577,
+    "precision_starts": 0.9550669216061185,
+    "k_acc": 0.7831809670668576,
+    "overshoot": 0.025938980063883687,
+    "k_acc_heldout": 0.7211055276381909,
+    "overshoot_heldout": 0.020100502512562814,
+    "recall_heldout": 0.8870056497175142
+  },
+  "gate": {
+    "passed": false,
+    "checks": {
+      "K_chain_eq_teacher": false,
+      "K_combination_eq_teacher": false,
+      "jaccard": true,
+      "teacher_recall": true,
+      "k_star_accuracy": false,
+      "overshoot": true
+    },
+    "thresholds": {
+      "jaccard": 0.8,
+      "recall": 0.8,
+      "k_acc": 0.8,
+      "overshoot": 0.15,
+      "K_median_tol": 0.5
+    },
+    "speed_0_5_jaccard": 0.9136946868779666
+  }
+}

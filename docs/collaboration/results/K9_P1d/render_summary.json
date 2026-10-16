@@ -1,0 +1,65 @@
+{
+ "chain/test": {
+  "files": 10,
+  "demos": 500,
+  "frames": 159125,
+  "failures": 0,
+  "leak_demos": 0,
+  "first_frames_maxdiff_median": 1.0,
+  "first_frames_maxdiff_p90": 2.0,
+  "still_pair_frac_median": 0.19938515385191286,
+  "outside_mask_absdiff_median": 1.738009216373106,
+  "outside_mask_absdiff_p90": 2.142431988895552,
+  "hidden_geoms": [
+   70
+  ]
+ },
+ "chain/train": {
+  "files": 311,
+  "demos": 7775,
+  "frames": 1812066,
+  "failures": 0,
+  "leak_demos": 0,
+  "first_frames_maxdiff_median": 33.0,
+  "first_frames_maxdiff_p90": 43.0,
+  "still_pair_frac_median": 0.19913419913419914,
+  "outside_mask_absdiff_median": 1.7528271555373622,
+  "outside_mask_absdiff_p90": 2.066457196723172,
+  "hidden_geoms": [
+   70,
+   71
+  ]
+ },
+ "combination/test": {
+  "files": 10,
+  "demos": 500,
+  "frames": 98715,
+  "failures": 0,
+  "leak_demos": 0,
+  "first_frames_maxdiff_median": 42.5,
+  "first_frames_maxdiff_p90": 150.0,
+  "still_pair_frac_median": 0.26894169194472534,
+  "outside_mask_absdiff_median": 1.9977151381027247,
+  "outside_mask_absdiff_p90": 2.221377009701413,
+  "hidden_geoms": [
+   70,
+   71
+  ]
+ },
+ "combination/train": {
+  "files": 164,
+  "demos": 4100,
+  "frames": 744583,
+  "failures": 0,
+  "leak_demos": 0,
+  "first_frames_maxdiff_median": 41.0,
+  "first_frames_maxdiff_p90": 150.0,
+  "still_pair_frac_median": 0.2746478873239437,
+  "outside_mask_absdiff_median": 2.1418400696098168,
+  "outside_mask_absdiff_p90": 2.56949592335324,
+  "hidden_geoms": [
+   70,
+   71
+  ]
+ }
+}
