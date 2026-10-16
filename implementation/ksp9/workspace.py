@@ -22,6 +22,18 @@ from .data import DEFAULT_DATA9, KSP9CrossEpisodeBatchedByTaskDataset
 _lock = threading.Lock()
 
 
+def capped_schedule(total: int, max_train_steps, epochs: int, grad_accum: int, world: int, warmup_prop: float):
+    """(num_training_steps, num_warmup_steps) for the LR scheduler and the KSP9 curriculum. BPP sizes both from
+    len(train_dataloader) * epochs and ignores training.max_train_steps (the per-epoch cap that ends the epoch early),
+    so a capped run (v9.2 Stage 0: 3000 steps of a 324k-batch epoch) never left the LR warm-up and never reached the
+    curriculum's progress points (match_forced_frac 0.3). With a cap, the total is the steps actually run (global
+    scheduler units: cap * epochs * world / grad_accum); without one, BPP's values are returned unchanged."""
+    total = int(total)
+    if max_train_steps:
+        total = min(total, max(1, int(max_train_steps) * int(epochs) * int(world) // max(1, int(grad_accum))))
+    return total, int(float(warmup_prop) * total)
+
+
 @contextmanager
 def ksp9_workspace_scope(workspace):
     if not _lock.acquire(blocking=False):
@@ -30,8 +42,13 @@ def ksp9_workspace_scope(workspace):
     original_scheduler = native_workspace.get_scheduler
 
     def capture_scheduler(*args, **kwargs):
-        total = kwargs.get('num_training_steps')
         world = max(1, int(getattr(workspace, '_ksp_world_size', 1)))
+        tr = getattr(getattr(workspace, 'cfg', None), 'training', None)
+        if tr is not None and kwargs.get('num_training_steps') is not None:
+            kwargs['num_training_steps'], kwargs['num_warmup_steps'] = capped_schedule(
+                kwargs['num_training_steps'], tr.get('max_train_steps'), int(tr.num_epochs),
+                int(tr.get('gradient_accumulate_every', 1) or 1), world, float(tr.lr_warmup_proportion))
+        total = kwargs.get('num_training_steps')
         policy = workspace.model
         if total is not None and getattr(policy, 'ksp_total_train_steps', 'missing') is None:
             policy.ksp_total_train_steps = max(1, int(total) // world)
