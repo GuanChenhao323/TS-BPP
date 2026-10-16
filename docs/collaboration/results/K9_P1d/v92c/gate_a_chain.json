@@ -1,0 +1,45 @@
+{
+  "stats": {
+    "K_median_chain": 2.0,
+    "K_teacher_median_chain": 2.0,
+    "K_median_combination": null,
+    "K_teacher_median_combination": null,
+    "K_median_chain_heldout": 3.0,
+    "K_teacher_median_chain_heldout": 3.0,
+    "K_median_combination_heldout": null,
+    "K_teacher_median_combination_heldout": null,
+    "K_exact_match_chain": 0.8887459807073955,
+    "K_exact_match_combination": null,
+    "K_exact_match_chain_heldout": 0.88,
+    "K_exact_match_combination_heldout": null,
+    "jaccard": 0.889935691318328,
+    "jaccard_speed_0_5": 0.9296983616597765,
+    "recall": 0.9355539464156408,
+    "precision": 0.8857404021937842,
+    "precision_starts": 0.9319012797074955,
+    "k_acc": 0.7680494070066131,
+    "overshoot": 0.03038749521779527,
+    "k_acc_heldout": 0.6942355889724311,
+    "overshoot_heldout": 0.02756892230576441,
+    "recall_heldout": 0.9152542372881356
+  },
+  "gate": {
+    "passed": false,
+    "checks": {
+      "K_chain_eq_teacher": true,
+      "K_combination_eq_teacher": false,
+      "jaccard": true,
+      "teacher_recall": true,
+      "k_star_accuracy": false,
+      "overshoot": true
+    },
+    "thresholds": {
+      "jaccard": 0.8,
+      "recall": 0.8,
+      "k_acc": 0.8,
+      "overshoot": 0.15,
+      "K_median_tol": 0.5
+    },
+    "speed_0_5_jaccard": 0.9296983616597765
+  }
+}

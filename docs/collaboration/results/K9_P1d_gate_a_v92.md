@@ -143,3 +143,88 @@ The prompt normaliser is the identity on RGB ([0, 1]); CLIP normalisation happen
 * G-a used the original v92 checkpoints; the per-decile logs are from the log-only reruns (same config and code apart
   from logging) — they describe the same training dynamics, not the same random draw.
 * Pending: v92c (schedule-fixed) Stage 0 + G-a, addendum to this report.
+
+
+## Addendum (2026-10-16 09:20 UTC): v92c — schedule-fixed Stage 0, gate script e640789
+
+Runs `k9_s0v92c_{chain,comb}` (code 1038c8b: `max_train_steps` sizes the LR schedule + curriculum; otherwise the v92
+config), 3 000 steps each, ws1 on g6 / g7, 06:25 → 07:02 UTC. Progress reached 0.9997, match_mode switched to
+hungarian_adaptive at step 901 (30 %). G-a with the method owner's gate script `e640789` (K_teacher = ⌈n_b / 2⌉ + 1,
+per-split K medians, per-demo exact match), one process per suite (g6 Chain, g7 Combination), 07:11 → 08:48 UTC.
+Outputs `audit/k9_ga_v92c_{chain,comb}/`, `audit/k9_loc_v92c/`; copies in `results/K9_P1d/v92c/`.
+
+### Headline
+
+**Combination passes every check. Chain fails only the geometric k* accuracy (0.768 / 0.694), slightly LOWER than
+the untrained v92 (0.783 / 0.721).** K now agrees in all four columns. The k* errors are a **one-chunk lag at the
+partner's plateau edges**: 79 % (train) / 72 % (held-out) of the wrong Chain rows lie within ±1 chunk of an edge, the
+sign is −1 in 85 % / 88 % of them, and at the edge chunk itself about half of all rows are wrong in BOTH suites
+(Chain 52 % / 54 %, Combination 50 % / 50 %). σ_s did not tighten during training (1.00 → 1.08). Report only, no tuning.
+
+### G-a v92c (training tasks / held-out tasks)
+
+| metric | Chain train | Chain held-out | Comb. train | Comb. held-out | threshold | pass |
+|---|---|---|---|---|---|---|
+| K detected median (hist) | 2 ({2: 923, 3: 631, 4: 1}) | 3 ({2: 6, 3: 44}) | 2 (all 820) | 2 (all 50) | = K_teacher | yes |
+| K_teacher ⌈n_b/2⌉+1 median (hist) | 2 ({1: 38, 2: 881, 3: 634, 4: 2}) | 3 ({2: 5, 3: 44, 4: 1}) | 2 ({1: 5, 2: 815}) | 2 (all 50) | | |
+| per-demo exact K match | 0.889 | 0.880 | 0.994 | 1.000 | reported | |
+| edge recall | 0.936 | 0.915 | 0.933 | 0.970 | ≥ 0.8 | yes |
+| edge precision (all / starts) | 0.886 / 0.932 | 0.862 / 0.957 | 0.914 / 0.985 | 0.970 / 1.000 | | |
+| Jaccard pause (inserted excluded) | 0.918 | 0.953 | 0.891 | 0.847 | ≥ 0.8 | yes |
+| Jaccard speed | 0.890 | 0.898 | 0.935 | 0.933 | ≥ 0.8 | yes |
+| Jaccard speed_0.5 (separate) | 0.930 | 0.919 | 0.954 | 0.947 | | |
+| **geometric k* accuracy** | **0.768** | **0.694** | 0.889 | 0.898 | ≥ 0.8 | **Chain no** |
+| overshoot | 0.030 | 0.028 | 0.000 | 0.000 | < 15 % | yes |
+| localiser rows | 18 297 | 798 | 7 746 | 512 | | |
+
+(Each suite ran in its own G-a process, so each `gate_a.json` shows the other suite's K check as False / n/a; the
+combined verdict above is from the two per-suite files.) v92 → v92c: recall, Jaccard, K essentially unchanged;
+Chain k* 0.783 → 0.768 (train), 0.721 → 0.694 (held-out); Combination k* 0.890 → 0.889, 0.898 → 0.898.
+
+### Where the k* errors fall (`tools/ksp9/checks/k9_loc_errors.py`, ab22444)
+
+Same checkpoints, demos, partner pairing and matching as G-a, localiser only (row counts identical to G-a: 18 297 /
+798 / 7 746 / 512). Classes by the distance of the partner row to the nearest partner plateau edge: edge band ≤ 1
+chunk, else mid transition (phase T) or plateau interior (phase P).
+
+| | Chain train | Chain held-out | Comb. train | Comb. held-out |
+|---|---|---|---|---|
+| wrong rows | 4 244 | 244 | 858 | 52 |
+| … in edge band (≤ 1) | 3 369 (79 %) | 176 (72 %) | 849 (99 %) | 51 (98 %) |
+| … mid transition | 316 (7 %) | 16 (7 %) | 0 | 0 |
+| … plateau interior | 559 (13 %) | 52 (21 %) | 9 | 1 |
+| accuracy edge / mid / plateau | 0.69 / 0.89 / 0.88 | 0.64 / 0.89 / 0.70 | 0.78 / 1.00 / 1.00 | 0.79 / 1.00 / 0.99 |
+| error sign −2 / −1 / +1 | 78 / 3 610 / 556 | 8 / 214 / 22 | 0 / 858 / 0 | 0 / 52 / 0 |
+| wrong / rows at edge distance 0 | 2 217 / 4 256 (52 %) | 98 / 181 (54 %) | 820 / 1 640 (50 %) | 50 / 100 (50 %) |
+| wrong / rows at edge distance 1 | 1 152 / 6 616 (17 %) | 78 / 306 (25 %) | 29 / 2 284 (1 %) | 1 / 147 (1 %) |
+| wrong by K pair (prompt → partner) | 3→3 2 711, 2→2 989, 3→2 467 | 3→3 201, 3→2 36 | 2→2 858 | 2→2 52 |
+
+Observations (for the method owners):
+* The dominant error is k* = target − 1 at the partner's edge chunk (the first chunk of a new segment): the
+  localiser still assigns the previous event. At that chunk the accuracy is ≈ 50 % in both suites — Combination's
+  errors are almost exclusively this case. These distance-0 rows are what keep Chain below 0.8: scored as
+  correct, Chain would be 0.889 / 0.817 (arithmetic only, not a gate number).
+* Chain additionally has errors beyond the edge chunk: distance 1 (17 % / 25 % wrong), and plateau-interior errors in
+  held-out 3 → 3 pairs (accuracy 0.70) — the two-skill demos.
+* Mid-transition rows are 89 % (Chain) / 100 % (Combination) correct, so the polyline-nearest-point part is not the
+  main problem.
+* σ_s widened during training (1.004 → 1.076 Chain, 1.004 → 1.075 Combination), σ_c 4.0 → 4.5 / 4.4; p_pt, p_tp
+  ≈ +3 %. The rest band c · σ_s did not tighten as the v9.2 note expected.
+
+### Stage 0 v92c logs (mean per decile; full tables `K9_P1d/v92c/stage0_deciles_*.md`)
+
+| run | decile 1 → 10 | loss | l_seq | l_inv | K | σ_s | σ_c | geo_acc | match_mode |
+|---|---|---|---|---|---|---|---|---|---|
+| Chain | 1 | 31.0 | 9.22 | 21.35 | 2.36 | 1.004 | 4.03 | 0.752 | forced_monotone |
+| Chain | 4 | 20.7 | 8.39 | 11.94 | 2.36 | 1.046 | 4.30 | 0.758 | hungarian_adaptive |
+| Chain | 10 | 20.1 | 7.46 | 12.34 | 2.40 | 1.076 | 4.50 | 0.754 | hungarian_adaptive |
+| Comb. | 1 | 24.4 | 12.35 | 11.72 | 2.05 | 1.004 | 4.02 | 0.844 | forced_monotone |
+| Comb. | 4 | 21.2 | 11.52 | 9.05 | 2.06 | 1.045 | 4.23 | 0.828 | hungarian_adaptive |
+| Comb. | 10 | 20.9 | 11.29 | 9.22 | 2.06 | 1.075 | 4.39 | 0.846 | hungarian_adaptive |
+
+The loss drop at decile 4 is the matching switch (l_inv under hungarian_adaptive), not learning; l_seq falls ~19 % /
+~9 %, K and geo_acc are flat.
+
+### Other
+* Baselines: Chain M0_tempo complete (7 epochs, 07:15 UTC); Chain BPP R1@256 running on g0–5 since 07:15 UTC.
+* Commits since the report: bcc2367 (server-only tests skip without torch / omegaconf / BPP), ab22444 (k9_loc_errors).
