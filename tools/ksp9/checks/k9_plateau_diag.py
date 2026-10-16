@@ -212,7 +212,8 @@ def run_suite(suite, run_dir, args, device, out_dir):
             vt = to_ref_size(to_like(vis, ref), ref)      # the loader delivers 224 px: area-resize the 256 render
             align = psnr(vt.cpu().numpy(), ref.cpu().numpy(), peak)
             pooled = {'masked': feats['masked'][0], 'unmasked': feats['unmasked'][0],
-                      'invisible': FD.vit_feats(enc, 'agentview_rgb', to_ref_size(to_like(inv, ref), ref))[0]}
+                      'invisible': FD.vit_feats(enc, 'agentview_rgb', FD.prompt_normalize(
+                          enc, 'agentview_rgb', to_ref_size(to_like(inv, ref), ref)))[0]}   # == policy.normalize_world
             if saved < 4:
                 sel = np.linspace(0, len(frames) - 1, 5).round().astype(int)
                 cv2.imwrite(str(out_dir / f'invisible_{suite}_{saved}.png'),
@@ -334,11 +335,16 @@ def main():
     ap.add_argument('--joint-delta', type=float, default=0.01, help='articulation change that counts as change')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--device', default='cuda:0')
+    ap.add_argument('--normalize', choices=('prompt', 'none'), default='prompt',
+                    help='prompt (default, spec 15.6.3): training prompt normaliser on all three image types + the '
+                         'CLIP-range assertion on the ViT input; none: raw [0, 1] as the first P1c run')
     args = ap.parse_args()
+    FD.NORMALIZE[0] = args.normalize
     import torch
     args.out.mkdir(parents=True, exist_ok=True)
     device = torch.device(args.device)
-    summary = dict(r1_checkpoint=str(args.r1_checkpoint), move_m=args.move_m, joint_delta=args.joint_delta, suites={})
+    summary = dict(r1_checkpoint=str(args.r1_checkpoint), move_m=args.move_m, joint_delta=args.joint_delta,
+                   normalize=args.normalize, suites={})
     for suite, run in FD.kv(args.suite_run).items():
         rows, n_vit = run_suite(suite, run, args, device, args.out)
         (args.out / f'plateau_demos_{suite}.json').write_text(json.dumps(rows) + '\n')

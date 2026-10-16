@@ -56,9 +56,13 @@ def load_encoder(run_dir, r1_ckpt, bpp_root, device):
     run_payload = torch.load(str(Path(run_dir) / 'checkpoints' / 'latest.ckpt'), map_location='cpu', pickle_module=dill,
                              weights_only=False)
     cfg = run_payload['cfg']
-    del run_payload
+    run_sd = run_payload['state_dicts'].get('ema_model', run_payload['state_dicts']['model'])
+    norm_sd = {k: v for k, v in run_sd.items() if k.startswith('normalizer.')}
+    del run_payload, run_sd
     torch.manual_seed(0)
     policy = hydra.utils.instantiate(cfg.model)
+    if not norm_sd:
+        raise ValueError('run checkpoint has no normalizer state')
     payload = torch.load(str(r1_ckpt), map_location='cpu', pickle_module=dill, weights_only=False)
     sd = payload['state_dicts'].get('ema_model', payload['state_dicts']['model'])
     vit = {k: v for k, v in sd.items() if VIT_TAG in k}
@@ -68,6 +72,10 @@ def load_encoder(run_dir, r1_ckpt, bpp_root, device):
     res = policy.load_state_dict(vit, strict=False)
     if res.unexpected_keys:
         raise ValueError(f'unexpected keys {res.unexpected_keys[:3]}')
+    # the run's (training) normaliser for --normalize prompt, loaded LAST: BPP's policy.load_state_dict rebuilds the
+    # normaliser from the given dict (the ViT-only dict above empties it), and LinearNormalizer builds its parameters
+    # only through its own load_state_dict
+    policy.normalizer.load_state_dict({k[len('normalizer.'):]: v for k, v in norm_sd.items()})
     policy.eval().to(device)
     enc = policy.obs_encoder
     # §15.6.3: the images go through the TRAINING prompt normaliser, and the ViT input is asserted to be
