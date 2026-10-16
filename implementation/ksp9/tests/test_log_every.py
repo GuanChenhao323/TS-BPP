@@ -1,5 +1,8 @@
 """Training-log cadence: log_every = 1 must log every step (v9.2 Stage 0 logged only step 1, 2026-10-16)."""
-from ksp9.policy import log_due
+import pytest
+
+pytest.importorskip('torch')
+from ksp9.policy import log_due  # noqa: E402
 
 
 def test_log_every_one_logs_every_step():

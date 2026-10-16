@@ -1,6 +1,10 @@
 """max_train_steps must size the LR schedule and the KSP9 curriculum (v9.2 Stage 0 ran 3000 of 324 062 planned
 steps: progress ended at 0.009, LR still in warm-up, match_forced_frac 0.3 never reached; 2026-10-16)."""
-from ksp9.workspace import capped_schedule
+import pytest
+
+pytest.importorskip('omegaconf')
+pytest.importorskip('behavior_prompting')
+from ksp9.workspace import capped_schedule  # noqa: E402
 
 
 def test_stage0_cap():
