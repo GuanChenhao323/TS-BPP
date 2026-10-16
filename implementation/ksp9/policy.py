@@ -85,6 +85,16 @@ def strip_ksp9(batch: dict) -> dict:
     return out
 
 
+def world_vit_digest(state: dict) -> bytes:
+    """sha256 over (name, float32 bytes) of a state dict in sorted name order (§15.13 world-ViT identity)."""
+    import hashlib
+    h = hashlib.sha256()
+    for k in sorted(state):
+        h.update(k.encode())
+        h.update(torch.as_tensor(state[k]).detach().float().cpu().contiguous().numpy().tobytes())
+    return h.digest()
+
+
 class KSP9ObsEncoder(PairPromptObsEncoder):
     """Drop-in replacement of BPP's PairPromptObsEncoder (same constructor + `ksp9` dict)."""
 
@@ -148,6 +158,10 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             if cfg.get('world_vit', 'frozen_copy') == 'frozen_copy':
                 self.ksp9_world_vit = copy.deepcopy(vit.key_model_map[self.world_key])
                 self.world_vit_source = 'construction copy of the content ViT (init weights)'
+                # sha256 of the copy's weights, saved with the checkpoint: a later cleanup can drop the weights from
+                # checkpoints and reload them by hash (the copy itself stays in checkpoints for now)
+                self.register_buffer('ksp9_world_vit_hash', torch.as_tensor(
+                    np.frombuffer(world_vit_digest(self.ksp9_world_vit.state_dict()), np.uint8).copy()))
                 self._register_load_state_dict_pre_hook(self._fill_world_vit)
             self._freeze_unused_comparator()
             self.register_buffer('ksp9_coords', torch.as_tensor(E.patch_coords(self.ksp9_world.grid),
@@ -215,13 +229,27 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         dst = prefix + 'ksp9_world_vit.'
         if any(k.startswith(dst) for k in state_dict):
             self.world_vit_source = 'checkpoint ksp9_world_vit'
-            return
-        src = prefix + f'obs_encoder.prompt_obs_encoder.key_model_map.{self.world_key}.'
-        found = [k for k in list(state_dict) if k.startswith(src)]
-        for k in found:
-            state_dict[dst + k[len(src):]] = state_dict[k]
-        if found:
-            self.world_vit_source = f'checkpoint content ViT ({self.world_key}) copied at load'
+        else:
+            src = prefix + f'obs_encoder.prompt_obs_encoder.key_model_map.{self.world_key}.'
+            found = [k for k in list(state_dict) if k.startswith(src)]
+            for k in found:
+                state_dict[dst + k[len(src):]] = state_dict[k]
+            if found:
+                self.world_vit_source = f'checkpoint content ViT ({self.world_key}) copied at load'
+        sub = {k[len(dst):]: v for k, v in state_dict.items() if k.startswith(dst)}
+        if sub:                                      # the hash always describes the weights actually loaded
+            digest = np.frombuffer(world_vit_digest(sub), np.uint8).copy()
+            stored = state_dict.get(prefix + 'ksp9_world_vit_hash')
+            if stored is not None and not np.array_equal(np.asarray(torch.as_tensor(stored).cpu()), digest):
+                import warnings
+                warnings.warn('ksp9_world_vit_hash in the checkpoint does not match its world-ViT weights; '
+                              'the recomputed hash is used')
+            state_dict[prefix + 'ksp9_world_vit_hash'] = torch.as_tensor(digest)
+
+    @property
+    def world_vit_hash(self) -> Optional[str]:
+        h = getattr(self, 'ksp9_world_vit_hash', None)
+        return None if h is None else bytes(np.asarray(h.cpu(), np.uint8)).hex()
 
     def train(self, mode: bool = True):
         super().train(mode)
@@ -423,8 +451,11 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         if self.use_events:
             W, Wp = self._world_from_tokens(out_world)
             ev = self.events(W, Wp, stochastic)
-            comp.update(W=W, Wp=Wp, ev=ev, k=torch.as_tensor(ev['k'], device=device), rho=ev['rho'],
-                        k_norm=normalized_event_index(ev['m'], ev['K_hard']), K=int(ev['K_hard']))
+            # PI decision (2026-10-16, after §15.13): the extractor outputs that feed PE(tau) and the bias are
+            # DETACHED - L_diff never reaches the HSMM / extractor parameters; the task coordinate is fitted only by
+            # L_seq + L_static + L_inv (no labels, no action loss), so it cannot be bent towards the action head
+            comp.update(W=W, Wp=Wp, ev=ev, k=torch.as_tensor(ev['k'], device=device), rho=ev['rho'].detach(),
+                        k_norm=normalized_event_index(ev['m'].detach(), ev['K_hard']), K=int(ev['K_hard']))
         if not content:
             return comp
         vit = tok.prompt_obs_encoder

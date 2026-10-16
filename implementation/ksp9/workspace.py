@@ -125,6 +125,7 @@ def warm_start_stage1(policy, checkpoint) -> dict:
             h.update(block)
     return dict(checkpoint=str(checkpoint), checkpoint_sha256=h.hexdigest(), source_world_proj=source_proj,
                 world_vit_source=getattr(policy.obs_encoder, 'world_vit_source', None),        # §15.13
+                world_vit_hash=getattr(policy.obs_encoder, 'world_vit_hash', None),
                 missing=list(keys.missing_keys), unexpected=list(keys.unexpected_keys),
                 source_stage=OmegaConf.select(payload['cfg'], 'model.ksp9_train.stage', default=None))
 

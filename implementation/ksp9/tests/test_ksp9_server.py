@@ -499,3 +499,28 @@ def test_v94_checkpoint_without_world_vit_fills_it_from_the_content_vit():
             assert torch.equal(dst.state_dict()['ksp9_world_vit.' + k[len(key):]], v)
     dst.load_state_dict(src.state_dict(), strict=True)
     assert dst.world_vit_source == 'checkpoint ksp9_world_vit'
+
+
+
+def test_v94_l_diff_never_reaches_the_hsmm_parameters():
+    """PI decision: the extractor outputs feeding PE(tau) and the bias are detached; with the event-loss weights at 0
+    the HSMM parameters (emission MLP, sigmas, switch logits) get exactly zero gradient from L_diff."""
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    pol = _policy(enc, dict(total_train_steps=100, lambda_seq=0.0, lambda_static=0.0, lambda_inv=0.0, lambda_loc=0.0))
+    pol.train()
+    pol.ksp_step.fill_(50)                                           # diffusion on, beta free
+    loss = pol.compute_loss(_batch(with_world=True, static=True))
+    loss.backward()
+    assert torch.isfinite(loss)
+    for name, p in enc.ksp9_plateau.named_parameters():
+        assert p.grad is None or float(p.grad.abs().max()) == 0.0, name
+    assert enc.ksp9_pe.proj.weight.grad is not None                  # PE itself still trains through L_diff
+
+
+def test_v94_world_vit_hash():
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'), seed=5)
+    h = enc.world_vit_hash
+    assert isinstance(h, str) and len(h) == 64
+    other = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'), seed=6)
+    other.load_state_dict(enc.state_dict(), strict=True)
+    assert other.world_vit_hash == h
