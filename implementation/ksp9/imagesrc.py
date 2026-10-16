@@ -17,7 +17,10 @@ def map_path(path: str, root_map: Optional[dict]) -> str:
         return str(path)
     from pathlib import Path
     src, dst = Path(root_map['from']).resolve(), Path(root_map['to'])
-    return str(dst / Path(path).resolve().relative_to(src))
+    p = Path(path).resolve()
+    if p.is_relative_to(dst.resolve()):   # already mapped: BPP rebuilds the batched dataset (and re-runs the swap) every
+        return str(p)                     # epoch on the same replay buffer, which already points at canonical_256
+    return str(dst / p.relative_to(src))
 
 
 def swap_rgb_source(replay, holders, root_map: dict, suffix: str = '_256', keys=None) -> dict:
