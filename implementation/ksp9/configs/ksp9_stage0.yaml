@@ -1,3 +1,4 @@
+# v9.4 (FABLE-REVIEW 18): patch_space proj + world cache; Stage 1 warm-starts from THIS Stage 0 (not v92c).
 # v9.2 Stage 0 warm-up (spec §15): plateau model on FIXED world features (fixed world head, ViT frozen) of
 # robot-invisible renders; only the emission MLP, sigma_s / sigma_c and the switch logits train; beta = 0; no
 # diffusion forward; localisation is the parameter-free geometric one. Losses L_seq + L_static + L_inv.
@@ -10,6 +11,7 @@ encoder:                           # spec defaults (prompt_pe task, prompt_propr
   world_image: invisible           # obs/agentview_world_256 (render256.py --robot-invisible); masked = ablation
   world_augment: "off"             # §15.12.A
   world_vit: frozen_copy           # §15.13 (same weights as v92c: the construction-time ViT)
+  patch_space: proj                # FABLE-REVIEW 18 (approved): train, G-a and eval in the cache's patch space
 train:
   stage: 0                         # v9.1 defaults: match curriculum (forced monotone 30 % -> adaptive mu), lambda_g 0,
   log_every: 1                     #   gates init open; mu_eff / matched_cost_median / n_unmatched logged every step
@@ -20,6 +22,8 @@ data:
   masks: true                      # still loaded: fallback when a file has no robot-invisible render (loud warning)
   query_masks: false               # Stage 0 never reads the query rows
   world_image: invisible
+  world_source: cache              # §15.13.4 (loud fallback to online when the cache is missing)
+  world_cache_root: /data/guanchenhao/ts_bpp/data/world_cache_v94
 dataloader:
   batch_size: 8                    # FABLE-REVIEW: query rows are unused in Stage 0; 8 instead of 100 cuts IO
 training:

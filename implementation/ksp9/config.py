@@ -49,9 +49,12 @@ DEFAULT_KSP9: Dict = dict(
     # 'learned_v90' = the v9.0 head (LN -> Linear d_w/2 ; Conv -> Linear d_w/2), ablation only.
     world_proj='fixed',            # §15.13: fixed everywhere (Stage 0 and 1); 'trainable' only reproduces the P2a
                                    # collapse (ablation), 'learned_v90' the v9.0 head
-    patch_space='full',            # §15.13.4: 'full' = LayerNormed 768-d patch tokens (v9.4 online); 'proj' = the
-                                   # localiser's seeded 768 -> 16 projection R^T LN(patch) for every patch-level
-                                   # quantity (top-k change, reg, change map, metric) - required by the world cache
+    patch_space='full',            # §15.13.4 / FABLE-REVIEW 18 (approved): every config sets 'proj' = the localiser's
+                                   # seeded 768 -> 16 projection R^T LN(patch) for every patch-level quantity (top-k
+                                   # change, reg, change map, metric) - the cache's space; train, G-a and eval must
+                                   # share it. The code default stays 'full' ONLY because run configs saved before
+                                   # the key existed (the online v9.4 smoke, v92c) must rebuild unchanged; 'full' =
+                                   # those runs + the ablation
     world_vit='frozen_copy',       # §15.13: the world branch has its own frozen ViT copy (construction / Stage 0
                                    # weights); 'shared' = the content ViT (P2a ablation: trained by L_diff)
     fixed_layout_dim=256, fixed_seed=0,

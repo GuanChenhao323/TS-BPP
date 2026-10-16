@@ -454,7 +454,21 @@ def main(argv=None):
             run["ksp9"] = dict(cfg=dict(enc9.ksp9_cfg), degenerate=bool(enc9.degenerate), ema=enc9.use_ema,
                                mask_key=args.ksp9_mask_key, mask_flip=args.ksp9_mask_flip, mask_size=args.ksp9_mask_size,
                                world_key=args.ksp9_world_key, world_image=enc9.ksp9_cfg.get("world_image", "masked"),
-                               beta=enc9.ksp9_beta.value() if hasattr(enc9, "ksp9_beta") else None)
+                               beta=enc9.ksp9_beta.value() if hasattr(enc9, "ksp9_beta") else None,
+                               world_vit_hash=getattr(enc9, "world_vit_hash", None),
+                               world_vit_source=getattr(enc9, "world_vit_source", None),
+                               patch_space=enc9.ksp9_cfg.get("patch_space", "full"))
+            if args.ksp9_world_cache:
+                # FABLE-REVIEW 18: prompt side (cache) and the robot's online rows must share the frozen ViT and the
+                # patch space - refuse a cache whose signature differs from the model's
+                from ksp9 import world_cache as WC
+                man = Path(args.ksp9_world_cache) / "manifest.json"
+                if not man.exists():
+                    raise SystemExit(f"--ksp9-world-cache: no manifest under {args.ksp9_world_cache}")
+                bad = WC.signature_mismatch(json.loads(man.read_text())["signature"], enc9.cache_signature())
+                if bad:
+                    raise SystemExit(f"--ksp9-world-cache signature differs from the model: {bad}")
+                run["ksp9"]["world_cache"] = str(args.ksp9_world_cache)
         if transform == "keep" and keep_application == "override" and not lr.supports_keep_override(policy):
             raise ValueError("keep override requested but the encoder has no set_keep_override")
         args.belief_effective = apply_belief_settings(policy, args.belief_mode, bparams)

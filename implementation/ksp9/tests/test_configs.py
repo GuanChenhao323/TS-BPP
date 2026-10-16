@@ -68,3 +68,11 @@ def test_launcher_config_rules():
     mod.check_run_config(mod.load_run_config('ksp9_chain'), NS(init_checkpoint='x.ckpt', allow_no_init=False))
     mod.check_run_config(mod.load_run_config('bpp_r1_regression'), args)
     mod.check_run_config(mod.load_run_config('ksp9_stage0'), args)
+
+
+def test_one_patch_space_for_train_ga_eval():
+    """FABLE-REVIEW 18 (approved): every run config trains in the cache's patch space and reads the cache."""
+    for n in ('ksp9_stage0', 'ksp9_chain', 'ksp9_combination'):
+        c = load(n)
+        assert c['encoder']['patch_space'] == 'proj' and c['encoder']['world_vit'] == 'frozen_copy', n
+        assert c['data']['world_source'] == 'cache' and c['data']['world_cache_root'], n

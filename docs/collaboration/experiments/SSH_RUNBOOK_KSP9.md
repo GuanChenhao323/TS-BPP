@@ -303,9 +303,26 @@ $PY $CODE/tools/ksp9/cache_world_features.py manifest --checkpoint … --bpp-roo
    `k9_gate_a.py … --world-cache …/world_cache_v94` and `k9_gate_a.py … --patch-space proj` (online) - must agree to
    fp16 noise; both differ from P1h only through the projected patch space (top-k change / reg / change-map weights),
    report the deltas to P1h.
-3. Then main runs and ablations with the cache (configs `ksp9_chain` / `ksp9_combination` already set it; a
-   missing cache file falls back to online LOUDLY). Eval: add `--ksp9-world-cache …/world_cache_v94` (prompt side
-   from the cache; the robot's frames online).
+3. **One patch space for train, G-a and eval (FABLE-REVIEW 18, approved).** `patch_space: proj` is set in every
+   run config (`ksp9_stage0`, `ksp9_chain`, `ksp9_combination`); `full` remains only for the running online smoke
+   (its saved config predates the key) and as an ablation.
+   a. **Stage 0 re-run under proj** (≈ 20 min per suite, g6 / g7, cache on): `train_ksp9.py --config ksp9_stage0
+      --suite chain --out $RUNS/k9_s0v94p_chain …` (same for combination → `k9_s0v94p_comb`). The resolved config
+      must show `patch_space: proj`, `world_source: cache`, `world_vit: frozen_copy`; the train log must not show the
+      online-fallback warning.
+   b. **G-a under proj** on `k9_s0v94p_*` (`k9_gate_a.py … --world-cache …/world_cache_v94 --dp-ref object`): the
+      same gates as P1h (K, edge recall, Jaccard, Chain and Combination frac(|p* − p_obj| ≤ 0.25) ≥ 0.85, wrong
+      plateau < 0.10, overshoot < 0.15); report every delta vs P1h (`results/K9_P1h_v93_localiser.md`). Commit
+      `docs/collaboration/results/K9_P1i_proj_patch_space.md`. **If a gate drops below its threshold, do NOT relax
+      it:** widen the per-patch projection to 64-d (`encoder.localizer_proj_dim: 64` in a COPY of the configs →
+      ≈ 25 KB/frame, ≈ 70 GB; the cache signature includes the dimension, so rebuild the cache), re-run 3a/3b.
+   c. **Stage 1 warm-starts from `k9_s0v94p_*`** (`--init-checkpoint $RUNS/k9_s0v94p_chain/checkpoints/latest.ckpt`),
+      never from v92c (its HSMM was fitted in the 768-d patch space).
+4. Main runs and ablations with the cache (a missing cache file falls back to online LOUDLY). Eval: add
+   `--ksp9-world-cache …/world_cache_v94`: the prompt side comes from the cache, the robot's current rows are computed
+   online with the SAME frozen ViT and the same 16-d projection (the checkpoint's `patch_space: proj`); eval_run
+   refuses a cache whose signature (world_vit_hash, patch space, projection) differs from the model's and records
+   `world_vit_hash`, `world_vit_source`, `patch_space` in the run metadata.
 
 ### Phase 3 — main runs + evaluation matrix → gate G-c
 Only after G-b passes (or the user says go). Priority: Chain first (W2), Combination in parallel when GPUs allow.
