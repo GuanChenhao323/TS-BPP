@@ -81,7 +81,9 @@ def main():
     st = [r['step_seconds'] for r in log if r.get('step_seconds')]
     st_ref = [r['step_seconds'] for r in ref if r.get('step_seconds')]
     ga = json.loads(args.gate_a_json.read_text())['stats']
-    over = ga.get('test_overshoot', ga.get('train_overshoot'))
+    # v9.2 §15.9: the continuous dp overshoot (G-a dp_ref) replaces the integer k* overshoot when present
+    over = next((ga[k] for k in ('test_dp_overshoot', 'train_dp_overshoot', 'test_overshoot', 'train_overshoot')
+                 if ga.get(k) is not None), None)
     stats = dict(clean=success_pct(args.clean_eval), bpp_clean_2ep=success_pct(args.bpp_clean_eval),
                  beta=float(np.mean([r['beta_value'] for r in tail])), inserted_mass=inserted_mass(args.pause_eval),
                  overshoot=over, step_time_ratio=float(np.median(st) / np.median(st_ref)) if st and st_ref else None,

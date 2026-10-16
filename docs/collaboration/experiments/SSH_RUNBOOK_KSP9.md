@@ -191,12 +191,37 @@ no rest band / σ_s) and the attention distance is |p_i − p_t|; the K / edge /
    the new geometric features: distances to vertex / polyline k, ρ on polyline k, p_t − k). **Not passing**: STOP and
    report; do not tune.
 
+**Phase 1 addendum 2 — object-state reference (spec §15.10, code ≥ `ksp9: object-state reference p_obj …`).**
+G-a is RELEASED (§15.10.3: the structural checks pass; Chain frac(|dp| ≤ 0.25) = 0.81 is a reference-frame question).
+The p_obj diagnostic runs on **g6 / g7 in parallel with Phase 2** (v92c checkpoints, no retraining):
+```
+$PY $CODE/tools/ksp9/k9_gate_a.py … --suite-run chain=$RUNS/k9_s0v92c_chain --dp-ref object --out $AUD/k9_ga_v92c_obj_chain \
+  --world-sidecar chain=<object-state sidecar dir>          # same for combination on g7
+$PY $CODE/tools/ksp9/checks/k9_loc_errors.py … --world-sidecar chain=<dir> --out $AUD/k9_loc_v92c_obj
+```
+`--dp-ref object` (default) scores p* against p_obj = k̂ + ρ_obj (ρ_obj = path-length fraction of the transit's
+moving object / articulation joint from the simulator sidecar — SIMULATION VALIDATION ONLY, never a model input);
+`--dp-ref self` reproduces P1e. Report per suite / split / class (edge, mid, plateau): frac(|p* − p_obj| ≤ 0.25),
+frac(|p_self − p_obj| ≤ 0.25), both medians, the sign of p* − p_obj (over / under fractions, signed median) and
+obj_undefined. Decision rule (§15.10.1): Chain frac(|p* − p_obj| ≤ 0.25) ≥ 0.85 and p_self no closer to p_obj than
+p* → localiser passes against the physical reference; otherwise the localiser needs work in mid-transit (Fable +
+Opus decide; the smoke checkpoint can be re-evaluated, the localiser has no parameters). Commit
+`docs/collaboration/results/K9_P1f_object_reference.md`.
+
+**GPU order (0414, §15.10):** g0–5, as soon as Chain BPP R1@256 ends → Stage 1 Chain 2-epoch smoke (≈ 3 h) → if G-b
+passes, Chain 7-epoch main training. g6 / g7 → the p_obj diagnostic and the BPP 2-epoch reference. The two Combination
+baselines (≈ 10 h) never block the method line: on 1010 if approved, otherwise after the Chain main training.
+
 ### Phase 2 — Stage 1 Chain 2-epoch smoke → gate G-b (≈ 12 GPU·h)
-Only after G-a passes (or the user says go).
+Released now (§15.10.3), in parallel with the p_obj diagnostic. **Re-prepare** `k9_s1_chain_smoke` at the current head
+(the `ksp9_chain` config now names `localizer: geometric` and `distance: continuous`; check the prepared
+`run.json` / resolved config shows them): Stage 1 localises with the parameter-free geometric localiser (comparator
+frozen, no L_loc), losses L_diff + L_seq + L_static + L_inv; the eval trace logs p_t from the geometric localiser.
+The comparator variant is the ablation `encoder.localizer: comparator` (not run now).
 ```
 $PY $CODE/tools/ksp9/train_ksp9.py --config ksp9_chain --suite chain --out $RUNS/k9_s1_chain_smoke \
   --bpp-root $BPP_ROOT --plan <chain plan> --sidecar <chain sidecar> --data-root $DATA256 --world-size 6 \
-  --init-checkpoint $RUNS/k9_s0v91_chain/checkpoints/latest.ckpt --stop-after-epoch 2
+  --init-checkpoint $RUNS/k9_s0v92c_chain/checkpoints/latest.ckpt --stop-after-epoch 2
 accelerate launch --num_processes 6 $CODE/tools/ksp9/train_ksp9.py --worker --out $RUNS/k9_s1_chain_smoke
 ```
 REAL schedule (7-epoch curriculum: w_diff 0.1 → 1 over the first 20 %, β frozen at 0 for the first 10 %), stopped after
@@ -211,11 +236,12 @@ $PY $CODE/tools/ksp9/k9_gate_b.py --out $AUD/k9_gb --smoke-run $RUNS/k9_s1_chain
   --gate-a-json $AUD/k9_gb_ga/ga_chain.json
 ```
 **Gate G-b (spec §8, verbatim)**: clean success ≥ BPP@2ep − 2; β > 0.1; attention mass on inserted chunks < 10 %;
-k* overshoot < 20 % (on held-out D′); INFERENCE step time ≤ 1.25× BPP (training step time is reported only; 1.3–1.5× expected). **β stuck near 0 = the task coordinate gives no better anchor than absolute
+k* overshoot < 20 % (on held-out D′; v9.2: the continuous dp overshoot frac(dp > 0.25) of G-a, dp_ref object); INFERENCE step time ≤ 1.25× BPP (training step time is reported only; 1.3–1.5× expected). **β stuck near 0 = the task coordinate gives no better anchor than absolute
 pose → method-level failure: STOP and diagnose** (first check whether PE is swamped by p_i: report |PE| vs |p_i| norms
 from one batch; a PE-scale run is a method change → user decision).
-Commit `docs/collaboration/results/K9_P2_gate_b.md` with per-decile log tables (l_diff, l_rec, l_inv, l_loc, K,
-beta_value, loc_acc, loc_overshoot, step_seconds). STOP and report.
+Commit `docs/collaboration/results/K9_P2_gate_b.md` with per-decile log tables (l_diff, l_seq, l_static, l_inv, K,
+K_partner, n_pause_plateaus, beta_value, geo_dp_within, geo_overshoot, k_star_mean, rho_t_mean, step_seconds; l_loc
+must be 0 with the geometric localiser). STOP and report.
 
 ### Phase 3 — main runs + evaluation matrix → gate G-c
 Only after G-b passes (or the user says go). Priority: Chain first (W2), Combination in parallel when GPUs allow.

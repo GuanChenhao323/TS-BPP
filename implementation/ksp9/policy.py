@@ -138,6 +138,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                                          float(cfg['gate_bias_init']))
                 self.ksp9_comp = L.EffectComparator(d_w, int(cfg['comp_hidden']))
             self.ksp9_beta = L.BetaBias(float(cfg['beta_init']))
+            self._freeze_unused_comparator()
             self.register_buffer('ksp9_coords', torch.as_tensor(E.patch_coords(self.ksp9_world.grid),
                                                                 dtype=torch.float32), persistent=False)
         if cfg['prompt_pe'] == 'task':
@@ -174,6 +175,20 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             prefixes = STAGE0_TRAINABLE_PLATEAU if getattr(self, 'extractor', 'gates') == 'plateau' else STAGE0_TRAINABLE
             for name, p in self.named_parameters():
                 p.requires_grad_(name.startswith(prefixes))
+        self._freeze_unused_comparator()
+
+    @property
+    def geometric_localizer(self) -> bool:
+        """§15.10.2: the plateau extractor localises geometrically (no parameters) unless localizer = 'comparator'."""
+        return (getattr(self, 'extractor', 'gates') == 'plateau' and self.use_events
+                and self.ksp9_cfg.get('localizer', 'geometric') == 'geometric')
+
+    def _freeze_unused_comparator(self) -> None:
+        """The comparator stays in the state dict (v92c Stage 0 checkpoints load strictly) but is frozen and unused
+        with the geometric localiser, so DDP sees no unused trainable parameters."""
+        if self.geometric_localizer and hasattr(self, 'ksp9_comp'):
+            for p in self.ksp9_comp.parameters():
+                p.requires_grad_(False)
 
     def _transform(self, key: str, imgs, augment: bool):
         """Apply the camera's BPP transform to one or more image batches of equal size with IDENTICAL random
@@ -370,22 +385,28 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         return w
 
     def plateau_localize(self, wt: torch.Tensor, ev: dict, use_ema: bool = False) -> dict:
-        """Spec §15.9.3: threshold-free geometric localisation (nearest point on the prompt's path -> p_t) refined by
-        the comparator MLP, which receives the geometric distances / rho / p_t - k as extra inputs. Stage 0: k*, rho_t
-        are the geometric ones (no parameters). Stage 1: k* = first unmet event of the comparator, rho_t = rho of the
-        nearest point on transit polyline k* (0 on the last plateau).                                # FABLE-REVIEW"""
+        """Spec §15.9.3 / §15.10.2: threshold-free geometric localisation (nearest point on the prompt's path -> p_t,
+        k* = floor(p_t), rho_t) in Stage 0 and, by default (localizer: geometric), in Stage 1 and at evaluation.
+        localizer: comparator (ablation): the comparator MLP refines it from the geometric distances / rho / p_t - k;
+        k* = its first unmet event, rho_t = rho of the nearest point on polyline k* (0 on the last plateau).
+                                                                                                    # FABLE-REVIEW"""
         geo = L.geometric_localize(wt.detach(), ev['pre'].detach(), ev['polylines'], ev.get('polyline_p'))
+        K = int(ev['pre'].shape[0])
+        if getattr(self, 'ksp9_stage', 1) == 0 or self.geometric_localizer:
+            # §15.10.2 default: no comparator, no EMA (stateless); s_k = clip(p_t - k, 0, 1) = how much of event k is
+            # done (the comparator-target convention), logged in the trace
+            k_star = np.asarray(geo['k_star'], np.int64)
+            pi = F.one_hot(torch.as_tensor(k_star, device=wt.device), K).float()
+            rho = torch.as_tensor(geo['rho_t'], device=wt.device, dtype=torch.float32)
+            s = torch.as_tensor(np.clip(geo['p_t'][:, None] - np.arange(K)[None], 0.0, 1.0), device=wt.device,
+                                dtype=torch.float32)
+            return dict(pi=pi, k_star=k_star, rho_t=rho, p_t=geo['p_t'], s=s, s_raw=s, geo=geo)
         extra = torch.as_tensor(L.geometric_features(geo, ev.get('loc_scale', 1.0)), device=wt.device,
                                 dtype=torch.float32)
         s = self.ksp9_comp(wt, ev['pre'], ev['post'], ev['reg'], extra)
         s_raw = s
         if use_ema:
             s = self.ema(s.detach())
-        if getattr(self, 'ksp9_stage', 1) == 0:
-            k_star = np.asarray(geo['k_star'], np.int64)
-            pi = F.one_hot(torch.as_tensor(k_star, device=wt.device), s.shape[1]).float()
-            rho = torch.as_tensor(geo['rho_t'], device=wt.device, dtype=torch.float32)
-            return dict(pi=pi, k_star=k_star, rho_t=rho, p_t=geo['p_t'], s=s, s_raw=s_raw, geo=geo)
         pi = L.first_unmet(s)
         k_star = pi.detach().argmax(1).cpu().numpy().astype(np.int64)
         B, K = len(k_star), int(s.shape[1])
@@ -534,7 +555,8 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         if static_mask is not None and np.asarray(static_mask).any():
             diag['qP_static'] = float(ev['qP'][torch.as_tensor(np.flatnonzero(np.asarray(static_mask)),
                                                                device=W.device)].mean())
-        stage1 = int(tc['stage']) == 1
+        # §15.10.2: L_loc only for the comparator ablation; default Stage 1 = L_diff + L_seq + L_static + L_inv
+        stage1 = int(tc['stage']) == 1 and not self.geometric_localizer
         K = int(ev['K_hard'])
         rows_s, rows_t, rows_m = [], [], []
         if stage1 and tc['loc_self']:

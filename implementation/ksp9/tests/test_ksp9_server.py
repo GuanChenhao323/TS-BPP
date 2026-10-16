@@ -338,7 +338,7 @@ def test_v92_stage0_plateau_trains_only_the_emission_and_has_no_rec_gate():
 
 
 def test_v92_stage1_plateau_gradients_and_geometric_extra_inputs():
-    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible', localizer='comparator'))  # ablation
     pol = _policy(enc, dict(total_train_steps=100))
     pol.train()
     pol.ksp_step.fill_(50)
@@ -374,3 +374,30 @@ def test_v92_eval_world_images_and_geometric_stage0_localisation():
     assert torch.isfinite(out).all() and enc.world_fallbacks == 0
     tr = enc.trace
     assert np.allclose(tr['pi'].sum(1), 1.0) and enc.compiled_info['K'] >= 2
+
+
+def test_v92_stage1_geometric_localizer_default_has_no_comparator_or_l_loc():
+    """§15.10.2: Stage 1 = L_diff + L_seq + L_static + L_inv; the comparator is frozen and unused, k* / p_t geometric."""
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    assert enc.geometric_localizer and not any(p.requires_grad for p in enc.ksp9_comp.parameters())
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    nobs_batch = _batch(with_world=True)
+    loss = pol.compute_loss(nobs_batch)
+    loss.backward()
+    assert torch.isfinite(loss)
+    assert all(p.grad is None for p in enc.ksp9_comp.parameters())
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    enc.set_stage(1)                                                 # warm start path keeps it frozen
+    assert not any(p.requires_grad for p in enc.ksp9_comp.parameters())
+    enc.eval()
+    prompt, obs = inputs()
+    enc.prompt_world = worlds(N_CHUNKS).float() / 255.0
+    enc.current_world_img = worlds(B, 1).float() / 255.0
+    with torch.no_grad():
+        enc.prompt(prompt)
+        enc(dict(obs))
+    tr = enc.trace
+    assert tr['p_t'].shape == (B,) and np.allclose(np.floor(tr['p_t'] + 1e-9), tr['k_star'])
