@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-15（Fable）｜当前方法：**v9 TC-BPP（Task-Coordinate Behavior Prompting）**，规格 `design/v9_spec.md`｜分支 `cvpr27-dev`
+最后更新：2026-10-16（Fable）｜当前方法：**v9.6 TC-BPP**（规格 `design/v9_spec.md` §15.13–§15.16、§16）｜分支 `cvpr27-dev`
 
 - 方法规格：`design/v9_spec.md`（唯一权威）；实现 brief：`experiments/KSP9_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP9.md`（Opus 写）
 - 数据：`canonical_256`（256 分辨率 + 机械臂掩码，SSH 任务 data256，报告 `results/data256_report.md`）
@@ -53,7 +53,15 @@
 | W3（10/29–11/4） | 消融（no-mask、β=0、固定 K=4、保留绝对槽、prompt 含绝对位姿、DINOv2 世界支路）；全量数据 |
 | W4（11/5–11） | UMI 离线可视化（事件、K、定位）；写作 |
 
-## 7. 状态与待决
+## 7. 状态与待决（2026-10-16 晚）
+- 方法现状（v9.6）：世界支路 = 无机器人渲染 + 冻结 ViT 副本 + 固定投影（无学习表示）；平台 HSMM 只在 Stage 0 拟合、之后冻结；连续任务坐标 p=k+ρ 替代绝对槽；无参数相位感知最近路径定位（任务加权度量）；偏置 −β|Δp|；**prompt 内容保留绝对位姿**（§15.16）；Stage 1 只有 L_diff。
+- 已验证：平台模型（P1c）、提取器不变性（P1d/P1h）、定位 0.877（P1g/P1h）。未验证：策略层面任何正增益。P2 的 12% 由 `prompt_proprio: none` 引起（P2b 排除偏置与 HSMM）。
+- 进行中：v9.6 冒烟（g0–5，G-b 约 01:30 PDT）；v9.5 checkpoint 评测（g6/g7，`K9_P2c`）。
+- 已备好（35b3b2f）：post-G-b 批次——PE-only、abs-PE、BPP+静止块去重（pixel/robot）、非特权 masked_plate 线、oracle p_t + 噪声注入曲线、恢复率-进度曲线、推理步时判据；64 维缓存线（P1i′）。
+- 文献定位（spec §16）：组合新、组件有先例；PACE 互补；BPP v2 改题；审稿人必答实验已列。
+- 原状态列表见下。
+
+## 7a. 旧状态条目
 - [x] 2026-10-15 Fable 文献核查（UMI 不遮夹爪；PACE 威胁；视频进度 / 过程学习相关工作）+ v9 结构讨论四轮 → 用户批准 v9。
 - [x] `design/v9_spec.md`、`experiments/KSP9_IMPLEMENTATION_BRIEF.md` 写入；SSH data256 提示词已交用户。
 - [x] 2026-10-15 Opus：`implementation/ksp9/` + 测试（CPU 41 passed；server 测试待 Phase 0）+ `SSH_RUNBOOK_KSP9.md`；24 条 FABLE-REVIEW 与规格问题见 `worklog/2026-10-15_opus_ksp9.md`。
