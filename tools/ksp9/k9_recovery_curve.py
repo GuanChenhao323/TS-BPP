@@ -2,7 +2,8 @@
 """Recovery rate vs progress at the perturbation (spec §16.2.5, paper figure 2) from P1-P4 perturbation evaluations.
 
 For every trial whose perturbation TRIGGERED: x = progress at the perturbation and y = final success (recovered).
-  v9 (ksp9 trials): x = p_t at the perturbation step / (K - 1) (eval_run meta ksp9_p_at_perturbation, ksp9_K) - the
+  v9 / v10 (ksp9 / ksp10 trials): x = p_t at the perturbation step / (K - 1) (eval_run meta ksp10_p_at_perturbation /
+                    ksp10_K, else ksp9_p_at_perturbation / ksp9_K) - the
                     policy's own task coordinate, in [0, 1];
   BPP / any policy: x = time at the perturbation = trigger_step / prompt demo length (steps) - the time index BPP's
                     absolute PE uses.
@@ -41,7 +42,9 @@ def trial_points(meta: dict):
     orc = meta.get('prompt_oracle') or {}
     tr = meta.get('transform') or {}
     n_steps = (int(orc['n_chunks']) * 20) if orc.get('n_chunks') else (int(tr.get('n_chunks', 0)) * 20 or None)
-    p, K = meta.get('ksp9_p_at_perturbation'), meta.get('ksp9_K')
+    # ksp10 trials carry ksp10_* keys (same meaning; the v9 keys are written too) - prefer them when present
+    p = meta.get('ksp10_p_at_perturbation', meta.get('ksp9_p_at_perturbation'))
+    K = meta.get('ksp10_K', meta.get('ksp9_K'))
     prog = None if p is None or not K else float(np.clip(p / max(float(K) - 1.0, 1.0), 0.0, 1.0))
     return dict(kind=pert.get('kind'), success=bool(meta.get('success')), progress=prog,
                 time_frac=None if not n_steps else float(np.clip(step / n_steps, 0.0, 1.0)))

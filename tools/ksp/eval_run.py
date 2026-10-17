@@ -92,7 +92,7 @@ def bddl_for(bpp_root: Path, hdf5: str) -> Path:
 
 
 BELIEF_MODES = ("filter", "off", "history")
-POLICY_KINDS = ("bpp", "ksp", "ksp7", "ksp9")
+POLICY_KINDS = ("bpp", "ksp", "ksp7", "ksp9", "ksp10")   # ksp10 = a KSP9ObsEncoder subclass: every ksp9 path + ksp10 trace
 
 
 def ksp7_argument_errors(args):
@@ -310,6 +310,11 @@ def main(argv=None):
     ap.add_argument("--ksp9-no-ema", action="store_true", help="ksp9 diagnosis: no test-time EMA of s_k")
     ap.add_argument("--ksp9-allow-missing-masks", action="store_true", help="ksp9 plumbing smoke only: unmasked world images")
     args = ap.parse_args(argv)
+    # v10: the encoder is a KSP9ObsEncoder subclass -> every ksp9 branch / flag applies; the ksp10 engine adds its trace
+    args.ksp10 = args.policy_kind == "ksp10"
+    args.policy_kind_requested = args.policy_kind
+    if args.ksp10:
+        args.policy_kind = "ksp9"
 
     err = ksp7_argument_errors(args)
     if err:
@@ -354,7 +359,7 @@ def main(argv=None):
     label = args.label or condition_label(args)
 
     args.out.mkdir(parents=True, exist_ok=False)
-    run = dict(status="starting", command=sys.argv, started_utc=utc(), label=label, policy_kind=args.policy_kind,
+    run = dict(status="starting", command=sys.argv, started_utc=utc(), label=label, policy_kind=args.policy_kind_requested,
                checkpoint=str(args.checkpoint), transform=transform, transform_params=tparams,
                keep_application=keep_application if transform == "keep" else None, batching=batching,
                perturbation=args.perturbation, perturbation_params={**DEFAULT_PARAMS.get(args.perturbation, {}), **pparams},
@@ -423,8 +428,8 @@ def main(argv=None):
             if observed != args.checkpoint_sha256:
                 raise ValueError("checkpoint SHA256 differs from --checkpoint-sha256")
             run["checkpoint_sha256"] = observed
-        policy, cfg, load_info = lr.load_policy(args.policy_kind, args.checkpoint, args.bpp_root, state_key=args.state_key,
-                                                ksp7_legacy_v75=bool(args.ksp7_legacy_v75))
+        policy, cfg, load_info = lr.load_policy(args.policy_kind_requested, args.checkpoint, args.bpp_root,
+                                                state_key=args.state_key, ksp7_legacy_v75=bool(args.ksp7_legacy_v75))
         run["load"] = load_info
         if load_info["strict_loading"]["missing"] or load_info["strict_loading"]["unexpected"]:
             raise ValueError("strict loading reported missing/unexpected keys")
@@ -525,6 +530,12 @@ def main(argv=None):
                                patch_space=enc9.ksp9_cfg.get("patch_space", "full"),
                                eval_beta=args.ksp9_eval_beta, hsmm_from=args.ksp9_hsmm_from,
                                pt_source=args.ksp9_pt_source, pt_noise=float(args.ksp9_pt_noise))
+            if args.ksp10:
+                if not hasattr(enc9, "ksp10_cfg"):
+                    raise ValueError("--policy-kind ksp10 but the policy encoder is not a KSP10ObsEncoder")
+                from ksp10 import config as _C10
+                run["ksp10"] = dict(switches=_C10.switches(enc9.ksp10_cfg), world_branch=bool(enc9.world_branch),
+                                    n_extra_query_tokens=int(enc9.n_extra_query))
             if args.ksp9_world_cache:
                 # FABLE-REVIEW 18: prompt side (cache) and the robot's online rows must share the frozen ViT and the
                 # patch space - refuse a cache whose signature differs from the model's
@@ -548,6 +559,9 @@ def main(argv=None):
         exec_h = int(cfg.task.env_runner.exec_action_horizon)
         # ksp7: no chunk limit (ordinal ranks clamp at max_rank; n and K are recorded per trial)
         task_pe = args.policy_kind == "ksp9" and policy.obs_encoder.ksp9_cfg["prompt_pe"] == "task"
+        if args.ksp10:                                  # v10: BPP's 50 slots only with rope off + prompt_pe absolute
+            from ksp10 import config as _C10
+            task_pe = not _C10.uses_absolute_slots(policy.obs_encoder.ksp10_cfg)
         max_chunks = None if (args.policy_kind == "ksp7" or task_pe) else (args.max_prompt_chunks or lr.max_prompt_chunks(policy))
         run.update(torch=torch.__version__, python=sys.version.split()[0], max_steps=horizon,
                    exec_action_horizon=exec_h, max_prompt_chunks=max_chunks, checkpoint_task=str(cfg.task.name))
@@ -671,7 +685,12 @@ def main(argv=None):
                                    exec_action_horizon=exec_h, render_gpu_device_id=args.gpu,
                                    cache_dir=cache_dir)
                     if args.policy_kind == "ksp9":
-                        engine = k9e.make_engine(runner, policy, log_attention=args.log_attention,
+                        if args.ksp10:
+                            from ksp10 import eval as k10e
+                            k9e_engine = k10e.make_engine
+                        else:
+                            k9e_engine = k9e.make_engine
+                        engine = k9e_engine(runner, policy, log_attention=args.log_attention,
                                                  attention_layer=args.attention_layer, mask_size=args.ksp9_mask_size,
                                                  mask_flip=args.ksp9_mask_flip)
                     else:
@@ -924,7 +943,8 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
     meta = dict(trial_id=trial_id, condition=label, task_uid=record["task_uid"], init_index=i,
                 prompt_index=plan["prompt_index"], prompt_episode_uid=plan["prompt_episode_uid"],
                 prompt_task_uid=prompt_task, wrong_task_prompt=bool(args.wrong_task_prompt), status=plan["status"],
-                reason=plan["reason"], stages=stages, policy_kind=args.policy_kind, seed=args.seed)
+                reason=plan["reason"], stages=stages, policy_kind=getattr(args, "policy_kind_requested", args.policy_kind),
+                seed=args.seed)
     if getattr(args, "belief_effective", None) is not None:
         meta["belief_settings"] = args.belief_effective
     if plan.get("ksp7_prompt") is not None:
@@ -1001,6 +1021,16 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
             from ksp9.eval import p_at_step
             meta["ksp9_p_at_perturbation"] = p_at_step(res["ksp9"], int(pert["trigger_step"]))
             meta["ksp9_K"] = (res.get("ksp_compiled") or {}).get("K")
+    if res.get("ksp10") is not None:
+        from ksp10.eval import p_at_step as p_at_step10, trace_summary10
+        k10 = res["ksp10"]
+        meta["ksp10_K"] = (res.get("ksp_compiled") or {}).get("K")
+        meta["ksp10_summary"] = trace_summary10(k10, inserted=meta.get("prompt_inserted_chunks"),
+                                                attn_chunks=res.get("attn_chunks"))
+        arrays.update({f"ksp10_{k}": np.asarray(v) for k, v in k10.items()})
+        pert = log.get("perturbation") or {}
+        if pert.get("triggered") and pert.get("trigger_step") is not None and "p_t" in k10:
+            meta["ksp10_p_at_perturbation"] = p_at_step10(k10, int(pert["trigger_step"]))
     if log.get("relocation") is not None:
         meta["relocation"] = log["relocation"]
     if res.get("ksp8") is not None:
