@@ -53,8 +53,9 @@ def test_stage_configs():
         assert c['train']['stage'] == 1 and c['init'] == 'stage0' and c['data']['query_masks']
         # spec defaults, no silent overrides - except the documented world-cache patch space (§15.13.4): the default
         # stays 'full' so v9.4 online checkpoints (smoke) rebuild exactly; main runs read the cache -> 'proj'
-        assert C.resolve(c['encoder']) == C.resolve({'patch_space': 'proj'})
+        assert C.resolve(c['encoder']) == C.resolve({'patch_space': 'proj', 'localizer_proj_dim': 64})
         assert c['data']['world_source'] == 'cache' and c['data']['world_cache_root']
+        assert C.resolve_train(c['train'])['stage1_event_losses'] == 'off' and not c['data']['partner']
 
 
 def test_launcher_config_rules():
@@ -76,3 +77,14 @@ def test_one_patch_space_for_train_ga_eval():
         c = load(n)
         assert c['encoder']['patch_space'] == 'proj' and c['encoder']['world_vit'] == 'frozen_copy', n
         assert c['data']['world_source'] == 'cache' and c['data']['world_cache_root'], n
+
+
+
+def test_v95_smoke_config():
+    """§15.15.7: online full patch space (validated localiser), HSMM fixed, L_diff only, init from Stage 0."""
+    c = load('ksp9_chain_smoke_v95')
+    enc = C.resolve(c['encoder'])
+    assert enc['patch_space'] == 'full' and enc['localizer_proj_dim'] == 16 and enc['hsmm_trainable_stage1'] == 'off'
+    assert enc['world_vit'] == 'frozen_copy' and enc['world_proj'] == 'fixed' and enc['world_augment'] == 'off'
+    assert c['data']['world_source'] == 'online' and not c['data']['partner'] and c['init'] == 'stage0'
+    assert C.resolve_train(c['train'])['stage1_event_losses'] == 'off'

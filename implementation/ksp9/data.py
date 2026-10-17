@@ -57,6 +57,8 @@ DEFAULT_DATA9 = dict(
     phase_stride_steps=20,         # §15.11: the query row's previous-chunk world view (online phase of the localiser)
     world_source='cache',          # §15.13.4: 'cache' = precomputed world features when a valid cache exists under
     world_cache_root=None,         #   world_cache_root (else LOUD fallback to online); 'online' = frozen ViT per batch
+    partner_diag_prob=0.0,         # §15.15: Stage 1 (partner: false) - fraction of batches with a partner demo for the
+                                   # no-grad localisation diagnostics only
     object_sidecar=None,           # §15.12.D: object-state sidecar dir -> geo_dp_within_obj in the train log (LOGGING
                                    # ONLY: the partner's object track never reaches a model input)
     mask_key='agentview_robot_mask',   # FABLE-REVIEW: confirm the data256 HDF5 key
@@ -422,7 +424,10 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
                       for f, (_, ep, _) in zip(prev, trip)]
                 batch['ksp9_query_world_prev'] = torch.as_tensor(np.stack(qp))
                 batch['ksp9_query_has_prev'] = torch.as_tensor(prev >= 0)
-        if self.cfg9['partner']:
+        p_diag = float(self.cfg9.get('partner_diag_prob', 0.0))
+        if self.cfg9['partner'] or (p_diag > 0 and float(torch.rand(())) < p_diag):
+            # §15.15: Stage 1 has no partner (no L_inv); a small fraction of batches carries one for the no-grad
+            # localisation diagnostics (geo_dp_within, G-a')
             part = self._partner(task_name, prompt_episode)
             if part is not None:
                 batch['ksp9_partner'] = part

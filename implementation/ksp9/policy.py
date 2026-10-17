@@ -86,6 +86,9 @@ def strip_ksp9(batch: dict) -> dict:
     return out
 
 
+SPARSE_DIAG = ('geo_dp_within', 'geo_dp_median', 'geo_overshoot', 'geo_acc', 'geo_dp_within_obj', 'K_partner')
+
+
 class CachedWorld:
     """Precomputed world features (ksp9.world_cache): W (N, d_w), Wp (N, P, r) for frames the world branch would
     otherwise compute online; `sig` = sha256 digest (uint8[32]) of the cache signature, checked against the model."""
@@ -249,6 +252,11 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             for p in self.ksp9_world_vit.parameters():
                 p.requires_grad_(False)
             self.ksp9_world_vit.eval()
+        # §15.15 (v9.5): the HSMM is fitted in Stage 0 and FIXED in Stage 1 (hsmm_trainable_stage1: on = P2 ablation)
+        if (getattr(self, 'ksp9_stage', None) == 1 and hasattr(self, 'ksp9_plateau')
+                and self.ksp9_cfg.get('hsmm_trainable_stage1', 'off') != 'on'):
+            for p in self.ksp9_plateau.parameters():
+                p.requires_grad_(False)
 
     def _fill_world_vit(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs):
         """Load pre-hook: a checkpoint without `ksp9_world_vit.*` (v92c Stage 0, frozen content ViT) provides the
@@ -863,8 +871,11 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
         n = float(comp['n'])
         zero = W.sum() * 0.0
         losses = dict(l_rec=zero, l_gate=zero)
-        losses['l_seq'] = -ev['logZ'] / n
-        losses['l_static'] = zero if static_mask is None else Pl.static_loss(ev['qP'], static_mask)
+        # §15.15 (v9.5): the event losses belong to Stage 0 only; Stage 1 = L_diff (+ diagnostics without grad)
+        event_losses = int(tc['stage']) == 0 or tc.get('stage1_event_losses', 'off') == 'on'
+        losses['l_seq'] = -ev['logZ'] / n if event_losses else zero
+        losses['l_static'] = (Pl.static_loss(ev['qP'], static_mask) if event_losses and static_mask is not None
+                              else zero)
         ls, lc = self.ksp9_plateau.sigmas()
         diag = dict(K=float(ev['K_hard']), K_soft=float(ev['K_soft']), n=n, n_edges=float(len(ev['edges'])),
                     sigma_s=float(torch.exp(ls)), sigma_c=float(torch.exp(lc)), sigma0=float(ev['sigma0']),
@@ -886,8 +897,9 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             img = partner_img if partner_img is not None else partner_world
             Wb, Wpb = self.world_vectors(img, None if partner_world is not None else partner_mask, augment=True,
                                          world=partner_world)
-            evb = self.events(Wb, Wpb, self.training)
-            if tc['events_on_partner']:
+            with torch.set_grad_enabled(torch.is_grad_enabled() and event_losses):   # Stage 1: diagnostics only
+                evb = self.events(Wb, Wpb, self.training)
+            if tc['events_on_partner'] and event_losses:
                 losses['l_seq'] = 0.5 * (losses['l_seq'] - evb['logZ'] / float(Wb.shape[0]))
             # §15.6.1: plateaus made mostly of inserted pause chunks (a pause in mid transit) take no part in L_inv
             exempt = Pl.pause_plateaus(ev['phase'], ev['k'], static_mask, int(ev['K_hard']),
@@ -897,7 +909,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                                  dict(tc, lambda_state=float(tc['plateau_lambda_state'])), W, Wb,
                                  mode=match_mode or C.match_mode_at(int(tc['stage']), 1.0, tc))
             diag['n_pause_plateaus'] = float(exempt.sum())
-            losses['l_inv'] = inv['loss']
+            losses['l_inv'] = inv['loss'] if event_losses else zero
             r2p = M.partner_to_prompt(inv['pairs'], int(evb['K_hard']))
             tgt, mk, kh = L.comparator_targets(evb['k'], evb['rho'].detach(), r2p, K)
             st_b = self.online_static_rows(Wb, Wpb, ev) if self.phase_aware else None
@@ -1128,8 +1140,18 @@ class KSP9Policy(DiffusionUnetPolicy):
         step = (self._ksp_step_host if self._ksp_step_host is not None else int(self.ksp_step.item()) - 1) + 1
         self._ksp_step_host = step
         log_every = int(c['log_every'])
+        # sparse diagnostics (partner batches only in Stage 1, §15.15): averaged over the steps since the last row
+        acc = self.__dict__.setdefault('_diag_acc', {})
+        for k in SPARSE_DIAG:
+            v = record.get(k)
+            if v is not None:
+                acc.setdefault(k, []).append(float(v.detach()) if isinstance(v, torch.Tensor) else float(v))
         if log_due(step, log_every):
             now = time.time()
+            for k in SPARSE_DIAG:
+                vals = acc.pop(k, [])
+                record[k] = float(np.mean(vals)) if vals else None
+                record[k + '_n'] = len(vals)
             record = {k: (float(v.detach()) if isinstance(v, torch.Tensor) else v) for k, v in record.items()}
             record.update(step=step, time=now,
                           step_seconds=None if self._t_last is None else (now - self._t_last) / max(1, log_every))

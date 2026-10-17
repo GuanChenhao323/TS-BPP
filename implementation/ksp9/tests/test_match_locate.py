@@ -130,11 +130,14 @@ def test_task_pe_features():
 def test_curriculum_schedule_values():
     s0 = C.curriculum(0, 0.5)
     assert s0['w_diff'] == 0.0 and not s0['diffusion'] and s0['vit_frozen'] and s0['beta_frozen']
-    vals = {p: C.curriculum(1, p) for p in (0.0, 0.05, 0.1, 0.2, 0.5, 1.0)}
+    on = dict(stage1_event_losses='on')                               # v9.4 Stage 1 (P2 ablation): w_diff ramp
+    vals = {p: C.curriculum(1, p, on) for p in (0.0, 0.05, 0.1, 0.2, 0.5, 1.0)}
     assert abs(vals[0.0]['w_diff'] - 0.1) < 1e-12 and abs(vals[0.1]['w_diff'] - 0.55) < 1e-12
     assert vals[0.2]['w_diff'] == 1.0 and vals[1.0]['w_diff'] == 1.0
     assert vals[0.05]['beta_frozen'] and not vals[0.1]['beta_frozen'] and not vals[0.5]['beta_frozen']
     assert not vals[0.0]['vit_frozen'] and vals[0.0]['diffusion']
+    v95 = {p: C.curriculum(1, p) for p in (0.0, 0.05, 0.5)}           # §15.15: L_diff alone, w_diff 1 from the start
+    assert all(v['w_diff'] == 1.0 for v in v95.values()) and v95[0.05]['beta_frozen'] and not v95[0.5]['beta_frozen']
 
 
 def test_switches_and_bpp_degenerate_config():

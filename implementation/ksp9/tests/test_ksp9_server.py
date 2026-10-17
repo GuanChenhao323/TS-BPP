@@ -381,6 +381,7 @@ def test_v92_eval_world_images_and_geometric_stage0_localisation():
 def test_v92_stage1_geometric_localizer_default_has_no_comparator_or_l_loc():
     """§15.10.2: Stage 1 = L_diff + L_seq + L_static + L_inv; the comparator is frozen and unused, k* / p_t geometric."""
     enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    enc.set_stage(1)                                                 # v9.5: HSMM fixed in Stage 1
     assert enc.geometric_localizer and not any(p.requires_grad for p in enc.ksp9_comp.parameters())
     pol = _policy(enc, dict(total_train_steps=100))
     pol.train()
@@ -461,7 +462,7 @@ def test_v94_world_branch_is_a_frozen_measurement():
     assert enc.world_vit_frozen_copy and enc.ksp9_cfg['world_proj'] == 'fixed'
     assert not any(p.requires_grad for p in enc.ksp9_world_vit.parameters())
     assert not any(True for _ in enc.ksp9_world.parameters())                     # fixed head: no parameters
-    pol = _policy(enc, dict(total_train_steps=100))
+    pol = _policy(enc, dict(total_train_steps=100, stage1_event_losses='on'))   # v9.4 Stage 1 (event losses on)
     pol.train()
     assert not enc.ksp9_world_vit.training                                        # never in train mode
     pol.ksp_step.fill_(50)
@@ -567,3 +568,33 @@ def test_profiled_step_keeps_parameter_order_and_ema_steps():
     assert pol.__dict__.get('_prof_state') is not None        # the profiler did arm its backward hook
     pol.remove_profile_hooks()
     assert '_prof_state' not in pol.__dict__
+
+
+
+# ------------------------------------------------------------------------------------------------ v9.5 (§15.15)
+def test_v95_stage1_hsmm_fixed_and_loss_is_l_diff_only():
+    """HSMM parameters keep their Stage 0 values through a Stage 1 optimizer step and get no gradient; the event
+    losses are zero; the diagnostics are still logged."""
+    enc = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible'))
+    pol = _policy(enc, dict(total_train_steps=100))
+    for p in pol.parameters():                                       # as warm_start_stage1
+        p.requires_grad_(True)
+    enc.set_stage(1)
+    assert not any(p.requires_grad for p in enc.ksp9_plateau.parameters())
+    before = {k: v.clone() for k, v in enc.ksp9_plateau.state_dict().items()}
+    pol.train()
+    pol.ksp_step.fill_(50)
+    records = []
+    pol._log = records.append
+    opt = torch.optim.AdamW([p for p in pol.parameters() if p.requires_grad], lr=1e-2)
+    loss = pol.compute_loss(_batch(with_world=True, static=True))
+    loss.backward()
+    opt.step()
+    assert all(p.grad is None for p in enc.ksp9_plateau.parameters())
+    assert all(torch.equal(before[k], v) for k, v in enc.ksp9_plateau.state_dict().items())
+    rec = records[-1] if records else {}
+    assert rec.get('l_seq', 0.0) == 0.0 and rec.get('l_inv', 0.0) == 0.0 and rec.get('l_static', 0.0) == 0.0
+    assert rec.get('w_diff') == 1.0
+    on = build(KSP9ObsEncoder, dict(extractor='plateau', world_image='invisible', hsmm_trainable_stage1='on'))
+    on.set_stage(1)
+    assert all(p.requires_grad for p in on.ksp9_plateau.parameters())           # P2 ablation

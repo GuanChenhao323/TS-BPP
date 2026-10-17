@@ -12,6 +12,7 @@ encoder:                           # spec defaults (prompt_pe task, prompt_propr
   world_augment: "off"             # §15.12.A
   world_vit: frozen_copy           # §15.13 (same weights as v92c: the construction-time ViT)
   patch_space: proj                # FABLE-REVIEW 18 (approved): train, G-a and eval in the cache's patch space
+  localizer_proj_dim: 64           # §15.15.6: proj line, 64-d per-patch projection
 train:
   stage: 0                         # v9.1 defaults: match curriculum (forced monotone 30 % -> adaptive mu), lambda_g 0,
   log_every: 1                     #   gates init open; mu_eff / matched_cost_median / n_unmatched logged every step
@@ -23,7 +24,7 @@ data:
   query_masks: false               # Stage 0 never reads the query rows
   world_image: invisible
   world_source: cache              # §15.13.4 (loud fallback to online when the cache is missing)
-  world_cache_root: /data/guanchenhao/ts_bpp/data/world_cache_v94
+  world_cache_root: /data/guanchenhao/ts_bpp/data/world_cache_v95_p64
 dataloader:
   batch_size: 8                    # FABLE-REVIEW: query rows are unused in Stage 0; 8 instead of 100 cuts IO
 training:

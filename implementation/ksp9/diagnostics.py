@@ -309,10 +309,13 @@ def gate_a_prime(log_rows: Sequence[Dict], steps: int = GA_PRIME['steps'],
     Stage 1 steps >= threshold (same transform as G-a, so the training/G-a gap must have closed). Also reports
     geo_dp_within_obj (object-state reference, logged when ksp9_data.object_sidecar is set)."""
     rows = [r for r in log_rows if r.get('step') is not None and int(r['step']) <= int(steps)]
-    v = [float(r['geo_dp_within']) for r in rows if r.get('geo_dp_within') is not None]
+    sel = [r for r in rows if r.get('geo_dp_within') is not None]
+    wts = [float(r.get('geo_dp_within_n') or 1) for r in sel]          # §15.15: rows average sparse partner steps
+    v = [float(r['geo_dp_within']) for r in sel]
     vo = [float(r['geo_dp_within_obj']) for r in rows if r.get('geo_dp_within_obj') is not None]
-    val = float(np.mean(v)) if v else None
+    val = float(np.average(v, weights=wts)) if v else None
     return dict(passed=val is not None and val >= threshold, geo_dp_within=val, n_rows=len(v),
+                n_partner_steps=int(sum(wts)),
                 geo_dp_within_obj=float(np.mean(vo)) if vo else None, steps=int(steps), threshold=float(threshold))
 
 

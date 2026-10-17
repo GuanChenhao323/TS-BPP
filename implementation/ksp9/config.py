@@ -55,6 +55,8 @@ DEFAULT_KSP9: Dict = dict(
                                    # share it. The code default stays 'full' ONLY because run configs saved before
                                    # the key existed (the online v9.4 smoke, v92c) must rebuild unchanged; 'full' =
                                    # those runs + the ablation
+    hsmm_trainable_stage1='off',   # §15.15 (v9.5): HSMM parameters frozen at their Stage 0 values in Stage 1;
+                                   # 'on' = the P2 ablation (drift to "all static")
     world_vit='frozen_copy',       # §15.13: the world branch has its own frozen ViT copy (construction / Stage 0
                                    # weights); 'shared' = the content ViT (P2a ablation: trained by L_diff)
     fixed_layout_dim=256, fixed_seed=0,
@@ -122,6 +124,8 @@ DEFAULT_TRAIN9: Dict = dict(
     beta_freeze=0.1,               # Stage 1: beta fixed at 0 for the first 10 %
     log_every=50, log_path=None,
     profile=True,                  # §15.13.4: t_data / t_fwd / t_cpu_sync / t_bwd_prev on logged steps (CUDA-synced)
+    stage1_event_losses='off',     # §15.15 (v9.5): Stage 1 loss = L_diff only (w_diff = 1 throughout); 'on' = the
+                                   # v9.4 Stage 1 (L_diff ramp + L_seq + L_static + L_inv) for the P2 ablation
 )
 
 
@@ -150,6 +154,8 @@ def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dic
         raise ValueError("ksp9.world_augment must be 'off' or 'on'")
     if base.get('localizer', 'geometric') not in ('geometric', 'comparator'):
         raise ValueError("ksp9.localizer must be 'geometric' or 'comparator'")
+    if base.get('hsmm_trainable_stage1', 'off') not in ('off', 'on'):
+        raise ValueError("ksp9.hsmm_trainable_stage1 must be 'off' or 'on'")
     if base.get('patch_space', 'full') not in ('full', 'proj'):
         raise ValueError("ksp9.patch_space must be 'full' or 'proj'")
     if base.get('world_vit', 'frozen_copy') not in ('frozen_copy', 'shared'):
@@ -216,7 +222,8 @@ def curriculum(stage: int, progress: float, cfg: Optional[dict] = None) -> dict:
 
     Stage 0: L_rec + L_inv + L_gate + L_loc; ViT frozen; beta fixed 0; no diffusion forward.
     Stage 1: L = w_diff(t) L_diff + event losses; w_diff linear 0.1 -> 1.0 over the first 20 % of the steps;
-             beta fixed 0 for the first 10 %, then free (softplus, learnable)."""
+             beta fixed 0 for the first 10 %, then free (softplus, learnable).
+             v9.5 (§15.15, stage1_event_losses off, default): L = L_diff, w_diff = 1 from the start; beta as above."""
     c = dict(DEFAULT_TRAIN9)
     c.update(cfg or {})
     p = min(1.0, max(0.0, float(progress)))
@@ -226,6 +233,8 @@ def curriculum(stage: int, progress: float, cfg: Optional[dict] = None) -> dict:
     ramp = float(c['w_diff_ramp'])
     frac = 1.0 if ramp <= 0 else min(1.0, p / ramp)
     w = float(c['w_diff_start']) + (float(c['w_diff_end']) - float(c['w_diff_start'])) * frac
+    if c.get('stage1_event_losses', 'off') != 'on':
+        w = float(c['w_diff_end'])                 # §15.15: L_diff alone - no ramp against absent event losses
     return dict(stage=1, w_diff=w, diffusion=True, vit_frozen=False, beta_frozen=p < float(c['beta_freeze']),
                 events=True, match_mode=match_mode_at(1, p, c))
 
