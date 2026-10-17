@@ -1,0 +1,47 @@
+# Ladder L1 (spec §8): A on (paired key / value, event tokens, u_i, dup-norm), B off (BPP's 50 absolute slots,
+# no RoPE, no c_t / psi_t). Chain, low-data R1, 2 epochs (--stop-after-epoch 2). Differs from L2-L4 ONLY in the v10 switches.
+name: ksp10_L1_A_abspe
+suite: chain
+stage: 1
+encoder:
+  # v10 switches (spec §13)
+  mem_split: paired
+  events: "on"
+  u_pe: "on"
+  dup_norm: "on"
+  rope: "off"
+  prompt_pe: absolute
+  query_world_token: "off"
+  query_coord_token: "off"
+  prompt_self_layers: 0
+  bias: "off"
+  pt_jitter: 0.0
+  dup_pos_tol_m: 0.001
+  # v9 Stage 0 / world branch / localiser exactly as the v9.6 smoke (v9 §15.6-§15.16)
+  prompt_proprio: absolute
+  world_proj: fixed
+  world_vit: frozen_copy
+  patch_space: full                # online, validated 16-d task-weighted localiser (P1h); cache line closed (§15.16.2)
+  localizer_proj_dim: 16
+  hsmm_trainable_stage1: "off"
+  extractor: plateau
+  localizer: geometric
+  localizer_phase: static_only
+  localizer_metric: task_weighted
+  world_augment: "off"
+  distance: continuous
+  world_image: invisible
+train:
+  stage: 1                         # spec §6.2: L_diff only (w_diff 1); HSMM / world ViT copy frozen
+  stage1_event_losses: "off"
+data:
+  image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
+  aug: {p_aug: 0.5}
+  partner: false
+  partner_diag_prob: 0.05          # no-grad localisation diagnostics on 5 % of batches (as v9.6)
+  masks: true
+  query_masks: true
+  world_image: invisible
+  world_source: online
+training: {}                       # official epochs / LR / batch / EMA / bf16 / cosine 5 % warm-up (as R1)
+init: stage0                       # --init-checkpoint = the v92c Stage 0 of the suite (HSMM fitted in the full space)

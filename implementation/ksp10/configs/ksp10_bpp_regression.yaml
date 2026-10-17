@@ -1,0 +1,31 @@
+# L0 regression (spec §6.3 / §8): every v10 switch off + BPP's 50 absolute slots + absolute proprio = the BPP R1
+# computation through the ksp10 code path: pooled single token (key = value) + prompt_pos_emb, 4 sinks, no RoPE, no
+# extra query tokens, 10 query tokens + prompt_current_obs_pos_emb, nn.MultiheadAttention's exact path. No world branch,
+# no augmentation / partner / masks, trained from scratch like bpp_r1_regression (same batch stream).
+# Must match BPP R1 numerically (tools/ksp10/checks/k10_regression.py: same global cond and loss, bf16 tolerance).
+name: ksp10_bpp_regression
+stage: 1
+encoder:
+  mem_split: pooled
+  events: "off"
+  u_pe: "off"
+  dup_norm: "off"
+  rope: "off"
+  prompt_pe: absolute
+  query_world_token: "off"
+  query_coord_token: "off"
+  prompt_self_layers: 0
+  bias: "off"
+  pt_jitter: 0.0
+  prompt_proprio: absolute
+  world_mask: "off"
+train:
+  stage: 1
+  stage1_event_losses: "off"
+data:
+  aug: {p_aug: 0.0}
+  partner: false
+  masks: false
+  query_masks: false
+training: {}
+init: null

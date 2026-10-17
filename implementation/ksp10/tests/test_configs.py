@@ -1,0 +1,108 @@
+"""v10 run configs (implementation/ksp10/configs/*.yaml) and the launcher's rules (pyyaml only)."""
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+yaml = pytest.importorskip('yaml')
+
+from ksp10 import config as C  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[3]
+CONFIGS = ROOT / 'implementation' / 'ksp10' / 'configs'
+LADDER = ('ksp10_L1_A_abspe', 'ksp10_L2_B_pooled', 'ksp10_L3_full', 'ksp10_L4_full_selfenc')
+EXPECTED = {'ksp10_bpp_regression', *LADDER, 'ksp10_chain', 'ksp10_combination', 'ksp10_chain_plate',
+            'ksp10_chain_noaug'}
+SWITCHES = set(C.V10_SWITCHES)
+
+
+def load(name):
+    return yaml.safe_load((CONFIGS / f'{name}.yaml').read_text())
+
+
+def launcher():
+    spec = importlib.util.spec_from_file_location('ksp10_launcher_test', ROOT / 'tools' / 'ksp10' / 'train_ksp10.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_all_configs_exist_and_resolve():
+    names = {p.stem for p in CONFIGS.glob('*.yaml')}
+    assert names == EXPECTED
+    for n in names:
+        cfg = load(n)
+        C.resolve(cfg['encoder'])
+        assert int(C.resolve_train(cfg['train'])['stage']) == int(cfg['stage']) == 1
+
+
+def _diff(a, b):
+    ea, eb = C.resolve(a['encoder']), C.resolve(b['encoder'])
+    return {k for k in ea if ea[k] != eb[k]}
+
+
+def test_ladder_differs_only_in_the_v10_switches():
+    base = load('ksp10_L3_full')
+    for n in LADDER:
+        c = load(n)
+        assert _diff(base, c) <= SWITCHES, (n, _diff(base, c) - SWITCHES)
+        assert c['data'] == base['data'] and c['train'] == base['train'] and c['init'] == 'stage0'
+        assert c.get('training') == base.get('training') and c['suite'] == 'chain'
+
+
+def test_ladder_switch_values_are_the_spec_rows():
+    e = {n: C.resolve(load(n)['encoder']) for n in LADDER}
+    l1, l2, l3, l4 = (e[n] for n in LADDER)
+    assert (l1['mem_split'], l1['events'], l1['u_pe'], l1['dup_norm']) == ('paired', 'on', 'on', 'on')
+    assert (l1['rope'], l1['prompt_pe'], l1['query_world_token'], l1['query_coord_token']) == ('off', 'absolute', 'off', 'off')
+    assert (l2['mem_split'], l2['events'], l2['u_pe']) == ('pooled', 'off', 'off')
+    assert (l2['rope'], l2['dup_norm'], l2['query_world_token'], l2['query_coord_token']) == ('task', 'on', 'on', 'on')
+    assert l3['prompt_self_layers'] == 0 and l4['prompt_self_layers'] == 2
+    assert _diff(load('ksp10_L3_full'), load('ksp10_L4_full_selfenc')) == {'prompt_self_layers'}
+    for c in e.values():
+        assert c['bias'] == 'off' and c['pt_jitter'] == 0.0 and c['dup_pos_tol_m'] == 0.001
+        assert C.world_branch_needed(c)
+
+
+def test_regression_is_the_bpp_path_without_extras():
+    c = load('ksp10_bpp_regression')
+    enc = C.resolve(c['encoder'])
+    assert C.is_bpp_equivalent(enc) and not C.world_branch_needed(enc) and C.n_extra_query_tokens(enc) == 0
+    assert c['data']['aug']['p_aug'] == 0.0 and not c['data']['partner'] and not c['data']['masks']
+    assert c['init'] is None
+
+
+def test_main_and_later_configs():
+    l3 = load('ksp10_L3_full')
+    for n, suite in (('ksp10_chain', 'chain'), ('ksp10_combination', 'combination')):
+        c = load(n)
+        assert c['suite'] == suite and not _diff(l3, c) and c['data'] == l3['data'] and c['init'] == 'stage0'
+    plate = load('ksp10_chain_plate')
+    assert _diff(l3, plate) == {'world_image'} and plate['data']['world_image'] == 'masked_plate'
+    noaug = load('ksp10_chain_noaug')
+    assert not _diff(l3, noaug) and noaug['data']['aug']['p_aug'] == 0.0
+    assert {k: v for k, v in noaug['data'].items() if k != 'aug'} == {k: v for k, v in l3['data'].items() if k != 'aug'}
+    for n in EXPECTED - {'ksp10_bpp_regression'}:
+        c = load(n)
+        enc = C.resolve(c['encoder'])
+        # the v9.6 smoke world / localiser settings (online, full patch space, 16-d task-weighted metric)
+        assert (enc['patch_space'], enc['localizer_proj_dim'], c['data']['world_source']) == ('full', 16, 'online')
+        assert not c['data']['partner'] and c['data']['partner_diag_prob'] == 0.05 and c['data']['query_masks']
+
+
+def test_launcher_config_rules():
+    try:
+        mod = launcher()
+    except ImportError as exc:
+        pytest.skip(str(exc))
+    no_init = NS(init_checkpoint=None, allow_no_init=False)
+    with pytest.raises(ValueError):
+        mod.check_run_config(mod.load_run_config('ksp10_L3_full'), no_init)
+    for n in EXPECTED - {'ksp10_bpp_regression'}:
+        mod.check_run_config(mod.load_run_config(n), NS(init_checkpoint='x.ckpt', allow_no_init=False))
+    mod.check_run_config(mod.load_run_config('ksp10_bpp_regression'), no_init)
+    with pytest.raises(ValueError):
+        mod.check_run_config(mod.load_run_config('ksp10_bpp_regression'), NS(init_checkpoint='x.ckpt',
+                                                                              allow_no_init=False))
+    assert mod.CONFIG_DIR == CONFIGS and mod.KSP10_POLICY == 'ksp10.policy.KSP10Policy'
