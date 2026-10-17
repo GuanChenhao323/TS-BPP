@@ -275,6 +275,31 @@ missing absolute proprio in the prompt CONTENT is the cause. Localisation stays 
 3. After the smoke (first batch, 2 epochs each, same protocol): `ksp9_chain_smoke_v96_peonly` (β = 0 the whole run =
    PE only) and `ksp9_chain_smoke_v96_abspe` (`prompt_pe: absolute` + bias) — separate PE and bias contributions.
    `prompt_proprio: none` remains only as the ablation that reproduces P2.
+4. **P2c partial outcome (2026-10-16 22:00 PDT, 3 tasks / 150 episodes) and the v9.6 read-out rule.** v9.5 = 36.0 %
+   (first sub-task 79 %) vs P2 12.0 % (51 %) vs BPP 52.7 % (87 %) on the same three tasks: neither case of item 2.
+   Reading (Fable): BOTH causes were real — the HSMM drift hurt at training time (freezing it recovers 12 → 36; the
+   eval-time swap of P2b could not repair a policy trained under the drift) and the missing WHERE is still open
+   (36 < 53; the first-sub-task deficit 79 vs 87 falls in the approach / grasp phase, where the coordinate is constant
+   and absolute proprio is the only source of the target configuration). Let P2c run to 500 episodes (it is the
+   `prompt_proprio: none` record). The v9.6 smoke is the test — change NOTHING. Read it out as follows (G-b unchanged):
+   a. **Early read.** As soon as the v9.6 clean eval has finished the same three tasks (open_the_middle_drawer…,
+      open_the_top_drawer…, push_the_plate…), post v9.6 / v9.5 / BPP on those three (success + first sub-task);
+      do not wait for the full 500.
+   b. **G-b passes on the full set** (clean ≥ 64 %, β > 0.1, inserted-chunk attention < 10 %, inference step time
+      ≤ 1.25×): post-G-b batch in the written order; no need to wait for Fable.
+   c. **Middle** (full-set clean < 64 % but ≥ P2c + 10 points on the tasks both runs finished): proprio helped but did
+      not close the gap. Run, in this order, without changing anything (all code is in 35b3b2f):
+      1. oracle p_t on the v9.6 checkpoint (post-G-b item 5, the σ = 0 oracle point only; g6, ≈ 1 GPU·h) → how much
+         of the remaining gap is localisation error (VALIDATION ONLY: sim object state);
+      2. `--config m0_tempo --stop-after-epoch 2` on g0–5 (BPP R1 code path @256 + exactly the v9 prompt augmentation
+         `p_aug: 0.5`; ≈ 2.5 h) + clean held-out eval 500 → the balanced 2-epoch reference (BPP R1 trains on clean
+         prompts, `p_aug: 0.0`; the smoke trains on augmented ones).
+      Decision: v9.6 ≥ M0_tempo@2ep − 2 → G-b passes under the balanced criterion → post-G-b batch as in (b).
+      Otherwise report both numbers to Fable and do NOT start the main run: if the oracle point closes ≥ half of the
+      gap to M0_tempo@2ep the localiser is the bottleneck; if not, run post-G-b items 1–2 (PE-only, abs-PE) as the
+      diagnosis and report. No method change either way.
+   d. **No gain** (full-set clean < P2c + 10 on the tasks both runs finished): the proprio hypothesis was wrong → STOP
+      and report; launch c.1 (oracle p_t, 1 GPU·h) anyway — it is cheap and the next question is the same.
 
 ### v9.5 (spec §15.15, code ≥ `ksp9: v9.5 …`) — READ FIRST; supersedes the Phase 2 / 2b instructions below where
 they differ
