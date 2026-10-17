@@ -1,0 +1,37 @@
+{
+  "stats": {
+    "clean": 50.0,
+    "bpp_clean_2ep": 66.0,
+    "beta": 2.4082252036693483,
+    "inserted_mass": 0.15720297273645106,
+    "overshoot": 0.05964467005076142,
+    "step_time_ratio": 1.289430609008927,
+    "infer_median_s": 0.21417138958349824,
+    "infer_median_s_bpp": 0.16609764657914639,
+    "infer_gpu": "NVIDIA A100-SXM4-80GB",
+    "infer_gpu_bpp": "NVIDIA A100-SXM4-80GB",
+    "train_step_time_ratio_report_only": null,
+    "train_world_size": 6,
+    "train_world_size_bpp": 2,
+    "K_last": 2.395348837209302,
+    "ga_prime_geo_dp_within": 0.8305742850499884,
+    "ga_prime_geo_dp_within_obj": null
+  },
+  "gate": {
+    "passed": false,
+    "checks": {
+      "clean": false,
+      "beta": true,
+      "inserted_mass": false,
+      "overshoot": true,
+      "step_time": false
+    },
+    "thresholds": {
+      "clean_margin_pt": 2.0,
+      "beta": 0.1,
+      "inserted_mass": 0.1,
+      "overshoot": 0.2,
+      "step_time_ratio": 1.25
+    }
+  }
+}
