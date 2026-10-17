@@ -96,6 +96,26 @@ $RUNS/k10_<cfg> --bpp-root $BPP_ROOT --plan <chain plan> --sidecar <chain sideca
 - Report `results/K10_P1_ladder.md` with the table: rows L1–L4 (+ v9.6 50.0 / BPP@256 ep2 57.6 / M0_tempo ep2 60.0),
   columns clean / pause_long / speed_0.5 / first / success|first / step ratio.
 
+**GPU availability rule (Fable 2026-10-17 09:45 PDT, answers `K10_P1_issue_fewer_gpus.md`).** The ladder is a screen,
+not the paper's number, so it may run on fewer GPUs — but the gate must then be measured against a reference trained the
+SAME way. Settings, in order of preference (take the best one available NOW; do not wait more than 30 min for a better one):
+1. ws6 × batch 100 (official) — references BPP R1@256 ep2 57.6 %, M0_tempo ep2 60.0 %; pass line 58.0 %.
+2. **ws4 × batch 150** (`--world-size 4` + `dataloader.batch_size: 150` at launch; ≈ 60 GB / GPU, fits an 80 GB A100): same
+   global batch 600 and the same number of optimizer steps per epoch as the references (only the task-group composition
+   of a step changes, 4 instead of 6). A GPU carrying another user's small job (< 2 GB, idle) may be used.
+3. ws3 × batch 100 (global 300, 2 × the steps per epoch) — only if 4 GPUs cannot be had.
+Rules for settings 2 and 3: (a) run the **matched reference** `m0_tempo --stop-after-epoch 2` under exactly the same
+world size / batch (BPP R1 code path + `p_aug 0.5`; ≈ 3–4.5 h) — its clean success minus 2 points is the pass line for
+every ladder run at that setting (the official 58.0 line is not used); the 54.0 floor becomes (reference − 6);
+(b) every table carries `world_size` and `batch_size` columns; (c) order: `ksp10_L3_full` first, then the matched
+reference, then L4, L2, L1; if a 6-GPU set frees up, the remaining runs switch to setting 1 (each run is judged against
+the reference of its own setting; the ladder ranking across settings is reported as indicative); (d) **no gradient
+accumulation** (option B is rejected: it changes the shared `tsbpp` workspace, doubles the wall time and is still not
+identical); (e) the executor applies these launch overrides itself (they are the protocol decision made here, not a
+method change) and records them in the resolved config and the report.
+**Phase 2 main runs are NOT screens: ws6 × batch 100 only** (the 7-epoch references 81.8 / 79.4 are ws6). If no 6-GPU set is
+free when Phase 2 is due, keep polling and ask the user to reserve one; do not start the main run on fewer GPUs.
+
 **Decision rule (do not wait for Fable):**
 - a. L3 or L4 clean ≥ **58.0 %** → the higher one is the MAIN configuration. Copy its switches into `ksp10_chain.yaml`
   and `ksp10_combination.yaml` (nothing else changes) and start Phase 2 immediately.
