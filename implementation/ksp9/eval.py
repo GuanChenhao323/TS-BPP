@@ -341,7 +341,7 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
     import torch
     from ksp.eval import libero_rollout as lr
 
-    def _oracle_override(self, env, n, enc):
+    def _oracle_override_impl(self, env, n, enc):
         """§16.2.3 (validation only): p_t of every env from the object-state reference - the nearest point of the
         env's current object state on the prompt's object-state path (prompt progress k_i + rho_obj_i from the
         prompt's own Viterbi phases). Built once per compiled prompt; the first call of a batch (before the prompt
@@ -396,7 +396,8 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
         def __setattr__(self, name, value):
             setattr(self._p, name, value)
 
-        _oracle_override = _oracle_override
+        # a class body cannot read an enclosing-function name it also assigns (NameError at class creation)
+        _oracle_override = _oracle_override_impl
 
         def predict_action(self, obs, **kw):
             env = self._engine.runner.env
