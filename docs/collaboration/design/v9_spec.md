@@ -414,3 +414,33 @@ K_detected 中位数 = K_teacher 中位数，**K_teacher = ⌈教师边界数/2�
 - 决定（v9.6）：`prompt_proprio: absolute`（BPP 原样的内容 token），其余全部 v9.5。"抄轨迹"的担心用物体重定位评测去验证（坐标 + 偏置是否降低对轨迹的依赖），不用假设。
 - 调度：v9.5 冒烟（无位姿、HSMM 冻结）照常训完，其 checkpoint 在 g6/g7 上评测——它回答"HSMM 冻结后是否仍然 ≈12%"：若是，位姿假设坐实；若回到 BPP 附近，说明 (b) 的失败另有原因（内容支路在漂移窗口下训坏），要再查。g0–5 在 21:00 PDT 一空就启动 v9.6 冒烟（`ksp9_chain_smoke_v96`）。
 - 后续对照（冒烟后第一批，各 2 ep）：PE-only（β 冻结为 0）、`prompt_pe: absolute` + 偏置，用来分离 PE 与偏置各自的贡献。
+
+---
+
+## 16. 文献复核后的定位与实验清单（Fable 2026-10-16，第二轮调研报告）
+- 组合层面新：没有论文同时具备"无机器人世界视图 + 世界平台定义关键状态 + 无状态重定位 + 作为 prompt 的位置坐标/注意力偏置"。组件层面都有先例，必须引用并划清：
+  - 平台（物体静止–运动–静止）：ORION（arXiv:2405.20321）、Sci Rep 2025（10.1038/s41598-025-30938-x）——依赖物体检测/跟踪、离线规划，无策略坐标、无在线定位。
+  - 机器人/世界像素分解：Know Thyself（ICLR 2022）、Ag2Manip（IROS 2024）、Robot-Factored World Models（arXiv:2607.22535）——用于迁移/世界模型，不用于示范索引；"掩码洞泄漏运动"文献中无人报告。
+  - 弧长相位 + 最近点投影：AL-DMP、GDMP（arXiv:2401.08238）、GPI（arXiv:2510.08787）——在机器人位姿空间、单任务；我们在无机器人世界特征空间、作为 prompt 坐标。
+  - 扰动后回到示范检查点：Rewind-IL（arXiv:2604.16683）等——VLM 选检查点、含机器人特征、有状态槽位。
+  - 最干净的新点：**任务坐标替代时间索引作为 prompt 位置编码 + |Δp| 距离偏置 + 无参数世界定位**；两个分析点无人做过：掩码洞泄漏、恢复率-vs-扰动时刻进度曲线。
+- 最大威胁仍是 PACE：同基线同基准；进度来自动作/历史（有状态、需监督），保留时间 PE，不测停顿插入、不测中途扰动、不用世界状态。定位为互补而非对立。
+- BPP v2（2026-10-05）已改题 "What Enables In-Context Behavior Prompting for Manipulation?"，投稿引 v2；BPP 在 DrawAnything 已用变速增强 → "BPP + 节奏增强"是必答基线（M0_tempo 已在跑）。
+- framing 句：**"We index a behavior prompt by what the world did rather than when or how the demonstrator moved: a training-free, robot-free task coordinate that makes demonstration-conditioned policies invariant to demonstration tempo and lets them re-localize from the current scene alone — complementary to stateful progress tracking."**
+
+### 16.1 结构性弱点与处理
+1. **世界状态混叠**：无状态定位原理上分不清回访的世界状态（开–取–关、Block Routing）。处理：论文明确适用范围（世界状态决定阶段的任务），用一个循环任务示例展示失败作为限制；可选的软单调先验（扰动可覆盖）作为消融，不做主线。
+2. **仿真特权渲染**：加"非特权管线"消融（SAM2/分割掩码 + 背景板/last-seen 贴回）量化差距；真机只用非特权管线。
+3. **细微变化任务**（turn on stove、push plate）：按任务类型报告边缘召回与成功率。
+4. **"平凡性"**：必须用 BPP+节奏增强、BPP+静止块去重两条强基线证明"对停顿不变"不是按构造白送的。
+5. **可学习组件塌缩的负结果**：补两种防塌缩尝试（方差正则/EMA 目标）仍塌缩，否则会被视为调参不足。
+6. "约 30% UMI 示范不可执行"是 PI 自己数据的观察，论文里写成自测数据。
+
+### 16.2 审稿人会要求的实验（加入计划，按优先级）
+1. 基线：BPP+节奏增强（M0_tempo）、BPP+静止块去重（像素差或机器人速度≈0）、BPP R1@256。PACE 只引用（约束）。
+2. 位置编码 2×2 消融（{绝对 PE, 任务 PE} × {无偏置, 偏置}）在干净 LIBERO-Gen 上；已排进冒烟后第一批（PE-only、abspe）。
+3. Oracle p_t（物体状态）上界 + 对 p_t 注入可控噪声的成功率曲线：把定位与策略的贡献解耦。
+4. 非特权仿真管线消融（§16.1.2）。
+5. 恢复率 vs 扰动时刻进度曲线（我们的 P1–P4 协议）；若时间允许，RoboRecover 的 LIBERO 子集（arXiv:2609.28952）。
+6. 混叠示例作为限制；细微变化任务分层报告。
+7. 真机定量：≥2 任务 × 20 次，含插入停顿的人类 UMI prompt 与中途扰动；报告伪影导致的平台误检率。
