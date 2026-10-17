@@ -300,6 +300,31 @@ missing absolute proprio in the prompt CONTENT is the cause. Localisation stays 
       diagnosis and report. No method change either way.
    d. **No gain** (full-set clean < P2c + 10 on the tasks both runs finished): the proprio hypothesis was wrong → STOP
       and report; launch c.1 (oracle p_t, 1 GPU·h) anyway — it is cheap and the next question is the same.
+5. **G-b on the v9.6 smoke (2026-10-17 03:00 PDT, 580cdfa) = middle case. Decisions (Fable, 03:40 PDT).**
+   Numbers: clean 50.0 % (first sub-task 91.2 %, success | first ≈ 0.55); v9.5 36.8 % (87.2 %, 0.42); β 2.41;
+   overshoot 0.06; inserted-chunk attention 0.157; inference step time 1.29× (measured with the proj-64 G-a on the same
+   card); oracle p_t 49.6 % = geometric 50.0 %. Balanced references (official 7-epoch schedule, 6 GPUs, epoch-2 EMA
+   checkpoints, 500 episodes): BPP R1@256 57.6 % (81.8 % at 7 ep), M0_tempo 60.0 % (79.4 %).
+   a. **G-b ruler from now on:** clean ≥ M0_tempo@2ep − 2 = **58.0 %** (balanced) and ≥ BPP R1@256@2ep − 2 = 55.6 %
+      (minimum). The 66 % reference (2-GPU BPP run) is retired; mark it "not the official schedule" wherever it appears.
+      The inserted-chunk-attention gate (< 0.10) is replaced by the outcome criterion **pause_long − clean ≥ −2 points**;
+      attention mass stays a logged figure (with a shared coordinate, duplicated static chunks share PE and content, so
+      softmax mass grows with their count — the 0.10 number was set for a different architecture). Step time: re-measure
+      on an idle card before judging; 1.29× under interference is not a fail.
+   b. **Main run: do NOT start.** Oracle p_t = geometric p_t ⇒ localisation is not the bottleneck; the −10 points are
+      in the policy's use of PE(τ) and / or the bias, and the running 2 × 2 attributes them. Wait for PE-only (≈ 1 h) and
+      abs-PE + bias (≈ 4 h, d980b95). Report the 2 × 2 (clean / pause_long / speed_0.5; first sub-task; success | first;
+      per task) with M0_tempo@2ep as the "abs PE, no bias" cell and BPP R1@256@2ep beside it →
+      `results/K9_P2d_v96_gate_b.md`. Fable decides the fix from that table; nothing in the method changes before it.
+   c. **Meanwhile on g6 / g7 (evaluation only):** (1) v9.6 smoke: pause_long and speed_0.5 if not already evaluated;
+      (2) M0_tempo@2ep and BPP R1@256@2ep: pause_long and speed_0.5, same protocol (first policy-level look at motivation 1);
+      (3) the per-task / per-sub-task breakdown of v9.6 vs M0_tempo@2ep vs BPP R1@256@2ep on clean (success, first
+      sub-task, success | first). Put all of it in `K9_P2d_v96_gate_b.md`.
+   d. **proj-64 (P1i′) failed on Chain** (0.839 / 0.782 vs 0.836 / 0.770 at 16-d): the cached-projection line is closed
+      for both suites. Every Stage 1 run from here (smokes and main) uses the online `full` patch space with the 16-d
+      task-weighted localiser — the P1h-validated configuration the smokes already use. Keep the Combination 64-d cache
+      as a stored artifact only; build no further caches.
+   e. Storage: keep deleting superseded runs; before the 2 × 2 evaluations make sure ≥ 60 GB are free.
 
 ### v9.5 (spec §15.15, code ≥ `ksp9: v9.5 …`) — READ FIRST; supersedes the Phase 2 / 2b instructions below where
 they differ
