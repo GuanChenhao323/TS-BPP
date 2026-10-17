@@ -101,7 +101,8 @@ bootstrap (as E0). Conditions:
 7. object relocation (±5 cm outside the BDDL region) — only if the runner condition exists; otherwise note "not run".
 Report `results/K10_P3_matrix_<suite>.md` with the full table and the three figures' data.
 
-### Phase 4 — 7-epoch ablations (after Phase 3, by priority, Chain): `rope: off + prompt_pe: absolute`, `events: off`,
+### Phase 4 — 7-epoch ablations (after Phase 3, by priority, Chain): **`coord: time`** (same machinery on BPP's clock —
+spec §9.7.1; the decisive "coordinate vs machinery" row), `rope: off + prompt_pe: absolute`, `events: off`,
 `mem_split: pooled`, `u_pe: off`; then `p_aug: 0.0`; then v9.6 (from `cvpr27-dev`) as the "bias" row. Clean + pause_long
 + P4 each.
 

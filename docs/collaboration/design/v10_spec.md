@@ -229,7 +229,8 @@ BPP R1 Chain：P2 26.8% / P3 17.6% / P4 20.8%（RSR 10.1 / 15.7 / 22.4）。目�
 oracle p_t 与噪声 σ ∈ {0, 0.1, 0.25, 0.5, 1} 曲线；非特权 `masked_plate` 世界视图下的主 checkpoint 评测（世界支路迁移）。
 
 ### 9.7 消融（7 ep，时间允许按优先级）
-无 RoPE（绝对槽）、无事件、键 = 值（不配对）、无 u、无 dup-norm、无自编码器、无节奏增强（结构单独的不变性）、v9.6（偏置版）。
+1. **时间坐标对照 `coord: time`**（最重要的一条）：同一套机器（RoPE、键值配对、query 坐标 token），但坐标换成 BPP 的时钟——p_i = i（chunk 序号），p_t = 已执行的控制步/20（开环时钟），u_i = i/(n−1)，无事件、无 dup-norm，`rope_period_max` 改 128。它回答"是坐标还是机器在起作用"：预期干净相近、pause_long/speed 掉到 BPP 水平、P4 不恢复。
+2. 无 RoPE（绝对槽）、无事件、键 = 值（不配对）、无 u、无 dup-norm、无自编码器、无节奏增强（结构单独的不变性）、v9.6（偏置版）。
 
 ---
 
@@ -270,5 +271,5 @@ oracle p_t 与噪声 σ ∈ {0, 0.1, 0.25, 0.5, 1} 曲线；非特权 `masked_pl
 
 - 新包 `implementation/ksp10/`，**导入** ksp9 不变的部分（world、plateau、locate、match、augment、data、world_cache、plate），不复制、不修改 ksp9（v9.6 冻结为消融）。
 - 新文件：`memory.py`（§4：state_pool、motion_mlp、event_mlp、u、n_dup、条目构造）、`attention.py`（§5.3–5.4：任务坐标 RoPE、PairedCrossAttention、解码器层、可选自编码器）、`policy.py`（`KSP10ObsEncoder(PairPromptObsEncoder)`、`KSP10Policy(DiffusionUnetPolicy)`）、`config.py`（开关）、`configs/`（§8 的 5 个 + 主训练 + Combination）、`tests/`、`eval.py`（扩展 ksp9 的评测开关：日志 p_t/static/注意力质量；P1–P4、oracle/noise、plate 复用）。
-- 开关：`mem_split: paired|pooled`、`events: on|off`、`u_pe: on|off`、`dup_norm: on|off`、`rope: task|off`、`prompt_pe: absolute|none`（rope=off 时用 BPP 槽）、`query_world_token: on|off`、`query_coord_token: on|off`、`prompt_self_layers: 0|2`、`bias: off|on`（v9 偏置，消融）、`pt_jitter: 0.0`、`dup_pos_tol_m: 0.001`。
+- 开关：`mem_split: paired|pooled`、`events: on|off`、`u_pe: on|off`、`dup_norm: on|off`、`rope: task|off`、`prompt_pe: absolute|none`（rope=off 时用 BPP 槽）、`query_world_token: on|off`、`query_coord_token: on|off`、`prompt_self_layers: 0|2`、`bias: off|on`（v9 偏置，消融）、`pt_jitter: 0.0`、`dup_pos_tol_m: 0.001`、`coord: world|time`（§9.7.1 的时间坐标对照；第二批实现）。
 - 全部开关关闭 + `prompt_pe: absolute` + `prompt_proprio: absolute` = BPP R1 路径（`ksp10_bpp_regression`）。
