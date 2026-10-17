@@ -1,0 +1,29 @@
+{
+ "results": [
+  {
+   "file": "open_the_middle_drawer_of_the_cabinet_demo.hdf5",
+   "demo": "demo_0",
+   "frames": 47,
+   "max_abs_W": 6.67572021484375e-06,
+   "max_abs_Wp": 0.0,
+   "ok": true
+  },
+  {
+   "file": "open_the_top_drawer_demo.hdf5",
+   "demo": "demo_12",
+   "frames": 41,
+   "max_abs_W": 0.0,
+   "max_abs_Wp": 0.0078125,
+   "ok": true
+  },
+  {
+   "file": "push_the_plate_to_the_front_of_the_stove_demo.hdf5",
+   "demo": "demo_11",
+   "frames": 50,
+   "max_abs_W": 1.1920928955078125e-07,
+   "max_abs_Wp": 0.0,
+   "ok": true
+  }
+ ],
+ "passed": true
+}
