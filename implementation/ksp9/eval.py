@@ -167,6 +167,16 @@ def summarize_trace(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[str,
     return out
 
 
+def p_at_step(arr: Dict[str, np.ndarray], step: int):
+    """Task coordinate p_t of the last policy call at or before control step `step` (None without a p_t trace)."""
+    t = np.asarray(arr.get('t', []), np.int64)
+    p = arr.get('p_t')
+    if p is None or not len(t):
+        return None
+    i = np.flatnonzero(t <= int(step))
+    return float(np.asarray(p)[i[-1]]) if len(i) else float(np.asarray(p)[0])
+
+
 def trace_summary(arr: Dict[str, np.ndarray]) -> dict:
     """JSON summary of one trial's trace: k* path, number of k* decreases (re-localisations), final rho_t, beta."""
     ks = np.asarray(arr.get('k_star', []), np.int64)
@@ -216,6 +226,32 @@ def _env_robot_world(env, camera='agentview', size=256, flip='vertical'):
     return _robot_world_now(env.env.env, camera, size, flip)
 
 
+def _env_mask_and_plate(env, camera='agentview', size=256, flip='vertical', dilate_px=7):
+    """§16.1.2 non-privileged world view in the env worker: the robot mask (segmentation; SAM2 on the real robot) and
+    the current rgb, pasted back from this worker's last-seen background plate (reset with the episode)."""
+    from .plate import update_plate
+    inner = env.env.env
+    mask = _robot_mask_now(inner, camera, size, flip)
+    prob = getattr(inner, 'env', inner)
+    rgb = orient_image(np.asarray(prob.sim.render(width=int(size), height=int(size), camera_name=camera), np.uint8), flip)
+    holder = env.env
+    plate = update_plate(getattr(holder, '_ksp9_plate', None), rgb, mask > 0, dilate_px)
+    holder._ksp9_plate = plate
+    return mask, plate
+
+
+def _env_object_state(env):
+    """§16.2.3 oracle p_t (validation only): current object positions (spec object order) + articulation joints."""
+    ce = env.env
+    rows = getattr(ce, '_rows', None) or []
+    spec = getattr(ce, '_spec', None)
+    if not rows or spec is None:
+        return None
+    r = rows[-1]
+    return dict(names=list(spec.objects), obj_pos=np.asarray(r['obj_pos'], np.float64),
+                joints=np.asarray(r.get('joint_values', np.zeros(0)), np.float64).reshape(-1))
+
+
 def _env_mask_and_world(env, camera='agentview', size=256, flip='vertical'):
     inner = env.env.env
     return _robot_mask_now(inner, camera, size, flip), _robot_world_now(inner, camera, size, flip)
@@ -238,6 +274,7 @@ def ksp9_env_class():
 
         def reset(self):
             obs = super().reset()
+            self._ksp9_plate = None                       # §16.1.2: the background plate is per episode
             reloc = (self._trial or {}).get('relocation') if self._trial is not None else None
             self._ksp9_relocation = None
             if reloc and self._spec is not None and self._rows:
@@ -304,6 +341,45 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
     import torch
     from ksp.eval import libero_rollout as lr
 
+    def _oracle_override(self, env, n, enc):
+        """§16.2.3 (validation only): p_t of every env from the object-state reference - the nearest point of the
+        env's current object state on the prompt's object-state path (prompt progress k_i + rho_obj_i from the
+        prompt's own Viterbi phases). Built once per compiled prompt; the first call of a batch (before the prompt
+        is compiled) keeps the geometric p_t."""
+        from . import baselines as BL
+        from .diagnostics import object_rho
+        op = getattr(enc, 'oracle_prompt', None)
+        comp = getattr(enc, '_cache', None)
+        enc.pt_override = None
+        if op is None or comp is None or 'ev' not in comp:
+            return
+        if self.__dict__.get('oracle_path_key') != id(comp):
+            ev = comp['ev']
+            tr, frames = op['track'], np.asarray(op['frames'], np.int64)
+            rho_obj = object_rho(tr, frames, np.asarray(ev['phase']), np.asarray(ev['k']))
+            rho = np.where(np.isfinite(rho_obj), rho_obj, np.asarray(ev['rho'].detach().cpu() if hasattr(ev['rho'], 'detach')
+                                                                    else ev['rho'], np.float64))
+            fr = np.clip(frames, 0, len(tr.obj_pos) - 1)
+            joints = np.asarray(tr.joints)[fr] if np.asarray(tr.joints).size else None
+            self.__dict__.update(oracle_path_key=id(comp), oracle_X=BL.object_vectors(np.asarray(tr.obj_pos)[fr], joints),
+                                 oracle_p=np.asarray(ev['k'], np.float64) + rho)
+        states = env.call_each('run_dill_function', args_list=[(dill.dumps(_env_object_state),)] * n)
+        names = list(op['track'].names)
+        out = np.full(n, np.nan)
+        for b, st in enumerate(states):
+            if st is None:
+                continue
+            idx = [st['names'].index(nm) if nm in st['names'] else -1 for nm in names]
+            if min(idx) < 0:
+                continue
+            pos = st['obj_pos'][idx][None]
+            j = st['joints'][None] if np.asarray(op['track'].joints).shape[-1] == st['joints'].size else None
+            if j is None and self.__dict__['oracle_X'].shape[1] != pos.size:
+                continue
+            out[b] = BL.oracle_progress(BL.object_vectors(pos, j), self.__dict__['oracle_X'],
+                                        self.__dict__['oracle_p'])[0]
+        enc.pt_override = out
+
     class _Recorder:
         """Proxy of the policy: forwards everything; predict_action first fetches the current masks and records the
         encoder trace afterwards."""
@@ -320,13 +396,19 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
         def __setattr__(self, name, value):
             setattr(self._p, name, value)
 
+        _oracle_override = _oracle_override
+
         def predict_action(self, obs, **kw):
             env = self._engine.runner.env
             n = len(self._engine.runner.env_fns)
             enc = self._p.obs_encoder
             wmode = world_image or (getattr(enc, 'ksp9_cfg', None) or {}).get('world_image', 'masked')
-            if wmode == 'invisible':
-                fn = dill.dumps(functools.partial(_env_mask_and_world, camera=camera, size=mask_size, flip=mask_flip))
+            if wmode in ('invisible', 'masked_plate'):
+                if wmode == 'invisible':
+                    fn = dill.dumps(functools.partial(_env_mask_and_world, camera=camera, size=mask_size, flip=mask_flip))
+                else:
+                    fn = dill.dumps(functools.partial(_env_mask_and_plate, camera=camera, size=mask_size, flip=mask_flip,
+                                                      dilate_px=int(getattr(enc, 'plate_dilate_px', 7))))
                 pairs = env.call_each('run_dill_function', args_list=[(fn,)] * n)
                 masks = [m for m, _ in pairs]
                 world = torch.as_tensor(np.stack([w for _, w in pairs]), device=self._p.device)
@@ -336,6 +418,8 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
                 masks = env.call_each('run_dill_function', args_list=[(fn,)] * n)
                 enc.current_world_img = None
             enc.current_mask = torch.as_tensor(np.stack(masks), device=self._p.device)
+            if getattr(enc, 'ksp9_pt_source', 'geometric') == 'oracle':
+                self._oracle_override(env, n, enc)
             import os
             dump = os.environ.get('KSP9_DUMP_MASK')
             if dump and not self.__dict__.get('dumped'):
@@ -387,7 +471,7 @@ def make_engine(runner, policy, *, log_attention: bool, attention_layer: int = -
     return KSP9RolloutEngine(runner, policy, log_attention=log_attention, attention_layer=attention_layer)
 
 
-__all__ = ['robot_geom_ids', 'mask_from_segmentation', 'orient_mask', 'mask_iou', 'best_flip', 'relocation_plan',
+__all__ = ['p_at_step', 'robot_geom_ids', 'mask_from_segmentation', 'orient_mask', 'mask_iou', 'best_flip', 'relocation_plan',
            'hidden_geoms', 'orient_image', 'HIDE_BODY_PREFIXES', 'HIDDEN_GROUP',
            'apply_relocation', 'summarize_trace', 'trace_summary', 'ksp9_env_class', 'build_runner', 'make_engine',
            'DEFAULT_RELOCATION']

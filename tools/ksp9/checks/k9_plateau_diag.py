@@ -19,6 +19,9 @@ Per demo / image type:
   4. plateau reconstruction: chunks inside static runs reconstructed by their plateau mean, changing chunks ignored;
      normalised residual (/ total variance) of the teacher (sidecar-phase) plateaus vs uniform and random plateau
      layouts with the same K and the same plateau lengths.
+  (d) masked_plate (§16.1.2 non-privileged view): canonical_256 rgb with the robot mask (dilated --plate-dilate-px)
+      pasted back from the last-seen background plate (ksp9.plate); per image: false_changing_on_static = fraction of
+      the sidecar's static intervals the |dw| < 2 sigma0 detector calls changing (invisible vs masked_plate).
 Usage: python tools/ksp9/checks/k9_plateau_diag.py <same args as k9_feature_diag.py> [--move-m 0.01 --joint-delta 0.01]
 Writes OUT/k9_plateau_diag.json, OUT/plateau_demos_<suite>.json, OUT/plateau_curves_<suite>.png, OUT/invisible_*.png.
 """
@@ -40,7 +43,7 @@ for p in (REPO / 'implementation', REPO / 'tools', REPO / 'tools' / 'data256', H
 
 import k9_feature_diag as FD  # noqa: E402
 
-IMAGES = ('masked', 'unmasked', 'invisible')
+IMAGES = ('masked', 'unmasked', 'invisible', 'masked_plate')    # §16.1.2: + the non-privileged background-plate view
 
 
 # ------------------------------------------------------------------------------------------------ rendering
@@ -214,6 +217,17 @@ def run_suite(suite, run_dir, args, device, out_dir):
             pooled = {'masked': feats['masked'][0], 'unmasked': feats['unmasked'][0],
                       'invisible': FD.vit_feats(enc, 'agentview_rgb', FD.prompt_normalize(
                           enc, 'agentview_rgb', to_ref_size(to_like(inv, ref), ref)))[0]}   # == policy.normalize_world
+            # §16.1.2 non-privileged view: robot mask (dilated) + last-seen background plate over EVERY frame up to the
+            # last chunk frame (raw robosuite orientation as stored), then the chunk frames like the other images
+            from ksp9.plate import plate_sequence
+            with h5py.File(getattr(ps, 'mask_path', ps.hdf5_path), 'r') as f:
+                g = f[f'data/{ps.demo_key(i)}/obs']
+                last = int(frames.max()) + 1
+                rgb_all, m_all = np.asarray(g['agentview_rgb_256'][:last]), np.asarray(g[args.mask_key][:last]) > 0
+            plate = plate_sequence(rgb_all, m_all, args.plate_dilate_px)[frames]          # (n, H, W, 3) uint8
+            plate = plate[:, ::-1]                                    # loader orientation (as mask_to_image_orientation)
+            pooled['masked_plate'] = FD.vit_feats(enc, 'agentview_rgb', FD.prompt_normalize(
+                enc, 'agentview_rgb', to_ref_size(to_like(np.ascontiguousarray(plate), ref), ref)))[0]
             if saved < 4:
                 sel = np.linspace(0, len(frames) - 1, 5).round().astype(int)
                 cv2.imwrite(str(out_dir / f'invisible_{suite}_{saved}.png'),
@@ -234,6 +248,8 @@ def run_suite(suite, run_dir, args, device, out_dir):
                 st, ch = d[~phase], d[phase]
                 det = d < 2 * s0
                 im = dict(d=d.tolist(), sigma0=s0,
+                          # §16.2.4: plateau-detector false "changing" rate on the sidecar's static intervals
+                          false_changing_on_static=float(np.mean(~det[~phase])) if (~phase).any() else None,
                           change_over_static=float(np.median(ch) / np.median(st)) if len(ch) and len(st) and np.median(st) > 0 else None,
                           static_over_sigma0=float(np.median(st) / s0) if len(st) and s0 > 0 else None)
                 for ml in (1, 2):
@@ -262,7 +278,8 @@ def summarise(rows):
     for name in IMAGES:
         ims = [r['images'][name] for r in rows]
         s = dict(change_over_static=stat([m['change_over_static'] for m in ims]),
-                 static_over_sigma0=stat([m['static_over_sigma0'] for m in ims]))
+                 static_over_sigma0=stat([m['static_over_sigma0'] for m in ims]),
+                 false_changing_on_static=stat([m.get('false_changing_on_static') for m in ims]))
         for ml in (1, 2):
             ks = [m[f'min{ml}']['K_detected'] for m in ims]
             s[f'min{ml}'] = dict(K_detected_median=float(np.median(ks)), K_detected_hist=hist(ks),
@@ -331,6 +348,7 @@ def main():
     ap.add_argument('--n-train', type=int, default=20)
     ap.add_argument('--test-demos', type=int, default=2)
     ap.add_argument('--mask-key', default='agentview_robot_mask')
+    ap.add_argument('--plate-dilate-px', type=int, default=7, help='§16.1.2 masked_plate: robot-mask dilation (px)')
     ap.add_argument('--move-m', type=float, default=0.01, help='object motion within an interval that counts as change')
     ap.add_argument('--joint-delta', type=float, default=0.01, help='articulation change that counts as change')
     ap.add_argument('--out', type=Path, required=True)

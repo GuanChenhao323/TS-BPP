@@ -76,7 +76,7 @@ def demo_world(policy, psource, pidx, frames, mask_key, device, world_key=None):
     # masks / world renders live in the canonical_256 file (mask_path, set like eval_run --image-root) in the raw
     # robosuite orientation; the prompt images come upright through the BPP loader -> flip like training / eval
     path = getattr(psource, 'mask_path', psource.hdf5_path)
-    if WORLD_CACHE[0] and enc.ksp9_cfg.get('world_image') == 'invisible':
+    if WORLD_CACHE[0] and enc.ksp9_cfg.get('world_image') in ('invisible', 'masked_plate'):
         # §15.13.4: world features from the cache (patch_space forced to proj in run_suite)
         from ksp9 import world_cache as WC
         from ksp9.policy import CachedWorld, signature_digest
@@ -93,7 +93,7 @@ def demo_world(policy, psource, pidx, frames, mask_key, device, world_key=None):
             print(f'WARNING G-a: no world cache file {cpath}: online world branch')
     with h5py.File(path, 'r') as f:
         g = f[f'data/{psource.demo_key(pidx)}/obs']
-        if world_key and enc.ksp9_cfg.get('world_image') == 'invisible':
+        if world_key and enc.ksp9_cfg.get('world_image') in ('invisible', 'masked_plate'):
             if world_key in g:
                 w = np.stack([np.asarray(g[world_key][int(t)]) for t in frames]).transpose(0, 3, 1, 2)
                 w = mask_to_image_orientation(w.astype(np.uint8))

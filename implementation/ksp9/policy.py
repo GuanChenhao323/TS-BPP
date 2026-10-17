@@ -383,7 +383,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
             return world
         if cfg['world_mask'] == 'off':
             return img
-        if cfg.get('world_image', 'masked') == 'invisible':
+        if C.world_from_images(cfg):
             self.world_fallbacks += 1
             if self.world_fallbacks in (1, 10, 100, 1000):
                 import warnings
@@ -694,6 +694,7 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                                                                                                     # FABLE-REVIEW"""
         geo = self.geo_localize(wt, wpt, ev, static)
         K = int(ev['pre'].shape[0])
+        geo = self._eval_p_controls(geo, K)
         if getattr(self, 'ksp9_stage', 1) == 0 or self.geometric_localizer:
             # §15.10.2 default: no comparator, no EMA (stateless); s_k = clip(p_t - k, 0, 1) = how much of event k is
             # done (the comparator-target convention), logged in the trace
@@ -717,6 +718,26 @@ class KSP9ObsEncoder(PairPromptObsEncoder):
                        if rp.shape[1] else 0.0, 0.0)
         return dict(pi=pi, k_star=k_star, rho_t=torch.as_tensor(rho, device=wt.device, dtype=torch.float32),
                     p_t=k_star + rho, s=s, s_raw=s_raw, geo=geo)
+
+    def _eval_p_controls(self, geo: dict, K: int) -> dict:
+        """§16.2.3 evaluation-only p_t controls: `pt_override` (oracle p_t per row from the object-state reference,
+        NaN = keep the geometric value) and `pt_noise_sigma` (Gaussian noise on p_t, clipped to [0, K - 1])."""
+        if self.training:
+            return geo
+        ov, sig = getattr(self, 'pt_override', None), float(getattr(self, 'pt_noise_sigma', 0.0) or 0.0)
+        if ov is None and sig <= 0:
+            return geo
+        from . import baselines as BL
+        p = np.asarray(geo['p_t'], np.float64).copy()
+        if ov is not None and len(ov) == len(p):
+            ov = np.asarray(ov, np.float64)
+            p = np.where(np.isfinite(ov), np.clip(ov, 0.0, max(K - 1.0, 0.0)), p)
+        if sig > 0:
+            rng = self.__dict__.setdefault('_pt_rng', np.random.default_rng(int(getattr(self, 'pt_noise_seed', 0))))
+            p = BL.noisy_p(p, sig, K, rng)
+        k, rho = BL.split_p(p)
+        k = np.clip(k, 0, max(K - 1, 0))
+        return dict(geo, p_t=p, k_star=k, rho_t=np.where(k >= K - 1, 0.0, rho), p_t_geometric=geo['p_t'])
 
     def read(self, receding: dict, comp: dict, *, mask: Optional[torch.Tensor] = None, need_weights: bool = False,
              average_attn_weights: bool = False, use_ema: bool = False, world=None, world_prev=None,

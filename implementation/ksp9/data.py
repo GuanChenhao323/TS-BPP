@@ -51,12 +51,15 @@ DEFAULT_DATA9 = dict(
     # v9.2 world image (spec §15.3.1): 'invisible' = robot-invisible renders (prompt, partner and - with query_masks -
     # query frames); missing key -> LOUD warning and the mask path. 'masked' = v9.0/v9.1 masks only.
     world_image='invisible', world_hdf5_key='agentview_world_256',
+    plate_hdf5_key='agentview_plate_256',   # §16.1.2 world_image masked_plate (tools/ksp9/make_plate_world.py)
     # logical frame of a query row's CURRENT (last) obs frame = sampler row 'within' + query_frame_offset; measured
     # deterministically by tools/ksp9/checks/k9_p0_data_checks.py check q (spec §14.5), which fails on a mismatch
     query_frame_offset=0,
     phase_stride_steps=20,         # §15.11: the query row's previous-chunk world view (online phase of the localiser)
     world_source='cache',          # §15.13.4: 'cache' = precomputed world features when a valid cache exists under
     world_cache_root=None,         #   world_cache_root (else LOUD fallback to online); 'online' = frozen ViT per batch
+    static_dedup=None,             # §16.2.1 baseline: 'pixel' | 'robot' - at most one chunk per static run in the prompt
+    static_dedup_thr=None,         #   (None = ksp9.baselines.DEFAULT_THR)
     partner_diag_prob=0.0,         # §15.15: Stage 1 (partner: false) - fraction of batches with a partner demo for the
                                    # no-grad localisation diagnostics only
     object_sidecar=None,           # §15.12.D: object-state sidecar dir -> geo_dp_within_obj in the train log (LOGGING
@@ -187,6 +190,18 @@ class WorldCacheReader(MaskReader):
         return read_frames(self._file(str(path)), ep.demo_key, idx)
 
 
+def chunk_images(sampler, task_idx: int, cp, key: str) -> np.ndarray:
+    """Images (n, ...) of the camera `key` at the chunk frames of cp (static_dedup pixel variant)."""
+    rb = sampler.replay_buffer
+    length = int(rb.task_lengths[task_idx])
+    start = int(rb.task_data_ends[task_idx]) - length
+    lstart = int(rb.task_labels_ends[task_idx]) - length
+    frames = np.asarray(cp.frames, np.int64)
+    at = sampler.sample_prompting_data(start + frames, lstart + frames, None, multi_step=False,
+                                       trim_to_sequence_length=False, downsample_obs_by_chunk=False)
+    return np.asarray(at['obs'][key])
+
+
 def augmented_prompt(sampler, task_idx: int, cp) -> dict:
     """Prompt dict of a ChunkedPrompt (mirror of ksp.data.ksp_batching.warped_pair_prompt with an explicit cp)."""
     rb = sampler.replay_buffer
@@ -233,8 +248,11 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         self._masks = (MaskReader(self.dataset.replay_buffer, cfg['mask_key'], cfg['max_open_files'],
                                   cfg.get('image_root_map')) if cfg['masks'] else None)
         self._world = None
-        if cfg['masks'] and cfg.get('world_image', 'masked') == 'invisible':
-            reader = WorldImageReader(self.dataset.replay_buffer, cfg['world_hdf5_key'], cfg['max_open_files'],
+        if cfg['masks'] and cfg.get('world_image', 'masked') in ('invisible', 'masked_plate'):
+            # §16.1.2: masked_plate reads the precomputed non-privileged view (tools/ksp9/make_plate_world.py)
+            key = cfg['world_hdf5_key'] if cfg['world_image'] == 'invisible' else cfg.get('plate_hdf5_key',
+                                                                                          'agentview_plate_256')
+            reader = WorldImageReader(self.dataset.replay_buffer, key, cfg['max_open_files'],
                                       cfg.get('image_root_map'))
             if reader.available():
                 self._world = reader
@@ -245,7 +263,7 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
                        "--robot-invisible)")
                 warnings.warn(msg)
                 print('!' * 20 + ' ' + msg, flush=True)
-        self.world_image_effective = 'invisible' if self._world is not None else 'masked'
+        self.world_image_effective = cfg.get('world_image') if self._world is not None else 'masked'
         # §15.13.4: precomputed world features (world_source: cache) - prompt, partner, query and query_prev world
         # vectors are read instead of running the frozen world ViT; missing files fall back to online LOUDLY
         self._wcache = None
@@ -284,6 +302,16 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         cp, rec = (None, dict(kind='none'))
         if rng is not None:
             cp, rec = A.sample(segment_raw_actions(sampler, task_idx), rng, self.cfg9['aug'])
+        dd = self.cfg9.get('static_dedup')
+        if dd:
+            # §16.2.1 baseline (BPP + static-chunk de-duplication) on the FINAL prompt (after any tempo augmentation)
+            from ksp.eval import prompt_transforms as _pt
+            from . import baselines as BL
+            if cp is None:
+                cp = _pt.chunk_identity(segment_raw_actions(sampler, task_idx),
+                                        int(sampler.shape_meta['prompt_chunk_n_actions']))
+            imgs = chunk_images(sampler, task_idx, cp, self.cfg9['world_key']) if dd == 'pixel' else None
+            cp = BL.dedup_static(cp, dd, images=imgs, thr=self.cfg9.get('static_dedup_thr'))
         if cp is None:
             prompt = self.prompt_dataset[int(prompt_index)]['obs']['prompt']
             n = int(np.asarray(prompt['action']).reshape(-1, int(sampler.shape_meta['prompt_chunk_n_actions']),

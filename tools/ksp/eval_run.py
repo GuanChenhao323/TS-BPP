@@ -280,6 +280,16 @@ def main(argv=None):
     ap.add_argument("--ksp9-world-key", default="agentview_world_256",
                     help="ksp9 v9.2 (world_image=invisible): HDF5 obs key of the robot-invisible prompt renders "
                          "(tools/data256/render256.py --robot-invisible); missing -> loud fallback to the masks")
+    ap.add_argument("--static-dedup", choices=("pixel", "robot"), default=None,
+                    help="§16.2.1 baseline: keep at most one chunk per static run of the (transformed) prompt")
+    ap.add_argument("--static-dedup-thr", type=float, default=None)
+    ap.add_argument("--ksp9-pt-source", choices=("geometric", "oracle"), default="geometric",
+                    help="ksp9 §16.2.3: p_t from the geometric localiser or (VALIDATION ONLY) from the object-state "
+                         "reference (needs --ksp9-object-sidecar)")
+    ap.add_argument("--ksp9-pt-noise", type=float, default=0.0,
+                    help="ksp9 §16.2.3: Gaussian noise (std, task-coordinate units) added to p_t, clipped to [0, K-1]")
+    ap.add_argument("--ksp9-object-sidecar", default=None, help="object-state sidecar dir (gen_k8_world_sidecar.py)")
+    ap.add_argument("--ksp9-plate-dilate-px", type=int, default=7, help="ksp9 world_image masked_plate: mask dilation")
     ap.add_argument("--ksp9-eval-beta", type=float, default=None,
                     help="ksp9 diagnostic (§15.15): fix beta at evaluation (0 = attention bias off)")
     ap.add_argument("--ksp9-hsmm-from", default=None,
@@ -475,6 +485,16 @@ def main(argv=None):
             if not hasattr(enc9, "ksp9_cfg"):
                 raise ValueError("--policy-kind ksp9 but the policy encoder is not a KSP9ObsEncoder")
             enc9.use_ema = not args.ksp9_no_ema
+            enc9.ksp9_pt_source = args.ksp9_pt_source
+            enc9.pt_noise_sigma = float(args.ksp9_pt_noise)
+            enc9.pt_noise_seed = int(args.seed)
+            enc9.plate_dilate_px = int(args.ksp9_plate_dilate_px)
+            obj_side = None
+            if args.ksp9_pt_source == "oracle":
+                if not args.ksp9_object_sidecar:
+                    raise SystemExit("--ksp9-pt-source oracle needs --ksp9-object-sidecar")
+                from ksp7.world import WorldSidecar
+                obj_side = WorldSidecar(args.ksp9_object_sidecar)
             if args.ksp9_hsmm_from:
                 # §15.15.4(b) diagnostic: the Stage 0 HSMM parameters in place of the checkpoint's (world branch,
                 # content, PE, beta, diffusion head unchanged)
@@ -503,7 +523,8 @@ def main(argv=None):
                                world_vit_hash=getattr(enc9, "world_vit_hash", None),
                                world_vit_source=getattr(enc9, "world_vit_source", None),
                                patch_space=enc9.ksp9_cfg.get("patch_space", "full"),
-                               eval_beta=args.ksp9_eval_beta, hsmm_from=args.ksp9_hsmm_from)
+                               eval_beta=args.ksp9_eval_beta, hsmm_from=args.ksp9_hsmm_from,
+                               pt_source=args.ksp9_pt_source, pt_noise=float(args.ksp9_pt_noise))
             if args.ksp9_world_cache:
                 # FABLE-REVIEW 18: prompt side (cache) and the robot's online rows must share the frozen ViT and the
                 # patch space - refuse a cache whose signature differs from the model's
@@ -682,8 +703,15 @@ def main(argv=None):
                             srcs = [p0["prompt_index"]] + ([p0["partner"]] if p0["partner"] is not None else [])
                             pm = ksp9_prompt_masks(psource, p0["cp"], srcs, args.ksp9_mask_key)
                             policy.obs_encoder.prompt_mask = _torch.as_tensor(pm, device=policy.device)
+                            policy.obs_encoder.oracle_prompt = None
+                            if args.ksp9_pt_source == "oracle":
+                                # §16.2.3 validation only: the prompt demo's object-state track at its chunk frames
+                                uid0 = psource.episode_uid(p0["prompt_index"])
+                                if uid0 in obj_side and not (np.asarray(p0["cp"].sources) != 0).any():
+                                    policy.obs_encoder.oracle_prompt = dict(track=obj_side.track(uid0),
+                                                                            frames=np.asarray(p0["cp"].frames))
                             policy.obs_encoder.prompt_world = None
-                            if policy.obs_encoder.ksp9_cfg.get("world_image", "masked") == "invisible" and \
+                            if policy.obs_encoder.ksp9_cfg.get("world_image", "masked") in ("invisible", "masked_plate") and \
                                     args.ksp9_world_cache:
                                 # §15.13.4: prompt-side world features from the cache (deterministic frames); the
                                 # robot's current frames stay online
@@ -691,9 +719,13 @@ def main(argv=None):
                                                               image_root, policy.device)
                                 if cw is not None:
                                     policy.obs_encoder.prompt_world = cw
-                            if policy.obs_encoder.ksp9_cfg.get("world_image", "masked") == "invisible" and \
+                            if policy.obs_encoder.ksp9_cfg.get("world_image", "masked") in ("invisible", "masked_plate") and \
                                     policy.obs_encoder.prompt_world is None:
-                                pw = ksp9_prompt_world(psource, p0["cp"], srcs, args.ksp9_world_key)
+                                wk = args.ksp9_world_key
+                                if policy.obs_encoder.ksp9_cfg.get("world_image") == "masked_plate" and \
+                                        wk == "agentview_world_256":
+                                    wk = "agentview_plate_256"            # §16.1.2 non-privileged view
+                                pw = ksp9_prompt_world(psource, p0["cp"], srcs, wk)
                                 if pw is None:
                                     print(f"WARNING ksp9: world_image=invisible but {args.ksp9_world_key} is missing "
                                           f"in {getattr(psource, 'mask_path', psource.hdf5_path)}: prompt world images "
@@ -787,6 +819,16 @@ def build_prompt(psource, pidx, transform, tparams, args, oracle, keep_scores, t
                                 other_actions=other_actions, other_event_steps=other_events, keep_scores=scores)
     except pt.TransformNotApplicable as exc:
         return None, f"not_applicable: {exc}", partner
+    if getattr(args, "static_dedup", None):
+        # §16.2.1 baseline: de-duplicate the FINAL prompt's static chunks (after the tempo transform)
+        from ksp9 import baselines as BL
+        imgs = None
+        if args.static_dedup == "pixel":
+            srcs = [pidx] + ([partner] if partner is not None else [])
+            acc = [psource.accessor(i) for i in srcs]
+            key = "agentview_rgb"
+            imgs = np.stack([acc[int(sv)]([int(f)])[key][0] for sv, f in zip(np.asarray(cp.sources), np.asarray(cp.frames))])
+        cp = BL.dedup_static(cp, args.static_dedup, images=imgs, thr=args.static_dedup_thr)
     return cp, None, partner
 
 
@@ -953,6 +995,12 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
         from ksp9.eval import trace_summary
         meta["ksp9_summary"] = trace_summary(res["ksp9"])
         arrays.update({f"ksp9_{k}": np.asarray(v) for k, v in res["ksp9"].items()})
+        pert = log.get("perturbation") or {}
+        if pert.get("triggered") and pert.get("trigger_step") is not None:
+            # §16.2.5 recovery curve: the task coordinate at the perturbation step (last policy call at or before it)
+            from ksp9.eval import p_at_step
+            meta["ksp9_p_at_perturbation"] = p_at_step(res["ksp9"], int(pert["trigger_step"]))
+            meta["ksp9_K"] = (res.get("ksp_compiled") or {}).get("K")
     if log.get("relocation") is not None:
         meta["relocation"] = log["relocation"]
     if res.get("ksp8") is not None:

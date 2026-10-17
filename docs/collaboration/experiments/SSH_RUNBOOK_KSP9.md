@@ -233,6 +233,33 @@ online phase) and `k9_loc_errors.py --world-sidecar …` on the v92c checkpoints
 frac(|p* − p_obj| ≤ 0.25) ≥ 0.85. Report as P1g, plus `localizer_metric` / `localizer_phase` recorded in `ga_*.json`.
 Commit `docs/collaboration/results/K9_P1h_v93_localiser.md`. If Chain < 0.85: STOP and report (no smoke).
 
+### Post-G-b batch (spec §16.2; launch the moment G-b passes on the v9.6 smoke) — in this order
+Same protocol as the smoke (Chain, R1 low-data, seed 0, `--stop-after-epoch 2` for screening runs; held-out Chain
+eval `--seed 2 --n-inits 50`, 500 episodes per condition: clean, pause_long, speed_0.5). Estimates on 0414.
+1. **PE-only** `ksp9_chain_smoke_v96_peonly` (β = 0 the whole run): g0–5, ≈ 3 h + eval 3 × 1 GPU·h.
+2. **abs-PE + bias** `ksp9_chain_smoke_v96_abspe`: g0–5, ≈ 3 h + eval 3 × 1 GPU·h. (1 + 2 + the v9.6 smoke + BPP@2ep = the
+   §16.2.2 2 × 2 table on clean LIBERO-Gen.)
+3. **BPP + static de-duplication** `bpp_static_dedup_pixel` and `bpp_static_dedup_robot` (BPP R1 code path; prompt keeps
+   at most one chunk per static run, in training AND at eval: add `--static-dedup pixel|robot` to every eval of these
+   checkpoints): g0–5, ≈ 2.5 h each + eval 3 × 1 GPU·h each. These are the "pause invariance by construction" controls.
+4. **Non-privileged world view** (§16.1.2): `make_plate_world.py --data-root $DATA256 --shard i --num-shards 8` (CPU,
+   ≈ 1 h for the R1 files) → P1c-style diagnostic on the same 80 demos with the plate image
+   (`tools/ksp9/checks/k9_plateau_diag.py …` now also reports `masked_plate` and `false_changing_on_static` per image)
+   on g6 (≈ 1 GPU·h) → Stage 0 `ksp9_stage0_plate` on g7 (≈ 20 min) → smoke `ksp9_chain_smoke_v96_plate` (init: that
+   Stage 0) on g0–5 ≈ 3 h; eval with the online per-env plate (the encoder's `world_image: masked_plate`;
+   `--ksp9-plate-dilate-px 7`). Report the gap to the invisible-render smoke.
+5. **Oracle + noise curve** (§16.2.3) on the v9.6 smoke checkpoint, clean held-out Chain, 500 episodes each, g6 / g7:
+   `--ksp9-pt-source oracle --ksp9-object-sidecar <chain object-state sidecar>` (VALIDATION ONLY) and
+   `--ksp9-pt-noise σ` for σ ∈ {0, 0.1, 0.25, 0.5, 1.0} (geometric p_t + noise) ≈ 6 × 1 GPU·h. Plot success vs the
+   localisation error (σ; oracle = 0).
+6. **Recovery curve** (§16.2.5, figure 2): P1–P4 perturbation evals of the main checkpoints (v9, BPP R1@256, M0_tempo;
+   ksp9 trials now log `ksp9_p_at_perturbation` / `ksp9_K`), then `tools/ksp9/k9_recovery_curve.py --eval-dir v9=… --eval-dir
+   bpp=… --eval-dir m0=… --out $AUD/k9_recovery` → recovery rate by p_t at the perturbation (v9) and by time at the
+   perturbation (all) ≈ 12 GPU·h.
+7. **Aliasing example** (§16.1.1): none of the LIBERO-Gen Chain / Combination tasks we use revisits a world state (no
+   open → take → close task: the drawer tasks are "open … and then put …"; checked against the task names in the
+   results); the limitation example comes from the real robot (open → take → close).
+
 ### v9.6 (spec §15.16) — READ FIRST
 P2b ruled out the bias and the HSMM drift (β = 0 → 11.6 %, Stage 0 HSMM → 13.4 %, as is 12.0 %, BPP 66 %): the
 missing absolute proprio in the prompt CONTENT is the cause. Localisation stays world-only; the content token is BPP's.

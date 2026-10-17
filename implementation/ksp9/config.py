@@ -17,7 +17,7 @@ DEFAULT_KSP9: Dict = dict(
     extractor='plateau',
     # world image: 'invisible' = robot-invisible render (obs/agentview_world_256; eval renders it per step);
     # 'masked' = arm mask + fill (v9.0/v9.1, ablation). Missing invisible renders fall back to masked LOUDLY.
-    world_image='invisible',
+    world_image='invisible',       # §16.1.2: 'masked_plate' = non-privileged (robot mask + last-seen background plate)
     plateau_hidden=64, plateau_log_sig_s=0.0, plateau_log_ratio=1.3862943611198906,   # sigma_c / sigma_s = 4 at init
     plateau_p_pt=0.2, plateau_p_tp=0.3,  # FABLE-REVIEW: initial switch probabilities per chunk (learnable)
     plateau_r_max=2.0,             # FABLE-REVIEW: bound of the residual likelihood-ratio MLP (nats); keeps L_seq proper
@@ -129,6 +129,15 @@ DEFAULT_TRAIN9: Dict = dict(
 )
 
 
+WORLD_IMAGES = ('invisible', 'masked_plate', 'masked')
+RENDERED_WORLD = dict(invisible='agentview_world_256', masked_plate='agentview_plate_256')   # obs key per mode
+
+
+def world_from_images(cfg: dict) -> bool:
+    """World branch fed by precomputed / env-rendered world images (robot-invisible or the non-privileged plate)."""
+    return cfg.get('world_image', 'invisible') in RENDERED_WORLD
+
+
 def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dict:
     """defaults updated with `user`; unknown keys and invalid switch values are errors."""
     base = dict(DEFAULT_KSP9 if defaults is None else defaults)
@@ -142,8 +151,8 @@ def resolve(user: Optional[dict] = None, defaults: Optional[dict] = None) -> dic
             raise ValueError(f'ksp9.{key} must be one of {allowed}, got {base[key]!r}')
     if base.get('extractor', 'plateau') not in ('plateau', 'gates'):
         raise ValueError("ksp9.extractor must be 'plateau' or 'gates'")
-    if base.get('world_image', 'invisible') not in ('invisible', 'masked'):
-        raise ValueError("ksp9.world_image must be 'invisible' or 'masked'")
+    if base.get('world_image', 'invisible') not in WORLD_IMAGES:
+        raise ValueError(f"ksp9.world_image must be one of {WORLD_IMAGES}")
     if base.get('distance', 'continuous') not in ('continuous', 'split'):
         raise ValueError("ksp9.distance must be 'continuous' or 'split'")
     if base.get('localizer_phase', 'static_only') not in ('static_only', 'on', 'off'):
@@ -239,5 +248,5 @@ def curriculum(stage: int, progress: float, cfg: Optional[dict] = None) -> dict:
                 events=True, match_mode=match_mode_at(1, p, c))
 
 
-__all__ = ['DEFAULT_KSP9', 'DEFAULT_TRAIN9', 'BPP_SWITCHES', 'SWITCH_VALUES', 'resolve', 'resolve_train',
+__all__ = ['WORLD_IMAGES', 'RENDERED_WORLD', 'world_from_images', 'DEFAULT_KSP9', 'DEFAULT_TRAIN9', 'BPP_SWITCHES', 'SWITCH_VALUES', 'resolve', 'resolve_train',
            'is_bpp_degenerate', 'events_enabled', 'softplus_inverse', 'ema_alpha', 'match_mode_at', 'curriculum']

@@ -1,0 +1,24 @@
+# §16.2.1 baseline: BPP R1@256 (the R1 code path) whose prompt keeps at most ONE chunk per static run, static =
+# agentview pixel difference below the threshold (ksp9.baselines). Applied in training (data) AND at evaluation
+# (eval_run --static-dedup pixel) on the final prompt after any tempo transform.
+# Resolution-matched BPP baseline: the BPP R1 code path (degenerate switches, no augmentation / partner / masks)
+# trained on the canonical_256 images (v9 and M0_tempo read canonical_256; BPP R1 was trained on the 128 px canonical
+# files). Same selection, epochs, optimizer, seed as R1. Report it next to R1 so the v9 gain is not a resolution gain.
+name: bpp_static_dedup_pixel
+stage: 1
+encoder:
+  prompt_pe: absolute
+  prompt_proprio: absolute
+  bias: 'off'
+  world_mask: 'off'
+train:
+  stage: 1
+data:
+  image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
+  aug: {p_aug: 0.0}
+  partner: false
+  masks: false
+  query_masks: false
+  static_dedup: pixel
+training: {}
+init: null
