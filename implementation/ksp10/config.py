@@ -35,6 +35,7 @@ V10_SWITCHES: Dict = dict(
     rope_period_min=0.5, rope_period_max=16.0,          # §5.3 periods geometric in [0.5, 16]
     u_freqs=8, u_freq_min=0.5, u_freq_max=8.0,          # §4.4 Fourier(u): 8 frequencies geometric in [0.5, 8]
     coord_freqs=8, coord_period_min=0.5, coord_period_max=16.0,   # §5.1 Fourier_p(p_t): 16-d, f in [1/16, 2]
+    coord='world',                 # §9.7.1 'time' (BPP's clock through the same machinery) = second batch, not built
 )
 
 # v9 values that v10 fixes (brief §1, spec §3 / §6.1): Stage 0 / world branch / localiser exactly as the v9.6 smoke
@@ -74,6 +75,8 @@ def resolve(user: Optional[dict] = None) -> dict:
     for key, allowed in SWITCH_VALUES10.items():
         if base[key] not in allowed:
             raise ValueError(f'ksp10.{key} must be one of {allowed}, got {base[key]!r}')
+    if base['coord'] != 'world':
+        raise ValueError("ksp10.coord='time' (spec §9.7.1) is scheduled for the second implementation batch")
     if base['rope'] == 'task' and base['prompt_pe'] == 'absolute':
         # spec §5.3: absolute positions never enter the keys additively; prompt_pe is the rope-off fallback only
         raise ValueError("ksp10.prompt_pe='absolute' is only defined with rope='off' (spec §5.3)")
