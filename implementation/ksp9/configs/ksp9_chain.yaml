@@ -4,6 +4,7 @@ name: ksp9_chain
 suite: chain
 stage: 1
 encoder:
+  prompt_proprio: absolute         # §15.16 (v9.6): BPP's content token; none = the P2 ablation
   world_proj: fixed                # §15.13: frozen measurement (trainable = P2a collapse ablation)
   world_vit: frozen_copy           # §15.13: own frozen ViT copy (Stage 0 weights)
   patch_space: proj                # §15.13.4: cacheable patch space, with world_source: cache

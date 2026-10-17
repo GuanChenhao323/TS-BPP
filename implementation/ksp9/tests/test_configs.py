@@ -53,7 +53,8 @@ def test_stage_configs():
         assert c['train']['stage'] == 1 and c['init'] == 'stage0' and c['data']['query_masks']
         # spec defaults, no silent overrides - except the documented world-cache patch space (§15.13.4): the default
         # stays 'full' so v9.4 online checkpoints (smoke) rebuild exactly; main runs read the cache -> 'proj'
-        assert C.resolve(c['encoder']) == C.resolve({'patch_space': 'proj', 'localizer_proj_dim': 64})
+        assert C.resolve(c['encoder']) == C.resolve({'patch_space': 'proj', 'localizer_proj_dim': 64,
+                                                     'prompt_proprio': 'absolute'})       # §15.16 (v9.6)
         assert c['data']['world_source'] == 'cache' and c['data']['world_cache_root']
         assert C.resolve_train(c['train'])['stage1_event_losses'] == 'off' and not c['data']['partner']
 
@@ -88,3 +89,20 @@ def test_v95_smoke_config():
     assert enc['world_vit'] == 'frozen_copy' and enc['world_proj'] == 'fixed' and enc['world_augment'] == 'off'
     assert c['data']['world_source'] == 'online' and not c['data']['partner'] and c['init'] == 'stage0'
     assert C.resolve_train(c['train'])['stage1_event_losses'] == 'off'
+
+
+
+def test_v96_smoke_and_ablation_configs():
+    """§15.16: v9.6 = v9.5 + prompt_proprio absolute; PE-only (beta 0 all run) and absolute-PE + bias ablations."""
+    v95, v96 = load('ksp9_chain_smoke_v95'), load('ksp9_chain_smoke_v96')
+    e95, e96 = C.resolve(v95['encoder']), C.resolve(v96['encoder'])
+    assert e96['prompt_proprio'] == 'absolute' and e95['prompt_proprio'] == 'none'
+    assert {k for k in e96 if e96[k] != e95[k]} == {'prompt_proprio'}
+    assert v96['data'] == v95['data'] and C.resolve_train(v96['train']) == C.resolve_train(v95['train'])
+    pe = load('ksp9_chain_smoke_v96_peonly')
+    assert C.resolve(pe['encoder']) == e96 and all(C.curriculum(1, p, C.resolve_train(pe['train']))['beta_frozen']
+                                                  for p in (0.0, 0.5, 1.0))
+    ab = C.resolve(load('ksp9_chain_smoke_v96_abspe')['encoder'])
+    assert ab['prompt_pe'] == 'absolute' and ab['bias'] == 'on' and not C.is_bpp_degenerate(ab)
+    for n in ('ksp9_stage0', 'ksp9_chain', 'ksp9_combination'):
+        assert load(n)['encoder']['prompt_proprio'] == 'absolute'

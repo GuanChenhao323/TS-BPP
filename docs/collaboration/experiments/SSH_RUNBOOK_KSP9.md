@@ -233,6 +233,22 @@ online phase) and `k9_loc_errors.py --world-sidecar …` on the v92c checkpoints
 frac(|p* − p_obj| ≤ 0.25) ≥ 0.85. Report as P1g, plus `localizer_metric` / `localizer_phase` recorded in `ga_*.json`.
 Commit `docs/collaboration/results/K9_P1h_v93_localiser.md`. If Chain < 0.85: STOP and report (no smoke).
 
+### v9.6 (spec §15.16) — READ FIRST
+P2b ruled out the bias and the HSMM drift (β = 0 → 11.6 %, Stage 0 HSMM → 13.4 %, as is 12.0 %, BPP 66 %): the
+missing absolute proprio in the prompt CONTENT is the cause. Localisation stays world-only; the content token is BPP's.
+1. **21:00 PDT, when the v9.5 smoke finishes (g0–5):** start the v9.6 smoke exactly like v9.5 (A below) with
+   `--config ksp9_chain_smoke_v96 --out $RUNS/k9_s1v96_chain_smoke` (init v92c Stage 0, `--stop-after-epoch 2`). Resolved
+   config checklist = the v9.5 list + **`prompt_proprio: absolute`**. G-a′ at 500, end-of-epoch-2: stage 1 reached ≥ 90 %
+   + the G-b trio + inference step time, as for v9.5.
+2. **In parallel on g6 / g7:** evaluate the v9.5 smoke checkpoint (`epoch_0002_ema.ckpt`, held-out Chain clean, 500
+   episodes, `--seed 2 --n-inits 50`, success + stage-1-reached) → `results/K9_P2c_v95_eval.md`.
+   **Interpretation:** v9.5 ≈ 12 % confirms the proprio hypothesis (HSMM fixed, still no WHERE → still fails);
+   v9.5 ≈ BPP means the HSMM drift WAS the cause after all and P2b (b) failed for another reason (content branch
+   trained under the drifting window) → STOP and report.
+3. After the smoke (first batch, 2 epochs each, same protocol): `ksp9_chain_smoke_v96_peonly` (β = 0 the whole run =
+   PE only) and `ksp9_chain_smoke_v96_abspe` (`prompt_pe: absolute` + bias) — separate PE and bias contributions.
+   `prompt_proprio: none` remains only as the ablation that reproduces P2.
+
 ### v9.5 (spec §15.15, code ≥ `ksp9: v9.5 …`) — READ FIRST; supersedes the Phase 2 / 2b instructions below where
 they differ
 P2 failed (clean 12 % vs 66 %) because Stage 1 kept training the HSMM (σ_s 1.1 → 7.1, static 0.92). Now: the HSMM is
