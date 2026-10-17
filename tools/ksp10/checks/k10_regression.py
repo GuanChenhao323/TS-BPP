@@ -104,7 +104,7 @@ def main():
             # (a) global cond, eval mode (deterministic transforms, no dropout)
             native.eval(); model.eval()
             with ctx, torch.no_grad():
-                nobs = normalize_obs_with_optional_prompt(native_batch['obs'], normalizer)
+                nobs = normalize_obs_with_optional_prompt(native_batch['obs'], native.normalizer)  # on device: a CPU normalizer moves inputs to CPU
                 ca, _ = native.obs_encoder(nobs)
                 cb = model.obs_encoder.forward_train(nobs)[0]
             rc = rel(ca, cb)
