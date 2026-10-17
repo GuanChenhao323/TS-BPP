@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import stat as stat_module
 from pathlib import Path
 import random
 import re
@@ -169,6 +170,23 @@ def prune_training_states(root, *, newest, keep_last, identity, output_dir, worl
         shutil.rmtree(path)
 
 
+def tree_file_bytes(root) -> int:
+    """Sum of the sizes of the regular files under root (symlinked directories not followed). Files or directories that
+    disappear while the tree is walked - other runs deleting their own outputs concurrently - are skipped instead of
+    raising (an M0_tempo baseline died at an epoch end with FileNotFoundError when another run's directory was removed
+    during this walk, 2026-10-17)."""
+    total = 0
+    for dirpath, _dirs, files in os.walk(str(root), onerror=lambda _e: None):
+        for name in files:
+            try:
+                st = os.stat(os.path.join(dirpath, name))
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            if stat_module.S_ISREG(st.st_mode):
+                total += st.st_size
+    return total
+
+
 def check_state_storage_budget(runtime):
     """Reserve a complete new state while retaining the previous one."""
     budget = runtime.get('storage_budget')
@@ -179,7 +197,7 @@ def check_state_storage_budget(runtime):
     if (not root.is_dir() or type(reserve) is not int or reserve < 1
             or type(limit) is not int or not 0 < limit <= 400_000_000_000):
         raise ValueError('Invalid explicit training-state storage budget')
-    used = sum(p.stat().st_size for p in root.rglob('*') if p.is_file())
+    used = tree_file_bytes(root)
     if used + reserve > limit or shutil.disk_usage(root).free < reserve:
         raise RuntimeError(f'Insufficient space for complete state: used={used}, reserve={reserve}, limit={limit}')
 
