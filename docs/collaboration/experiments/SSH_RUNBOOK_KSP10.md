@@ -109,3 +109,108 @@ spec §9.7.1; the decisive "coordinate vs machinery" row), `rope: off + prompt_p
 ### Reporting
 After every phase: commit the report, post the headline numbers, and stop. Numbers that disagree with the expected
 trend (spec §9) are reported immediately, as before.
+
+---
+
+## Appendix — Commands (Opus, code at `cvpr27-v10` ≥ the `ksp10: worklog + runbook commands` commit)
+
+**Environment** (as the KSP9 runbook; only the worktree changes):
+```
+source /data/guanchenhao/ts_bpp/k7/env.sh          # BPP_ROOT, PY, RUNS, DATA, AUD, TMPDIR, TSBPP_MTIME_TOLERANCE_NS
+export CODE=/home/guanchenhao/BPP_cvpr_k10
+export PYTHONPATH=$CODE/implementation:$CODE/tools:$BPP_ROOT
+export DATA256=/data/guanchenhao/ts_bpp/data/canonical_256
+CHAIN_PLAN=/data/guanchenhao/ts_bpp/audit/chain311_preparation_20261001/scope_plan.json
+CHAIN_SIDECAR=/data/guanchenhao/ts_bpp/audit/source_protocol_chain311_20261001_v1/manifest.json
+COMB_PLAN=/data/guanchenhao/ts_bpp/audit/libero_formal_data_plan_200gb_20260930.json
+COMB_SIDECAR=/data/guanchenhao/ts_bpp/audit/source_protocol_snapshot_20261001_v1/manifest.json
+S0_CHAIN=$RUNS/k9_s0v92c_chain/checkpoints/latest.ckpt   # v92c Chain Stage 0 (full patch space, the v9.6 smoke's init)
+S0_COMB=$RUNS/k9_s0v92c_comb/checkpoints/latest.ckpt     # Combination Stage 0 (run ksp9_stage0 for Combination if absent)
+CHAIN_TEST="<the 10 held-out Chain manifests, exactly as in the K9 P2d evals>"
+EVAL_FLAGS="--bpp-root $BPP_ROOT --split test --n-inits 50 --seed 2 --image-root $DATA=$DATA256 \
+  --ksp9-mask-flip vertical --ksp9-world-key agentview_world_256"
+```
+`--policy-kind ksp10` accepts every `--ksp9-*` flag (P1–P4 `--perturbation`, `--ksp9-pt-source oracle`, `--ksp9-pt-noise`,
+`--ksp9-plate-dilate-px`, `--ksp9-time-inference`, prompt transforms). Every ksp10 trial json carries `ksp10_K`,
+`ksp10_summary` (p_t path, static fraction, attention mass by entry type per layer — only with `--log-attention` —, inserted
+mass) and, under a triggered perturbation, `ksp10_p_at_perturbation`; the npz carries `ksp10_t / ksp10_p_t / ksp10_static /
+ksp10_K / ksp10_attn_type`. The train log is `RUN/ksp10_train_log.rank0.jsonl`; the warm start record is `RUN/warm_start.json`
+(new ksp10 keys, dropped task PE, re-initialised U-Net cond tensors).
+
+### Phase 0
+```
+# 1. tests (CPU parts + the server file, which must RUN here: check the count) and the shared code
+cd $CODE/implementation && $PY -m pytest -q ksp10/tests
+$PY -m pytest -q ksp9/tests ksp/tests/test_eval_ksp7.py ksp/tests/test_eval_pipeline.py ksp/tests/test_eval_libero_state.py
+# 2. regression: ksp10_bpp_regression vs BPP R1 (same global cond in eval mode + same loss, fp32 1e-6 / bf16 2e-2)
+$PY $CODE/tools/ksp10/train_ksp10.py --config ksp10_bpp_regression --suite chain --out $RUNS/k10_regression_chain \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA --world-size 1 --smoke-steps 5
+$PY $CODE/tools/ksp10/checks/k10_regression.py --run $RUNS/k10_regression_chain \
+  --r1-checkpoint <BPP R1 Chain latest.ckpt (the one k9_regression used)> --out $AUD/k10_p0/regression --batches 3
+#    -> $AUD/k10_p0/regression/k10_regression.json: passed true; report max cond_rel_maxabs and loss_rel_diff. FAIL = STOP.
+# 3. 5-step smoke of L3 on 1 GPU (shapes, M = 4 + n + K - 1, resolved config, step time)
+$PY $CODE/tools/ksp10/train_ksp10.py --config ksp10_L3_full --suite chain --out $RUNS/k10_smoke_L3 \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 1 --smoke-steps 5 \
+  --init-checkpoint $S0_CHAIN
+CUDA_VISIBLE_DEVICES=<g> accelerate launch --num_processes 1 $CODE/tools/ksp10/train_ksp10.py --worker --out $RUNS/k10_smoke_L3
+#    check: warm_start.json (new_ksp10_keys > 0, reshaped_reinitialised = U-Net cond tensors only), the train log
+#    (M, n_events, n_dup_max, query_static_frac, p_t_mean, step_seconds, t_* profile), loss finite.
+# 4. resolved-config checklist: python -c "import yaml,json;c=yaml.safe_load(open('$RUNS/k10_smoke_L3/resolved_config.yaml'));print(json.dumps(c['model']['obs_encoder']['ksp10'],indent=1))"
+# 5. eval plumbing (2 inits, one task): trace keys ksp10_* present, one row per policy call
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp10 --checkpoint $RUNS/k10_smoke_L3/checkpoints/latest.ckpt \
+  $EVAL_FLAGS --manifest <one held-out Chain manifest> --n-inits 2 --gpu <g> --log-attention --out $AUD/k10_p0/eval_smoke
+```
+
+### Phase 1 (ladder; one 6-GPU set per config; L3 first, then L4, L2, L1)
+```
+for CFG in ksp10_L3_full ksp10_L4_full_selfenc ksp10_L2_B_pooled ksp10_L1_A_abspe; do   # one at a time per GPU set
+  $PY $CODE/tools/ksp10/train_ksp10.py --config $CFG --suite chain --out $RUNS/k10_$CFG \
+    --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 6 \
+    --init-checkpoint $S0_CHAIN --stop-after-epoch 2
+  CUDA_VISIBLE_DEVICES=<6 free gpus> setsid nohup accelerate launch --num_processes 6 \
+    $CODE/tools/ksp10/train_ksp10.py --worker --out $RUNS/k10_$CFG > $RUNS/k10_$CFG/train.out 2>&1 &
+done
+# after each run (epoch-2 EMA checkpoint), 500 episodes per condition, any free GPU:
+CK=$RUNS/k10_$CFG/checkpoints/epoch_0002_ema.ckpt
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp10 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --log-attention --out $AUD/k10_P1/$CFG/clean
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp10 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --log-attention --prompt-transform pause_long --out $AUD/k10_P1/$CFG/pause_long
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp10 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --log-attention --prompt-transform speed_0.5 --out $AUD/k10_P1/$CFG/speed_0.5
+# inference step time on an IDLE GPU (no --log-attention), same GPU for the BPP R1@256 checkpoint (as K9 P2d):
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp10 --checkpoint $CK $EVAL_FLAGS --manifest <one held-out Chain manifest> \
+  --n-inits 10 --gpu <idle g> --ksp9-time-inference --out $AUD/k10_P1/$CFG/timing
+$PY $CODE/tools/ksp/eval_run.py <BPP R1@256 Chain epoch_0002_ema.ckpt with the policy kind / flags used in K9 P2d> \
+  --manifest <same manifest> --n-inits 10 --gpu <same idle g> --ksp9-time-inference --out $AUD/k10_P1/bpp_timing
+# gate row per config, then the decision rule over L1-L4
+$PY $CODE/tools/ksp10/k10_gate_b.py run --name L3 --out $AUD/k10_P1/gate --clean-eval $AUD/k10_P1/ksp10_L3_full/clean \
+  --pause-eval $AUD/k10_P1/ksp10_L3_full/pause_long --speed-eval $AUD/k10_P1/ksp10_L3_full/speed_0.5 \
+  --infer-eval $AUD/k10_P1/ksp10_L3_full/timing --bpp-infer-eval $AUD/k10_P1/bpp_timing --train-run $RUNS/k10_ksp10_L3_full
+#    (same for L4 = ksp10_L4_full_selfenc, L2 = ksp10_L2_B_pooled, L1 = ksp10_L1_A_abspe)
+$PY $CODE/tools/ksp10/k10_gate_b.py ladder --out $AUD/k10_P1/gate --row L1=$AUD/k10_P1/gate/k10_gate_b_L1.json \
+  --row L2=$AUD/k10_P1/gate/k10_gate_b_L2.json --row L3=$AUD/k10_P1/gate/k10_gate_b_L3.json \
+  --row L4=$AUD/k10_P1/gate/k10_gate_b_L4.json
+#    -> k10_ladder.json: decision.rule a / b / c / d, decision.main, the markdown table for results/K10_P1_ladder.md
+```
+
+### Phase 2 / 3 (main runs and the matrix)
+```
+# main configs: copy ONLY the v10 switch block of the winning ladder config into ksp10_chain.yaml / ksp10_combination.yaml
+$PY $CODE/tools/ksp10/train_ksp10.py --config ksp10_chain --suite chain --out $RUNS/k10_chain \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 6 --init-checkpoint $S0_CHAIN
+$PY $CODE/tools/ksp10/train_ksp10.py --config ksp10_combination --suite combination --out $RUNS/k10_comb \
+  --bpp-root $BPP_ROOT --plan $COMB_PLAN --sidecar $COMB_SIDECAR --data-root $DATA256 --world-size 6 --init-checkpoint $S0_COMB
+# (worker launch as above; checkpoint = the per-epoch EMA selected by unseen_test_mean_score, BPP protocol)
+# quick ablations: a COPY of the main config with one switch flipped, e.g. events: "off", 2 epochs (--stop-after-epoch 2);
+# ksp10_chain_noaug / ksp10_chain_plate as shipped (plate: --init-checkpoint = the ksp9_stage0_plate Chain run).
+# matrix cells (Phase 3), e.g. recovery P4 and the curve:
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp10 --checkpoint <main ckpt> $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --log-attention --perturbation P4 --out $AUD/k10_P3/chain/P4
+$PY $CODE/tools/ksp9/k9_recovery_curve.py --eval-dir v10=$AUD/k10_P3/chain/P4 --eval-dir BPP=<bpp P4 eval> \
+  --eval-dir M0_tempo=<m0 P4 eval> --out $AUD/k10_P3/chain/recovery
+# oracle / noisy p_t: add --ksp9-pt-source oracle --ksp9-object-sidecar <chain object sidecar>, or --ksp9-pt-noise 0.25
+# attention figures (one clean, one pause_long, one P4 episode; same task / init for v10 and BPP):
+$PY $CODE/tools/ksp10/k10_attention_fig.py --trial BPP=<bpp eval>/trials/<task>/init_007.json \
+  --trial v10=$AUD/k10_P3/chain/P4/trials/<task>/init_007.json --out $AUD/k10_P3/figs --name p4_init007
+```

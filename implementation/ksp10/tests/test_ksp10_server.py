@@ -395,7 +395,10 @@ def test_optimizer_groups_cover_every_parameter_once():
     pol = _policy(enc, dict(total_train_steps=10))
     groups = enc.get_optim_groups(lr=1e-4, weight_decay=1e-6)
     ids = [id(p) for g in groups for p in g['params']]
-    assert len(ids) == len(set(ids)) and set(ids) == {id(p) for p in enc.parameters()}
+    trainable = {id(p) for p in enc.parameters() if p.requires_grad}
+    assert len(ids) == len(set(ids)) and trainable <= set(ids)          # BPP's frozen _dummy_variable may be absent
+    ksp10 = {id(p) for n, p in enc.named_parameters() if n.startswith('ksp10_')}
+    assert ksp10 and ksp10 <= set(ids)
     pol.get_optimizer(lr=1e-4, weight_decay=1e-6, betas=[0.95, 0.999])
 
 
