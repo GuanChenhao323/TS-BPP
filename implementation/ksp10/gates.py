@@ -16,6 +16,11 @@ TEMPO_TOL = 3.0           # pause_long / speed_0.5 within 3 points of clean
 STEP_RATIO_MAX = 1.25     # inference step time vs BPP R1@256 (idle GPU)
 STEP_RATIO_FLAG = 1.4     # > 1.4 = engineering flag (not a method failure)
 LADDER = ('L1', 'L2', 'L3', 'L4')
+MAIN_CANDIDATES = ('L3', 'L4')   # + every row not in LADDER (free names, e.g. H_rope / H_bias: hybrid, spec §14)
+
+
+def is_main_candidate(name: str) -> bool:
+    return name in MAIN_CANDIDATES or name not in LADDER
 
 
 def tempo_ok(row: dict) -> Optional[bool]:
@@ -39,16 +44,17 @@ def gate_row(row: dict) -> dict:
 
 
 def ladder_decision(rows: Dict[str, dict]) -> dict:
-    """rows {L1..L4: {clean, pause_long, speed_0.5, ...}} -> dict(rule a|b|c|d, main, best, start_phase2, reason).
-    a: L3 or L4 clean >= 58.0 -> MAIN = the higher of L3 / L4 (among those that pass); start Phase 2.
+    """rows {L1..L4 [+ any other name, e.g. H_rope / H_bias]: {clean, pause_long, speed_0.5, ...}}
+    -> dict(rule a|b|c|d, main, best, start_phase2, reason). Rows outside L1-L4 are treated like L3 / L4.
+    a: L3 / L4 / extra row clean >= 58.0 -> MAIN = the highest of those that pass; start Phase 2.
     b: only L2 >= 58.0 -> MAIN = L2; start Phase 2.
     c: none >= 58.0 (of the rules a / b), best >= 54.0 -> report, no Phase 2, Fable decides (tempo_ok reported).
     d: best < 54.0 -> STOP."""
-    clean = {k: rows[k].get('clean') for k in LADDER if k in rows and rows[k].get('clean') is not None}
+    clean = {k: r.get('clean') for k, r in rows.items() if r.get('clean') is not None}
     if not clean:
         raise ValueError('no ladder results')
     best = max(clean, key=clean.get)
-    passing34 = [k for k in ('L3', 'L4') if clean.get(k) is not None and clean[k] >= PASS_LINE]
+    passing34 = [k for k in clean if is_main_candidate(k) and clean[k] >= PASS_LINE]
     if passing34:
         main = max(passing34, key=clean.get)
         return dict(rule='a', main=main, best=best, start_phase2=True, tempo_ok=tempo_ok(rows[main]),
@@ -63,5 +69,5 @@ def ladder_decision(rows: Dict[str, dict]) -> dict:
                 reason=f'best {best} {clean[best]:.1f} < {FALLBACK}: STOP and report')
 
 
-__all__ = ['PASS_LINE', 'FLOOR', 'FALLBACK', 'TEMPO_TOL', 'STEP_RATIO_MAX', 'STEP_RATIO_FLAG', 'LADDER', 'tempo_ok',
-           'gate_row', 'ladder_decision']
+__all__ = ['PASS_LINE', 'FLOOR', 'FALLBACK', 'TEMPO_TOL', 'STEP_RATIO_MAX', 'STEP_RATIO_FLAG', 'LADDER',
+           'MAIN_CANDIDATES', 'is_main_candidate', 'tempo_ok', 'gate_row', 'ladder_decision']

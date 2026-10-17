@@ -29,10 +29,15 @@ def test_defaults_are_the_brief_values():
 
 def test_invalid_values_and_combinations_are_errors():
     for bad in (dict(mem_split='x'), dict(rope='abs'), dict(prompt_self_layers=1), dict(unknown_key=1),
-                dict(rope='task', prompt_pe='absolute'), dict(pt_jitter=-0.1), dict(d_rope=31),
+                dict(pt_jitter=-0.1), dict(d_rope=31),
                 dict(world_vit='shared'), dict(hsmm_trainable_stage1='on'), dict(prompt_proprio='none')):
         with pytest.raises(ValueError):
             C.resolve(bad)
+    # hybrid (spec §14, 2026-10-17): BPP's slots + task RoPE now resolves; the slots are used regardless of rope
+    h = C.resolve(dict(rope='task', prompt_pe='absolute'))
+    assert C.uses_absolute_slots(h) and h['rope'] == 'task' and C.query_localisation_needed(h)
+    assert not C.is_bpp_equivalent(h) and C.uses_absolute_slots(C.resolve(dict(rope='off', prompt_pe='absolute')))
+    assert not C.uses_absolute_slots(C.resolve(dict(rope='off', prompt_pe='none')))
     with pytest.raises(ValueError):
         C.resolve_train(dict(stage=0))
     with pytest.raises(ValueError):

@@ -483,6 +483,33 @@ def test_every_config_builds_and_reads(name):
     assert out.shape == (B, (20 + C10.n_extra_query_tokens(enc.ksp10_cfg)) * D) and torch.isfinite(out).all()
 
 
+@pytest.mark.parametrize('name', ['ksp10_H_rope', 'ksp10_H_bias'])
+def test_hybrid_configs_use_the_slots_and_the_world_term(name):
+    """Hybrid (spec §14, 2026-10-17): BPP's absolute slots enter the chunk keys / values (as L1) and the world
+    coordinate enters as RoPE (H_rope, as L3) or as the v9 bias (H_bias)."""
+    yaml = pytest.importorskip('yaml')
+    cfg = yaml.safe_load((CONFIGS / f'{name}.yaml').read_text())
+    enc = _eval_encoder(cfg['encoder'])
+    assert C10.uses_absolute_slots(enc.ksp10_cfg)
+    rope = enc.ksp10_cfg['rope'] == 'task'
+    assert all((m.rope is not None) == rope for m in _rope_modules(enc))
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+        out, _ = enc(dict(obs))
+        assert out.shape == (B, 22 * D) and torch.isfinite(out).all()
+        if not rope:
+            assert enc.trace['beta'] > 0
+        mem = enc._cache['mem']
+        k0, v0 = mem['keys'].clone(), mem['values'].clone()
+        sink = mem['entry_type'][0] == 0
+        enc.prompt_pos_emb.add_(1.0)                       # the slots must reach the compiled keys and values
+        enc.prompt(prompt)
+        k1, v1 = enc._cache['mem']['keys'], enc._cache['mem']['values']
+    assert torch.equal(k0[:, sink], k1[:, sink]) and not torch.allclose(k0[:, ~sink], k1[:, ~sink])
+    assert not torch.allclose(v0, v1)
+
+
 def test_pooled_rope_l2_and_paired_abspe_l1_paths():
     for sw in (dict(mem_split='pooled', events='off', u_pe='off', prompt_self_layers=0),        # L2
                dict(rope='off', prompt_pe='absolute', query_world_token='off', query_coord_token='off',

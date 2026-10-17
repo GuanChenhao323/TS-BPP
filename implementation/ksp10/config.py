@@ -7,7 +7,8 @@ Pure python (no torch). Every value Opus had to choose is marked `# FABLE-REVIEW
 Two names are shared with ksp9 but mean something else in v10 (the v10 meaning wins inside DEFAULT_KSP10; the ksp9
 view below translates):
     events     v10: event tokens on | off.        ksp9: 'auto' | 'on' | 'off' = build the world branch.
-    prompt_pe  v10: absolute | none (BPP's 50 learned slots, only with rope: off).   ksp9: task | absolute.
+    prompt_pe  v10: absolute | none (BPP's 50 learned slots; with rope: task too = the hybrid, spec §14).
+               ksp9: task | absolute.
 """
 
 from __future__ import annotations
@@ -23,7 +24,8 @@ V10_SWITCHES: Dict = dict(
     u_pe='on',                     # §4.4 pe_u(u_i) on the memory entries | 'off'
     dup_norm='on',                 # §4.5 / §5.4 logit bias -log n_dup on chunk columns | 'off'
     rope='task',                   # §5.3 task-coordinate partial RoPE in the cross-attention | 'off'
-    prompt_pe='none',              # rope 'off' only: 'absolute' = BPP's 50 learned slots added to keys and values
+    prompt_pe='none',              # 'absolute' = BPP's 50 learned slots added to keys and values (any rope; rope task
+                                   # + absolute = the hybrid of spec §14: slots = fine index, RoPE = world coordinate)
     query_world_token='on',        # §5.1 c_t = world_mlp(w_t) | 'off'
     query_coord_token='on',        # §5.1 psi_t = coord_mlp([Fourier_p(p_t); static_t; rho_t]) | 'off'
     prompt_self_layers=2,          # §4.7 (default 2 per spec; ladder L3 sets 0, L4 sets 2)
@@ -77,9 +79,8 @@ def resolve(user: Optional[dict] = None) -> dict:
             raise ValueError(f'ksp10.{key} must be one of {allowed}, got {base[key]!r}')
     if base['coord'] != 'world':
         raise ValueError("ksp10.coord='time' (spec §9.7.1) is scheduled for the second implementation batch")
-    if base['rope'] == 'task' and base['prompt_pe'] == 'absolute':
-        # spec §5.3: absolute positions never enter the keys additively; prompt_pe is the rope-off fallback only
-        raise ValueError("ksp10.prompt_pe='absolute' is only defined with rope='off' (spec §5.3)")
+    # rope 'task' + prompt_pe 'absolute' is allowed (hybrid, spec §14, 2026-10-17): BPP's slots are added to the keys
+    # (and once to the values) and the world coordinate additionally rotates q / k
     if float(base['pt_jitter']) < 0:
         raise ValueError('ksp10.pt_jitter must be >= 0')
     if int(base['d_rope']) % 2 or int(base['d_rope']) <= 0:
@@ -124,7 +125,8 @@ def n_extra_query_tokens(cfg: dict) -> int:
 
 
 def uses_absolute_slots(cfg: dict) -> bool:
-    return cfg['rope'] == 'off' and cfg['prompt_pe'] == 'absolute'
+    """BPP's 50 learned slots on the prompt keys / values; independent of rope (hybrid, spec §14)."""
+    return cfg['prompt_pe'] == 'absolute'
 
 
 def type_embeddings_needed(cfg: dict) -> bool:

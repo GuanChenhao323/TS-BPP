@@ -70,6 +70,14 @@ def test_ladder_decision_rules():
     assert d['rule'] == 'c' and d['best'] == 'L3' and d['tempo_ok'] is False and not d['start_phase2']
     d = G.ladder_decision(dict(L1=r(40), L2=r(53.9), L3=r(50), L4=r(52)))
     assert d['rule'] == 'd'
+    # hybrid rows (free names) are MAIN candidates like L3 / L4 (spec §14, 2026-10-17)
+    d = G.ladder_decision(dict(L1=r(56), L2=r(59), L3=r(52), L4=r(50), H_rope=r(60.8), H_bias=r(58.5)))
+    assert d['rule'] == 'a' and d['main'] == 'H_rope' and d['best'] == 'H_rope'
+    d = G.ladder_decision(dict(L1=r(61), L3=r(52), H_bias=r(58.0)))
+    assert d['rule'] == 'a' and d['main'] == 'H_bias' and d['best'] == 'L1'
+    d = G.ladder_decision(dict(L1=r(57), L3=r(52), H_rope=r(55)))
+    assert d['rule'] == 'c' and d['best'] == 'L1'
+    assert G.is_main_candidate('H_rope') and G.is_main_candidate('L3') and not G.is_main_candidate('L1')
     g = G.gate_row(dict(clean=58.0, pause_long=55.5, **{'speed_0.5': 56.0}, step_time_ratio=1.3))
     assert g['clean_ge_pass_line'] and g['tempo_within_3'] and not g['step_time_ok'] and not g['step_time_engineering_flag']
 
@@ -114,6 +122,11 @@ def test_gate_tool_run_and_ladder(tmp_path):
     gb.main(['ladder', '--out', str(out)] + [f'--row={k}={out}/k10_gate_b_{k}.json' for k in ('L1', 'L2', 'L3', 'L4')])
     lad = json.loads((out / 'k10_ladder.json').read_text())
     assert lad['decision']['rule'] == 'a' and lad['decision']['main'] == 'L3' and 'M0_tempo' in lad['table']
+    (out / 'k10_gate_b_H_rope.json').write_text(json.dumps(dict(st, name='H_rope', clean=80.0)))
+    gb.main(['ladder', '--out', str(out), '--row', f'H_rope={out}/k10_gate_b_H_rope.json']
+            + [f'--row={k}={out}/k10_gate_b_{k}.json' for k in ('L1', 'L2', 'L3', 'L4')])
+    lad = json.loads((out / 'k10_ladder.json').read_text())
+    assert lad['decision']['main'] == 'H_rope' and '| H_rope | 80.0' in lad['table']
 
 
 def test_recovery_curve_reads_ksp10_keys(tmp_path):

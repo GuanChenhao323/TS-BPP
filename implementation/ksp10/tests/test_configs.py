@@ -12,7 +12,8 @@ from ksp10 import config as C  # noqa: E402
 ROOT = Path(__file__).resolve().parents[3]
 CONFIGS = ROOT / 'implementation' / 'ksp10' / 'configs'
 LADDER = ('ksp10_L1_A_abspe', 'ksp10_L2_B_pooled', 'ksp10_L3_full', 'ksp10_L4_full_selfenc')
-EXPECTED = {'ksp10_bpp_regression', *LADDER, 'ksp10_chain', 'ksp10_combination', 'ksp10_chain_plate',
+HYBRID = ('ksp10_H_rope', 'ksp10_H_bias')          # spec §14 (2026-10-17): absolute slots + world-coordinate term
+EXPECTED = {'ksp10_bpp_regression', *LADDER, *HYBRID, 'ksp10_chain', 'ksp10_combination', 'ksp10_chain_plate',
             'ksp10_chain_noaug'}
 SWITCHES = set(C.V10_SWITCHES)
 
@@ -44,7 +45,7 @@ def _diff(a, b):
 
 def test_ladder_differs_only_in_the_v10_switches():
     base = load('ksp10_L3_full')
-    for n in LADDER:
+    for n in LADDER + HYBRID:
         c = load(n)
         assert _diff(base, c) <= SWITCHES, (n, _diff(base, c) - SWITCHES)
         assert c['data'] == base['data'] and c['train'] == base['train'] and c['init'] == 'stage0'
@@ -63,6 +64,26 @@ def test_ladder_switch_values_are_the_spec_rows():
     for c in e.values():
         assert c['bias'] == 'off' and c['pt_jitter'] == 0.0 and c['dup_pos_tol_m'] == 0.001
         assert C.world_branch_needed(c)
+    assert C.uses_absolute_slots(l1) and not any(C.uses_absolute_slots(c) for c in (l2, l3, l4))
+
+
+def test_hybrid_configs():
+    a = load('ksp10_L1_A_abspe')
+    hr, hb = (C.resolve(load(n)['encoder']) for n in HYBRID)
+    for h in (hr, hb):
+        assert C.uses_absolute_slots(h) and h['prompt_pe'] == 'absolute' and not C.is_bpp_equivalent(h)
+        assert (h['mem_split'], h['events'], h['u_pe'], h['dup_norm']) == ('paired', 'on', 'on', 'on')
+        assert (h['query_world_token'], h['query_coord_token'], h['prompt_self_layers']) == ('on', 'on', 0)
+        assert C.world_branch_needed(h) and C.query_localisation_needed(h) and C.n_extra_query_tokens(h) == 2
+    assert (hr['rope'], hr['bias']) == ('task', 'off') and (hb['rope'], hb['bias']) == ('off', 'on')
+    assert _diff(load('ksp10_H_rope'), load('ksp10_H_bias')) == {'rope', 'bias'}
+    assert _diff(a, load('ksp10_H_rope')) == {'rope', 'query_world_token', 'query_coord_token'}
+    assert _diff(load('ksp10_L3_full'), load('ksp10_H_rope')) == {'prompt_pe'}
+    for n in HYBRID:
+        c = load(n)
+        assert c['data'] == a['data'] and c['train'] == a['train'] and c['init'] == a['init'] == 'stage0'
+        assert c.get('training') == a.get('training') and c['suite'] == 'chain' and c['name'] == n
+    assert C.resolve_train(load('ksp10_H_bias')['train'])['beta_freeze'] == 0.1   # beta = 0 for the first 10 %
 
 
 def test_regression_is_the_bpp_path_without_extras():

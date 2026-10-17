@@ -12,13 +12,15 @@
                                   R1@256 (eval_run --ksp9-time-inference, same runner, same idle GPU)
   -> gate row (ksp10.gates.gate_row): clean >= 58.0, >= 55.6, pause / speed within 3 points, ratio <= 1.25 (> 1.4
   = engineering flag). Writes OUT/k10_gate_b_<name>.json.
-`ladder` - the decision rule a / b / c / d over the four `run` JSONs (ksp10.gates.ladder_decision) ->
-  OUT/k10_ladder.json + a markdown table (rows L1-L4 + references).
+`ladder` - the decision rule a / b / c / d over the `run` JSONs (ksp10.gates.ladder_decision) ->
+  OUT/k10_ladder.json + a markdown table (rows L1-L4 [+ any other row] + references). Row names are free text;
+  rows other than L1-L4 (e.g. H_rope / H_bias, the hybrid of spec §14) are MAIN candidates like L3 / L4.
 
 Usage:
   python tools/ksp10/k10_gate_b.py run --name L3 --out OUT --clean-eval DIR --pause-eval DIR --speed-eval DIR \
       [--infer-eval DIR --bpp-infer-eval DIR] [--train-run RUN]
-  python tools/ksp10/k10_gate_b.py ladder --out OUT --row L1=OUT/k10_gate_b_L1.json ... --row L4=...
+  python tools/ksp10/k10_gate_b.py ladder --out OUT --row L1=OUT/k10_gate_b_L1.json ... --row L4=... \
+      [--row H_rope=OUT/k10_gate_b_H_rope.json --row H_bias=OUT/k10_gate_b_H_bias.json]
 """
 
 from __future__ import annotations
@@ -160,7 +162,7 @@ def main(argv=None):
     r.add_argument('--train-run', type=Path)
     la = sub.add_parser('ladder')
     la.add_argument('--out', type=Path, required=True)
-    la.add_argument('--row', action='append', required=True, help='NAME=k10_gate_b_<name>.json (L1..L4)')
+    la.add_argument('--row', action='append', required=True, help='NAME=k10_gate_b_<name>.json (L1..L4, or any name, e.g. H_rope / H_bias)')
     args = ap.parse_args(argv)
     (cmd_run if args.cmd == 'run' else cmd_ladder)(args)
 

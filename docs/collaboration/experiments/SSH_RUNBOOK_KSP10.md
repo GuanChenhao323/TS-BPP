@@ -214,6 +214,8 @@ $PY $CODE/tools/ksp/eval_run.py --policy-kind ksp10 --checkpoint $RUNS/k10_smoke
 
 ### Phase 1 (ladder; one 6-GPU set per config; L3 first, then L4, L2, L1)
 ```
+# + ksp10_H_rope  (hybrid, spec §14, 2026-10-17: BPP absolute slots + world-coordinate RoPE; gate row --name H_rope, ladder --row H_rope=...)
+# + ksp10_H_bias  (hybrid, spec §14, 2026-10-17: BPP absolute slots + v9 -beta|dp| bias;    gate row --name H_bias, ladder --row H_bias=...)
 for CFG in ksp10_L3_full ksp10_L4_full_selfenc ksp10_L2_B_pooled ksp10_L1_A_abspe; do   # one at a time per GPU set
   $PY $CODE/tools/ksp10/train_ksp10.py --config $CFG --suite chain --out $RUNS/k10_$CFG \
     --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 6 \
