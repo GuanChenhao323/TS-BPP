@@ -31,6 +31,35 @@ set, never touch other users' processes, `setsid nohup`, credentials never in re
 A100 box — use whichever is free; record the GPU set of every run. Storage: keep ≥ 60 GB free under `$RUNS` before any
 training; delete superseded smoke run dirs after their report is committed (keep `latest.ckpt` + eval JSON).
 
+**Change policy — what you fix yourself and what you hand to Fable (Fable 2026-10-17 08:50 PDT; supersedes the
+one-line rule above where they differ).** The test is the EFFECT of a change, not the file it lives in:
+*if the run had not crashed, would your change alter any number it produces (loss curve, success rate, K, p_t)?*
+- **No → engineering: fix it yourself**, commit as `ksp10 fix (engineering): <symptom>` with a test, list it in the phase
+  report, keep going. This covers: type / shape / dtype / device / None guards (e.g. the non-tensor
+  `_extra_training_split_info` state entry, a CPU normaliser feeding a CUDA ViT), checkpoint load / save bookkeeping,
+  data-file paths and key names, DataLoader / accelerate / DDP plumbing, OOM handling that keeps the effective batch
+  identical (gradient accumulation; report it), logging / trace / JSON fields, eval-runner plumbing (rendering, mask
+  orientation, manifests), test infrastructure, everything under `tools/`, numerically identical speed-ups (batching two
+  forwards into one, caching), storage and timeouts.
+- **Yes or unsure → not yours: STOP that step**, write `results/K10_P0_issue_<name>.md` (trace, root cause, suggested fix,
+  not applied), continue the steps that do not depend on it, and report. This covers the method's mathematics and
+  protocol: `attention.py` (RoPE, paired attention, decoder, self-encoder), `memory.py` (tokens, entries, u, n_dup,
+  events), `layout.py` semantics, `policy.py` `compile_prompt` / `read` / `forward_train` / `compute_loss` logic, ksp9's
+  plateau / localiser / world branch (frozen), losses, what is frozen or trainable, schedules, augmentation ranges and
+  probabilities, config defaults and the ladder configs, thresholds and gates, the data protocol (low-data selection,
+  splits, resolution, chunking), the perturbation and evaluation protocols (seeds, n_inits, checkpoint selection).
+- **Grey zone → fix-and-flag, do not stop**: a crash INSIDE a method file whose fix is a mechanical guard with one
+  obviously correct answer (a missing `is_tensor` check, a `.to(device)`, an off-by-one in a logging index): apply the
+  minimal fix, tag the line `# EXEC-FIX 2026-10-17`, commit it separately, continue, and list it under "needs Fable's
+  review" in the phase report — Fable accepts or reverts afterwards. Stop only when the fix needs a CHOICE that changes
+  numbers (the RoPE-bypass case: "remove RoPE for the pass" vs "identity rotation only here" vs "route the dummy pass
+  through ksp10" was Fable's to make).
+- **Never**: change a config value or threshold to make a run pass; tune anything on held-out results; weaken or remove an
+  assertion that checks the method (the strict "RoPE needs coordinates" check, the BPP-equivalence regression, K ≥ 2,
+  the ladder configs differing only in the v10 switches); edit `implementation/ksp9/` (frozen); reorder or skip phases.
+- **Format**: every fix = its own commit (`ksp10 fix (engineering): …` + symptom + root cause + test); every phase report
+  has a "Fixes" table (commit, file, one line) and a "Needs Fable's review" table of `# EXEC-FIX` lines.
+
 **References for every gate** (official 7-epoch schedule, ws6, epoch-2 EMA checkpoints, held-out Chain clean, P2d):
 BPP R1@256 ep2 **57.6 %** (ep7 81.8 %), M0_tempo ep2 **60.0 %** (ep7 79.4 %); first sub-task 92.6 / 91.4 %.
 E0 (BPP R1, no augmentation, Chain): pause_long 63.4, speed_0.5 64.0, mixed 70.4, retry 81.0, P2 26.8, P3 17.6, P4 20.8

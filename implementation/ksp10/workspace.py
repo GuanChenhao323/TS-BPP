@@ -22,30 +22,7 @@ from tsbpp.resumable_workspace import ResumableCrossEpisodeTrainPolicyWorkspace
 from ksp9 import workspace as W9
 from ksp9.workspace import KSP9TrainPolicyWorkspace
 
-NEW_PREFIX = 'obs_encoder.ksp10_'
-WORLD_HEAD_PREFIX = 'obs_encoder.ksp9_world.'
-
-
-def split_warm_start_keys(state: dict, model_state: dict):
-    """-> (state to load, reshaped keys). Only U-Net (`model.`) tensors may change shape."""
-    reshaped = sorted(k for k, v in state.items()
-                      if k in model_state and tuple(v.shape) != tuple(model_state[k].shape))
-    bad = [k for k in reshaped if not k.startswith('model.')]
-    if bad:
-        raise ValueError(f'Stage 0 checkpoint tensors with a different shape outside the U-Net: {bad[:10]}')
-    return {k: v for k, v in state.items() if k not in reshaped}, reshaped
-
-
-def check_ksp10_keys(missing, unexpected, reshaped, source_world_proj: str) -> None:
-    if unexpected:
-        raise ValueError(f'Stage 0 checkpoint has unexpected keys: {sorted(unexpected)[:10]}')
-    ok = set(reshaped)
-    for k in missing:
-        if k.startswith(NEW_PREFIX) or (source_world_proj == 'fixed' and k.startswith(WORLD_HEAD_PREFIX)):
-            ok.add(k)
-    bad = sorted(set(missing) - ok)
-    if bad:
-        raise ValueError(f'Stage 0 checkpoint lacks keys that are not new v10 modules: {bad[:10]}')
+from .warmstart import NEW_PREFIX, WORLD_HEAD_PREFIX, _shape_of, check_ksp10_keys, split_warm_start_keys  # noqa: F401
 
 
 def warm_start_ksp10(policy, checkpoint) -> dict:

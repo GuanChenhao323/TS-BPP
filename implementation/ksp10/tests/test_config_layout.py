@@ -231,3 +231,39 @@ def test_type_mass():
     w = np.array([[.1, .1, .2, .2, .1, .3, 0.0], [.5, 0, 0, .5, 0, 0, 0]])
     m = LY.type_mass(w, et)
     assert np.allclose(m, [[.2, .5, .3], [.5, .5, 0]])
+
+
+# ------------------------------------------------------------------------------------------ warm start key policy
+def test_split_warm_start_keys_ignores_non_tensor_entries_and_reshapes_only_unet():
+    """K10_P0_issue_warm_start.md: BPP stores `_extra_training_split_info` (a dict) in the policy state dict; it must
+    pass through untouched, never shape-compared. Only `model.*` (U-Net) tensors may change shape."""
+    from ksp10.warmstart import check_ksp10_keys, split_warm_start_keys
+
+    class T:                                   # stand-in for a tensor (anything with a .shape)
+        def __init__(self, *shape):
+            self.shape = tuple(shape)
+
+    state = {'_extra_training_split_info': {'demo_0': 1, 'demo_1': 2}, 'model.cond.weight': T(4, 20),
+             'obs_encoder.dec.w': T(8, 8), 'obs_encoder.ksp9_pe.proj': T(2)}
+    model = {'_extra_training_split_info': {'other': 0}, 'model.cond.weight': T(4, 22),
+             'obs_encoder.dec.w': T(8, 8), 'obs_encoder.ksp10_tok.state_pool.latent': T(1, 8)}
+    keep, reshaped = split_warm_start_keys(state, model)
+    assert reshaped == ['model.cond.weight']
+    assert '_extra_training_split_info' in keep and keep['_extra_training_split_info'] == state['_extra_training_split_info']
+    assert 'model.cond.weight' not in keep and 'obs_encoder.dec.w' in keep
+    # a reshaped tensor outside the U-Net is an error
+    try:
+        split_warm_start_keys({'obs_encoder.dec.w': T(8, 9)}, {'obs_encoder.dec.w': T(8, 8)})
+    except ValueError as e:
+        assert 'outside the U-Net' in str(e)
+    else:
+        raise AssertionError('reshape outside model.* must raise')
+    # missing keys: new v10 modules and the fixed world head are allowed, anything else is not
+    check_ksp10_keys(missing=['obs_encoder.ksp10_tok.state_pool.latent', 'obs_encoder.ksp9_world.R', 'model.cond.weight'],
+                     unexpected=[], reshaped=reshaped, source_world_proj='fixed')
+    try:
+        check_ksp10_keys(missing=['obs_encoder.dec.w'], unexpected=[], reshaped=[], source_world_proj='fixed')
+    except ValueError as e:
+        assert 'lacks keys' in str(e)
+    else:
+        raise AssertionError('a missing non-v10 key must raise')
