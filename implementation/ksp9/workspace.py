@@ -81,6 +81,14 @@ def check_stage1_keys(missing, unexpected, source_world_proj) -> None:
         raise ValueError(f'Stage 0 checkpoint lacks non-head keys: {bad[:10]}')
 
 
+def drop_unused_task_pe(state: dict, model_keys: set):
+    """A Stage 0 checkpoint always carries the task-coordinate PE projection (`obs_encoder.ksp9_pe.*`); a Stage 1 model
+    with prompt_pe: absolute (abs-PE ablation, spec §15.16) has no such module, so those keys - and only those - are
+    dropped instead of failing the strict key check. Returns (state, dropped key names)."""
+    dropped = sorted(k for k in state if k.startswith('obs_encoder.ksp9_pe.') and k not in model_keys)
+    return {k: v for k, v in state.items() if k not in dropped}, dropped
+
+
 def stage1_trainable(name: str) -> bool:
     """Stage 1 trains every parameter except BPP's frozen ones: the `_dummy_variable` placeholders (BPP:
     nn.Parameter(requires_grad=False)) and the normalizer. Turning everything on made DDP wait for gradients of the
@@ -112,6 +120,7 @@ def warm_start_stage1(policy, checkpoint) -> dict:
     import torch
     payload = torch.load(str(checkpoint), map_location='cpu', pickle_module=dill, weights_only=False)
     state = stage1_init_state(payload['state_dicts']['model'])
+    state, dropped_pe = drop_unused_task_pe(state, set(policy.state_dict().keys()))
     source_proj = OmegaConf.select(payload['cfg'], 'model.obs_encoder.ksp9.world_proj', default='learned_v90')
     keys = policy.load_state_dict(state, strict=False)
     check_stage1_keys(keys.missing_keys, keys.unexpected_keys, source_proj)
@@ -124,6 +133,7 @@ def warm_start_stage1(policy, checkpoint) -> dict:
         for block in iter(lambda: f.read(8 << 20), b''):
             h.update(block)
     return dict(checkpoint=str(checkpoint), checkpoint_sha256=h.hexdigest(), source_world_proj=source_proj,
+                dropped_task_pe=dropped_pe,
                 world_vit_source=getattr(policy.obs_encoder, 'world_vit_source', None),        # §15.13
                 world_vit_hash=getattr(policy.obs_encoder, 'world_vit_hash', None),
                 missing=list(keys.missing_keys), unexpected=list(keys.unexpected_keys),
@@ -217,4 +227,4 @@ class KSP9TrainPolicyWorkspace(ResumableCrossEpisodeTrainPolicyWorkspace):
                 policy.remove_profile_hooks()
 
 
-__all__ = ['ksp9_workspace_scope', 'warm_start_stage1', 'stage1_init_state', 'stage1_trainable', 'KSP9TrainPolicyWorkspace']
+__all__ = ['ksp9_workspace_scope', 'warm_start_stage1', 'stage1_init_state', 'stage1_trainable', 'drop_unused_task_pe', 'KSP9TrainPolicyWorkspace']
