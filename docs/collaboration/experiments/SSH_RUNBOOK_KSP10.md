@@ -50,6 +50,8 @@ E0 (BPP R1, no augmentation, Chain): pause_long 63.4, speed_0.5 64.0, mixed 70.4
    prompt_proprio=absolute, hsmm_trainable_stage1=off, stage1_event_losses=off, world_vit=frozen_copy,
    world_proj=fixed, patch_space=full, localizer=geometric, localizer_phase=static_only, localizer_metric=task_weighted,
    world_augment=off, world_image=invisible, aug.p_aug=0.5, partner=false`.
+5. Fixed (K10 P0 issue, `rope: task` configs failed at construction in the `output_shape()` dummy pass): commit
+   "ksp10 fix (engineering): RoPE bypass for the shape-only output_shape dummy pass" on top of bce090f — pull it and re-run step 1.
 
 ### Phase 1 — the ablation ladder (Chain, low-data R1, 2 epochs each, init = v92c Chain Stage 0) — run in parallel
 Launch each ladder config exactly like the v9.6 smoke (`train_ksp10.py --config <cfg> --suite chain --out

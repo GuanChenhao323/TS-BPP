@@ -5,7 +5,7 @@ Tiny randomly initialised ViT (vit_tiny_patch16_224, d = 192, 4 heads -> 48-d he
 one CUDA bf16 test if available. Covers (brief §1.2): paired attention with keys == values == nn.MultiheadAttention;
 need_weights path == SDPA path; RoPE relative property in fp32; sinks at delta 0; dup-norm mass; entry layout and
 padding for a batch with different n and K; ksp10_bpp_regression == BPP (encoder output and loss on a fixed batch);
-prompt() caching; output shape 22 x D; gradients / frozen world branch; event tokens; every shipped config builds.
+prompt() caching; output shape 22 x D (rope: task shape pass, RoPE bypass); gradients / frozen world branch; event tokens; every shipped config builds.
 """
 
 from pathlib import Path
@@ -221,6 +221,39 @@ def test_sink_columns_are_at_delta_zero():
     assert torch.allclose(a, b, atol=1e-5) and torch.allclose(wa, wb, atol=1e-6)
 
 
+def test_rope_without_coordinates_still_raises_when_not_bypassed():
+    att = _att(TaskCoordRoPE(16, 8, 0.5, 16.0))
+    assert att.rope_bypass is False
+    q, kv = torch.randn(2, 4, 64), torch.randn(1, 6, 64)
+    with pytest.raises(ValueError, match='RoPE needs p_q and p_keys'):
+        att._paired(q, kv, kv, None, None, None, None, None, False, False)
+    with pytest.raises(ValueError, match='RoPE needs p_q and p_keys'):
+        att(q, kv)                                                  # BPP-style call (memory only) -> _paired
+    with pytest.raises(ValueError, match='RoPE needs p_q and p_keys'):
+        att(q, kv, kv.clone(), p_q=torch.zeros(2))                  # p_keys missing
+
+
+def test_rope_bypass_equals_the_no_rope_paired_attention():
+    att = _att(TaskCoordRoPE(16, 8, 0.5, 16.0))
+    plain = _att(None)
+    plain.load_state_dict(att.state_dict())
+    q, kv = torch.randn(3, 4, 64), torch.randn(1, 6, 64)
+    pad = torch.zeros(1, 6, dtype=torch.bool)
+    pad[0, -1] = True
+    att.rope_bypass = True
+    for nw in (False, True):
+        a, wa = att._paired(q, kv, kv, None, None, None, None, pad, nw, False)
+        b, wb = plain._paired(q, kv, kv, None, None, None, None, pad, nw, False)
+        assert torch.allclose(a, b, atol=1e-6)
+        assert (wa is None and wb is None) if not nw else torch.allclose(wa, wb, atol=1e-7)
+        c, _ = att(q, kv, key_padding_mask=pad, need_weights=nw)   # the BPP-style call of the dummy pass
+        d, _ = plain(q, kv, kv.clone(), key_padding_mask=pad, need_weights=nw, force_paired=True)
+        assert torch.allclose(c, d, atol=1e-6)
+    att.rope_bypass = False
+    with pytest.raises(ValueError, match='RoPE needs p_q and p_keys'):
+        att(q, kv)
+
+
 def test_dup_norm_n_identical_chunks_carry_the_mass_of_one():
     att = _att()
     q = torch.randn(2, 3, 64)
@@ -334,6 +367,42 @@ def test_full_config_output_shape_memory_layout_and_trace():
     assert np.allclose(tr['ksp10_attn_type'].sum(-1), 1.0, atol=1e-5)
     assert meta['ksp10_event_weights'].shape[-1] == K - 1
     assert meta['prompt_with_obs_transfomer_attention_weights'].shape[-1] == N_CHUNKS
+
+
+def _rope_modules(enc):
+    mods = [layer.multihead_attn for layer in enc.prompt_with_obs_decoder.layers]
+    if enc.ksp10_prompt_self is not None:
+        mods += [layer.self_attn for layer in enc.ksp10_prompt_self.layers]
+    return mods
+
+
+def test_rope_task_output_shape_keeps_rope_and_clears_the_bypass():
+    """K10 P0 issue: BPP's output_shape() dummy pass calls the decoder without task coordinates; the shape pass
+    bypasses RoPE and must leave every RoPE module in place with rope_bypass False afterwards."""
+    enc = _eval_encoder()
+    assert enc.ksp10_cfg['rope'] == 'task'
+    ropes = [m.rope for m in _rope_modules(enc)]
+    assert all(isinstance(r, TaskCoordRoPE) for r in ropes)
+    assert tuple(enc.output_shape()) == (1, (20 + enc.n_extra_query) * D)
+    assert enc.n_extra_query == 2 and tuple(enc.output_shape()) == (1, 22 * D)
+    for m, r in zip(_rope_modules(enc), ropes):
+        assert m.rope is r and m.rope_bypass is False
+    assert enc.degenerate is False
+    pol = _policy(enc, dict(total_train_steps=10))                # DiffusionUnetPolicy.__init__ -> output_shape()
+    assert int(pol.obs_feature_dim) == 22 * D
+    for m, r in zip(_rope_modules(pol.obs_encoder), ropes):
+        assert m.rope is r and m.rope_bypass is False
+    # the bypass is restored even when the dummy pass raises
+    mods = _rope_modules(enc)
+    with pytest.raises(RuntimeError):
+        with enc._shape_pass():
+            assert all(m.rope_bypass for m in mods)
+            raise RuntimeError('boom')
+    assert not any(m.rope_bypass for m in mods)
+    # a real read without coordinates is still strict
+    q = torch.randn(1, 10, D)
+    with pytest.raises(ValueError, match='RoPE needs p_q and p_keys'):
+        enc.prompt_with_obs_decoder(q, memory=torch.randn(1, 5, D))
 
 
 def test_prompt_compiles_the_memory_once_per_rollout():

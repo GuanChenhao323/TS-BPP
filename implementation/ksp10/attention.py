@@ -74,6 +74,11 @@ class PairedCrossAttention(nn.MultiheadAttention):
     def __init__(self, embed_dim: int, num_heads: int, dropout: float = 0.0, rope: Optional[TaskCoordRoPE] = None):
         super().__init__(embed_dim, num_heads, dropout=dropout, batch_first=True)
         self.rope = rope
+        # Shape-only bypass (plain attribute, not a parameter / buffer): when True, _paired applies NO rotation
+        # (identity = delta p 0 everywhere) and does not need p_q / p_keys. Only KSP10ObsEncoder._shape_pass() turns it
+        # on, around BPP's output_shape() dummy forward (native call: memory=, no task coordinates); never set during
+        # a real training / eval forward.
+        self.rope_bypass = False
 
     def forward(self, query, keys, values=None, *, p_q=None, p_keys=None, key_is_sink=None, logit_bias=None,
                 key_padding_mask=None, need_weights: bool = False, average_attn_weights: bool = False,
@@ -114,7 +119,7 @@ class PairedCrossAttention(nn.MultiheadAttention):
         q = self._project(query, w_q, b_q, B)
         k = self._project(keys, w_k, b_k, Bk)
         v = self._project(values, w_v, b_v, values.shape[0])
-        if self.rope is not None:
+        if self.rope is not None and not self.rope_bypass:
             if p_q is None or p_keys is None:
                 raise ValueError('RoPE needs p_q and p_keys')
             p_q = torch.as_tensor(p_q, device=query.device, dtype=torch.float32)

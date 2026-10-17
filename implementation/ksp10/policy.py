@@ -23,6 +23,7 @@ Spec: docs/collaboration/design/v10_spec.md. Ambiguities resolved by Opus are ma
 
 from __future__ import annotations
 
+import contextlib
 from typing import Dict, Optional
 
 import numpy as np
@@ -41,7 +42,7 @@ from ksp9.policy import (MASK_META, WORLD_META, CachedWorld, KSP9ObsEncoder, KSP
 
 from . import config as C
 from . import layout as LY
-from .attention import KSP10Decoder, PromptSelfEncoder, TaskCoordRoPE
+from .attention import KSP10Decoder, PairedCrossAttention, PromptSelfEncoder, TaskCoordRoPE
 from .memory import StateMotionTokenizer, build_entries, fourier
 
 KSP10_PREFIX = 'ksp10_'
@@ -461,9 +462,32 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
         self.compiled_info = info
         self.is_prompted = True
 
+    def _rope_attentions(self):
+        """Every PairedCrossAttention carrying RoPE: the decoder's cross-attentions (+ the prompt self-encoder's)."""
+        mods = [layer.multihead_attn for layer in self.prompt_with_obs_decoder.layers]
+        if self.ksp10_prompt_self is not None:
+            mods += [layer.self_attn for layer in self.ksp10_prompt_self.layers]
+        return [m for m in mods if isinstance(m, PairedCrossAttention) and m.rope is not None]
+
+    @contextlib.contextmanager
+    def _shape_pass(self):
+        """Shape-only RoPE bypass for BPP's output_shape() dummy forward, which calls the decoder BPP-style
+        (memory=, no task coordinates). RoPE only rotates vectors, so shapes are unchanged. Previous values are
+        restored in a finally; real training / eval forwards never run inside this context."""
+        mods = self._rope_attentions()
+        prev = [m.rope_bypass for m in mods]
+        try:
+            for m in mods:
+                m.rope_bypass = True
+            yield
+        finally:
+            for m, v in zip(mods, prev):
+                m.rope_bypass = v
+
     def output_shape(self):
         """BPP's (10 receding + 10 encoded) x D, plus D per extra query token (c_t, psi_t) -> 22 x D flattened."""
-        shape = KSP9ObsEncoder.output_shape(self)
+        with self._shape_pass():                   # native dummy pass carries no task coordinates
+            shape = KSP9ObsEncoder.output_shape(self)
         return torch.Size([int(shape[0]), int(shape[1]) + self.n_extra_query * self.n_emb_ksp9])
 
     def get_optim_groups(self, lr: float, weight_decay: float):
