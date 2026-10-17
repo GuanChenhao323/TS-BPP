@@ -84,3 +84,51 @@ Eval trace (v9.6): β 2.17 (mean over episodes), rows static 0.53. pause_long do
 ## Files
 `results/K9_P2d/`: `gate_b.json`, `ga_chain.json`, `v96_tables.json`, eval summaries. Server: `runs/k9_eval_v96_*`,
 `runs/k9_eval_{bppr1_256,m0tempo}_ep{2,7}_chain_clean50`, `audit/k9_gb_v96*`.
+
+## Addendum (2026-10-17 15:00 UTC): the 2 × 2 (runbook v9.6 §5b / §5c)
+
+All cells: Chain, epoch-2 checkpoints of the official 7-epoch schedule (smokes: `--stop-after-epoch 2`; M0_tempo / BPP:
+`epoch_0002_ema.ckpt` of the full runs), ws6, held-out, `--seed 2 --n-inits 50`, 500 episodes per condition.
+
+| | no bias | bias | bias effect |
+|---|---|---|---|
+| **task PE (PE(τ))** | 43.8 % [39.8, 48.0] (PE-only, `…_v96_peonly`) | 50.0 % [46.0, 54.0] (v9.6) | +6.2 |
+| **absolute PE (BPP slots)** | 60.0 % [56.0, 63.8] (M0_tempo@2ep) | **60.8 %** [57.0, 64.6] (abs-PE, `…_v96_abspe`) | +0.8 |
+| PE effect (task − abs) | −16.2 | −10.8 | |
+
+BPP R1@256@2ep (no augmentation, no bias): 57.6 % [53.6, 61.6].
+
+| cell | clean | pause_long (Δ clean) | speed_0.5 | first sub-task | success \| first | β (eval) |
+|---|---|---|---|---|---|---|
+| task PE + bias (v9.6) | 50.0 | 52.2 (+2.2) | 50.4 | 91.2 | 0.55 | 2.17 |
+| task PE, no bias (PE-only) | 43.8 | 42.8 (−1.0) | 44.0 | 87.6 | 0.50 | 0.05* |
+| abs PE + bias | **60.8** | 59.4 (−1.4) | 59.6 | 92.4 | 0.66 | 0.74 |
+| abs PE, no bias (M0_tempo@2ep) | 60.0 | 58.6 (−1.4) | 59.4 | 91.4 | 0.66 | — |
+| BPP R1@256@2ep | 57.6 | **46.0 (−11.6)** | **48.2** | 92.6 | 0.62 | — |
+
+\* PE-only trains with β frozen at 0; the logged eval value is the (unused) β parameter readout.
+
+Per task, clean success (first sub-task): v9.6 / PE-only / abs-PE+bias / M0_tempo@2ep / BPP@256@2ep
+
+| task | v9.6 | PE-only | abs-PE+bias | M0 ep2 | BPP ep2 |
+|---|---|---|---|---|---|
+| open_the_middle_drawer… | 0.50 (0.84) | 0.48 (0.74) | 0.64 (0.80) | 0.68 (0.88) | 0.44 (0.80) |
+| open_the_top_drawer… | 0.58 (0.64) | 0.50 (0.50) | 0.78 (0.78) | 0.64 (0.66) | 0.62 (0.62) |
+| push_the_plate… | 0.18 (1.00) | 0.08 (0.92) | 0.14 (1.00) | 0.18 (1.00) | 0.18 (1.00) |
+| put_the_bowl_on_the_plate… | 0.24 (0.94) | 0.28 (0.96) | 0.40 (0.90) | 0.50 (0.92) | 0.46 (0.98) |
+| put_the_bowl_on_top_of_the_cabinet… | 0.64 (0.92) | 0.62 (0.92) | 0.76 (0.96) | 0.66 (0.94) | 0.82 (0.94) |
+| put_the_cream_cheese_on_the_plate… | 0.52 (1.00) | 0.50 (1.00) | 0.66 (1.00) | 0.68 (1.00) | 0.72 (1.00) |
+| put_the_cream_cheese_on_top_of_the_cabinet… | 0.58 (1.00) | 0.42 (0.98) | 0.72 (0.98) | 0.66 (1.00) | 0.64 (0.98) |
+| put_the_wine_bottle_in_front_of_the_stove… | 0.64 (0.94) | 0.44 (0.88) | 0.70 (0.94) | 0.78 (0.88) | 0.62 (1.00) |
+| put_the_wine_bottle_on_the_rack… | 0.22 (0.86) | 0.28 (0.86) | 0.40 (0.88) | 0.32 (0.88) | 0.38 (0.94) |
+| turn_on_the_stove… | 0.90 (0.98) | 0.78 (1.00) | 0.88 (1.00) | 0.90 (0.98) | 0.88 (1.00) |
+
+Reading (executor's, for Fable / Opus to judge):
+1. **The deficit is the PE(τ) substitution**, not the bias: replacing BPP's absolute slots by the task-coordinate PE
+   costs 11–16 points at epoch 2 (with or without bias). The bias helps only on top of PE(τ) (+6.2); on absolute PE it
+   is neutral (+0.8, within noise) and β stays small (0.74 vs 2.2).
+2. **abs-PE + bias passes the new G-b ruler**: 60.8 ≥ 58.0 (M0_tempo@2ep − 2) and ≥ 55.6; pause_long − clean = −1.4
+   (≥ −2). Inference step time: being re-measured on an idle card (0414 g3).
+3. **Pause / speed robustness comes from the prompt augmentation, not from PE or bias**: every augmented model loses
+   ≤ 1.4 points under pause_long and ≈ 0 under speed_0.5; BPP R1 (no augmentation) loses 11.6 / 9.4.
+4. Attention mass on inserted chunks is not in the eval summaries (only per-trial traces); per §5a it is no longer a gate.
