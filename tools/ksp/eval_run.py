@@ -280,6 +280,14 @@ def main(argv=None):
     ap.add_argument("--ksp9-world-key", default="agentview_world_256",
                     help="ksp9 v9.2 (world_image=invisible): HDF5 obs key of the robot-invisible prompt renders "
                          "(tools/data256/render256.py --robot-invisible); missing -> loud fallback to the masks")
+    ap.add_argument("--ksp9-eval-beta", type=float, default=None,
+                    help="ksp9 diagnostic (§15.15): fix beta at evaluation (0 = attention bias off)")
+    ap.add_argument("--ksp9-hsmm-from", default=None,
+                    help="ksp9 diagnostic (§15.15): load the HSMM parameters (obs_encoder.ksp9_plateau.*) of this "
+                         "(Stage 0) checkpoint; the world branch and everything else stay the evaluated checkpoint's")
+    ap.add_argument("--ksp9-time-inference", action="store_true",
+                    help="record the per-control-cycle policy forward time (CUDA-synchronised) -> "
+                         "<out>/inference_times.json (k9_gate_b inference step-time criterion)")
     ap.add_argument("--ksp9-world-cache", default=None,
                     help="ksp9 v9.4: world-feature cache root (tools/ksp9/cache_world_features.py) for the PROMPT side; "
                          "the current frames stay online; needs a patch_space: proj model")
@@ -445,11 +453,48 @@ def main(argv=None):
                                v8_history=bool(args.v8_history), v8_window_tau_override=args.v8_window_tau,
                                v8_oracle_progress=bool(args.v8_oracle_progress), v8_window_shift=args.v8_window_shift,
                                transition=list(policy.transition()) if callable(getattr(policy, "transition", None)) else None)
+        infer_times = []
+        if args.ksp9_time_inference:
+            # §15.15.5: per-control-cycle policy forward (CUDA-synchronised), any policy kind - same runner, same GPU
+            # for the v9 and the BPP checkpoint; k9_gate_b compares the medians
+            import torch as _torch_t
+            _orig_predict = policy.predict_action
+
+            def _timed_predict(obs, *a, **kw):
+                if _torch_t.cuda.is_available():
+                    _torch_t.cuda.synchronize()
+                t_ = time.perf_counter()
+                out = _orig_predict(obs, *a, **kw)
+                if _torch_t.cuda.is_available():
+                    _torch_t.cuda.synchronize()
+                infer_times.append(time.perf_counter() - t_)
+                return out
+            policy.predict_action = _timed_predict
         if args.policy_kind == "ksp9":
             enc9 = policy.obs_encoder
             if not hasattr(enc9, "ksp9_cfg"):
                 raise ValueError("--policy-kind ksp9 but the policy encoder is not a KSP9ObsEncoder")
             enc9.use_ema = not args.ksp9_no_ema
+            if args.ksp9_hsmm_from:
+                # §15.15.4(b) diagnostic: the Stage 0 HSMM parameters in place of the checkpoint's (world branch,
+                # content, PE, beta, diffusion head unchanged)
+                import dill as _dill
+                import torch as _torch
+                pay = _torch.load(str(args.ksp9_hsmm_from), map_location="cpu", pickle_module=_dill, weights_only=False)
+                sd = pay["state_dicts"].get("model", pay["state_dicts"].get("ema_model"))
+                pre = "obs_encoder.ksp9_plateau."
+                hs = {k[len(pre):]: v for k, v in sd.items() if k.startswith(pre)}
+                if not hs:
+                    raise SystemExit(f"--ksp9-hsmm-from: no {pre}* parameters in {args.ksp9_hsmm_from}")
+                enc9.ksp9_plateau.load_state_dict(hs, strict=True)
+            if args.ksp9_eval_beta is not None:
+                # §15.15.4(a) diagnostic: beta fixed at evaluation (0 = attention bias off)
+                with __import__("torch").no_grad():
+                    if float(args.ksp9_eval_beta) == 0.0:
+                        enc9.ksp9_beta.frozen = True
+                    else:
+                        from ksp9.config import softplus_inverse
+                        enc9.ksp9_beta.theta.fill_(softplus_inverse(float(args.ksp9_eval_beta)))
             enc9.allow_missing_masks = bool(args.ksp9_allow_missing_masks)
             run["ksp9"] = dict(cfg=dict(enc9.ksp9_cfg), degenerate=bool(enc9.degenerate), ema=enc9.use_ema,
                                mask_key=args.ksp9_mask_key, mask_flip=args.ksp9_mask_flip, mask_size=args.ksp9_mask_size,
@@ -457,7 +502,8 @@ def main(argv=None):
                                beta=enc9.ksp9_beta.value() if hasattr(enc9, "ksp9_beta") else None,
                                world_vit_hash=getattr(enc9, "world_vit_hash", None),
                                world_vit_source=getattr(enc9, "world_vit_source", None),
-                               patch_space=enc9.ksp9_cfg.get("patch_space", "full"))
+                               patch_space=enc9.ksp9_cfg.get("patch_space", "full"),
+                               eval_beta=args.ksp9_eval_beta, hsmm_from=args.ksp9_hsmm_from)
             if args.ksp9_world_cache:
                 # FABLE-REVIEW 18: prompt side (cache) and the robot's online rows must share the frozen ViT and the
                 # patch space - refuse a cache whose signature differs from the model's
@@ -697,6 +743,13 @@ def main(argv=None):
             raise RuntimeError("unexpected replay cache directory was created")
         summary = summarize(all_rows, label, args.n_boot)
         (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        if args.ksp9_time_inference and infer_times:
+            import torch as _torch_t
+            arr = np.asarray(infer_times[5:] if len(infer_times) > 10 else infer_times)    # drop warm-up calls
+            (args.out / "inference_times.json").write_text(json.dumps(dict(
+                n=int(len(arr)), median_s=float(np.median(arr)), mean_s=float(arr.mean()), p90_s=float(np.percentile(arr, 90)),
+                gpu=_torch_t.cuda.get_device_name(0) if _torch_t.cuda.is_available() else "cpu",
+                n_envs=int(getattr(args, "n_envs", 0) or 0), policy_kind=args.policy_kind), indent=1) + "\n")
         run.update(status="success", summary=summary["overall"])
     except Exception as exc:
         run.update(status="failed", error=f"{type(exc).__name__}: {exc}", traceback=traceback.format_exc())

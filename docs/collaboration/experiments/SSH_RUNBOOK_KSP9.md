@@ -233,6 +233,46 @@ online phase) and `k9_loc_errors.py --world-sidecar …` on the v92c checkpoints
 frac(|p* − p_obj| ≤ 0.25) ≥ 0.85. Report as P1g, plus `localizer_metric` / `localizer_phase` recorded in `ga_*.json`.
 Commit `docs/collaboration/results/K9_P1h_v93_localiser.md`. If Chain < 0.85: STOP and report (no smoke).
 
+### v9.5 (spec §15.15, code ≥ `ksp9: v9.5 …`) — READ FIRST; supersedes the Phase 2 / 2b instructions below where
+they differ
+P2 failed (clean 12 % vs 66 %) because Stage 1 kept training the HSMM (σ_s 1.1 → 7.1, static 0.92). Now: the HSMM is
+fitted in Stage 0 only and FIXED in Stage 1 (`encoder.hsmm_trainable_stage1: off`; `on` = P2 ablation); the Stage 1
+loss is L_diff alone (`ksp9_train.stage1_event_losses: off`; w_diff = 1 from the start; β frozen for the first 10 %
+as before); Stage 1 loads no partner except 5 % of batches for the no-grad diagnostics (`data.partner: false`,
+`partner_diag_prob: 0.05`; geo_dp_within etc. are averaged over those steps, `<key>_n` = count per log row).
+
+**A. v9.5 smoke — g0–5 now** (online, `full` patch space with the validated 16-d localiser of P1h; init = the v92c
+Stage 0 HSMM):
+```
+$PY $CODE/tools/ksp9/train_ksp9.py --config ksp9_chain_smoke_v95 --suite chain --out $RUNS/k9_s1v95_chain_smoke \
+  --bpp-root $BPP_ROOT --plan <chain plan> --sidecar <chain sidecar> --data-root $DATA256 --world-size 6 \
+  --init-checkpoint $RUNS/k9_s0v92c_chain/checkpoints/latest.ckpt --stop-after-epoch 2
+accelerate launch --num_processes 6 $CODE/tools/ksp9/train_ksp9.py --worker --out $RUNS/k9_s1v95_chain_smoke
+```
+Resolved config check: `patch_space: full`, `localizer_proj_dim: 16`, `world_source: online`, `world_vit:
+frozen_copy`, `world_proj: fixed`, `world_augment: off`, `localizer_metric: task_weighted`, `localizer_phase:
+static_only`, `hsmm_trainable_stage1: off`, `stage1_event_losses: off`, `partner: false`. Train log: `l_seq` /
+`l_static` / `l_inv` = 0, `w_diff` = 1, `sigma_s` / `sigma_c` / `p_pt` / `p_tp` CONSTANT (= the v92c values), report
+`step_seconds` and the `t_*` profile fields (expect a lower step time than P2).
+G-a′ at step 500 (`k9_gate_b.py --ga-prime-only`, ≥ 0.75; it weights the rows by `geo_dp_within_n`). At the end of
+epoch 2: first-order check **"stage 1 reached" ≥ 90 %** (BPP 95 %) on held-out Chain clean, then the G-b trio (clean ≥
+BPP@2ep − 2, β > 0.1, inserted-chunk attention < 0.10) and the inference step time (below).
+**B. P2 diagnostics — g6 / g7, in parallel, no retraining** (P2 smoke checkpoint `epoch_0002_ema.ckpt`, held-out
+Chain clean, `--seed 2 --n-inits 50`, 500 episodes each, the usual ksp9 eval flags):
+`eval_run.py … --ksp9-eval-beta 0` (attention bias off) and `eval_run.py … --ksp9-hsmm-from
+$RUNS/k9_s0v92c_chain/checkpoints/latest.ckpt` (Stage 0 HSMM swapped in; world branch and the rest unchanged).
+Report success, stage-1-reached, β, query static fraction and ρ_t from the trace → `results/K9_P2b_diag.md`.
+**C. Inference step time (the G-b step-time criterion, §15.15.5):** add `--ksp9-time-inference` to one clean eval of
+the v9 checkpoint and to one of the BPP R1@256 Chain checkpoint, same runner settings, same GPU
+(`inference_times.json`); `k9_gate_b.py … --infer-eval <v9 eval> --bpp-infer-eval <bpp eval>` gates the median ratio
+≤ 1.25. The training step-time ratio is reported only, and only vs a BPP run with the same number of GPUs.
+**D. proj line (Phase 2b with 64-d):** build the 64-d cache (`cache_world_features.py build … --localizer-proj-dim 64
+--cache-root /data/guanchenhao/ts_bpp/data/world_cache_v95_p64`, ≈ 25 KB/frame, ≈ 70 GB; manifest; verify with the
+same `--localizer-proj-dim 64`) → Stage 0 proj-64 (`--config ksp9_stage0` → `$RUNS/k9_s0v95p64_{chain,comb}`) →
+G-a on those (`--world-cache …/world_cache_v95_p64`) = **P1i′, must pass Chain/Combination frac(|p* − p_obj| ≤
+0.25) ≥ 0.85** (+ the other P1h gates) → `results/K9_P1i2_proj64.md`. Main runs (`ksp9_chain` / `ksp9_combination`,
+cache, proj-64, Stage 1 = L_diff only) warm-start from `k9_s0v95p64_*`.
+
 ### Phase 2 — Stage 1 Chain 2-epoch smoke → gate G-a′ (step 500) → gate G-b (≈ 12 GPU·h)
 **v9.4 (spec §15.13, code ≥ `ksp9: v9.4 …`): the world branch is a frozen measurement.** P2a collapsed because the
 world features were trainable (`world_proj: trainable` + the shared, L_diff-trained content ViT). Now the world

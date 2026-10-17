@@ -7,7 +7,9 @@
                   smoke checkpoint; per trial mean over policy calls of (mass on prompt_inserted_chunks / chunk mass)
   overshoot       k* overshoot rate on held-out partner demos (tools/ksp9/k9_gate_a.py run on the smoke checkpoint,
                   test split; falls back to the train split)                                   # FABLE-REVIEW
-  step_time_ratio median step_seconds (ksp9 log) / median step_seconds of the bpp_r1_regression run on the same GPUs
+  step_time_ratio §15.15.5: INFERENCE step time - median per-control-cycle policy forward (eval_run
+                  --ksp9-time-inference, same runner, same GPU) of the v9 checkpoint / of the BPP R1@256 Chain checkpoint
+                  (<= 1.25); the training step-time ratio is reported only, and only vs a same-GPU-count BPP run
   G-a' (§15.12, --ga-prime-only, run at step 500 of the smoke): mean geo_dp_within of the first 500 Stage 1 steps
                   (training batches) >= 0.75; geo_dp_within_obj reported when the object sidecar is configured
 
@@ -78,6 +80,9 @@ def main():
     ap.add_argument('--bpp-clean-eval', type=Path)
     ap.add_argument('--pause-eval', type=Path)
     ap.add_argument('--gate-a-json', type=Path)
+    ap.add_argument('--infer-eval', type=Path, help='v9 eval dir run with eval_run --ksp9-time-inference')
+    ap.add_argument('--bpp-infer-eval', type=Path,
+                    help='BPP R1@256 Chain checkpoint eval dir with --ksp9-time-inference (same runner, same GPU)')
     args = ap.parse_args()
     from ksp9 import diagnostics as G
     log = read_log(args.smoke_run)
@@ -88,8 +93,8 @@ def main():
                        dict(passed=gp['passed'], checks=dict(geo_dp_within=gp['passed']), thresholds=G.GA_PRIME))
         print(json.dumps(gp, indent=2))
         return
-    missing = [a for a in ('bpp_ref_run', 'clean_eval', 'bpp_clean_eval', 'pause_eval', 'gate_a_json')
-               if getattr(args, a) is None]
+    missing = [a for a in ('bpp_ref_run', 'clean_eval', 'bpp_clean_eval', 'pause_eval', 'gate_a_json', 'infer_eval',
+                           'bpp_infer_eval') if getattr(args, a) is None]
     if missing:
         ap.error(f'G-b needs {missing}')
     ref = read_log(args.bpp_ref_run)
@@ -100,9 +105,28 @@ def main():
     # v9.2 §15.9: the continuous dp overshoot (G-a dp_ref) replaces the integer k* overshoot when present
     over = next((ga[k] for k in ('test_dp_overshoot', 'train_dp_overshoot', 'test_overshoot', 'train_overshoot')
                  if ga.get(k) is not None), None)
+    # §15.15.5: the gated step time is the INFERENCE step time (per-control-cycle policy forward, same runner, same
+    # GPU, v9 vs the BPP R1@256 Chain checkpoint); the training step time is reported only, and only against a BPP
+    # run with the same number of GPUs
+    inf, inf_ref = (json.loads((d / 'inference_times.json').read_text()) for d in (args.infer_eval, args.bpp_infer_eval))
+    same_gpu = inf.get('gpu') == inf_ref.get('gpu')
+    def world_size(run):
+        for name in ('preparation.json', 'run.json'):
+            if (run / name).exists():
+                v = json.loads((run / name).read_text()).get('world_size')
+                if v is not None:
+                    return int(v)
+        return None
+    ws, ws_ref = world_size(args.smoke_run), world_size(args.bpp_ref_run)
+    train_ratio = (float(np.median(st) / np.median(st_ref)) if st and st_ref and ws is not None and ws == ws_ref
+                   else None)
     stats = dict(clean=success_pct(args.clean_eval), bpp_clean_2ep=success_pct(args.bpp_clean_eval),
                  beta=float(np.mean([r['beta_value'] for r in tail])), inserted_mass=inserted_mass(args.pause_eval),
-                 overshoot=over, step_time_ratio=float(np.median(st) / np.median(st_ref)) if st and st_ref else None,
+                 overshoot=over,
+                 step_time_ratio=float(inf['median_s'] / inf_ref['median_s']) if same_gpu else None,
+                 infer_median_s=inf['median_s'], infer_median_s_bpp=inf_ref['median_s'], infer_gpu=inf.get('gpu'),
+                 infer_gpu_bpp=inf_ref.get('gpu'),
+                 train_step_time_ratio_report_only=train_ratio, train_world_size=ws, train_world_size_bpp=ws_ref,
                  K_last=float(np.mean([r['K'] for r in tail if 'K' in r])) if tail else None,
                  ga_prime_geo_dp_within=gp['geo_dp_within'], ga_prime_geo_dp_within_obj=gp['geo_dp_within_obj'])
     gate = G.gate_b(stats)

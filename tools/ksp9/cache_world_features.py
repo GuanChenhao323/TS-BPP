@@ -13,6 +13,7 @@ sha256 into <cache_root>/manifest.json (the data path uses the cache only when t
 
 usage:
   cache_world_features.py build    --checkpoint CKPT --bpp-root BPP --data-root DATA256 --cache-root OUT \
+                                   --localizer-proj-dim 64 \
                                    [--files-glob 'GLOB'] [--shard I --num-shards N] [--batch 128] [--device cuda:0]
   cache_world_features.py manifest --checkpoint CKPT --bpp-root BPP --cache-root OUT
   cache_world_features.py verify   --checkpoint CKPT --bpp-root BPP --data-root DATA256 --cache-root OUT \
@@ -52,6 +53,10 @@ def load(args):
     if not getattr(enc, 'world_vit_frozen_copy', False):
         raise SystemExit('the checkpoint\'s encoder has no frozen world ViT copy (world_vit: frozen_copy, v9.4)')
     enc.ksp9_cfg['patch_space'] = 'proj'                      # the cacheable patch space
+    # §15.15.6: the projection width comes from the CLI / the run config, never from the checkpoint
+    enc.ksp9_cfg['localizer_proj_dim'] = int(args.localizer_proj_dim)
+    enc._loc_R_cache = None
+    enc._cache_sig_digest = None
     policy.eval().to(args.device)
     return policy, enc, None
 
@@ -175,6 +180,9 @@ def main():
     ap.add_argument('--shard', type=int, default=0)
     ap.add_argument('--num-shards', type=int, default=1)
     ap.add_argument('--batch', type=int, default=128)
+    ap.add_argument('--localizer-proj-dim', type=int, required=True,
+                    help='per-patch projection width (must equal encoder.localizer_proj_dim of the runs using the cache; '
+                         '64 for the v9.5 proj line)')
     ap.add_argument('--device', default='cuda:0')
     ap.add_argument('--demos', type=int, default=3)
     ap.add_argument('--random-frames', type=int, default=50)
