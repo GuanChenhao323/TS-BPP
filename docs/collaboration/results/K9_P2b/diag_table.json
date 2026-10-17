@@ -1,0 +1,98 @@
+{
+ "BPP@2ep": {
+  "mean": 0.66,
+  "lo": 0.622,
+  "hi": 0.696,
+  "succ": 330,
+  "n": 500,
+  "stage1": 0.95,
+  "beta": null,
+  "static": null,
+  "rho": null,
+  "pend": null,
+  "per": {
+   "open_the_middle_drawer_of_the_cabinet_an": 0.82,
+   "open_the_top_drawer_and_then_put_the_win": 0.6,
+   "push_the_plate_to_the_front_of_the_stove": 0.16,
+   "put_the_bowl_on_the_plate_and_then_put_t": 0.52,
+   "put_the_bowl_on_top_of_the_cabinet_and_t": 0.8,
+   "put_the_cream_cheese_on_the_plate_and_th": 0.72,
+   "put_the_cream_cheese_on_top_of_the_cabin": 0.7,
+   "put_the_wine_bottle_in_front_of_the_stov": 0.7,
+   "put_the_wine_bottle_on_the_rack_and_then": 0.58,
+   "turn_on_the_stove_and_then_put_the_bowl_": 1.0
+  }
+ },
+ "P2 as is": {
+  "mean": 0.12,
+  "lo": 0.094,
+  "hi": 0.146,
+  "succ": 60,
+  "n": 500,
+  "stage1": 0.664,
+  "beta": 2.371795892715454,
+  "static": 0.7915652173913044,
+  "rho": 0.09830052451684605,
+  "pend": 0.8152444203607738,
+  "per": {
+   "open_the_middle_drawer_of_the_cabinet_an": 0.08,
+   "open_the_top_drawer_and_then_put_the_win": 0.26,
+   "push_the_plate_to_the_front_of_the_stove": 0.02,
+   "put_the_bowl_on_the_plate_and_then_put_t": 0.02,
+   "put_the_bowl_on_top_of_the_cabinet_and_t": 0.02,
+   "put_the_cream_cheese_on_the_plate_and_th": 0.14,
+   "put_the_cream_cheese_on_top_of_the_cabin": 0.16,
+   "put_the_wine_bottle_in_front_of_the_stov": 0.0,
+   "put_the_wine_bottle_on_the_rack_and_then": 0.08,
+   "turn_on_the_stove_and_then_put_the_bowl_": 0.42
+  }
+ },
+ "(a) beta=0": {
+  "mean": 0.116,
+  "lo": 0.09,
+  "hi": 0.142,
+  "succ": 58,
+  "n": 500,
+  "stage1": 0.662,
+  "beta": 0.0,
+  "static": 0.7828260869565218,
+  "rho": 0.1028367374331574,
+  "pend": 0.8154759246921167,
+  "per": {
+   "open_the_middle_drawer_of_the_cabinet_an": 0.02,
+   "open_the_top_drawer_and_then_put_the_win": 0.26,
+   "push_the_plate_to_the_front_of_the_stove": 0.0,
+   "put_the_bowl_on_the_plate_and_then_put_t": 0.0,
+   "put_the_bowl_on_top_of_the_cabinet_and_t": 0.04,
+   "put_the_cream_cheese_on_the_plate_and_th": 0.1,
+   "put_the_cream_cheese_on_top_of_the_cabin": 0.16,
+   "put_the_wine_bottle_in_front_of_the_stov": 0.04,
+   "put_the_wine_bottle_on_the_rack_and_then": 0.06,
+   "turn_on_the_stove_and_then_put_the_bowl_": 0.48
+  }
+ },
+ "(b) Stage 0 HSMM": {
+  "mean": 0.134,
+  "lo": 0.108,
+  "hi": 0.162,
+  "succ": 67,
+  "n": 500,
+  "stage1": 0.696,
+  "beta": 2.371795892715454,
+  "static": 0.5338695652173913,
+  "rho": 0.20881619516605132,
+  "pend": 1.036117028163746,
+  "per": {
+   "open_the_middle_drawer_of_the_cabinet_an": 0.02,
+   "open_the_top_drawer_and_then_put_the_win": 0.36,
+   "push_the_plate_to_the_front_of_the_stove": 0.0,
+   "put_the_bowl_on_the_plate_and_then_put_t": 0.0,
+   "put_the_bowl_on_top_of_the_cabinet_and_t": 0.08,
+   "put_the_cream_cheese_on_the_plate_and_th": 0.18,
+   "put_the_cream_cheese_on_top_of_the_cabin": 0.16,
+   "put_the_wine_bottle_in_front_of_the_stov": 0.02,
+   "put_the_wine_bottle_on_the_rack_and_then": 0.08,
+   "turn_on_the_stove_and_then_put_the_bowl_": 0.44
+  }
+ }
+}
