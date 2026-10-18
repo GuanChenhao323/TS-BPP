@@ -1,0 +1,1 @@
+{"files": 495, "total_frames": 2814489, "signature": {"version": 1, "world_vit_hash": "42a9f5aa405a32509bf27d628d060e87e2cfc85a79c108d0a99834bc164d1580", "world_proj": "fixed", "fixed_layout_dim": 256, "fixed_seed": 0, "patch_space": "proj", "localizer_proj_dim": 16, "localizer_proj_seed": 0, "transform": "eval", "image_key": "agentview_world_256"}}

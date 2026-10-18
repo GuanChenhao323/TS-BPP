@@ -16,7 +16,8 @@ from behavior_prompting.common.pytorch_util import add_batch_dim
 from behavior_prompting.train_network.dataset.batched_dataset import BatchedByTaskDataset
 from behavior_prompting.train_network.dataset.libero_replay_image_dataset import LiberoReplayImageDataset
 
-from .canonical_libero_dataset import CanonicalLiberoDataset
+from .canonical_libero_dataset import (PROMPT_ONLY_META, CanonicalLiberoDataset, EmptyCanonicalValidationDataset,
+                                       prompt_choice_weights)
 
 
 _shared_batch_scope = ContextVar("tsbpp_shared_prompt_batch_scope", default=False)
@@ -58,6 +59,8 @@ class BatchPairedCanonicalDataset(CanonicalLiberoDataset):
         super().__init__(only_prompt=only_prompt, strict_distinct_episode=not only_prompt, **kwargs)
 
     def get_validation_dataset(self):
+        if self._constructor["expected_val_demos"] == 0:
+            return EmptyCanonicalValidationDataset(self)
         arguments = dict(self._constructor)
         arguments.update(only_prompt=False, strict_distinct_episode=True)
         return CanonicalLiberoDataset(role="val", **arguments)
@@ -89,7 +92,17 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
     Randomness uses the same torch worker/global RNG as native prompt choice
     and the original DataLoader configuration. R1 consumes draws in the new
     prompt-first order; it does not claim identical random pairs to R0.
+
+    KSP generated data (opt-in, see KSP_INTEGRATION.md): prompt-only segments
+    are never query rows; with ``prompt_only_prompt_prob`` set on the datasets
+    and both pools present for a task, the prompt is drawn with
+    ``torch.multinomial`` over natural vs prompt-only pools instead of the
+    uniform ``torch.randint`` (same torch RNG). Subclasses that override
+    ``__getitem__`` must draw through ``_choose_prompt`` and set
+    ``supports_weighted_prompt_choice = True`` to be used with weighting.
     """
+
+    supports_weighted_prompt_choice = False
 
     def __init__(self, dataset, dataloader_config, shape_meta, balanced, prompt_dataset=None):
         if (not isinstance(dataset, BatchPairedCanonicalDataset) or dataset.only_prompt
@@ -114,6 +127,12 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
         self._prompt_mask = prompt_dataset.sampler.mask.copy()
         is_ec = replay.is_task_error_correction
         self._is_ec = None if is_ec is None else np.asarray(is_ec).copy()
+        prompt_only = replay.meta.get(PROMPT_ONLY_META)
+        self._is_prompt_only = None if prompt_only is None else np.asarray(prompt_only, dtype=np.bool_).copy()
+        prompt_prob = getattr(dataset, "prompt_only_prompt_prob", None)
+        if getattr(prompt_dataset, "prompt_only_prompt_prob", None) != prompt_prob:
+            raise ValueError("Query and prompt views disagree on prompt_only_prompt_prob")
+        self._prompt_weights = {}
         minimum = self.dataloader_config["batch_size"] if self.dataloader_config.get("drop_last", False) else 1
         for task_name, query_subset in self.datasets.items():
             query_indices = np.asarray(query_subset.indices, dtype=np.int64)
@@ -124,6 +143,8 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
                     or len(np.unique(task_uids[query_episodes])) != 1):
                 raise ValueError(f"Task {task_name!r} has invalid query task/role/mask metadata")
             task_uid = task_uids[query_episodes[0]]
+            if self._is_prompt_only is not None and self._is_prompt_only[query_tasks].any():
+                raise ValueError(f"Task {task_uid!r} has prompt-only segments among its query rows")
             if task_name not in self.prompt_datasets:
                 raise ValueError(f"Task {task_uid!r} has no prompt view in role {dataset.role!r}")
             prompt_indices = np.asarray(self.prompt_datasets[task_name].indices, dtype=np.int64)
@@ -153,6 +174,28 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
                         f"drop_last={self.dataloader_config.get('drop_last', False)}"
                     )
             self._plans[task_name] = (query_indices, query_episodes, prompt_indices, prompt_episodes)
+            if self._is_prompt_only is not None:
+                weights = prompt_choice_weights(
+                    self._is_prompt_only[self._prompt_indices[prompt_indices]], prompt_prob)
+                if weights is not None:
+                    self._prompt_weights[task_name] = torch.from_numpy(weights)
+        if (self._prompt_weights and type(self).__getitem__ is not CrossEpisodeBatchedByTaskDataset.__getitem__
+                and not type(self).supports_weighted_prompt_choice):
+            raise ValueError(
+                f"{type(self).__name__} overrides __getitem__ without weighted prompt support; draw the prompt "
+                "with self._choose_prompt(task_name) and set supports_weighted_prompt_choice = True"
+            )
+
+    def _choose_prompt(self, task_name):
+        """Index into the task's plan prompt arrays, drawn with the torch RNG.
+
+        Uniform torch.randint (the unchanged R1 draw) unless weighted prompt
+        choice applies to this task.
+        """
+        weights = self._prompt_weights.get(task_name)
+        if weights is None:
+            return torch.randint(0, len(self._plans[task_name][2]), (1,)).item()
+        return torch.multinomial(weights, 1).item()
 
     def _check_snapshot(self):
         dataset, prompts = self.dataset, self.prompt_dataset
@@ -171,7 +214,7 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
         self._check_snapshot()
         task_name = self.dataset_index_to_task_name[idx]
         query_indices, query_episodes, prompt_indices, prompt_episodes = self._plans[task_name]
-        choice = torch.randint(0, len(prompt_indices), (1,)).item()
+        choice = self._choose_prompt(task_name)
         prompt_episode = prompt_episodes[choice]
         prompt_uid = self._episode_uids[prompt_episode]
         # Compare UIDs once per episode, not long strings for every frame.

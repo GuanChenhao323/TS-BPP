@@ -1,0 +1,25 @@
+{
+  "P3": {
+    "triggered": 426,
+    "applied": 426,
+    "RSR": {
+      "mean": 0.176056338028169,
+      "lo": 0.1431924882629108,
+      "hi": 0.2112676056338028,
+      "n": 426,
+      "n_boot": 10000,
+      "stratified": true,
+      "successes": 75,
+      "trials": 426
+    },
+    "time_to_recovery_s": {
+      "mean": 6.051724137931034,
+      "lo": 5.28229525862069,
+      "hi": 6.875872844827587,
+      "n": 116,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "recovered_stage_fraction": 0.27230046948356806
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "P2": {
+    "triggered": 438,
+    "applied": 295,
+    "RSR": {
+      "mean": 0.27796610169491526,
+      "lo": 0.23389830508474577,
+      "hi": 0.3254237288135593,
+      "n": 295,
+      "n_boot": 10000,
+      "stratified": true,
+      "successes": 82,
+      "trials": 295
+    },
+    "time_to_recovery_s": {
+      "mean": 4.0340625,
+      "lo": 3.34375,
+      "hi": 4.772203125,
+      "n": 160,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "recovered_stage_fraction": 0.5423728813559322
+  },
+  "k8_e0_bppcomb_P2_8cm.claim": {
+    "triggered": 0,
+    "applied": 0
+  }
+}

@@ -2,7 +2,7 @@
 
 Read train/val joint/state arrays and XML metadata only. No RGB/action payloads,
 test tasks, training, normalizer fitting, labels, downloads or source writes.
-Whole-task rejection preserves the published 20 train / 5 val quota.
+Whole-task rejection preserves the plan's published train / val quota (default 20 / 5).
 """
 import argparse
 from collections import Counter
@@ -17,7 +17,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "implementation"))
 from tsbpp.source_stratum_contract import EVIDENCE_TYPE, PROTOCOL_ASSUMPTION, matching_strata, check_lowdim_evidence
-from audit_canonical_train_joint_time import audit_demo, expected_dt, freeze_train_sources, identity, now, save_json
+from audit_canonical_train_joint_time import (audit_demo, expected_dt, freeze_train_sources, identity, now,
+                                              plan_role_quotas, save_json)
 from causal_time_sidecar import post_action_indices, SCHEMA_VERSION
 
 
@@ -38,8 +39,8 @@ def text(value):
 
 def freeze_roles(plan_path, canonical_root):
     plan = json.loads(plan_path.read_text())
-    if (plan["train_demos_per_task"], plan["validation_demos_per_task"]) != (20, 5):
-        raise ValueError("Require the approved 20 train / 5 val quota")
+    quotas = plan_role_quotas(plan)
+    total = sum(quotas.values())
     snapshot = freeze_train_sources(plan_path, canonical_root)
     accepted = []
     for item in snapshot["files"]:
@@ -52,21 +53,21 @@ def freeze_roles(plan_path, canonical_root):
             episodes = record["episodes"]
             if (record.get("canonical_published") is not True
                     or Path(record["canonical_path"]).resolve() != Path(item["path"]).resolve()
-                    or Counter(e["role"] for e in episodes) != {"train": 20, "val": 5}
-                    or len({e["episode_uid"] for e in episodes}) != 25
-                    or len({e["demo_key"] for e in episodes}) != 25
+                    or dict(Counter(e["role"] for e in episodes)) != quotas
+                    or len({e["episode_uid"] for e in episodes}) != total
+                    or len({e["demo_key"] for e in episodes}) != total
                     or record["selection"]["partitions"].get("test", [])
                     or any(e["episode_uid"] != item["task_uid"] + "::" + e["demo_key"] for e in episodes)):
                 raise ValueError("Published canonical identity or exact train/val roles differ")
             for role in ("train", "val"):
-                if sorted(e["demo_key"] for e in episodes if e["role"] == role) != sorted(record["selection"]["partitions"][role]):
+                if sorted(e["demo_key"] for e in episodes if e["role"] == role) != sorted(record["selection"]["partitions"].get(role, [])):
                     raise ValueError("Published role partition differs from episode records")
             item.update(split="train", episodes=episodes)
             accepted.append(item)
         except Exception as exc:
             snapshot["rejected"].append({"manifest": item["manifest_path"], "error": f"{type(exc).__name__}: {exc}"})
     snapshot["files"] = accepted
-    snapshot["episode_role_quotas"] = {"train": 20, "val": 5}
+    snapshot["episode_role_quotas"] = {"train": plan["train_demos_per_task"], "val": plan["validation_demos_per_task"]}
     snapshot["role_freeze_completed_utc"] = now()
     return snapshot
 
@@ -165,7 +166,8 @@ def generate(plan_path, canonical_root, reviewed_path, out, *, expected_reviewed
               "planned_train_tasks": snapshot["planned_train_files"], "unpublished_train_tasks": snapshot["unpublished_at_start"],
               "snapshot_rejected": snapshot["rejected"], "accepted_tasks": [], "rejected_tasks": [],
               "role_counts": Counter(), "query_count": 0, "exact_joint_pairs": Counter(), "stratum_role_counts": Counter()}
-    print(f"FROZEN {len(snapshot['files'])} TRAIN files; 20 train + 5 val each", flush=True)
+    quotas = snapshot["episode_role_quotas"]
+    print(f"FROZEN {len(snapshot['files'])} TRAIN files; {quotas['train']} train + {quotas['val']} val each", flush=True)
     with (out / "time_evidence.jsonl").open("x") as evidence_stream, (out / "episodes.jsonl").open("x") as episodes_stream, (out / "rejected_evidence.jsonl").open("x") as rejected_stream:
         for index, item in enumerate(snapshot["files"]):
             try:
@@ -174,7 +176,7 @@ def generate(plan_path, canonical_root, reviewed_path, out, *, expected_reviewed
                 if rejected:
                     for row in rows:
                         rejected_stream.write(json_line(row) + "\n")
-                    raise ValueError(f"{len(rejected)} episode(s) failed; whole task excluded to preserve 20/5 roles")
+                    raise ValueError(f"{len(rejected)} episode(s) failed; whole task excluded to preserve the train/val roles")
             except (ValueError, KeyError, OSError) as exc:
                 report["rejected_tasks"].append({"task_uid": item["task_uid"], "error": f"{type(exc).__name__}: {exc}"})
                 continue

@@ -1,0 +1,63 @@
+{
+  "stats": {
+    "checkpoint": "/data/guanchenhao/ts_bpp/runs/k9_s0v92c_comb/checkpoints/latest.ckpt",
+    "world_proj": "fixed",
+    "extractor": "plateau",
+    "world_image": "invisible",
+    "normalize": "prompt",
+    "train_K": {
+      "n": 820,
+      "median": 2.0,
+      "mean": 2.0,
+      "hist": {
+        "2": 820
+      }
+    },
+    "train_jaccard_pause": 0.8914634146341464,
+    "train_jaccard_speed": 0.9349593495934959,
+    "train_teacher_recall": 0.9333748443337484,
+    "train_teacher_precision": 0.9140243902439025,
+    "train_k_acc": 0.8892331525948877,
+    "train_overshoot": 0.0,
+    "train_loc_rows": 7746,
+    "train_K_teacher": {
+      "n": 820,
+      "median": 2.0,
+      "mean": 1.9939024390243902,
+      "hist": {
+        "1": 5,
+        "2": 815
+      }
+    },
+    "train_K_exact_match": 0.9939024390243902,
+    "train_jaccard_speed_0_5": 0.9537601626016261,
+    "train_teacher_precision_starts": 0.9853658536585366,
+    "test_K": {
+      "n": 50,
+      "median": 2.0,
+      "mean": 2.0,
+      "hist": {
+        "2": 50
+      }
+    },
+    "test_jaccard_pause": 0.8466666666666666,
+    "test_jaccard_speed": 0.9333333333333335,
+    "test_teacher_recall": 0.97,
+    "test_teacher_precision": 0.97,
+    "test_k_acc": 0.8984375,
+    "test_overshoot": 0.0,
+    "test_loc_rows": 512,
+    "test_K_teacher": {
+      "n": 50,
+      "median": 2.0,
+      "mean": 2.0,
+      "hist": {
+        "2": 50
+      }
+    },
+    "test_K_exact_match": 1.0,
+    "test_jaccard_speed_0_5": 0.9466666666666665,
+    "test_teacher_precision_starts": 1.0
+  },
+  "gate": null
+}

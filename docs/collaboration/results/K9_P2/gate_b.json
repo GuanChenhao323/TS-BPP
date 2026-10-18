@@ -1,0 +1,30 @@
+{
+  "stats": {
+    "clean": 12.0,
+    "bpp_clean_2ep": 66.0,
+    "beta": 2.7985108397727787,
+    "inserted_mass": 0.2156799111777081,
+    "overshoot": 0.14736842105263157,
+    "step_time_ratio": 1.348652240816363,
+    "K_last": 2.0,
+    "ga_prime_geo_dp_within": 0.839734859272583,
+    "ga_prime_geo_dp_within_obj": null
+  },
+  "gate": {
+    "passed": false,
+    "checks": {
+      "clean": false,
+      "beta": true,
+      "inserted_mass": false,
+      "overshoot": true,
+      "step_time": false
+    },
+    "thresholds": {
+      "clean_margin_pt": 2.0,
+      "beta": 0.1,
+      "inserted_mass": 0.1,
+      "overshoot": 0.2,
+      "step_time_ratio": 1.25
+    }
+  }
+}

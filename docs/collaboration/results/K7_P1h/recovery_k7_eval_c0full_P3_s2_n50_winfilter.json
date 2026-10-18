@@ -1,0 +1,25 @@
+{
+  "P3+win_filter": {
+    "triggered": 466,
+    "applied": 466,
+    "RSR": {
+      "mean": 0.09227467811158799,
+      "lo": 0.06652360515021459,
+      "hi": 0.11802575107296137,
+      "n": 466,
+      "n_boot": 10000,
+      "stratified": true,
+      "successes": 43,
+      "trials": 466
+    },
+    "time_to_recovery_s": {
+      "mean": 7.111440677966102,
+      "lo": 6.245338983050848,
+      "hi": 8.026716101694916,
+      "n": 118,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "recovered_stage_fraction": 0.2532188841201717
+  }
+}

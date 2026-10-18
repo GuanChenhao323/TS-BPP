@@ -1,0 +1,727 @@
+{
+  "clean": {
+    "trials": 500,
+    "failures": 158,
+    "primary": {
+      "place_inaccuracy": 97,
+      "grasp_failure": 41,
+      "other": 7,
+      "wrong_object": 3,
+      "knocked_objects": 1,
+      "stall_timeout": 5,
+      "wrong_place": 4
+    },
+    "flags": {
+      "wrong_object": 3,
+      "step_transition": 0,
+      "grasp_failure": 42,
+      "wrong_place": 4,
+      "place_inaccuracy": 97,
+      "knocked_objects": 6,
+      "stall_timeout": 126,
+      "other": 7
+    },
+    "per_task": {
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5": {
+        "place_inaccuracy": 18,
+        "grasp_failure": 5
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5": {
+        "place_inaccuracy": 14,
+        "other": 5,
+        "grasp_failure": 4,
+        "wrong_object": 3,
+        "knocked_objects": 1,
+        "stall_timeout": 2
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5": {
+        "grasp_failure": 2,
+        "place_inaccuracy": 12
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5": {
+        "wrong_place": 2,
+        "place_inaccuracy": 3,
+        "other": 2,
+        "stall_timeout": 2,
+        "grasp_failure": 2
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5": {
+        "grasp_failure": 20,
+        "place_inaccuracy": 11,
+        "wrong_place": 2
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 11,
+        "grasp_failure": 4
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 14
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5": {
+        "grasp_failure": 2,
+        "place_inaccuracy": 5
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo.hdf5": {
+        "stall_timeout": 1,
+        "place_inaccuracy": 9,
+        "grasp_failure": 2
+      }
+    },
+    "examples": {
+      "place_inaccuracy": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_002",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_005",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_009"
+      ],
+      "grasp_failure": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_006",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_011",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_022"
+      ],
+      "other": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_003",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_023",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_024"
+      ],
+      "wrong_object": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_014",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_016",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_027"
+      ],
+      "knocked_objects": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_018"
+      ],
+      "stall_timeout": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_034",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_043",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_027"
+      ],
+      "wrong_place": [
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_009",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_017",
+        "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo/init_012"
+      ]
+    }
+  },
+  "P2": {
+    "trials": 500,
+    "failures": 351,
+    "primary": {
+      "wrong_place": 27,
+      "grasp_failure": 43,
+      "stall_timeout": 57,
+      "place_inaccuracy": 86,
+      "other": 104,
+      "wrong_object": 10,
+      "knocked_objects": 24
+    },
+    "flags": {
+      "wrong_object": 10,
+      "step_transition": 0,
+      "grasp_failure": 46,
+      "wrong_place": 27,
+      "place_inaccuracy": 87,
+      "knocked_objects": 34,
+      "stall_timeout": 189,
+      "other": 104
+    },
+    "per_task": {
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5": {
+        "wrong_place": 12,
+        "grasp_failure": 12,
+        "stall_timeout": 7,
+        "place_inaccuracy": 14,
+        "other": 3
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5": {
+        "place_inaccuracy": 11,
+        "other": 6,
+        "grasp_failure": 6,
+        "wrong_object": 2,
+        "stall_timeout": 2
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5": {
+        "other": 13,
+        "wrong_object": 4,
+        "stall_timeout": 4,
+        "place_inaccuracy": 6,
+        "knocked_objects": 10,
+        "grasp_failure": 3,
+        "wrong_place": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5": {
+        "knocked_objects": 11,
+        "other": 16,
+        "stall_timeout": 6,
+        "grasp_failure": 1,
+        "wrong_place": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5": {
+        "place_inaccuracy": 17,
+        "grasp_failure": 12,
+        "wrong_object": 2,
+        "stall_timeout": 4,
+        "other": 9,
+        "wrong_place": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5": {
+        "wrong_place": 4,
+        "other": 22,
+        "stall_timeout": 1,
+        "grasp_failure": 4,
+        "knocked_objects": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 14
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 14
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5": {
+        "stall_timeout": 14,
+        "other": 17,
+        "wrong_place": 7,
+        "place_inaccuracy": 8,
+        "grasp_failure": 3,
+        "wrong_object": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo.hdf5": {
+        "other": 18,
+        "wrong_object": 1,
+        "stall_timeout": 19,
+        "grasp_failure": 2,
+        "knocked_objects": 2,
+        "place_inaccuracy": 2,
+        "wrong_place": 1
+      }
+    },
+    "examples": {
+      "wrong_place": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_000",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_010",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_022"
+      ],
+      "grasp_failure": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_001",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_006",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_007"
+      ],
+      "stall_timeout": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_002",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_008",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_014"
+      ],
+      "place_inaccuracy": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_003",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_004",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_009"
+      ],
+      "other": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_005",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_034",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_036"
+      ],
+      "wrong_object": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_014",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_018",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_002"
+      ],
+      "knocked_objects": [
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_009",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_010",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_013"
+      ]
+    }
+  },
+  "mixed": {
+    "trials": 500,
+    "failures": 251,
+    "primary": {
+      "place_inaccuracy": 122,
+      "grasp_failure": 72,
+      "other": 14,
+      "stall_timeout": 10,
+      "wrong_object": 9,
+      "wrong_place": 22,
+      "knocked_objects": 2
+    },
+    "flags": {
+      "wrong_object": 9,
+      "step_transition": 0,
+      "grasp_failure": 74,
+      "wrong_place": 22,
+      "place_inaccuracy": 123,
+      "knocked_objects": 32,
+      "stall_timeout": 199,
+      "other": 14
+    },
+    "per_task": {
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5": {
+        "place_inaccuracy": 11,
+        "grasp_failure": 3,
+        "other": 1,
+        "stall_timeout": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5": {
+        "other": 11,
+        "grasp_failure": 7,
+        "place_inaccuracy": 2,
+        "wrong_object": 4
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5": {
+        "grasp_failure": 3,
+        "place_inaccuracy": 14,
+        "wrong_place": 1,
+        "stall_timeout": 1,
+        "knocked_objects": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5": {
+        "wrong_place": 2,
+        "knocked_objects": 1,
+        "place_inaccuracy": 1,
+        "grasp_failure": 7,
+        "wrong_object": 2,
+        "other": 1,
+        "stall_timeout": 2
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5": {
+        "wrong_place": 9,
+        "grasp_failure": 19,
+        "other": 1,
+        "place_inaccuracy": 13,
+        "stall_timeout": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5": {
+        "grasp_failure": 9,
+        "stall_timeout": 1,
+        "wrong_place": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 28,
+        "grasp_failure": 5,
+        "stall_timeout": 2,
+        "wrong_place": 2
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 32,
+        "wrong_object": 1,
+        "stall_timeout": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5": {
+        "grasp_failure": 19,
+        "place_inaccuracy": 14,
+        "wrong_place": 7
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo.hdf5": {
+        "wrong_object": 2,
+        "place_inaccuracy": 7,
+        "stall_timeout": 1
+      }
+    },
+    "examples": {
+      "place_inaccuracy": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_002",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_005",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_006"
+      ],
+      "grasp_failure": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_014",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_034",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_044"
+      ],
+      "other": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_019",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_000",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_003"
+      ],
+      "stall_timeout": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_023",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_014",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_027"
+      ],
+      "wrong_object": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_008",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_022",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_047"
+      ],
+      "wrong_place": [
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_010",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_000",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_040"
+      ],
+      "knocked_objects": [
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_020",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_005"
+      ]
+    }
+  },
+  "pause_long": {
+    "trials": 500,
+    "failures": 266,
+    "primary": {
+      "place_inaccuracy": 121,
+      "grasp_failure": 44,
+      "other": 29,
+      "stall_timeout": 5,
+      "knocked_objects": 5,
+      "wrong_object": 23,
+      "wrong_place": 39
+    },
+    "flags": {
+      "wrong_object": 23,
+      "step_transition": 0,
+      "grasp_failure": 45,
+      "wrong_place": 39,
+      "place_inaccuracy": 123,
+      "knocked_objects": 72,
+      "stall_timeout": 191,
+      "other": 29
+    },
+    "per_task": {
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5": {
+        "place_inaccuracy": 14,
+        "grasp_failure": 6,
+        "other": 4,
+        "stall_timeout": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5": {
+        "other": 3,
+        "place_inaccuracy": 6,
+        "grasp_failure": 5,
+        "knocked_objects": 1,
+        "wrong_object": 4
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5": {
+        "grasp_failure": 2,
+        "place_inaccuracy": 8,
+        "wrong_place": 16,
+        "other": 2,
+        "wrong_object": 1,
+        "knocked_objects": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5": {
+        "wrong_object": 10,
+        "knocked_objects": 2,
+        "other": 2,
+        "stall_timeout": 1,
+        "place_inaccuracy": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5": {
+        "place_inaccuracy": 14,
+        "wrong_object": 1,
+        "grasp_failure": 15,
+        "wrong_place": 11,
+        "other": 3
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5": {
+        "other": 4,
+        "grasp_failure": 3,
+        "wrong_place": 1,
+        "stall_timeout": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center_demo.hdf5": {
+        "grasp_failure": 2,
+        "place_inaccuracy": 21,
+        "other": 2,
+        "wrong_place": 9,
+        "stall_timeout": 1,
+        "wrong_object": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 35,
+        "wrong_object": 4,
+        "other": 3,
+        "wrong_place": 2,
+        "knocked_objects": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5": {
+        "place_inaccuracy": 16,
+        "grasp_failure": 11,
+        "wrong_object": 1,
+        "other": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo.hdf5": {
+        "other": 5,
+        "stall_timeout": 1,
+        "place_inaccuracy": 6,
+        "wrong_object": 1
+      }
+    },
+    "examples": {
+      "place_inaccuracy": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_001",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_004",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_005"
+      ],
+      "grasp_failure": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_002",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_003",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_010"
+      ],
+      "other": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_015",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_018",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_038"
+      ],
+      "stall_timeout": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_032",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_035",
+        "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo/init_020"
+      ],
+      "knocked_objects": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_008",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_045",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_007"
+      ],
+      "wrong_object": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_015",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_016",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_024"
+      ],
+      "wrong_place": [
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_003",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_009",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_010"
+      ]
+    }
+  },
+  "retry": {
+    "trials": 500,
+    "failures": 223,
+    "primary": {
+      "stall_timeout": 13,
+      "grasp_failure": 61,
+      "place_inaccuracy": 120,
+      "knocked_objects": 2,
+      "other": 13,
+      "wrong_place": 12,
+      "wrong_object": 2
+    },
+    "flags": {
+      "wrong_object": 2,
+      "step_transition": 0,
+      "grasp_failure": 61,
+      "wrong_place": 12,
+      "place_inaccuracy": 121,
+      "knocked_objects": 17,
+      "stall_timeout": 182,
+      "other": 13
+    },
+    "per_task": {
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5": {
+        "stall_timeout": 2,
+        "grasp_failure": 5,
+        "place_inaccuracy": 8,
+        "knocked_objects": 1,
+        "other": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5": {
+        "other": 10,
+        "place_inaccuracy": 9,
+        "stall_timeout": 2,
+        "grasp_failure": 4
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5": {
+        "place_inaccuracy": 13
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5": {
+        "place_inaccuracy": 5,
+        "grasp_failure": 1,
+        "stall_timeout": 3,
+        "other": 1,
+        "knocked_objects": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5": {
+        "place_inaccuracy": 13,
+        "grasp_failure": 21,
+        "stall_timeout": 1,
+        "wrong_place": 5
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5": {
+        "grasp_failure": 6,
+        "stall_timeout": 2,
+        "wrong_place": 2
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center_demo.hdf5": {
+        "wrong_place": 5,
+        "grasp_failure": 5,
+        "place_inaccuracy": 25
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 24
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5": {
+        "grasp_failure": 18,
+        "wrong_object": 1,
+        "place_inaccuracy": 16
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo.hdf5": {
+        "other": 1,
+        "place_inaccuracy": 7,
+        "stall_timeout": 3,
+        "grasp_failure": 1,
+        "wrong_object": 1
+      }
+    },
+    "examples": {
+      "stall_timeout": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_000",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_043",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_017"
+      ],
+      "grasp_failure": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_008",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_019",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_031"
+      ],
+      "place_inaccuracy": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_009",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_010",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_012"
+      ],
+      "knocked_objects": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_022",
+        "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo/init_041"
+      ],
+      "other": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_032",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_000",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_003"
+      ],
+      "wrong_place": [
+        "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo/init_003",
+        "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo/init_006",
+        "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo/init_024"
+      ],
+      "wrong_object": [
+        "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo/init_003",
+        "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo/init_039"
+      ]
+    }
+  },
+  "speed_0.5": {
+    "trials": 500,
+    "failures": 247,
+    "primary": {
+      "place_inaccuracy": 131,
+      "grasp_failure": 53,
+      "other": 20,
+      "knocked_objects": 5,
+      "stall_timeout": 9,
+      "wrong_place": 23,
+      "wrong_object": 6
+    },
+    "flags": {
+      "wrong_object": 6,
+      "step_transition": 0,
+      "grasp_failure": 53,
+      "wrong_place": 23,
+      "place_inaccuracy": 134,
+      "knocked_objects": 57,
+      "stall_timeout": 187,
+      "other": 20
+    },
+    "per_task": {
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo.hdf5": {
+        "place_inaccuracy": 12,
+        "grasp_failure": 5
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo.hdf5": {
+        "grasp_failure": 4,
+        "place_inaccuracy": 10,
+        "other": 3,
+        "knocked_objects": 1,
+        "stall_timeout": 2
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo.hdf5": {
+        "place_inaccuracy": 15,
+        "grasp_failure": 8,
+        "wrong_place": 3,
+        "knocked_objects": 3,
+        "other": 2,
+        "stall_timeout": 1,
+        "wrong_object": 4
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_stove_demo.hdf5": {
+        "other": 5,
+        "stall_timeout": 4,
+        "grasp_failure": 1,
+        "place_inaccuracy": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_in_the_black_bowl_on_the_wooden_cabinet_demo.hdf5": {
+        "grasp_failure": 17,
+        "wrong_place": 14,
+        "place_inaccuracy": 17
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_wooden_cabinet_demo.hdf5": {
+        "grasp_failure": 5,
+        "wrong_place": 1,
+        "other": 2
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_in_the_black_bowl_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 17,
+        "other": 3,
+        "grasp_failure": 5,
+        "knocked_objects": 1,
+        "stall_timeout": 1,
+        "wrong_place": 3,
+        "wrong_object": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_plate_and_place_it_on_the_table_center_demo.hdf5": {
+        "place_inaccuracy": 28,
+        "wrong_object": 1,
+        "grasp_failure": 1,
+        "other": 1,
+        "wrong_place": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_ramekin_demo.hdf5": {
+        "place_inaccuracy": 23,
+        "grasp_failure": 5,
+        "wrong_place": 1
+      },
+      "austinpatel/libero_gen_spatial_combination_hdf5::demonstration_data/libero_spatial_selected_combinations_view/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_between_the_plate_and_the_ramekin_demo.hdf5": {
+        "grasp_failure": 2,
+        "place_inaccuracy": 8,
+        "stall_timeout": 1,
+        "other": 4
+      }
+    },
+    "examples": {
+      "place_inaccuracy": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_002",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_004",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_009"
+      ],
+      "grasp_failure": [
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_006",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_012",
+        "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_cookie_box_demo/init_016"
+      ],
+      "other": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_009",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_018",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_049"
+      ],
+      "knocked_objects": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_028",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_008",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_033"
+      ],
+      "stall_timeout": [
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_034",
+        "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate_demo/init_038",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_018"
+      ],
+      "wrong_place": [
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_007",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_010",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_032"
+      ],
+      "wrong_object": [
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_026",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_028",
+        "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_in_the_black_bowl_next_to_the_ramekin_demo/init_039"
+      ]
+    }
+  }
+}

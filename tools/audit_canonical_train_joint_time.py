@@ -34,6 +34,14 @@ def save_json(path, value):
         stream.write("\n")
 
 
+def plan_role_quotas(plan):
+    """Per-task train/val quotas from the plan; a zero-count role (e.g. val=0) is omitted."""
+    train, val = plan["train_demos_per_task"], plan["validation_demos_per_task"]
+    if any(type(n) is not int for n in (train, val)) or train < 1 or val < 0:
+        raise ValueError("Plan quotas must be integers with train >= 1 and val >= 0")
+    return {role: n for role, n in (("train", train), ("val", val)) if n}
+
+
 def freeze_train_sources(plan_path, canonical_root):
     started = now()
     plan_raw = plan_path.read_bytes()
@@ -69,7 +77,7 @@ def freeze_train_sources(plan_path, canonical_root):
             if stat["bytes"] != record["canonical"]["bytes"] or stat["bytes"] != record["output_bytes"]:
                 raise ValueError("Canonical size differs from published manifest")
             roles = Counter(e["role"] for e in record["episodes"])
-            if roles != {"train": plan["train_demos_per_task"], "val": plan["validation_demos_per_task"]}:
+            if dict(roles) != plan_role_quotas(plan):
                 raise ValueError("Manifest role quotas differ from plan")
             episodes = [e for e in record["episodes"] if e["role"] == "train"]
             if (len({e["episode_uid"] for e in episodes}) != len(episodes)

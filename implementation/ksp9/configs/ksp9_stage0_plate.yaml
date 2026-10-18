@@ -1,0 +1,34 @@
+# ABLATION (§16.1.2): Stage 0 on the non-privileged masked_plate view (for ksp9_chain_smoke_v96_plate).
+# v9.4 (FABLE-REVIEW 18): patch_space proj + world cache; Stage 1 warm-starts from THIS Stage 0 (not v92c).
+# v9.2 Stage 0 warm-up (spec §15): plateau model on FIXED world features (fixed world head, ViT frozen) of
+# robot-invisible renders; only the emission MLP, sigma_s / sigma_c and the switch logits train; beta = 0; no
+# diffusion forward; localisation is the parameter-free geometric one. Losses L_seq + L_static + L_inv.
+# Produces the G-a numbers (tools/ksp9/k9_gate_a.py, §15.4). extractor: gates = the v9.1 Stage 0 (for the record).
+name: ksp9_stage0_plate
+stage: 0
+encoder:                           # spec defaults (prompt_pe task, prompt_proprio none, bias on, world_mask on)
+  prompt_proprio: absolute         # §15.16 (v9.6): BPP's content token; none = the P2 ablation
+  world_proj: fixed                # v9.1 §14.3.2: frozen ViT + fixed pooling / seeded random layout; no trainable head
+  extractor: plateau               # v9.2 §15.3 (gates: v9.1 boundary gates + chord reconstruction)
+  world_image: masked_plate        # §16.1.2 ablation: non-privileged view (robot mask + background plate)
+  world_augment: "off"             # §15.12.A
+  world_vit: frozen_copy           # §15.13 (same weights as v92c: the construction-time ViT)
+  patch_space: full                # ablation runs online (no cache for the plate view)
+  localizer_proj_dim: 16
+train:
+  stage: 0                         # v9.1 defaults: match curriculum (forced monotone 30 % -> adaptive mu), lambda_g 0,
+  log_every: 1                     #   gates init open; mu_eff / matched_cost_median / n_unmatched logged every step
+data:
+  image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
+  aug: {p_aug: 0.5}                # prompt tempo augmentation on D only (D' never augmented)
+  partner: true
+  masks: true                      # still loaded: fallback when a file has no robot-invisible render (loud warning)
+  query_masks: false               # Stage 0 never reads the query rows
+  world_image: masked_plate
+  world_source: online
+dataloader:
+  batch_size: 8                    # FABLE-REVIEW: query rows are unused in Stage 0; 8 instead of 100 cuts IO
+training:
+  num_epochs: 1
+  max_train_steps: 3000            # per rank (x world size prompt pairs); ~1-2 GPU-h on 6 GPUs, measured in Phase 0
+init: null

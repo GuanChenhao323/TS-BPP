@@ -1,0 +1,28 @@
+{
+  "stats": {
+    "K_median_chain": 2.0,
+    "K_median_combination": 2.0,
+    "jaccard": 1.0,
+    "recall": 0.0,
+    "k_acc": 0.8941389104053705,
+    "overshoot": 0.0,
+    "k_acc_heldout": 0.90234375,
+    "overshoot_heldout": 0.0
+  },
+  "gate": {
+    "passed": false,
+    "checks": {
+      "K_chain_gt_combination": false,
+      "jaccard": true,
+      "teacher_recall": false,
+      "k_star_accuracy": true,
+      "overshoot": true
+    },
+    "thresholds": {
+      "jaccard": 0.8,
+      "recall": 0.8,
+      "k_acc": 0.8,
+      "overshoot": 0.15
+    }
+  }
+}

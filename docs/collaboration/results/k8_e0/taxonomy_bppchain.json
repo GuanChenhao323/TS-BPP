@@ -1,0 +1,922 @@
+{
+  "clean": {
+    "trials": 500,
+    "failures": 93,
+    "primary": {
+      "step_transition": 36,
+      "grasp_failure": 6,
+      "place_inaccuracy": 47,
+      "stall_timeout": 3,
+      "wrong_object": 1
+    },
+    "flags": {
+      "wrong_object": 1,
+      "step_transition": 37,
+      "grasp_failure": 12,
+      "wrong_place": 0,
+      "place_inaccuracy": 61,
+      "knocked_objects": 8,
+      "stall_timeout": 85,
+      "other": 0
+    },
+    "per_task": {
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+        "step_transition": 7
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5": {
+        "step_transition": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+        "step_transition": 8,
+        "grasp_failure": 3,
+        "place_inaccuracy": 17
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5": {
+        "place_inaccuracy": 10,
+        "step_transition": 3
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+        "place_inaccuracy": 8,
+        "step_transition": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+        "place_inaccuracy": 6,
+        "step_transition": 2,
+        "grasp_failure": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+        "place_inaccuracy": 5,
+        "step_transition": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "step_transition": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5": {
+        "stall_timeout": 3,
+        "step_transition": 10,
+        "place_inaccuracy": 1,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "wrong_object": 1
+      }
+    },
+    "examples": {
+      "step_transition": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_007",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_008",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_013"
+      ],
+      "grasp_failure": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_001",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_017",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_028"
+      ],
+      "place_inaccuracy": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_002",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_004",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_005"
+      ],
+      "stall_timeout": [
+        "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo/init_000",
+        "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo/init_029",
+        "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo/init_044"
+      ],
+      "wrong_object": [
+        "turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo/init_038"
+      ]
+    }
+  },
+  "P2": {
+    "trials": 500,
+    "failures": 366,
+    "primary": {
+      "grasp_failure": 14,
+      "wrong_object": 24,
+      "step_transition": 275,
+      "other": 19,
+      "wrong_place": 7,
+      "place_inaccuracy": 12,
+      "knocked_objects": 9,
+      "stall_timeout": 6
+    },
+    "flags": {
+      "wrong_object": 24,
+      "step_transition": 294,
+      "grasp_failure": 43,
+      "wrong_place": 17,
+      "place_inaccuracy": 33,
+      "knocked_objects": 59,
+      "stall_timeout": 217,
+      "other": 19
+    },
+    "per_task": {
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+        "grasp_failure": 2,
+        "wrong_object": 4,
+        "step_transition": 26,
+        "other": 3
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5": {
+        "step_transition": 20
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+        "other": 6,
+        "step_transition": 34,
+        "wrong_object": 3,
+        "wrong_place": 2,
+        "place_inaccuracy": 1,
+        "knocked_objects": 2,
+        "stall_timeout": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5": {
+        "step_transition": 42,
+        "wrong_place": 1,
+        "other": 1,
+        "grasp_failure": 2,
+        "place_inaccuracy": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+        "step_transition": 40,
+        "wrong_place": 2,
+        "place_inaccuracy": 4
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+        "step_transition": 29,
+        "place_inaccuracy": 3,
+        "other": 4,
+        "grasp_failure": 6,
+        "knocked_objects": 1,
+        "wrong_object": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+        "step_transition": 34,
+        "place_inaccuracy": 3,
+        "stall_timeout": 1,
+        "grasp_failure": 2,
+        "knocked_objects": 5,
+        "wrong_object": 1,
+        "other": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "step_transition": 12,
+        "stall_timeout": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5": {
+        "stall_timeout": 3,
+        "step_transition": 13,
+        "wrong_place": 1,
+        "grasp_failure": 2,
+        "other": 4
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "wrong_object": 15,
+        "step_transition": 25,
+        "knocked_objects": 1,
+        "wrong_place": 1
+      }
+    },
+    "examples": {
+      "grasp_failure": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_001",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_011",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_028"
+      ],
+      "wrong_object": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_003",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_004",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_014"
+      ],
+      "step_transition": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_005",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_007",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_009"
+      ],
+      "other": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_008",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_023",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_037"
+      ],
+      "wrong_place": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_012",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_023",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_001"
+      ],
+      "place_inaccuracy": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_013",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_039",
+        "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo/init_033"
+      ],
+      "knocked_objects": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_022",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_047",
+        "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo/init_011"
+      ],
+      "stall_timeout": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_041",
+        "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo/init_005",
+        "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo/init_031"
+      ]
+    }
+  },
+  "P3": {
+    "trials": 500,
+    "failures": 412,
+    "primary": {
+      "place_inaccuracy": 18,
+      "wrong_object": 45,
+      "wrong_place": 123,
+      "step_transition": 213,
+      "other": 3,
+      "knocked_objects": 4,
+      "grasp_failure": 6
+    },
+    "flags": {
+      "wrong_object": 45,
+      "step_transition": 224,
+      "grasp_failure": 19,
+      "wrong_place": 323,
+      "place_inaccuracy": 28,
+      "knocked_objects": 69,
+      "stall_timeout": 299,
+      "other": 3
+    },
+    "per_task": {
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+        "place_inaccuracy": 3,
+        "wrong_object": 12,
+        "wrong_place": 15,
+        "step_transition": 5,
+        "other": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5": {
+        "wrong_place": 45,
+        "step_transition": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+        "wrong_object": 7,
+        "wrong_place": 27,
+        "place_inaccuracy": 4,
+        "step_transition": 8,
+        "knocked_objects": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5": {
+        "step_transition": 30,
+        "wrong_place": 4,
+        "knocked_objects": 2,
+        "place_inaccuracy": 7,
+        "grasp_failure": 3
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+        "step_transition": 28,
+        "wrong_place": 2,
+        "wrong_object": 1,
+        "place_inaccuracy": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+        "step_transition": 37,
+        "wrong_place": 5,
+        "wrong_object": 1,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+        "grasp_failure": 1,
+        "step_transition": 29,
+        "wrong_object": 10,
+        "wrong_place": 2,
+        "place_inaccuracy": 3
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "step_transition": 33,
+        "wrong_place": 6,
+        "other": 1,
+        "wrong_object": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5": {
+        "step_transition": 42,
+        "wrong_place": 2,
+        "other": 1,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "wrong_object": 13,
+        "wrong_place": 15
+      }
+    },
+    "examples": {
+      "place_inaccuracy": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_001",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_038",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_048"
+      ],
+      "wrong_object": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_003",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_006",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_011"
+      ],
+      "wrong_place": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_005",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_007",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_009"
+      ],
+      "step_transition": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_008",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_014",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_017"
+      ],
+      "other": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_021",
+        "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo/init_026",
+        "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo/init_005"
+      ],
+      "knocked_objects": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_024",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_029",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_004"
+      ],
+      "grasp_failure": [
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_008",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_022",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_027"
+      ]
+    }
+  },
+  "P4": {
+    "trials": 500,
+    "failures": 396,
+    "primary": {
+      "step_transition": 76,
+      "grasp_failure": 129,
+      "wrong_object": 64,
+      "knocked_objects": 12,
+      "stall_timeout": 99,
+      "other": 11,
+      "wrong_place": 1,
+      "place_inaccuracy": 4
+    },
+    "flags": {
+      "wrong_object": 64,
+      "step_transition": 84,
+      "grasp_failure": 145,
+      "wrong_place": 2,
+      "place_inaccuracy": 15,
+      "knocked_objects": 74,
+      "stall_timeout": 318,
+      "other": 11
+    },
+    "per_task": {
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+        "step_transition": 7,
+        "grasp_failure": 10,
+        "wrong_object": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5": {
+        "knocked_objects": 4,
+        "wrong_object": 32,
+        "grasp_failure": 4,
+        "step_transition": 2,
+        "stall_timeout": 8
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+        "step_transition": 13,
+        "knocked_objects": 6,
+        "wrong_object": 25,
+        "other": 1,
+        "wrong_place": 1,
+        "stall_timeout": 3,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5": {
+        "grasp_failure": 34,
+        "step_transition": 2,
+        "place_inaccuracy": 1,
+        "stall_timeout": 1,
+        "other": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+        "other": 1,
+        "grasp_failure": 16,
+        "step_transition": 13,
+        "place_inaccuracy": 3
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+        "knocked_objects": 1,
+        "other": 2,
+        "grasp_failure": 26,
+        "step_transition": 7,
+        "stall_timeout": 11
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+        "wrong_object": 3,
+        "stall_timeout": 31,
+        "step_transition": 4,
+        "grasp_failure": 7,
+        "other": 4,
+        "knocked_objects": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "stall_timeout": 9,
+        "step_transition": 8,
+        "grasp_failure": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5": {
+        "grasp_failure": 10,
+        "step_transition": 19,
+        "stall_timeout": 11,
+        "other": 2,
+        "wrong_object": 3
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "stall_timeout": 25,
+        "grasp_failure": 19,
+        "step_transition": 1
+      }
+    },
+    "examples": {
+      "step_transition": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_000",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_010",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_013"
+      ],
+      "grasp_failure": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_001",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_003",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_007"
+      ],
+      "wrong_object": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_046",
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_001",
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_002"
+      ],
+      "knocked_objects": [
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_000",
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_020",
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_024"
+      ],
+      "stall_timeout": [
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_006",
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_007",
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_010"
+      ],
+      "other": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_003",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_048",
+        "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo/init_001"
+      ],
+      "wrong_place": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_012"
+      ],
+      "place_inaccuracy": [
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_012",
+        "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo/init_037",
+        "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo/init_043"
+      ]
+    }
+  },
+  "mixed": {
+    "trials": 500,
+    "failures": 148,
+    "primary": {
+      "step_transition": 85,
+      "other": 2,
+      "grasp_failure": 9,
+      "place_inaccuracy": 37,
+      "wrong_place": 7,
+      "stall_timeout": 5,
+      "wrong_object": 3
+    },
+    "flags": {
+      "wrong_object": 3,
+      "step_transition": 87,
+      "grasp_failure": 14,
+      "wrong_place": 9,
+      "place_inaccuracy": 52,
+      "knocked_objects": 15,
+      "stall_timeout": 106,
+      "other": 2
+    },
+    "per_task": {
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+        "step_transition": 5,
+        "other": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5": {
+        "step_transition": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+        "grasp_failure": 7,
+        "step_transition": 11,
+        "place_inaccuracy": 12,
+        "wrong_place": 3,
+        "stall_timeout": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5": {
+        "stall_timeout": 1,
+        "step_transition": 17,
+        "place_inaccuracy": 6,
+        "wrong_place": 4,
+        "wrong_object": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+        "place_inaccuracy": 7,
+        "step_transition": 7,
+        "other": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+        "place_inaccuracy": 8,
+        "step_transition": 8
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+        "step_transition": 12,
+        "place_inaccuracy": 3
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "step_transition": 13,
+        "place_inaccuracy": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5": {
+        "grasp_failure": 2,
+        "step_transition": 10,
+        "stall_timeout": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "wrong_object": 2,
+        "step_transition": 1
+      }
+    },
+    "examples": {
+      "step_transition": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_007",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_008",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_013"
+      ],
+      "other": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_017",
+        "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo/init_042"
+      ],
+      "grasp_failure": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_003",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_007",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_008"
+      ],
+      "place_inaccuracy": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_005",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_006",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_011"
+      ],
+      "wrong_place": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_013",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_023",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_033"
+      ],
+      "stall_timeout": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_024",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_034",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_000"
+      ],
+      "wrong_object": [
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_014",
+        "turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo/init_002",
+        "turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo/init_032"
+      ]
+    }
+  },
+  "pause_long": {
+    "trials": 500,
+    "failures": 183,
+    "primary": {
+      "wrong_object": 13,
+      "other": 4,
+      "step_transition": 89,
+      "stall_timeout": 5,
+      "wrong_place": 23,
+      "place_inaccuracy": 34,
+      "grasp_failure": 15
+    },
+    "flags": {
+      "wrong_object": 13,
+      "step_transition": 96,
+      "grasp_failure": 24,
+      "wrong_place": 27,
+      "place_inaccuracy": 52,
+      "knocked_objects": 22,
+      "stall_timeout": 137,
+      "other": 4
+    },
+    "per_task": {
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+        "wrong_object": 4,
+        "other": 1,
+        "step_transition": 4,
+        "stall_timeout": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5": {
+        "wrong_place": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+        "place_inaccuracy": 16,
+        "wrong_object": 4,
+        "step_transition": 10,
+        "stall_timeout": 3,
+        "grasp_failure": 5,
+        "wrong_place": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5": {
+        "step_transition": 16,
+        "wrong_place": 8,
+        "place_inaccuracy": 6,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+        "step_transition": 12,
+        "place_inaccuracy": 7,
+        "wrong_object": 1,
+        "wrong_place": 1,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+        "wrong_place": 5,
+        "place_inaccuracy": 1,
+        "step_transition": 7,
+        "grasp_failure": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+        "step_transition": 11,
+        "place_inaccuracy": 3
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "step_transition": 15,
+        "place_inaccuracy": 1,
+        "other": 1,
+        "stall_timeout": 1,
+        "wrong_place": 2,
+        "wrong_object": 1,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5": {
+        "grasp_failure": 5,
+        "step_transition": 14,
+        "other": 2,
+        "wrong_object": 3,
+        "wrong_place": 4
+      }
+    },
+    "examples": {
+      "wrong_object": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_002",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_029",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_030"
+      ],
+      "other": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_007",
+        "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo/init_011",
+        "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo/init_013"
+      ],
+      "step_transition": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_012",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_019",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_032"
+      ],
+      "stall_timeout": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_022",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_018",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_027"
+      ],
+      "wrong_place": [
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_022",
+        "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo/init_047",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_040"
+      ],
+      "place_inaccuracy": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_001",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_005",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_009"
+      ],
+      "grasp_failure": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_022",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_029",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_035"
+      ]
+    }
+  },
+  "retry": {
+    "trials": 500,
+    "failures": 95,
+    "primary": {
+      "step_transition": 34,
+      "other": 2,
+      "grasp_failure": 10,
+      "place_inaccuracy": 40,
+      "knocked_objects": 1,
+      "wrong_object": 2,
+      "wrong_place": 1,
+      "stall_timeout": 5
+    },
+    "flags": {
+      "wrong_object": 2,
+      "step_transition": 35,
+      "grasp_failure": 13,
+      "wrong_place": 2,
+      "place_inaccuracy": 54,
+      "knocked_objects": 17,
+      "stall_timeout": 82,
+      "other": 2
+    },
+    "per_task": {
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+        "step_transition": 5,
+        "other": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+        "grasp_failure": 6,
+        "place_inaccuracy": 17,
+        "step_transition": 9,
+        "knocked_objects": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5": {
+        "place_inaccuracy": 9,
+        "wrong_object": 1,
+        "wrong_place": 1,
+        "other": 1,
+        "step_transition": 4,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+        "place_inaccuracy": 8,
+        "wrong_object": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+        "step_transition": 7,
+        "place_inaccuracy": 4,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+        "place_inaccuracy": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "step_transition": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5": {
+        "stall_timeout": 5,
+        "step_transition": 8,
+        "grasp_failure": 2
+      }
+    },
+    "examples": {
+      "step_transition": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_008",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_018",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_021"
+      ],
+      "other": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_017",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_018"
+      ],
+      "grasp_failure": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_000",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_014",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_036"
+      ],
+      "place_inaccuracy": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_004",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_005",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_011"
+      ],
+      "knocked_objects": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_024"
+      ],
+      "wrong_object": [
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_008",
+        "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo/init_011"
+      ],
+      "wrong_place": [
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_009"
+      ],
+      "stall_timeout": [
+        "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo/init_000",
+        "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo/init_011",
+        "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo/init_024"
+      ]
+    }
+  },
+  "speed_0.5": {
+    "trials": 500,
+    "failures": 180,
+    "primary": {
+      "wrong_object": 10,
+      "stall_timeout": 10,
+      "step_transition": 110,
+      "other": 3,
+      "knocked_objects": 2,
+      "place_inaccuracy": 33,
+      "grasp_failure": 9,
+      "wrong_place": 3
+    },
+    "flags": {
+      "wrong_object": 10,
+      "step_transition": 112,
+      "grasp_failure": 14,
+      "wrong_place": 5,
+      "place_inaccuracy": 44,
+      "knocked_objects": 23,
+      "stall_timeout": 152,
+      "other": 3
+    },
+    "per_task": {
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+        "wrong_object": 3,
+        "stall_timeout": 3,
+        "step_transition": 4,
+        "other": 1,
+        "knocked_objects": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5": {
+        "step_transition": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+        "place_inaccuracy": 16,
+        "knocked_objects": 1,
+        "step_transition": 14,
+        "grasp_failure": 5,
+        "wrong_object": 2,
+        "stall_timeout": 1,
+        "wrong_place": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5": {
+        "step_transition": 18,
+        "place_inaccuracy": 7,
+        "other": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+        "place_inaccuracy": 5,
+        "step_transition": 6,
+        "wrong_place": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+        "step_transition": 6,
+        "wrong_place": 1,
+        "place_inaccuracy": 4,
+        "grasp_failure": 2
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+        "step_transition": 43,
+        "grasp_failure": 1,
+        "other": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "step_transition": 12,
+        "place_inaccuracy": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5": {
+        "stall_timeout": 6,
+        "step_transition": 5,
+        "grasp_failure": 1
+      },
+      "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+        "wrong_object": 5,
+        "step_transition": 1
+      }
+    },
+    "examples": {
+      "wrong_object": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_002",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_010",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_020"
+      ],
+      "stall_timeout": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_005",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_024",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_044"
+      ],
+      "step_transition": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_007",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_030",
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_032"
+      ],
+      "other": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_016",
+        "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo/init_032",
+        "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo/init_029"
+      ],
+      "knocked_objects": [
+        "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo/init_045",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_002"
+      ],
+      "place_inaccuracy": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_001",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_005",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_006"
+      ],
+      "grasp_failure": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_011",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_024",
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_034"
+      ],
+      "wrong_place": [
+        "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo/init_049",
+        "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo/init_043",
+        "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo/init_012"
+      ]
+    }
+  }
+}

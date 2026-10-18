@@ -1,0 +1,104 @@
+{
+  "retry": {
+    "n_trials": 500,
+    "spearman_argmax_time": {
+      "mean": 0.12301707920277033,
+      "lo": 0.08158510751356428,
+      "hi": 0.16390732808976025,
+      "n": 487,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "spearman_argmax_progress": {
+      "mean": 0.15012692825232898,
+      "lo": 0.11036377912823193,
+      "hi": 0.18934021385411767,
+      "n": 482,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "spearman_argmax_source_progress": {
+      "mean": 0.14905595726345558,
+      "lo": 0.1096194777498354,
+      "hi": 0.1881808578775888,
+      "n": 482,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "slope_argmax_per_s": {
+      "mean": 0.10863041538175408,
+      "lo": 0.07927556698409852,
+      "hi": 0.13783820385974577,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "slope_argmax_source_per_s": {
+      "mean": 0.1104100983900867,
+      "lo": 0.08491803542141405,
+      "hi": 0.13591915652652153,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "sink_mass": {
+      "mean": 0.42925254595279694,
+      "lo": 0.42510118795335294,
+      "hi": 0.4333980828046799,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    }
+  },
+  "pause_long": {
+    "n_trials": 500,
+    "spearman_argmax_time": {
+      "mean": 0.007500301297487092,
+      "lo": -0.03305711173791039,
+      "hi": 0.04908367923730165,
+      "n": 486,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "spearman_argmax_progress": {
+      "mean": 0.030719863280979424,
+      "lo": -0.011334685375510906,
+      "hi": 0.07301796129621176,
+      "n": 444,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "spearman_argmax_source_progress": {
+      "mean": 0.04760784344373622,
+      "lo": 0.00674236090470628,
+      "hi": 0.08805917336646846,
+      "n": 442,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "slope_argmax_per_s": {
+      "mean": 0.08623263047096405,
+      "lo": 0.04864211287870132,
+      "hi": 0.12559875385370833,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "slope_argmax_source_per_s": {
+      "mean": 0.04634229486548638,
+      "lo": 0.026118735304694534,
+      "hi": 0.06713854071359944,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    },
+    "sink_mass": {
+      "mean": 0.3763512990176678,
+      "lo": 0.3709416168600321,
+      "hi": 0.38156857631728053,
+      "n": 500,
+      "n_boot": 10000,
+      "stratified": false
+    }
+  }
+}

@@ -1,0 +1,535 @@
+{
+ "run": "/data/guanchenhao/ts_bpp/runs/k7_smoke1g_S2_comb",
+ "n_rows": 260,
+ "first_step": 1,
+ "last_step": 2591,
+ "keys_present": [
+  "H_p",
+  "H_q",
+  "agree",
+  "beta_cf",
+  "beta_kl",
+  "conf",
+  "e_ego",
+  "e_obj",
+  "ego_fraction",
+  "expected_keys",
+  "gate_beta",
+  "kept",
+  "kl",
+  "l_cf",
+  "l_diff",
+  "l_swap",
+  "lam",
+  "log_alpha_mean",
+  "loss",
+  "m_mean",
+  "n",
+  "prior_window",
+  "progress",
+  "step",
+  "tau",
+  "time",
+  "transition",
+  "w_entropy"
+ ],
+ "deciles": [
+  {
+   "decile": 0,
+   "rows": 26,
+   "steps": [
+    1,
+    251
+   ],
+   "loss": 0.9063,
+   "l_diff": 0.9063,
+   "kl": 2.6143,
+   "H_q": 2.2594,
+   "H_p": 0.9483,
+   "agree": 0.0,
+   "n": 9.6538,
+   "kept": 9.6538,
+   "expected_keys": 9.4424,
+   "log_alpha_mean": 2.2038,
+   "lam": 0.0,
+   "beta_kl": 0.0,
+   "beta_cf": 0.0,
+   "gate_beta": 0.6667,
+   "tau": 1.0,
+   "prior_window": 0.0,
+   "w_entropy": 2.2255,
+   "m_mean": 0.4806,
+   "kept_frac": 1.0,
+   "ego_fraction": [
+    0.1631,
+    0.0069
+   ],
+   "conf": [
+    0.3312,
+    0.176
+   ],
+   "e_ego": [
+    0.0039,
+    0.0008
+   ],
+   "e_obj": [
+    0.0215,
+    0.1182
+   ],
+   "transition": [
+    0.6,
+    0.3,
+    0.1
+   ]
+  },
+  {
+   "decile": 1,
+   "rows": 26,
+   "steps": [
+    261,
+    511
+   ],
+   "loss": 0.5612,
+   "l_diff": 0.5399,
+   "kl": 1.4085,
+   "H_q": 2.3375,
+   "H_p": 1.5431,
+   "agree": 0.23,
+   "n": 10.5385,
+   "kept": 10.5385,
+   "expected_keys": 10.3762,
+   "log_alpha_mean": 2.5536,
+   "lam": 0.0,
+   "beta_kl": 0.016,
+   "beta_cf": 0.0,
+   "gate_beta": 0.6667,
+   "tau": 0.8798,
+   "prior_window": 0.0,
+   "w_entropy": 2.3125,
+   "m_mean": 0.4804,
+   "kept_frac": 1.0,
+   "ego_fraction": [
+    0.1776,
+    0.0039
+   ],
+   "conf": [
+    0.337,
+    0.1569
+   ],
+   "e_ego": [
+    0.0042,
+    0.0005
+   ],
+   "e_obj": [
+    0.0209,
+    0.1294
+   ],
+   "transition": [
+    0.6,
+    0.3,
+    0.1
+   ]
+  },
+  {
+   "decile": 2,
+   "rows": 26,
+   "steps": [
+    521,
+    771
+   ],
+   "loss": 0.3798,
+   "l_diff": 0.3218,
+   "l_cf": 0.0327,
+   "l_swap": 0.3223,
+   "kl": 1.2139,
+   "H_q": 2.4016,
+   "H_p": 1.7036,
+   "agree": 0.2096,
+   "n": 11.2308,
+   "kept": 11.2308,
+   "expected_keys": 11.0752,
+   "log_alpha_mean": 2.6749,
+   "lam": 0.0,
+   "beta_kl": 0.0494,
+   "beta_cf": 0.024,
+   "gate_beta": 0.6667,
+   "tau": 0.6298,
+   "prior_window": 0.0,
+   "w_entropy": 2.3787,
+   "m_mean": 0.4804,
+   "kept_frac": 1.0,
+   "ego_fraction": [
+    0.1735,
+    0.0024
+   ],
+   "conf": [
+    0.331,
+    0.1336
+   ],
+   "e_ego": [
+    0.004,
+    0.0003
+   ],
+   "e_obj": [
+    0.0217,
+    0.1332
+   ],
+   "transition": [
+    0.6,
+    0.3,
+    0.1
+   ]
+  },
+  {
+   "decile": 3,
+   "rows": 26,
+   "steps": [
+    781,
+    1031
+   ],
+   "loss": 0.3292,
+   "l_diff": 0.2289,
+   "l_cf": 0.0283,
+   "l_swap": 0.2284,
+   "kl": 1.1803,
+   "H_q": 2.2005,
+   "H_p": 1.5194,
+   "agree": 0.4162,
+   "n": 9.3846,
+   "kept": 9.3846,
+   "expected_keys": 9.0834,
+   "log_alpha_mean": 1.9881,
+   "lam": 0.0001,
+   "beta_kl": 0.0827,
+   "beta_cf": 0.074,
+   "gate_beta": 0.6667,
+   "tau": 0.3798,
+   "prior_window": 0.0481,
+   "w_entropy": 2.1375,
+   "m_mean": 0.4802,
+   "kept_frac": 1.0,
+   "ego_fraction": [
+    0.1794,
+    0.0015
+   ],
+   "conf": [
+    0.3522,
+    0.1167
+   ],
+   "e_ego": [
+    0.0034,
+    0.0002
+   ],
+   "e_obj": [
+    0.0166,
+    0.1383
+   ],
+   "transition": [
+    0.6,
+    0.3,
+    0.1
+   ]
+  },
+  {
+   "decile": 4,
+   "rows": 26,
+   "steps": [
+    1041,
+    1291
+   ],
+   "loss": 0.2538,
+   "l_diff": 0.1585,
+   "l_cf": 0.0183,
+   "l_swap": 0.1529,
+   "kl": 0.9197,
+   "H_q": 2.1403,
+   "H_p": 1.5841,
+   "agree": 0.3962,
+   "n": 9.6538,
+   "kept": 9.6538,
+   "expected_keys": 8.8865,
+   "log_alpha_mean": 1.4158,
+   "lam": 0.0002,
+   "beta_kl": 0.1,
+   "beta_cf": 0.1,
+   "gate_beta": 0.6132,
+   "tau": 0.25,
+   "prior_window": 0.1481,
+   "w_entropy": 2.0223,
+   "m_mean": 0.4807,
+   "kept_frac": 1.0,
+   "ego_fraction": [
+    0.1636,
+    0.0019
+   ],
+   "conf": [
+    0.361,
+    0.1203
+   ],
+   "e_ego": [
+    0.0032,
+    0.0002
+   ],
+   "e_obj": [
+    0.0175,
+    0.1331
+   ],
+   "transition": [
+    0.6,
+    0.3,
+    0.1
+   ]
+  },
+  {
+   "decile": 5,
+   "rows": 26,
+   "steps": [
+    1301,
+    1551
+   ],
+   "loss": 0.182,
+   "l_diff": 0.1283,
+   "l_cf": 0.0146,
+   "l_swap": 0.1288,
+   "kl": 0.5049,
+   "H_q": 1.1651,
+   "H_p": 0.6824,
+   "agree": 0.86,
+   "n": 9.6154,
+   "kept": 7.7308,
+   "expected_keys": 8.3226,
+   "log_alpha_mean": 1.4166,
+   "lam": 0.0003,
+   "beta_kl": 0.1,
+   "beta_cf": 0.1,
+   "gate_beta": 0.5021,
+   "tau": 0.25,
+   "prior_window": 0.2481,
+   "w_entropy": 1.0336,
+   "m_mean": 0.48,
+   "kept_frac": 0.8019,
+   "ego_fraction": [
+    0.171,
+    0.0119
+   ],
+   "conf": [
+    0.3876,
+    0.1879
+   ],
+   "e_ego": [
+    0.0035,
+    0.001
+   ],
+   "e_obj": [
+    0.018,
+    0.1076
+   ],
+   "transition": [
+    0.6,
+    0.3,
+    0.1
+   ]
+  },
+  {
+   "decile": 6,
+   "rows": 26,
+   "steps": [
+    1561,
+    1811
+   ],
+   "loss": 0.1066,
+   "l_diff": 0.1019,
+   "l_cf": 0.011,
+   "l_swap": 0.1048,
+   "kl": 0.0179,
+   "H_q": 0.205,
+   "H_p": 0.1125,
+   "agree": 1.0,
+   "n": 9.8077,
+   "kept": 4.4231,
+   "expected_keys": 7.8482,
+   "log_alpha_mean": 1.2438,
+   "lam": 0.0003,
+   "beta_kl": 0.1,
+   "beta_cf": 0.1,
+   "gate_beta": 0.391,
+   "tau": 0.25,
+   "prior_window": 0.3,
+   "w_entropy": 0.1715,
+   "m_mean": 0.48,
+   "kept_frac": 0.4672,
+   "ego_fraction": [
+    0.1721,
+    0.0303
+   ],
+   "conf": [
+    0.3806,
+    0.2716
+   ],
+   "e_ego": [
+    0.0038,
+    0.0026
+   ],
+   "e_obj": [
+    0.0188,
+    0.0852
+   ],
+   "transition": [
+    0.6,
+    0.3,
+    0.1
+   ]
+  },
+  {
+   "decile": 7,
+   "rows": 26,
+   "steps": [
+    1821,
+    2071
+   ],
+   "loss": 0.0964,
+   "l_diff": 0.0922,
+   "l_cf": 0.0104,
+   "l_swap": 0.0965,
+   "kl": 0.0167,
+   "H_q": 0.1152,
+   "H_p": 0.1019,
+   "agree": 1.0,
+   "n": 9.8462,
+   "kept": 3.6923,
+   "expected_keys": 7.3475,
+   "log_alpha_mean": 0.9807,
+   "lam": 0.0003,
+   "beta_kl": 0.1,
+   "beta_cf": 0.1,
+   "gate_beta": 0.3333,
+   "tau": 0.25,
+   "prior_window": 0.3,
+   "w_entropy": 0.1106,
+   "m_mean": 0.4802,
+   "kept_frac": 0.3978,
+   "ego_fraction": [
+    0.1691,
+    0.0383
+   ],
+   "conf": [
+    0.4031,
+    0.3046
+   ],
+   "e_ego": [
+    0.0031,
+    0.0032
+   ],
+   "e_obj": [
+    0.0154,
+    0.0843
+   ],
+   "transition": [
+    1.0,
+    0.0,
+    0.001
+   ]
+  },
+  {
+   "decile": 8,
+   "rows": 26,
+   "steps": [
+    2081,
+    2331
+   ],
+   "loss": 0.081,
+   "l_diff": 0.0776,
+   "l_cf": 0.0081,
+   "l_swap": 0.0771,
+   "kl": 0.0067,
+   "H_q": 0.0697,
+   "H_p": 0.0427,
+   "agree": 1.0,
+   "n": 10.7308,
+   "kept": 2.3846,
+   "expected_keys": 7.3722,
+   "log_alpha_mean": 0.6046,
+   "lam": 0.0003,
+   "beta_kl": 0.1,
+   "beta_cf": 0.1,
+   "gate_beta": 0.3333,
+   "tau": 0.25,
+   "prior_window": 0.3,
+   "w_entropy": 0.0582,
+   "m_mean": 0.4799,
+   "kept_frac": 0.262,
+   "ego_fraction": [
+    0.1603,
+    0.0241
+   ],
+   "conf": [
+    0.3904,
+    0.2809
+   ],
+   "e_ego": [
+    0.0033,
+    0.0022
+   ],
+   "e_obj": [
+    0.0184,
+    0.0941
+   ],
+   "transition": [
+    1.0,
+    0.0,
+    0.001
+   ]
+  },
+  {
+   "decile": 9,
+   "rows": 26,
+   "steps": [
+    2341,
+    2591
+   ],
+   "loss": 0.0753,
+   "l_diff": 0.0722,
+   "l_cf": 0.0073,
+   "l_swap": 0.0715,
+   "kl": 0.0096,
+   "H_q": 0.0667,
+   "H_p": 0.0547,
+   "agree": 1.0,
+   "n": 9.8077,
+   "kept": 1.6923,
+   "expected_keys": 6.1224,
+   "log_alpha_mean": 0.0925,
+   "lam": 0.0003,
+   "beta_kl": 0.1,
+   "beta_cf": 0.1,
+   "gate_beta": 0.3333,
+   "tau": 0.25,
+   "prior_window": 0.3,
+   "w_entropy": 0.0572,
+   "m_mean": 0.48,
+   "kept_frac": 0.1866,
+   "ego_fraction": [
+    0.1414,
+    0.0241
+   ],
+   "conf": [
+    0.3636,
+    0.2899
+   ],
+   "e_ego": [
+    0.0035,
+    0.0019
+   ],
+   "e_obj": [
+    0.0232,
+    0.0904
+   ],
+   "transition": [
+    1.0,
+    0.0,
+    0.001
+   ]
+  }
+ ],
+ "nonfinite_steps": []
+}

@@ -1,0 +1,158 @@
+{
+ "v9.5 (P2c)": {
+  "mean": 0.368,
+  "lo": 0.33,
+  "hi": 0.408,
+  "succ": 184,
+  "stage1": 0.872,
+  "beta": 3.8114769506454467,
+  "static": 0.5395778582930757,
+  "rho": 0.2354460779466608,
+  "per": {
+   "open_the_middle_drawer_of_the_cabinet_and_": [
+    0.4,
+    0.72
+   ],
+   "open_the_top_drawer_and_then_put_the_wine_": [
+    0.62,
+    0.64
+   ],
+   "push_the_plate_to_the_front_of_the_stove_a": [
+    0.06,
+    1.0
+   ],
+   "put_the_bowl_on_the_plate_and_then_put_the": [
+    0.08,
+    0.86
+   ],
+   "put_the_bowl_on_top_of_the_cabinet_and_the": [
+    0.38,
+    0.9
+   ],
+   "put_the_cream_cheese_on_the_plate_and_then": [
+    0.32,
+    0.94
+   ],
+   "put_the_cream_cheese_on_top_of_the_cabinet": [
+    0.46,
+    0.88
+   ],
+   "put_the_wine_bottle_in_front_of_the_stove_": [
+    0.38,
+    0.9
+   ],
+   "put_the_wine_bottle_on_the_rack_and_then_p": [
+    0.26,
+    0.88
+   ],
+   "turn_on_the_stove_and_then_put_the_bowl_on": [
+    0.72,
+    1.0
+   ]
+  }
+ },
+ "P2 (v9.4)": {
+  "mean": 0.12,
+  "lo": 0.094,
+  "hi": 0.146,
+  "succ": 60,
+  "stage1": 0.664,
+  "beta": 2.371795892715454,
+  "static": 0.7915652173913044,
+  "rho": 0.09830052451684605,
+  "per": {
+   "open_the_middle_drawer_of_the_cabinet_and_": [
+    0.08,
+    0.24
+   ],
+   "open_the_top_drawer_and_then_put_the_wine_": [
+    0.26,
+    0.34
+   ],
+   "push_the_plate_to_the_front_of_the_stove_a": [
+    0.02,
+    0.96
+   ],
+   "put_the_bowl_on_the_plate_and_then_put_the": [
+    0.02,
+    0.7
+   ],
+   "put_the_bowl_on_top_of_the_cabinet_and_the": [
+    0.02,
+    0.76
+   ],
+   "put_the_cream_cheese_on_the_plate_and_then": [
+    0.14,
+    0.7
+   ],
+   "put_the_cream_cheese_on_top_of_the_cabinet": [
+    0.16,
+    0.6
+   ],
+   "put_the_wine_bottle_in_front_of_the_stove_": [
+    0.0,
+    0.76
+   ],
+   "put_the_wine_bottle_on_the_rack_and_then_p": [
+    0.08,
+    0.72
+   ],
+   "turn_on_the_stove_and_then_put_the_bowl_on": [
+    0.42,
+    0.86
+   ]
+  }
+ },
+ "BPP@2ep": {
+  "mean": 0.66,
+  "lo": 0.622,
+  "hi": 0.696,
+  "succ": 330,
+  "stage1": 0.95,
+  "beta": null,
+  "static": null,
+  "rho": null,
+  "per": {
+   "open_the_middle_drawer_of_the_cabinet_and_": [
+    0.82,
+    0.94
+   ],
+   "open_the_top_drawer_and_then_put_the_wine_": [
+    0.6,
+    0.68
+   ],
+   "push_the_plate_to_the_front_of_the_stove_a": [
+    0.16,
+    1.0
+   ],
+   "put_the_bowl_on_the_plate_and_then_put_the": [
+    0.52,
+    1.0
+   ],
+   "put_the_bowl_on_top_of_the_cabinet_and_the": [
+    0.8,
+    0.94
+   ],
+   "put_the_cream_cheese_on_the_plate_and_then": [
+    0.72,
+    1.0
+   ],
+   "put_the_cream_cheese_on_top_of_the_cabinet": [
+    0.7,
+    1.0
+   ],
+   "put_the_wine_bottle_in_front_of_the_stove_": [
+    0.7,
+    0.96
+   ],
+   "put_the_wine_bottle_on_the_rack_and_then_p": [
+    0.58,
+    0.98
+   ],
+   "turn_on_the_stove_and_then_put_the_bowl_on": [
+    1.0,
+    1.0
+   ]
+  }
+ }
+}

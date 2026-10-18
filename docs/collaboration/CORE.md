@@ -1,0 +1,84 @@
+# CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
+
+最后更新：2026-10-17 06:00 PDT（Fable）｜当前方法：**v10 WIBM**（世界坐标行为记忆；规格 `design/v10_spec.md`；Stage 0 / 定位器仍按 `design/v9_spec.md` §15.6–§15.13）｜分支 **`cvpr27-v10`**（v9.6 冻结在 `cvpr27-dev`，只作消融）
+
+- 方法规格：`design/v10_spec.md`（A/B/训练/评测的唯一权威）+ `design/v9_spec.md` §15.6–§15.13（Stage 0、定位器）；实现 brief：`experiments/KSP10_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP10.md`（含 Opus 的命令附录）；代码 `implementation/ksp10/`（Opus，`worklog/2026-10-17_opus_ksp10.md` 22 条 FABLE-REVIEW）
+- 数据：`canonical_256`（256 分辨率 + 机械臂掩码，SSH 任务 data256，报告 `results/data256_report.md`）
+- 历史规格（已取代，不回退）：v7.x `design/v7_*`、v8 `design/v8_spec.md` / `v8_insight_fable.md`、v9 交接 `design/fable_v9_brief.md`
+- 工作日志：`worklog/`；分工：`ROLES.md`
+
+## 1. 目标与约束
+- CVPR，11 月中旬截稿，导师目标 highlight；LIBERO-Gen 仿真 + UMI 真机（RealMan RML63III-6FB，固定 agentview + 腕部鱼眼，与仿真同构；用户负责）。
+- 动机：(1) 模型自己把 prompt 里的关键状态与冗余分开（停顿、变速、重试、绕路；UMI 人手示范约 30% 不可执行）；(2) 失败 / 扰动后快速准确重定位并恢复。
+- 协议：低数据（每任务 20+5 条）从头训练，BPP R1 同协议，单 seed 0；checkpoint 与 BPP / PACE 一致按 `unseen_test_mean_score` 选并注明；主结果成立后上全量数据。
+- 原则：不回退到更简单的旧方法；只跑直接推进主线的实验；PACE（arXiv 2610.07917）为同期工作，只引用不复现；本体感受差不作为进度 / 定位证据（捷径）。
+- 用户决定（2026-10-15）：主线 = v9；端到端训练，课程为前期事件损失权重大、扩散权重小；去掉 prompt 里的绝对位姿；直接用任务坐标替换 50 个绝对槽；仿真可注入冗余（UMI 冗余是自然的）；后续加物体重定位评测。
+
+## 2. 基线
+| 系统 | Chain | Combination |
+|---|---|---|
+| BPP R1（低数据，从头，seed 0，@128）——主对照 | 81.4% | 64.2% |
+| BPP R1@256（同协议，256 渲染；2 ep 57.6%） | **81.8%** | 待跑 |
+| M0_tempo = BPP R1@256 + 节奏增强 p_aug 0.5（2 ep 60.0%） | **79.4%** | 待跑 |
+| BPP 作者 checkpoint（全量数据） | 86.8% | 78.4% |
+| PACE 论文（其协议，其 BPP 88.9/79.1；只引用） | 94.0% | 83.3% |
+| E0：BPP R1 节奏/扰动（Chain） | pause_long 63.4 / speed_0.5 64.0 / mixed 70.4 / retry 81.0 / P2 26.8 / P3 17.6 / P4 20.8 | pause_long 32.4 / speed_0.5 33.2 / P2 30.4 |
+
+## 3. 洞见与题目
+- **把示范从"按时间读的序列"改成"按世界进度寻址的记忆"**：键 = 示范者看到的状态，值 = 示范者做的运动，地址 = 世界坐标 p = k + ρ（平台序号 + 过渡弧长比），由当前无机器人画面无状态地算出（无时间、无历史、无本体）。停顿、变速、重试不改变任何地址；扰动把世界退回去，地址也退回去，策略重读该读的那段。
+- BPP 的注意力图（其 Fig. 5）已经在隐式地做"查找当前位置 + 读下一里程碑"，但位置是时间槽、锚点是绝对位姿；我们把这个过程显式化、世界化。
+- 对 PACE 一句话：PACE aligns by remembering what the robot did; we align by observing what the world is.
+- 三张只有本机制才能预测的图：恢复率 vs 扰动时刻进度（我们平坦）；插入 chunk 上的注意力质量（≈ 单 chunk 份额）；P4 下注意力-时间图里地址回退。
+- 题目（暂）：*Demonstrations as World-Indexed Memory: Tempo-Invariant and Recoverable Behavior Prompting*
+
+## 4. 方法（v10，代码 `implementation/ksp10/`，细节见 `design/v10_spec.md` §4–§7）
+- **Stage 0（v9 原样，冻结）**：无机器人 agentview → 冻结 CLIP 副本 → 两态 HSMM → K 个平台（K ≥ 2 不设上限）、p_i = k + ρ_i；无参数相位感知最近路径定位器 → p_t、static_t、ρ_t；EMA(3)。
+- **A 行为记忆**：每 chunk 一条记忆（键 = 状态 token s_i：5 模态注意力池化，不含动作；值 = s_i + 运动 token m_i：MLP[20 步动作 ; Δq]）；每个平台边界一个事件 token e_k = MLP[w̄_pre ; w̄_post ; Δ]（p_e = k − 0.5）；段内序号 u_i（平台内按时间、停顿 run 塌缩；过渡内 = ρ）加性 Fourier PE；类型嵌入；重复计数 n_dup → logit 偏置 −log n_dup；4 个 sink。
+- **B 相对坐标解码器**：12 个 query（BPP 10 个 + 当前世界 token + 坐标 token [Fourier(p_t); static_t; ρ_t]）；6 层，每层自注意力 → **任务坐标 RoPE 键值配对交叉注意力**（q 按 p_t、key 按 p_i 旋转，前 32/96 维，周期 [0.5, 16]；sink Δ = 0）→ FFN；可选 2 层 prompt 自编码器；输出 22 × 768 → U-Net（不变）。无 β、无硬编码限制。
+- **训练**：Stage 1 只有 L_diff；可训练 = 内容 ViT、新池化/MLP、嵌入、解码器、U-Net；冻结 = 世界 ViT 副本、HSMM；prompt 节奏增强 p_aug 0.5；BPP 调度。
+- **退化**：全部开关关闭 + 绝对槽 + 绝对位姿 = BPP R1（`ksp10_bpp_regression`，数值等价测试）。
+
+## 5. 判据（`design/v10_spec.md` §8）
+- 参照（正式 7 ep 调度第 2 ep，held-out Chain 500 回合）：BPP R1@256 57.6%、M0_tempo 60.0%；**通过线 58.0%**。
+- 阶梯 L1（A 单独）/ L2（B 单独）/ L3（A+B）/ L4（L3+自编码器），各 2 ep，干净 + pause_long + speed_0.5。执行者不等 Fable：L3/L4 ≥ 58 → 取高者开主训练；只有 L2 ≥ 58 → 主配置 L2；都 < 58 但最好 ≥ 54 且节奏不掉 → 报告；< 54 → 停。
+- G-c（主结果）：干净 ≥ BPP R1（81.8 / 64.2）；pause/speed 掉点 ≤ 3；P2–P4 ≥ 40%（P4 ≥ 50%），RSR ≥ 40%；`coord: time` 对照在 P4 不恢复。
+
+## 6. 时间表（到 11-15）
+| 日期 | 内容 |
+|---|---|
+| 10-17 | v10 规格 + ksp10 代码（已推）；执行者 Phase 0（服务器测试 + 回归 + 5 步冒烟） |
+| 10-18 | 阶梯 L1–L4（两三台并行）→ 按规则开 Chain 7 ep + Combination 13 ep |
+| 10-19–22 | 主训练；2 ep 快速消融、非特权 plate 线；评测矩阵三模型 × 两套件；三张图 |
+| 10-23–26 | 7 ep 消融（coord: time 优先）；低数据 vs 全量决定 |
+| 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
+| 11-05–11-14 | 写作 |
+
+## 7. 状态与待决（2026-10-17 06:00 PDT）
+- **v9.6 的结论（P2d）**：2 ep 干净 50.0 vs M0_tempo 60.0 / BPP@256 57.6；oracle p_t = 几何 → 定位不是瓶颈；pause_long 52.2 不掉；第一子任务 91.2 已修；差距在 put X on Y 的第二步。原因在策略怎么用坐标（B 的全局标量偏置压前瞻 + 平台内 PE 相同丢顺序），A 从未改过 → **v10 重做 A/B**（spec §0–§5）。
+- **v10 代码已推到 `cvpr27-v10`**（Opus，5 个提交 58e6b79…64e1912；CPU 25 passed，ksp9 未动）。torch 代码尚未运行：Phase 0 是第一次执行，预期有工程 bug 要修。
+- 待办：把 `experiments/SSH_RUNBOOK_KSP10.md` 整份交给执行者；cvpr27-dev 上的 2×2（PE-only、abs-PE）让它跑完作为 v9.6 消融记录，不再在 cvpr27-dev 开新训练。
+- 已验证（不变）：平台模型、提取器不变性、定位 0.877 且不是瓶颈、策略依赖坐标、位姿回填。未验证：策略层面正增益；扰动恢复零数据。
+- 可行性判断（spec §0）：阶梯达 58 约 55%；达标后 7 ep 干净 ≥ BPP 约 60%；恢复显著领先约 70%；**可投约 35–40%，highlight 级约 20–25%**。
+- 第二批代码（Phase 0 通过后）：`coord: time` 对照（spec §13 已定义）。
+
+## 7a. 旧状态条目
+- [x] 2026-10-15 Fable 文献核查（UMI 不遮夹爪；PACE 威胁；视频进度 / 过程学习相关工作）+ v9 结构讨论四轮 → 用户批准 v9。
+- [x] `design/v9_spec.md`、`experiments/KSP9_IMPLEMENTATION_BRIEF.md` 写入；SSH data256 提示词已交用户。
+- [x] 2026-10-15 Opus：`implementation/ksp9/` + 测试（CPU 41 passed；server 测试待 Phase 0）+ `SSH_RUNBOOK_KSP9.md`；24 条 FABLE-REVIEW 与规格问题见 `worklog/2026-10-15_opus_ksp9.md`。
+- [ ] SSH：`canonical_256` 低数据子集 + 20 留出任务；env_wrapper 在线掩码开关；`results/data256_report.md`。
+- [x] K9 Phase 0 + Phase 1（`results/K9_P1_gate_a.md`）：R1 回归通过（loss 相对差 0.0）；掩码方向 bug 已修；**G-a 失败：Stage 0 两套件全部塌到 K=2**。
+  Fable 诊断（spec §14）：Hungarian 丢弃代价 μ 与归一化匹配代价不在一个尺度 → 初始化时事件 0 匹配不上 → 唯一梯度是"关门"；L_rec 在反抗但输了；局部极小。不是 λ_rec 问题。
+- [x] K9 P1b（`results/K9_P1b_feature_diag.md`）：两个特征级检查都不过——教师边界在 ‖Δw‖ 的**低谷**（平台边缘），弦重建奖励切碎搬运曲线而非找平台 → §3 的归纳偏置错误。
+- [ ] **v9.2（spec §15，用户批准 2026-10-15）：平台模型**。关键状态 = 世界停驻的平台；两相半马尔可夫链（静止 / 过渡）给出 K 与相后验；ρ = 过渡段内弧长比；
+  L_seq（边际似然）替代 L_rec；世界图像改 robot-invisible 渲染；几何定位器无参数。建前检查 **P1c 通过**（robot-invisible 下边缘召回 0.94/0.86，K 中位数 3/2 = 教师；mask+fill 无分离 → 世界图像正式定义为无机器人视图）。下一步：渲染 `agentview_world_256`（低数据子集 + 留出）→ Stage 0 v9.2 → G-a（`K9_P1d_gate_a_v92.md`）。
+- [x] v9.1（spec §14）：强制单调匹配启动 + 自适应 μ；Stage 0 固定 W（只学门与比较器）；门初始化偏开；λ_g=0 先跑。
+  重训前先跑两个特征级检查（`K9_P1b_feature_diag.md`：事件在冻结特征里可见？重建景观对？），不过则先换特征 / 重建形式。
+- [ ] Stage 1 前：query 帧 ±1 用数据集帧索引做确定性检查。
+- [ ] 风险：β≈0（G-b 可见）；世界向量被阴影噪声主导；大幅重定位只解决一半。
+
+## 8. 历史摘要（细节在各 design / results 文件）
+- v7.x（Latent Key Programs + Relational Gap Reader）：C0-full Combination 68.6% vs BPP 64.2%，增益来自本体感受 gap（捷径）；Chain 1.6%；节奏变化下与 BPP 同样掉点。
+- E0（证伪，GO）：BPP 节奏变化掉点 Comb −31.8/−31.0/−14.4/−3.6，Chain −18.0/−17.4/−11.0/−0.4；Chain 扰动恢复 10–22%；约 40% 注意力落在停顿帧。
+- v8（EKP，规则效果 key + 效果函数 g + 进度 j）：Chain 干净 7 ep 15.3%、2 ep 23.6%，越训越差；j 超前（72% 调用超前，训练任务同样）= 外观捷径；
+  真实进度窗口也只 41%（信息瓶颈）；动作头强依赖窗口。v8.2（学出的效果函数 E，模拟器标签）已实现未训练，标签检查未过 → 被 v9 取代。
+- 诚实结论：到目前为止唯一的正增益（+4.4）来自捷径；key 选择、定位、恢复、变速、UMI 都还没有证据。v9 是第一个把这些全部放在一个机制下的版本。

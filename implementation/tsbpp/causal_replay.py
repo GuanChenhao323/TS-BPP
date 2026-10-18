@@ -15,6 +15,7 @@ import re
 import numpy as np
 
 from tsbpp.source_stratum_contract import EVIDENCE_TYPE, validate_protocol_bundle
+from tsbpp.stat_identity import mtime_matches
 
 
 SCHEMA_VERSION = "tsbpp-causal-time-indices-1"
@@ -167,7 +168,7 @@ class CausalReplayContract:
                 or matches[0]["demo_key"] != episode.demo_key or matches[0]["length"] != episode.length):
             raise ValueError("Causal episode role/length differs from the published manifest")
         stat, expected = Path(episode.path).stat(), source["source_stat"]
-        if (stat.st_size, stat.st_mtime_ns) != (expected["size_bytes"], expected["mtime_ns"]):
+        if stat.st_size != expected["size_bytes"] or not mtime_matches(stat.st_mtime_ns, expected["mtime_ns"]):
             raise ValueError("Canonical source changed since causal evidence review")
         if record.logical_length < 1:
             raise ValueError("R1 episode has no supervised pairs: raw length must be at least two")
