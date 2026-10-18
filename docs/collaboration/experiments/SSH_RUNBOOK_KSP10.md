@@ -373,6 +373,23 @@ clean < 55.2 → see Phase 2's stop rule.
    are reported as the main protocol; if more, open `ksp11_chain_plate` (needs the plate Stage 0 `ksp9_stage0_plate`;
    run it if absent, 20 min) as a 7-ep run on the next free set.
 
+4. **Relational relocation on Combination (spec §4.2; the spatial main figure next to the D2c curve; eval only; implement
+   during the Phase 1 training wait, CPU tests first).** `--relocation --relocation-param mode=relational` (default mode
+   `independent` = today's behaviour, every number unchanged): the movable set is the stage-1 grasp target **plus its
+   landmark**, both shifted by the SAME displacement (one shared candidate list; the first candidate collision-free for
+   both and in bounds; if none, record `applied: false, reason`); every other object stays (the distractor bowl keeps
+   the demonstrated grasp location). Landmark = the object named after the first `on_the / next_to_the / in_the`
+   of the task name, mapped to the env object (`plate_1`, `cookie_box_1`, `ramekin_1`, a second bowl); a fixture
+   (`flat_stove_1`, `wooden_cabinet_1`) or `table_center` → no landmark → the grasp target moves alone (say so per
+   task in the report; 6 of the 10 held-out Combination tasks have a movable landmark). Record the landmark, the
+   displacement and both objects' before / after positions in the `relocation` trial record. Implement as an additive
+   option (`relocation_plan(..., groups=...)` in `ksp9/eval.py` or a new `ksp11/relocation.py` called from the same
+   reset hook — additive, default path byte-identical, CPU test for the plan with a fake spec), separate commit
+   `eval (relational relocation): …`. Cells: d ∈ {0.03, 0.05, 0.08} × {v11 Combination main, L2 13 ep, M0_tempo 13 ep,
+   BPP@256 13 ep} on held-out Combination, 500 each, `--label rel_<d>` → `results/K11_P2_relational.md`: success,
+   first sub-task, **wrong_object / wrong_place counts** (the trajectory-copying signature), per task, paired vs the
+   independent-mode cell of the same d where it exists.
+
 **Phase 3 — spare GPUs, in this priority (each 2 ep, ws6 × 100, clean + P2; one 6-GPU set ≈ 4 h):**
 1. `ksp11_gate_one` (P7 necessity), 2. `ksp11_no_explicit`, 3. `ksp11_synthicl` (the SynthICL-style control),
 4. `ksp11_no_footprint`, 5. `ksp11_no_wrist`, 6. `ksp11_m3`, 7. the other backbone (`ksp11_dinov2` or DINOv3, whichever
