@@ -8,7 +8,7 @@ differences: `eval_analyze.py compare` (task-stratified bootstrap, 10 000 resamp
 
 Checkpoints (epoch-2 EMA of the official 7-epoch schedule, ws6): abs-PE + bias = `k9_s1v96abspe_chain_smoke`
 (sha e57bf7a7…, the K9 P2e 60.8 cell), M0_tempo = `k9_m0tempo_chain` (93200b31…), BPP R1@256 = `k9_bppr1_256_chain`
-(117e3831…); L3 = `k10_ksp10_L3_full` (queued).
+(117e3831…); L3 = `k10_ksp10_L3_full` epoch_0002_ema (ksp10 path, `--ksp9-world-key agentview_world_256 --log-attention`).
 
 Deviation: the three ksp9-path recovery evals were started before 1b.1 asked for `--log-attention` and run without it
 (as their clean references); RSR / time-to-recovery do not use attention. L3 runs with `--log-attention` (as its clean).
@@ -21,10 +21,11 @@ checkpoints by sha256, same data by file sizes), so every row compares models on
 | abs-PE + bias | 60.8 | **10.6** [8.2, 13.0] | 379 / 378 | 13.8 [10.6, 17.2] | 6.9 (86) | 0.23 |
 | M0_tempo | 60.0 | 15.6 [13.0, 18.4] | 383 / 380 | 20.5 [17.1, 23.9] | 6.6 (116) | 0.31 |
 | BPP R1@256 | 57.6 | 12.2 [9.6, 14.8] | 371 / 370 | 16.2 [13.0, 19.5] | 7.2 (104) | 0.28 |
-| L3 | 52.0 | queued | | | | |
+| L3 | 52.0 | 14.4 [11.8, 17.2] | 355 / 355 | 19.7 [16.1, 23.4] | 6.2 (107) | 0.30 |
 
 Paired success differences on P4: abs-PE + bias − BPP **−1.6** [−4.6, +1.4]; M0_tempo − BPP +3.4 [−0.2, +6.8];
-**abs-PE + bias − M0_tempo −5.0 [−8.4, −1.4]**.
+**abs-PE + bias − M0_tempo −5.0 [−8.4, −1.4]**; L3 − BPP +2.2 [−1.2, +5.6], L3 − M0_tempo −1.2 [−4.8, +2.6],
+L3 − abs-PE + bias +3.8 [+0.8, +6.8].
 
 Per task, P4 success (BPP / abs-PE + bias / M0_tempo): middle_drawer 0.24 / 0.30 / 0.38; top_drawer 0 / 0 / 0;
 push_plate 0 / 0 / 0; bowl_on_plate 0.04 / 0.08 / 0.00; bowl_on_cabinet 0.10 / 0.06 / 0.24; cheese_on_plate
@@ -54,10 +55,11 @@ where abs-PE + bias beats both clock-only models with CIs excluding 0.
 | abs-PE + bias | **10.8** [8.2, 13.6] | 429 / 429 | 7.9 [5.6, 10.5] | 4.6 (109) | 0.25 |
 | M0_tempo | 13.2 [10.4, 16.2] | 438 / 438 | 10.7 [8.0, 13.7] | 4.7 (110) | 0.25 |
 | BPP R1@256 | 10.0 [7.6, 12.6] | 445 / 445 | 9.0 [6.5, 11.5] | 4.0 (109) | 0.24 |
-| L3 | queued (A100) | | | | |
+| L3 | 11.4 [8.8, 14.2] | 438 / 438 | 10.0 [7.3, 12.8] | 5.3 (120) | 0.27 |
 
 Paired: abs-PE + bias − BPP +0.8 [−2.4, +4.0]; M0_tempo − BPP +3.2 [+0.0, +6.4]; abs-PE + bias − M0_tempo
-−2.4 [−5.6, +0.8]. Same picture as P4: the world term on top of the slots does not help recovery; M0_tempo is the best
+−2.4 [−5.6, +0.8]; L3 − BPP +1.4 [−1.6, +4.4], L3 − M0_tempo −1.8 [−5.2, +1.6], L3 − abs-PE + bias
++0.6 [−3.0, +4.2]. Same picture as P4: the world term on top of the slots does not help recovery; M0_tempo is the best
 of the three on both P4 and P3.
 
 ## Summary so far (success, 500 episodes per cell)
@@ -66,6 +68,7 @@ of the three on both P4 and P3.
 | abs-PE + bias | 60.8 | **23.4** | 10.8 | 10.6 |
 | M0_tempo | 60.0 | 18.6 | **13.2** | **15.6** |
 | BPP R1@256 | 57.6 | 17.6 | 10.0 | 12.2 |
+| L3 | 52.0 | running | 11.4 | 14.4 |
 
 abs-PE + bias − M0_tempo: P2 +4.8 [+1.0, +8.6], P3 −2.4 [−5.6, +0.8], P4 −5.0 [−8.4, −1.4]. Mixed at epoch 2: the
 world term helps on P2 (8 cm object displacement) and does not on P3 / P4.
