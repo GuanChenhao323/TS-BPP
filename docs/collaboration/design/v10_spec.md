@@ -328,7 +328,7 @@ oracle p_t 与噪声 σ ∈ {0, 0.1, 0.25, 0.5, 1} 曲线；非特权 `masked_pl
 - BPP 的 `prompt_pos_emb`（50 × 768 可学绝对槽）提供了平台内顺序和每个 chunk 的唯一身份。我在 v9/v10 里知道它存在却低估了策略对它的依赖（以为内容匹配能自己学出顺序）；2×2 把这个代价测成了 11–16 点。v10.1 用腕部视野的变化量把顺序补回来，**不用时钟、不用本体**。
 
 ### 15.1 定义
-- 腕部流：prompt 的腕部图像 `eye_in_hand_rgb`（不遮，手指可见；UMI 与真机同一相机）→ **确定性变换**（评测变换，CenterCrop 0.95，永不增强）→ **冻结 ViT 副本**（与世界支路同一个副本）→ 池化 768 维 e_i + patch 图 Ep_i（196 × 768）。
+- 腕部流：prompt 的腕部图像 `eye_in_hand_rgb`（不遮，手指可见；UMI 与真机同一相机）→ **确定性变换**（该相机 key 的评测变换 `key_eval_transform_map[ego_key]`，永不增强）→ CLIP 归一化 → **冻结 ViT 副本** `ksp9_world_vit`（构造时从 agentview 内容 ViT 深拷贝的 CLIP 初始权重；BPP 两个相机的 ViT 都从同一 CLIP 初始化，所以它就是"冻结 CLIP 看腕部图"）→ LayerNorm 后的 CLS e_i（768）+ patch 图 Ep_i（196 × 768），与 `_world_from_tokens` 的 WorldFeatures 路径同样处理。腕部流永远在线计算（不走 world_cache）。
 - 自我度量（与世界支路 §15.12.B 同配方，按平台各自加权）：对平台 k 的 chunk 集 I_k，权重 w_k = `patch_change_weights(Ep[I_k])`（该平台自己的腕部变化图），嵌入 ε_i = `task_weighted_embed(Ep_i, R, w_k)`（R = 同一个固定投影 768→16）。消融 `ego_metric: pooled`（直接用 e_i）。
 - **平台内进度 η_i**：平台 k 的 chunk 按时间排成折线 [ε_{s_k}, …, ε_{e_k}]，η_i = 从 s_k 到 i 的累计弧长 / 平台总弧长（总弧长 0 → 全 0；单 chunk 平台 η = 0）。停顿 chunk 腕部不动 → 增量 0 → 与前一 chunk 同 η；变速 = 同一曲线重采样 → 同画面同 η。
 - **坐标**（`coord_scheme: ego_world`）：平台 k 内 p_i = 2k + η_i；过渡 k→k+1 内 p_i = 2k + 1 + ρ_i（ρ 仍是世界弧长）；事件 token p_e = 2k + 1.5；p ∈ [0, 2K − 1]，边界处连续（平台末 η=1 → 2k+1 = 过渡起点；过渡末 ρ=1 → 2k+2 = 下一平台起点）。RoPE 周期 [0.5, 32]；坐标 token 的 Fourier 周期同样 [0.5, 32]。`coord_scheme: world` = v10 原样（L3），保留作对照。
@@ -338,8 +338,9 @@ oracle p_t 与噪声 σ ∈ {0, 0.1, 0.25, 0.5, 1} 曲线；非特权 `masked_pl
 1. 世界层不变：当前无机器人画面 → static_t；静止 → 最近平台顶点 k；变化 → 过渡折线最近点 (k, ρ_t)。
 2. 静止行：当前腕部画面 → 同一确定性变换 → 冻结副本 → 用平台 k 的权重 w_k 嵌入 → `_nearest_on_polyline`(ε_t, 平台 k 折线, pv = η 顶点值) → η_t；p_t = 2k + η_t。
 3. 变化行：p_t = 2k + 1 + ρ_t。
-4. EMA(3) 仍作用于 p_t；ψ_t 的输入 = [Fourier(p_t); static_t; frac_t]，frac_t = η_t 或 ρ_t。
-训练时 query 行同样在线算（query 腕部图 = 历史最后一帧，确定性变换，一次冻结 ViT 前向/步）。
+4. 几何定位器本来就无状态（v9.6 起 p_t 不过 EMA；EMA 只在比较器路径），v10.1 不加任何状态；ψ_t 的输入仍是 [Fourier(p_t); static_t; frac_t]（维度不变），frac_t = η_t（静止行）或 ρ_t（变化行）。腕部最近点距离 d_ego 只进 trace（诊断），不进网络。
+5. 训练时 query 行同样在线算：static_t 来自 `online_static`（数据管线已经给 `ksp9_query_world_prev` / `has_prev`，首块视为静止），query 腕部图 = 历史最后一帧，确定性变换，一次冻结 ViT 前向/步。`pt_jitter` 的裁剪上界改为 2K − 1；评测控制 `pt_override` / `pt_noise_sigma` 是世界坐标单位的诊断，在 ego_world 下直接报错（不换算）。
+6. 事件 token 的坐标：边界 k−1→k（k = 1..K−1）的事件在 2k − 0.5（= 前一平台 k' = k−1 的 2k' + 1.5，§15.1）。
 
 ### 15.3 不变的东西
 Stage 0（HSMM、K、ρ）、记忆结构（状态键/运动值、事件、dup-norm）、RoPE 机制、Stage 1 只有 L_diff、冻结副本、BPP 调度与协议。没有任何新的可学习坐标部件 → 没有新的塌缩入口。
