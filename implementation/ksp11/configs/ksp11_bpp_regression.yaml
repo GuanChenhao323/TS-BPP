@@ -1,0 +1,33 @@
+# L0 regression through the ksp11 class (spec §3.5 "ksp11_bpp_regression inherits ksp10's"; brief §8 (b)): every v10
+# switch off + BPP's 50 absolute slots + absolute proprio (= ksp10_bpp_regression's encoder block) and the slow pathway
+# off; the L2 block is overridden (allow_l2_override: True, ablations only). No world branch, no augmentation / partner
+# / masks, trained from scratch like bpp_r1_regression (same batch stream). Must reproduce BPP R1 numerically through
+# KSP11ObsEncoder / KSP11Policy (tools/ksp11/checks/k11_regression.py bpp: same global cond and loss, fp32 1e-6 / bf16 2e-2).
+name: ksp11_bpp_regression
+stage: 1
+encoder:
+  allow_l2_override: true          # the ONLY config that changes the L2 block (ksp11.config.resolve refuses it otherwise)
+  slow: "off"                      # no world branch -> no slow pathway (ksp11.config: slow on needs the world branch)
+  mem_split: pooled
+  events: "off"
+  u_pe: "off"
+  dup_norm: "off"
+  rope: "off"
+  prompt_pe: absolute
+  query_world_token: "off"
+  query_coord_token: "off"
+  prompt_self_layers: 0
+  bias: "off"
+  pt_jitter: 0.0
+  prompt_proprio: absolute
+  world_mask: "off"
+train:
+  stage: 1
+  stage1_event_losses: "off"
+data:
+  aug: {p_aug: 0.0}
+  partner: false
+  masks: false
+  query_masks: false
+training: {}
+init: null
