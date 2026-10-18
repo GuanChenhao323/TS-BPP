@@ -22,8 +22,9 @@ Per demo (--demos-per-task, default 5) of every training task of the Stage 0 run
 Writes OUT/eta_check.json + OUT/eta_check.md with a PASS / FAIL line per criterion.
 
 Usage (server, 1 GPU, ~20 min):
-  python tools/ksp10/k10_eta_check.py --bpp-root $BPP_ROOT --out OUT --stage0-run RUN_CHAIN_STAGE0 \
-      [--checkpoint latest.ckpt] [--config ksp10_E_full] [--demos-per-task 5] [--max-tasks N]
+  python tools/ksp10/k10_eta_check.py --bpp-root $BPP_ROOT --out OUT \
+      (--init-checkpoint STAGE0.ckpt | --stage0-run RUN_CHAIN_STAGE0 [--checkpoint latest.ckpt]) \
+      [--config ksp10_E_full] [--demos-per-task 5] [--max-tasks N]
 """
 
 from __future__ import annotations
@@ -251,7 +252,7 @@ def run_check(args) -> dict:
 
     ga = _load_gate_a()
     device = torch.device(args.device)
-    ckpt = Path(args.stage0_run) / 'checkpoints' / args.checkpoint
+    ckpt = Path(args.init_checkpoint) if args.init_checkpoint else Path(args.stage0_run) / 'checkpoints' / args.checkpoint
     policy, cfg, run, ws = build_policy(ckpt, args.config, device)
     enc = policy.obs_encoder
     if not getattr(enc, 'ego', False):
@@ -364,7 +365,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--bpp-root', type=Path, required=True)
     ap.add_argument('--out', type=Path, required=True)
-    ap.add_argument('--stage0-run', type=Path, required=True, help='the Chain Stage 0 run directory (v92c)')
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument('--stage0-run', type=Path, help='the Chain Stage 0 run directory (v92c); + --checkpoint')
+    src.add_argument('--init-checkpoint', type=Path, help='the Chain Stage 0 checkpoint file itself')
     ap.add_argument('--checkpoint', default='latest.ckpt')
     ap.add_argument('--config', default='ksp10_E_full', help='ksp10 config name or yaml path (coord_scheme ego_world)')
     ap.add_argument('--mask-key', default='agentview_robot_mask')
