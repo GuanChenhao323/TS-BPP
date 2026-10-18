@@ -170,6 +170,28 @@ def condition_label(args):
     return f"{label}+{bl}" if bl else label
 
 
+def load_prompt_assignment(path):
+    """--prompt-assignment JSON {task_uid: {init_index: prompt_episode_uid}} (Phase 1d D2b; keys of the inner dict are
+    strings or ints). None when no file is given (the native slot rule is used, unchanged)."""
+    if path is None:
+        return None
+    raw = json.loads(Path(path).read_text())
+    return {str(t): {int(k): str(v) for k, v in m.items()} for t, m in raw.items()}
+
+
+def assigned_prompt_index(assignment, task_uid, init_index, uid_to_index):
+    """Prompt index of (task_uid, init_index) under an explicit assignment; KeyError names what is missing."""
+    if task_uid not in assignment:
+        raise KeyError(f"--prompt-assignment has no entry for task {task_uid}")
+    m = assignment[task_uid]
+    if int(init_index) not in m:
+        raise KeyError(f"--prompt-assignment has no prompt for {task_uid} init {init_index}")
+    uid = m[int(init_index)]
+    if uid not in uid_to_index:
+        raise KeyError(f"--prompt-assignment prompt {uid} is not in the prompt pool of {task_uid} (check --prompt-roles)")
+    return uid_to_index[uid]
+
+
 def apply_belief_settings(policy, mode, params) -> dict:
     """policy.obs_encoder.set_belief_filter(mode, **params) once after loading (only when a belief flag was
     given); returns the effective settings recorded in run.json and every trial (None-safe for BPP)."""
@@ -216,6 +238,9 @@ def main(argv=None):
     ap.add_argument("--n-inits", type=int, default=20)
     ap.add_argument("--n-envs", type=int, default=10)
     ap.add_argument("--prompt-slots", type=int, default=10, help="native prompt slot count (native n_envs)")
+    ap.add_argument("--prompt-assignment", type=Path,
+                    help="JSON {task_uid: {init_index: prompt_episode_uid}}: the prompt of every (task, init) "
+                         "(Phase 1d D2b nearest / farthest); default: the native slot rule")
     ap.add_argument("--prompt-pool", choices=("native", "natural_mess"), default="native",
                     help="natural_mess (§K.1): only held-out prompt demos with REAL redundancy (rejected / merged "
                          "contacts or >= 2 s natural dwell, ksp.eval.natural_mess); init i uses messy demo "
@@ -633,10 +658,17 @@ def main(argv=None):
 
             # ---------------- plan trials ----------------
             cp_cache, plans = {}, []
+            assignment = load_prompt_assignment(getattr(args, "prompt_assignment", None))
+            uid_to_index = ({psource.episode_uid(j): j for j in range(psource.n_prompts)}
+                            if assignment is not None else None)
+            if assignment is not None:
+                task_info["prompt_assignment"] = str(args.prompt_assignment)
             for i in range(args.n_inits):
                 pidx = psource.prompt_index_for_init(i, args.prompt_slots)
                 if pool_idx is not None:
                     pidx = pool_idx[(i % args.prompt_slots) % len(pool_idx)]
+                if assignment is not None:
+                    pidx = assigned_prompt_index(assignment, record["task_uid"], i, uid_to_index)
                 ep = psource.episode_uid(pidx)
                 plan = dict(init_index=i, prompt_index=pidx, prompt_episode_uid=ep, status="ok", reason=None)
                 if pidx not in cp_cache:
