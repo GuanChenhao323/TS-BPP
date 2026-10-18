@@ -341,7 +341,9 @@ Report `results/K11_P0_phase0.md` (fixes table, EXEC-FIX table, numbers). Then P
 `ksp11_chain` (slow on, all defaults), 2 epochs of the official 7-ep schedule, init = v92c Chain Stage 0, exactly the
 ladder's launch. Epoch-2 EMA → held-out Chain, 500 episodes each: **clean, P2 (8 cm), pause_long**, and **D2b farthest**
 + **D2b nearest** when the Phase 1d assignment JSONs exist (else skip, say so). `k11_gate_b.py run --name V11` → row
-with the slow-path statistics; references: L2 61.2 / P2 20.6 / pause 61.0, M0_tempo 60.0 / 18.6, BPP@256 57.6 / 17.6.
+with the slow-path statistics; references (2 ep Chain): L2 61.2 / P2 20.6 / pause 61.0, M0_tempo 60.0 / 18.6, BPP@256
+57.6 / 17.6. Full-schedule bars (K10_P1d_spatial.md, K11_P0_comb_baseline.md): Chain 7 ep BPP@256 81.8 / M0_tempo 79.4 /
+L2 81.6 (P2 22.2); Combination 13 ep BPP@256 61.4 / M0_tempo 73.0 / L2 66.4 (epoch 2: 32.6 / 36.2 / 46.6).
 From the train log: a_1 / a_2 over steps, g by kind (event kinds vs `random`), κ by kind, attention mass by kind, budget
 fraction, step time. Report `results/K11_P1_screen.md` **as soon as clean is in** (the other cells follow).
 Reading (for the report, not a stop rule): clean ≥ 59.2 and P2 ≥ 23 → the slow path is being used and helps; clean in
@@ -353,9 +355,14 @@ clean < 55.2 → see Phase 2's stop rule.
    protocol). **Stop rule**: if the Phase 1 epoch-2 clean comes in < 55.2 (L2 − 6) AND both gates are > 0.2 in
    magnitude (the path switched on and hurt), stop this run and report; otherwise let it finish. Eval the selected
    checkpoint: clean, P2, pause_long, speed_0.5, D2b nearest / farthest, relocation 0.05 → `results/K11_P2_main.md`
-   with L2 7 ep / BPP@256 / M0_tempo rows.
-2. `ksp11_combination` 13 ep on the following 6-GPU set, after the Combination Stage 0 and the BPP@256 Combination
-   baseline (pre-work item 2) exist; same evals on held-out Combination (clean, P2, relocation 0.05).
+   with L2 7 ep / BPP@256 / M0_tempo rows (Chain bars 81.6 / 81.8 / 79.4; the paper's bar is the best of the three).
+   Also evaluate the epoch-2 EMA of this run on clean (= a second sample of the Phase 1 screen; report both).
+2. `ksp11_combination` 13 ep on the following 6-GPU set (the Combination Stage 0 `k9_s0v92c_comb` and the baselines
+   exist: K11_P0_comb_baseline.md); evals on held-out Combination at the epoch-2 EMA (clean) and the epoch-13 EMA (clean,
+   P2, relocation 0.05) → `results/K11_P2_comb.md` with the BPP@256 61.4 / M0_tempo 73.0 / L2 66.4 rows. **The bar on
+   Combination is M0_tempo 73.0**, not BPP. Base question (Fable, after K11_P0_comb_baseline): the fast path L2 is level
+   with BPP@256 at 7 ep on Chain and 6.6 below M0_tempo on Combination; Phase 1 / 2 run as planned on the L2 base (the
+   code is L2-based, P7); any M0_tempo-base variant is a Fable decision after the 2-ep screen — do not start one yourself.
 3. World-view protocol (PI decision: non-privileged is the main protocol): the Stage 0 in use was fitted on the
    robot-invisible render. Step 1 = evaluate the Phase 2 checkpoints additionally with `world_image: masked_plate`
    (`--ksp9-plate-dilate-px 7`, online per-env plate) on clean + P2. There is no eval-time switch for this yet (the view is
@@ -370,8 +377,11 @@ clean < 55.2 → see Phase 2's stop rule.
 1. `ksp11_gate_one` (P7 necessity), 2. `ksp11_no_explicit`, 3. `ksp11_synthicl` (the SynthICL-style control),
 4. `ksp11_no_footprint`, 5. `ksp11_no_wrist`, 6. `ksp11_m3`, 7. the other backbone (`ksp11_dinov2` or DINOv3, whichever
 is not the main). Report `results/K11_P3_ablations.md` (one row per run, the V11 and L2 rows repeated).
-Eval-only cells on idle GPUs, as prompts land: Phase 1d D1 types and D2a/b/c for **L2 (ksp10 7 ep) and the v11
-checkpoints** (ksp11 evals of the liberogen prompts go through `attach_keyframes` automatically; `--split train`).
+Eval-only cells on idle GPUs: (i) the C3 relocation curve for the v11 main checkpoint, 0.03 and 0.08 (0.05 is in
+Phase 2) → the D2c table of K10_P1d_spatial.md gains a v11 column; (ii) D1 `pause` and `mixed` only (the two types that
+hurt BPP@256: −13.0 / −20.0; M0_tempo is not hurt — K10_P1d_redundancy.md) for **L2 7 ep and the v11 main checkpoint**
+(ksp11 evals of the liberogen prompts go through `attach_keyframes` automatically; `--split train`); the other D1 types
+and D2a/b are not worth GPU time on v11 (D2b is flat for every model).
 
 **Reporting.** Post each gate / headline table the moment its cells finish; results files hold the full tables,
 commands, GPU sets and resolved configs. Start every status reply with: Chain 7 ep L2 result (when in), Phase 1d
