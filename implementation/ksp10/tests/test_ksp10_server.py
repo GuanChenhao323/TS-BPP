@@ -564,13 +564,17 @@ def test_ego_world_full_config_reads_with_ego_coordinates():
     et, pk = mem['entry_type'][0].numpy(), mem['p_keys'][0].numpy()
     cmax = LY.coord_max(K, 'ego_world')
     assert cmax == 2 * K - 1 and pk[et == LY.CHUNK].min() >= 0.0 and pk[et == LY.CHUNK].max() <= cmax + 1e-6
-    assert np.allclose(pk[et == LY.EVENT], 2.0 * np.arange(1, K) - 0.5)
+    if enc.ksp10_cfg['events'] == 'on':                 # E_* base = L2 (events off); the L3-based variant has them
+        assert np.allclose(pk[et == LY.EVENT], 2.0 * np.arange(1, K) - 0.5)
+    else:
+        assert not (et == LY.EVENT).any()
     eta = np.asarray(info['eta'])
     assert eta.min() >= 0.0 and eta.max() <= 1.0 and np.all(eta[np.asarray(info['phase']) == 1] == 0.0)
     assert np.allclose(info['p'], LY.ego_world_coords(info['phase'], info['k'], info['rho'], eta))
     assert np.allclose(pk[et == LY.CHUNK], info['p'])
     ph = np.asarray(info['phase'])
-    assert np.allclose(np.asarray(info['u'])[ph == 0], eta[ph == 0])           # u = eta on plateau chunks
+    if enc.ksp10_cfg['u_pe'] == 'on':
+        assert np.allclose(np.asarray(info['u'])[ph == 0], eta[ph == 0])       # u = eta on plateau chunks
     for j, idx in enumerate(LY.plateau_chunk_sets(info['phase'], info['k'], K)):
         if len(idx) > 1:
             assert eta[idx][0] == 0.0 and np.all(np.diff(eta[idx]) >= 0)
@@ -617,7 +621,7 @@ def test_ego_world_requires_the_world_branch_and_the_wrist_key():
 def test_ego_world_forward_train_b2_gradients_and_diag():
     enc = build(KSP10ObsEncoder, _cfg('ksp10_E_full'))
     n_params = sum(p.numel() for p in enc.parameters())
-    ref = build(KSP10ObsEncoder, _cfg('ksp10_L3_full'))
+    ref = build(KSP10ObsEncoder, _cfg('ksp10_L2_B_pooled'))             # E_full = L2 + ego_world
     assert n_params == sum(p.numel() for p in ref.parameters())          # no new learnable parameters
     pol = _policy(enc, dict(total_train_steps=100))
     pol.train()
@@ -641,7 +645,9 @@ def test_ego_world_forward_train_b2_gradients_and_diag():
         comp = enc.compile_prompt(nobs['prompt'], stochastic=False)
     K = int(comp['K'])
     pk, et = comp['mem']['p_keys'][0].numpy(), comp['mem']['entry_type'][0].numpy()
-    assert pk[et == LY.CHUNK].max() <= 2 * K - 1 + 1e-6 and np.allclose(pk[et == LY.EVENT], 2.0 * np.arange(1, K) - 0.5)
+    assert pk[et == LY.CHUNK].max() <= 2 * K - 1 + 1e-6
+    if enc.ksp10_cfg['events'] == 'on':
+        assert np.allclose(pk[et == LY.EVENT], 2.0 * np.arange(1, K) - 0.5)
 
 
 def _pre_v101_policy_module():

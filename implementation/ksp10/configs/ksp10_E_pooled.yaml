@@ -1,13 +1,13 @@
-# v10.1 E_pooled (spec §15.4 / §15.5): E_full with ego_metric pooled (wrist CLS instead of the per-plateau
+# v10.1 E_pooled (spec §15.4 / §15.5; base = L2 as E_full): E_full with ego_metric pooled (wrist CLS instead of the per-plateau
 # task-weighted patches) - ablation of E_full and the first fallback of G-a(eta) (d).
 name: ksp10_E_pooled
 suite: chain
 stage: 1
 encoder:
   # v10 switches (spec §13)
-  mem_split: paired
-  events: "on"
-  u_pe: "on"
+  mem_split: pooled
+  events: "off"
+  u_pe: "off"
   dup_norm: "on"
   rope: task
   prompt_pe: none

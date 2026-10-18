@@ -89,9 +89,13 @@ def test_hybrid_configs():
 
 def test_ego_configs():
     l3 = load('ksp10_L3_full')
+    l2 = load('ksp10_L2_B_pooled')                     # E_* base = L2 (B only), rebased 2026-10-17 after the ladder
     ef, ep = (C.resolve(load(n)['encoder']) for n in EGO)
-    assert _diff(l3, load('ksp10_E_full')) == {'coord_scheme', 'rope_period_max', 'coord_period_max'}
+    assert _diff(l2, load('ksp10_E_full')) == {'coord_scheme', 'rope_period_max', 'coord_period_max'}
     assert _diff(load('ksp10_E_full'), load('ksp10_E_pooled')) == {'ego_metric'}
+    for e in (ef, ep):                                 # the L2 memory: pooled chunk token, no events, no u
+        assert e['mem_split'] == 'pooled' and e['events'] == 'off' and e['u_pe'] == 'off' and e['dup_norm'] == 'on'
+        assert e['rope'] == 'task' and e['prompt_pe'] == 'none' and e['prompt_self_layers'] == 0
     for e in (ef, ep):
         assert e['coord_scheme'] == 'ego_world' and e['ego_key'] == 'eye_in_hand_rgb' != e['world_key']
         assert e['rope_period_max'] == e['coord_period_max'] == 32.0

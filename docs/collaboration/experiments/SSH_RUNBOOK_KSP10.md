@@ -171,6 +171,32 @@ on `cvpr27-v10` and Fable's go).**
 GPU priority when sets compete: 1b.1 (eval GPUs, always) > 1b.4 items 1–3 (1 GPU, the moment the code lands) >
 1b.2 > 1b.3 > 1b.4 item 4 (a 6-GPU set as soon as items 2–3 pass; it then pre-empts 1b.3 if 1b.3 has not started).
 
+### Phase 1c — after L2 = 61.2 and the recovery rows (Fable 2026-10-17 20:45 PDT; spec §16). Supersedes Phase 1b's order
+Facts: L2 (B only) 61.2 ≥ 58.0 → Phase 1 rule **b**: MAIN = L2 switches. L3 52.0 (A hurts: sink 0.75, chunk 0.11), L4
+collapsed. Recovery at 2 ep: the world term helps on P2 (+4.8 vs M0_tempo), not on P3 / P4; L3 no different from the
+clock models. Therefore:
+1. **Start Phase 2 now (Chain 7 ep, ws6 × 100 only)** with the L2 switch block copied into `ksp10_chain.yaml`
+   (`mem_split: pooled, events: off, u_pe: off, dup_norm: on, rope: task, prompt_pe: none, query_world_token: on,
+   query_coord_token: on, prompt_self_layers: 0, bias: off`); nothing else changes. Combination (`ksp10_combination`,
+   same block, 13 ep) on the next 6-GPU set, after its Stage 0 exists.
+2. Put the full L2 row into `results/K10_P1_ladder.md` (clean / pause_long / speed_0.5 / first / success|first / step
+   ratio / world_size / batch) + its sink / chunk attention mass on 50 clean trials (as the calibration table) + **P2**
+   (500) for L2. Then L2's P4 / P3 only if eval GPUs are idle.
+3. **Cancel 1b.3** (L3 → 4 epochs). H_rope and L1: low priority (run only on otherwise idle 6-GPU sets; L1 answers
+   "does A hurt even with the slots").
+4. **E_full is rebased on L2** (`ksp10_E_full` / `ksp10_E_pooled` now = L2 + `coord_scheme: ego_world`; pull ≥ the
+   commit "v10.1: E_full rebased on L2"). 1b.4 continues unchanged in order (tests → G-a(η) → smoke → 2 ep) but the
+   judgement is against **L2**: clean ≥ 59.2 (L2 − 2), pause_long / speed_0.5 within 3 of clean, **P2 ≥ L2's P2 − 2**;
+   P4 reported, not judged. Pass → E_full replaces L2 for the Combination run and the real-robot line; fail → L2 stays
+   the main line everywhere and E goes to the real-robot line only.
+5. A-ablations on the L2 base, 2 ep each, Chain, ONLY on idle 6-GPU sets after items 1 and 4 are running, in this
+   order: `L2 + events: on`; `L2 + mem_split: paired`; `L2 + u_pe: on` (one switch each; configs = a copy of
+   `ksp10_L2_B_pooled.yaml` with that switch flipped, names `ksp10_L2a_events` / `ksp10_L2a_paired` / `ksp10_L2a_upe`).
+   Clean + attention mass each → `results/K10_P1c_A_ablation.md`. The question: which part of A makes the memory
+   unreadable (sink mass ↑, chunk mass ↓).
+6. Recovery reporting from now on: P2 is the headline recovery condition; P3 / P4 are reported as they are.
+GPU priority: item 1 > item 4 (1 GPU for G-a(η) / smoke, then one 6-GPU set) > item 2 evals > item 5 > item 3.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.

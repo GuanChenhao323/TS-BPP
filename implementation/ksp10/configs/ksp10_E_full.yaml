@@ -1,4 +1,5 @@
-# v10.1 E_full (spec §15.5): L3 + coord_scheme ego_world (wrist-view within-plateau coordinate eta, frozen CLIP copy,
+# v10.1 E_full (spec §15.5, rebased 2026-10-17 20:40 PDT on L2 after the ladder: L2 61.2 > L3 52.0): L2 (B only: pooled
+# memory, task-coordinate RoPE, dup-norm, c_t / psi_t; no paired split, no events, no u) + coord_scheme ego_world (wrist-view within-plateau coordinate eta, frozen CLIP copy,
 # no parameters) + RoPE / coordinate-token periods [0.5, 32]. Chain, low-data R1, 2 epochs; pass line 58.0.
 # Run G-a(eta) (tools/ksp10/k10_eta_check.py, spec §15.4) before training.
 name: ksp10_E_full
@@ -6,9 +7,9 @@ suite: chain
 stage: 1
 encoder:
   # v10 switches (spec §13)
-  mem_split: paired
-  events: "on"
-  u_pe: "on"
+  mem_split: pooled
+  events: "off"
+  u_pe: "off"
   dup_norm: "on"
   rope: task
   prompt_pe: none
