@@ -66,3 +66,6 @@ L2 三项与时钟模型持平；只有强加偏置的版本在 P2 显著更好�
 - 仓库操作：`git pull --rebase` 后 push；提交信息末尾两行归属（Co-Authored-By 你 + Claude-Session）。CPU 测试：`PYTHONPATH=/usr/local/lib/python3.13/dist-packages:/usr/lib/python3/dist-packages /root/.local/bin/pytest implementation/ksp10/tests tools/liberogen/tests -q -p no:cacheprovider`（这台容器没有 torch，服务器测试由执行器跑）。
 - 每次重要转折更新 `CORE.md` §7，并用 Projects 工具把它写回项目文档 `claude/CORE_KSP.md`。
 - 上游 BPP 只读克隆在容器 `/tmp/.../scratchpad/upstream/behavior_prompting/`（新会话需重新克隆：`git clone https://github.com/real-stanford/behavior_prompting` 到 scratchpad）。
+
+## 7. PI 的核心原则（2026-10-18 01:50 PDT，交接前最后一次讨论；详见 spec §17）
+PI 的想法：同一任务大量成功示范，关键状态每条都有且顺序相同，冗余每条不同 → **跨示范一致 = 关键状态，跨示范变化 = 冗余**，在训练集上学出来，推理时用于单条新 prompt。上一任的回答：世界平台层已经靠物理满足这个判据（v9.2 还用了 L_inv）；平台内的 η 没有用一致性，是要换的部分；决定两层都要（离散节点 + 连续相位）；提出 v10.2 "共识相位"（相位头只用对齐/一致性损失训练，不接动作损失）；PI 接受造带冗余的训练示范（BPP 基线同数据重训）。**请你按 PI 的这个原则重新审方法，而不是只审上一任的实现**；是否实施 v10.2 由你在 7 ep 与 E_pooled 结果之后决定。
