@@ -1,0 +1,50 @@
+# K10 Phase 1b.1 — recovery on the existing epoch-2 checkpoints (P4 row first) + attention calibration
+
+SSH executor, 2026-10-18 01:10 UTC (2026-10-17 18:10 PDT). Running document: rows are added as each condition lands
+(P2 next, then P3 and L3's rows). Held-out Chain, 10 tasks × 50 inits = 500 episodes per cell, `--seed 2 --n-inits 50`,
+E0 / K7 P1h protocol (`--perturbation P4|P2|P3`, P2 `distance_m=0.08`), policy kind and flags of K9 P2d / P2e
+(ksp9 path, `--ksp9-mask-flip vertical`, canonical_256). Recovery stats: `tools/ksp/eval_analyze.py recovery`; paired
+differences: `eval_analyze.py compare` (task-stratified bootstrap, 10 000 resamples).
+
+Checkpoints (epoch-2 EMA of the official 7-epoch schedule, ws6): abs-PE + bias = `k9_s1v96abspe_chain_smoke`
+(sha e57bf7a7…, the K9 P2e 60.8 cell), M0_tempo = `k9_m0tempo_chain` (93200b31…), BPP R1@256 = `k9_bppr1_256_chain`
+(117e3831…); L3 = `k10_ksp10_L3_full` (queued).
+
+Deviation: the three ksp9-path recovery evals were started before 1b.1 asked for `--log-attention` and run without it
+(as their clean references); RSR / time-to-recovery do not use attention. L3 runs with `--log-attention` (as its clean).
+Machines: P4 and P2 for all models on 0414; P3 for all models on the A100 box (same BPP commit ec29e62, same
+checkpoints by sha256, same data by file sizes), so every row compares models on one machine.
+
+## P4 (0414)
+| model | clean (ref) | P4 success [95 % CI] | triggered / applied | RSR [95 % CI] | time to recovery (s, n) | recovered-stage frac |
+|---|---|---|---|---|---|---|
+| abs-PE + bias | 60.8 | **10.6** [8.2, 13.0] | 379 / 378 | 13.8 [10.6, 17.2] | 6.9 (86) | 0.23 |
+| M0_tempo | 60.0 | 15.6 [13.0, 18.4] | 383 / 380 | 20.5 [17.1, 23.9] | 6.6 (116) | 0.31 |
+| BPP R1@256 | 57.6 | 12.2 [9.6, 14.8] | 371 / 370 | 16.2 [13.0, 19.5] | 7.2 (104) | 0.28 |
+| L3 | 52.0 | queued | | | | |
+
+Paired success differences on P4: abs-PE + bias − BPP **−1.6** [−4.6, +1.4]; M0_tempo − BPP +3.4 [−0.2, +6.8];
+**abs-PE + bias − M0_tempo −5.0 [−8.4, −1.4]**.
+
+Per task, P4 success (BPP / abs-PE + bias / M0_tempo): middle_drawer 0.24 / 0.30 / 0.38; top_drawer 0 / 0 / 0;
+push_plate 0 / 0 / 0; bowl_on_plate 0.04 / 0.08 / 0.00; bowl_on_cabinet 0.10 / 0.06 / 0.24; cheese_on_plate
+0.04 / 0.08 / 0.12; cheese_on_cabinet 0 / 0 / 0; wine_front_of_stove 0.28 / 0.22 / 0.28; wine_on_rack 0.06 / 0.02 / 0.00;
+turn_on_stove 0.46 / 0.30 / 0.54.
+
+Reading (executor): on P4 the world-coordinate bias on top of absolute slots does **not** recover better than the
+clock-only models; it is 5 points below M0_tempo (CI excludes 0) and level with BPP. The expected "abs-PE + bias ≫
+M0_tempo on P4" is not observed at epoch 2. Re-localisation time from the p_t trace and the recovery curve
+(`k9_recovery_curve.py`) follow with the full set.
+
+## Attention calibration (A100, 50 clean trials each: 10 tasks × inits 0–4, `--log-attention`)
+| model | clean (these 50) | sink mass | prompt mass |
+|---|---|---|---|
+| BPP R1@256 ep2 | 68 % | 0.39 | 0.61 (chunks) |
+| M0_tempo ep2 | 62 % | 0.47 | 0.53 (chunks) |
+| L3 ep2 (first 50 clean trials of its 500, 0414) | — | 0.75 | 0.25 (chunk 0.11 + event 0.14) |
+| L4 ep2 (same) | — | 0.999 | 0.001 |
+
+BPP / M0 from the ksp9 trial field `attention_summary.sink_mass` (per call, mean over calls); L3 / L4 from
+`ksp10_summary.attn_mass_mean` (mean over calls and layers) — the layer / head averaging of the two paths may differ.
+Cross-machine note: the BPP calibration trials did not reproduce per trial against the same inits on 0414 (26 / 50
+agree, 34 vs 26 successes; p ≈ 0.14) — outcomes are not bit-reproducible run to run, so only rates are compared.
