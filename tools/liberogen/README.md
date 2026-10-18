@@ -18,6 +18,12 @@ Types: `pause`, `hesitate`, `detour`, `speed`, `regrasp`, `mixed` (one type per 
 - All 10 held-out Chain tasks use `actions_from`. The first sub-task is replayed from a base `libero_goal` teleop demo
   (`demo_{demo_idx % 50}`), so redundancy is only injected in the scripted second sub-task (grasp + place). The plan
   stores `prefix_steps`.
+  **Prefix redundancy (follow-up, default on; `--prefix-redundancy off` disables):** `pause`, `speed` and `mixed` also warp
+  the replayed teleop prefix (subclass override of `copy_actions_from_hdf5`, upstream untouched): 1–2 holds (n ∈ {20, 40,
+  60, 80}) outside the last 10 % of the prefix and one speed factor f ∈ {0.6, 1.0, 1.5} (`resample_speed`: per run of
+  constant gripper command, summed delta preserved, flips never interpolated). A warped prefix that does not satisfy the
+  prefix stages fails the demo (`prefix_ok=false`; per task `prefix_failures`). `hesitate` / `detour` / `regrasp` never
+  touch the prefix (open-loop replay cannot react). plan.json records `prefix` (f, holds, executed steps, saturated rows).
 - The initial state of each demo is the one in that teleop demo, not `env.seed(demo_idx)`. It therefore matches the
   initial state of some existing held-out demo. It never matches the rollout initial states, which come from
   `init_files`.

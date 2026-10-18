@@ -30,6 +30,9 @@ Usage (server; LIBERO + EGL):
       --tasks '$CANON/libero_gen_goal_chain_hdf5/demonstration_data/libero_goal_chain_selected_view/*.manifest.json' \\
       [--types pause,hesitate,detour,speed,regrasp,mixed] [--n-per-type 10] [--start-demo-idx 1000] [--pilot]
   --dry-run: resolve tasks and print the sampled plans only (no simulator; runs on CPU).
+  --prefix-redundancy on|off (default on): pause / speed / mixed also warp the actions_from teleop-replay prefix
+  (copy_actions_from_hdf5 override: holds at 1-2 points outside the last 10 %, one speed factor in {0.6, 1.0, 1.5});
+  a warped prefix that fails the prefix stages fails the demo (plan: prefix_ok, per task prefix_failures).
 """
 from __future__ import annotations
 
@@ -73,6 +76,12 @@ REGRASP_LIFT = 0.03                     # brief: lift 3 cm
 REGRASP_MAX_DISP = 0.03                 # brief: abort when the object moved > 3 cm (or fell over)
 N_SLOTS = 8                             # pre-sampled application slots per demo (hesitations, detours)
 N_SPEED_CALLS = 128                     # pre-sampled per-call speed draws (a demo has ~5-10 scripted calls)
+# teleop-replay PREFIX (actions_from; Fable follow-up 2026-10-17): open-loop-safe types only
+PREFIX_TYPES = ("pause", "speed", "mixed")
+PREFIX_PAUSE_COUNT = (1, 2)             # Fable: 1-2 holds per prefix (mixed: 1)
+PREFIX_PAUSE_STEPS = PAUSE_STEPS        # Fable: n in {20, 40, 60, 80}
+PREFIX_PAUSE_MAX_FRAC = 0.9             # Fable: never inside the last 10 % of the prefix
+PREFIX_SPEED_F = (0.6, 1.0, 1.5)        # Fable: one factor per prefix
 MOVE_DEFAULTS = dict(kp_pos=6.0, kp_rot=2.0, max_pos_speed=0.5, max_rot_speed=0.5, max_steps=150,
                      early_termination_speed=0.25, early_termination_distance=0.04)
 SPEED_KEYS = ("kp_pos", "kp_rot", "max_pos_speed", "max_rot_speed")
@@ -149,7 +158,95 @@ def sample_plan(rtype: str, seed: int) -> dict:
         plan["mixed_detour_at"] = _choice(rng, ("free", "holding"))
         plan["detour"] = [_detour(rng)]
         plan["speed_u"] = [float(x) for x in rng.random(N_SPEED_CALLS)]
+    # prefix draws come AFTER every scripted draw: the scripted part of a plan is the same as before the prefix
+    # extension, and the same with --prefix-redundancy off (then the prefix plan is sampled but not applied)
+    if rtype in PREFIX_TYPES:
+        pre = dict(pauses=[], f=1.0)
+        if rtype in ("pause", "mixed"):
+            k = 1 if rtype == "mixed" else int(_choice(rng, PREFIX_PAUSE_COUNT))
+            pre["pauses"] = [dict(u=float(rng.uniform(0.0, PREFIX_PAUSE_MAX_FRAC)),
+                                  n=int(_choice(rng, PREFIX_PAUSE_STEPS))) for _ in range(k)]
+        if rtype in ("speed", "mixed"):
+            pre["f"] = float(_choice(rng, PREFIX_SPEED_F))
+        plan["prefix"] = pre
     return plan
+
+
+# ------------------------------------------------------------------------------------------------ prefix warps
+def insert_holds(actions, positions, ns):
+    """Insert holds into a (T, 7) delta-action stream: before original index p, n rows of zero motion with the
+    gripper command held at its current value (the command of row p - 1; row 0's for p = 0). Every original row is
+    kept unchanged and in order. -> (new (T + sum n, 7), spans [(start, end)] of the inserted rows in new indices,
+    sorted by position)."""
+    a = np.asarray(actions, np.float64)
+    order = sorted(range(len(positions)), key=lambda i: (int(positions[i]), i))
+    rows, spans, prev, off = [], [], 0, 0
+    for i in order:
+        p = min(max(int(positions[i]), 0), len(a))
+        rows.append(a[prev:p])
+        g = a[p - 1, 6] if p > 0 else a[0, 6]
+        h = np.zeros((int(ns[i]), a.shape[1]))
+        h[:, 6] = g
+        rows.append(h)
+        spans.append((p + off, p + off + int(ns[i])))
+        off += int(ns[i])
+        prev = p
+    rows.append(a[prev:])
+    return np.concatenate(rows, 0), spans
+
+
+def gripper_segments(g):
+    """[(start, end)] maximal runs of an identical gripper command."""
+    g = np.asarray(g)
+    cuts = [0] + [i for i in range(1, len(g)) if g[i] != g[i - 1]] + [len(g)]
+    return list(zip(cuts[:-1], cuts[1:]))
+
+
+def resample_speed(actions, f: float):
+    """Speed factor f on a (T, 7) delta-action stream, separately inside every run of constant gripper command (so a
+    gripper flip is never interpolated across and stays at the same place in the order of runs). A run of L rows
+    becomes M = max(1, round(L / f)) rows by linear interpolation of the cumulative deltas at M equally spaced
+    times: f < 1 -> more rows, each ~f x the original delta; f > 1 -> fewer rows, consecutive deltas summed (with
+    fractional splitting when L / f is not an integer). The summed delta of every run, hence of the whole stream, is
+    preserved exactly; the gripper command is carried. Values are not clipped (the OSC controller clips each
+    component to [-1, 1]; with f = 1.5 a few large deltas may saturate).                          # FABLE-REVIEW"""
+    a = np.asarray(actions, np.float64)
+    f = float(f)
+    if f == 1.0 or len(a) == 0:
+        return a.copy()
+    out = []
+    for s0, s1 in gripper_segments(a[:, 6]):
+        seg = a[s0:s1]
+        L = len(seg)
+        M = max(1, int(round(L / f)))
+        C = np.vstack([np.zeros((1, 6)), np.cumsum(seg[:, :6], 0)])           # cumulative at times 0..L
+        t = np.linspace(0.0, L, M + 1)
+        Ci = np.stack([np.interp(t, np.arange(L + 1), C[:, j]) for j in range(6)], 1)
+        new = np.zeros((M, a.shape[1]))
+        new[:, :6] = np.diff(Ci, axis=0)
+        new[:, 6] = seg[0, 6]
+        out.append(new)
+    return np.concatenate(out, 0)
+
+
+def warp_prefix(actions, prefix_plan: dict):
+    """The prefix plan applied to the replayed teleop actions: speed factor first, then the holds at
+    floor(u * len(resampled)) with u in [0, 0.9) (so never inside the last 10 % of the prefix stream).
+                                                                                                   # FABLE-REVIEW
+    -> (warped, info {f, raw_len, warped_len, pauses: [{u, n, start, end}]})."""
+    a = np.asarray(actions, np.float64)
+    pre = prefix_plan or {}
+    f = float(pre.get("f", 1.0))
+    w = resample_speed(a, f)
+    pauses = list(pre.get("pauses", []))
+    pos = [int(math.floor(float(q["u"]) * len(w))) for q in pauses]
+    w, spans = insert_holds(w, pos, [int(q["n"]) for q in pauses]) if pauses else (w, [])
+    order = sorted(range(len(pauses)), key=lambda i: (pos[i], i))
+    info = dict(f=f, raw_len=int(len(a)), resampled_len=int(len(w) - sum(int(q["n"]) for q in pauses)),
+                warped_len=int(len(w)),
+                pauses=[dict(u=float(pauses[i]["u"]), n=int(pauses[i]["n"]), start=int(sp[0]), end=int(sp[1]))
+                        for i, sp in zip(order, spans)])
+    return w, info
 
 
 def speed_factor(u: float, tag: str) -> float:
@@ -247,10 +344,11 @@ class RedundancyMixin:
     _lg_rtype = None
 
     # ---- setup / per-demo bookkeeping
-    def lg_configure(self, rtype: str, task_key: str):
+    def lg_configure(self, rtype: str, task_key: str, prefix_redundancy: bool = True):
         if rtype not in TYPES:
             raise ValueError(rtype)
         self._lg_rtype, self._lg_task_key, self._lg_steps = rtype, task_key, 0
+        self._lg_prefix_on = bool(prefix_redundancy)
         orig = self.env.step
 
         def counted_step(action, _orig=orig):
@@ -268,7 +366,9 @@ class RedundancyMixin:
         self._lg_state = dict(demo_idx=int(demo_idx), rng_seed=seed, base_np_seed=int(base_seed),
                               plan=sample_plan(self._lg_rtype, seed), segment=-1, calls=[], injections=[],
                               done_sites=[], hes_used=0, grasps=0, regrasp_done=False, ambiguous=0,
-                              first_scripted_step=None, mixed_hes_done=False, mixed_det_done=False)
+                              first_scripted_step=None, mixed_hes_done=False, mixed_det_done=False,
+                              prefix_redundancy=bool(getattr(self, "_lg_prefix_on", True)), prefix_ok=None,
+                              prefix=None)
         return self._lg_state
 
     def lg_end_demo(self, success: bool, reason: str = None) -> dict:
@@ -277,6 +377,90 @@ class RedundancyMixin:
         if st["first_scripted_step"] is not None:
             st["prefix_steps"] = int(st["first_scripted_step"])
         return st
+
+    # ---- teleop-replay prefix (actions_from)
+    def _lg_load_prefix(self, demo_idx):
+        """(actions, initial state) of the base teleop demo upstream replays (same file / key rule as upstream)."""
+        import h5py
+        with h5py.File(self.actions_from_hdf5_path, "r") as f:
+            num_demos = len(f["data"].keys())
+            g = f["data"][f"demo_{demo_idx % num_demos}"]
+            return np.asarray(g["actions"][:]), np.asarray(g["states"][0])
+
+    def copy_actions_from_hdf5(self, demo_idx):
+        """Upstream's prefix replay with the warped action stream (pause / speed / mixed; warp_prefix). Same initial
+        state, settle, touch-stage skip, per-step predicate check, additional_replay_steps_after_stage and return
+        value as upstream; only the action array differs. Other types, --prefix-redundancy off, or outside a demo:
+        upstream's method unchanged."""
+        st = self._lg_state
+        pre = (st or {}).get("plan", {}).get("prefix")
+        if st is None or not getattr(self, "_lg_prefix_on", True) or pre is None:
+            ok = super().copy_actions_from_hdf5(demo_idx)
+            if st is not None:
+                st["prefix_ok"] = bool(ok)
+            return ok
+        raw, init_state = self._lg_load_prefix(demo_idx)
+        actions, info = warp_prefix(raw, pre)
+        self._lg_set_state(self.env, init_state)
+        self.env._start_new_episode()
+        if hasattr(self.env, "ep_directory") and self.env.ep_directory is not None:
+            d = self.task_metadata.get("demo_idx")
+            if d is not None:
+                self.ep_directory_to_demo_idx[os.path.basename(self.env.ep_directory)] = d
+        zero = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0])
+        for _ in range(5):
+            self.env.step(zero)
+        t_replay = int(self._lg_steps)
+        stages = self.actions_from_steps
+        i, step, ok = 0, 0, False
+        while step < len(actions):
+            self.env.step(actions[step])
+            cur = stages[i]
+            if self._lg_stage_to_predicate(cur)[0] == "touch":
+                assert i + 1 < len(stages), f"Touch stage '{cur}' is the last stage in actions_from_steps"
+                i += 1
+                step += 1
+            elif self.check_predicate_success(self.env, cur):
+                extra = None
+                for cfg in self.additional_replay_steps_after_stage:
+                    if cfg["stage"] != cur:
+                        continue
+                    if cfg.get("base_split_condition") is not None and cfg["base_split_condition"] != self.base_split_name:
+                        continue
+                    if cfg.get("task_name") is not None and cfg["task_name"] != self.actions_from:
+                        continue
+                    extra = cfg["additional_steps"]
+                    break
+                if extra is not None:
+                    assert i == len(stages) - 1, "additional_replay_steps_after_stage only for the last prefix stage"
+                    for _ in range(extra):
+                        step += 1
+                        if step < len(actions):
+                            self.env.step(actions[step])
+                        else:
+                            break
+                i += 1
+                if i == len(stages):
+                    ok = True
+                    break
+                step += 1
+            else:
+                step += 1
+        executed = int(self._lg_steps) - t_replay
+        info.update(executed_steps=executed, replay_t0=t_replay, completed=bool(ok))
+        for q in info["pauses"]:                                     # holds actually reached before completion
+            q["executed"] = q["start"] < executed
+            if q["executed"]:
+                st["injections"].append(dict(kind="prefix_pause", segment=-1, call=-1, t0=t_replay + q["start"],
+                                             t1=t_replay + min(q["end"], executed), n=q["n"], u=q["u"]))
+        if info["f"] != 1.0:
+            st["injections"].append(dict(kind="prefix_speed", segment=-1, call=-1, t0=t_replay,
+                                         t1=t_replay + executed, f=info["f"]))
+        info["saturated_rows"] = int(np.sum(np.abs(actions[:executed, :6]).max(1) > 1.0)) if executed else 0
+        st["prefix"] = info
+        st["prefix_steps_warped"] = executed
+        st["prefix_ok"] = bool(ok)
+        return ok
 
     # ---- primitives
     def _lg_hold(self, n: int, close_gripper: bool):
@@ -484,6 +668,8 @@ def make_generator_class(up):
     class RedundantDemoGenerator(RedundancyMixin, up.TaskDemonstrationGenerator):
         _lg_robot_pose = staticmethod(up.get_robot_poses_at_current_state)
         _lg_object_pose = staticmethod(up.get_object_pose)
+        _lg_set_state = staticmethod(up.set_sim_state_from_flattened_with_update)
+        _lg_stage_to_predicate = staticmethod(up.stage_to_predicate)
     return RedundantDemoGenerator
 
 
@@ -585,7 +771,7 @@ def run_task_type(job: dict) -> dict:
     gen = Gen(bddl, resolution=job["resolution"], suppress_print=not job["verbose"], run_dir=str(type_dir),
               config_path=job["config_path"], bddl_path=job["bddl_path"], suffix=job["suffix"])
     key = task_key(bddl)
-    gen.lg_configure(rtype, key)
+    gen.lg_configure(rtype, key, prefix_redundancy=job.get("prefix_redundancy", True))
     n_base = None
     if gen.actions_from is not None:
         if not os.path.exists(gen.actions_from_hdf5_path):
@@ -613,6 +799,8 @@ def run_task_type(job: dict) -> dict:
             except Exception:
                 pass
         rec = gen.lg_end_demo(ok, reason)
+        if not ok and reason is None and rec.get("prefix_ok") is False:
+            rec["failure"] = "prefix: warped teleop replay did not satisfy the prefix stages"
         rec.update(env_seed=idx, prefix_source_demo=(f"demo_{idx % n_base}" if n_base else None),
                    actions_from=gen.actions_from, n_base_demos=n_base)
         demos.append(rec)
@@ -620,6 +808,7 @@ def run_task_type(job: dict) -> dict:
         if job["verbose"]:
             print(json.dumps(dict(task=key, type=rtype, demo_idx=idx, success=ok, failure=reason,
                                   total_steps=rec["total_steps"], prefix_steps=rec.get("prefix_steps"),
+                                  prefix_ok=rec.get("prefix_ok"), prefix=rec.get("prefix"),
                                   injections=[(i["kind"], i.get("site") or i.get("tag"), i["t1"] - i["t0"])
                                               for i in rec["injections"]],
                                   calls=[(c["tag"], c["f"], c.get("t1", 0) - c["t0"]) for c in rec["calls"]],
@@ -639,7 +828,9 @@ def run_task_type(job: dict) -> dict:
                                  demo_results=results)
     rec = dict(task_key=key, bddl=str(bddl), type=rtype, hdf5=str(final_hdf5) if succ > 0 else None,
                failed_hdf5=str(final_hdf5) if succ == 0 else None, n_requested=n, n_success=succ, n_failed=fail,
-               attempts=succ + fail, complete=succ == n, start_demo_idx=int(job["start_demo_idx"]),
+               attempts=succ + fail, complete=succ == n,
+               prefix_redundancy=bool(job.get("prefix_redundancy", True)),
+               prefix_failures=sum(1 for d in demos if d.get("prefix_ok") is False), start_demo_idx=int(job["start_demo_idx"]),
                actions_from=gen.actions_from, n_base_demos=n_base, seconds=round(time.time() - t_start, 1),
                params=dict(PAUSE_STEPS=PAUSE_STEPS, PAUSE_COUNT=PAUSE_COUNT, HES_DH=HES_DH, HES_B=HES_B,
                            HES_REPS=HES_REPS, DET_R_FREE=DET_R_FREE, DET_R_HOLD=DET_R_HOLD, DET_Z=DET_Z,
@@ -671,7 +862,8 @@ def build_jobs(args, bddls) -> list:
                              bddl_path=str(args.bddl_path), suffix=args.suffix, verbose=args.verbose or args.pilot,
                              pilot=args.pilot, max_attempts=args.max_attempts,
                              min_attempts_for_rate_check=args.min_attempts_for_rate_check,
-                             min_success_rate=args.min_success_rate, egl_device=devs[len(jobs) % len(devs)]))
+                             min_success_rate=args.min_success_rate, prefix_redundancy=args.prefix_redundancy == "on",
+                             egl_device=devs[len(jobs) % len(devs)]))
     return jobs
 
 
@@ -696,6 +888,8 @@ def parse_args(argv=None):
                     help="writes a private LIBERO config whose datasets = this dir (base teleop files for actions_from)")
     ap.add_argument("--workers", type=int, default=1, help="parallel (task, type) jobs (one process per job)")
     ap.add_argument("--egl-devices", nargs="*", type=int, help="MUJOCO_EGL_DEVICE_ID per job, round robin")
+    ap.add_argument("--prefix-redundancy", choices=("on", "off"), default="on",
+                    help="pause / speed / mixed also in the actions_from teleop-replay prefix (copy_actions_from_hdf5)")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="resolve tasks, print sampled plans; no simulator")
     args = ap.parse_args(argv)

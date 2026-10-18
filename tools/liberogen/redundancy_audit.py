@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Audit of the LIBERO-Gen redundant demos (brief §2 item 4). Per type and task, redundant vs the task's clean
 held-out demos:
-  steps / chunks       median length (steps; chunks = ceil(steps / 20)) of each side, median ratio redundant / clean;
+  steps / chunks       median length (steps; chunks = ceil(steps / 20)) of the WHOLE demo (the actions_from prefix
+                       included, warped or not) of each side, median ratio redundant / clean;
                        paired ratio when demos share the actions_from prefix source (same initial configuration:
                        clean seed % n_base == redundant seed % n_base)
   static_frac          robot-static chunk fraction (ksp10.layout.robot_static_chunks on the stored, un-normalised
@@ -118,6 +119,11 @@ def plan_summary(plan_task: dict) -> dict:
                                for t, v in sorted(speed.items())},
                 ambiguous_calls=ambiguous,
                 prefix_steps_median=_med([d.get("prefix_steps") for d in ok]),
+                prefix_redundancy=plan_task.get("prefix_redundancy"),
+                prefix_failures=plan_task.get("prefix_failures"),
+                prefix_steps_warped_median=_med([d.get("prefix_steps_warped") for d in ok]),
+                prefix_speed_factors=dict(Counter(float((d.get("prefix") or {}).get("f", 1.0)) for d in ok
+                                                  if d.get("prefix"))),
                 n_base_demos=plan_task.get("n_base_demos"))
 
 
@@ -187,21 +193,23 @@ def report_md(audit: dict) -> str:
     L = ["# LIBERO-Gen redundancy audit", "", f"gen_root: `{audit['gen_root']}`", ""]
     for rtype, tasks in audit["types"].items():
         L += [f"## {rtype}", "",
-              "| task | ok/att | steps red/clean (ratio, paired) | static red/clean | path ratio red/clean | "
+              "| task | ok/att (prefix fail) | steps red/clean (ratio, paired) | static red/clean | path ratio red/clean | "
               "injections (n, steps) | speed f by tag | K agree |", "|---|---|---|---|---|---|---|---|"]
         for stem, t in tasks.items():
             c, p = t.get("compare", {}), t.get("plan", {})
             inj = "; ".join(f"{k} {v['n']}/{v['steps']}" for k, v in (p.get("injections") or {}).items()) or "-"
             spd = "; ".join(f"{k} {v['mean']:.2f}" for k, v in (p.get("speed_factors") or {}).items()
                             if rtype in ("speed", "mixed")) or "-"
-            L.append(f"| {stem[:48]} | {p.get('n_success')}/{p.get('attempts')} | {_f(c.get('steps_redundant'), 0)}/"
+            L.append(f"| {stem[:48]} | {p.get('n_success')}/{p.get('attempts')} ({p.get('prefix_failures')}) | {_f(c.get('steps_redundant'), 0)}/"
                      f"{_f(c.get('steps_clean'), 0)} ({_f(c.get('steps_ratio'))}, {_f(c.get('paired_steps_ratio'))}) | "
                      f"{_f(c.get('static_frac_redundant'))}/{_f(c.get('static_frac_clean'))} | "
                      f"{_f(c.get('path_ratio_redundant'))}/{_f(c.get('path_ratio_clean'))} | {inj} | {spd} | "
                      f"{_f((t.get('stage0') or {}).get('agreement'))} |")
         L.append("")
-    L.append("Notes: redundancy is injected only in the scripted stages; the actions_from prefix (Chain first "
-             "sub-task) is a replayed teleop demo (plan `prefix_steps`).")
+    L.append("Notes: steps / chunks include the actions_from prefix (Chain first sub-task, replayed teleop). With "
+             "--prefix-redundancy on, pause / speed / mixed also warp that prefix (prefix_pause / prefix_speed "
+             "injections; plan `prefix`, `prefix_steps_warped`); hesitate / detour / regrasp act on the scripted "
+             "stages only.")
     return "\n".join(L) + "\n"
 
 

@@ -53,7 +53,10 @@ def test_plan_ranges_and_composition():
     for i in range(200):
         s = rd.stable_seed("t", 1000 + i, "x")
         p = rd.sample_plan("pause", s)
-        assert set(p) == {"type", "rng_seed", "pause"}
+        assert set(p) == {"type", "rng_seed", "pause", "prefix"}
+        assert len(p["prefix"]["pauses"]) in rd.PREFIX_PAUSE_COUNT and p["prefix"]["f"] == 1.0
+        assert all(0 <= q["u"] < rd.PREFIX_PAUSE_MAX_FRAC and q["n"] in rd.PREFIX_PAUSE_STEPS
+                   for q in p["prefix"]["pauses"])
         assert len(p["pause"]) in rd.PAUSE_COUNT and set(p["pause"]) <= set(rd.PAUSE_SITES)
         assert all(n in rd.PAUSE_STEPS for n in p["pause"].values())
         h = rd.sample_plan("hesitate", s)["hesitate"]
@@ -68,11 +71,15 @@ def test_plan_ranges_and_composition():
             assert rd.DET_R_HOLD[0] <= d["r_hold"] <= rd.DET_R_HOLD[1]
             assert rd.DET_Z[0] <= d["z"] <= rd.DET_Z[1] and 0 <= d["theta"] < 2 * math.pi
         sp = rd.sample_plan("speed", s)
+        assert sp["prefix"]["pauses"] == [] and sp["prefix"]["f"] in rd.PREFIX_SPEED_F
         assert len(sp["speed_u"]) == rd.N_SPEED_CALLS and all(0 <= u < 1 for u in sp["speed_u"])
         m = rd.sample_plan("mixed", s)
         assert len(m["pause"]) == 1 and len(m["hesitate"]) == 1 and len(m["hesitate"][0]["reps"]) == 1
         assert len(m["detour"]) == 1 and m["mixed_detour_at"] in ("free", "holding")
         assert m["mixed_hesitate_at"] in ("pregrasp", "intermediate_free") and len(m["speed_u"]) == rd.N_SPEED_CALLS
+        assert len(m["prefix"]["pauses"]) == 1 and m["prefix"]["f"] in rd.PREFIX_SPEED_F
+        for t in ("hesitate", "detour", "regrasp"):
+            assert "prefix" not in rd.sample_plan(t, s)
     assert rd.sample_plan("regrasp", 1)["regrasp"] == dict(hold=10, lift=0.03, max_disp=0.03)
     with pytest.raises(ValueError):
         rd.sample_plan("teleport", 1)
@@ -220,6 +227,10 @@ class FakeBase:
     def release_object(self, object_name, stage, max_release_steps=10):
         self.env.step(np.r_[np.zeros(6), -1.0])
         self.env.obj = self.env.obj + np.r_[self.obj_shift_on_release, np.zeros(4)]
+        return True
+
+    def copy_actions_from_hdf5(self, demo_idx):          # stands for upstream's unwarped replay
+        self.upstream_replay = True
         return True
 
     def run_demo(self):
@@ -596,3 +607,128 @@ def test_upstream_call_sites_match_the_tagging():
     loops = [n for n in ast.walk(meth["move_from_to"]) if isinstance(n, ast.For)
              and isinstance(n.target, ast.Tuple) and any(getattr(e, "id", None) == "pose_idx" for e in n.target.elts)]
     assert loops, "move_from_to no longer iterates `pose_idx` over the intermediate poses"
+
+
+# ------------------------------------------------------------------------------------------------ prefix warps
+def _teleop(T=137, seed=0):
+    rng = np.random.default_rng(seed)
+    a = np.zeros((T, 7))
+    a[:, :6] = rng.uniform(-0.8, 0.8, (T, 6))
+    a[:, 6] = -1.0
+    a[50:90, 6] = 1.0                                             # close at 50, open at 90 (two flips)
+    return a
+
+
+def _flips(g):
+    g = np.asarray(g)
+    return [(float(g[i - 1]), float(g[i])) for i in range(1, len(g)) if g[i] != g[i - 1]]
+
+
+def test_insert_holds_keeps_original_rows():
+    a = _teleop()
+    w, spans = rd.insert_holds(a, [100, 0, 60], [40, 20, 60])
+    assert len(w) == len(a) + 120 and spans == [(0, 20), (80, 140), (180, 220)]
+    keep = np.ones(len(w), bool)
+    for s0, s1 in spans:
+        keep[s0:s1] = False
+        assert np.all(w[s0:s1, :6] == 0)
+    assert np.array_equal(w[keep], a)                             # non-inserted deltas identical, same order
+    assert np.all(w[0:20, 6] == a[0, 6]) and np.all(w[80:140, 6] == a[59, 6]) and np.all(w[180:220, 6] == a[99, 6])
+    assert _flips(w[:, 6]) == _flips(a[:, 6])
+
+
+@pytest.mark.parametrize("f", [0.6, 1.5, 0.4, 2.0])
+def test_resample_speed_preserves_sums_and_flips(f):
+    a = _teleop()
+    w = rd.resample_speed(a, f)
+    assert np.allclose(w[:, :6].sum(0), a[:, :6].sum(0), atol=1e-6)
+    assert _flips(w[:, 6]) == _flips(a[:, 6])
+    for (s0, s1), (t0, t1) in zip(rd.gripper_segments(a[:, 6]), rd.gripper_segments(w[:, 6])):
+        assert np.allclose(w[t0:t1, :6].sum(0), a[s0:s1, :6].sum(0), atol=1e-6)    # per gripper run too
+        assert t1 - t0 == max(1, round((s1 - s0) / f))
+    if f < 1:
+        assert len(w) > len(a) and np.abs(w[:, :6]).max() <= np.abs(a[:, :6]).max() * f + 1e-9
+    else:
+        assert len(w) < len(a)
+    back = rd.resample_speed(w, 1.0 / f)                          # inverse-ish: sums still preserved
+    assert np.allclose(back[:, :6].sum(0), a[:, :6].sum(0), atol=1e-6) and _flips(back[:, 6]) == _flips(a[:, 6])
+    assert abs(len(back) - len(a)) <= 3
+    assert np.array_equal(rd.resample_speed(a, 1.0), a)
+
+
+def test_resample_speed_integer_factors_exact():
+    a = _teleop(T=120)
+    a[:, 6] = -1.0
+    w = rd.resample_speed(a, 2.0)                                 # merge pairs = sums of consecutive deltas
+    assert np.allclose(w[:, :6], a[0::2, :6] + a[1::2, :6])
+    h = rd.resample_speed(a, 0.5)                                 # split = halves
+    assert np.allclose(h[0::2, :6], a[:, :6] / 2) and np.allclose(h[1::2, :6], a[:, :6] / 2)
+
+
+def test_warp_prefix_composition_and_determinism():
+    a = _teleop()
+    for t in ("pause", "speed", "mixed"):
+        for i in range(30):
+            pre = rd.sample_plan(t, rd.stable_seed("s/t", 1000 + i, t))["prefix"]
+            w, info = rd.warp_prefix(a, pre)
+            w2, info2 = rd.warp_prefix(a, pre)
+            assert np.array_equal(w, w2) and info == info2
+            assert np.allclose(w[:, :6].sum(0), a[:, :6].sum(0), atol=1e-6) and _flips(w[:, 6]) == _flips(a[:, 6])
+            assert info["warped_len"] == len(w) == info["resampled_len"] + sum(q["n"] for q in info["pauses"])
+            for q in info["pauses"]:
+                assert q["start"] < rd.PREFIX_PAUSE_MAX_FRAC * len(w)       # never in the last 10 %
+                assert np.all(w[q["start"]:q["end"], :6] == 0)
+            assert info["f"] == pre["f"] and len(info["pauses"]) == len(pre["pauses"])
+    w, info = rd.warp_prefix(a, dict(pauses=[], f=1.0))
+    assert np.array_equal(w, a)
+
+
+class FakePrefixGen(FakeGen):
+    """+ the attributes upstream's copy_actions_from_hdf5 uses; the 'predicate' is satisfied once the cumulative x
+    delta of the replay reaches the teleop demo's total (a stand-in for the first sub-task's goal)."""
+
+    def __init__(self, a):
+        super().__init__()
+        self.teleop = a
+        self.actions_from, self.actions_from_steps = "base_task", ["Open drawer"]
+        self.additional_replay_steps_after_stage, self.base_split_name = [], "libero_goal"
+        self.task_metadata, self.ep_directory_to_demo_idx = {"demo_idx": 1000}, {}
+        self.env._start_new_episode = lambda: None
+        self.target_x = a[:, 0].sum()
+        self.upstream_called = 0
+
+    _lg_set_state = staticmethod(lambda env, state: None)
+    _lg_stage_to_predicate = staticmethod(lambda stage: [x.lower() for x in stage.split()])
+
+    def _lg_load_prefix(self, demo_idx):
+        return self.teleop, np.zeros(3)
+
+    def check_predicate_success(self, env, stage):
+        acts = np.stack(env.actions[5:]) if len(env.actions) > 5 else np.zeros((0, 7))
+        return abs(acts[:, 0].sum() - self.target_x) < 1e-6 if len(acts) else False
+
+    def copy_actions_from_hdf5(self, demo_idx):
+        return super().copy_actions_from_hdf5(demo_idx)
+
+
+def test_prefix_override_replays_warped_stream():
+    a = _teleop()
+    for t in ("pause", "mixed", "speed"):
+        g = FakePrefixGen(a)
+        g.lg_configure(t, "s/t")
+        st = g.lg_begin_demo(1000)
+        assert g.copy_actions_from_hdf5(1000) is True
+        w, info = rd.warp_prefix(a, st["plan"]["prefix"])
+        replayed = np.stack(g.env.actions[5:])
+        assert np.array_equal(replayed, w[:len(replayed)]) and st["prefix_ok"] is True
+        assert st["prefix_steps_warped"] == len(replayed) and st["prefix"]["executed_steps"] == len(replayed)
+        kinds = [x["kind"] for x in st["injections"]]
+        assert kinds.count("prefix_pause") == sum(q["executed"] for q in st["prefix"]["pauses"])
+        assert ("prefix_speed" in kinds) == (st["plan"]["prefix"]["f"] != 1.0)
+    # --prefix-redundancy off, and the types without prefix redundancy: upstream's replay, untouched
+    for t, on in (("pause", False), ("hesitate", True), ("detour", True), ("regrasp", True)):
+        g = FakePrefixGen(a)
+        g.lg_configure(t, "s/t", prefix_redundancy=on)
+        st = g.lg_begin_demo(1000)
+        assert g.copy_actions_from_hdf5(1000) is True and getattr(g, "upstream_replay", False)
+        assert st["prefix_ok"] is True and st["prefix"] is None and len(g.env.actions) == 0
