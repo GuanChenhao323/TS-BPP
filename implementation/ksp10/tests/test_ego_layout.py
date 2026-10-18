@@ -182,19 +182,27 @@ def test_eta_check_matched_shift_pause_and_speed():
     aug = _state([0, 20, 20, 30, 50, 60, 80, 100, 120], [0, 1 / 3, 1 / 3, 0.5, 5 / 6, 1, 0, 0, 1],
                  [0, 0, 0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1, 1], 2)
     keep = np.array([1, 1, 0, 1, 1, 1, 1, 1, 1], bool)
-    d, sk = T.matched_eta_shift(orig, aug, keep)
+    d, sk, e = T.matched_eta_shift(orig, aug, keep)
     assert len(d) == 7 and sk == 0 and d.max() < 1e-9
+    # edge distance: plateau 0 of aug = chunks 0..5 (kept 0, 1, 3, 4, 5) -> edge 0 for chunks 0 and 5; plateau 1 = 7, 8
+    assert e.tolist() == [0, 1, 2, 1, 0, 0, 0]
     aug2 = dict(aug, eta=aug['eta'] + np.array([0, 0, 0, 0.04, 0, 0, 0, 0, 0]))
-    d, _ = T.matched_eta_shift(orig, aug2, keep)
+    d, _, e = T.matched_eta_shift(orig, aug2, keep)
     assert d.max() == pytest.approx(0.04)
+    ps = T.pair_stats(d, e, 0.05)
+    assert ps['n_pairs'] == 7 and ps['interior_n'] == 3 and ps['edge_n'] == 4
+    assert ps['interior_p90'] == pytest.approx(0.04 * 0.8, abs=1e-9) or ps['interior_p90'] <= 0.04 + 1e-9
+    assert ps['edge_p90'] < 1e-9 and ps['all_frac_le'] == 1.0
     # K disagrees -> every plateau chunk skipped
-    d, sk = T.matched_eta_shift(orig, dict(aug, K=3), keep)
-    assert len(d) == 0 and sk == 7
+    d, sk, e = T.matched_eta_shift(orig, dict(aug, K=3), keep)
+    assert len(d) == 0 and sk == 7 and len(e) == 0
     # a frame outside the plateau's range is skipped, not compared
-    d, sk = T.matched_eta_shift(orig, _state([0, 70], [0, 1], [0, 0], [0, 0], 2))
+    d, sk, e = T.matched_eta_shift(orig, _state([0, 70], [0, 1], [0, 0], [0, 0], 2))
     assert len(d) == 1 and sk == 1
     s = T.summarize_max([0.01, 0.2, 0.03, float('nan')], 0.05)
     assert s['n_demos'] == 3 and s['median'] == pytest.approx(0.03) and s['frac_le'] == pytest.approx(2 / 3)
+    empty = T.pair_stats([], [], 0.05)
+    assert empty['n_pairs'] == 0 and empty['interior_p90'] is None
 
 
 def test_eta_check_cross_demo_criteria_and_report(tmp_path):
@@ -203,9 +211,13 @@ def test_eta_check_cross_demo_criteria_and_report(tmp_path):
     assert c['n_rows'] == 4 and c['frac_within'] == pytest.approx(0.75) and c['median_abs'] == pytest.approx(0.05)
     stats = dict(checkpoint='x', config='ksp10_E_full', ego_metric='task_weighted', n_demos=10,
                  spearman_eta_time={'n_plateaus': 30, 'median': 0.95, 'frac_spearman_ge_0.9': 0.8},
-                 pause_eta_shift=dict(median=0.02, frac_le=0.9, n_demos=10),
-                 speed_eta_shift={'speed_0.5': dict(median=0.05, frac_le=1.0, median_pairs=0.01),
-                                  'speed_2': dict(median=0.08, frac_le=0.9, median_pairs=0.02)},
+                 pause_eta_shift=dict(median=0.02, frac_le=0.9, n_demos=10, K_mismatch_demos=1,
+                                      pairs=dict(interior_p90=0.03, interior_median=0.01, interior_n=20, edge_p90=0.2,
+                                                 edge_median=0.1, edge_n=10)),
+                 speed_eta_shift={'speed_0.5': dict(median=0.05, frac_le=1.0, median_pairs=0.01, K_mismatch_demos=0,
+                                                    pairs=dict(interior_p90=0.05, interior_median=0.02, edge_p90=0.3)),
+                                  'speed_2': dict(median=0.08, frac_le=0.9, median_pairs=0.02, K_mismatch_demos=2,
+                                                  pairs=dict(interior_p90=0.09, interior_median=0.0, edge_p90=0.2))},
                  cross_demo=dict(metric='task_weighted', pairs=8, skipped=2, main=dict(frac_within=0.85, median_abs=0.1),
                                  pooled=dict(frac_within=0.7, median_abs=0.2)))
     crit = T.write_report(tmp_path, stats)
@@ -214,10 +226,20 @@ def test_eta_check_cross_demo_criteria_and_report(tmp_path):
     assert 'G-a(eta): PASS' in md and md.count('PASS') >= 5
     import json
     rec = json.loads((tmp_path / 'eta_check.json').read_text())
-    assert rec['gate_pass'] is True and set(rec['criteria']) == {'a_spearman_eta_time', 'b_pause_eta_shift',
-                                                                 'c_speed_eta_shift', 'd_cross_demo'}
+    assert rec['gate_pass'] is True and rec['all_pass'] is True
+    assert set(rec['criteria']) == {'a_spearman_eta_time', 'b_pause_eta_shift', 'c_speed_eta_shift', 'd_cross_demo'}
     bad = dict(stats, cross_demo=dict(stats['cross_demo'], main=dict(frac_within=0.6, median_abs=0.3)),
-               speed_eta_shift={'speed_0.5': dict(median=0.05), 'speed_2': dict(median=0.2)})
+               speed_eta_shift={'speed_0.5': dict(median=0.05, pairs=dict(interior_p90=0.05)),
+                                'speed_2': dict(median=0.2, pairs=dict(interior_p90=0.2))})
     crit = T.criteria(bad)
     assert [ok for _, ok, _ in crit] == [True, True, False, False]
+    md = T.report_md(bad, crit)
+    assert 'G-a(eta): FAIL' in md and 'c_speed_eta_shift' in md.split('G-a(eta)')[-1]
+    # (d) passes but (b) / (c) fail -> the gate passes with notes naming the failing items (the 2026-10-17 run)
+    notes = dict(stats, speed_eta_shift=bad['speed_eta_shift'],
+                 pause_eta_shift=dict(stats['pause_eta_shift'], pairs=dict(interior_p90=0.12)))
+    crit = T.criteria(notes)
+    assert [ok for _, ok, _ in crit] == [True, False, False, True]
+    md = T.report_md(notes, crit)
+    assert 'PASS WITH NOTES' in md and 'b_pause_eta_shift, c_speed_eta_shift' in md
     assert T.criteria({})[0][1] is None

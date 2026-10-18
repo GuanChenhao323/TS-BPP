@@ -118,11 +118,15 @@ def test_regression_is_the_bpp_path_without_extras():
     assert c['init'] is None
 
 
+MAIN = 'ksp10_L2_B_pooled'                          # Phase 1 rule b (2026-10-17): L2 = 61.2 >= 58.0 -> MAIN switches
+
+
 def test_main_and_later_configs():
     l3 = load('ksp10_L3_full')
+    main = load(MAIN)
     for n, suite in (('ksp10_chain', 'chain'), ('ksp10_combination', 'combination')):
         c = load(n)
-        assert c['suite'] == suite and not _diff(l3, c) and c['data'] == l3['data'] and c['init'] == 'stage0'
+        assert c['suite'] == suite and not _diff(main, c) and c['data'] == l3['data'] and c['init'] == 'stage0'
     plate = load('ksp10_chain_plate')
     assert _diff(l3, plate) == {'world_image'} and plate['data']['world_image'] == 'masked_plate'
     noaug = load('ksp10_chain_noaug')

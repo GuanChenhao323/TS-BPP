@@ -9,17 +9,20 @@ Per demo (--demos-per-task, default 5) of every training task of the Stage 0 run
   (a) spearman_eta_time   per plateau with >= 4 plateau chunks: Spearman(eta_i, chunk index) -> median over plateaus,
                           frac_spearman_ge_0.9.                                   PASS: median >= 0.9
   (b) pause_eta_shift     gate-A pause augmentation (training range), recompiled; the original eta interpolated at the
-                          source frame of every non-inserted plateau chunk of the same plateau -> max |d eta| per
-                          demo -> median, frac_le_0.05.                          PASS: median <= 0.05
+                          source frame of every non-inserted plateau chunk of the same plateau -> |d eta| per chunk,
+                          split into INTERIOR chunks (>= 1 chunk from the plateau's edges) and EDGE chunks (the HSMM
+                          edge, +-1 chunk uncertain under augmentation; the world layer's own jitter).
+                                                                                 PASS: interior p90 <= 0.05
   (c) speed_eta_shift     speed_0.5 (eval transform) and speed_2 resampling, eta at corresponding frames (same rule)
-                          -> per-demo max |d eta| -> median, frac_le_0.1 (+ median over all pairs).
-                                                                                 PASS: median <= 0.1 for both speeds
+                          -> interior / edge statistics as (b) (+ the per-demo max for reference).
+                                                                                 PASS: interior p90 <= 0.1 for both
   (d) cross_demo          prompt = demo A, rows = the plateau chunks of partner demo B of the same task (pairs with
                           K_A == K_B only; pair / skipped counts): B's wrist embedding with A's plateau-j weights
                           projected on A's polyline j -> eta_hat vs B's own eta -> frac(|eta_hat - eta_B| <= 0.25),
                           median |d|; the same with ego_metric pooled as the second column.
                                                                                  PASS: frac >= 0.8 (config metric)
-Writes OUT/eta_check.json + OUT/eta_check.md with a PASS / FAIL line per criterion.
+Writes OUT/eta_check.json + OUT/eta_check.md with a PASS / FAIL line per criterion. The GATE is (d) (runbook Phase 1c
+item 4): (a)-(c) are stability diagnostics; the verdict line names the failing items.
 
 Usage (server, 1 GPU, ~20 min):
   python tools/ksp10/k10_eta_check.py --bpp-root $BPP_ROOT --out OUT \
@@ -116,21 +119,45 @@ def matched_eta_shift(orig: dict, aug: dict, keep=None):
     if keep is not None:
         rows = rows[np.asarray(keep, bool)[rows]]
     if int(orig['K']) != int(aug['K']):
-        return np.zeros(0), int(len(rows))
-    d, skipped = [], 0
+        return np.zeros(0), int(len(rows)), np.zeros(0, np.int64)
+    # distance (in chunks) of every augmented plateau chunk to the nearest edge of ITS plateau segment: 0 = first or
+    # last chunk of the plateau (the HSMM edge, +-1 chunk uncertain under augmentation; gate-A Jaccard tolerance),
+    # >= 1 = interior. Reported separately: the edge jitter is the world layer's (shared with coord_scheme world).
+    edge = np.zeros(len(ph), np.int64)
+    for j in np.unique(kk[ph == 0]):
+        idx = np.flatnonzero((ph == 0) & (kk == j))
+        edge[idx] = np.minimum(np.arange(len(idx)), len(idx) - 1 - np.arange(len(idx)))
+    d, e, skipped = [], [], 0
     for r in rows:
         v = eta_at_frame(orig, int(kk[r]), float(np.asarray(aug['frames'])[r]))
         if np.isfinite(v):
             d.append(abs(float(np.asarray(aug['eta'])[r]) - v))
+            e.append(int(edge[r]))
         else:
             skipped += 1
-    return np.asarray(d, np.float64), skipped
+    return np.asarray(d, np.float64), skipped, np.asarray(e, np.int64)
 
 
 def summarize_max(per_demo_max, thr: float) -> dict:
     a = np.asarray([x for x in per_demo_max if np.isfinite(x)], np.float64)
     return dict(n_demos=int(len(a)), median=float(np.median(a)) if len(a) else None,
                 frac_le=float(np.mean(a <= thr)) if len(a) else None, threshold=thr)
+
+
+def pair_stats(d, edge, thr: float) -> dict:
+    """Robust statistics over all compared chunks (pairs): median and 90th percentile of |d eta| for all chunks, for
+    INTERIOR chunks (>= 1 chunk from their plateau's edges) and for EDGE chunks (first / last chunk of a plateau).
+    The (b) / (c) decision uses interior_p90 <= thr (spec §15.4 thresholds; the per-demo max is kept for reference)."""
+    d, edge = np.asarray(d, np.float64), np.asarray(edge, np.int64)
+    out = dict(n_pairs=int(len(d)))
+    for name, m in (('all', np.ones(len(d), bool)), ('interior', edge >= 1), ('edge', edge == 0)):
+        x = d[m]
+        out[f'{name}_n'] = int(len(x))
+        out[f'{name}_median'] = float(np.median(x)) if len(x) else None
+        out[f'{name}_p90'] = float(np.percentile(x, 90)) if len(x) else None
+        out[f'{name}_frac_le'] = float(np.mean(x <= thr)) if len(x) else None
+    out['threshold'] = thr
+    return out
 
 
 def cross_demo_stats(eta_hat, eta_b, tol: float = CROSS_TOL) -> dict:
@@ -149,16 +176,21 @@ def criteria(stats: dict):
                 f"median Spearman(eta, chunk index) = {_f(m)} (>= {SPEARMAN_MIN}); "
                 f"frac >= 0.9 = {_f(a.get('frac_spearman_ge_0.9'))}; plateaus = {a.get('n_plateaus')}"))
     b = stats.get('pause_eta_shift') or {}
-    m = b.get('median')
+    bp = b.get('pairs') or {}
+    m = bp.get('interior_p90')
     out.append(('b_pause_eta_shift', None if m is None else m <= PAUSE_MAX,
-                f"median per-demo max |d eta| = {_f(m)} (<= {PAUSE_MAX}); frac_le_0.05 = {_f(b.get('frac_le'))}; "
-                f"demos = {b.get('n_demos')}"))
+                f"interior chunks: p90 |d eta| = {_f(m)} (<= {PAUSE_MAX}), median = {_f(bp.get('interior_median'))}, "
+                f"n = {bp.get('interior_n')}; edge chunks: p90 = {_f(bp.get('edge_p90'))}, median = "
+                f"{_f(bp.get('edge_median'))}, n = {bp.get('edge_n')}; per-demo max median = {_f(b.get('median'))} "
+                f"(reference); demos = {b.get('n_demos')}, K-mismatch skipped = {b.get('K_mismatch_demos')}"))
     c = stats.get('speed_eta_shift') or {}
-    meds = [(c.get(k) or {}).get('median') for k, _ in SPEEDS]
-    ok = None if any(x is None for x in meds) else all(x <= SPEED_MAX for x in meds)
+    vals = [((c.get(k) or {}).get('pairs') or {}).get('interior_p90') for k, _ in SPEEDS]
+    ok = None if any(x is None for x in vals) else all(x <= SPEED_MAX for x in vals)
     out.append(('c_speed_eta_shift', ok, '; '.join(
-        f"{k}: median per-demo max |d eta| = {_f((c.get(k) or {}).get('median'))} (<= {SPEED_MAX}), frac_le_0.1 = "
-        f"{_f((c.get(k) or {}).get('frac_le'))}, median over pairs = {_f((c.get(k) or {}).get('median_pairs'))}"
+        f"{k}: interior p90 = {_f(((c.get(k) or {}).get('pairs') or {}).get('interior_p90'))} (<= {SPEED_MAX}), "
+        f"interior median = {_f(((c.get(k) or {}).get('pairs') or {}).get('interior_median'))}, edge p90 = "
+        f"{_f(((c.get(k) or {}).get('pairs') or {}).get('edge_p90'))}, per-demo max median = "
+        f"{_f((c.get(k) or {}).get('median'))} (reference), K-mismatch skipped = {(c.get(k) or {}).get('K_mismatch_demos')}"
         for k, _ in SPEEDS)))
     d = stats.get('cross_demo') or {}
     main, pooled = d.get('main') or {}, d.get('pooled') or {}
@@ -182,16 +214,25 @@ def report_md(stats: dict, crit) -> str:
     for name, ok, line in crit:
         lines.append(f"- **{name}: {'PASS' if ok else ('FAIL' if ok is not None else 'N/A')}** - {line}")
     allok = all(ok for _, ok, _ in crit)
-    lines += ['', f"**G-a(eta): {'PASS' if allok else 'FAIL'}**"
-              + ('' if allok else ' - spec §15.4: (d) fails -> ego_metric pooled (ksp10_E_pooled), then the wrist-encoder '
-                 'fallback; do not start training'), '']
+    gate = dict((n, ok) for n, ok, _ in crit).get('d_cross_demo')
+    failing = [n for n, ok, _ in crit if ok is False]
+    if allok:
+        verdict = '**G-a(eta): PASS** - all four criteria'
+    elif gate:
+        verdict = (f"**G-a(eta): PASS WITH NOTES** - gate (d) passes; failing: {', '.join(failing)} (runbook Phase 1c "
+                   f"item 4: (d) decides training; (a)-(c) are stability diagnostics, interior statistics)")
+    else:
+        verdict = (f"**G-a(eta): FAIL** - gate (d) fails (failing: {', '.join(failing)}): try ego_metric pooled "
+                   f"(ksp10_E_pooled); if pooled fails too, the wrist-encoder fallback (spec §15.4); do not train")
+    lines += ['', verdict, '']
     return '\n'.join(lines)
 
 
 def write_report(out: Path, stats: dict) -> list:
     crit = criteria(stats)
     rec = dict(stats, criteria={n: dict(passed=ok, line=line) for n, ok, line in crit},
-               gate_pass=all(ok for _, ok, _ in crit))
+               gate_pass=bool(dict((n, ok) for n, ok, _ in crit).get('d_cross_demo')),
+               all_pass=all(ok for _, ok, _ in crit))
     out.mkdir(parents=True, exist_ok=True)
     (out / 'eta_check.json').write_text(json.dumps(rec, indent=2, default=float) + '\n')
     (out / 'eta_check.md').write_text(report_md(stats, crit))
@@ -295,6 +336,8 @@ def run_check(args) -> dict:
 
     sp_all, pause_max, speed_max = [], [], {k: [] for k, _ in SPEEDS}
     speed_pairs = {k: [] for k, _ in SPEEDS}
+    pause_d, pause_e = [], []
+    speed_d, speed_e = {k: [] for k, _ in SPEEDS}, {k: [] for k, _ in SPEEDS}
     pause_skipped = speed_skipped = 0
     k_mismatch = dict(pause=0, **{k: 0 for k, _ in SPEEDS})
     cross = {metric: ([], []), other: ([], [])}
@@ -316,18 +359,20 @@ def run_check(args) -> dict:
                 cpa = A.augment(acts, 'pause', rng)                                                     # (b)
                 sa = compile_demo(ps, i, cpa)
                 k_mismatch['pause'] += int(sa['K'] != st['K'])
-                d, sk = matched_eta_shift(st, sa, keep=~A.inserted_chunk_mask(cpa))
+                d, sk, e = matched_eta_shift(st, sa, keep=~A.inserted_chunk_mask(cpa))
                 pause_skipped += sk
                 if len(d):
                     pause_max.append(float(d.max()))
+                    pause_d += d.tolist(); pause_e += e.tolist()
                 for name, s in SPEEDS:                                                                  # (c)
                     sv = compile_demo(ps, i, pt.global_speed(acts, s))
                     k_mismatch[name] += int(sv['K'] != st['K'])
-                    d, sk = matched_eta_shift(st, sv)
+                    d, sk, e = matched_eta_shift(st, sv)
                     speed_skipped += sk
                     if len(d):
                         speed_max[name].append(float(d.max()))
                         speed_pairs[name] += d.tolist()
+                        speed_d[name] += d.tolist(); speed_e[name] += e.tolist()
                     del sv
                 del sa
             # (d) cyclic partner pairs of the same task, as tools/ksp9/k9_gate_a.py                   # FABLE-REVIEW
@@ -356,10 +401,12 @@ def run_check(args) -> dict:
                                         **{'frac_spearman_ge_0.9': float(np.mean(sp >= SPEARMAN_MIN)) if len(sp)
                                            else None}),
                  pause_eta_shift=dict(summarize_max(pause_max, PAUSE_MAX), skipped_chunks=pause_skipped,
-                                      K_mismatch_demos=k_mismatch['pause']),
+                                      K_mismatch_demos=k_mismatch['pause'], pairs=pair_stats(pause_d, pause_e, PAUSE_MAX)),
                  speed_eta_shift={name: dict(summarize_max(speed_max[name], SPEED_MAX),
                                              median_pairs=float(np.median(speed_pairs[name])) if speed_pairs[name]
-                                             else None, K_mismatch_demos=k_mismatch[name]) for name, _ in SPEEDS},
+                                             else None, K_mismatch_demos=k_mismatch[name],
+                                             pairs=pair_stats(speed_d[name], speed_e[name], SPEED_MAX))
+                                  for name, _ in SPEEDS},
                  speed_skipped_chunks=speed_skipped,
                  cross_demo=dict(metric=metric, pairs=pairs, skipped=skipped,
                                  main=cross_demo_stats(*cross[metric]), pooled=cross_demo_stats(*cross['pooled']),

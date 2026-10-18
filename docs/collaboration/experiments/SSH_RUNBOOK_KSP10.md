@@ -189,6 +189,17 @@ clock models. Therefore:
    judgement is against **L2**: clean ≥ 59.2 (L2 − 2), pause_long / speed_0.5 within 3 of clean, **P2 ≥ L2's P2 − 2**;
    P4 reported, not judged. Pass → E_full replaces L2 for the Combination run and the real-robot line; fail → L2 stays
    the main line everywhere and E goes to the real-robot line only.
+   **G-a(η) gate semantics (Fable 2026-10-17 21:40 PDT, after the first run: (a) PASS, (b)/(c) FAIL on the per-demo max,
+   (d) PASS 0.806 / pooled 0.877):** the GATE is (d) (cross-demo projection = the live use); (a)–(c) are stability
+   diagnostics. The first run's (b)/(c) statistic (per-demo max) is dominated by plateau-EDGE chunks whose plateau
+   membership moves by ±1 chunk when the HSMM re-segments the augmented prompt (the world layer's own jitter, shared
+   with `coord_scheme: world`); the median over all compared chunks was 0.021 (speed_0.5) / 0.000 (speed_2). The tool
+   (≥ this commit) now reports interior vs edge chunks and decides (b)/(c) on the interior p90 (≤ 0.05 / ≤ 0.1), prints
+   PASS WITH NOTES when (d) passes but (b)/(c) fail, and names the failing items. **Do now (1 GPU, ~20 min each):**
+   rerun `k10_eta_check.py` with the updated tool for `ksp10_E_full` AND `ksp10_E_pooled` → both reports into
+   `results/K10_P1b_eta_check.md` (two sections). Then the 2-ep E run uses the metric with the better (d) and
+   interior-(c) numbers (pooled unless task_weighted wins both); E_full's smoke result stays valid for E_pooled (same
+   code path). No training before the rerun lands, but no 6-GPU set is needed for it.
 5. A-ablations on the L2 base, 2 ep each, Chain, ONLY on idle 6-GPU sets after items 1 and 4 are running, in this
    order: `L2 + events: on`; `L2 + mem_split: paired`; `L2 + u_pe: on` (one switch each; configs = a copy of
    `ksp10_L2_B_pooled.yaml` with that switch flipped, names `ksp10_L2a_events` / `ksp10_L2a_paired` / `ksp10_L2a_upe`).

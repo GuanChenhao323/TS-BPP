@@ -1,13 +1,13 @@
-# MAIN Combination run (spec §6.2, official 13 epochs; --init-checkpoint = the Combination v92c Stage 0).
-# Switches = L3 as a placeholder: the executor copies the WINNING ladder switches here and changes nothing else.
+# MAIN Combination run (spec §6.2, official 13 epochs). Switches = the winning ladder config L2 (`ksp10_L2_B_pooled`,
+# clean 61.2 % at 2 ep; runbook Phase 1c / Phase 1 rule b, Fable 2026-10-17 21:40 PDT); nothing else changed.
 name: ksp10_combination
 suite: combination
 stage: 1
 encoder:
   # v10 switches (spec §13)
-  mem_split: paired
-  events: "on"
-  u_pe: "on"
+  mem_split: pooled
+  events: "off"
+  u_pe: "off"
   dup_norm: "on"
   rope: task
   prompt_pe: none
