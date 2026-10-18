@@ -15,7 +15,7 @@ LADDER = ('ksp10_L1_A_abspe', 'ksp10_L2_B_pooled', 'ksp10_L3_full', 'ksp10_L4_fu
 HYBRID = ('ksp10_H_rope', 'ksp10_H_bias')          # spec §14 (2026-10-17): absolute slots + world-coordinate term
 EGO = ('ksp10_E_full', 'ksp10_E_pooled')           # spec §15.5 (v10.1): L3 + coord_scheme ego_world
 EXPECTED = {'ksp10_bpp_regression', *LADDER, *HYBRID, *EGO, 'ksp10_chain', 'ksp10_combination', 'ksp10_chain_plate',
-            'ksp10_chain_noaug'}
+            'ksp10_chain_noaug', 'ksp10_L2b_bias'}
 SWITCHES = set(C.V10_SWITCHES)
 
 
@@ -155,3 +155,9 @@ def test_launcher_config_rules():
         mod.check_run_config(mod.load_run_config('ksp10_bpp_regression'), NS(init_checkpoint='x.ckpt',
                                                                               allow_no_init=False))
     assert mod.CONFIG_DIR == CONFIGS and mod.KSP10_POLICY == 'ksp10.policy.KSP10Policy'
+
+def test_l2b_bias_is_l2_plus_bias():
+    """L2b (2026-10-18): a copy of L2 with bias on; beta frozen for the first 10 % as in H_bias."""
+    assert _diff(load('ksp10_L2_B_pooled'), load('ksp10_L2b_bias')) == {'bias'}
+    assert load('ksp10_L2b_bias')['encoder']['bias'] == 'on'
+    assert C.resolve_train(load('ksp10_L2b_bias')['train'])['beta_freeze'] == 0.1
