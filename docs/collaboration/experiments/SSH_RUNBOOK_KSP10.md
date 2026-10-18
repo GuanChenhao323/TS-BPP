@@ -213,6 +213,90 @@ clock models. Therefore:
    evaluation drops by > 3 vs its clean (otherwise record and move on).
 GPU priority: item 1 > item 4 (1 GPU for G-a(η) / smoke, then one 6-GPU set) > item 2 evals > item 7 > item 5 > item 3.
 
+### Phase 1d — two gates on the BASELINES, eval only (Fable 2026-10-18 03:00 PDT; PI-approved). Pre-empts items 5 and 7 of Phase 1c
+Purpose: before the method is touched again, measure on **BPP R1@256 and M0_tempo** (the paper's references) whether the two
+failure modes the paper wants to fix exist in LIBERO-Gen at all. **No training, no method change, no new configs.** The running
+Chain 7 ep (0414 g0–5) and E_pooled (1010 g0–5) are not touched; Phase 1d uses idle GPUs only (1012, the A100 box, 0414/1010
+leftovers). When they finish, their evals (Phase 1c items 1 and 4) keep priority over Phase 1d cells.
+
+Models and checkpoints for every Phase 1d cell: **BPP R1@256 Chain epoch-7 EMA** (`k9_bppr1_256_chain`, 81.8; policy kind and
+flags exactly as the K9 P2d `summary_k9_eval_bppr1_256_ep7_chain_clean50.json` run) and **M0_tempo Chain epoch-7 EMA**
+(`k9_m0tempo_chain`, 79.4; as `summary_k9_eval_m0tempo_ep7_chain_clean50.json`). Their epoch-2 EMA checkpoints are optional
+extra rows (only on otherwise idle GPUs). Held-out Chain, `--seed 2 --n-inits 50` (the SAME 500 inits as the clean references),
+so every comparison below is **paired per (task, init)** with `tools/ksp/eval_analyze.py compare` (task-stratified bootstrap,
+10 000 resamples, as E0), plus `taxonomy`, and the first-sub-task / success-given-first split (the K9 P2d / gate-b readout).
+Reference cells = the existing epoch-7 clean evals of the two models (do not rerun them).
+
+**D1 — redundant prompts that are NOT time warps (`results/K10_P1d_redundancy.md`).**
+Question: does BPP + tempo augmentation (M0_tempo) still break when the prompt contains physically executed hesitation,
+detours or re-grasps? (E0 already says `retry` does not hurt BPP; `pause_long` / `speed_0.5` are fixed by augmentation.)
+1. Generator (`tools/liberogen/README.md`, run as written): tests → PILOT (1 task × 2 demos × type) → audit + the eval smoke.
+   **Authorised addition (tools/ code, Fable's decision, not a method change):** a type `none` = the same generator subclass
+   with ALL injections off (no holds, no hesitation, no detour, speed factor 1.0 everywhere, no regrasp; prefix untouched).
+   It is the matched clean control: it tells us whether any drop comes from the redundancy or merely from our generator's
+   demos differing from the task's original demos. If adding it needs more than ~1 h of tools work, run the six types first
+   and add `none` afterwards. Decision after the pilot (**do not wait for Fable**): if ≥ 10 of the 12 (14 with `none`) pilot
+   demos are `complete=true`, no "ambiguous move_to_pose" lines, and the eval smoke runs → go straight to FULL for every type
+   that produced complete demos (10 tasks × 10 demos per type; `regrasp` may end with fewer — record `complete=false`
+   counts). A type that fails systematically in the pilot is reported as a `results/K10_P1d_issue_<type>.md` and skipped;
+   the others continue. Then `render256.py` (256 + masks + robot-invisible), `make_manifests.py`, `redundancy_audit.py`
+   (→ `$GEN/audit.md`: steps / chunks / static fraction / path ratio per type vs the clean held-out demos).
+2. Evals: for each type ∈ {none, pause, hesitate, detour, speed, regrasp, mixed} × model ∈ {BPP@256 ep7, M0_tempo ep7}:
+   one `eval_run.py` call per type with that type's 10 manifests (`--split train` — the redundant episodes carry role
+   `train`; add `--prompt-roles train` if the runner needs it), `--image-root $GEN=$GEN256`, `--log-attention` when the
+   policy kind supports it, 500 episodes, `--label d1_<type>` → `$AUD/k10_P1d/d1/<model>/<type>`. 14 cells; order:
+   `detour`, `regrasp`, `hesitate`, `mixed`, `none`, `pause`, `speed` (the three novel types first; `pause` / `speed` are the
+   bridge to E0 and may run last). With 10 prompts per task each prompt is used by 5 inits (`init % slots % n_prompts`);
+   record the prompt → init mapping in the report.
+3. Read-out per cell: success + 95 % CI, paired Δ vs the model's own clean reference, Δ vs its `none` cell, taxonomy, first /
+   second-step split (the injections live in the second sub-task; `pause` / `speed` / `mixed` also warp the prefix), and —
+   if `plan.json` + the manifests let you mark the injected chunks (steps → 20-step chunks) — the attention mass on injected
+   chunks vs their uniform share, exactly as E0 §4 (`k7/e0att.py`); otherwise write "inserted mass: not derivable" and move on.
+4. **Gate D1 (judge on M0_tempo ep7; BPP@256 is the second row):** PASS if any of {hesitate, detour, regrasp, mixed} costs
+   M0_tempo ≥ 10 points vs its clean reference with the CI excluding 0 AND the `none` cell is within 3 points of clean (so the
+   cost is the redundancy, not the generator). FAIL if every one of the four types costs < 5 points. In between → report the
+   numbers and the taxonomy; Fable decides. Post the first finished cell's numbers immediately, do not wait for all 14.
+
+**D2 — spatial mismatch between the prompt's object layout and the rollout's (`results/K10_P1d_spatial.md`).**
+Question: BPP conditions on a prompt recorded at a DIFFERENT object configuration (its §5 protocol). Does its success fall
+when the prompt's layout is farther from the rollout's — i.e. is it copying the prompt's trajectory instead of grounding
+on the current objects? Three parts, cheapest first.
+- **D2a (CPU only, start now):** object-state sidecar for the held-out prompt demos: `tools/ksp7/gen_k8_world_sidecar.py
+  --bpp-root $BPP_ROOT --manifest $CHAIN_TEST --roles test train --out $AUD/k10_P1d/prompt_sidecar` (frame 0 = the demo's
+  initial object poses; the sidecar is analysis only, never a policy input). Rollout initial object poses: the 50 init states
+  of each held-out task (`init_files`, the K9 inits) restored once in the KSP9 env (`InstrumentedControlEnv` rows[0]
+  `obj_pos`), or read from the trial logs if a run already stores them. For every trial of the two epoch-7 clean evals
+  (trial json has `task_uid`, `init_index`, `prompt_episode_uid`) compute the layout distance between the prompt's initial
+  layout and the rollout's initial layout over the task's movable objects (the `movable` list `relocation_plan` uses):
+  `d_max` = max over objects of the planar displacement, `d_mean`, and separately `d_ee` = the initial end-effector position
+  difference. Report the distribution of `d_max` (median, p90 per task) and success by within-task tertile of `d_max`
+  (near / mid / far), pooled with the task-stratified bootstrap, for both models. If p90(d_max) < 2 cm for most tasks, say
+  so (then D2a has no power and D2b / D2c decide).
+- **D2b (prompt selection, the clean test — same rollouts, only the prompt changes):** add an eval option
+  `--prompt-assignment <json>` ({task_uid: {init_index: prompt_episode_uid}}) in `eval_run.py` / `libero_rollout.py`
+  (eval-runner plumbing under the change policy; the default path must stay bit-identical: test). Build two assignments
+  from the D2a distances: `nearest` (for each init the pool prompt with the smallest d_max) and `farthest`. Pool = the
+  held-out task's test-role episodes; if a task's pool spread max−min of d_max is < 2 cm, use the train-role episodes of the
+  held-out task as the pool as well (they are held-out demos, never trained on) and record the pool size and spread per
+  task. Cells: {nearest, farthest} × {BPP@256 ep7, M0_tempo ep7}, 500 episodes each, `--label d2b_<which>` →
+  `$AUD/k10_P1d/d2b/<model>/<which>`; read-out as D1 item 3 (taxonomy and the first / second-step split matter most:
+  grasp failures and place inaccuracy are the expected signatures of copying).
+- **D2c (relocation stress curve, confounded with coverage — report, do not gate on it):** `--relocation
+  --relocation-param distance_m=<d>` with d ∈ {0.03, 0.05, 0.08} for both models, 500 episodes each, `--label d2c_<d>` →
+  `$AUD/k10_P1d/d2c/<model>/<d>` (every movable task object is shifted at reset; the prompt still shows the original
+  layout, and the rollout state also leaves the training distribution — hence confounded). Report success, first / second
+  step, taxonomy, and `applied` counts from the `relocation` record.
+- **Gate D2:** PASS if `farthest − nearest` ≤ −10 points with the CI excluding 0 for either model (D2b), or if D2a's
+  far-tertile − near-tertile ≤ −10 for either model. FAIL if D2b's |farthest − nearest| < 4 for both models AND D2a is flat.
+  In between → report; Fable decides. D2c is descriptive (the slope per cm and where the first sub-task starts failing).
+
+**Order and GPUs.** D1 item 1 (generation, 6 EGL workers on idle GPUs) and D2a (CPU) start first; D2b plumbing while the
+generator runs; D1 evals as soon as a type is rendered + manifested; D2b and D2c evals on remaining idle GPUs. Expected
+load: 14 (D1) + 4 (D2b) + 6 (D2c) = 24 cells × 500 episodes; nothing is trained. Phase 1c items 5 (A-ablations) and 7
+(η sweep) are parked until Phase 1d's cells are launched. Reporting: post each gate's headline table as soon as its cells
+finish; the two report files hold the full tables, the commands, the GPU sets and the prompt / init mappings. Start the
+status reply with the state of the Chain 7 ep and E_pooled runs (epoch, ETA, any issue files).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.

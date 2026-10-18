@@ -53,7 +53,15 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-17 19:30 PDT）
+## 7. 状态与待决（2026-10-18 03:10 PDT，Fable 5.1 接手后第一条）
+- **PI 决定（10-18 02:16）**：关键状态/冗余主张必须在仿真上有证据（不接受只靠真机）；η / v10.2 降级；非特权（mask）世界视图改为主口径；训练集暂不加冗余示范；不写分析型论文，可转投但仿真必须先超 BPP。
+- **新方向（PI 认可）：仿真剩余的失分是"空间"而不是"时间"。** E0 taxonomy：Combination 干净 179 个失败里 place_inaccuracy ≈ 70–100、wrong_object ≈ 52；Chain 干净 step_transition 36；P2 全是空间；时间类增强后只剩 −1.4。BPP 的 prompt 侧和当前侧都只有 CLS 级 token，没有 patch 级空间对应（PACE 也没动这一块）。读法：关键状态既回答"什么时候"也回答"在哪里"——冗余 chunk 压成池化 token，关键状态 chunk 展开成 patch 级、与当前观测做空间对应。方法未定，先过闸门。
+- **Phase 1d 两个闸门（runbook，只评测基线 BPP@256 ep7 / M0_tempo ep7，不训练）**：D1 = 生成器六类冗余 prompt（+ `none` 对照）→ hesitate / detour / regrasp / mixed 任一让 M0_tempo 掉 ≥ 10 且 CI 不含 0、`none` 在 3 分内 → claim 1 在仿真上有目标；D2 = prompt 布局与 rollout 布局的距离（D2a 分层现有日志；D2b nearest / farthest prompt 指派，同一批 rollout；D2c relocation 0.03/0.05/0.08 m 描述性）→ farthest − nearest ≤ −10 且 CI 不含 0 → BPP 在抄轨迹，空间锚点有空间。两个都阴性 → 仿真上没有关键状态方法能赢的位置，重新谈范围。
+- 文献（深度研究报告 10-18 + 三路检索）：PACE（2610.07917）已用跨示范阶段边界对齐监督 BPP 的 prompt 注意力、进度来自自身历史的 fast-weight 记忆，未测 prompt 冗余 / 位移 / 恢复；HOST（2607.20033）进度流形选窗；BPP v2（10-05）附录 F：DrawAnything 上 1.25× 放慢 +5.9%、3 个停顿 +24% 误差（"only moderately"）；WARP-RM、Drop-DTW / VAVA / GTCC = "一致 = 关键、变化 = 冗余"的先例；RoboRecover / RePO-VLA / Rewind-IL：恢复受训练覆盖限制而非索引方式。结论：原则不新，缝 = 非单调冗余 + 空间对应 + 测试时 prompt 不完美。
+- 正在跑（不动）：Chain 7 ep（L2，0414 g0–5）、E_pooled 2 ep（1010 g0–5）。
+- 可行性（10-18 03:10）：仿真超 BPP 取决于 D1 / D2；两个闸门都过 ≈ 40%；都过之后 4 周内做出显著领先 ≈ 50%；CVPR 中稿综合 ≈ 15–20%。
+
+## 7-prev. 状态与待决（2026-10-17 19:30 PDT）
 - **阶梯结果（Chain 低数据 2 ep，held-out 500）**：L3 = **52.0**（pause_long 51.8、speed_0.5 53.2：节奏不掉），L4 自编码器塌缩 0.6%（评测时注意力 99.9% 落 sink → 移出主线，`prompt_self_layers: 0`）；v9.6 2×2：任务 PE 43.8 / +偏置 50.0 / 绝对 PE 60.0 / +偏置 60.8；BPP@256 ep2 57.6。oracle p_t = 几何 → 定位不是瓶颈；**干净掉 8–16 点的原因 = 把 BPP 的绝对槽换成任务坐标后丢了平台内顺序与 chunk 身份**（spec §14）。
 - **精确诊断（读源码）**：BPP 的 B 早就读腕部相机，但只当内容（chunk token 池化 wrist CLS；query 里也有）；v10 的 key 侧其实有平台内序号 u_i，缺的是 **query 侧**：静止行 p_t = k、ρ_t = 0，query 不知道自己在平台里的位置，RoPE 在平台内退化。BPP 的 50 个可学绝对槽同时给了顺序与身份；我在 v9/v10 低估了策略对它的依赖。
 - **v10.1（spec §15，代码已推：`coord_scheme: ego_world`，Opus 提交 118de65…bb82d45，CPU 41 passed）**：世界-自我双层坐标。平台内 η = 冻结 CLIP 副本看腕部帧、按平台自己的 patch 变化图加权后的**停顿折叠弧长分数**；p = 2k + η（平台）/ 2k + 1 + ρ（过渡），事件 2k − 0.5；推理时静止行把当前腕部帧投到平台 k* 的腕部折线得 η_t（无状态）。无新参数、无时钟、无本体、无历史。配置 `ksp10_E_full`（周期 [0.5, 32]）、`ksp10_E_pooled`（CLS 度量消融）；建前检查 `tools/ksp10/k10_eta_check.py`（G-a(η)，真正的关卡是跨示范投影 frac(|Δη| ≤ 0.25) ≥ 0.8）。
