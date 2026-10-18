@@ -32,7 +32,7 @@ def test_defaults_are_the_brief_values():
     assert C.slow_enabled(cfg) and cfg['kf_random'] == 2 and cfg['kf_wrist'] == 'grasp_release'
     assert (cfg['spatial_backbone'], cfg['spatial_input'], cfg['patch_budget'], cfg['patch_pool_grid']) == \
         ('dinov3_b16', 224, 2048, 7)
-    assert (cfg['matcher_layers'], cfg['matcher_dim'], cfg['matcher_heads'], cfg['matcher_d_rope']) == (2, 384, 8, 32)
+    assert (cfg['matcher_layers'], cfg['matcher_dim'], cfg['matcher_heads'], cfg['matcher_d_rope']) == (2, 384, 8, 16)
     assert (cfg['footprint_alpha0'], cfg['footprint_beta0'], cfg['explicit_max'], cfg['perceiver_queries']) == \
         (2.0, 0.0, 5, 4)
     assert (cfg['gate_init'], cfg['cand_gate'], cfg['cand_gate_bias0'], cfg['dual_softmax_tau']) == \

@@ -37,8 +37,8 @@ V11_SWITCHES: Dict = dict(
     matcher_dim=384,               # §1.3 D_m
     matcher_heads=8,               # §1.3 H_m (head dim 48)
     matcher_rope='on',             # §2.3 world-coordinate RoPE in the current -> key-frame cross-attention | 'off'
-    matcher_d_rope=32,             # brief §1 (spec §2.3 says "the first 1/3 of the dims" = 16 of a 48-d head; the brief's
-                                   # value is kept - see the worklog spec questions)                   # FABLE-REVIEW
+    matcher_d_rope=16,             # spec §2.3: the first 1/3 of the 48-d matcher head (8 frequency pairs, periods as L2);
+                                   # Fable review 2026-10-18 of the brief's 32 (2/3 rotated left too little pure content)
     footprint_prior='on',          # §2.4 world-change footprint prior (alpha) + footprint token term | 'off'
     footprint_alpha0=2.0, footprint_beta0=0.0,          # §2.4 alpha, beta initial values (learnable)
     explicit_readout='on',         # §2.4 dual-softmax explicit correspondence slots | 'off' (a_2 frozen 0)
