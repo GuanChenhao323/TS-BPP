@@ -32,8 +32,14 @@ finished is skipped (re-run later). Per demo: leak_px_max (robot pixels in the h
 0), first_frames_maxdiff (max |frame_j - frame_0| over the first 10 frames; the world is usually still there) and
 outside_mask_absdiff (mean |world - rgb| outside the robot mask: shadows / occlusion only).
 
+Explicit files (--files, LIBERO-Gen redundancy prompts, tools/liberogen): `plan --files F [F ...] --files-root R`
+plans one job per given HDF5 file (all its demos) into _jobs/jobs_files.json (stage `files`); the output of file
+R/<rel> is OUT/<rel>. `worker` / `status` / `--robot-invisible` then run with `--stage files`, unchanged otherwise.
+Without --files, plan / worker / status behave exactly as before.
+
 usage:
   render256.py plan   --out-root OUT [--stage r1|full_combination|full_chain]
+  render256.py plan   --out-root OUT --files F [F ...] --files-root R      (globs allowed; stage = files)
   render256.py worker --out-root OUT --bpp-root BPP [--asset-marker M] [--max-jobs N] [--robot-invisible]
                                                                                        (MUJOCO_EGL_DEVICE_ID set)
   render256.py status --out-root OUT [--robot-invisible]
@@ -78,6 +84,47 @@ def out_path(out_root: Path, hdf5: str) -> Path:
     return Path(out_root) / Path(hdf5).relative_to(CANON)
 
 
+def job_out_path(out_root: Path, job: dict) -> Path:
+    """Output file of a job: --files jobs carry their path relative to --files-root ('out_rel'); every other job keeps
+    the canonical-relative layout (out_path)."""
+    if "out_rel" in job:
+        return Path(out_root) / job["out_rel"]
+    return out_path(out_root, job["hdf5"])
+
+
+def _demo_list(path) -> tuple:
+    """(demo keys in numeric order, their action lengths) of one LIBERO HDF5 file."""
+    import h5py
+    with h5py.File(path, "r") as f:
+        demos = sorted((k for k in f["data"].keys() if k.startswith("demo_")), key=lambda k: int(k.split("_")[1]))
+        return demos, [int(f[f"data/{k}/actions"].shape[0]) for k in demos]
+
+
+def plan_files(files, files_root) -> list:
+    """--files: one job per explicit HDF5 file (globs expanded, duplicates dropped), all demos, output under the same
+    path relative to files_root."""
+    root = Path(files_root).resolve()
+    paths = []
+    for pat in files:
+        hits = sorted(glob.glob(str(pat))) if any(c in str(pat) for c in "*?[") else [str(pat)]
+        if not hits:
+            raise FileNotFoundError(f"--files: no match for {pat}")
+        paths += hits
+    jobs, seen = [], set()
+    for p in paths:
+        p = Path(p).resolve()
+        if p in seen:
+            continue
+        seen.add(p)
+        if not p.is_file():
+            raise FileNotFoundError(p)
+        rel = p.relative_to(root)                      # ValueError when a file is not under --files-root
+        demos, lengths = _demo_list(p)
+        jobs.append(dict(suite="files", split="files", hdf5=str(p), out_rel=str(rel), demos=demos, lengths=lengths,
+                         id=job_id(str(p))))
+    return jobs
+
+
 def job_id(hdf5: str) -> str:
     return hashlib.sha1(hdf5.encode()).hexdigest()[:16]
 
@@ -111,6 +158,20 @@ def plan_full(suite: str):
 
 # ----------------------------------------------------------------------------------------------------------- plan
 def cmd_plan(args):
+    if getattr(args, "files", None):
+        if not args.files_root:
+            raise SystemExit("--files needs --files-root (outputs keep the path relative to it)")
+        if args.stage != "files":
+            raise SystemExit("--files plans stage 'files' (omit --stage or pass --stage files)")
+        jobs = plan_files(args.files, args.files_root)
+        root = Path(args.out_root)
+        (root / "_jobs").mkdir(parents=True, exist_ok=True)
+        (root / "_jobs" / "jobs_files.json").write_text(json.dumps(jobs, indent=0))
+        print(json.dumps(dict(stage="files", jobs=len(jobs), demos=sum(len(j["demos"]) for j in jobs),
+                              frames=sum(sum(j["lengths"]) for j in jobs))))
+        return
+    if args.stage == "files":
+        raise SystemExit("--stage files is planned with --files")
     jobs_test, jobs_train = [], []
     for suite, run, test_dir in SUITES:
         for m in sorted(glob.glob(f"{CANON}/{test_dir}/*.manifest.json")):
@@ -157,7 +218,7 @@ def render_job(job, out_root: Path, bpp_root: Path, markers):
     import h5py
     import render_core as rc
     src = Path(job.get("src", job["hdf5"]))           # stage 2 reads the full 50-demo source file
-    dst = out_path(out_root, job["hdf5"])              # ... and appends to the stage-1 output of the canonical path
+    dst = job_out_path(out_root, job)                  # ... and appends to the stage-1 output of the canonical path
     dst.parent.mkdir(parents=True, exist_ok=True)
     rc.libero_config(bpp_root, src.parent.parent)
     r = rc.DemoRenderer(bpp_root, rc.bddl_for(bpp_root, src), 256, markers, mask_method=MASK_METHOD)
@@ -253,7 +314,7 @@ def render_world_job(job, out_root: Path, bpp_root: Path, markers):
     """--robot-invisible: append obs/agentview_world_256 to the demos of an existing output file."""
     import h5py
     import render_core as rc
-    dst = out_path(out_root, job["hdf5"])
+    dst = job_out_path(out_root, job)
     res = dict(id=job["id"], out=str(dst), suite=job["suite"], split=job["split"], demos={}, failures={},
                host=socket.gethostname(), egl_device=os.environ.get("MUJOCO_EGL_DEVICE_ID"), mode="robot_invisible")
     if not dst.exists():
@@ -368,17 +429,24 @@ def cmd_status(args):
                           )))
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=("plan", "worker", "status"))
     ap.add_argument("--out-root", type=Path, default=Path("/data/guanchenhao/ts_bpp/data/canonical_256"))
-    ap.add_argument("--stage", choices=("r1", "full_combination", "full_chain"), default="r1")
+    ap.add_argument("--stage", choices=("r1", "full_combination", "full_chain", "files"), default=None,
+                    help="default r1 (files with plan --files)")
     ap.add_argument("--bpp-root", type=Path, default=Path("/home/guanchenhao/BPP"))
     ap.add_argument("--asset-marker", action="append", default=[])
     ap.add_argument("--max-jobs", type=int, default=0)
     ap.add_argument("--robot-invisible", action="store_true",
                     help="v9.2: append obs/agentview_world_256 (robot hidden, agentview only) to rendered demos")
-    args = ap.parse_args()
+    ap.add_argument("--files", nargs="+", help="plan: explicit HDF5 files / globs (stage files; needs --files-root)")
+    ap.add_argument("--files-root", type=Path, help="plan --files: outputs keep the path relative to this root")
+    args = ap.parse_args(argv)
+    if args.files and args.cmd != "plan":
+        ap.error("--files is a plan option (worker / status use --stage files)")
+    if args.stage is None:
+        args.stage = "files" if args.files else "r1"
     dict(plan=cmd_plan, worker=cmd_worker, status=cmd_status)[args.cmd](args)
 
 
