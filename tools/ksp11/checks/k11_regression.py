@@ -687,13 +687,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument('--run', type=Path, help='l2 / both: the prepared ksp11_chain run; bpp: the prepared '
                                              'ksp11_bpp_regression run (or --bpp-run)')
     ap.add_argument('--l2-run', type=Path, help='l2 / both: the prepared ksp10_L2_B_pooled run (the twin)')
-    ap.add_argument('--bpp-run', type=Path, help='both (or bpp): the prepared ksp11_bpp_regression run')
+    ap.add_argument('--bpp-run', type=Path,                       # FABLE-REVIEW: --check both needs two v11 runs
+                    help='both (or bpp): the prepared ksp11_bpp_regression run')
     ap.add_argument('--stage0-checkpoint', type=Path,
                     help='l2: the Stage 0 checkpoint the L2 policy is warm-started from (else a shared fresh init)')
     ap.add_argument('--r1-checkpoint', type=Path, help='bpp: R1 checkpoint (else both models share a random init)')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--batches', type=int, default=3)
     ap.add_argument('--device', default='cuda:0')
+    # FABLE-REVIEW: override flags (defaults = spec §3.5), recorded in the JSON
     ap.add_argument('--tol-fp32', type=float, default=TOL['fp32'], help='relative tolerance in fp32 (spec: 1e-6)')
     ap.add_argument('--tol-bf16', type=float, default=TOL['bf16'], help='relative tolerance under bf16 autocast (2e-2)')
     return ap

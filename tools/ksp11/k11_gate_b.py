@@ -126,10 +126,19 @@ def _group(by_kind: Optional[dict], kinds, how: str = 'mean') -> Optional[float]
 
 def eval_summary(eval_dir: Path) -> dict:
     """k10_gate_b.summary (overall mean / CI / n / per task) + the P2 recovery block when summary.json has it."""
-    out = _k10().summary(eval_dir)
     s = json.loads((eval_dir / 'summary.json').read_text())
+    try:
+        out = _k10().summary(eval_dir)
+    except KeyError:
+        # k10_gate_b.summary reads per_task[t]['mean'], but eval_run writes {'trials': 0} for a task without any
+        # applicable trial (e.g. a prompt transform not applicable to its prompts): the same record, such tasks skipped
+        o = s.get('overall', s)
+        out = dict(mean=100.0 * float(o['mean']), lo=100.0 * float(o.get('lo', np.nan)),
+                   hi=100.0 * float(o.get('hi', np.nan)), n=int(o.get('n', o.get('trials', 0))),
+                   per_task={Path(k).name.replace('_demo.hdf5', ''): round(100.0 * float(v['mean']), 1)
+                             for k, v in (s.get('per_task') or {}).items() if 'mean' in v})
     pert = s.get('perturbation')
-    if pert:
+    if pert:                                     # FABLE-REVIEW: RSR + triggered / applied reported with P2 (as K10_P1b)
         rsr = pert.get('RSR') or {}
         out['perturbation'] = dict(triggered=pert.get('triggered'), applied=pert.get('applied'),
                                    RSR=None if not rsr else 100.0 * float(rsr.get('mean', np.nan)),
@@ -465,16 +474,17 @@ def main(argv=None):
     r.add_argument('--out', type=Path, required=True)
     r.add_argument('--clean-eval', type=Path, required=True)
     r.add_argument('--p2-eval', type=Path)
-    r.add_argument('--pause-eval', type=Path)
-    r.add_argument('--speed-eval', type=Path)
-    r.add_argument('--extra-eval', action='append', help='NAME=DIR (repeatable), e.g. d2b_farthest=EVAL_DIR')
+    r.add_argument('--pause-eval', type=Path)          # FABLE-REVIEW: optional (k10: required); Phase 3 = clean + P2
+    r.add_argument('--speed-eval', type=Path)          # FABLE-REVIEW: optional (k10: required); none in Phase 1
+    r.add_argument('--extra-eval', action='append',    # FABLE-REVIEW: spec §4.4 rows add D2b farthest
+                   help='NAME=DIR (repeatable), e.g. d2b_farthest=EVAL_DIR')
     r.add_argument('--infer-eval', type=Path)
     r.add_argument('--bpp-infer-eval', type=Path)
     r.add_argument('--train-run', type=Path, help='the training run (RUN/ksp11_train_log.rank0.jsonl)')
     t = sub.add_parser('table', help='several run JSONs -> one markdown table + reference rows')
     t.add_argument('--out', type=Path)
     t.add_argument('--row', action='append', required=True, help='NAME=k11_gate_b_<name>.json (or a k10_gate_b row)')
-    t.add_argument('--refs', choices=sorted(REFERENCE_SETS), default='chain_ep2')
+    t.add_argument('--refs', choices=sorted(REFERENCE_SETS), default='chain_ep2')        # FABLE-REVIEW: 3 sets
     args = ap.parse_args(argv)
     for item in (getattr(args, 'extra_eval', None) or []) + (getattr(args, 'row', None) or []):
         if '=' not in item:
