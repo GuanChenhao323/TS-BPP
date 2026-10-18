@@ -224,6 +224,9 @@ def build_policy(ckpt: Path, config: str, device):
     run = yaml.safe_load((p if p.suffix else REPO / 'implementation/ksp10/configs' / f'{config}.yaml').read_text())
     payload = torch.load(str(ckpt), map_location='cpu', pickle_module=dill, weights_only=False)
     cfg = payload['cfg']
+    # the Stage 0 normaliser (stage1_init_state drops it: training recomputes it from the same R1 data at run start;
+    # this tool has no training loop, so it takes the Stage 0 run's own, computed from that same data)
+    norm = {k[len('normalizer.'):]: v for k, v in payload['state_dicts']['model'].items() if k.startswith('normalizer.')}
     del payload
     mc = copy.deepcopy(cfg.model)
     OmegaConf.set_readonly(mc, False)
@@ -238,6 +241,9 @@ def build_policy(ckpt: Path, config: str, device):
         mc.ksp10_train = dict(run['train'])
     policy = hydra.utils.instantiate(mc)
     ws = warm_start_ksp10(policy, ckpt)
+    if not norm:
+        raise ValueError(f'{ckpt}: no normalizer entries in the Stage 0 state dict')
+    policy.normalizer.load_state_dict(norm)
     policy.eval().to(device)
     return policy, cfg, run, ws
 
