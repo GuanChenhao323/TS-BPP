@@ -126,6 +126,51 @@ free when Phase 2 is due, keep polling and ask the user to reserve one; do not s
 In every case also report whether pause_long and speed_0.5 stay within 3 points of clean for the best config, and the
 step-time ratio (≤ 1.25 expected; > 1.4 is an engineering flag, not a method failure).
 
+### Phase 1b — after the L3 / L4 results (Fable 2026-10-17 18:30 PDT; spec §14–§15). Supersedes the Phase 1 decision rule
+L3 = 52.0 (rule c) and L4 collapsed (out of the main line: `prompt_self_layers: 0` everywhere). Do these, in this order,
+and do NOT start Phase 2:
+
+**1b.1 Recovery test on the EXISTING 2-epoch checkpoints (eval GPUs, start now; no training).** Checkpoints:
+`ksp10_H_bias`-equivalent abs-PE + bias v9.6 cell (the K9 P2e "abs-PE + bias" 60.8 run), `m0_tempo` epoch-2 EMA
+(60.0), BPP R1@256 epoch-2 EMA (57.6), and `ksp10_L3_full` epoch-2 EMA (52.0). Conditions, 500 episodes each, in this
+priority: **P4, P2, P3** (E0 / K7 P1h protocol; `--perturbation P4|P2|P3`, `--log-attention`, policy kind of each
+model as in K9 P2d / P2e). Report `results/K10_P1b_recovery.md`: success, RSR, time to recovery (chunks from the
+perturbation to the first re-localisation = `ksp10_p_t` / v9 `p_t` within 0.25 of the pre-perturbation value, and to
+task success), per task, paired differences vs BPP with the task-stratified bootstrap; plus the recovery curve
+(`tools/ksp9/k9_recovery_curve.py`, all four models). Also the **sink / chunk / event attention mass** of BPP@256 ep2 and
+M0_tempo ep2 on 50 clean trials (the calibration for L3's 0.75 sink mass). Post the P4 row as soon as it exists.
+
+**1b.2 `ksp10_H_rope`, 2 epochs (first free 6-GPU set; ws rule above applies).** Diagnostic only: if H_rope ≥ 58.0 the
+clean gap of L3 is the lost within-plateau order (slots restore it); if H_rope ≈ L3 it is coordinate noise. Clean +
+pause_long + speed_0.5, gate row `--name H_rope`. Report in `results/K10_P1_ladder.md` (new row).
+
+**1b.3 L3 to 4 epochs (next 6-GPU set).** Resume / rerun `ksp10_L3_full` with `--stop-after-epoch 4`, evaluating the
+EMA checkpoint of EVERY epoch (2, 3, 4) on clean (500 episodes), and the epoch-4 one also on pause_long / speed_0.5.
+Reference: the BPP R1@256 Chain run's epoch-3 and epoch-4 EMA checkpoints (evaluate them on clean if not yet done; the
+run exists — do not retrain BPP) and M0_tempo epoch-3 / epoch-4 if present. Report `results/K10_P1b_curve.md` with the
+per-epoch table (L3 / BPP@256 / M0_tempo × epoch 2, 3, 4) — the question is whether the L3–BPP gap closes with
+training or stays ≈ 6 points. No 7-epoch runs in this phase.
+
+**1b.4 v10.1 ego coordinate (code: `coord_scheme: ego_world`, brief `KSP10_1_EGO_BRIEF.md`; wait for the commit `ksp10.1 …`
+on `cvpr27-v10` and Fable's go).**
+1. Pull; `pytest -q ksp10/tests` (CPU + server; count must grow by the new ego tests; a failing server test is an issue
+   file, not a fix, unless it is plainly engineering under the change policy).
+2. **G-a(η) pre-check, 1 GPU, ≈ 20 min, BEFORE any training:** `tools/ksp10/k10_eta_check.py` on the R1 low-data Chain
+   demos with `$S0_CHAIN` and config `ksp10_E_full` → `$AUD/k10_P1b/eta_check/eta_check.md`. Criteria (spec §15.4):
+   (a) median within-plateau Spearman(η, time) ≥ 0.9; (b) pause insertion shifts η of the original chunks ≤ 0.05;
+   (c) speed_0.5 / speed_2 shift ≤ 0.1; (d) cross-demo projection frac(|Δη| ≤ 0.25) ≥ 0.8. If (d) fails with
+   `task_weighted` but passes with the `pooled` column → use `ksp10_E_pooled` below; if both fail → STOP, report, no
+   training (Fable switches to the alignment fallback of spec §15.4).
+3. 5-step 1-GPU smoke of `ksp10_E_full` (as Phase 0 item 3): warm_start.json unchanged in kind, `p_t_mean` now in
+   [0, 2K − 1], `eta_t_mean` present, step time ≈ L3 + one frozen ViT pass on the wrist frames (≤ 1.3 × BPP).
+4. `ksp10_E_full` (or `ksp10_E_pooled` per item 2), 2 epochs, first free 6-GPU set, clean + pause_long + speed_0.5
+   + **P4** (500 each), gate row `--name E_full`. Pass line **58.0** (ws6) or the matched reference − 2.
+   Decision: E ≥ 58.0 → MAIN candidate, Fable confirms, then Phase 2 with its switches (and `coord_scheme: ego_world`
+   copied into `ksp10_chain.yaml` / `ksp10_combination.yaml`); 52 < E < 58 → report (Fable decides between the
+   alignment fallback and the hybrid); E ≤ 52 → report and stop.
+GPU priority when sets compete: 1b.1 (eval GPUs, always) > 1b.4 items 1–3 (1 GPU, the moment the code lands) >
+1b.2 > 1b.3 > 1b.4 item 4 (a 6-GPU set as soon as items 2–3 pass; it then pre-empts 1b.3 if 1b.3 has not started).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
@@ -245,6 +290,44 @@ $PY $CODE/tools/ksp10/k10_gate_b.py ladder --out $AUD/k10_P1/gate --row L1=$AUD/
   --row L2=$AUD/k10_P1/gate/k10_gate_b_L2.json --row L3=$AUD/k10_P1/gate/k10_gate_b_L3.json \
   --row L4=$AUD/k10_P1/gate/k10_gate_b_L4.json
 #    -> k10_ladder.json: decision.rule a / b / c / d, decision.main, the markdown table for results/K10_P1_ladder.md
+```
+
+### Phase 1b (recovery test, H_rope, L3 → 4 epochs, G-a(η), E_full)
+```
+# 1b.1 recovery on the existing epoch-2 checkpoints (P4 first, then P2, P3), 500 episodes each, any free GPU
+for P in P4 P2 P3; do
+  $PY $CODE/tools/ksp/eval_run.py --policy-kind ksp10 --checkpoint $RUNS/k10_ksp10_L3_full/checkpoints/epoch_0002_ema.ckpt \
+    $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> --log-attention --perturbation $P --out $AUD/k10_P1b/recovery/L3/$P
+  # same for: BPP R1@256 epoch_0002_ema (policy kind / flags of K9 P2d), m0_tempo epoch_0002_ema, the v9.6 abs-PE+bias
+  # cell of K9 P2e (policy kind ksp9) -> $AUD/k10_P1b/recovery/{BPP,M0_tempo,v96_absbias}/$P
+done
+$PY $CODE/tools/ksp9/k9_recovery_curve.py --eval-dir L3=$AUD/k10_P1b/recovery/L3/P4 --eval-dir BPP=$AUD/k10_P1b/recovery/BPP/P4 \
+  --eval-dir M0_tempo=$AUD/k10_P1b/recovery/M0_tempo/P4 --eval-dir v96=$AUD/k10_P1b/recovery/v96_absbias/P4 \
+  --out $AUD/k10_P1b/recovery/curve_P4
+# attention-mass calibration (50 clean trials: one task, --n-inits 50, --log-attention) for BPP@256 ep2 and M0_tempo ep2
+# 1b.2 H_rope, 2 epochs: the Phase 1 loop with CFG=ksp10_H_rope; gate row --name H_rope
+# 1b.3 L3 to 4 epochs with per-epoch evals (resume from the epoch-2 run if the resumable workspace allows; else rerun)
+$PY $CODE/tools/ksp10/train_ksp10.py --config ksp10_L3_full --suite chain --out $RUNS/k10_ksp10_L3_full_ep4 \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 6 \
+  --init-checkpoint $S0_CHAIN --stop-after-epoch 4
+for E in 0002 0003 0004; do   # clean per epoch; pause_long / speed_0.5 for 0004 only
+  $PY $CODE/tools/ksp/eval_run.py --policy-kind ksp10 --checkpoint $RUNS/k10_ksp10_L3_full_ep4/checkpoints/epoch_${E}_ema.ckpt \
+    $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> --out $AUD/k10_P1b/curve/L3/ep$E/clean
+  # BPP R1@256 Chain epoch_${E}_ema.ckpt and m0_tempo epoch_${E}_ema.ckpt on clean likewise (policy kinds as in K9 P2d)
+done
+# 1b.4 v10.1 (after the ksp10.1 commits): tests, G-a(eta), smoke, 2-epoch E_full
+cd $CODE/implementation && $PY -m pytest -q ksp10/tests
+$PY $CODE/tools/ksp10/k10_eta_check.py --bpp-root $BPP_ROOT --config ksp10_E_full --init-checkpoint $S0_CHAIN \
+  --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --demos-per-task 5 --gpu <g> --out $AUD/k10_P1b/eta_check
+#    (flag names indicative: use the tool's docstring / --help; the inputs are the Stage 0 checkpoint, the E_full config,
+#     the Chain low-data plan + sidecar, canonical_256, 5 demos per training task)
+#    -> eta_check.md: PASS on (a)-(d) (spec §15.4); (d) failing for task_weighted but passing for pooled -> E_pooled below
+$PY $CODE/tools/ksp10/train_ksp10.py --config ksp10_E_full --suite chain --out $RUNS/k10_smoke_E_full \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 1 --smoke-steps 5 \
+  --init-checkpoint $S0_CHAIN
+CUDA_VISIBLE_DEVICES=<g> accelerate launch --num_processes 1 $CODE/tools/ksp10/train_ksp10.py --worker --out $RUNS/k10_smoke_E_full
+# then the Phase 1 loop with CFG=ksp10_E_full (or ksp10_E_pooled), plus --perturbation P4 (500) after clean / pause / speed;
+# gate row --name E_full; ladder --row E_full=... together with the L / H rows
 ```
 
 ### Phase 2 / 3 (main runs and the matrix)
