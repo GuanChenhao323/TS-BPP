@@ -400,6 +400,16 @@ hurt BPP@256: −13.0 / −20.0; M0_tempo is not hurt — K10_P1d_redundancy.md)
 (ksp11 evals of the liberogen prompts go through `attach_keyframes` automatically; `--split train`); the other D1 types
 and D2a/b are not worth GPU time on v11 (D2b is flat for every model).
 
+**CPU diagnosis while the GPUs train (any time, ≤ 2 h; Fable needs it for the base decision).** The L2 Combination
+evals (`k10_comb` epoch-2 and epoch-13 EMA, clean, `--log-attention`) carry the ksp10 trace (`ksp10_summary`: p_t path,
+static fraction, attention mass by entry type; npz `ksp10_p_t / ksp10_static / ksp10_K`). Per task and per epoch
+report: mean static fraction, p_t monotonicity (fraction of control steps where p_t decreases by > 0.5), final p_t vs K,
+attention mass sink / chunk, and the success rate; then contrast the two tasks whose L2 success falls from epoch 2 to 13
+(`…next_to_the_cookie_box…in_the_black_bowl_next_to_the_ramekin` 46 → 38, `…on_the_plate…in_the_black_bowl_on_the_
+table_center` 46 → 28; both have two identical bowls) with the tasks that improve. Question: does the world-coordinate
+input (p_t) behave differently on the two-bowl tasks (non-monotone / stuck p_t, higher static fraction), and does that
+worsen from epoch 2 to 13? → `results/K11_P0_comb_diag.md` (tables + a 5-line reading, no diagnosis beyond the numbers).
+
 **Reporting.** Post each gate / headline table the moment its cells finish; results files hold the full tables,
 commands, GPU sets and resolved configs. Start every status reply with: Chain 7 ep L2 result (when in), Phase 1d
 progress (D1 cells done / D2a numbers), weights state, then Phase 1e.
