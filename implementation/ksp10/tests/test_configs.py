@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[3]
 CONFIGS = ROOT / 'implementation' / 'ksp10' / 'configs'
 LADDER = ('ksp10_L1_A_abspe', 'ksp10_L2_B_pooled', 'ksp10_L3_full', 'ksp10_L4_full_selfenc')
 HYBRID = ('ksp10_H_rope', 'ksp10_H_bias')          # spec §14 (2026-10-17): absolute slots + world-coordinate term
-EXPECTED = {'ksp10_bpp_regression', *LADDER, *HYBRID, 'ksp10_chain', 'ksp10_combination', 'ksp10_chain_plate',
+EGO = ('ksp10_E_full', 'ksp10_E_pooled')           # spec §15.5 (v10.1): L3 + coord_scheme ego_world
+EXPECTED = {'ksp10_bpp_regression', *LADDER, *HYBRID, *EGO, 'ksp10_chain', 'ksp10_combination', 'ksp10_chain_plate',
             'ksp10_chain_noaug'}
 SWITCHES = set(C.V10_SWITCHES)
 
@@ -45,7 +46,7 @@ def _diff(a, b):
 
 def test_ladder_differs_only_in_the_v10_switches():
     base = load('ksp10_L3_full')
-    for n in LADDER + HYBRID:
+    for n in LADDER + HYBRID + EGO:
         c = load(n)
         assert _diff(base, c) <= SWITCHES, (n, _diff(base, c) - SWITCHES)
         assert c['data'] == base['data'] and c['train'] == base['train'] and c['init'] == 'stage0'
@@ -84,6 +85,25 @@ def test_hybrid_configs():
         assert c['data'] == a['data'] and c['train'] == a['train'] and c['init'] == a['init'] == 'stage0'
         assert c.get('training') == a.get('training') and c['suite'] == 'chain' and c['name'] == n
     assert C.resolve_train(load('ksp10_H_bias')['train'])['beta_freeze'] == 0.1   # beta = 0 for the first 10 %
+
+
+def test_ego_configs():
+    l3 = load('ksp10_L3_full')
+    ef, ep = (C.resolve(load(n)['encoder']) for n in EGO)
+    assert _diff(l3, load('ksp10_E_full')) == {'coord_scheme', 'rope_period_max', 'coord_period_max'}
+    assert _diff(load('ksp10_E_full'), load('ksp10_E_pooled')) == {'ego_metric'}
+    for e in (ef, ep):
+        assert e['coord_scheme'] == 'ego_world' and e['ego_key'] == 'eye_in_hand_rgb' != e['world_key']
+        assert e['rope_period_max'] == e['coord_period_max'] == 32.0
+        assert e['rope_period_min'] == e['coord_period_min'] == 0.5
+        assert C.world_branch_needed(e) and C.query_localisation_needed(e) and not C.uses_absolute_slots(e)
+        assert e['localizer_phase'] != 'off' and e['world_vit'] == 'frozen_copy'
+    assert (ef['ego_metric'], ep['ego_metric']) == ('task_weighted', 'pooled')
+    for n in EGO:
+        c = load(n)
+        assert c['name'] == n and c['data'] == l3['data'] and c['train'] == l3['train'] and c['init'] == 'stage0'
+    for n in EXPECTED - set(EGO):                      # every other shipped config keeps the v10 coordinate
+        assert C.resolve(load(n)['encoder'])['coord_scheme'] == 'world', n
 
 
 def test_regression_is_the_bpp_path_without_extras():

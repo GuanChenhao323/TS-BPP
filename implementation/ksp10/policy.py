@@ -9,9 +9,14 @@ KSP10ObsEncoder(ksp9.policy.KSP9ObsEncoder)
         world features; type embeddings; u_i ordinal PE; n_dup -> logit bias; optional prompt self-encoder; the entry
         builder (4 sinks + n + K - 1, padded). mem_split: pooled = BPP's single attention-pooled token (key = value).
         Compiled ONCE per rollout in prompt() and cached.
-    read (B, spec §5): 10 BPP query tokens + c_t = world_mlp(w_t) + psi_t = coord_mlp([Fourier_p(p_t); static_t; rho_t])
+    read (B, spec §5): 10 BPP query tokens + c_t = world_mlp(w_t) + psi_t = coord_mlp([Fourier_p(p_t); static_t; frac_t])
         + query_pos_emb (BPP's 10 slots + 2 new) -> KSP10Decoder (task-coordinate RoPE, paired cross-attention) ->
         concat(10 receding, 12 encoded) -> flatten (22 x 768). The v9 bias path is kept behind bias: on.
+    coord_scheme (v10.1, spec §15): 'world' p = k + rho, frac_t = rho_t (v10 unchanged); 'ego_world' adds the ego layer:
+        inside each plateau the arc-length fraction eta of the FROZEN wrist features (ksp9_world_vit copy, the wrist
+        key's eval transform, no masks, always online) -> plateau p = 2k + eta, transit p = 2k + 1 + rho, events at
+        2k - 0.5; the live row's eta_t = nearest point of its wrist feature on plateau k*'s wrist polyline (still rows);
+        frac_t = eta_t (still) or rho_t (changing). No parameters, no clock, no proprioception, no history.
     ksp10_bpp_regression (every switch off, BPP's slots): pooled key = value + prompt_pos_emb, sinks, no RoPE, no bias,
         10 query tokens + prompt_current_obs_pos_emb, and the decoder takes nn.MultiheadAttention's exact path ->
         the BPP R1 computation (same ops, same RNG draws).
@@ -37,6 +42,7 @@ from behavior_prompting.train_network.utils.model_util import get_optim_groups a
 from behavior_prompting.train_network.utils.prompt_util import normalize_obs_with_optional_prompt
 
 from ksp9 import config as C9
+from ksp9 import locate as L
 from ksp9.policy import (MASK_META, WORLD_META, CachedWorld, KSP9ObsEncoder, KSP9Policy, cat_world,
                          strip_ksp9)
 
@@ -61,6 +67,20 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
         self.world_branch = C.world_branch_needed(cfg)
         if self.world_branch != bool(self.use_events):
             raise RuntimeError('ksp10 / ksp9 world-branch flags disagree')
+        # v10.1 (spec §15.1): wrist-view within-plateau coordinate; a frozen measurement on top of the world layer
+        self.ego = cfg['coord_scheme'] == 'ego_world'
+        self.ego_key = cfg['ego_key']
+        if self.ego:
+            if not self.world_branch:
+                raise ValueError('coord_scheme ego_world needs the world branch')
+            if self.ego_key not in self.rgb_keys:
+                raise ValueError(f'ego_key {self.ego_key!r} is not a prompt camera {self.rgb_keys}')
+            if self.ego_key == self.world_key:
+                raise ValueError('ego_key must be the wrist camera, not the world camera')
+            if not self.world_vit_frozen_copy:
+                raise ValueError('coord_scheme ego_world needs the frozen world ViT copy (world_vit: frozen_copy)')
+            if not self.phase_aware:
+                raise ValueError('coord_scheme ego_world needs the phase-aware localiser (localizer_phase != off)')
         if not self.flatten_output:
             raise ValueError('KSP10 needs flatten_output=True (U-Net global cond)')
         tok = self.obs_encoder
@@ -159,6 +179,76 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
             raise ValueError(f'prompt mask has {m.numel()} entries for {n} chunks')
         return m.bool().cpu().numpy()
 
+    # ------------------------------------------------------------------------------------------- v10.1 ego layer
+    def _ego_tokens(self, img: torch.Tensor):
+        """Wrist frames (N, 3, H, W) policy-normalised -> (pooled (N, C) f32, patches (N, P, C) f32), both LayerNormed,
+        from the FROZEN ViT copy through the wrist key's deterministic eval transform (spec §15.1). No grad."""
+        with torch.no_grad():
+            x = self._transform(self.ego_key, [img], augment=False)[0]
+            out = self._world_vit_forward(x)              # CLIP normalisation + frozen copy, eval, no grad
+            if out.dim() != 3:
+                raise ValueError('ego_world needs ViT token outputs (N, prefix + P, C)')
+            pooled = F.layer_norm(out[:, 0].float(), (out.shape[-1],))
+            patches = F.layer_norm(out[:, self.world_prefix:].float(), (out.shape[-1],))
+        return pooled, patches
+
+    def _ego_embed(self, patches, pooled, R, weights, metric: Optional[str] = None) -> np.ndarray:
+        """Rows in the ego metric (float64 numpy): task_weighted -> concat_p(w_p R^T x_p) (N, P r), computed ON THE
+        DEVICE exactly like the torch branch of KSP9ObsEncoder.loc_embed; pooled -> pooled (N, C). `metric` defaults
+        to the config's ego_metric (k10_eta_check passes the other one for its second column)."""
+        metric = self.ksp10_cfg['ego_metric'] if metric is None else metric
+        with torch.no_grad():
+            if metric == 'pooled':
+                return pooled.detach().float().cpu().double().numpy()
+            Rt = torch.as_tensor(R, device=patches.device, dtype=torch.float32)
+            wts = torch.as_tensor(weights, device=patches.device, dtype=torch.float32)
+            e = torch.einsum('npc,cr->npr', patches.detach().float(), Rt) * wts[None, :, None]
+        return e.reshape(e.shape[0], -1).cpu().double().numpy()
+
+    def _ego_lines(self, wrist: torch.Tensor, phase, kk, K: int, metric: Optional[str] = None) -> dict:
+        """Prompt side of the ego layer (spec §15.1): wrist frames (n, 3, H, W) of the prompt chunks -> per plateau j
+        the wrist polyline (its plateau chunks in time order, in the ego metric with plateau j's own change weights),
+        its vertex values eta (arc fraction) and eta (n,) (0 on transit chunks). -> dict(R, lines, eta_lines,
+        weights, eta, metric)."""
+        metric = self.ksp10_cfg['ego_metric'] if metric is None else metric
+        floor = float(self.ksp10_cfg['localizer_weight_floor'])
+        pooled_w, patches_w = self._ego_tokens(wrist)                     # (n, C), (n, P, C)
+        R = self._loc_R(int(patches_w.shape[-1]))
+        n = int(patches_w.shape[0])
+        eta = np.zeros(n)
+        lines, eta_lines, weights = {}, {}, {}
+        for j, idx in enumerate(LY.plateau_chunk_sets(phase, kk, K)):
+            if len(idx) == 0:                                              # cannot happen (Viterbi: >= 1 chunk)
+                continue
+            ti = torch.as_tensor(idx, device=patches_w.device)
+            w_j = (L.patch_change_weights(patches_w[ti].detach(), floor) if metric == 'task_weighted' else None)
+            E_j = self._ego_embed(patches_w[ti], pooled_w[ti], R, w_j, metric)   # (n_j, d_e) float64
+            eta[idx] = LY.arc_fraction(E_j)
+            lines[j], eta_lines[j], weights[j] = E_j, eta[idx].copy(), w_j
+        return dict(R=R, lines=lines, eta_lines=eta_lines, weights=weights, eta=eta, metric=metric)
+
+    def _ego_project(self, wrist: torch.Tensor, k_rows, ego: dict):
+        """Query side (spec §15.2.2): wrist frames (N, 3, H, W) of rows whose plateau is k_rows (N,) -> (eta (N,),
+        d (N,)) = value / distance of the nearest point on plateau k's wrist polyline, in the metric (and with the
+        weights) of the prompt's ego dict. A plateau without a polyline (cannot happen) leaves eta 0, d NaN.
+                                                                                                    # FABLE-REVIEW"""
+        k_rows = np.asarray(k_rows, np.int64).reshape(-1)
+        N = len(k_rows)
+        eta, d = np.zeros(N), np.full(N, np.nan)
+        if N == 0:
+            return eta, d
+        pooled_q, patches_q = self._ego_tokens(wrist)
+        for j in np.unique(k_rows):
+            j = int(j)
+            if j not in ego['lines']:
+                continue
+            loc_sel = np.flatnonzero(k_rows == j)
+            ti = torch.as_tensor(loc_sel, device=patches_q.device)
+            q = self._ego_embed(patches_q[ti], pooled_q[ti], ego['R'], ego['weights'][j], ego['metric'])  # 2-D
+            dj, vj = L._nearest_on_polyline(q, ego['lines'][j], ego['eta_lines'][j])
+            eta[loc_sel], d[loc_sel] = vj, dj
+        return eta, d
+
     # ------------------------------------------------------------------------------------------- A: compile
     def compile_prompt(self, prompt: dict, *, stochastic: bool, content: bool = True) -> dict:
         """prompt (normalised): obs {key: (1, n, ...)}, action (1, n, 20, 10) or (1, n*20, 10), metadata
@@ -207,6 +297,18 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
                 layout = LY.event_layout(phase, kk, K)
                 p_e = np.asarray([e['p'] for e in layout], np.float64)
                 info.update(p_e=p_e)
+            if self.ego:                              # v10.1 §15.1: the ego layer inside the plateaus
+                ego = self._ego_lines(obs[self.ego_key][0], phase, kk, K)
+                eta = ego['eta']
+                p_i = LY.ego_world_coords(phase, kk, rho, eta)
+                if u is not None:                     # §15.1: u = eta on plateau chunks, rho on transit; n_dup unchanged
+                    u = np.where(phase == 0, eta, np.clip(rho, 0.0, 1.0))
+                if layout is not None:
+                    for e, pe in zip(layout, LY.ego_world_event_p(K)):
+                        e['p'] = float(pe)
+                    p_e = np.asarray([e['p'] for e in layout], np.float64)
+                comp['ego'] = ego
+                info.update(p=p_i, eta=eta, u=u, p_e=p_e, coord_scheme='ego_world')
         tk = self.ksp10_tok
         touch = self._unused_touch(modal)
         ue = tk.u_embed(u).to(modal.dtype) if (tk is not None and tk.use_u) else None
@@ -302,6 +404,23 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
                 static = np.ones(B, bool) if self.training else self._eval_static(wt, wpt, ev)
         loc = self.plateau_localize(wt, ev, use_ema, static=static, wpt=wpt)
         loc['static'] = static
+        if self.ego:                                  # v10.1 §15.2: eta_t of the still rows, p_t in ego_world units
+            if getattr(self, 'pt_override', None) is not None or float(getattr(self, 'pt_noise_sigma', 0.0) or 0.0) > 0:
+                raise ValueError('pt_override / pt_noise_sigma are world-coordinate eval controls (ksp9 §16.2.3); '
+                                 'not supported with coord_scheme ego_world')
+            if static is None:
+                raise RuntimeError('ego_world needs the phase-aware localiser (static_t)')
+            static = np.asarray(static, bool).reshape(-1)
+            k_star = np.asarray(loc['k_star'], np.int64).reshape(-1)
+            rho_t = np.asarray(torch.as_tensor(loc['rho_t']).float().cpu(), np.float64).reshape(-1)
+            eta_t, d_ego = np.zeros(B), np.full(B, np.nan)
+            rows = np.flatnonzero(static)
+            if len(rows):
+                wrist = receding[self.ego_key][:, -1]                     # last current wrist frame
+                wrist = wrist[torch.as_tensor(rows, device=wrist.device)]
+                eta_t[rows], d_ego[rows] = self._ego_project(wrist, k_star[rows], comp['ego'])
+            p_new = np.where(static, 2.0 * k_star + eta_t, 2.0 * k_star + 1.0 + rho_t)
+            loc.update(p_t=p_new, eta_t=eta_t, d_ego=d_ego, frac_t=np.where(static, eta_t, rho_t))
         loc['w_t'] = wt
         return loc
 
@@ -319,7 +438,8 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
             p = np.asarray(loc['p_t'], np.float64).copy()
             if self.training and float(cfg['pt_jitter']) > 0:            # §6.2 optional, training only
                 K = int(comp['K'])
-                p = np.clip(p + float(cfg['pt_jitter']) * torch.randn(B).double().numpy(), 0.0, max(K - 1.0, 0.0))
+                p = np.clip(p + float(cfg['pt_jitter']) * torch.randn(B).double().numpy(), 0.0,
+                            LY.coord_max(K, cfg['coord_scheme']))
             loc['p_t_used'] = p
             p_t = torch.as_tensor(p, device=receding_tokens.device, dtype=torch.float32)
         tgt = prompt_receding_tokens + self.prompt_current_obs_pos_emb
@@ -330,8 +450,9 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
         if cfg['query_coord_token'] == 'on':
             st = torch.as_tensor(np.ones(B) if loc['static'] is None else np.asarray(loc['static'], np.float64),
                                  device=p_t.device, dtype=torch.float32)
-            rho_t = torch.as_tensor(loc['rho_t'], device=p_t.device).float().reshape(B)
-            x = torch.cat([fourier(p_t, self.coord_freqs), st[:, None], rho_t[:, None]], -1)
+            # last slot: frac_t (v10.1: eta_t on still rows, rho_t on changing rows); rho_t under coord_scheme world
+            frac = torch.as_tensor(loc.get('frac_t', loc['rho_t']), device=p_t.device).float().reshape(B)
+            x = torch.cat([fourier(p_t, self.coord_freqs), st[:, None], frac[:, None]], -1)
             extras.append(self.ksp10_coord_mlp(x.to(self.ksp10_coord_mlp.fc1.weight.dtype)))
         if extras:
             ex = torch.stack(extras, 1) + self.ksp10_query_pos
@@ -401,6 +522,9 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
                         rho_t_mean=float(torch.as_tensor(loc['rho_t']).float().mean()))
             if loc.get('beta') is not None:
                 diag['beta'] = float(loc['beta'].detach())
+            if loc.get('eta_t') is not None and loc.get('static') is not None and np.any(loc['static']):
+                diag['eta_t_mean'] = float(np.mean(np.asarray(loc['eta_t'])[np.asarray(loc['static'], bool)]))
+                                                      # FABLE-REVIEW: mean over the still rows (eta_t = 0 elsewhere)
         return cond, diag
 
     # ------------------------------------------------------------------------------------------- BPP interface
@@ -439,6 +563,9 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
             tr['ksp10_p_t_geometric'] = np.asarray(loc['geo']['p_t_geometric'], np.float64)
         if 'ksp10_attn_type' in meta:
             tr['ksp10_attn_type'] = np.asarray(meta['ksp10_attn_type'], np.float32)
+        if loc.get('eta_t') is not None:              # v10.1 ego layer (d_ego: diagnostics only, never a network input)
+            tr['ksp10_eta_t'] = np.asarray(loc['eta_t'], np.float64)
+            tr['ksp10_d_ego'] = np.asarray(loc['d_ego'], np.float64)
         return tr
 
     def prompt(self, prompt_dict: dict):
@@ -459,6 +586,9 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
                 info.update(n_dup=np.asarray(k10['n_dup']).tolist(), u=[round(float(x), 4) for x in k10['u']])
             if k10.get('p_e') is not None:
                 info['p_e'] = np.asarray(k10['p_e']).tolist()
+            if k10.get('eta') is not None:
+                info['eta'] = [round(float(x), 4) for x in np.asarray(k10['eta'])]
+        info['coord_scheme'] = self.ksp10_cfg['coord_scheme']
         self.compiled_info = info
         self.is_prompted = True
 

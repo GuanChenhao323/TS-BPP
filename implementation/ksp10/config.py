@@ -38,6 +38,9 @@ V10_SWITCHES: Dict = dict(
     u_freqs=8, u_freq_min=0.5, u_freq_max=8.0,          # §4.4 Fourier(u): 8 frequencies geometric in [0.5, 8]
     coord_freqs=8, coord_period_min=0.5, coord_period_max=16.0,   # §5.1 Fourier_p(p_t): 16-d, f in [1/16, 2]
     coord='world',                 # §9.7.1 'time' (BPP's clock through the same machinery) = second batch, not built
+    coord_scheme='world',          # v10.1 §15.1: 'world' p = k + rho (v10) | 'ego_world' p = 2k + eta / 2k + 1 + rho
+    ego_metric='task_weighted',    # v10.1 §15.1 wrist metric: per-plateau task-weighted patches | 'pooled' (CLS)
+    ego_key='eye_in_hand_rgb',     # v10.1 wrist camera key of the task's shape_meta (never the world camera)
 )
 
 # v9 values that v10 fixes (brief §1, spec §3 / §6.1): Stage 0 / world branch / localiser exactly as the v9.6 smoke
@@ -55,12 +58,13 @@ DEFAULT_KSP10.update(V10_SWITCHES)
 SWITCH_VALUES10 = dict(mem_split=('paired', 'pooled'), events=('on', 'off'), u_pe=('on', 'off'),
                        dup_norm=('on', 'off'), rope=('task', 'off'), prompt_pe=('absolute', 'none'),
                        query_world_token=('on', 'off'), query_coord_token=('on', 'off'),
-                       prompt_self_layers=(0, 2), bias=('off', 'on'))
+                       prompt_self_layers=(0, 2), bias=('off', 'on'), coord_scheme=('world', 'ego_world'),
+                       ego_metric=('task_weighted', 'pooled'))
 
 # the ksp10_bpp_regression setting (spec §6.3, §13 last line): = the BPP R1 code path
 BPP_SWITCHES10 = dict(mem_split='pooled', events='off', u_pe='off', dup_norm='off', rope='off', prompt_pe='absolute',
                       query_world_token='off', query_coord_token='off', prompt_self_layers=0, bias='off',
-                      prompt_proprio='absolute', pt_jitter=0.0)
+                      prompt_proprio='absolute', pt_jitter=0.0, coord_scheme='world')
 
 DEFAULT_TRAIN10: Dict = dict(C9.DEFAULT_TRAIN9)
 DEFAULT_TRAIN10.update(stage=1, stage1_event_losses='off')       # §6.2 / P5: Stage 1 = L_diff only
@@ -81,6 +85,12 @@ def resolve(user: Optional[dict] = None) -> dict:
         raise ValueError("ksp10.coord='time' (spec §9.7.1) is scheduled for the second implementation batch")
     # rope 'task' + prompt_pe 'absolute' is allowed (hybrid, spec §14, 2026-10-17): BPP's slots are added to the keys
     # (and once to the values) and the world coordinate additionally rotates q / k
+    if base['coord_scheme'] == 'ego_world':       # v10.1 §15.1: the ego layer refines p, which needs the world layer
+        if not world_branch_needed(base):
+            raise ValueError("ksp10.coord_scheme='ego_world' needs the world branch (a switch that reads p / Stage 0)")
+        if base['ego_key'] == base['world_key']:
+            raise ValueError('ksp10.ego_key must be the wrist camera, not the world camera '
+                             f"({base['world_key']!r})")
     if float(base['pt_jitter']) < 0:
         raise ValueError('ksp10.pt_jitter must be >= 0')
     if int(base['d_rope']) % 2 or int(base['d_rope']) <= 0:

@@ -6,6 +6,8 @@ one CUDA bf16 test if available. Covers (brief §1.2): paired attention with key
 need_weights path == SDPA path; RoPE relative property in fp32; sinks at delta 0; dup-norm mass; entry layout and
 padding for a batch with different n and K; ksp10_bpp_regression == BPP (encoder output and loss on a fixed batch);
 prompt() caching; output shape 22 x D (rope: task shape pass, RoPE bypass); gradients / frozen world branch; event tokens; every shipped config builds.
+v10.1 (coord_scheme ego_world): E_full builds / reads / trains, coordinates in [0, 2K - 1], events at 2k - 0.5, eta_t in
+[0, 1], frozen wrist stream, eval p_t controls refused; coord_scheme world == the pre-v10.1 code (git a842101).
 """
 
 from pathlib import Path
@@ -67,7 +69,7 @@ def build(cls, ksp10=None, seed=0, p_drop=0.0):
                                          use_pool_modality_pos_embed=True)      # BPP LIBERO config
     kwargs = dict(n_emb=D, prompt_with_obs_decoder_n_layer=2, prompt_with_obs_decoder_n_head=4,
                   use_attention_sink=True, flatten_output=True, p_drop_attn=p_drop)
-    if cls is KSP10ObsEncoder:
+    if cls is not PairPromptObsEncoder:            # KSP10ObsEncoder (or the pre-v10.1 one of the regression test)
         cfg = dict(TINY)
         cfg.update(ksp10 or {})
         return cls(sm, tok, ksp10=cfg, **kwargs)
@@ -139,15 +141,15 @@ def _policy(enc, train=None):
     return pol
 
 
-def _batch(seed=0, n=N_CHUNKS, with_world=True):
-    prompt, obs = inputs(n=n, seed=seed, world=False)
+def _batch(seed=0, n=N_CHUNKS, with_world=True, b=B):
+    prompt, obs = inputs(n=n, b=b, seed=seed, world=False)
     prompt['metadata'] = {}
-    batch = dict(obs=dict(obs, prompt=prompt), action=torch.randn(B, 16, 10))
+    batch = dict(obs=dict(obs, prompt=prompt), action=torch.randn(b, 16, 10))
     if with_world:
         prompt['metadata']['ksp9_world'] = worlds(n, seed)
-        batch['ksp9_query_world'] = worlds(B, seed + 1)
-        batch['ksp9_query_world_prev'] = worlds(B, seed + 1)
-        batch['ksp9_query_has_prev'] = torch.as_tensor([False] + [True] * (B - 1))
+        batch['ksp9_query_world'] = worlds(b, seed + 1)
+        batch['ksp9_query_world_prev'] = worlds(b, seed + 1)
+        batch['ksp9_query_has_prev'] = torch.as_tensor([False] + [True] * (b - 1))
         batch['ksp9_partner'] = {'agentview_rgb': torch.rand(n + 2, 3, 224, 224), 'world': worlds(n + 2, seed + 2)}
     return batch
 
@@ -531,3 +533,163 @@ def test_bias_on_ablation_reads_beta():
         enc.prompt(prompt)
         enc(dict(obs))
     assert enc.trace['beta'] > 0
+
+
+# ------------------------------------------------------------------------------------------------ v10.1 ego_world
+PRE_V101 = 'a842101'          # last commit before v10.1: the coord_scheme world regression reference
+
+
+def _cfg(name):
+    yaml = pytest.importorskip('yaml')
+    return yaml.safe_load((CONFIGS / f'{name}.yaml').read_text())['encoder']
+
+
+def test_ego_world_full_config_reads_with_ego_coordinates():
+    enc = _eval_encoder(_cfg('ksp10_E_full'))
+    assert enc.ego and enc.ego_key == 'eye_in_hand_rgb' and enc.ksp10_cfg['coord_scheme'] == 'ego_world'
+    assert tuple(enc.output_shape()) == (1, 22 * D)
+    pol = _policy(enc, dict(total_train_steps=10))
+    assert int(pol.obs_feature_dim) == 22 * D
+    prompt, obs = inputs()
+    calls = []
+    orig = enc._world_vit_forward
+    enc._world_vit_forward = lambda x: (calls.append(tuple(x.shape)), orig(x))[1]
+    with torch.no_grad():
+        enc.prompt(prompt)
+        out, meta = enc(dict(obs), need_weights=True)
+    assert out.shape == (B, 22 * D) and torch.isfinite(out).all()
+    assert sum(c[0] == N_CHUNKS for c in calls) >= 2     # prompt world frames + prompt wrist frames (frozen copy)
+    comp = enc._cache
+    mem, info, K = comp['mem'], comp['ksp10'], int(comp['K'])
+    et, pk = mem['entry_type'][0].numpy(), mem['p_keys'][0].numpy()
+    cmax = LY.coord_max(K, 'ego_world')
+    assert cmax == 2 * K - 1 and pk[et == LY.CHUNK].min() >= 0.0 and pk[et == LY.CHUNK].max() <= cmax + 1e-6
+    assert np.allclose(pk[et == LY.EVENT], 2.0 * np.arange(1, K) - 0.5)
+    eta = np.asarray(info['eta'])
+    assert eta.min() >= 0.0 and eta.max() <= 1.0 and np.all(eta[np.asarray(info['phase']) == 1] == 0.0)
+    assert np.allclose(info['p'], LY.ego_world_coords(info['phase'], info['k'], info['rho'], eta))
+    assert np.allclose(pk[et == LY.CHUNK], info['p'])
+    ph = np.asarray(info['phase'])
+    assert np.allclose(np.asarray(info['u'])[ph == 0], eta[ph == 0])           # u = eta on plateau chunks
+    for j, idx in enumerate(LY.plateau_chunk_sets(info['phase'], info['k'], K)):
+        if len(idx) > 1:
+            assert eta[idx][0] == 0.0 and np.all(np.diff(eta[idx]) >= 0)
+    tr = enc.trace
+    assert tr['ksp10_eta_t'].shape == (B,) and tr['ksp10_d_ego'].shape == (B,)
+    assert tr['ksp10_eta_t'].min() >= 0.0 and tr['ksp10_eta_t'].max() <= 1.0
+    assert tr['ksp10_p_t'].min() >= 0.0 and tr['ksp10_p_t'].max() <= cmax + 1e-6
+    st = tr['static']
+    assert st is not None and st.any()                  # first call of an episode: no previous chunk -> still
+    assert np.allclose(tr['ksp10_p_t'][st], 2.0 * tr['k_star'][st] + tr['ksp10_eta_t'][st])
+    assert np.all(np.isfinite(tr['ksp10_d_ego'][st]))
+    assert enc.compiled_info['coord_scheme'] == 'ego_world' and len(enc.compiled_info['eta']) == N_CHUNKS
+    assert not any(p.requires_grad for p in enc.ksp9_world_vit.parameters())
+
+
+def test_ego_world_pooled_metric_and_eval_controls_are_refused():
+    enc = _eval_encoder(_cfg('ksp10_E_pooled'))
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+        out, _ = enc(dict(obs))
+    assert torch.isfinite(out).all() and enc._cache['ego']['metric'] == 'pooled'
+    assert all(w is None for w in enc._cache['ego']['weights'].values())
+    enc.pt_noise_sigma = 0.1
+    with pytest.raises(ValueError, match='ego_world'):
+        with torch.no_grad():
+            enc(dict(obs))
+    enc.pt_noise_sigma = 0.0
+    enc.pt_override = np.full(B, np.nan)
+    with pytest.raises(ValueError, match='ego_world'):
+        with torch.no_grad():
+            enc(dict(obs))
+
+
+def test_ego_world_requires_the_world_branch_and_the_wrist_key():
+    with pytest.raises(ValueError):
+        build(KSP10ObsEncoder, dict(C10.BPP_SWITCHES10, coord_scheme='ego_world'))
+    with pytest.raises(ValueError):
+        build(KSP10ObsEncoder, dict(coord_scheme='ego_world', ego_key='missing_rgb'))
+    with pytest.raises(ValueError):
+        build(KSP10ObsEncoder, dict(coord_scheme='ego_world', localizer_phase='off'))
+
+
+def test_ego_world_forward_train_b2_gradients_and_diag():
+    enc = build(KSP10ObsEncoder, _cfg('ksp10_E_full'))
+    n_params = sum(p.numel() for p in enc.parameters())
+    ref = build(KSP10ObsEncoder, _cfg('ksp10_L3_full'))
+    assert n_params == sum(p.numel() for p in ref.parameters())          # no new learnable parameters
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    recs = []
+    pol._log = recs.append
+    loss = pol.compute_loss(_batch(b=2))
+    loss.backward()
+    assert torch.isfinite(loss)
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    assert not any(p.requires_grad for p in enc.ksp9_world_vit.parameters())
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert 0.0 <= rec['eta_t_mean'] <= 1.0 and 0.0 <= rec['p_t_mean']
+    batch = _batch(b=2)
+    prompt = dict(batch['obs']['prompt'])
+    prompt['metadata'] = dict(prompt['metadata'], **{RAW_ACTION_META: prompt['action']})
+    nobs = dict(batch['obs'], prompt=prompt)
+    nobs['prompt']['metadata']['ksp9_world'] = worlds(N_CHUNKS).float() / 255.0
+    with torch.no_grad():
+        comp = enc.compile_prompt(nobs['prompt'], stochastic=False)
+    K = int(comp['K'])
+    pk, et = comp['mem']['p_keys'][0].numpy(), comp['mem']['entry_type'][0].numpy()
+    assert pk[et == LY.CHUNK].max() <= 2 * K - 1 + 1e-6 and np.allclose(pk[et == LY.EVENT], 2.0 * np.arange(1, K) - 0.5)
+
+
+def _pre_v101_policy_module():
+    import subprocess
+    import types
+    root = Path(__file__).resolve().parents[3]
+    try:
+        src = subprocess.run(['git', 'show', f'{PRE_V101}:implementation/ksp10/policy.py'], cwd=root,
+                             capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        pytest.skip(f'pre-v10.1 policy not available from git: {exc}')
+    mod = types.ModuleType('ksp10._policy_pre_v101')
+    mod.__package__ = 'ksp10'
+    exec(compile(src, f'{PRE_V101}:implementation/ksp10/policy.py', 'exec'), mod.__dict__)
+    return mod
+
+
+@pytest.mark.parametrize('name', ['ksp10_L3_full', 'ksp10_H_rope'])
+def test_coord_scheme_world_equals_the_pre_v101_code(name):
+    """Regression (brief §2.6): coord_scheme world (default) gives the SAME p_keys, encoder output, trace and loss as
+    the code before v10.1 (policy.py of git a842101, loaded side by side; same seed, same weights)."""
+    old = _pre_v101_policy_module()
+    cfg = _cfg(name)
+    new_enc = _eval_encoder(cfg, seed=3)
+    old_enc = build(old.KSP10ObsEncoder, cfg, seed=3)
+    old_enc.load_state_dict(new_enc.state_dict(), strict=True)
+    old_enc.eval()
+    old_enc.current_world_img = new_enc.current_world_img
+    assert not new_enc.ego
+    prompt, obs = inputs()
+    with torch.no_grad():
+        new_enc.prompt(prompt)
+        a, _ = new_enc(dict(obs))
+        old_enc.prompt(prompt)
+        b, _ = old_enc(dict(obs))
+    assert torch.equal(new_enc._cache['mem']['p_keys'], old_enc._cache['mem']['p_keys'])
+    assert torch.allclose(a, b, atol=1e-6, rtol=0), float((a - b).abs().max())
+    assert np.array_equal(new_enc.trace['ksp10_p_t'], old_enc.trace['ksp10_p_t'])
+    pn = _policy(new_enc, dict(total_train_steps=10))
+    po = old.KSP10Policy(shape_meta(), DDPMScheduler(num_train_timesteps=8, clip_sample=False), old_enc,
+                         ksp10_train=dict(total_train_steps=10, log_path='/dev/null'), num_inference_steps=2,
+                         diffusion_step_embed_dim=16, down_dims=(16, 32), n_groups=4, input_pertub=0.1)
+    po.set_normalizer(pn.normalizer)
+    po.load_state_dict(pn.state_dict(), strict=True)
+    pn.train(); po.train()
+    batch = _batch()
+    torch.manual_seed(11)
+    la = pn.compute_loss(batch)
+    torch.manual_seed(11)
+    lb = po.compute_loss(batch)
+    assert torch.allclose(la, lb, rtol=1e-6, atol=0), (float(la), float(lb))

@@ -4,7 +4,11 @@ duplicate counts n_dup(i), the event layout (which chunks feed w_pre / w_post, p
 rotation and the features (the torch modules use the same tables), attention mass per entry type.
 
 Conventions: phase (n,) 0 = plateau (still world), 1 = transit (ksp9.plateau.viterbi); k (n,) the plateau index of a
-chunk's segment (a transit k -> k + 1 has k); rho (n,) transit arc-length fraction (0 on plateaus); p = k + rho.
+chunk's segment (a transit k -> k + 1 has k); rho (n,) transit arc-length fraction (0 on plateaus).
+Coordinate schemes (config `coord_scheme`): 'world' (v10): p = k + rho, events at k - 0.5, p in [0, K - 1].
+'ego_world' (v10.1, spec §15.1): eta (n,) = the pause-collapsed arc-length fraction of the frozen wrist-camera features
+along each plateau's own chunks (0 on transit chunks); plateau chunk p = 2 k + eta, transit chunk p = 2 k + 1 + rho,
+event of boundary k - 1 -> k at 2 k - 0.5, p in [0, 2 K - 1] (continuous at the boundaries).
 Everything here reads the PROMPT only (its world features' segmentation and its own actions); nothing reads the
 current observation, a time index or execution history (brief §2).
 """
@@ -177,6 +181,56 @@ def event_inputs_np(Wpool, layout: Sequence[dict]) -> np.ndarray:
     return np.asarray(rows).reshape(len(rows), 3 * W.shape[-1])
 
 
+# ------------------------------------------------------------------------------------------------ ego_world (v10.1)
+def arc_fraction(X) -> np.ndarray:
+    """(m, d) vertices in time order -> (m,) cumulative arc length / total; total 0 -> zeros (m = 1 -> [0.]).
+    Zero-length steps (pauses) add nothing; resampling along the same path keeps the fraction (same convention as
+    ksp9.plateau.transit_rho and the default pv of ksp9.locate._nearest_on_polyline)."""
+    V = np.asarray(X, np.float64)
+    if V.ndim == 1:
+        V = V[:, None]
+    m = len(V)
+    if m <= 1:
+        return np.zeros(m)
+    d = np.linalg.norm(V[1:] - V[:-1], axis=-1)
+    total = float(d.sum())
+    if not total > 0:
+        return np.zeros(m)
+    out = np.concatenate([[0.0], np.cumsum(d)]) / total
+    out[-1] = 1.0                                      # exact end despite rounding in the cumulative sum
+    return out
+
+
+def plateau_chunk_sets(phase, k, K) -> List[np.ndarray]:
+    """Index arrays (time order) of the PLATEAU chunks (phase == 0) of plateau j, j = 0..K-1."""
+    ph = np.asarray(phase, np.int64).reshape(-1)
+    kk = np.asarray(k, np.int64).reshape(-1)
+    return [np.flatnonzero((ph == 0) & (kk == j)) for j in range(int(K))]
+
+
+def ego_world_coords(phase, k, rho, eta) -> np.ndarray:
+    """p_i = 2 k + eta_i on plateau chunks, 2 k + 1 + rho_i on transit chunks (k = the transit's start plateau)."""
+    ph = np.asarray(phase, np.int64).reshape(-1)
+    kk = np.asarray(k, np.float64).reshape(-1)
+    rh = np.asarray(rho, np.float64).reshape(-1)
+    et = np.asarray(eta, np.float64).reshape(-1)
+    return np.where(ph == 0, 2.0 * kk + et, 2.0 * kk + 1.0 + rh)
+
+
+def ego_world_event_p(K) -> np.ndarray:
+    """(max(K-1, 0),): event of boundary k-1 -> k at 2 k - 0.5, k = 1..K-1 (event_layout order)."""
+    return 2.0 * np.arange(1, max(int(K), 1), dtype=np.float64) - 0.5
+
+
+def coord_max(K, scheme) -> float:
+    """Largest coordinate: K - 1 ('world'), 2 K - 1 ('ego_world')."""
+    if scheme == 'world':
+        return float(max(int(K) - 1, 0))
+    if scheme == 'ego_world':
+        return float(max(2 * int(K) - 1, 0))
+    raise ValueError(f'unknown coord_scheme {scheme!r}')
+
+
 # ------------------------------------------------------------------------------------------------ entries
 def entry_layout(n_chunks: Sequence[int], n_events: Sequence[int], n_sinks: int = 4) -> Dict[str, np.ndarray]:
     """§4.6 memory layout per prompt b: [sinks (n_sinks) | chunks (n_b) | events (E_b)], padded to
@@ -212,4 +266,5 @@ def type_mass(weights, entry_type) -> np.ndarray:
 
 __all__ = ['SINK', 'CHUNK', 'EVENT', 'PAD', 'ENTRY_TYPES', 'TYPE_STATE', 'TYPE_MOTION', 'TYPE_EVENT', 'geometric',
            'rope_omegas', 'rope_rotate_np', 'fourier_freqs', 'coord_freqs', 'fourier_np', 'robot_static_chunks',
-           'segment_ordinals', 'dup_logit_bias', 'event_layout', 'event_inputs_np', 'entry_layout', 'type_mass']
+           'segment_ordinals', 'dup_logit_bias', 'event_layout', 'event_inputs_np', 'entry_layout', 'type_mass',
+           'arc_fraction', 'plateau_chunk_sets', 'ego_world_coords', 'ego_world_event_p', 'coord_max']
