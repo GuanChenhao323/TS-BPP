@@ -30,7 +30,7 @@ def test_plan_deterministic_per_seed(rtype):
     s = rd.stable_seed("libero_goal_chain_selected_view/t", 1000, rtype)
     assert rd.sample_plan(rtype, s) == rd.sample_plan(rtype, s)
     s2 = rd.stable_seed("libero_goal_chain_selected_view/t", 1001, rtype)
-    if rtype != "regrasp":                                    # regrasp has no random draws
+    if rtype not in ("regrasp", "none"):                    # regrasp / none have no random draws
         assert rd.sample_plan(rtype, s) != rd.sample_plan(rtype, s2)
     json.dumps(rd.sample_plan(rtype, s))                      # JSON-able
 
@@ -410,7 +410,7 @@ def test_resolve_tasks_and_dry_run(tmp_path, capsys):
                                                                        "pause"))
     jobs = rd.build_jobs(rd.parse_args(["--bpp-root", "x", "--tasks", "t", "--run-dir", "o", "--egl-devices", "0", "1"]),
                          [b])
-    assert len(jobs) == 6 and [j["egl_device"] for j in jobs] == [0, 1, 0, 1, 0, 1]
+    assert len(jobs) == len(rd.TYPES) and [j["egl_device"] for j in jobs] == [i % 2 for i in range(len(rd.TYPES))]
 
 
 def test_aggregate_plans(tmp_path):
@@ -732,3 +732,10 @@ def test_prefix_override_replays_warped_stream():
         st = g.lg_begin_demo(1000)
         assert g.copy_actions_from_hdf5(1000) is True and getattr(g, "upstream_replay", False)
         assert st["prefix_ok"] is True and st["prefix"] is None and len(g.env.actions) == 0
+
+
+def test_none_type_has_no_injections():
+    """Phase 1d control: the none plan carries no injection key and no prefix warp."""
+    plan = rd.sample_plan("none", rd.stable_seed("libero_goal_chain_selected_view/t", 1000, "none"))
+    assert set(plan) == {"type", "rng_seed"}
+    assert "none" not in rd.PREFIX_TYPES

@@ -50,7 +50,9 @@ from pathlib import Path
 
 import numpy as np
 
-TYPES = ("pause", "hesitate", "detour", "speed", "regrasp", "mixed")
+TYPES = ("pause", "hesitate", "detour", "speed", "regrasp", "mixed", "none")
+# "none" (Phase 1d, Fable 2026-10-18): the same generator subclass with ALL injections off (no holds, no hesitation, no
+# detour, speed factor 1.0, no regrasp, prefix untouched) = the matched clean control for the other types.
 
 # ------------------------------------------------------------------------------------------------ parameters
 # Every value below is a choice the brief left open or gave as a range.                            # FABLE-REVIEW
@@ -150,6 +152,8 @@ def sample_plan(rtype: str, seed: int) -> dict:
         plan["speed_u"] = [float(x) for x in rng.random(N_SPEED_CALLS)]
     elif rtype == "regrasp":
         plan["regrasp"] = dict(hold=REGRASP_HOLD, lift=REGRASP_LIFT, max_disp=REGRASP_MAX_DISP)
+    elif rtype == "none":
+        pass                                  # no draws: every hook is keyed by its type, nothing is injected
     else:  # mixed
         site = _choice(rng, PAUSE_SITES)
         plan["pause"] = {site: int(_choice(rng, PAUSE_STEPS))}
