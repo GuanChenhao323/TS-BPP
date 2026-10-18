@@ -141,14 +141,19 @@ def attention_mass(att: PairedCrossAttention, q_in: torch.Tensor, kv: torch.Tens
     """Head- and query-averaged attention weights (B, M) of the PairedCrossAttention `att` for queries q_in (B, N_q, d)
     and keys = values kv (1, M, d), with the same RoPE / logit bias as its forward and no dropout; computed without
     gradient in chunks of `rows` rows, so a_{c,v} is a detached prior (spec §2.4) and the training forward keeps the
-    SDPA path.                                                                                      # FABLE-REVIEW"""
+    SDPA path. float32 with autocast off.                                                           # FABLE-REVIEW"""
+    with torch.autocast(device_type=q_in.device.type, enabled=False):
+        return _attention_mass(att, q_in.float(), kv.float(), p_q, p_k, logit_bias, int(rows))
+
+
+def _attention_mass(att, q_in, kv, p_q, p_k, logit_bias, rows):
     B, Lq, _ = q_in.shape
     M = int(kv.shape[1])
     H, dh = int(att.num_heads), int(att.head_dim)
-    w_q, w_k, _ = att.in_proj_weight.chunk(3)
+    w_q, w_k, _ = (w.float() for w in att.in_proj_weight.chunk(3))
     b_q = b_k = None
     if att.in_proj_bias is not None:
-        b_q, b_k, _ = att.in_proj_bias.chunk(3)
+        b_q, b_k, _ = (b.float() for b in att.in_proj_bias.chunk(3))
     k = F.linear(kv, w_k, b_k).view(1, M, H, dh).transpose(1, 2)            # (1, H, M, dh)
     rope = att.rope if (att.rope is not None and not att.rope_bypass) else None
     pq = None

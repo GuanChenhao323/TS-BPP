@@ -334,9 +334,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             res = self.ksp11_slow(kf, cur, p_t, want_weights=want, timer=self._timed)
         Z, R = res['Z'], res['R']
         out = torch.cat([out, Z.reshape(Z.shape[0], -1).to(out.dtype), R.reshape(R.shape[0], -1).to(out.dtype)], 1)
-        if log_now:
+        if log_now:                                   # flat ksp11_* keys in meta (and in the eval trace)
             tr = self._slow_trace(kf, res)
-            meta['ksp11'] = tr
+            meta.update(tr)
             if self.training:
                 self._slow_diag = self._slow_diag_from(kf, tr)
         return out, meta, loc
@@ -396,8 +396,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
 
     def _trace(self, loc: dict, meta: dict, comp: dict) -> dict:
         tr = super()._trace(loc, meta, comp)
-        if self.slow and meta.get('ksp11') is not None:
-            tr.update(meta['ksp11'])
+        if self.slow:
+            tr.update({k: v for k, v in meta.items() if str(k).startswith(KSP11_PREFIX)})
         return tr
 
     def prompt(self, prompt_dict: dict):
