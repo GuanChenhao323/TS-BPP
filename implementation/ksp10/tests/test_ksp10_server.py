@@ -680,6 +680,7 @@ def test_coord_scheme_world_equals_the_pre_v101_code(name):
     assert torch.equal(new_enc._cache['mem']['p_keys'], old_enc._cache['mem']['p_keys'])
     assert torch.allclose(a, b, atol=1e-6, rtol=0), float((a - b).abs().max())
     assert np.array_equal(new_enc.trace['ksp10_p_t'], old_enc.trace['ksp10_p_t'])
+    new_enc.reset(); old_enc.reset()      # un-prompt: building the policy runs BPP's output_shape dummy pass
     pn = _policy(new_enc, dict(total_train_steps=10))
     po = old.KSP10Policy(shape_meta(), DDPMScheduler(num_train_timesteps=8, clip_sample=False), old_enc,
                          ksp10_train=dict(total_train_steps=10, log_path='/dev/null'), num_inference_steps=2,
