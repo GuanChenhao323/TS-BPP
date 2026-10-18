@@ -104,6 +104,20 @@ wrist 路同样读出（m 在腕部图像坐标系中，意义是"对准程度"�
 - 可学（新增）：W_in、PE2D 不学（正弦）、E_type、E_view、MLP_fp、MLP_g（+ b_g）、匹配器 2 块、log τ、α、β、MLP_r、Perceiver query 与其 2 层、a_1、a_2、U-Net 第一层新增输入列。新增参数 ≈ 匹配器 2 × (4·384² + 2·384·1536) ≈ 7M + 读出 ≈ 3M，合计 ≈ 10M（L2 之外）。
 - 可学（继承 L2）：内容 ViT、池化、解码器、U-Net、c_t / ψ_t 的 MLP、sink。
 
+### 2.7b 实现决定（Opus A 的 FABLE-REVIEW，Fable 2026-10-18 17:20 PDT 确认；代码 `implementation/ksp11/`，细节在 worklog）
+- 匹配器 RoPE 旋转前 16 维（48 维头的 1/3；`matcher_d_rope: 16`），频率表与 L2 相同。
+- 过渡足迹：run s..e 取闭区间 i = s−1..e 的 |Ep_{i+1} − Ep_i|，floor 0.1 × max 后归一化；无变化的过渡 → 均匀。
+- PE2D = MAE 式 2-D 正弦（14 × 14 参考格的物理坐标；7 × 7 池化格取 2 × 2 块中心）。`ksp11_kf` 块固定 8 个事件槽（超出截断，`n_events` 记总数）。
+- ω 的 logit 用最大值归一化的 F̂ 与 â（sum-归一化的足迹每 patch ≈ 1/196，α = 2 否则无作用）；â = 最后一块交叉注意力在头与当前 patch 上的平均，**无梯度**（先验）；α、β 可学。
+- 候选门：mean_feat 先 LayerNorm 再投影 64；**末层权重零初始化** → g_c ≡ σ(−2) 起步；grip 输入 = prompt 自己的夹爪指令在该帧；‖ΔEp‖ = 该 chunk 的前向世界 patch 变化均值（prompt 内最大值归一化）；一个候选一个门（agentview / wrist 共用）。
+- MLP_fp 权重与偏置都零初始化；E_type / E_view ~ N(0, 0.02)；可学温度 τ = exp(log τ) ≥ 0.01；dual-softmax 在 float32 下算。
+- 显式槽：每视角固定 5 槽（4 类事件 + random 汇总），缺失的类为 0 向量（cond 里 0 槽 ≡ 类缺失，r_c 含 one-hot 与 κ 故非零槽不可能为 0）；κ 截到 [0, 1]。
+- Perceiver 上下文 = 匹配器输出的当前 token（两视角拼接，D_m → D），不含关键帧 token。
+- 慢通路随机流独立（种子 = initial_seed + 常数 + 7919·rank），训练增强（RandomCrop 0.95 + ColorJitter）是慢通路自己的一次抽样（P7）；当前帧 = `receding[key][:, −1]`。
+- 关键帧图像：夹爪事件帧 = 源示范在事件步的原生帧（B 读取，`ksp11_kf` 块随 prompt 传递；训练与评测同一构造器 `ksp11.eval.keyframe_block`）；其余候选 = prompt 已有的 1 Hz 帧。增强后找不到源 chunk 的事件跳过（speed 2.0 会丢事件 chunk；第二批再定）。
+- 消融语义：`gate_init: one` = tanh 门与候选门都固定 1；`footprint_prior: off` = α 固定 0 且不建 MLP_fp；`kf_wrist: none` = 慢通路完全无腕部（含当前腕部 token）。
+- 权重文件缺失时 Φ 无权重构建并由 checkpoint 填充（评测机不需要权重文件；训练第一次前向报错）。
+
 ### 2.8 和 SynthICL / KEMO / Vid2Robot 的逐项差异（写进论文的对照表）
 | | SynthICL | KEMO | Vid2Robot | v11 |
 |---|---|---|---|---|
@@ -141,17 +155,17 @@ BPP 采样：每步一条 prompt（同任务一条示范）+ 同任务其它示�
 ## 4. 评测与消融
 
 ### 4.1 主表（三模型：v11、L2、BPP R1@256；+ M0_tempo 作增强基线）
-Chain 7 ep 与 **Combination 13 ep** 的干净分（held-out 500，`--seed 2 --n-inits 50`）；Combination 提前（PI 2026-10-18）：D1 / D2 之后立即排 Combination Stage 0（`ksp9_stage0`，≈ 20 min）、BPP R1@256 Combination 13 ep 基线（ws6）、L2 与 v11 的 Combination 13 ep。
+Chain 7 ep 与 **Combination 13 ep** 的干净分（held-out 500，`--seed 2 --n-inits 50`）。**基线已跑满（2026-10-18，`results/K10_P1d_spatial.md`、`K11_P0_comb_baseline.md`）**：Chain 7 ep BPP@256 81.8 / M0_tempo 79.4 / L2 81.6；Combination 13 ep BPP@256 61.4 / **M0_tempo 73.0** / L2 66.4（L2 − M0 −6.6 [−10.4, −2.8]）。论文的线 = 三者最高：Chain 81.8、**Combination 73.0**。L2 在 2 ep 的领先跑满后消失（Chain 持平、Combination 落到 M0 之下）→ 快通路基座问题（L2 vs M0_tempo 式）在 v11 的 2 ep 筛选后决定（CORE §7）。
 
 ### 4.2 空间轴（C3）
-- D2a / D2b / D2c（runbook Phase 1d 定义）在 v11、L2、BPP@256、M0_tempo 上；D2b 的 nearest / farthest 是主图。
+- D2a / D2b / D2c（runbook Phase 1d 定义）。**基线结果（10-18）**：自然 prompt-rollout 布局距离只有 1–4 cm，D2b 对 BPP / M0 / L2 全平（−1.0 / −2.6 / +1.8，CI 含 0），D2a 弱趋势；D2c 整体挪 3 / 5 / 8 cm 三模型一起崩（BPP 69.0 / 44.0 / 11.2，M0 63.4 / 41.6 / 11.2，L2 63.6 / 36.4 / 9.0）。→ D2b 不再是主图；**主图 = relocation 曲线（D2c，v11 加一列）与 Combination 关系条件**；D2a/b 只在 v11 主 checkpoint 上各报一次。
 - 偏移档位按文献惯例报告：平移 0 / ≤ 2 / 2–5 / 5–10 / > 10 cm，朝向 0° / ±30° / ±45°（Chain 的自然分布里能覆盖几档就报几档，不够的用 relocation 补）；Near / Far 相对训练支撑。
 - P2（中途位移 8 cm）与 relocation 曲线。
 - **Combination 关系条件（§5 实现，Phase 2 后）**：地标（盘子 / 目标容器）和它上面的碗一起移 d ∈ {3, 5, 8} cm，干扰碗留在示范里的抓取位置附近。抄轨迹的策略会抓干扰碗。注：两只完全相同的碗互换是无操作（画面不变），不是有效条件。
 - 对照（必答）：SynthICL 式（v11 去掉 dual-softmax 读出、足迹先验、候选门、匹配器 RoPE，保留 patch 交叉注意力 + Perceiver 读出）；BPP + 当前侧 patch（无 prompt patch）；BPP + 全部 chunk 的 patch（无关键帧选择，预算同 v11）；Instant Policy 只引用其在布局偏移论文中的数字作参照（不复现）。
 
 ### 4.3 冗余轴（C2）
-D1 的七类生成器 prompt（none / pause / hesitate / detour / speed / regrasp / mixed，各 500）在 v11、L2、BPP@256、M0_tempo 上；E0 的 pause_long / speed_0.5 / mixed / retry 作桥接行。读出：成功、首步 / 条件第二步、taxonomy、慢通路候选门在注入 chunk 上的权重（随机对照 vs 事件）。
+D1 的生成器 prompt。**基线结果（10-18，`results/K10_P1d_redundancy.md`）：M0_tempo 对所有类型都在 ±5 内（gate FAIL）；只有原版 BPP@256 被静止帧打伤（pause −13.0、mixed −20.0；detour / hesitate / speed 无影响）；regrasp 未生成。** → 冗余不作为主张；论文里只报 pause / mixed 两列（v11、L2、BPP@256、M0_tempo），作为"节奏增广已解决的问题"的诚实陈述；E0 的 pause_long / speed_0.5 作桥接行。读出：成功、首步 / 条件第二步、taxonomy、慢通路候选门在注入 chunk 上的权重（随机对照 vs 事件）。
 
 ### 4.4 消融（2 ep 筛选，Chain，参照 L2 = 61.2；入选 7 ep 看预算）
 | 名 | 改动 | 回答 |

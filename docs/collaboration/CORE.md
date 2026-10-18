@@ -1,8 +1,9 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-17 06:00 PDT（Fable）｜当前方法：**v10 WIBM**（世界坐标行为记忆；规格 `design/v10_spec.md`；Stage 0 / 定位器仍按 `design/v9_spec.md` §15.6–§15.13）｜分支 **`cvpr27-v10`**（v9.6 冻结在 `cvpr27-dev`，只作消融）
+最后更新：2026-10-18 17:00 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
 
-- 方法规格：`design/v10_spec.md`（A/B/训练/评测的唯一权威）+ `design/v9_spec.md` §15.6–§15.13（Stage 0、定位器）；实现 brief：`experiments/KSP10_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP10.md`（含 Opus 的命令附录）；代码 `implementation/ksp10/`（Opus，`worklog/2026-10-17_opus_ksp10.md` 22 条 FABLE-REVIEW）
+- v11 规格：`design/v11_spec.md`；实现 brief：`experiments/KSP11_IMPLEMENTATION_BRIEF.md`；代码 `implementation/ksp11/` + `tools/ksp11/`（Opus A/B/C/C2，`worklog/2026-10-18_opus_ksp11.md`）；手册：`experiments/SSH_RUNBOOK_KSP10.md` Phase 1e + ksp11 命令附录
+- v10 规格：`design/v10_spec.md`（L2 = 快通路的唯一权威）+ `design/v9_spec.md` §15.6–§15.13（Stage 0、定位器）；实现 brief：`experiments/KSP10_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP10.md`（含 Opus 的命令附录）；代码 `implementation/ksp10/`（Opus，`worklog/2026-10-17_opus_ksp10.md` 22 条 FABLE-REVIEW）
 - 数据：`canonical_256`（256 分辨率 + 机械臂掩码，SSH 任务 data256，报告 `results/data256_report.md`）
 - 历史规格（已取代，不回退）：v7.x `design/v7_*`、v8 `design/v8_spec.md` / `v8_insight_fable.md`、v9 交接 `design/fable_v9_brief.md`
 - 工作日志：`worklog/`；分工：`ROLES.md`
@@ -18,8 +19,10 @@
 | 系统 | Chain | Combination |
 |---|---|---|
 | BPP R1（低数据，从头，seed 0，@128）——主对照 | 81.4% | 64.2% |
-| BPP R1@256（同协议，256 渲染；2 ep 57.6%） | **81.8%** | 待跑 |
-| M0_tempo = BPP R1@256 + 节奏增强 p_aug 0.5（2 ep 60.0%） | **79.4%** | 待跑 |
+| BPP R1@256（同协议，256 渲染；2 ep 57.6% / Comb 2 ep 32.6） | **81.8%** | **61.4%**（13 ep；旧 @224 63.2） |
+| M0_tempo = BPP R1@256 + 节奏增强 p_aug 0.5（2 ep 60.0% / Comb 2 ep 36.2） | **79.4%** | **73.0%**（13 ep；M0 − BPP +11.6 [+7.4, +16.0]） |
+| L2 = v10 快通路（`ksp10_chain` / `ksp10_combination`；2 ep 61.2 / Comb 2 ep 46.6） | **81.6%**（7 ep；P2 22.2） | **66.4%**（13 ep；L2 − BPP +5.0 [+0.6, +9.4]，L2 − M0 −6.6 [−10.4, −2.8]） |
+| **要超的线**（paper bar = 三者最高） | 81.8（BPP@256） | **73.0（M0_tempo）** |
 | BPP 作者 checkpoint（全量数据） | 86.8% | 78.4% |
 | PACE 论文（其协议，其 BPP 88.9/79.1；只引用） | 94.0% | 83.3% |
 | E0：BPP R1 节奏/扰动（Chain） | pause_long 63.4 / speed_0.5 64.0 / mixed 70.4 / retry 81.0 / P2 26.8 / P3 17.6 / P4 20.8 | pause_long 32.4 / speed_0.5 33.2 / P2 30.4 |
@@ -47,13 +50,23 @@
 | 日期 | 内容 |
 |---|---|
 | 10-17 | v10 规格 + ksp10 代码（已推）；执行者 Phase 0（服务器测试 + 回归 + 5 步冒烟） |
-| 10-18 | Phase 1b：恢复测试、H_rope、L3→4 ep 曲线、G-a(η)、E_full 2 ep → 达标后开 Chain 7 ep + Combination 13 ep |
-| 10-19–22 | 主训练；2 ep 快速消融、非特权 plate 线；评测矩阵三模型 × 两套件；三张图 |
-| 10-23–26 | 7 ep 消融（coord: time 优先）；低数据 vs 全量决定 |
+| 10-18 | 基线跑满（Chain 7 ep / Combination 13 ep 三模型）、D1 / D2 闸门（阴性）、v11 规格 + 代码 + 触发执行者 |
+| 10-19 | Phase 0（回归 / smoke）→ 全模块 2 ep 筛选 + 7 ep Chain 主跑；Combination 13 ep 排队 |
+| 10-20–22 | v11 主结果（Chain / Combination）；基座决定；消融（2 ep）；plate 口径；relocation 曲线 |
+| 10-23–26 | 第二轮（换基座或固定 v11）7 ep / 13 ep；关系条件评测；低数据 vs 全量决定 |
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-18 03:10 PDT，Fable 5.1 接手后第一条）
+## 7. 状态与待决（2026-10-18 17:00 PDT，汇报导师用的摘要）
+- **基线跑满了（执行者，`results/K10_P1d_spatial.md`、`K11_P0_comb_baseline.md`）**：Chain 7 ep BPP@256 81.8 / M0_tempo 79.4 / **L2 81.6**（2 ep 的 +3.6 领先跑满后消失，持平）；Combination 13 ep BPP@256 61.4 / **M0_tempo 73.0** / L2 66.4（L2 赢 BPP +5.0 但输 M0_tempo −6.6，CI 不含 0；L2 在 2 ep 领先两者 +14.0 / +10.4，到 13 ep 落到中间——结构早期加速、后期拖累）。**Combination 的线是 M0_tempo 73.0，不是 BPP。**
+- **D1 冗余门（基线，`results/K10_P1d_redundancy.md`）：FAIL**。M0_tempo 对 none / detour / hesitate / speed / pause / mixed 全部在 ±5 内（pause −4.8 是唯一 CI 不含 0 的）；只有原版 BPP@256 被静止帧打伤：pause −13.0、mixed −20.0（wrong_place 2→35、wrong_object 0→17），detour / hesitate / speed 无影响。regrasp 生成失败未跑。→ "冗余示范打坏 BPP" 在 LIBERO-Gen 上只对原版成立，节奏增广即解决；冗余这条线不再作为主张（PI 之前已同意降级）。
+- **D2 空间门（基线 + L2，`results/K10_P1d_spatial.md`）：in between → Fable 决定 = 不以 prompt 布局失配为卖点。** 自然 prompt-rollout 布局距离只有 1–4 cm（p90 3.1–3.7），D2b nearest/farthest 对三个模型都平（−1.0 / −2.6 / +1.8，CI 含 0）；D2a 弱趋势（−4.9 / −7.3，CI 含 0）；D2c 整体挪 3/5/8 cm 三模型一起崩（BPP 69.0/44.0/11.2，M0 63.4/41.6/11.2，L2 63.6/36.4/9.0；首子任务 97→35%），L2 的世界坐标没有空间鲁棒性。剩余的硬杠杆：**Combination clean（73.0 的线；失败 = place_inaccuracy / wrong_object）与 relocation 曲线（C3 轴）**——这正是 v11 "显式对应给何处" 瞄准的；但 LIBERO-Gen 自然变化太小，论文里的空间证据必须靠 relocation 曲线与 Combination 的关系条件（地标与碗同移）。
+- **v11 代码写完并触发执行者（`cvpr27-v10` @ 071eaf8，16:50 PDT；三个 Opus 并行 + 一个补尾）**：`implementation/ksp11/`（config / keyframes / spatial / matcher / policy / trace / warmstart / workspace / data / eval、13 个 yaml、CPU 测试 366 passed）、`tools/ksp11/train_ksp11.py`、`eval_run --policy-kind ksp11`；`k11_regression.py` / `k11_gate_b.py` / `test_configs.py` 由 C2 在 ~2 h 内以 `ksp11: tools C2` 合入（容器重启丢了 C 的后半段）。关键设计保证：P7 第 0 步 = L2（tanh(a) 零初始化门、候选门末层零初始化、慢通路独立 RNG 流、回归检查 `ksp11_l2_regression`：cond 前 22·D 维相等、其余精确为 0、损失相等）；匹配器 RoPE 旋转维 16（我把 brief 的 32 改回规格的 1/3）。ksp11 的 torch 代码还没在任何地方跑过——Phase 0 是第一次执行，预期有工程 bug。
+- **执行者排程（runbook Phase 1e）**：权重报告（DINOv3 文件 PI 中继；缺则 DINOv2 @196，主跑用当时在位的骨干）→ Phase 0（测试、两条回归 = STOP 条件、5 步 smoke、eval 管线）→ Phase 1 全模块 `ksp11_chain` 2 ep（clean / P2 / pause_long / D2b；PI 要先看这个）与 Phase 2 7 ep 主跑同时开 → Combination 13 ep（线 73.0）→ 非特权 plate 口径（执行者加 `--ksp9-world-image` 评测开关）→ Phase 3 消融优先级 gate_one / no_explicit / synthicl / no_footprint / no_wrist / m3 / 另一骨干；评测只留 C3 relocation 曲线与 D1 pause / mixed。
+- **待决（Fable，看 2 ep 筛选后定）**：(1) 快通路基座：L2（代码现状，P7）还是 M0_tempo 式（BPP 绝对槽 + 节奏增广 + 世界分支只供 Stage 0 坐标）——L2 跑满不如 M0_tempo 是硬事实，v11 若只恢复到 M0 水平不算赢；(2) `pause_merge`（Stage 0 在停顿 prompt 上过分割）默认关、待 PI 批；(3) Combination 关系条件评测的实现；(4) `kf_candidates: strided` / `kf_cross_view` 第二批。
+- **可行性（10-18 17:00）**：仿真上要超的是 Combination 73.0 / Chain 81.8；v11 第一次 7 ep 结果 ≈ 10-20；若 v11 ≤ M0_tempo，剩 3.5 周只够一次换基座重跑。中稿概率维持 ≈ 15%。
+
+## 7-prev2. 状态与待决（2026-10-18 03:10 PDT，Fable 5.1 接手后第一条）
 - **PI 决定（10-18 02:16）**：关键状态/冗余主张必须在仿真上有证据（不接受只靠真机）；η / v10.2 降级；非特权（mask）世界视图改为主口径；训练集暂不加冗余示范；不写分析型论文，可转投但仿真必须先超 BPP。
 - **新方向（PI 认可）：仿真剩余的失分是"空间"而不是"时间"。** E0 taxonomy：Combination 干净 179 个失败里 place_inaccuracy ≈ 70–100、wrong_object ≈ 52；Chain 干净 step_transition 36；P2 全是空间；时间类增强后只剩 −1.4。BPP 的 prompt 侧和当前侧都只有 CLS 级 token，没有 patch 级空间对应（PACE 也没动这一块）。读法：关键状态既回答"什么时候"也回答"在哪里"——冗余 chunk 压成池化 token，关键状态 chunk 展开成 patch 级、与当前观测做空间对应。方法未定，先过闸门。
 - **Phase 1d 两个闸门（runbook，只评测基线 BPP@256 ep7 / M0_tempo ep7，不训练）**：D1 = 生成器六类冗余 prompt（+ `none` 对照）→ hesitate / detour / regrasp / mixed 任一让 M0_tempo 掉 ≥ 10 且 CI 不含 0、`none` 在 3 分内 → claim 1 在仿真上有目标；D2 = prompt 布局与 rollout 布局的距离（D2a 分层现有日志；D2b nearest / farthest prompt 指派，同一批 rollout；D2c relocation 0.03/0.05/0.08 m 描述性）→ farthest − nearest ≤ −10 且 CI 不含 0 → BPP 在抄轨迹，空间锚点有空间。两个都阴性 → 仿真上没有关键状态方法能赢的位置，重新谈范围。

@@ -373,6 +373,23 @@ clean < 55.2 → see Phase 2's stop rule.
    are reported as the main protocol; if more, open `ksp11_chain_plate` (needs the plate Stage 0 `ksp9_stage0_plate`;
    run it if absent, 20 min) as a 7-ep run on the next free set.
 
+4. **Relational relocation on Combination (spec §4.2; the spatial main figure next to the D2c curve; eval only; implement
+   during the Phase 1 training wait, CPU tests first).** `--relocation --relocation-param mode=relational` (default mode
+   `independent` = today's behaviour, every number unchanged): the movable set is the stage-1 grasp target **plus its
+   landmark**, both shifted by the SAME displacement (one shared candidate list; the first candidate collision-free for
+   both and in bounds; if none, record `applied: false, reason`); every other object stays (the distractor bowl keeps
+   the demonstrated grasp location). Landmark = the object named after the first `on_the / next_to_the / in_the`
+   of the task name, mapped to the env object (`plate_1`, `cookie_box_1`, `ramekin_1`, a second bowl); a fixture
+   (`flat_stove_1`, `wooden_cabinet_1`) or `table_center` → no landmark → the grasp target moves alone (say so per
+   task in the report; 6 of the 10 held-out Combination tasks have a movable landmark). Record the landmark, the
+   displacement and both objects' before / after positions in the `relocation` trial record. Implement as an additive
+   option (`relocation_plan(..., groups=...)` in `ksp9/eval.py` or a new `ksp11/relocation.py` called from the same
+   reset hook — additive, default path byte-identical, CPU test for the plan with a fake spec), separate commit
+   `eval (relational relocation): …`. Cells: d ∈ {0.03, 0.05, 0.08} × {v11 Combination main, L2 13 ep, M0_tempo 13 ep,
+   BPP@256 13 ep} on held-out Combination, 500 each, `--label rel_<d>` → `results/K11_P2_relational.md`: success,
+   first sub-task, **wrong_object / wrong_place counts** (the trajectory-copying signature), per task, paired vs the
+   independent-mode cell of the same d where it exists.
+
 **Phase 3 — spare GPUs, in this priority (each 2 ep, ws6 × 100, clean + P2; one 6-GPU set ≈ 4 h):**
 1. `ksp11_gate_one` (P7 necessity), 2. `ksp11_no_explicit`, 3. `ksp11_synthicl` (the SynthICL-style control),
 4. `ksp11_no_footprint`, 5. `ksp11_no_wrist`, 6. `ksp11_m3`, 7. the other backbone (`ksp11_dinov2` or DINOv3, whichever
@@ -382,6 +399,16 @@ Phase 2) → the D2c table of K10_P1d_spatial.md gains a v11 column; (ii) D1 `pa
 hurt BPP@256: −13.0 / −20.0; M0_tempo is not hurt — K10_P1d_redundancy.md) for **L2 7 ep and the v11 main checkpoint**
 (ksp11 evals of the liberogen prompts go through `attach_keyframes` automatically; `--split train`); the other D1 types
 and D2a/b are not worth GPU time on v11 (D2b is flat for every model).
+
+**CPU diagnosis while the GPUs train (any time, ≤ 2 h; Fable needs it for the base decision).** The L2 Combination
+evals (`k10_comb` epoch-2 and epoch-13 EMA, clean, `--log-attention`) carry the ksp10 trace (`ksp10_summary`: p_t path,
+static fraction, attention mass by entry type; npz `ksp10_p_t / ksp10_static / ksp10_K`). Per task and per epoch
+report: mean static fraction, p_t monotonicity (fraction of control steps where p_t decreases by > 0.5), final p_t vs K,
+attention mass sink / chunk, and the success rate; then contrast the two tasks whose L2 success falls from epoch 2 to 13
+(`…next_to_the_cookie_box…in_the_black_bowl_next_to_the_ramekin` 46 → 38, `…on_the_plate…in_the_black_bowl_on_the_
+table_center` 46 → 28; both have two identical bowls) with the tasks that improve. Question: does the world-coordinate
+input (p_t) behave differently on the two-bowl tasks (non-monotone / stuck p_t, higher static fraction), and does that
+worsen from epoch 2 to 13? → `results/K11_P0_comb_diag.md` (tables + a 5-line reading, no diagnosis beyond the numbers).
 
 **Reporting.** Post each gate / headline table the moment its cells finish; results files hold the full tables,
 commands, GPU sets and resolved configs. Start every status reply with: Chain 7 ep L2 result (when in), Phase 1d
