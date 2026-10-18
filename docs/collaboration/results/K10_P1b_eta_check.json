@@ -1,0 +1,83 @@
+{
+  "checkpoint": "/data/guanchenhao/ts_bpp/runs/k9_s0v92c_chain/checkpoints/latest.ckpt",
+  "config": "ksp10_E_full",
+  "ego_metric": "task_weighted",
+  "ego_key": "eye_in_hand_rgb",
+  "n_demos": 1555,
+  "world_vit_hash": "42a9f5aa405a32509bf27d628d060e87e2cfc85a79c108d0a99834bc164d1580",
+  "warm_start_missing": 43,
+  "spearman_eta_time": {
+    "n_plateaus": 1094,
+    "median": 1.0,
+    "frac_spearman_ge_0.9": 1.0
+  },
+  "pause_eta_shift": {
+    "n_demos": 1191,
+    "median": 0.11879706760398306,
+    "frac_le": 0.29303106633081444,
+    "threshold": 0.05,
+    "skipped_chunks": 2626,
+    "K_mismatch_demos": 364
+  },
+  "speed_eta_shift": {
+    "speed_0.5": {
+      "n_demos": 1400,
+      "median": 0.2626809672602124,
+      "frac_le": 0.23285714285714285,
+      "threshold": 0.1,
+      "median_pairs": 0.021351203736986957,
+      "K_mismatch_demos": 155
+    },
+    "speed_2": {
+      "n_demos": 988,
+      "median": 0.17776279432711117,
+      "frac_le": 0.3350202429149798,
+      "threshold": 0.1,
+      "median_pairs": 0.0,
+      "K_mismatch_demos": 567
+    }
+  },
+  "speed_skipped_chunks": 9393,
+  "cross_demo": {
+    "metric": "task_weighted",
+    "pairs": 1427,
+    "skipped": 128,
+    "main": {
+      "n_rows": 8689,
+      "frac_within": 0.8060766486362066,
+      "median_abs": 0.1366154577445425,
+      "tol": 0.25
+    },
+    "pooled": {
+      "n_rows": 8689,
+      "frac_within": 0.8765105305558752,
+      "median_abs": 0.08446410758967797,
+      "tol": 0.25
+    },
+    "task_weighted": {
+      "n_rows": 8689,
+      "frac_within": 0.8060766486362066,
+      "median_abs": 0.1366154577445425,
+      "tol": 0.25
+    }
+  },
+  "criteria": {
+    "a_spearman_eta_time": {
+      "passed": true,
+      "line": "median Spearman(eta, chunk index) = 1.000 (>= 0.9); frac >= 0.9 = 1.000; plateaus = 1094"
+    },
+    "b_pause_eta_shift": {
+      "passed": false,
+      "line": "median per-demo max |d eta| = 0.119 (<= 0.05); frac_le_0.05 = 0.293; demos = 1191"
+    },
+    "c_speed_eta_shift": {
+      "passed": false,
+      "line": "speed_0.5: median per-demo max |d eta| = 0.263 (<= 0.1), frac_le_0.1 = 0.233, median over pairs = 0.021; speed_2: median per-demo max |d eta| = 0.178 (<= 0.1), frac_le_0.1 = 0.335, median over pairs = 0.000"
+    },
+    "d_cross_demo": {
+      "passed": true,
+      "line": "[task_weighted] frac(|eta_hat - eta_B| <= 0.25) = 0.806 (>= 0.8), median |d| = 0.137; [pooled] frac = 0.877 (PASS), median |d| = 0.084; pairs = 1427, skipped (K_A != K_B) = 128"
+    }
+  },
+  "gate_pass": false
+}
