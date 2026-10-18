@@ -36,6 +36,18 @@ clock-only models; it is 5 points below M0_tempo (CI excludes 0) and level with 
 M0_tempo on P4" is not observed at epoch 2. Re-localisation time from the p_t trace and the recovery curve
 (`k9_recovery_curve.py`) follow with the full set.
 
+## P3 (A100, all three models on the same machine)
+| model | P3 success [95 % CI] | triggered / applied | RSR [95 % CI] | time to recovery (s, n) | recovered-stage frac |
+|---|---|---|---|---|---|
+| abs-PE + bias | **10.8** [8.2, 13.6] | 429 / 429 | 7.9 [5.6, 10.5] | 4.6 (109) | 0.25 |
+| M0_tempo | 13.2 [10.4, 16.2] | 438 / 438 | 10.7 [8.0, 13.7] | 4.7 (110) | 0.25 |
+| BPP R1@256 | 10.0 [7.6, 12.6] | 445 / 445 | 9.0 [6.5, 11.5] | 4.0 (109) | 0.24 |
+| L3 | queued (A100) | | | | |
+
+Paired: abs-PE + bias − BPP +0.8 [−2.4, +4.0]; M0_tempo − BPP +3.2 [+0.0, +6.4]; abs-PE + bias − M0_tempo
+−2.4 [−5.6, +0.8]. Same picture as P4: the world term on top of the slots does not help recovery; M0_tempo is the best
+of the three on both P4 and P3.
+
 ## Attention calibration (A100, 50 clean trials each: 10 tasks × inits 0–4, `--log-attention`)
 | model | clean (these 50) | sink mass | prompt mass |
 |---|---|---|---|
