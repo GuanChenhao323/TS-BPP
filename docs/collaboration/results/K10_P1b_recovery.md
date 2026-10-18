@@ -36,6 +36,18 @@ clock-only models; it is 5 points below M0_tempo (CI excludes 0) and level with 
 M0_tempo on P4" is not observed at epoch 2. Re-localisation time from the p_t trace and the recovery curve
 (`k9_recovery_curve.py`) follow with the full set.
 
+## P2, 8 cm (0414)
+| model | P2 success [95 % CI] | triggered / applied | RSR [95 % CI] | time to recovery (s, n) | recovered-stage frac |
+|---|---|---|---|---|---|
+| abs-PE + bias | **23.4** [20.2, 26.6] | 392 / 389 | 11.6 [8.5, 14.9] | 5.5 (146) | 0.38 |
+| M0_tempo | 18.6 [15.6, 21.8] | 407 / 397 | 9.1 [6.5, 11.8] | 5.4 (129) | 0.32 |
+| BPP R1@256 | 17.6 [14.6, 20.8] | 399 / 394 | 7.4 [5.1, 9.9] | 5.1 (124) | 0.31 |
+| L3 | running (0414) | | | | |
+
+Paired: **abs-PE + bias − BPP +5.8 [+2.0, +9.6]**; M0_tempo − BPP +1.0 [−2.8, +4.8]; **abs-PE + bias − M0_tempo
++4.8 [+1.0, +8.6]**. Unlike P4 / P3, on object displacement the world term helps: it is the only condition so far
+where abs-PE + bias beats both clock-only models with CIs excluding 0.
+
 ## P3 (A100, all three models on the same machine)
 | model | P3 success [95 % CI] | triggered / applied | RSR [95 % CI] | time to recovery (s, n) | recovered-stage frac |
 |---|---|---|---|---|---|
@@ -47,6 +59,16 @@ M0_tempo on P4" is not observed at epoch 2. Re-localisation time from the p_t tr
 Paired: abs-PE + bias − BPP +0.8 [−2.4, +4.0]; M0_tempo − BPP +3.2 [+0.0, +6.4]; abs-PE + bias − M0_tempo
 −2.4 [−5.6, +0.8]. Same picture as P4: the world term on top of the slots does not help recovery; M0_tempo is the best
 of the three on both P4 and P3.
+
+## Summary so far (success, 500 episodes per cell)
+| model | clean | P2 8 cm | P3 | P4 |
+|---|---|---|---|---|
+| abs-PE + bias | 60.8 | **23.4** | 10.8 | 10.6 |
+| M0_tempo | 60.0 | 18.6 | **13.2** | **15.6** |
+| BPP R1@256 | 57.6 | 17.6 | 10.0 | 12.2 |
+
+abs-PE + bias − M0_tempo: P2 +4.8 [+1.0, +8.6], P3 −2.4 [−5.6, +0.8], P4 −5.0 [−8.4, −1.4]. Mixed at epoch 2: the
+world term helps on P2 (8 cm object displacement) and does not on P3 / P4.
 
 ## Attention calibration (A100, 50 clean trials each: 10 tasks × inits 0–4, `--log-attention`)
 | model | clean (these 50) | sink mass | prompt mass |
