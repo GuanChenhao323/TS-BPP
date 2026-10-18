@@ -7,7 +7,7 @@ FrozenSpatialBackbone   DINOv3 ViT-B/16 (timm `vit_base_patch16_dinov3.lvd1689m`
                         requires_grad False, always eval (train() is overridden), no_grad + bf16 autocast inside.
                         forward(img (B, 3, H, W) in [0, 1] after BPP's crop) -> (B, 196, C) float32 patch tokens
                         (resize to the input size, ImageNet normalisation, forward_features, CLS + register tokens
-                        dropped by num_prefix_tokens). A checkpoint carries the backbone weights (eval needs no weights
+                        dropped by num_prefix_tokens, parameter-free LayerNorm per token). A checkpoint carries the backbone weights (eval needs no weights
                         file); a backbone that was neither loaded from a file nor from a checkpoint refuses to run.
 prepare                 BPP's per-camera train / eval transform of the content tokenizer (RandomCrop 0.95 + ColorJitter /
                         CenterCrop 0.95), the SAME objects the content ViT uses: one code path for prompt key frames and
@@ -39,21 +39,34 @@ WEIGHTS_ENV = 'KSP11_SPATIAL_WEIGHTS'
 WEIGHT_FILES = ('model.safetensors', 'pytorch_model.bin', 'open_clip_pytorch_model.bin')
 
 
-def resolve_weights(path: Optional[str]) -> Optional[str]:
-    """Config path, else $KSP11_SPATIAL_WEIGHTS; a directory -> its model.safetensors / pytorch_model.bin. None when
-    neither is set (the backbone is then built unloaded and must be filled from a checkpoint)."""
-    p = (path or '').strip() or os.environ.get(WEIGHTS_ENV, '').strip()
-    if not p:
-        return None
+def _weights_file(p: str) -> Optional[str]:
     q = Path(p).expanduser()
     if q.is_dir():
         for name in WEIGHT_FILES:
             if (q / name).exists():
                 return str(q / name)
-        raise FileNotFoundError(f'{q}: no {" / ".join(WEIGHT_FILES)} inside the spatial weights directory')
-    if not q.exists():
-        raise FileNotFoundError(f'spatial backbone weights {q} do not exist (config spatial_weights / ${WEIGHTS_ENV})')
-    return str(q)
+        return None
+    return str(q) if q.exists() else None
+
+
+def resolve_weights(path: Optional[str]) -> Optional[str]:
+    """The local weights file: the config path, else $KSP11_SPATIAL_WEIGHTS (a directory -> its model.safetensors /
+    pytorch_model.bin). None when neither names an existing file - then the backbone is built UNLOADED (a loud
+    warning) and must be filled from a ksp11 checkpoint: evaluation on another server needs no weights file, a
+    training run without weights fails at the first forward (FrozenSpatialBackbone.forward).        # FABLE-REVIEW"""
+    tried = []
+    for p in ((path or '').strip(), os.environ.get(WEIGHTS_ENV, '').strip()):
+        if not p:
+            continue
+        tried.append(p)
+        f = _weights_file(p)
+        if f is not None:
+            return f
+    if tried:
+        import warnings
+        warnings.warn(f'ksp11 spatial weights not found at {tried}: the frozen backbone is built without weights '
+                      '(a checkpoint must provide them)')
+    return None
 
 
 def _timm_has(arch: str) -> bool:
@@ -151,6 +164,9 @@ class FrozenSpatialBackbone(nn.Module):
             if tok.shape[1] != self.n_patches:
                 raise ValueError(f'{self.name}: {tok.shape[1]} patch tokens after dropping {self.prefix} prefix '
                                  f'tokens, expected {self.n_patches} (input {s} px)')
+            # parameter-free per-token standardisation: the same scale whether or not the timm model applies its
+            # final norm inside forward_features (fc_norm configurations)                            # FABLE-REVIEW
+            tok = F.layer_norm(tok, (tok.shape[-1],))
         return tok
 
 
@@ -194,5 +210,5 @@ def sinusoidal_2d(grid: int, dim: int, device=None) -> torch.Tensor:
     return torch.as_tensor(KF.sinusoidal_2d_np(int(grid), int(dim)), dtype=torch.float32, device=device)
 
 
-__all__ = ['TIMM_NAMES', 'TIMM_DINOV3_MIN', 'WEIGHTS_ENV', 'resolve_weights', 'build_timm_model',
+__all__ = ['TIMM_NAMES', 'TIMM_DINOV3_MIN', 'WEIGHTS_ENV', 'WEIGHT_FILES', 'resolve_weights', 'build_timm_model',
            'FrozenSpatialBackbone', 'prepare', 'grid_pool', 'patch_centres', 'sinusoidal_2d']

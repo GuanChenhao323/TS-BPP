@@ -297,7 +297,12 @@ class DualSoftmaxReadout(nn.Module):
 
     def correspond(self, Qp, Kp, F_hat, a_hat):
         """Qp (B, N_q, d) current tokens after the matcher, Kp (C, N_p, d) key tokens after the matcher, F_hat (C, N_p),
-        a_hat (B, C, N_p) or None -> (kappa (B, C) in [0, 1], m (B, C, 2) in [0, 1]^2, omega (B, C, N_p))."""
+        a_hat (B, C, N_p) or None -> (kappa (B, C) in [0, 1], m (B, C, 2) in [0, 1]^2, omega (B, C, N_p)).
+        Computed in float32 with autocast off (S / tau reaches +-1 / tau; bf16 would round the logits).  # FABLE-REVIEW"""
+        with torch.autocast(device_type=Qp.device.type, enabled=False):
+            return self._correspond(Qp, Kp, F_hat, a_hat)
+
+    def _correspond(self, Qp, Kp, F_hat, a_hat):
         Qn = F.normalize(Qp.float(), dim=-1, eps=EPS)
         Kn = F.normalize(Kp.float(), dim=-1, eps=EPS)
         S = torch.einsum('bud,cvd->bucv', Qn, Kn) / self.tau()
