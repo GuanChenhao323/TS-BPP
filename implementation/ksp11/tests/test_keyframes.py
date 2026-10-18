@@ -176,3 +176,34 @@ def test_kind_table_and_seed_and_event_block():
     assert big['valid'].all() and int(big['n_events'][0]) == 11      # truncated to N_KF_MAX, detected count kept
     empty = KF.pack_events([], np.zeros((0, 3, 4, 4)), np.zeros((0, 3, 4, 4)), seed=np.zeros(8, np.uint8))
     assert not empty['valid'].any() and KF.unpack_events(empty) == []
+
+
+def test_over_segmented_stage0_many_transit_runs_are_tolerated():
+    """Stage 0 splits a prompt with a mid-carry pause into extra plateaus (executor, 2026-10-18): more transit runs than
+    true events. Every run gives a start / end pair, frames stay unique, the count is reported, the budget decides."""
+    n = 30
+    phase = np.zeros(n, np.int64)
+    runs = [(2, 3), (6, 7), (9, 10), (13, 15), (18, 18), (21, 24), (27, 28)]
+    for s, e in runs:
+        phase[s:e + 1] = 1
+    kk = np.zeros(n, np.int64)
+    k = 0
+    for i in range(1, n):
+        if phase[i - 1] == 1 and phase[i] == 0:
+            k += 1
+        kk[i] = k
+    rho = np.where(phase == 1, 0.5, 0.0)
+    ev = [(45, 'grasp'), (205, 'release'), (310, 'grasp'), (530, 'release')]
+    c = KF.candidates(n, 20, phase, kk, rho, ev, None, np.random.default_rng(4), 2)
+    assert len(KF.transit_runs(phase)) == len(runs) == 7
+    cnt = KF.count_kinds(c)
+    assert cnt['transit_start'] == cnt['transit_end'] == 7 and cnt['random'] == 2
+    assert len({KF._identity(x) for x in c}) == len(c)                          # unique frames
+    assert [x['transit'] for x in c if x['kind'] == 'transit_start'] == list(range(7))
+    ends = {x['chunk'] for x in c if x['kind'] == 'transit_end'}
+    assert ends == {e + 1 for _, e in runs}
+    n_frames = len(c) + sum(1 for x in c if x['kind'] in KF.NATIVE_KINDS)        # + wrist frames
+    assert KF.budget(n_frames, 2048)                                             # 26 frames -> pooled to 7 x 7
+    D = np.abs(np.random.default_rng(5).normal(size=(n - 1, 196)))
+    F = KF.footprints(D, c, phase)
+    assert np.allclose(F.sum(1), 1.0, atol=1e-5)

@@ -125,6 +125,10 @@ class FrozenSpatialBackbone(nn.Module):
         self.register_buffer('mean', torch.as_tensor(mean, dtype=torch.float32).view(1, 3, 1, 1), persistent=False)
         self.register_buffer('std', torch.as_tensor(std, dtype=torch.float32).view(1, 3, 1, 1), persistent=False)
         self.n_patches = C.SPATIAL_GRID ** 2
+        # timm builds some ViTs with global_pool 'avg' as norm = Identity + fc_norm = the trained final LayerNorm (applied
+        # only after pooling): then forward_features returns un-normed tokens and the final norm is applied here
+        norm, fc = getattr(self.model, 'norm', None), getattr(self.model, 'fc_norm', None)
+        self.apply_fc_norm = isinstance(norm, nn.Identity) and isinstance(fc, nn.LayerNorm)          # FABLE-REVIEW
         for p in self.model.parameters():
             p.requires_grad_(False)
         self.model.eval()
@@ -157,6 +161,8 @@ class FrozenSpatialBackbone(nn.Module):
             x = (x - self.mean.to(dev)) / self.std.to(dev)
             with torch.autocast(device_type=dev.type, dtype=torch.bfloat16, enabled=dev.type == 'cuda'):
                 out = self.model.forward_features(x)
+            if self.apply_fc_norm:
+                out = self.model.fc_norm(out)
             out = out.float()
             if out.dim() != 3:
                 raise ValueError(f'{self.name}: forward_features returned {tuple(out.shape)}, expected (B, T, C)')

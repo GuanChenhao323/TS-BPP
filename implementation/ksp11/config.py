@@ -111,8 +111,8 @@ def resolve(user: Optional[dict] = None) -> dict:
     g = int(base['patch_pool_grid'])
     if SPATIAL_GRID % g or g >= SPATIAL_GRID:
         raise ValueError(f'ksp11.patch_pool_grid must divide {SPATIAL_GRID} and be smaller (2 x 2 pooling -> 7)')
-    if int(base['matcher_dim']) % int(base['matcher_heads']):
-        raise ValueError('ksp11.matcher_dim must be divisible by matcher_heads')
+    if int(base['matcher_dim']) % int(base['matcher_heads']) or int(base['matcher_dim']) % 4:
+        raise ValueError('ksp11.matcher_dim must be divisible by matcher_heads and by 4 (2-D sine-cosine PE)')
     head = int(base['matcher_dim']) // int(base['matcher_heads'])
     if int(base['matcher_d_rope']) % 2 or int(base['matcher_d_rope']) > head:
         raise ValueError(f'ksp11.matcher_d_rope must be even and <= the matcher head dim ({head})')

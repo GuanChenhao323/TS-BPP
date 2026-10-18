@@ -137,7 +137,7 @@ class CandidateGate(nn.Module):
 # ------------------------------------------------------------------------------------------------ matcher
 @torch.no_grad()
 def attention_mass(att: PairedCrossAttention, q_in: torch.Tensor, kv: torch.Tensor, p_q=None, p_k=None,
-                   logit_bias=None, rows: int = 16) -> torch.Tensor:
+                   logit_bias=None, rows: int = 8) -> torch.Tensor:
     """Head- and query-averaged attention weights (B, M) of the PairedCrossAttention `att` for queries q_in (B, N_q, d)
     and keys = values kv (1, M, d), with the same RoPE / logit bias as its forward and no dropout; computed without
     gradient in chunks of `rows` rows, so a_{c,v} is a detached prior (spec §2.4) and the training forward keeps the
@@ -455,6 +455,8 @@ class SlowPathway(nn.Module):
                 with timed('readout'):
                     ro = self.readout(Qp, pv['keys']['final'], F_hat, a_hat, pv['kinds'], g_v)
                     slots, valid, chosen = select_explicit(pv['kinds'], ro['kappa'], g_v, ro['r'])
+                    # every readout parameter stays in the graph even when no slot selects a candidate (DDP)
+                    slots = slots + ro['r'].sum() * 0.0
                 info.update(kappa=ro['kappa'], m=ro['m'], valid=valid, chosen=chosen)
             else:
                 slots = Qp.new_zeros(B, self.n_slots, self.d_model)
