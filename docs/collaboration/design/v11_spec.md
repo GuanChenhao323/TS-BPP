@@ -1,0 +1,120 @@
+# v11 规格：关键状态双锚点行为提示（Key-State Dual-Anchor Behavior Prompting）— Fable 5.1，2026-10-18
+
+> 状态：**§0–§2 待 PI 审**（2026-10-18 05:10 PDT）。§3 训练、§4 评测与消融、§5 实现映射、§6 时间表 在 §0–§2 定稿后写。
+> 继承：Stage 0（v9 §15.6–§15.13，冻结）与 **L2**（v10 §5 的 B：世界坐标 RoPE、dup-norm、c_t / ψ_t，`prompt_pe: none`，A 为 BPP 池化 token）原样保留，是本规格的"快通路"。本文件只定义新增的"慢通路"及其接入。
+> PI 决定（2026-10-18 02:16–04:38）：主张必须在仿真上有证据；η / v10.2 降级；非特权世界视图为主口径；训练集暂不加冗余示范；候选由物理给、权重由模型学；腕部 patch 要加；引入 DINOv2/v3；贡献句（见 §0.1）通过；关系条件与 Combination 提前。
+
+---
+
+## 0. 定位
+
+### 0.1 一句话（贡献句，PI 已通过）
+**关键状态是行为 prompt 的双重锚点：世界坐标给"何时"，显式对应给"何处"；冗余两样都不给。**
+策略读示范时，按世界进度（而非时间）找到该读的段（L2，已有），并在那一段的关键帧上做 patch 级对应，把"示范者抓的是哪个物体、放到了哪里"落到当前画面的具体位置；停顿、绕路、再抓取、变速既不改变世界坐标，也不产生关键帧。
+
+### 0.2 它针对的失分（E0 taxonomy）
+Combination 干净 179 个失败里 place_inaccuracy ≈ 70–100、wrong_object ≈ 52（两只一样的碗）；Chain 干净 step_transition 36；P2 / 物体位移全是空间失败；时间类失败在增强后只剩 −1.4。BPP 的 prompt 侧每 chunk 一个 CLS 级池化 token、当前侧 10 个 CLS token，没有任何 patch 级信息（PACE 未改这一点）。
+
+### 0.3 文献位置（2026-10-18 三路检索 + 深度研究；报告在 scratchpad `lit_*.md`，摘要进 CORE §7）
+- **已有、不能当贡献**："关键帧 + DINO patch 交叉注意力"：SynthICL（2606.08154：当前 patch query → 冻结 DINOv3 关键帧 patch，启发式关键帧，无动作、短视距、抠背景，无布局偏移与不完美 prompt 评测，承认同几何异色物体失败）；Instant-Fold（2606.04269）。显式稠密对应抗布局偏移（冻结匹配器）：MatchingPolicy（2608.16715）、MemCorr-DP（2609.06615）。进度对齐 prompt：PACE（2610.07917）、HOST（2607.20033）。
+- **要引、要对照的证据**："More Structure, Not More Capacity"（2607.09825）：16× patch 网格 ≈ 全局 token（32.6%），slot 55.0，slot + 显式 2D 空间目标 68.7 → 增益来自结构；Patch Policy（2607.18236）：LIBERO-Goal 上 CLS ≈ patch（0.99 vs 0.98）；IMOP（2405.13178）：对应 + 求解器 41.3 vs 直接回归 29.4；KEMO（2606.23589）：关键帧交叉注意力不加门 0/12、加负偏置 sigmoid 门 51.4 vs 27.8；Slow-Fast Architecture（2504.01328）：tanh 动态门 × 零初始化静态门。
+- **检索确认为空的**：prompt 内的绕路 / 再抓取 / 犹豫（C2）；端到端上下文方法的 prompt–执行布局距离曲线（C3）；带动作的长视距行为 prompt 里的关键帧空间对应（C1 的剩余部分）。
+- 因此 v11 的新颖性不在 patch，而在：(i) 带动作 prompt + 两步任务；(ii) 同一组关键状态同时做时间索引与空间锚点；(iii) 显式 dual-softmax 对应 + 世界层变化足迹先验（同款物体靠"prompt 里哪只动了"与上下文区分）；(iv) C2、C3 两个评测轴。
+
+### 0.4 设计原则（继承 v10 P1–P6，新增）
+- P7 **第 0 步 = L2**：慢通路的所有输出经零初始化的门进入，训练开始时策略在数值上等于 L2；新 token 不得全强度注入（L3 / L4 塌缩与 KEMO 的 0/12 都是这么来的）。
+- P8 **候选由物理给、权重由模型学**：关键帧候选来自可观测事件（夹爪、世界变化、首末），候选里混入随机对照；哪些候选重要、关键帧里哪些 patch 重要、要不要用慢通路，全部由动作损失学。
+- P9 **结构优先于容量**：对应用显式 dual-softmax 读出，不靠"多给 patch 让模型自己找"。
+- P10 只有 L_diff（延续 v10 P5）；仿真的物体位置标签只作后备（训练标签，需披露），默认不用。
+
+---
+
+## 1. 记号与输入
+
+### 1.1 继承（不改）
+- 示范 chunk i = 1..n（1 Hz，每 chunk 20 步 @20 Hz，n ≤ 50）：I_i = {agentview, wrist}（训练 RandomCrop 0.95 + ColorJitter，评测 CenterCrop 0.95），q_i（11 维）、a_i ∈ R^{20×10}。
+- 当前观测：2 帧历史 × {agentview, wrist, ee_pos, ee_ori, gripper} → BPP 的 10 个 CLS 级 token。
+- 世界支路（v9 §15.13）：**主口径 = 非特权世界视图**（在线机器人 mask + 填充 `masked_plate`；仿真隐藏渲染 `invisible` 只作上界对照）→ 冻结 CLIP ViT-B/16 副本 → 14×14 patch 图 Ep_i（196 × 768）、池化 w_i、固定投影 16 维。
+- Stage 0：两态 HSMM → 平台 / 过渡相位 φ_i ∈ {static, transit}，平台序号 k_i，过渡弧长比 ρ_i，世界坐标 p_i = k_i（静止）或 k_i + ρ_i（过渡）；`edges_from_path` 给出每个过渡的起 / 止 chunk。
+- 定位器（无参数、无状态）：当前世界帧 → static_t、p_t、ρ_t。
+- **快通路 = L2**：每 chunk 一个 BPP 池化 token（键 = 值）、世界坐标 RoPE（周期 [0.5, 16]）、dup-norm、query 侧 c_t / ψ_t；6 层解码器 → 12 个编码 token；拼 10 个原始 token → U-Net global cond。参数、调度、增强（p_aug 0.5）全部不变。
+
+### 1.2 新增输入
+- **原始帧率访问**：关键帧图像按 20 Hz 步索引从 HDF5 取（事件发生的那一步，不是所在 chunk 的首帧；`MaskReader.read(uid, logical_frames)` 已支持按逻辑帧读）。
+- **空间骨干 Φ**：冻结 **DINOv3 ViT-B/16**（`facebook/dinov3-vitb16-pretrain-lvd1689m`，224 → **14×14 = 196** patch，与 CLIP ViT-B/16 及世界层的 14×14 格逐格对齐）。门控权重需 PI 在 HF 接受许可后经中继送到服务器（凭据不进仓库 / 日志）。**后备**：DINOv2 ViT-B/14（`facebook/dinov2-base`，不门控）以 **196×196** 输入 → 同样 14×14 = 196 patch（位置嵌入插值）。两者都不微调，不反传。
+- **夹爪事件**：prompt 的夹爪宽度（本体，UMI 同样有）→ `oracle_events.gripper_events_from_width`（滞回 Δ = 0.01，onset 回溯）→ {close, open} 事件步；无宽度时用指令通道的符号变化（`gripper_events_from_command`）。只用 prompt 自己的本体 / 动作，合法。
+- **世界层变化足迹** F_i ∈ [0,1]^{14×14}：对每个过渡 (s, e)，F = 归一化的 Σ_{i∈(s,e)} |Ep_{i+1} − Ep_i|（patch 范数，`locate.patch_change_weights` 同配方，floor 0.1）；过渡起帧和止帧共用该过渡的 F。首末帧与无过渡的事件帧 F ≡ 1/196（均匀）。
+
+### 1.3 维度
+D = 768（解码器 / U-Net 侧），D_m = 384（匹配器内部，Φ 的 768 经 Linear 投影），H_m = 8 头，N_p = 196 patch / 帧（可按预算池化到 7×7 = 49，§2.6）。
+
+---
+
+## 2. 慢通路（新 A）与对应模块（新 B 的第二读取路径）
+
+### 2.1 关键帧候选 C（每条示范一次，确定性）
+按优先级收集，**候选数不设上限**，同一 20 Hz 步只保留一次（优先级高者）：
+1. **夹爪事件帧**（类型 `grasp` / `release`）：每个 close / open 事件的 onset 步。
+2. **过渡起帧 / 止帧**（`transit_start` / `transit_end`）：Stage 0 每个过渡 (s, e) 的 chunk s 首步与 chunk e+1 首步（世界层是 1 Hz 的，不再细化）。
+3. **首帧 / 末帧**（`first` / `last`）。
+4. **随机对照**（`random`，训练与评测都保留，PI 决定）：R = 2 个均匀随机 chunk 的首步（评测时用确定性种子 `sha256(prompt_uid)`），不与 1–3 重合。
+典型规模：Chain 两步任务 8–10 个事件候选 + 2 随机；Combination 单步 5–6 + 2。推盘子 / 开抽屉类只有过渡起止和首末也成立。
+每个候选 c 记录：步 t_c、所在 chunk i_c、世界坐标 p_c（= p_{i_c}；过渡止帧取下一平台的整数坐标）、事件类型 e_c ∈ {grasp, release, transit_start, transit_end, first, last, random}、足迹 F_c、夹爪状态 g^{grip}_c。
+
+### 2.2 关键帧 token
+对每个候选 c：
+- agentview 帧 → Φ → X^{A}_c ∈ R^{196×768}（**全部候选**）；
+- wrist 帧 → Φ → X^{W}_c（**仅 grasp / release 候选**，PI 决定；过渡起止 / 首末 / 随机不取腕部）。
+token 构造（两路相同，视角嵌入区分）：
+```
+K_{c,j} = W_in · X_{c,j}                      # 768 → D_m
+        + PE2D(j)                              # 14×14 正弦 2D 位置嵌入，D_m
+        + E_type[e_c] + E_view[A|W]            # 可学嵌入
+        + MLP_fp(F_c[j])                       # 足迹先验：标量 → D_m（agentview 路；wrist 路 F ≡ 均匀）
+```
+世界坐标 p_c 不加性进 token，只进 RoPE（§2.3）。
+每个候选一个**候选门** g_c = σ(MLP_g([one-hot(e_c); g^{grip}_c; ‖ΔEp‖_{i_c}; mean_j X_{c,j}; frac(p_c)]) + b_g)，**b_g 初值 −2**（KEMO 负偏置）；用法：交叉注意力 logit 对该候选的所有 patch 加 log g_c。随机对照的门权重是论文图 1 的数据。
+
+### 2.3 当前帧 token 与匹配器
+当前帧（历史最后一帧）agentview 与 wrist → Φ → X^{A}_t、X^{W}_t；token Q_{t,j} 同 §2.2 构造（无足迹项，E_type = `query`）。
+**匹配器** M：2 个块（消融 3），每块 = [各自图内自注意力（当前帧 token 之间；关键帧 token 之间按候选分组）→ 当前 → 关键帧交叉注意力 → FFN]，D_m = 384、8 头、norm_first、dropout 0.1。
+交叉注意力带 **世界坐标 RoPE**：query 按 p_t 旋转、key 按 p_c 旋转（前 1/3 维，周期 [0.5, 16]，与 L2 同一实现 `TaskCoordRoPE`），使当前 patch 优先与"当前 / 下一个关键帧"对应；sink 不设（慢通路可被门整体关闭，见 §2.5）。
+视角配对：当前 agentview token 只与关键帧 agentview token 交叉；当前 wrist token 只与关键帧 wrist token 交叉（跨视角对应留作消融）。
+
+### 2.4 显式对应读出（dual-softmax，可微）
+对匹配器输出的当前 token Q' 与关键帧 token K'（同视角）：
+- 相似度 S_{c}[u, v] = ⟨Q'_u, K'_{c,v}⟩ / τ（τ = 0.1，可学 log τ），u 为当前 patch、v 为候选 c 的 patch；
+- dual-softmax：P_c[u, v] = softmax_u(S_c[·, v]) · softmax_v(S_c[u, ·])（LoFTR / IMOP）；
+- **目标区域权重** ω_{c,v} = softmax_v(α · F_c[v] + β · a_{c,v})，a_{c,v} = 候选门加权后匹配器最后一层对 patch v 的平均注意力（学出来的"示范里哪块是对象"），α、β 可学，初值 α = 2、β = 0；
+- 每个候选 c 的**期望当前位置** m_c = Σ_u Σ_v P_c[u,v] ω_{c,v} x_u / Σ_u Σ_v P_c[u,v] ω_{c,v}（x_u ∈ [0,1]² 为 patch 中心），**置信度** κ_c = Σ_u Σ_v P_c[u,v] ω_{c,v}（∈ [0, 1]）；
+- 读出向量 r_c = [Fourier_8(m_c); κ_c; one-hot(e_c); g_c] → MLP_r → D（每候选一个），按候选类型分组最多保留 grasp / release / transit_start / transit_end 各 1 个（取 κ·g 最大者）+ 1 个 `random` 组汇总 → **R ≤ 5 个显式对应 token**。
+wrist 路同样读出（m 在腕部图像坐标系中，意义是"对准程度"）。
+
+### 2.5 Perceiver 读出与零初始化接入
+- K_s = 4 个可学 query 对匹配器输出的当前 token（agentview + wrist 拼接）做 2 层交叉注意力（Perceiver Resampler / Q-Former 式）→ Z ∈ R^{4×D}。
+- **接入**（P7）：U-Net global cond = [L2 的 22 个 token（12 编码 + 10 原始）; γ_1 ⊙ Z; γ_2 ⊙ MLP_r(r_1..R)]，γ_1 = tanh(a_1)、γ_2 = tanh(a_2)，**a_1 = a_2 = 0 初值**（Slow-Fast Arch 的零初始化静态门）；慢通路不进 L2 的解码器，不改它的 12 个 query。第 0 步 cond 的新增维度全为 0 → 策略 = L2（U-Net 第一层对新增输入维度的权重随机初始化但输入为零，数值上等价）。
+- 缓存：关键帧 token、F_c、g_c 每个 rollout 算一次；每步新增 = 当前两帧的冻结 Φ 前向 + 匹配器 2 块 + 读出。目标步时 ≤ 1.35× BPP（在空卡上测）。
+
+### 2.6 预算与形状
+- 候选上限不设，**patch 预算**设：N_tok = Σ_c N_p(c) ≤ 2,048（agentview + wrist 合计）。超出时按候选数把每帧 196 池化到 49（2×2 平均池化到 7×7，PE2D 相应取 7×7）；不足时保持 196。Chain 两步任务：10 候选 × 196 + 4 wrist × 196 ≈ 2.7k → 自动降到 49 → 686；Combination：6 × 196 + 2 × 196 ≈ 1.6k → 保持 196。
+- 匹配器交叉注意力规模：当前 392 token × ≤ 2,048 key，批 100 → 可承受（Vid2Robot 把 0.3M 注意力项称为便宜；我们每样本 ≤ 0.8M，D_m = 384）。
+
+### 2.7 可学 / 冻结
+- 冻结：Φ（DINOv3 / DINOv2）、世界 ViT 副本、HSMM、定位器、固定投影。
+- 可学（新增）：W_in、PE2D 不学（正弦）、E_type、E_view、MLP_fp、MLP_g（+ b_g）、匹配器 2 块、log τ、α、β、MLP_r、Perceiver query 与其 2 层、a_1、a_2、U-Net 第一层新增输入列。新增参数 ≈ 匹配器 2 × (4·384² + 2·384·1536) ≈ 7M + 读出 ≈ 3M，合计 ≈ 10M（L2 之外）。
+- 可学（继承 L2）：内容 ViT、池化、解码器、U-Net、c_t / ψ_t 的 MLP、sink。
+
+### 2.8 和 SynthICL / KEMO / Vid2Robot 的逐项差异（写进论文的对照表）
+| | SynthICL | KEMO | Vid2Robot | v11 |
+|---|---|---|---|---|
+| prompt 带动作 | 否 | （历史记忆，非 prompt） | 否（视频） | 是（BPP 20 步 chunk） |
+| 关键帧 | 启发式（夹爪 / 低速 / 首帧） | 关节速度极小 + DINO 去重 | 均匀 16 帧 | 事件候选 + 随机对照 + 学的门 |
+| 空间读取 | patch 交叉注意力 + 子目标图辅助损失 | 门控 patch 交叉注意力 | Perceiver 64 latent 融合 | LoFTR 式匹配器 + dual-softmax 显式坐标 + 世界足迹先验 |
+| 时间索引 | 无 | 无 | 无 | 世界坐标 RoPE（L2） |
+| 同款物体 | 承认失败 | — | — | 足迹 + 上下文（§2.4 ω） |
+| 第 0 步等于基线 | 否 | 门（负偏置） | 否 | 是（tanh 零初始化 + 负偏置门） |
+
+---
+
+## 3–6（待写）
+§3 训练（只有 L_diff；p_aug 0.5；候选随机对照；DINO 特征缓存；曲线与 checkpoint 规则）、§4 评测与消融（Chain / Combination 干净；D1 六类冗余 prompt；D2 距离档位 0 / ≤2 / 2–5 / 5–10 / >10 cm × 0° / ±30° / ±45°，Near / Far；Combination 的"地标 + 碗同移、干扰碗留在示范位置"关系条件——注意两只完全相同的碗互换是无操作，不是有效条件；P2；SynthICL 式对照、BPP + 当前 patch、BPP + 全 chunk patch、无门、无显式坐标、无足迹、无 RoPE、3 层匹配器）、§5 实现映射（`implementation/ksp11/` 导入 ksp10 / ksp9 不改）、§6 时间表。
