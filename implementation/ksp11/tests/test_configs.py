@@ -1,0 +1,224 @@
+"""v11 run configs (implementation/ksp11/configs/*.yaml) and the launcher's rules (pyyaml only; CPU).
+
+Mirror of implementation/ksp10/tests/test_configs.py: the shipped set, every yaml resolves, ksp11_chain = the fixed L2
+block + the v11 switches (its ksp10 view = ksp10_L2_B_pooled's encoder block), every copy of ksp11_chain differs from it
+in EXACTLY the keys its header names (the header rule of ksp11_chain.yaml), ksp11_bpp_regression = ksp10_bpp_regression
+through the ksp11 class, tools/ksp11/train_ksp11.py check_run_config / pin_spatial_weights.
+"""
+import ast
+import hashlib
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+yaml = pytest.importorskip('yaml')
+
+from ksp10 import config as C10  # noqa: E402
+from ksp11 import config as C  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[3]
+CONFIGS = ROOT / 'implementation' / 'ksp11' / 'configs'
+CONFIGS10 = ROOT / 'implementation' / 'ksp10' / 'configs'
+MAIN = 'ksp11_chain'
+# copies of ksp11_chain: the dotted keys each one changes (= its header's "= ksp11_chain with ..." clause)
+COPIES = {
+    'ksp11_L2_regression': {'encoder.slow'},
+    'ksp11_gate_one': {'encoder.gate_init', 'encoder.cand_gate'},
+    'ksp11_no_explicit': {'encoder.explicit_readout'},
+    'ksp11_no_footprint': {'encoder.footprint_prior'},
+    'ksp11_no_rope_m': {'encoder.matcher_rope'},
+    'ksp11_no_wrist': {'encoder.kf_wrist'},
+    'ksp11_synthicl': {'encoder.cand_gate', 'encoder.explicit_readout', 'encoder.footprint_prior',
+                       'encoder.matcher_rope'},
+    'ksp11_m3': {'encoder.matcher_layers'},
+    'ksp11_dinov2': {'encoder.spatial_backbone', 'encoder.spatial_input'},
+    'ksp11_chain_plate': {'encoder.world_image', 'data.world_image'},
+    'ksp11_combination': {'suite'},
+}
+EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
+MISSING = object()
+
+
+def load(name, root=CONFIGS):
+    return yaml.safe_load((root / f'{name}.yaml').read_text())
+
+
+def header(name) -> str:
+    """The leading comment block of a yaml, one line of text."""
+    out = []
+    for line in (CONFIGS / f'{name}.yaml').read_text().splitlines():
+        if not line.startswith('#'):
+            break
+        out.append(line.lstrip('#').strip())
+    return ' '.join(out)
+
+
+def flat(d, prefix=''):
+    out = {}
+    for k, v in (d or {}).items():
+        if isinstance(v, dict):
+            out.update(flat(v, f'{prefix}{k}.'))
+        else:
+            out[f'{prefix}{k}'] = v
+    return out
+
+
+def raw_diff(a, b):
+    """Dotted keys whose values differ between two yaml dicts (the `name` excluded)."""
+    fa, fb = flat(a), flat(b)
+    return {k for k in set(fa) | set(fb) if fa.get(k, MISSING) != fb.get(k, MISSING)} - {'name'}
+
+
+def resolved_diff(a, b):
+    ea, eb = C.resolve(a['encoder']), C.resolve(b['encoder'])
+    return {k for k in ea if ea[k] != eb[k]}
+
+
+@pytest.fixture(scope='module')
+def launcher():
+    spec = importlib.util.spec_from_file_location('ksp11_launcher_test', ROOT / 'tools' / 'ksp11' / 'train_ksp11.py')
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+    except ImportError as exc:
+        pytest.skip(str(exc))
+    return mod
+
+
+# ------------------------------------------------------------------------------------------------ the shipped set
+def test_all_configs_exist_and_resolve():
+    names = {p.stem for p in CONFIGS.glob('*.yaml')}
+    assert names == EXPECTED
+    for n in names:
+        cfg = load(n)
+        assert cfg['name'] == n
+        C.resolve(cfg['encoder'])
+        assert int(C.resolve_train(cfg['train'])['stage']) == int(cfg['stage']) == 1
+
+
+def test_chain_is_the_l2_block_plus_the_v11_switches():
+    chain, l2 = load(MAIN), load('ksp10_L2_B_pooled', CONFIGS10)
+    enc = C.resolve(chain['encoder'])
+    assert C.ksp10_view(enc) == C10.resolve(l2['encoder'])            # the fast path = ksp10_L2_B_pooled exactly
+    assert {k: chain['encoder'][k] for k in l2['encoder']} == l2['encoder']
+    assert set(chain['encoder']) - set(l2['encoder']) <= set(C.V11_SWITCHES)
+    for k, v in C.L2_SWITCHES.items():
+        assert enc[k] == v, k
+    assert {k: enc[k] for k in C.V11_SWITCHES} == {k: C.DEFAULT_KSP11[k] for k in C.V11_SWITCHES}   # v11 defaults
+    assert C.slow_enabled(enc) and C.gates_learnable(enc) and not enc['allow_l2_override']
+    # the L2 protocol: same data / train / init / training as the L2 run, Chain
+    assert chain['data'] == l2['data'] and chain['train'] == l2['train']
+    assert chain['init'] == l2['init'] == 'stage0' and chain.get('training') == l2.get('training') == {}
+    assert chain['suite'] == l2['suite'] == 'chain'
+
+
+def test_l2_regression_is_the_chain_with_slow_off():
+    reg = load('ksp11_L2_regression')
+    assert raw_diff(load(MAIN), reg) == {'encoder.slow'} and reg['encoder']['slow'] == 'off'
+    enc = C.resolve(reg['encoder'])
+    assert not C.slow_enabled(enc) and C.n_slow_tokens(enc) == 0
+    assert C.ksp10_view(enc) == C10.resolve(load('ksp10_L2_B_pooled', CONFIGS10)['encoder'])
+
+
+@pytest.mark.parametrize('name', sorted(COPIES))
+def test_copies_differ_from_the_chain_in_exactly_their_header_keys(name):
+    main, cfg = load(MAIN), load(name)
+    assert raw_diff(main, cfg) == COPIES[name], name
+    # the resolved encoders differ in the same encoder keys (each change is effective, nothing else moves)
+    assert resolved_diff(main, cfg) == {k.split('.', 1)[1] for k in COPIES[name] if k.startswith('encoder.')}
+    head = header(name)
+    assert 'ksp11_chain with' in head, name
+    for key in COPIES[name]:
+        value = flat(cfg)[key]
+        assert f'{key.rsplit(".", 1)[-1]}: {value}' in head, (name, key, value)
+
+
+def test_ablation_switch_values():
+    e = {n: C.resolve(load(n)['encoder']) for n in COPIES}
+    assert not C.gates_learnable(e['ksp11_gate_one']) and not C.cand_gate_enabled(e['ksp11_gate_one'])
+    assert e['ksp11_no_explicit']['explicit_readout'] == 'off' and e['ksp11_no_footprint']['footprint_prior'] == 'off'
+    assert e['ksp11_no_rope_m']['matcher_rope'] == 'off' and not C.wrist_view(e['ksp11_no_wrist'])
+    s = e['ksp11_synthicl']
+    assert (s['explicit_readout'], s['footprint_prior'], s['cand_gate'], s['matcher_rope']) == ('off',) * 4
+    assert e['ksp11_m3']['matcher_layers'] == 3
+    assert (e['ksp11_dinov2']['spatial_backbone'], e['ksp11_dinov2']['spatial_input']) == ('dinov2_b14', 196)
+    plate = load('ksp11_chain_plate')
+    assert plate['encoder']['world_image'] == plate['data']['world_image'] == 'masked_plate'
+    assert load('ksp11_combination')['suite'] == 'combination'
+    for n in COPIES:                               # every copy keeps the fixed L2 block (no override)
+        assert {k: e[n][k] for k in C.L2_SWITCHES} == C.L2_SWITCHES and not e[n]['allow_l2_override']
+
+
+def test_bpp_regression_is_the_ksp10_one_through_the_ksp11_class():
+    b11, b10 = load('ksp11_bpp_regression'), load('ksp10_bpp_regression', CONFIGS10)
+    assert b11['encoder'] == dict(b10['encoder'], allow_l2_override=True, slow='off')
+    assert {k: v for k, v in b11.items() if k not in ('name', 'encoder')} == \
+        {k: v for k, v in b10.items() if k not in ('name', 'encoder')}
+    enc = C.resolve(b11['encoder'])
+    view = C.ksp10_view(enc)
+    assert view == C10.resolve(b10['encoder'])
+    assert C10.is_bpp_equivalent(view) and not C10.world_branch_needed(view) and C10.n_extra_query_tokens(view) == 0
+    assert not C.slow_enabled(enc) and C.n_slow_tokens(enc) == 0
+    assert b11['data']['aug']['p_aug'] == 0.0 and not b11['data']['partner'] and not b11['data']['masks']
+    assert b11['init'] is None
+
+
+# ------------------------------------------------------------------------------------------------ launcher rules
+def test_launcher_check_run_config(launcher):
+    mod = launcher
+    assert mod.CONFIG_DIR == CONFIGS and mod.KSP11_POLICY == 'ksp11.policy.KSP11Policy'
+    assert (mod.KSP11_ENCODER, mod.KSP11_WORKSPACE) == ('ksp11.policy.KSP11ObsEncoder',
+                                                        'ksp11.workspace.KSP11TrainPolicyWorkspace')
+
+    def args(init='x.ckpt', suite='chain', allow=False):
+        return NS(init_checkpoint=init, allow_no_init=allow, suite=suite)
+    mod.check_run_config(mod.load_run_config(MAIN), args())
+    for n in EXPECTED - {'ksp11_bpp_regression'}:
+        cfg = mod.load_run_config(n)
+        mod.check_run_config(cfg, args(suite=cfg['suite']))
+    mod.check_run_config(mod.load_run_config('ksp11_bpp_regression'), args(init=None))
+    mod.check_run_config(mod.load_run_config(MAIN), args(init=None, allow=True))      # plumbing smoke
+    with pytest.raises(ValueError, match='suite'):                                    # a Combination run of the chain
+        mod.check_run_config(mod.load_run_config(MAIN), args(suite='combination'))
+    with pytest.raises(ValueError, match='init-checkpoint'):
+        mod.check_run_config(mod.load_run_config(MAIN), args(init=None))
+    with pytest.raises(ValueError, match='from scratch'):
+        mod.check_run_config(mod.load_run_config('ksp11_bpp_regression'), args())
+
+
+def test_launcher_pins_the_spatial_weights(launcher, tmp_path, monkeypatch):
+    mod = launcher
+    monkeypatch.delenv(mod.WEIGHTS_ENV, raising=False)
+    chain = load(MAIN)['encoder']
+    assert mod.pin_spatial_weights(load('ksp11_L2_regression')['encoder'], None, env='') == {}          # slow off
+    with pytest.raises(ValueError, match='weights'):                                                    # no source
+        mod.pin_spatial_weights(chain, None, env='')
+    wrong = tmp_path / 'vit_base_patch14_dinov2.lvd142m.safetensors'                                    # other family
+    wrong.write_bytes(b'dino-two')
+    with pytest.raises(ValueError, match='dinov2'):
+        mod.pin_spatial_weights(chain, str(wrong), env='')
+    with pytest.raises(FileNotFoundError):                                                              # names no file
+        mod.pin_spatial_weights(chain, str(tmp_path / 'absent'), env='')
+    d = tmp_path / 'b16_weights'
+    d.mkdir()
+    (d / 'model.safetensors').write_bytes(b'weights')
+    pin = mod.pin_spatial_weights(chain, str(d), env='')
+    assert pin == dict(path=str((d / 'model.safetensors').resolve()), sha256=hashlib.sha256(b'weights').hexdigest(),
+                       bytes=7, source='--spatial-weights', backbone='dinov3_b16')
+    assert mod.pin_spatial_weights(chain, None, env=str(d))['source'] == f'${mod.WEIGHTS_ENV}'
+    in_cfg = mod.pin_spatial_weights(dict(chain, spatial_weights=str(d)), None, env='')
+    assert in_cfg['source'] == 'encoder.spatial_weights' and in_cfg['path'] == pin['path']
+    d2 = tmp_path / 'vit_base_patch14_dinov2.lvd142m'
+    d2.mkdir()
+    (d2 / 'pytorch_model.bin').write_bytes(b'dino-two')
+    assert mod.pin_spatial_weights(load('ksp11_dinov2')['encoder'], str(d2), env='')['backbone'] == 'dinov2_b14'
+
+
+def test_launcher_weight_file_names_match_the_backbone_module(launcher):
+    """train_ksp11.WEIGHT_FILES / WEIGHTS_ENV mirror ksp11.spatial (which imports torch): read them from its source."""
+    tree = ast.parse((ROOT / 'implementation' / 'ksp11' / 'spatial.py').read_text())
+    consts = {t.id: ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+              for t in node.targets if isinstance(t, ast.Name) and t.id in ('WEIGHT_FILES', 'WEIGHTS_ENV')}
+    assert consts == dict(WEIGHT_FILES=launcher.WEIGHT_FILES, WEIGHTS_ENV=launcher.WEIGHTS_ENV)
