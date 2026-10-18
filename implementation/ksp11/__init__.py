@@ -12,9 +12,10 @@ Pure modules (numpy only, CPU tests):
     keyframes  gripper events, candidate list (+ dedup, augmentation map), footprints, patch budget, kind table,
                the explicit-slot selection rule (numpy twin), the fixed-size event block of the data / eval side
     warmstart  Stage 0 -> v11 key policy (no torch)
-    eval       trace summaries (the server engine wrapper and attach_keyframes import torch lazily)
+    trace      slow-path trace summaries (summarize_trace11 / trace_summary11), imported by eval
+    eval       (agent B) attach_keyframes (eval-side ksp11_kf block) and the rollout-engine wrapper
 Server only (torch, timm, behavior_prompting): spatial (FrozenSpatialBackbone, prepare, grid_pool), matcher
 (KeyFrameTokenizer, CandidateGate, MatcherBlock, Matcher, DualSoftmaxReadout, PerceiverReadout, SlowPathway), policy
-(KSP11ObsEncoder, KSP11Policy), data (KSP11Dataset), workspace (warm start + the ksp11 dataset scope).
+(KSP11ObsEncoder, KSP11Policy), data (agent B: KSP11Dataset), workspace (warm start + the ksp11 dataset scope).
 Every value Opus chose is marked FABLE-REVIEW (list: docs/collaboration/worklog/2026-10-18_opus_ksp11.md).
 """

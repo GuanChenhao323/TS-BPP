@@ -57,6 +57,7 @@ def warm_start_ksp11(policy, checkpoint) -> dict:
     sp = getattr(enc, 'ksp11_spatial', None)
     return dict(checkpoint=str(checkpoint), checkpoint_sha256=h.hexdigest(), source_world_proj=source_proj,
                 dropped_task_pe=dropped_pe, reshaped_reinitialised=reshaped, new_keys=new_key_counts(keys.missing_keys),
+                new_ksp10_keys=new_key_counts(keys.missing_keys)['ksp10'],            # the ksp10 report's field
                 world_vit_source=getattr(enc, 'world_vit_source', None),
                 world_vit_hash=getattr(enc, 'world_vit_hash', None),
                 spatial_backbone=None if sp is None else dict(name=sp.name, weights_file=sp.weights_file,
