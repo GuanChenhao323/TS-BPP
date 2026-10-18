@@ -15,7 +15,7 @@ from ksp10 import layout as LY
 ROOT = Path(__file__).resolve().parents[3]
 CONFIGS = ROOT / 'implementation' / 'ksp10' / 'configs'
 PRE_V101 = 'a842101'          # last commit before v10.1 (spec §15 + brief), for the unchanged-behaviour checks
-NEW_KEYS = {'coord_scheme': 'world', 'ego_metric': 'task_weighted', 'ego_key': 'eye_in_hand_rgb'}
+NEW_KEYS = dict(coord_scheme='world', ego_metric='task_weighted', ego_key='eye_in_hand_rgb', ego_simplify_rel=0.0)
 
 
 # ------------------------------------------------------------------------------------------------ arc_fraction
@@ -243,3 +243,63 @@ def test_eta_check_cross_demo_criteria_and_report(tmp_path):
     md = T.report_md(notes, crit)
     assert 'PASS WITH NOTES' in md and 'b_pause_eta_shift, c_speed_eta_shift' in md
     assert T.criteria({})[0][1] is None
+
+
+# ------------------------------------------------------------------------------------------------ eps-simplified eta
+def _rough_path(n, seed=0, amp=0.3):
+    """A straight path of n vertices with zero-mean roughness of amplitude amp per vertex (sub-chunk feature noise)."""
+    rng = np.random.default_rng(seed)
+    t = np.linspace(0.0, 10.0, n)
+    return np.stack([t, np.zeros(n)], 1) + rng.normal(0.0, amp, (n, 2))
+
+
+def test_simplify_vertices_and_arc_fraction_eps():
+    X = np.stack([np.linspace(0, 1, 6), np.zeros(6)], 1)                     # straight: every interior vertex on the chord
+    assert LY.simplify_vertices(X, 0.0).tolist() == list(range(6))
+    assert LY.simplify_vertices(X, 0.01).tolist() == [0, 5]
+    assert np.allclose(LY.arc_fraction(X, 0.0), LY.arc_fraction(X))         # eps = 0 is the exact function
+    assert np.allclose(LY.arc_fraction(X, 0.01), np.linspace(0, 1, 6))      # dropped vertices: projection on the chord
+    D = X[[0, 1, 1, 1, 2, 3, 4, 5]]                                          # pause duplicates share one value
+    d = LY.arc_fraction(D, 0.01)
+    assert d[1] == d[2] == d[3] == pytest.approx(0.2) and d[-1] == 1.0 and d[0] == 0.0
+    Z = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float)                   # a real corner is kept
+    assert LY.simplify_vertices(Z, 0.1).tolist() == [0, 1, 2, 3]
+    assert LY.simplify_vertices(X[:2], 10.0).tolist() == [0, 1]              # m <= 2: both kept
+    assert LY.arc_fraction(np.zeros((4, 2)), 0.5).tolist() == [0.0] * 4     # zero total -> zeros
+
+
+def test_eps_simplified_length_is_sampling_invariant_on_a_rough_path():
+    coarse = np.stack([np.linspace(0, 10, 11), np.zeros(11)], 1)           # 11 vertices on a straight path, 1.0 apart
+    fine = np.repeat(coarse, 2, axis=0)[:-1].copy()                          # 21 vertices along the same path ...
+    fine[1::2] = 0.5 * (coarse[:-1] + coarse[1:]) + np.random.default_rng(2).normal(0.0, 0.4, (10, 2))  # ... + roughness
+
+    def length(V, eps):
+        K = V[LY.simplify_vertices(V, eps)]
+        return float(np.linalg.norm(K[1:] - K[:-1], axis=-1).sum())
+    assert length(fine, 0.0) / length(coarse, 0.0) > 1.15                   # the raw length grows with the density
+    eps = 1.0                                                                # above the roughness, below the extent
+    assert abs(length(fine, eps) / length(coarse, eps) - 1.0) < 0.1          # the simplified length is invariant
+    e_c0, e_f0 = LY.arc_fraction(coarse, 0.0), LY.arc_fraction(fine, 0.0)[::2]
+    e_c1, e_f1 = LY.arc_fraction(coarse, eps), LY.arc_fraction(fine, eps)[::2]
+    assert np.abs(e_f1 - e_c1).max() < 0.5 * np.abs(e_f0 - e_c0).max()      # eta at shared vertices moves far less
+
+
+def test_ego_simplify_rel_config_switch():
+    from ksp10 import config as C
+    base = C.resolve(dict(coord_scheme='ego_world'))
+    assert base['ego_simplify_rel'] == 0.0
+    assert C.resolve(dict(coord_scheme='ego_world', ego_simplify_rel=0.25))['ego_simplify_rel'] == 0.25
+    with pytest.raises(ValueError):
+        C.resolve(dict(coord_scheme='ego_world', ego_simplify_rel=-0.1))
+
+
+def test_eta_check_sweep_table():
+    T = _tool()
+    st = dict(pause_eta_shift=dict(pairs=dict(interior_p90=0.03, interior_median=0.01)),
+              speed_eta_shift={'speed_0.5': dict(pairs=dict(interior_p90=0.08, interior_median=0.02)),
+                               'speed_2': dict(pairs=dict(interior_p90=0.09, interior_median=0.03))},
+              cross_demo=dict(main=dict(frac_within=0.88, median_abs=0.08)))
+    crit = [('a', True, ''), ('b_pause_eta_shift', True, ''), ('c_speed_eta_shift', True, ''), ('d_cross_demo', True, '')]
+    md = T.sweep_md([(0.0, st, [(n, False, '') if n != 'd_cross_demo' else (n, True, '') for n, _, _ in crit]),
+                     (0.2, st, crit)])
+    assert '| 0 |' in md and '| 0.2 |' in md and 'PASS WITH NOTES' in md and md.count('| PASS |') == 1

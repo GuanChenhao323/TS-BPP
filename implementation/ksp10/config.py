@@ -41,6 +41,8 @@ V10_SWITCHES: Dict = dict(
     coord_scheme='world',          # v10.1 §15.1: 'world' p = k + rho (v10) | 'ego_world' p = 2k + eta / 2k + 1 + rho
     ego_metric='task_weighted',    # v10.1 §15.1 wrist metric: per-plateau task-weighted patches | 'pooled' (CLS)
     ego_key='eye_in_hand_rgb',     # v10.1 wrist camera key of the task's shape_meta (never the world camera)
+    ego_simplify_rel=0.0,          # v10.1 §15.1 (2026-10-18): eps-simplified arc length, eps = rel x RMS spread of the
+                                   # plateau's wrist vertices; 0 = exact (the first E runs); offline option until G-a(eta) picks it
 )
 
 # v9 values that v10 fixes (brief §1, spec §3 / §6.1): Stage 0 / world branch / localiser exactly as the v9.6 smoke
@@ -91,6 +93,8 @@ def resolve(user: Optional[dict] = None) -> dict:
         if base['ego_key'] == base['world_key']:
             raise ValueError('ksp10.ego_key must be the wrist camera, not the world camera '
                              f"({base['world_key']!r})")
+    if float(base['ego_simplify_rel']) < 0:
+        raise ValueError('ksp10.ego_simplify_rel must be >= 0')
     if float(base['pt_jitter']) < 0:
         raise ValueError('ksp10.pt_jitter must be >= 0')
     if int(base['d_rope']) % 2 or int(base['d_rope']) <= 0:

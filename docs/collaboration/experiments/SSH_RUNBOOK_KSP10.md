@@ -206,7 +206,12 @@ clock models. Therefore:
    Clean + attention mass each → `results/K10_P1c_A_ablation.md`. The question: which part of A makes the memory
    unreadable (sink mass ↑, chunk mass ↓).
 6. Recovery reporting from now on: P2 is the headline recovery condition; P3 / P4 are reported as they are.
-GPU priority: item 1 > item 4 (1 GPU for G-a(η) / smoke, then one 6-GPU set) > item 2 evals > item 5 > item 3.
+7. **η simplification sweep (1 GPU, ≈ 1.5 h, after the η rerun; Fable 2026-10-18 00:50 PDT):** `k10_eta_check.py --config
+   ksp10_E_pooled --simplify-rel 0,0.1,0.2,0.3,0.5 …` → `OUT/simplify_sweep.md` (one row per value: (b)/(c) interior
+   p90 + median, (d)). Diagnostic only: the running E_pooled keeps `ego_simplify_rel 0`; the smallest value whose (b)/(c)
+   interior p90 pass without lowering (d) becomes the next E configs' value — only if E_pooled's pause_long / speed_0.5
+   evaluation drops by > 3 vs its clean (otherwise record and move on).
+GPU priority: item 1 > item 4 (1 GPU for G-a(η) / smoke, then one 6-GPU set) > item 2 evals > item 7 > item 5 > item 3.
 
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by

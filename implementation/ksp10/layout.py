@@ -182,22 +182,70 @@ def event_inputs_np(Wpool, layout: Sequence[dict]) -> np.ndarray:
 
 
 # ------------------------------------------------------------------------------------------------ ego_world (v10.1)
-def arc_fraction(X) -> np.ndarray:
+def simplify_vertices(X, eps: float) -> np.ndarray:
+    """Douglas-Peucker polyline simplification: indices (time order) of the kept vertices of (m, d) X - the first and
+    the last vertex, and recursively every vertex whose perpendicular distance to the chord of its kept neighbours
+    exceeds eps. eps <= 0 keeps every vertex. Measuring the arc length on the kept vertices makes it insensitive to
+    the sampling density, to near-duplicate vertices and to sub-chunk feature roughness below eps (v10.1 §15.1,
+    G-a(eta) rerun 2026-10-18)."""
+    V = np.asarray(X, np.float64)
+    if V.ndim == 1:
+        V = V[:, None]
+    m = len(V)
+    if m <= 2 or not eps > 0:
+        return np.arange(m)
+    keep = {0, m - 1}
+    stack = [(0, m - 1)]
+    while stack:
+        a, b = stack.pop()
+        if b - a < 2:
+            continue
+        P, A = V[a + 1:b], V[a]
+        u = V[b] - A
+        L2 = float(u @ u)
+        if L2 > 0:
+            t = np.clip(((P - A) @ u) / L2, 0.0, 1.0)
+            dist = np.linalg.norm(P - (A + t[:, None] * u), axis=-1)
+        else:                                               # degenerate chord: distance to the point
+            dist = np.linalg.norm(P - A, axis=-1)
+        j = int(dist.argmax())
+        if dist[j] > eps:
+            k = a + 1 + j
+            keep.add(k)
+            stack += [(a, k), (k, b)]
+    return np.asarray(sorted(keep), np.int64)
+
+
+def arc_fraction(X, eps: float = 0.0) -> np.ndarray:
     """(m, d) vertices in time order -> (m,) cumulative arc length / total; total 0 -> zeros (m = 1 -> [0.]).
     Zero-length steps (pauses) add nothing; resampling along the same path keeps the fraction (same convention as
-    ksp9.plateau.transit_rho and the default pv of ksp9.locate._nearest_on_polyline)."""
+    ksp9.plateau.transit_rho and the default pv of ksp9.locate._nearest_on_polyline).
+    eps > 0: the length is measured on the eps-simplified polyline (simplify_vertices); a dropped vertex gets the
+    value interpolated along the kept segment it lies between (by its projection onto that chord, clipped), so pause
+    duplicates share one value and the coordinate stays continuous. eps = 0 is exact."""
     V = np.asarray(X, np.float64)
     if V.ndim == 1:
         V = V[:, None]
     m = len(V)
     if m <= 1:
         return np.zeros(m)
-    d = np.linalg.norm(V[1:] - V[:-1], axis=-1)
+    keep = simplify_vertices(V, eps)
+    K_ = V[keep]
+    d = np.linalg.norm(K_[1:] - K_[:-1], axis=-1)
     total = float(d.sum())
     if not total > 0:
         return np.zeros(m)
-    out = np.concatenate([[0.0], np.cumsum(d)]) / total
-    out[-1] = 1.0                                      # exact end despite rounding in the cumulative sum
+    vals = np.concatenate([[0.0], np.cumsum(d)]) / total
+    vals[-1] = 1.0                                     # exact end despite rounding in the cumulative sum
+    out = np.zeros(m)
+    out[keep] = vals
+    for a, b, va, vb in zip(keep[:-1], keep[1:], vals[:-1], vals[1:]):
+        if b - a < 2:
+            continue
+        u = V[b] - V[a]
+        L2 = float(u @ u)
+        t = np.clip(((V[a + 1:b] - V[a]) @ u) / L2, 0.0, 1.0) if L2 > 0 else np.zeros(b - a - 1)
+        out[a + 1:b] = va + t * (vb - va)
     return out
 
 
@@ -267,4 +315,4 @@ def type_mass(weights, entry_type) -> np.ndarray:
 __all__ = ['SINK', 'CHUNK', 'EVENT', 'PAD', 'ENTRY_TYPES', 'TYPE_STATE', 'TYPE_MOTION', 'TYPE_EVENT', 'geometric',
            'rope_omegas', 'rope_rotate_np', 'fourier_freqs', 'coord_freqs', 'fourier_np', 'robot_static_chunks',
            'segment_ordinals', 'dup_logit_bias', 'event_layout', 'event_inputs_np', 'entry_layout', 'type_mass',
-           'arc_fraction', 'plateau_chunk_sets', 'ego_world_coords', 'ego_world_event_p', 'coord_max']
+           'simplify_vertices', 'arc_fraction', 'plateau_chunk_sets', 'ego_world_coords', 'ego_world_event_p', 'coord_max']

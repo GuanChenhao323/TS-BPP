@@ -304,6 +304,8 @@ def run_check(args) -> dict:
     enc = policy.obs_encoder
     if not getattr(enc, 'ego', False):
         raise ValueError(f'{args.config}: coord_scheme is not ego_world')
+    if getattr(args, 'simplify_rel_value', None) is not None:          # --simplify-rel sweep (2026-10-18)
+        enc.ksp10_cfg['ego_simplify_rel'] = float(args.simplify_rel_value)
     enc.vit_input_check = True                           # fail loudly on a non-CLIP-normalised ViT input
     metric = enc.ksp10_cfg['ego_metric']
     other = 'pooled' if metric == 'task_weighted' else 'task_weighted'
@@ -396,6 +398,7 @@ def run_check(args) -> dict:
             ps.close()
     sp = np.asarray(sp_all, np.float64)
     stats = dict(checkpoint=str(ckpt), config=args.config, ego_metric=metric, ego_key=enc.ego_key, n_demos=n_demos,
+                 ego_simplify_rel=float(enc.ksp10_cfg.get('ego_simplify_rel', 0.0)),
                  world_vit_hash=getattr(enc, 'world_vit_hash', None), warm_start_missing=len(ws.get('missing', [])),
                  spearman_eta_time=dict(n_plateaus=int(len(sp)), median=float(np.median(sp)) if len(sp) else None,
                                         **{'frac_spearman_ge_0.9': float(np.mean(sp >= SPEARMAN_MIN)) if len(sp)
@@ -428,6 +431,9 @@ def main(argv=None):
     ap.add_argument('--demos-per-task', type=int, default=5)
     ap.add_argument('--max-tasks', type=int, default=10 ** 6)
     ap.add_argument('--device', default='cuda:0')
+    ap.add_argument('--simplify-rel', default=None,
+                    help='comma-separated ego_simplify_rel values to sweep (e.g. 0,0.1,0.2,0.3): one eta check per '
+                         'value in OUT/rel_<v>/ (the frozen ViT runs once per value) + OUT/simplify_sweep.md')
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     for p in (args.bpp_root, args.bpp_root / 'deps/LIBERO'):
@@ -435,11 +441,46 @@ def main(argv=None):
             sys.path.append(str(p))
     from omegaconf import OmegaConf
     OmegaConf.register_new_resolver('eval', eval, replace=True)
-    stats = run_check(args)
-    crit = write_report(args.out, stats)
-    for name, ok, line in crit:
-        print(f"{name}: {'PASS' if ok else ('FAIL' if ok is not None else 'N/A')}  {line}")
-    print(f"G-a(eta): {'PASS' if all(ok for _, ok, _ in crit) else 'FAIL'}  -> {args.out / 'eta_check.md'}")
+    if args.simplify_rel is None:
+        args.simplify_rel_value = None
+        stats = run_check(args)
+        crit = write_report(args.out, stats)
+        for name, ok, line in crit:
+            print(f"{name}: {'PASS' if ok else ('FAIL' if ok is not None else 'N/A')}  {line}")
+        print(f"G-a(eta): {'PASS' if all(ok for _, ok, _ in crit) else 'FAIL'}  -> {args.out / 'eta_check.md'}")
+        return
+    rows = []
+    for v in [float(x) for x in str(args.simplify_rel).split(',') if x.strip()]:
+        args.simplify_rel_value = v
+        out_v = args.out / f'rel_{v:g}'
+        stats = run_check(args)
+        crit = write_report(out_v, stats)
+        rows.append((v, stats, crit))
+        print(f"simplify_rel = {v:g}: " + '; '.join(f"{n}={'PASS' if ok else 'FAIL'}" for n, ok, _ in crit))
+    (args.out / 'simplify_sweep.md').write_text(sweep_md(rows))
+    print(f"-> {args.out / 'simplify_sweep.md'}")
+
+
+def sweep_md(rows) -> str:
+    """One table over the swept ego_simplify_rel values: (b) / (c) interior p90 and median, (d) frac / median."""
+    lines = ['# G-a(eta) simplify_rel sweep', '',
+             '| rel | (b) pause interior p90 (median) | (c) speed_0.5 interior p90 (median) | (c) speed_2 interior p90 '
+             '(median) | (d) frac (median |d|) | verdict |', '|---|---|---|---|---|---|']
+    for v, st, crit in rows:
+        bp = (st.get('pause_eta_shift') or {}).get('pairs') or {}
+        c = st.get('speed_eta_shift') or {}
+        c05 = (c.get('speed_0.5') or {}).get('pairs') or {}
+        c2 = (c.get('speed_2') or {}).get('pairs') or {}
+        d = ((st.get('cross_demo') or {}).get('main') or {})
+        ok = dict((n, o) for n, o, _ in crit)
+        verdict = 'PASS' if all(ok.values()) else ('PASS WITH NOTES' if ok.get('d_cross_demo') else 'FAIL')
+        lines.append(f"| {v:g} | {_f(bp.get('interior_p90'))} ({_f(bp.get('interior_median'))}) | "
+                     f"{_f(c05.get('interior_p90'))} ({_f(c05.get('interior_median'))}) | "
+                     f"{_f(c2.get('interior_p90'))} ({_f(c2.get('interior_median'))}) | "
+                     f"{_f(d.get('frac_within'))} ({_f(d.get('median_abs'))}) | {verdict} |")
+    lines += ['', 'Pick the smallest rel whose (b) and (c) interior p90 pass (<= 0.05 / <= 0.1) without lowering (d); '
+              'that value becomes ego_simplify_rel of the next E configs (spec §15.1).', '']
+    return '\n'.join(lines)
 
 
 if __name__ == '__main__':

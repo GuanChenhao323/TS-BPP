@@ -223,9 +223,13 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
             ti = torch.as_tensor(idx, device=patches_w.device)
             w_j = (L.patch_change_weights(patches_w[ti].detach(), floor) if metric == 'task_weighted' else None)
             E_j = self._ego_embed(patches_w[ti], pooled_w[ti], R, w_j, metric)   # (n_j, d_e) float64
-            eta[idx] = LY.arc_fraction(E_j)
-            lines[j], eta_lines[j], weights[j] = E_j, eta[idx].copy(), w_j
-        return dict(R=R, lines=lines, eta_lines=eta_lines, weights=weights, eta=eta, metric=metric)
+            rel = float(self.ksp10_cfg.get('ego_simplify_rel', 0.0))
+            eps = rel * float(np.sqrt(((E_j - E_j.mean(0)) ** 2).sum(-1).mean())) if (rel > 0 and len(E_j) > 2) else 0.0
+            eta[idx] = LY.arc_fraction(E_j, eps)
+            keep = LY.simplify_vertices(E_j, eps)                            # the live projection sees the kept vertices
+            lines[j], eta_lines[j], weights[j] = E_j[keep], eta[idx][keep].copy(), w_j
+        return dict(R=R, lines=lines, eta_lines=eta_lines, weights=weights, eta=eta, metric=metric,
+                    simplify_rel=float(self.ksp10_cfg.get('ego_simplify_rel', 0.0)))
 
     def _ego_project(self, wrist: torch.Tensor, k_rows, ego: dict):
         """Query side (spec §15.2.2): wrist frames (N, 3, H, W) of rows whose plateau is k_rows (N,) -> (eta (N,),
