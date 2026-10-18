@@ -116,5 +116,72 @@ wrist 路同样读出（m 在腕部图像坐标系中，意义是"对准程度"�
 
 ---
 
-## 3–6（待写）
-§3 训练（只有 L_diff；p_aug 0.5；候选随机对照；DINO 特征缓存；曲线与 checkpoint 规则）、§4 评测与消融（Chain / Combination 干净；D1 六类冗余 prompt；D2 距离档位 0 / ≤2 / 2–5 / 5–10 / >10 cm × 0° / ±30° / ±45°，Near / Far；Combination 的"地标 + 碗同移、干扰碗留在示范位置"关系条件——注意两只完全相同的碗互换是无操作，不是有效条件；P2；SynthICL 式对照、BPP + 当前 patch、BPP + 全 chunk patch、无门、无显式坐标、无足迹、无 RoPE、3 层匹配器）、§5 实现映射（`implementation/ksp11/` 导入 ksp10 / ksp9 不改）、§6 时间表。
+## 3. 训练
+
+### 3.1 数据与采样（BPP / L2 原样）
+BPP 采样：每步一条 prompt（同任务一条示范）+ 同任务其它示范的 (观测, 动作) 对，batch 100 / 卡按任务分组；prompt 节奏增强 p_aug 0.5（pause / speed / retry / mixed，ksp9 `augment` 原样）；世界支路永不增强。低数据协议（每任务 20+5），seed 0，ws6 × 100。
+
+### 3.2 关键帧在增强后的 prompt 里怎么定位
+- 夹爪事件在**源示范**的 20 Hz 时间轴上检测（`gripper_events_from_width`）；事件步 → 源 chunk 序号 → 增强后第一个来自该源 chunk 的 chunk（`ksp9_src_chunk`）→ 该 chunk 的世界坐标 p_c。关键帧图像仍取源示范在事件步的原始帧（增强不改变图像内容，只复制 / 跳过 chunk）。
+- 过渡起止：Stage 0 在增强后的 prompt 上重新分段（已有），起止 chunk 的首帧直接取自 prompt 的 1 Hz 帧（不另读）。首末、随机对照同样取 prompt 的 1 Hz 帧。
+- **只有夹爪事件候选需要额外读原始帧**（每条 prompt ≤ 4–6 帧 × 2 相机，`MaskReader.read(uid, logical_frames)` 路径；评测侧 `libero_rollout` 的 accessor 同样按帧读）。数据集把它们放进 `prompt['metadata']['ksp11_kf']`：`steps`（源步）、`src_chunk`、`kind`（grasp / release）、`agentview`、`wrist`（已按 BPP 的 train / eval 变换处理、CHW float）。
+
+### 3.3 图像变换与特征
+关键帧与当前帧进 Φ 前：BPP 该相机的 train 变换（RandomCrop 0.95 + ColorJitter）/ eval 变换（CenterCrop 0.95）→ 缩放到 Φ 的输入尺寸（DINOv3 224；DINOv2 196）→ ImageNet 归一化 → Φ（bf16，no_grad）→ 196 × 768 patch token（去 CLS / register）。不缓存（增强每步不同；每步 100 × 2 帧的冻结前向约 3.5 TFLOPs，可承受）。
+
+### 3.4 损失与优化
+- 只有 L_diff（BPP 的 ε-预测 MSE，input_pertub 0.1）。**无对应监督、无门监督、无熵 / 预算正则**（P8：先看门和对应能不能靠动作损失学出来；仿真物体位置标签是披露后的后备，不进第一轮）。
+- 优化：BPP 调度原样（AdamW lr 5e-5、wd 1e-6、betas (0.95, 0.999)、cosine、5% warmup、EMA、bf16、clip 0.3）；新增参数进同一优化器组（lr 同解码器；门标量 a_1、a_2、b_g、log τ、α、β 无权重衰减）。
+- Chain 7 ep / Combination 13 ep；checkpoint 按 `unseen_test_mean_score`（BPP 协议）；冒烟 `--stop-after-epoch 2`。
+- 训练日志每步新增：a_1、a_2（tanh 前）、候选门均值（按类型：grasp / release / transit_start / transit_end / first / last / random）、κ 均值（按类型）、匹配器交叉注意力对各候选类型的质量、patch 预算触发比例、步时分解（Φ 前向 / 匹配器 / 读出）。
+
+### 3.5 回归（P7 的机器检查）
+`ksp11_l2_regression`：`slow: on` 的 v11 在初始化状态（a_1 = a_2 = 0）下，固定 batch 的 global cond 的 L2 部分与 `ksp10_L2_B_pooled` 逐元素相同、新增维度全零、损失相同（bf16 容差 2e-2，fp32 1e-6）。`ksp11_bpp_regression` 继承 ksp10 的（全部开关关 + 绝对槽 = BPP R1）。两者必须过才开训练。
+
+## 4. 评测与消融
+
+### 4.1 主表（三模型：v11、L2、BPP R1@256；+ M0_tempo 作增强基线）
+Chain 7 ep 与 **Combination 13 ep** 的干净分（held-out 500，`--seed 2 --n-inits 50`）；Combination 提前（PI 2026-10-18）：D1 / D2 之后立即排 Combination Stage 0（`ksp9_stage0`，≈ 20 min）、BPP R1@256 Combination 13 ep 基线（ws6）、L2 与 v11 的 Combination 13 ep。
+
+### 4.2 空间轴（C3）
+- D2a / D2b / D2c（runbook Phase 1d 定义）在 v11、L2、BPP@256、M0_tempo 上；D2b 的 nearest / farthest 是主图。
+- 偏移档位按文献惯例报告：平移 0 / ≤ 2 / 2–5 / 5–10 / > 10 cm，朝向 0° / ±30° / ±45°（Chain 的自然分布里能覆盖几档就报几档，不够的用 relocation 补）；Near / Far 相对训练支撑。
+- P2（中途位移 8 cm）与 relocation 曲线。
+- **Combination 关系条件（§5 实现，Phase 2 后）**：地标（盘子 / 目标容器）和它上面的碗一起移 d ∈ {3, 5, 8} cm，干扰碗留在示范里的抓取位置附近。抄轨迹的策略会抓干扰碗。注：两只完全相同的碗互换是无操作（画面不变），不是有效条件。
+- 对照（必答）：SynthICL 式（v11 去掉 dual-softmax 读出、足迹先验、候选门、匹配器 RoPE，保留 patch 交叉注意力 + Perceiver 读出）；BPP + 当前侧 patch（无 prompt patch）；BPP + 全部 chunk 的 patch（无关键帧选择，预算同 v11）；Instant Policy 只引用其在布局偏移论文中的数字作参照（不复现）。
+
+### 4.3 冗余轴（C2）
+D1 的七类生成器 prompt（none / pause / hesitate / detour / speed / regrasp / mixed，各 500）在 v11、L2、BPP@256、M0_tempo 上；E0 的 pause_long / speed_0.5 / mixed / retry 作桥接行。读出：成功、首步 / 条件第二步、taxonomy、慢通路候选门在注入 chunk 上的权重（随机对照 vs 事件）。
+
+### 4.4 消融（2 ep 筛选，Chain，参照 L2 = 61.2；入选 7 ep 看预算）
+| 名 | 改动 | 回答 |
+|---|---|---|
+| v11 | 全开 | — |
+| gate_one | tanh 门固定 1、候选门固定 1 | P7 是否必要（预期：早期不稳或塌缩） |
+| no_explicit | a_2 冻结 0 | 显式坐标值不值 |
+| no_footprint | α 冻结 0 | 世界足迹先验 |
+| no_rope_m | 匹配器无 RoPE | "何时"是否帮"何处" |
+| no_wrist | wrist patch 关 | 腕部路 |
+| synthicl | §4.2 对照 | patch 交叉注意力本身 |
+| strided | 候选 = 全部 chunk 首帧，可微 top-k（预算 = 事件候选数 + 2，Gumbel-ST，τ 2.0→0.5，熵 + 冗余项） | 全学候选 vs 事件候选（第二批实现） |
+| m3 | 匹配器 3 层 | 深度 |
+每行：干净 + P2 + D2b farthest（500 each）+ 门 / κ 统计。
+
+### 4.5 图
+图 1：候选门权重按类型（事件 vs 随机）随训练 / 在评测 prompt 上的分布；图 2：dual-softmax 对应热图（关键帧目标区域 → 当前画面）在一次 Combination 试次与一次 P2 试次上；图 3：D2b 远 / 近 prompt 的成功率曲线（v11 / L2 / BPP）；图 4（继承）：注意力随世界进度而非时间。
+
+## 5. 实现映射（给 Opus；逐文件见 `experiments/KSP11_IMPLEMENTATION_BRIEF.md`）
+- 新包 `implementation/ksp11/`，**导入** ksp10 / ksp9 不改：`config.py`（L2 开关固定 + v11 开关）、`keyframes.py`（纯 numpy：候选选择、去重、预算、增强映射、足迹）、`spatial.py`（冻结 Φ 加载与前向、变换）、`matcher.py`（token 构造、2 块匹配器、RoPE、dual-softmax 读出、Perceiver 读出、门）、`policy.py`（`KSP11ObsEncoder(KSP10ObsEncoder)`：`compile_prompt` 加关键帧 token 缓存、`read` 加慢通路并拼 cond；`KSP11Policy(KSP10Policy)`：把 `ksp11_kf` 元数据送进 prompt）、`data.py`（数据集子类：夹爪事件检测与原始帧读取）、`eval.py`（trace：a_1 / a_2、候选门、κ、m、类型质量）、`configs/`、`tests/`；`tools/ksp11/train_ksp11.py`、`tools/ksp11/checks/k11_regression.py`、`tools/ksp/eval_run.py` 注册 `--policy-kind ksp11`。
+- 开关：`slow: on|off`、`kf_random: 2`、`kf_wrist: grasp_release|none|all`、`spatial_backbone: dinov3_b16|dinov2_b14`、`spatial_weights: <local path>`、`patch_budget: 2048`、`matcher_layers: 2`、`matcher_dim: 384`、`matcher_rope: on|off`、`footprint_prior: on|off`（α 冻结 0 = off）、`explicit_readout: on|off`（a_2 冻结 0 = off）、`perceiver_queries: 4`、`gate_init: zero|one`、`cand_gate: on|off`、`dual_softmax_tau: 0.1`、`kf_candidates: events`（`strided` 第二批）。
+- 全部 v11 开关关 + L2 开关 = `ksp10_L2_B_pooled`（回归 §3.5）。
+
+## 6. 时间表（到 11-15；GPU：0414、1012、1010、A100）
+| 日期 | 事项 |
+|---|---|
+| 10-18 | §0–§2 定稿；Opus 写 ksp11（分支 `cvpr27-v11`）；执行器跑 Phase 1d（D1 / D2）|
+| 10-19 | Fable 审 diff → 合入 `cvpr27-v10`；执行器 Phase 0（测试 + 两个回归 + 5 步冒烟）；Combination Stage 0 + BPP@256 Comb 13 ep 基线开（6 卡）|
+| 10-19–20 | v11 2 ep 筛选（Chain，clean + P2 + D2b farthest）+ gate_one / no_explicit（6 卡 × 3 h 各）；D1 / D2 读数 |
+| 10-20–21 | v11 Chain 7 ep（ws6）；v11 Combination 13 ep（另一台 6 卡）|
+| 10-22–26 | 评测矩阵（§4.1–§4.3）三模型 × 两套件；7 ep 消融按预算；关系条件实现 + 评测 |
+| 10-27–11-05 | 真机（PI）；仿真补齐 |
+| 11-05–11-14 | 写作 |
