@@ -32,13 +32,13 @@
 - 题目（暂）：*Demonstrations as World-Indexed Memory: Tempo-Invariant and Recoverable Behavior Prompting*
 
 ## 4. 方法（v10，代码 `implementation/ksp10/`，细节见 `design/v10_spec.md` §4–§7）
-- **Stage 0（v9 原样，冻结）**：无机器人 agentview → 冻结 CLIP 副本 → 两态 HSMM → K 个平台（K ≥ 2 不设上限）、p_i = k + ρ_i；无参数相位感知最近路径定位器 → p_t、static_t、ρ_t；EMA(3)。
+- **Stage 0（v9 原样，冻结）**：无机器人 agentview → 冻结 CLIP 副本 → 两态 HSMM → K 个平台（K ≥ 2 不设上限）、p_i = k + ρ_i；无参数相位感知最近路径定位器 → p_t、static_t、ρ_t（无状态，无 EMA）。**v10.1**：平台内再加腕部弧长坐标 η（spec §15）。
 - **A 行为记忆**：每 chunk 一条记忆（键 = 状态 token s_i：5 模态注意力池化，不含动作；值 = s_i + 运动 token m_i：MLP[20 步动作 ; Δq]）；每个平台边界一个事件 token e_k = MLP[w̄_pre ; w̄_post ; Δ]（p_e = k − 0.5）；段内序号 u_i（平台内按时间、停顿 run 塌缩；过渡内 = ρ）加性 Fourier PE；类型嵌入；重复计数 n_dup → logit 偏置 −log n_dup；4 个 sink。
 - **B 相对坐标解码器**：12 个 query（BPP 10 个 + 当前世界 token + 坐标 token [Fourier(p_t); static_t; ρ_t]）；6 层，每层自注意力 → **任务坐标 RoPE 键值配对交叉注意力**（q 按 p_t、key 按 p_i 旋转，前 32/96 维，周期 [0.5, 16]；sink Δ = 0）→ FFN；可选 2 层 prompt 自编码器；输出 22 × 768 → U-Net（不变）。无 β、无硬编码限制。
 - **训练**：Stage 1 只有 L_diff；可训练 = 内容 ViT、新池化/MLP、嵌入、解码器、U-Net；冻结 = 世界 ViT 副本、HSMM；prompt 节奏增强 p_aug 0.5；BPP 调度。
 - **退化**：全部开关关闭 + 绝对槽 + 绝对位姿 = BPP R1（`ksp10_bpp_regression`，数值等价测试）。
 
-## 5. 判据（`design/v10_spec.md` §8）
+## 5. 判据（`design/v10_spec.md` §8、§15.5）
 - 参照（正式 7 ep 调度第 2 ep，held-out Chain 500 回合）：BPP R1@256 57.6%、M0_tempo 60.0%；**通过线 58.0%**。
 - 阶梯 L1（A 单独）/ L2（B 单独）/ L3（A+B）/ L4（L3+自编码器），各 2 ep，干净 + pause_long + speed_0.5。执行者不等 Fable：L3/L4 ≥ 58 → 取高者开主训练；只有 L2 ≥ 58 → 主配置 L2；都 < 58 但最好 ≥ 54 且节奏不掉 → 报告；< 54 → 停。
 - G-c（主结果）：干净 ≥ BPP R1（81.8 / 64.2）；pause/speed 掉点 ≤ 3；P2–P4 ≥ 40%（P4 ≥ 50%），RSR ≥ 40%；`coord: time` 对照在 P4 不恢复。
@@ -47,13 +47,22 @@
 | 日期 | 内容 |
 |---|---|
 | 10-17 | v10 规格 + ksp10 代码（已推）；执行者 Phase 0（服务器测试 + 回归 + 5 步冒烟） |
-| 10-18 | 阶梯 L1–L4（两三台并行）→ 按规则开 Chain 7 ep + Combination 13 ep |
+| 10-18 | Phase 1b：恢复测试、H_rope、L3→4 ep 曲线、G-a(η)、E_full 2 ep → 达标后开 Chain 7 ep + Combination 13 ep |
 | 10-19–22 | 主训练；2 ep 快速消融、非特权 plate 线；评测矩阵三模型 × 两套件；三张图 |
 | 10-23–26 | 7 ep 消融（coord: time 优先）；低数据 vs 全量决定 |
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-17 06:00 PDT）
+## 7. 状态与待决（2026-10-17 19:30 PDT）
+- **阶梯结果（Chain 低数据 2 ep，held-out 500）**：L3 = **52.0**（pause_long 51.8、speed_0.5 53.2：节奏不掉），L4 自编码器塌缩 0.6%（评测时注意力 99.9% 落 sink → 移出主线，`prompt_self_layers: 0`）；v9.6 2×2：任务 PE 43.8 / +偏置 50.0 / 绝对 PE 60.0 / +偏置 60.8；BPP@256 ep2 57.6。oracle p_t = 几何 → 定位不是瓶颈；**干净掉 8–16 点的原因 = 把 BPP 的绝对槽换成任务坐标后丢了平台内顺序与 chunk 身份**（spec §14）。
+- **精确诊断（读源码）**：BPP 的 B 早就读腕部相机，但只当内容（chunk token 池化 wrist CLS；query 里也有）；v10 的 key 侧其实有平台内序号 u_i，缺的是 **query 侧**：静止行 p_t = k、ρ_t = 0，query 不知道自己在平台里的位置，RoPE 在平台内退化。BPP 的 50 个可学绝对槽同时给了顺序与身份；我在 v9/v10 低估了策略对它的依赖。
+- **v10.1（spec §15，代码已推：`coord_scheme: ego_world`，Opus 提交 118de65…bb82d45，CPU 41 passed）**：世界-自我双层坐标。平台内 η = 冻结 CLIP 副本看腕部帧、按平台自己的 patch 变化图加权后的**停顿折叠弧长分数**；p = 2k + η（平台）/ 2k + 1 + ρ（过渡），事件 2k − 0.5；推理时静止行把当前腕部帧投到平台 k* 的腕部折线得 η_t（无状态）。无新参数、无时钟、无本体、无历史。配置 `ksp10_E_full`（周期 [0.5, 32]）、`ksp10_E_pooled`（CLS 度量消融）；建前检查 `tools/ksp10/k10_eta_check.py`（G-a(η)，真正的关卡是跨示范投影 frac(|Δη| ≤ 0.25) ≥ 0.8）。
+- **执行者 Phase 1b（runbook，已推）**：① 现有 2 ep 检查点恢复测试 P4→P2→P3 + sink 质量校准；② `ksp10_H_rope` 2 ep（槽加回去差距消失 = 顺序缺口）；③ L3 训到 4 ep，逐 epoch 与 BPP@256 ep3/ep4 对曲线；④ G-a(η) → 冒烟 → E_full 2 ep，通过线 58.0。不开 Phase 2。
+- 判读：E_full ≥ 58 → 主配置；52 < E < 58 且 H_rope ≥ 58 → 顺序是缺口但 η 精度不够 → 备选（VAVA/TCC 对齐微调腕部编码器；成对符号偏移头）；E ≤ 52 → η 没起作用，回看 G-a(η)(d)。
+- 论文主张不变：(1) 关键状态与冗余（停顿、节奏、重试、绕路）解耦；(2) 失败/扰动后快速重定位。无时钟坐标在匀速脚本 LIBERO-Gen 上预期**持平** BPP，赢在节奏/恢复/人类 prompt。
+- 可行性判断（更新）：E_full 2 ep ≥ 58 约 50%；达标后 4 ep 曲线与 BPP 持平约 55%；恢复显著领先约 70%；**可投约 35%**。
+
+## 7b. 2026-10-17 06:00 PDT 的状态（保留）
 - **v9.6 的结论（P2d）**：2 ep 干净 50.0 vs M0_tempo 60.0 / BPP@256 57.6；oracle p_t = 几何 → 定位不是瓶颈；pause_long 52.2 不掉；第一子任务 91.2 已修；差距在 put X on Y 的第二步。原因在策略怎么用坐标（B 的全局标量偏置压前瞻 + 平台内 PE 相同丢顺序），A 从未改过 → **v10 重做 A/B**（spec §0–§5）。
 - **v10 代码已推到 `cvpr27-v10`**（Opus，5 个提交 58e6b79…64e1912；CPU 25 passed，ksp9 未动）。torch 代码尚未运行：Phase 0 是第一次执行，预期有工程 bug 要修。
 - 待办：把 `experiments/SSH_RUNBOOK_KSP10.md` 整份交给执行者；cvpr27-dev 上的 2×2（PE-only、abs-PE）让它跑完作为 v9.6 消融记录，不再在 cvpr27-dev 开新训练。
