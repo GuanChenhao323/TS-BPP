@@ -1,0 +1,706 @@
+"""Server tests for KSP v11 (need torch, timm, diffusers and behavior_prompting); skipped elsewhere.
+
+Run: cd $CODE/implementation && PYTHONPATH=.:$BPP_ROOT python -m pytest -q ksp11/tests/test_ksp11_server.py
+     (KSP11_SPATIAL_WEIGHTS=<local timm DINOv3 ViT-B/16 weights> additionally runs the real-backbone test)
+Tiny randomly initialised content ViT (vit_tiny_patch16_224, d = 192) exactly as the ksp10 server tests, and a tiny
+stand-in for the frozen DINO backbone (2-layer vit_tiny with 4 register tokens = 5 prefix tokens; patch 16 at 224 for
+dinov3_b16, patch 14 at 196 for dinov2_b14 -> 14 x 14 patches) substituted through ksp11.spatial.build_timm_model, so
+everything runs on CPU without weights files. Covers (brief §10): backbone 196 tokens / frozen / deterministic; the clear
+timm error; SlowPathway shapes with C = 10 candidates and the budget pooling branch; zero gates -> zero outputs; the
+dual softmax recovers an identity correspondence; the no-grad attention mass equals the explicit weights; cond dim and
+cond_layout; [L2 cond ; zeros] at init and the L2 loss (P7 regression, U-Net cond columns copied) with RNG isolation;
+slow off == L2; forward_train with every trainable parameter reached and the train-log diagnostics; optimizer groups;
+the ablation variants; budget on / off; augmented prompts (src_map); warm start from an L2-like checkpoint; prompt
+caching; trace keys + summarize_trace11 on a real trace; every shipped ksp11 config builds and reads.
+"""
+
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip('torch')
+pytest.importorskip('timm')
+pytest.importorskip('diffusers')
+pytest.importorskip('behavior_prompting')
+
+import torch.nn as nn  # noqa: E402
+from diffusers import DDPMScheduler  # noqa: E402
+from timm.layers import AttentionPoolLatent  # noqa: E402
+
+from behavior_prompting.train_network.model.common.normalizer import Normalizer, SingleFieldLinearNormalizer  # noqa: E402
+from behavior_prompting.train_network.model.prompt.prompt_obs_encoder import PairPromptTransformerTokenizer  # noqa: E402
+from behavior_prompting.train_network.model.vision.transformer_obs_encoder import TransformerObsEncoder  # noqa: E402
+
+from ksp10.policy import RAW_ACTION_META, KSP10ObsEncoder, KSP10Policy  # noqa: E402
+from ksp11 import config as C11  # noqa: E402
+from ksp11 import keyframes as KF  # noqa: E402
+from ksp11 import spatial as SP  # noqa: E402
+from ksp11 import trace as TR  # noqa: E402
+from ksp11.matcher import (DualSoftmaxReadout, SlowPathway, attention_mass, select_explicit)  # noqa: E402
+from ksp11.policy import KSP11ObsEncoder, KSP11Policy  # noqa: E402
+
+D = 192
+N_CHUNKS = 8
+B = 3
+TINY = dict(plateau_hidden=16, topk_change=4)
+SMALL = dict(matcher_dim=64, matcher_heads=4, matcher_d_rope=8)
+CONFIGS = Path(__file__).resolve().parents[1] / 'configs'
+EVENTS = [(25, 'grasp'), (105, 'release')]                 # source chunks 1 and 5
+UID = 'libero_goal::task_a::demo_0'
+CONTRACT_KEYS = ('ksp11_gates', 'ksp11_g', 'ksp11_kappa', 'ksp11_m', 'ksp11_kind', 'ksp11_budget', 'ksp11_n_transit')
+
+
+@pytest.fixture(autouse=True)
+def tiny_dino(request, monkeypatch):
+    """Substitute a tiny random DINO stand-in (no weights file) except in the test_real_* tests."""
+    if request.node.name.startswith('test_real_'):
+        yield
+        return
+    import timm
+
+    def build(name, weights, input_size):
+        patch = 16 if name == 'dinov3_b16' else 14
+        return timm.create_model('vit_tiny_patch16_224', pretrained=False, num_classes=0, img_size=int(input_size),
+                                 patch_size=patch, reg_tokens=4, depth=2)
+    monkeypatch.setattr(SP, 'build_timm_model', build)
+    monkeypatch.setattr(SP, 'resolve_weights', lambda path: 'tiny-test-weights')
+    yield
+
+
+# ------------------------------------------------------------------------------------------------ builders
+def shape_meta():
+    rgb = dict(shape=[3, 224, 224], type='rgb', horizon=2, prompt_type='observation', include_in_prompt_current_obs=True)
+    low = lambda d: dict(shape=[d], type='low_dim', horizon=2, prompt_type='proprioception', include_in_prompt_current_obs=True)  # noqa: E731
+    return {'prompt_chunk_n_actions': 20, 'max_sequence_length': 1000, 'image_resolution': 224,
+            'action': {'shape': [10], 'horizon': 16},
+            'obs': {'agentview_rgb': dict(rgb), 'eye_in_hand_rgb': dict(rgb),
+                    'ee_pos': low(3), 'ee_ori': low(6), 'gripper_states': low(2)}}
+
+
+class _TinyRandomViTEncoder(TransformerObsEncoder):
+    def init_weights(self):
+        pass
+
+
+def l2_view():
+    """The ksp10 config of the fast path (= ksp10_L2_B_pooled + the tiny Stage 0 sizes)."""
+    return C11.ksp10_view(C11.resolve(dict(TINY)))
+
+
+def build(cls, cfg=None, seed=0, p_drop=0.0, small=True):
+    torch.manual_seed(seed)
+    sm = shape_meta()
+    vit = _TinyRandomViTEncoder(sm, model_name='vit_tiny_patch16_224', pretrained=False, n_emb=D,
+                                feature_aggregation='cls', concat_time_dimension=False, use_group_norm=True)
+    tok = PairPromptTransformerTokenizer(sm, vit, n_emb=D, concat_prompt_and_receding=False,
+                                         merge_prompt_tokens='obs_and_action',
+                                         prompt_attention_pool=AttentionPoolLatent(D, num_heads=4, mlp_ratio=4.0,
+                                                                                   pool_type='token'),
+                                         use_pool_modality_pos_embed=True)
+    kwargs = dict(n_emb=D, prompt_with_obs_decoder_n_layer=2, prompt_with_obs_decoder_n_head=4,
+                  use_attention_sink=True, flatten_output=True, p_drop_attn=p_drop)
+    c = dict(TINY)
+    if cls is KSP11ObsEncoder:
+        if small:
+            c.update(SMALL)
+        c.update(cfg or {})
+        return cls(sm, tok, ksp11=c, **kwargs)
+    c.update(cfg or {})
+    return cls(sm, tok, ksp10=c, **kwargs)
+
+
+def shared_state(v11):
+    return {k: v for k, v in v11.state_dict().items() if not k.startswith('ksp11_')}
+
+
+def demo_actions(n, seed=0, pause=(2, 3)):
+    g = np.random.default_rng(seed)
+    a = np.zeros((n, 20, 10), np.float32)
+    a[..., :3] = 0.01 * g.normal(size=(n, 20, 3))
+    a[..., 3:9] = [1, 0, 0, 0, 1, 0]
+    a[..., 9] = -1.0
+    a[1, 5:, 9] = 1.0                                       # grasp in chunk 1, release in chunk 5 (commands)
+    a[2:5, :, 9] = 1.0
+    a[5, :5, 9] = 1.0
+    for i in pause:
+        if i < n:
+            a[i, :, :3] = 0.0
+    return torch.as_tensor(a).unsqueeze(0)
+
+
+def worlds(n, seed=0, h=256):
+    g = torch.Generator().manual_seed(seed)
+    base = (torch.rand(3, h, h, generator=g) * 255).to(torch.uint8)
+    out = base.unsqueeze(0).repeat(n, 1, 1, 1)
+    for i in range(n):
+        x = 40 + 20 * min(max(i - n // 3, 0), n // 3)
+        out[i, :, 100:140, x:x + 40] = 255
+    return out
+
+
+def kf_block(prompt, events=EVENTS, uid=UID, src_map='identity', seed=True, batch_dim=False):
+    """The ksp11_kf block of a prompt (keyframes.pack_events): native frames = noisy copies of the prompt's 1 Hz frames
+    of the event chunks (stand-ins for the source demo's 20 Hz frames)."""
+    obs = prompt['obs']
+    n = int(obs['agentview_rgb'].shape[1])
+    g = torch.Generator().manual_seed(11)
+
+    def nat(key):
+        if not events:
+            return np.zeros((0, 3, 224, 224), np.float32)
+        return torch.stack([(obs[key][0, min(s // 20, n - 1)] + 0.05 * torch.rand(3, 224, 224, generator=g)).clamp(0, 1)
+                            for s, _ in events]).numpy()
+    sm = np.arange(n) if isinstance(src_map, str) else src_map
+    blk = KF.pack_events(events, nat('agentview_rgb'), nat('eye_in_hand_rgb'),
+                         seed=KF.seed_from_uid(uid) if seed else np.zeros(8, np.uint8), src_map=sm)
+    out = {k: torch.as_tensor(v) for k, v in blk.items()}
+    if not seed:
+        out.pop('seed')
+    if batch_dim:
+        out = {k: v.unsqueeze(0) for k, v in out.items()}
+    return out
+
+
+def inputs(n=N_CHUNKS, b=B, seed=0, world=True, kf=True, **kfkw):
+    g = torch.Generator().manual_seed(seed)
+    prompt = {'obs': {'agentview_rgb': torch.rand(1, n, 3, 224, 224, generator=g),
+                      'eye_in_hand_rgb': torch.rand(1, n, 3, 224, 224, generator=g),
+                      'ee_pos': torch.randn(1, n, 3, generator=g), 'ee_ori': torch.randn(1, n, 6, generator=g),
+                      'gripper_states': torch.randn(1, n, 2, generator=g)},
+              'action': demo_actions(n, seed), 'metadata': {}}
+    prompt['metadata'][RAW_ACTION_META] = prompt['action']
+    if world:
+        prompt['metadata']['ksp9_world'] = worlds(n, seed).float() / 255.0
+    if kf:
+        prompt['metadata']['ksp11_kf'] = kf_block(prompt, **kfkw)
+    obs = {'agentview_rgb': torch.rand(b, 2, 3, 224, 224, generator=g),
+           'eye_in_hand_rgb': torch.rand(b, 2, 3, 224, 224, generator=g),
+           'ee_pos': torch.randn(b, 2, 3, generator=g), 'ee_ori': torch.randn(b, 2, 6, generator=g),
+           'gripper_states': torch.randn(b, 2, 2, generator=g)}
+    return prompt, obs
+
+
+def _eval(enc):
+    enc.eval()
+    enc.current_world_img = worlds(B, 1).float() / 255.0
+    return enc
+
+
+def _policy(enc, train=None, norm=True):
+    nm = Normalizer()
+    for key in ['agentview_rgb', 'eye_in_hand_rgb', 'ee_pos', 'ee_ori', 'gripper_states', 'action']:
+        f = SingleFieldLinearNormalizer.create_identity()
+        nm[key] = f
+        nm.prompt_normalizer[key] = f
+    sm = shape_meta()
+    kw = dict(num_inference_steps=2, diffusion_step_embed_dim=16, down_dims=(16, 32), n_groups=4, input_pertub=0.1)
+    train = dict(train or dict(total_train_steps=10), log_path=os.devnull)
+    if isinstance(enc, KSP11ObsEncoder):
+        pol = KSP11Policy(sm, DDPMScheduler(num_train_timesteps=8, clip_sample=False), enc, ksp11_train=train, **kw)
+    else:
+        pol = KSP10Policy(sm, DDPMScheduler(num_train_timesteps=8, clip_sample=False), enc, ksp10_train=train, **kw)
+    if norm:
+        pol.set_normalizer(nm)
+    return pol
+
+
+def _batch(seed=0, n=N_CHUNKS, b=B, src_in_block=True):
+    prompt, obs = inputs(n=n, b=b, seed=seed, world=False, kf=False)
+    prompt['metadata'] = {}
+    batch = dict(obs=dict(obs, prompt=prompt), action=torch.randn(b, 16, 10))
+    prompt['metadata']['ksp9_world'] = worlds(n, seed)
+    prompt['metadata']['ksp9_src_chunk'] = torch.arange(n).unsqueeze(0)
+    prompt['metadata']['ksp11_kf'] = kf_block(prompt, src_map='identity' if src_in_block else None, batch_dim=True)
+    if not src_in_block:
+        prompt['metadata']['ksp11_kf'].pop('src_map', None)
+    batch['ksp9_query_world'] = worlds(b, seed + 1)
+    batch['ksp9_query_world_prev'] = worlds(b, seed + 1)
+    batch['ksp9_query_has_prev'] = torch.as_tensor([False] + [True] * (b - 1))
+    return batch
+
+
+def expected_random(tr, k=2, n=N_CHUNKS):
+    """Random controls = min(kf_random, chunks no other candidate uses) (the untrained HSMM's segmentation varies)."""
+    kinds, chunks = np.asarray(tr['ksp11_kind']), np.asarray(tr['ksp11_chunk'])
+    used = set(chunks[kinds != KF.type_index('random')].tolist())
+    return min(k, n - len(used))
+
+
+def copy_l2_unet(src, dst):
+    """dst (v11 policy) U-Net <- src (L2 policy) U-Net; a cond Linear (out, dsed + 22 D) goes into the first columns of
+    (out, dsed + 36 D) (the extra columns only ever see Mish(0) = 0)."""
+    s, d = src.state_dict(), dst.state_dict()
+    out = dict(d)
+    for k, v in d.items():
+        if not k.startswith('model.'):
+            continue
+        w = s[k]
+        if w.shape == v.shape:
+            out[k] = w.clone()
+        else:
+            assert w.dim() == 2 and w.shape[0] == v.shape[0] and w.shape[1] < v.shape[1], k
+            nv = v.clone()
+            nv[:, :w.shape[1]] = w
+            out[k] = nv
+    dst.load_state_dict(out, strict=True)
+
+
+# ------------------------------------------------------------------------------------------------ backbone
+def test_real_backbone_196_tokens_frozen_deterministic():
+    path = os.environ.get('KSP11_SPATIAL_WEIGHTS')
+    if not path:
+        pytest.skip('set KSP11_SPATIAL_WEIGHTS to the local DINOv3 ViT-B/16 timm weights')
+    bb = SP.FrozenSpatialBackbone('dinov3_b16', path, 224)
+    assert bb.weights_loaded and bb.dim == 768 and bb.prefix >= 1
+    bb.train()
+    assert not bb.training and not bb.model.training and not any(p.requires_grad for p in bb.parameters())
+    x = torch.rand(2, 3, 224, 224)
+    a, b = bb(x), bb(x)
+    assert a.shape == (2, 196, 768) and torch.equal(a, b) and not a.requires_grad and torch.isfinite(a).all()
+
+
+def test_tiny_backbone_prefix_grid_and_unloaded_refusal(monkeypatch):
+    bb = SP.FrozenSpatialBackbone('dinov3_b16', '', 224)
+    assert bb.prefix == 5 and bb.n_patches == 196 and not any(p.requires_grad for p in bb.parameters())
+    tok = bb(torch.rand(3, 3, 212, 212))                    # resized to 224 inside
+    assert tok.shape == (3, 196, bb.dim) and torch.allclose(tok.mean(-1), torch.zeros(3, 196), atol=1e-4)
+    assert bb(torch.rand(0, 3, 224, 224)).shape == (0, 196, bb.dim)
+    b2 = SP.FrozenSpatialBackbone('dinov2_b14', '', 196)
+    assert b2(torch.rand(1, 3, 224, 224)).shape == (1, 196, b2.dim)
+    with pytest.raises(ValueError):
+        SP.FrozenSpatialBackbone('dinov2_b14', '', 224)
+    monkeypatch.setattr(SP, 'resolve_weights', lambda path: None)
+    nb = SP.FrozenSpatialBackbone('dinov3_b16', '', 224)
+    with pytest.raises(RuntimeError, match='no weights'):
+        nb(torch.rand(1, 3, 224, 224))
+    nb.load_state_dict(bb.state_dict())                    # a checkpoint fills the weights
+    assert nb.weights_loaded and torch.allclose(nb(torch.rand(1, 3, 224, 224)).float().std(), torch.tensor(1.0),
+                                                 atol=0.2)
+
+
+def test_real_timm_without_dinov3_raises_a_clear_error(monkeypatch):
+    monkeypatch.setattr(SP, '_timm_has', lambda arch: False)
+    with pytest.raises(RuntimeError, match='1.0.20'):
+        SP.build_timm_model('dinov3_b16', None, 224)
+
+
+# ------------------------------------------------------------------------------------------------ slow pathway
+KINDS10 = ['first', 'grasp', 'transit_start', 'release', 'transit_end', 'grasp', 'release', 'random', 'random', 'last']
+
+
+def _slow(cfg=None, d_feat=32, d=48):
+    c = C11.resolve(dict(SMALL, **(cfg or {})))
+    torch.manual_seed(0)
+    return SlowPathway(c, d_feat, d, perceiver_heads=4, dropout=0.0).eval(), c
+
+
+def make_kf(slow, grid, d_feat=32, kinds_list=KINDS10, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    Cn, Np = len(kinds_list), grid * grid
+    X = torch.randn(Cn, Np, d_feat, generator=g)
+    kinds = torch.as_tensor([KF.type_index(k) for k in kinds_list])
+    p = np.linspace(0.0, 2.0, Cn)
+    F_ = torch.rand(Cn, Np, generator=g)
+    F_hat = F_ / F_.amax(-1, keepdim=True)
+    gg, log_g = slow.candidate_gates(kinds, torch.zeros(Cn), torch.rand(Cn, generator=g), X.mean(1),
+                                     torch.as_tensor(KF.frac(p), dtype=torch.float32))
+    vA = slow.prompt_view(X, kinds, 0, F_hat if slow.footprint else None, grid, p, log_g)
+    widx = torch.nonzero((kinds == KF.type_index('grasp')) | (kinds == KF.type_index('release'))).reshape(-1)
+    XW = torch.randn(len(widx), Np, d_feat, generator=g)
+    vW = slow.prompt_view(XW, kinds[widx], 1, None, grid, p[widx.numpy()], log_g[widx])
+    return dict(views=[vA, vW], g=gg, log_g=log_g, wrist_idx=widx, kinds=kinds)
+
+
+@pytest.mark.parametrize('grid', [14, 7])
+def test_slow_pathway_shapes_c10_zero_gates_and_budget_branch(grid):
+    slow, cfg = _slow()
+    kf = make_kf(slow, grid)
+    assert kf['views'][0]['C'] == 10 and kf['views'][1]['C'] == 4 and kf['views'][0]['N_p'] == grid * grid
+    assert torch.allclose(kf['g'], torch.sigmoid(torch.tensor(-2.0)).expand(10))       # b_g = -2, zero-init last layer
+    cur = dict(A=torch.randn(B, 196, 32), W=torch.randn(B, 196, 32))
+    p_t = torch.tensor([0.0, 0.7, 1.9])
+    with torch.no_grad():
+        res = slow(kf, cur, p_t)
+    assert res['Z'].shape == (B, 4, 48) and res['R'].shape == (B, 10, 48)
+    assert float(res['Z'].abs().max()) == 0.0 and float(res['R'].abs().max()) == 0.0         # tanh(0) = 0 (P7)
+    va, vw = res['views']
+    assert va['kappa'].shape == (B, 10) and vw['kappa'].shape == (B, 4)
+    for v in (va, vw):
+        assert float(v['kappa'].min()) >= 0.0 and float(v['kappa'].max()) <= 1.0
+        assert float(v['m'].min()) >= 0.0 and float(v['m'].max()) <= 1.0
+    assert va['valid'].all() and vw['valid'][:, :2].all() and not vw['valid'][:, 2:].any()   # wrist: grasp / release
+    with torch.no_grad():
+        slow.a_1.fill_(0.3)
+        slow.a_2.fill_(0.3)
+        res = slow(kf, cur, p_t)
+    assert float(res['Z'].abs().max()) > 0 and float(res['R'][:, :5].abs().min()) > 0
+    assert float(res['R'][:, 5 + 2:].abs().max()) == 0.0          # wrist transit / random slots stay empty
+    assert torch.allclose(res['gammas'][0], torch.tanh(torch.tensor(0.3)))
+
+
+def test_dual_softmax_recovers_an_identity_correspondence():
+    ro = DualSoftmaxReadout(16, tau0=0.05, alpha0=50.0, beta0=0.0).eval()
+    g = torch.Generator().manual_seed(1)
+    Kp = torch.randn(1, 196, 64, generator=g)
+    Qp = Kp.clone()                                        # current patch u == key patch u
+    vstar = 3 * 14 + 10
+    F_hat = torch.zeros(1, 196)
+    F_hat[0, vstar] = 1.0
+    with torch.no_grad():
+        kappa, m, omega = ro.correspond(Qp, Kp, F_hat, None)
+    centre = torch.as_tensor(KF.patch_centres(14)[vstar], dtype=torch.float32)
+    assert float(omega[0, 0, vstar]) > 0.99 and float(kappa[0, 0]) > 0.5
+    assert torch.allclose(m[0, 0], centre, atol=0.03)
+    _, _, om = ro.correspond(Qp, Kp, torch.ones(1, 196), None)
+    assert torch.allclose(om.sum(-1), torch.ones(1, 1))
+
+
+def test_attention_mass_equals_the_explicit_weights():
+    slow, _ = _slow()
+    blk = slow.matcher.blocks[0]
+    q = torch.randn(2, 196, 64)
+    kv = torch.randn(1, 3 * 49, 64)
+    p_q, p_k = torch.tensor([0.2, 1.4]), torch.linspace(0, 2, 3 * 49)
+    bias = torch.log(torch.full((3 * 49,), 0.3))
+    with torch.no_grad():
+        _, w = blk.cross(q, kv, None, p_q=p_q, p_keys=p_k, logit_bias=bias[None], need_weights=True,
+                         average_attn_weights=True, force_paired=True)
+        m = attention_mass(blk.cross, q, kv, p_q, p_k, bias[None], rows=1)
+    assert torch.allclose(m, w.float().mean(1), atol=1e-5) and torch.allclose(m.sum(-1), torch.ones(2), atol=1e-5)
+
+
+def test_select_explicit_matches_the_numpy_twin():
+    kinds = torch.as_tensor([KF.type_index(k) for k in KINDS10])
+    g = torch.Generator().manual_seed(2)
+    kappa, gg, r = torch.rand(3, 10, generator=g), torch.rand(10, generator=g), torch.randn(3, 10, 5, generator=g)
+    s, v, c = select_explicit(kinds, kappa, gg, r)
+    sn, vn, cn = KF.select_explicit_np(kinds.numpy(), kappa.numpy(), gg.numpy(), r.numpy())
+    assert np.allclose(s.numpy(), sn, atol=1e-6) and np.array_equal(v.numpy(), vn) and np.array_equal(c.numpy(), cn)
+
+
+# ------------------------------------------------------------------------------------------------ encoder (eval)
+def test_cond_is_l2_then_zeros_at_init_and_trace_keys():
+    v11 = _eval(build(KSP11ObsEncoder, {}))
+    l2 = _eval(build(KSP10ObsEncoder, l2_view()))
+    l2.load_state_dict(shared_state(v11), strict=True)
+    assert tuple(v11.output_shape()) == (1, 36 * D) and tuple(l2.output_shape()) == (1, 22 * D)
+    assert v11.cond_layout() == dict(l2=22 * D, slow=4 * D, explicit=10 * D)
+    pol = _policy(v11)
+    assert int(pol.obs_feature_dim) == 36 * D and pol.cond_layout() == v11.cond_layout()
+    prompt, obs = inputs()
+    with torch.no_grad():
+        v11.prompt(prompt)
+        a, meta = v11(dict(obs), need_weights=True)
+        l2.prompt(prompt)
+        b, _ = l2(dict(obs), need_weights=True)
+    assert a.shape == (B, 36 * D) and torch.equal(a[:, :22 * D], b)
+    assert int(torch.count_nonzero(a[:, 22 * D:])) == 0
+    tr = v11.trace
+    for k in CONTRACT_KEYS:
+        assert k in tr, k
+    C = len(tr['ksp11_kind'])
+    assert tr['ksp11_gates'].tolist() == [0.0, 0.0] and np.allclose(tr['ksp11_g'], 1 / (1 + np.exp(2.0)), atol=1e-6)
+    assert tr['ksp11_kappa'].shape == (B, C) and tr['ksp11_m'].shape == (B, C, 2)
+    assert tr['ksp11_attn_kind'].shape == (B, 7) and np.allclose(tr['ksp11_attn_kind'].sum(1), 1.0, atol=1e-4)
+    kinds = [KF.KINDS[int(k)] for k in tr['ksp11_kind']]
+    assert kinds.count('grasp') == 1 and kinds.count('release') == 1
+    assert kinds.count('random') == expected_random(tr) and 'first' in kinds and 'last' in kinds
+    assert isinstance(tr['ksp11_n_transit'], int) and tr['ksp11_n_transit'] >= 1
+    info = v11.compiled_info['ksp11']
+    assert info['C'] == C and info['C_wrist'] == 2 and sorted(s for s in info['native_steps'] if s is not None) == [25, 105]
+    with torch.no_grad():                                   # non-zero gates: the slow slots appear, L2 unchanged
+        v11.ksp11_slow.a_1.fill_(0.5)
+        v11.ksp11_slow.a_2.fill_(0.5)
+        a2, _ = v11(dict(obs))
+    assert torch.equal(a2[:, :22 * D], b) and float(a2[:, 22 * D:].abs().max()) > 0
+
+
+def test_prompt_compiles_the_key_frames_once_per_rollout():
+    enc = _eval(build(KSP11ObsEncoder, {}))
+    calls = dict(compile=0, phi=0)
+    oc, op = enc._compile_keyframes, enc._phi
+
+    def c(*a, **k):
+        calls['compile'] += 1
+        return oc(*a, **k)
+
+    def p(*a, **k):
+        calls['phi'] += 1
+        return op(*a, **k)
+    enc._compile_keyframes, enc._phi = c, p
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+        for _ in range(3):
+            out, _ = enc(dict(obs))
+    assert calls == dict(compile=1, phi=2 + 3 * 2) and out.shape == (B, 36 * D)
+
+
+@pytest.mark.parametrize('budget,pooled', [(196, True), (100000, False)])
+def test_budget_rule_in_the_encoder(budget, pooled):
+    enc = _eval(build(KSP11ObsEncoder, dict(patch_budget=budget)))
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+        out, _ = enc(dict(obs))
+    info = enc._cache['kf']['info']
+    assert info['budget'] is pooled and info['grid'] == (7 if pooled else 14)
+    assert info['tokens'] == (info['C'] + info['C_wrist']) * info['grid'] ** 2
+    assert enc._cache['kf']['views'][0]['N_p'] == info['grid'] ** 2 and bool(enc.trace['ksp11_budget']) is pooled
+    assert torch.isfinite(out).all()
+
+
+def test_augmented_prompt_maps_events_through_src_map_and_metadata_fallback():
+    enc = _eval(build(KSP11ObsEncoder, {}))
+    src = np.array([0, 1, 1, 1, 2, 3, 4, 5])                # a pause repeats source chunk 1
+    prompt, obs = inputs(events=[(25, 'grasp'), (65, 'release'), (150, 'grasp')], src_map=src)
+    with torch.no_grad():
+        enc.prompt(prompt)
+    info = enc._cache['kf']['info']
+    nat = {s: ch for s, ch, k in zip(info['native_steps'], info['chunks'], info['kinds']) if s is not None}
+    assert nat == {25: 1, 65: 5}                            # source chunk 3 -> prompt chunk 5; chunk 7 absent -> skipped
+    assert info['n_events'] == 3 and info['n_events_used'] == 2
+    blk = dict(prompt['metadata']['ksp11_kf'])
+    blk.pop('src_map')
+    prompt['metadata'] = dict(prompt['metadata'], ksp11_kf=blk, ksp9_src_chunk=torch.as_tensor(src))
+    enc.reset()
+    with torch.no_grad():
+        enc.prompt(prompt)
+    assert enc._cache['kf']['info']['native_steps'] == info['native_steps']
+
+
+def test_missing_block_or_seed_is_an_error():
+    enc = _eval(build(KSP11ObsEncoder, {}))
+    prompt, obs = inputs(kf=False)
+    with pytest.raises(ValueError, match='ksp11_kf'):
+        with torch.no_grad():
+            enc.prompt(prompt)
+    enc.reset()
+    prompt, obs = inputs(seed=True)
+    prompt['metadata']['ksp11_kf'].pop('seed')
+    with pytest.raises(ValueError, match='seed'):
+        with torch.no_grad():
+            enc.prompt(prompt)
+    enc0 = _eval(build(KSP11ObsEncoder, dict(kf_random=0)))
+    with torch.no_grad():
+        enc0.prompt(prompt)                                 # no random controls: no seed needed
+    assert 'random' not in enc0._cache['kf']['info']['kinds']
+
+
+def test_slow_off_is_exactly_l2():
+    off = build(KSP11ObsEncoder, dict(slow='off'))
+    assert off.ksp11_spatial is None and off.ksp11_slow is None and not off.ksp11_parameter_names()
+    assert tuple(off.output_shape()) == (1, 22 * D) and off.cond_layout() == dict(l2=22 * D, slow=0, explicit=0)
+    l2 = build(KSP10ObsEncoder, l2_view())
+    l2.load_state_dict(off.state_dict(), strict=True)
+    _eval(off)
+    _eval(l2)
+    prompt, obs = inputs(kf=False)                          # slow off needs no key-frame block
+    with torch.no_grad():
+        off.prompt(prompt)
+        a, _ = off(dict(obs))
+        l2.prompt(prompt)
+        b, _ = l2(dict(obs))
+    assert torch.equal(a, b)
+    po, pl = _policy(build(KSP11ObsEncoder, dict(slow='off'), p_drop=0.1)), _policy(build(KSP10ObsEncoder, l2_view(), p_drop=0.1))
+    po.load_state_dict(pl.state_dict(), strict=True)
+    po.train()
+    pl.train()
+    batch = _batch()
+    torch.manual_seed(5)
+    la = pl.compute_loss(batch)
+    torch.manual_seed(5)
+    lb = po.compute_loss(batch)
+    assert torch.equal(la, lb)
+
+
+# ------------------------------------------------------------------------------------------------ training
+def test_l2_regression_at_fresh_init_cond_loss_and_rng_isolation():
+    """P7 / spec §3.5: slow on, a_1 = a_2 = 0: cond = [L2 cond ; zeros], loss = L2's (U-Net cond columns copied), and
+    the global RNG stream after the step is L2's (the slow path draws from its own stream)."""
+    v11 = build(KSP11ObsEncoder, {}, p_drop=0.1)
+    l2 = build(KSP10ObsEncoder, l2_view(), p_drop=0.1)
+    l2.load_state_dict(shared_state(v11), strict=True)
+    p11, p2 = _policy(v11), _policy(l2)
+    copy_l2_unet(p2, p11)
+    conds = {}
+    for name, p in (('l2', p2), ('v11', p11)):
+        orig = p.diffusion_loss
+        p.diffusion_loss = (lambda o, nm: (lambda cond, native: (conds.__setitem__(nm, cond.detach().clone()),
+                                                                 o(cond, native))[1]))(orig, name)
+        p.train()
+    batch = _batch()
+    torch.manual_seed(7)
+    la = p2.compute_loss(batch)
+    ra = torch.rand(4)
+    torch.manual_seed(7)
+    lb = p11.compute_loss(batch)
+    rb = torch.rand(4)
+    # the cond is compared exactly below; the loss differs only by the GEMM accumulation over a longer cond (zero
+    # columns): fp32 relative 1e-5
+    assert torch.allclose(la, lb, rtol=1e-5, atol=0), (float(la), float(lb))
+    assert torch.equal(ra, rb)
+    assert conds['v11'].shape == (B, 36 * D) and torch.equal(conds['v11'][:, :22 * D], conds['l2'])
+    assert int(torch.count_nonzero(conds['v11'][:, 22 * D:])) == 0
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason='CUDA bf16 check')
+def test_l2_regression_bf16_cuda():
+    v11 = build(KSP11ObsEncoder, {}, p_drop=0.1)
+    l2 = build(KSP10ObsEncoder, l2_view(), p_drop=0.1)
+    l2.load_state_dict(shared_state(v11), strict=True)
+    p11, p2 = _policy(v11).cuda(), _policy(l2).cuda()
+    copy_l2_unet(p2, p11)
+    p11.train()
+    p2.train()
+    from behavior_prompting.common.pytorch_util import move_batch_to_device
+    batch = move_batch_to_device(_batch(), torch.device('cuda'))
+    with torch.autocast('cuda', dtype=torch.bfloat16), torch.no_grad():
+        torch.manual_seed(7)
+        la = float(p2.compute_loss(batch))
+        torch.manual_seed(7)
+        lb = float(p11.compute_loss(batch))
+    assert abs(la - lb) / max(abs(la), 1e-12) <= 2e-2
+
+
+def test_forward_train_reaches_every_parameter_and_logs_the_diagnostics():
+    enc = build(KSP11ObsEncoder, {}, p_drop=0.1)
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    recs = []
+    pol._log = recs.append
+    loss = pol.compute_loss(_batch(src_in_block=False))     # src_map from ksp9_src_chunk (KSP11Policy)
+    loss.backward()
+    assert torch.isfinite(loss)
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]                            # DDP: every trainable parameter is reached
+    assert not any(p.requires_grad for p in enc.ksp11_spatial.parameters())
+    assert not any(p.requires_grad for p in enc.ksp9_world_vit.parameters())
+    assert float(enc.ksp11_slow.a_1.grad.abs()) > 0 and float(enc.ksp11_slow.a_2.grad.abs()) > 0
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert abs(rec['loss'] - rec['l_diff']) < 1e-9                       # L_diff only
+    assert rec['ksp11_gamma_1'] == 0.0 and rec['ksp11_a_2'] == 0.0 and rec['ksp11_n_transit'] >= 0
+    assert 'ksp11_g_first' in rec and 'ksp11_kappa_grasp' in rec and 'ksp11_attn_grasp' in rec
+    assert 'ksp11_budget' in rec and rec['ksp11_C'] >= 4
+
+
+def test_optimizer_groups_cover_every_parameter_once():
+    enc = build(KSP11ObsEncoder, {})
+    pol = _policy(enc, norm=False)
+    groups = enc.get_optim_groups(lr=1e-4, weight_decay=1e-6)
+    ids = [id(p) for g in groups for p in g['params']]
+    assert len(ids) == len(set(ids))
+    want = {id(p) for n, p in enc.named_parameters() if not n.endswith('_dummy_variable')}   # BPP's frozen dummies
+    assert want <= set(ids)
+    assert {id(p) for p in enc.ksp11_spatial.parameters()} <= set(ids)                      # frozen Phi included
+    no_decay = {id(p) for g in groups if g['weight_decay'] == 0.0 for p in g['params']}
+    s = enc.ksp11_slow
+    for p in (s.a_1, s.a_2, s.readout.log_tau, s.readout.alpha, s.readout.beta, s.perceiver.queries,
+              s.tokenizer.E_type.weight, s.tokenizer.E_view.weight, s.gate.mlp[-1].bias):
+        assert id(p) in no_decay
+    assert id(s.tokenizer.W_in.weight) not in no_decay
+    from behavior_prompting.train_network.utils.training_utils import validate_optimizer_parameters
+    opt = pol.get_optimizer(lr=1e-4, weight_decay=1e-6, betas=[0.95, 0.999])
+    validate_optimizer_parameters(opt, pol)
+
+
+VARIANTS = dict(gate_one=dict(gate_init='one', cand_gate='off'), no_explicit=dict(explicit_readout='off'),
+                no_footprint=dict(footprint_prior='off'), no_rope_m=dict(matcher_rope='off'),
+                no_wrist=dict(kf_wrist='none'), synthicl=dict(explicit_readout='off', footprint_prior='off',
+                                                              cand_gate='off', matcher_rope='off'),
+                m3=dict(matcher_layers=3), dinov2=dict(spatial_backbone='dinov2_b14', spatial_input=196),
+                wrist_all=dict(kf_wrist='all'))
+
+
+@pytest.mark.parametrize('name', sorted(VARIANTS))
+def test_ablation_variants_build_and_read(name):
+    enc = _eval(build(KSP11ObsEncoder, VARIANTS[name]))
+    s = enc.ksp11_slow
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+        out, _ = enc(dict(obs))
+    assert out.shape == (B, 36 * D) and torch.isfinite(out).all()
+    extra = out[:, 22 * D:]
+    R = out[:, 26 * D:]
+    info = enc._cache['kf']['info']
+    if name == 'gate_one':
+        assert not s.gated and s.gate is None and float(extra.abs().max()) > 0
+        assert 'ksp11_slow.a_1' not in dict(enc.named_parameters())
+    else:
+        assert float(extra.abs().max()) == 0.0
+    if name in ('no_explicit', 'synthicl'):
+        assert s.readout is None and float(R.abs().max()) == 0.0 and float(s.a_2) == 0.0
+    if name in ('no_footprint', 'synthicl'):
+        assert s.tokenizer.MLP_fp is None and (s.readout is None or float(s.readout.alpha) == 0.0)
+    if name in ('no_rope_m', 'synthicl'):
+        assert all(b.cross.rope is None for b in s.matcher.blocks)
+    if name == 'no_wrist':
+        assert info['C_wrist'] == 0 and not enc.wrist_on
+    if name == 'wrist_all':
+        assert info['C_wrist'] == info['C']
+    if name == 'm3':
+        assert len(s.matcher.blocks) == 3
+    if name == 'dinov2':
+        assert enc.ksp11_spatial.input_size == 196
+
+
+def test_warm_start_from_an_l2_like_checkpoint(tmp_path):
+    dill = pytest.importorskip('dill')
+    try:
+        from omegaconf import OmegaConf
+        from ksp11.workspace import warm_start_ksp11
+    except ImportError as exc:
+        pytest.skip(str(exc))
+    p2 = _policy(build(KSP10ObsEncoder, l2_view()), norm=False)
+    cfg = OmegaConf.create(dict(model=dict(obs_encoder=dict(ksp9=dict(world_proj='fixed')), ksp9_train=dict(stage=0))))
+    torch.save(dict(cfg=cfg, state_dicts=dict(model=p2.state_dict())), tmp_path / 's0.ckpt', pickle_module=dill)
+    enc = build(KSP11ObsEncoder, {})
+    p11 = _policy(enc, norm=False)
+    rep = warm_start_ksp11(p11, tmp_path / 's0.ckpt')
+    assert rep['new_keys']['ksp11_slow'] > 0 and rep['new_keys']['ksp11_spatial'] > 0 and not rep['unexpected']
+    assert rep['reshaped_reinitialised'] and all(k.startswith('model.') for k in rep['reshaped_reinitialised'])
+    assert rep['cond_layout'] == enc.cond_layout() and rep['spatial_backbone']['weights_loaded']
+    assert not any(p.requires_grad for p in enc.ksp11_spatial.parameters()) and enc.ksp11_slow.a_1.requires_grad
+    sd2 = p2.state_dict()
+    for k, v in p11.state_dict().items():
+        if k.startswith('obs_encoder.') and not k.startswith('obs_encoder.ksp11_') and k in sd2 and hasattr(v, 'shape'):
+            assert torch.equal(v, sd2[k]), k
+
+
+def test_summarize_trace11_on_a_real_trace():
+    enc = _eval(build(KSP11ObsEncoder, {}))
+    prompt, obs = inputs()
+    rows = []
+    with torch.no_grad():
+        enc.prompt(prompt)
+        for _ in range(3):
+            enc(dict(obs))
+            rows.append(dict(enc.trace))
+    arr = TR.summarize_trace11([0, 12, 24], rows, 1)
+    C = len(arr['kind'])
+    assert arr['gates'].shape == (3, 2) and arr['kappa'].shape == (3, C) and arr['m'].shape == (3, C, 2)
+    assert arr['attn_kind'].shape == (3, 7)
+    s = TR.trace_summary11(arr, inserted=np.zeros(N_CHUNKS, bool))
+    assert s['calls'] == 3 and s['n_candidates'] == C and s['count_by_kind']['random'] == expected_random(rows[0])
+    assert s['g_by_kind']['grasp'] == pytest.approx(0.1192, abs=1e-3) and s['attn_mass_by_kind'] is not None
+    assert s['n_inserted_candidates'] == 0 and s['g_inserted'] is None
+
+
+@pytest.mark.parametrize('path', sorted(CONFIGS.glob('ksp11_*.yaml')), ids=lambda p: p.stem)
+def test_every_shipped_ksp11_config_builds_and_reads(path):
+    yaml = pytest.importorskip('yaml')
+    cfg = yaml.safe_load(path.read_text())['encoder']
+    enc = _eval(build(KSP11ObsEncoder, cfg, small=False))
+    lay = enc.cond_layout()
+    assert tuple(enc.output_shape()) == (1, sum(lay.values()))
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+        out, _ = enc(dict(obs))
+    assert out.shape == (B, sum(lay.values())) and torch.isfinite(out).all()
+    if enc.slow and C11.gates_learnable(enc.ksp11_cfg):
+        assert float(out[:, lay['l2']:].abs().max()) == 0.0

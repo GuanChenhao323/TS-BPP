@@ -35,6 +35,7 @@ def _install_stubs():
         leaves = {"behavior_prompting.common.replay_buffer": {"ReplayBuffer": type("ReplayBuffer", (), {})},
                   "behavior_prompting.train_network.model.common.rotation_transformer":
                       {"RotationTransformer": type("RotationTransformer", (), {})},
+                  "behavior_prompting.train_network.dataset.base_dataset": {"BaseDataset": type("BaseDataset", (), {})},
                   "behavior_prompting.train_network.dataset.libero_replay_image_dataset":
                       {"LiberoReplayImageDataset": type("LiberoReplayImageDataset", (), {})}}
         for leaf, attrs in leaves.items():

@@ -1,0 +1,209 @@
+"""v11 key-frame candidates, augmentation map, dedup, footprints, explicit-slot rule, ksp11_kf block (numpy only)."""
+import hashlib
+
+import numpy as np
+import pytest
+
+from ksp11 import keyframes as KF
+
+
+def chain_layout(n=20):
+    """Two-step Chain-like prompt: plateau 0 (0-3), transit (4-7), plateau 1 (8-11), transit (12-15), plateau 2 (16-19)."""
+    phase = np.zeros(n, np.int64)
+    phase[4:8] = 1
+    phase[12:16] = 1
+    kk = np.zeros(n, np.int64)
+    kk[8:16] = 1
+    kk[16:] = 2
+    rho = np.zeros(n)
+    rho[4:8] = [0.2, 0.4, 0.6, 0.8]
+    rho[12:16] = [0.1, 0.3, 0.6, 0.9]
+    return phase, kk, rho
+
+
+EVENTS = [(70, 'grasp'), (165, 'release'), (225, 'grasp'), (330, 'release')]     # chunks 3, 8, 11, 16
+
+
+def test_gripper_event_steps_wrap_oracle_events():
+    w = np.full(400, 0.08)
+    w[50:60] = np.linspace(0.08, 0.01, 10)
+    w[60:150] = 0.01
+    w[150:160] = np.linspace(0.01, 0.08, 10)
+    w[160:] = 0.08
+    ev = KF.gripper_event_steps(w, 0.01)
+    assert [k for _, k in ev] == ['grasp', 'release']
+    assert 48 <= ev[0][0] <= 52 and 148 <= ev[1][0] <= 152
+    q = np.stack([w / 2, -w / 2], 1)                   # finger qpos (T, 2) -> width q0 - q1
+    assert np.allclose(KF.gripper_width(q), w)
+    assert KF.gripper_event_steps(np.full(10, 0.08)) == []
+
+
+def test_chain_example_ten_candidates_plus_two_random():
+    phase, kk, rho = chain_layout()
+    c = KF.candidates(20, 20, phase, kk, rho, EVENTS, None, np.random.default_rng(0), 2)
+    cnt = KF.count_kinds(c)
+    assert cnt == dict(grasp=2, release=2, transit_start=2, transit_end=2, first=1, last=1, random=2)
+    assert len(c) == 12
+    by = {(x['kind'], x['chunk']) for x in c}
+    assert {('grasp', 3), ('release', 8), ('grasp', 11), ('release', 16)} <= by
+    assert {('transit_start', 4), ('transit_end', 8), ('transit_start', 12), ('transit_end', 16)} <= by
+    assert {('first', 0), ('last', 19)} <= by
+    nat = [x for x in c if x['is_native']]
+    assert sorted(x['step'] for x in nat) == [70, 165, 225, 330] and all(x['kind'] in KF.NATIVE_KINDS for x in nat)
+    assert all(x['step'] is None for x in c if not x['is_native'])
+    used = {x['chunk'] for x in c if x['kind'] != 'random'}
+    rnd = [x['chunk'] for x in c if x['kind'] == 'random']
+    assert len(set(rnd)) == 2 and not set(rnd) & used
+    # coordinates: p = k + rho of the chunk; a transit end takes the next plateau's integer
+    p = {(x['kind'], x['chunk']): x['p'] for x in c}
+    assert p[('transit_start', 4)] == pytest.approx(0.2) and p[('transit_end', 8)] == 1.0
+    assert p[('transit_start', 12)] == pytest.approx(1.1) and p[('transit_end', 16)] == 2.0
+    assert p[('grasp', 3)] == 0.0 and p[('release', 8)] == 1.0 and p[('last', 19)] == 2.0
+    assert [x['transit'] for x in c if x['kind'].startswith('transit')] == [0, 0, 1, 1]
+    # time order (chunk, priority)
+    order = [(x['chunk'], KF.PRIORITY[x['kind']]) for x in c]
+    assert order == sorted(order)
+    # deterministic given the rng; the eval seed is sha256(prompt uid)
+    c2 = KF.candidates(20, 20, phase, kk, rho, EVENTS, None, np.random.default_rng(0), 2)
+    assert [(x['kind'], x['chunk']) for x in c] == [(x['kind'], x['chunk']) for x in c2]
+
+
+def test_augmentation_map_with_duplicated_and_missing_chunks():
+    phase, kk, rho = np.zeros(8, np.int64), np.zeros(8, np.int64), np.zeros(8)
+    phase[3:5] = 1
+    kk[5:] = 1
+    rho[3:5] = [0.3, 0.7]
+    # pause: source chunk 1 shown three times; speed-up: source chunk 4 skipped
+    src = np.array([0, 1, 1, 1, 2, 3, 5, 6])
+    ev = [(25, 'grasp'), (85, 'release'), (110, 'grasp')]       # source chunks 1, 4 (absent), 5
+    c = KF.candidates(8, 20, phase, kk, rho, ev, src, None, 0)
+    nat = [(x['kind'], x['chunk'], x['step']) for x in c if x['is_native']]
+    assert nat == [('grasp', 1, 25), ('grasp', 6, 110)]       # first prompt chunk of the source chunk; absent skipped
+    assert all(x['kind'] != 'random' for x in c)
+    with pytest.raises(ValueError):
+        KF.candidates(8, 20, phase, kk, rho, ev, src[:5], None, 0)
+
+
+def test_dedup_by_frame_identity_and_priority():
+    phase = np.array([1, 1, 0, 0, 0, 1, 1], np.int64)        # transits at both ends (rule test; HSMM never does this)
+    kk = np.array([0, 0, 1, 1, 1, 1, 1], np.int64)
+    rho = np.array([0.4, 0.8, 0, 0, 0, 0.3, 0.6])
+    ev = [(41, 'grasp'), (41, 'grasp'), (45, 'release')]      # duplicate native frame -> once
+    c = KF.candidates(7, 20, phase, kk, rho, ev, None, np.random.default_rng(1), 5)
+    kinds = [(x['kind'], x['chunk']) for x in c]
+    assert ('transit_start', 0) in kinds and ('first', 0) not in kinds          # transit beats first on chunk 0
+    assert ('transit_end', 6) in kinds and ('last', 6) not in kinds             # run at the end: end = e
+    assert sum(1 for x in c if x['kind'] == 'grasp') == 1 and ('release', 2) in kinds
+    # the native event frame and the 1 Hz frame of the same chunk are different frames: both kept
+    assert ('transit_end', 2) in kinds and ('grasp', 2) in kinds
+    rnd = [x['chunk'] for x in c if x['kind'] == 'random']
+    assert sorted(rnd) == [1, 3, 4]                           # only the unused chunks, never more than exist
+    assert len({KF._identity(x) for x in c}) == len(c)
+
+
+def test_footprints_normalised_floored_and_uniform_elsewhere():
+    phase, kk, rho = chain_layout()
+    c = KF.candidates(20, 20, phase, kk, rho, EVENTS, None, np.random.default_rng(0), 2)
+    g = np.random.default_rng(3)
+    Wp = g.normal(size=(20, 196, 16))
+    Wp[4:9, 50:60] += np.arange(5)[:, None, None] * 3.0      # the first transit moves patches 50-59
+    D = KF.patch_change_norms(Wp)
+    assert D.shape == (19, 196)
+    F = KF.footprints(D, c, phase)
+    assert F.shape == (12, 196) and F.dtype == np.float32
+    assert np.allclose(F.sum(1), 1.0, atol=1e-5)
+    for j, x in enumerate(c):
+        if x['kind'].startswith('transit'):
+            assert F[j].min() >= 0.1 * F[j].max() - 1e-7
+            if x['transit'] == 0:
+                assert F[j, 50:60].mean() > 2 * np.delete(F[j], range(50, 60)).mean()
+        else:
+            assert np.allclose(F[j], 1.0 / 196)
+    t0 = [j for j, x in enumerate(c) if x['transit'] == 0]
+    assert np.allclose(F[t0[0]], F[t0[1]])                   # start and end share the transit's footprint
+    assert np.allclose(KF.footprints(None, c, phase), 1.0 / 196)
+    Fp = KF.pool_footprints(F)
+    assert Fp.shape == (12, 49) and np.allclose(Fp.sum(1), 1.0, atol=1e-5)
+    assert np.allclose(Fp[[j for j, x in enumerate(c) if x['kind'] == 'first'][0]], 1.0 / 49)
+
+
+def test_sinusoidal_2d_and_centres():
+    xy = KF.patch_centres(14)
+    assert xy.shape == (196, 2) and np.allclose(xy[0], [0.5 / 14, 0.5 / 14]) and np.allclose(xy[1], [1.5 / 14, 0.5 / 14])
+    pe = KF.sinusoidal_2d_np(14, 384)
+    assert pe.shape == (196, 384) and np.isfinite(pe).all() and len({tuple(np.round(r, 6)) for r in pe}) == 196
+    pe7 = KF.sinusoidal_2d_np(7, 384)
+    # the pooled cell (r, c) sits at full-grid position (2r + 0.5, 2c + 0.5): between full patches 2c and 2c + 1
+    q = 384 // 4
+    omega = 1.0 / 10000.0 ** (np.arange(q) / q)
+    assert np.allclose(pe7[0, :q], np.sin(0.5 * omega), atol=1e-6)
+    assert np.allclose(pe7[8, 2 * q:3 * q], np.sin(2.5 * omega), atol=1e-6)      # cell (1, 1): x = 2.5
+    with pytest.raises(ValueError):
+        KF.sinusoidal_2d_np(14, 30)
+
+
+def test_select_explicit_np():
+    kinds = np.array([KF.type_index(k) for k in ('grasp', 'grasp', 'transit_start', 'random', 'random', 'first')])
+    kappa = np.array([[0.2, 0.5, 0.9, 0.3, 0.1, 0.4], [0.6, 0.1, 0.2, 0.0, 0.0, 0.9]])
+    g = np.array([1.0, 0.5, 1.0, 1.0, 1.0, 1.0])
+    r = np.arange(2 * 6 * 3, dtype=np.float64).reshape(2, 6, 3)
+    slots, valid, chosen = KF.select_explicit_np(kinds, kappa, g, r)
+    assert slots.shape == (2, 5, 3) and valid.tolist() == [[True, False, True, False, True]] * 2
+    assert chosen.tolist() == [[1, -1, 2, -1], [0, -1, 2, -1]]       # kappa * g: 0.25 > 0.2 ; 0.6 > 0.05
+    assert np.allclose(slots[0, 0], r[0, 1]) and np.allclose(slots[0, 1], 0) and np.allclose(slots[0, 3], 0)
+    assert np.allclose(slots[0, 4], (0.3 * r[0, 3] + 0.1 * r[0, 4]) / 0.4)
+    assert np.allclose(slots[1, 4], 0.0)                              # no random mass: zero summary (eps guard)
+
+
+def test_kind_table_and_seed_and_event_block():
+    assert KF.KINDS == ('grasp', 'release', 'transit_start', 'transit_end', 'first', 'last', 'random', 'query')
+    assert [KF.type_index(k) for k in KF.KINDS] == list(range(8))
+    uid = 'chain::task_a::demo_3'
+    want = np.random.default_rng(int.from_bytes(hashlib.sha256(uid.encode()).digest()[:8], 'little'))
+    got = KF.rng_from_seed(KF.seed_from_uid(uid))
+    assert np.array_equal(want.integers(0, 10 ** 9, 5), got.integers(0, 10 ** 9, 5))
+    av = np.random.default_rng(0).random((3, 3, 8, 8)).astype(np.float32)
+    wr = av[:, ::-1].copy()
+    blk = KF.pack_events([(70, 'grasp'), (165, 'release'), (225, 'grasp')], av, wr, seed=KF.seed_from_uid(uid),
+                         src_map=np.arange(5))
+    assert blk['agentview'].shape == (KF.N_KF_MAX, 3, 8, 8) and blk['valid'].sum() == 3
+    assert blk['src_chunk'][:3].tolist() == [3, 8, 11] and blk['kind'][3:].tolist() == [-1] * 5
+    assert np.array_equal(blk['wrist'][1], wr[1]) and np.allclose(blk['agentview'][3:], 0)
+    assert KF.unpack_events(blk) == [(70, 'grasp'), (165, 'release'), (225, 'grasp')]
+    many = [(20 * i, 'grasp' if i % 2 == 0 else 'release') for i in range(11)]
+    big = KF.pack_events(many, np.zeros((11, 3, 4, 4)), np.zeros((11, 3, 4, 4)), seed=np.zeros(8, np.uint8),
+                         n_detected=11)
+    assert big['valid'].all() and int(big['n_events'][0]) == 11      # truncated to N_KF_MAX, detected count kept
+    empty = KF.pack_events([], np.zeros((0, 3, 4, 4)), np.zeros((0, 3, 4, 4)), seed=np.zeros(8, np.uint8))
+    assert not empty['valid'].any() and KF.unpack_events(empty) == []
+
+
+def test_over_segmented_stage0_many_transit_runs_are_tolerated():
+    """Stage 0 splits a prompt with a mid-carry pause into extra plateaus (executor, 2026-10-18): more transit runs than
+    true events. Every run gives a start / end pair, frames stay unique, the count is reported, the budget decides."""
+    n = 30
+    phase = np.zeros(n, np.int64)
+    runs = [(2, 3), (6, 7), (9, 10), (13, 15), (18, 18), (21, 24), (27, 28)]
+    for s, e in runs:
+        phase[s:e + 1] = 1
+    kk = np.zeros(n, np.int64)
+    k = 0
+    for i in range(1, n):
+        if phase[i - 1] == 1 and phase[i] == 0:
+            k += 1
+        kk[i] = k
+    rho = np.where(phase == 1, 0.5, 0.0)
+    ev = [(45, 'grasp'), (205, 'release'), (310, 'grasp'), (530, 'release')]
+    c = KF.candidates(n, 20, phase, kk, rho, ev, None, np.random.default_rng(4), 2)
+    assert len(KF.transit_runs(phase)) == len(runs) == 7
+    cnt = KF.count_kinds(c)
+    assert cnt['transit_start'] == cnt['transit_end'] == 7 and cnt['random'] == 2
+    assert len({KF._identity(x) for x in c}) == len(c)                          # unique frames
+    assert [x['transit'] for x in c if x['kind'] == 'transit_start'] == list(range(7))
+    ends = {x['chunk'] for x in c if x['kind'] == 'transit_end'}
+    assert ends == {e + 1 for _, e in runs}
+    n_frames = len(c) + sum(1 for x in c if x['kind'] in KF.NATIVE_KINDS)        # + wrist frames
+    assert KF.budget(n_frames, 2048)                                             # 26 frames -> pooled to 7 x 7
+    D = np.abs(np.random.default_rng(5).normal(size=(n - 1, 196)))
+    F = KF.footprints(D, c, phase)
+    assert np.allclose(F.sum(1), 1.0, atol=1e-5)

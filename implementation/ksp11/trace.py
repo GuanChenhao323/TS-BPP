@@ -1,0 +1,112 @@
+"""KSP v11 slow-path trace summaries (pure numpy; CPU tests). Imported by ksp11.eval (attach_keyframes, engine).
+
+Per-call encoder trace (KSP11ObsEncoder._trace, batched over envs): ksp11_gates (2,) = (tanh a_1, tanh a_2), ksp11_a (2,),
+ksp11_g (C,), ksp11_kind (C,), ksp11_chunk (C,), ksp11_budget, ksp11_n_transit, ksp11_n_events, ksp11_kappa (B, C),
+ksp11_m (B, C, 2), ksp11_valid (B, 5), [ksp11_kappa_w (B, C_W), ksp11_m_w (B, C_W, 2), ksp11_valid_w], ksp11_attn_kind
+(B, 7) last-block cross-attention mass per candidate kind (agentview; heads and current patches averaged).
+summarize_trace11(t, rows, b) -> npz-ready arrays of env b (written as ksp11_<key>); trace_summary11(arr, ...) -> the
+JSON `ksp11_summary` of one trial (gates, per-kind mean g / kappa / attention mass incl. random, m statistics, budget
+frequency, candidate / transit-run counts, inserted-chunk statistics when prompt_inserted_chunks is known: a candidate is
+"inserted" if its prompt chunk is).
+"""
+
+from __future__ import annotations
+
+from typing import Dict, Optional, Sequence
+
+import numpy as np
+
+KIND_NAMES = ('grasp', 'release', 'transit_start', 'transit_end', 'first', 'last', 'random')   # = keyframes.KINDS[:-1]
+
+
+def _row(x, b):
+    a = np.asarray(x)
+    return a[b] if a.ndim >= 1 and a.shape[0] > b else a
+
+
+def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[str, np.ndarray]:
+    """rows[c] = encoder.trace of policy call c (batched over envs) -> arrays of env b. Prompt-level entries (g, kind,
+    chunk) are constant within a rollout and stored once (from the first call); per-call entries are stacked."""
+    keep = [i for i, r in enumerate(rows) if r.get('ksp11_gates') is not None]
+    t = np.asarray(t, np.int64)
+    out: Dict[str, np.ndarray] = dict(t=np.asarray([t[i] for i in keep if i < len(t)], np.int32))
+    rows = [rows[i] for i in keep]
+    if not rows:
+        return out
+    r0 = rows[0]
+    out['kind'] = np.asarray(r0['ksp11_kind'], np.int16)
+    out['chunk'] = np.asarray(r0['ksp11_chunk'], np.int32)
+    out['g'] = np.asarray(r0['ksp11_g'], np.float32)
+    out['budget'] = np.asarray([bool(r0['ksp11_budget'])])
+    out['n_transit'] = np.asarray([int(r0['ksp11_n_transit'])], np.int32)
+    out['n_events'] = np.asarray([int(r0.get('ksp11_n_events', 0))], np.int32)
+    out['gates'] = np.stack([np.asarray(r['ksp11_gates'], np.float32) for r in rows])          # (calls, 2)
+    for key, dt in (('kappa', np.float32), ('m', np.float32), ('kappa_w', np.float32), ('m_w', np.float32),
+                    ('attn_kind', np.float32), ('valid', bool), ('valid_w', bool)):
+        k = 'ksp11_' + key
+        if all(r.get(k) is not None for r in rows):
+            out[key] = np.stack([np.asarray(_row(r[k], b), dt) for r in rows])
+    return out
+
+
+def _mean_by_kind(values: np.ndarray, kinds: np.ndarray) -> Dict[str, Optional[float]]:
+    """values (..., C) -> {kind: mean over the candidates of that kind (and the leading axes)} (None when absent)."""
+    out = {}
+    for j, name in enumerate(KIND_NAMES):
+        sel = kinds == j
+        out[name] = round(float(np.mean(values[..., sel])), 5) if sel.any() and values.size else None
+    return out
+
+
+def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
+    """JSON summary of one trial's slow-path trace (written under `ksp11_summary`)."""
+    if 'gates' not in arr:
+        return dict(calls=0)
+    kinds = np.asarray(arr['kind'], np.int64)
+    g = np.asarray(arr['g'], np.float64)
+    out = dict(calls=int(len(arr['gates'])), n_candidates=int(len(kinds)), budget=bool(np.asarray(arr['budget'])[0]),
+               n_transit=int(np.asarray(arr['n_transit'])[0]), n_events=int(np.asarray(arr['n_events'])[0]),
+               gates_first=[round(float(x), 6) for x in arr['gates'][0]],
+               gates_last=[round(float(x), 6) for x in arr['gates'][-1]],
+               count_by_kind={name: int((kinds == j).sum()) for j, name in enumerate(KIND_NAMES)},
+               g_by_kind=_mean_by_kind(g, kinds))
+    if 'kappa' in arr:
+        kap = np.asarray(arr['kappa'], np.float64)                         # (calls, C)
+        out['kappa_by_kind'] = _mean_by_kind(kap, kinds)
+        out['kappa_last_by_kind'] = _mean_by_kind(kap[-1:], kinds)
+    if 'm' in arr:
+        m = np.asarray(arr['m'], np.float64)                               # (calls, C, 2)
+        out['m_mean'] = [round(float(x), 4) for x in m.mean((0, 1))]
+        out['m_std_over_calls'] = round(float(m.std(0).mean()), 5)
+        if len(m) > 1:
+            out['m_step_median'] = round(float(np.median(np.linalg.norm(np.diff(m, axis=0), axis=-1))), 5)
+    if 'kappa_w' in arr:
+        out['kappa_wrist_mean'] = round(float(np.mean(arr['kappa_w'])), 5) if np.asarray(arr['kappa_w']).size else None
+    if 'attn_kind' in arr:
+        at = np.asarray(arr['attn_kind'], np.float64)                      # (calls, 7)
+        out['attn_mass_by_kind'] = {name: round(float(at[:, j].mean()), 5) for j, name in enumerate(KIND_NAMES)}
+    if inserted is not None:
+        ins = np.asarray(inserted, bool).reshape(-1)
+        ch = np.asarray(arr['chunk'], np.int64)
+        on = (ch >= 0) & (ch < len(ins))
+        is_ins = np.zeros(len(ch), bool)
+        is_ins[on] = ins[ch[on]]
+        out['n_inserted_candidates'] = int(is_ins.sum())
+        out['g_inserted'] = round(float(g[is_ins].mean()), 5) if is_ins.any() else None
+        out['g_not_inserted'] = round(float(g[~is_ins].mean()), 5) if (~is_ins).any() else None
+        if 'kappa' in arr and is_ins.any():
+            out['kappa_inserted'] = round(float(np.asarray(arr['kappa'])[:, is_ins].mean()), 5)
+    return out
+
+
+def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:
+    """ksp11_* columns of a train log (ksp11_train_log.rank0.jsonl rows) -> {column: values} (figure 1 over training)."""
+    cols: Dict[str, list] = {}
+    for r in records:
+        for k, v in r.items():
+            if str(k).startswith('ksp11_') and isinstance(v, (int, float)) and v is not None:
+                cols.setdefault(k, []).append(float(v))
+    return cols
+
+
+__all__ = ['KIND_NAMES', 'summarize_trace11', 'trace_summary11', 'train_log_rows']

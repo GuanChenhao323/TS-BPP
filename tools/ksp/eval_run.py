@@ -93,6 +93,7 @@ def bddl_for(bpp_root: Path, hdf5: str) -> Path:
 
 BELIEF_MODES = ("filter", "off", "history")
 POLICY_KINDS = ("bpp", "ksp", "ksp7", "ksp9", "ksp10")   # ksp10 = a KSP9ObsEncoder subclass: every ksp9 path + ksp10 trace
+POLICY_KINDS += ("ksp11",)   # ksp11 = a KSP10ObsEncoder subclass: every ksp10 path + the ksp11_kf prompt block + ksp11 trace
 
 
 def ksp7_argument_errors(args):
@@ -340,6 +341,11 @@ def main(argv=None):
     args.policy_kind_requested = args.policy_kind
     if args.ksp10:
         args.policy_kind = "ksp9"
+    # v11: the encoder is a KSP10ObsEncoder subclass -> every ksp9 / ksp10 path applies (the ksp10 rules read its
+    # ksp10_cfg); the ksp11 engine adds its trace and the prompt carries the ksp11_kf key-frame block
+    args.ksp11 = args.policy_kind_requested == "ksp11"
+    if args.ksp11:
+        args.policy_kind = "ksp9"
 
     err = ksp7_argument_errors(args)
     if err:
@@ -453,6 +459,16 @@ def main(argv=None):
             if observed != args.checkpoint_sha256:
                 raise ValueError("checkpoint SHA256 differs from --checkpoint-sha256")
             run["checkpoint_sha256"] = observed
+        if args.ksp11:
+            # v11: load_policy resolves --state-key auto to the EMA weights only for the kinds it knows (and may not be
+            # edited); per-epoch ksp11 EMA checkpoints hold ONLY state_dicts['ema_model'] -> resolve it here
+            from ksp11 import eval as _k11e
+            peek = _k11e.peek_checkpoint(args.checkpoint)
+            _k11e.check_target(peek["target"])
+            args.state_key, why = _k11e.choose_state_key(args.state_key, peek["state_dicts"])
+            run["ksp11_load"] = dict(state_key=args.state_key, reason=why, state_dicts=peek["state_dicts"],
+                                     model_target=peek["target"])
+            print(f"ksp11: loading state_dicts[{args.state_key!r}] ({why})", flush=True)
         policy, cfg, load_info = lr.load_policy(args.policy_kind_requested, args.checkpoint, args.bpp_root,
                                                 state_key=args.state_key, ksp7_legacy_v75=bool(args.ksp7_legacy_v75))
         run["load"] = load_info
@@ -561,6 +577,21 @@ def main(argv=None):
                 from ksp10 import config as _C10
                 run["ksp10"] = dict(switches=_C10.switches(enc9.ksp10_cfg), world_branch=bool(enc9.world_branch),
                                     n_extra_query_tokens=int(enc9.n_extra_query))
+            if args.ksp11:
+                if not hasattr(enc9, "ksp11_cfg"):
+                    raise ValueError("--policy-kind ksp11 but the policy encoder is not a KSP11ObsEncoder")
+                from ksp10 import config as _C10
+                from ksp11 import config as _C11
+                from ksp11 import keyframes as _KF11
+                sp11 = getattr(enc9, "ksp11_spatial", None)
+                run["ksp11"] = dict(switches=_C11.switches(enc9.ksp11_cfg), ksp10_switches=_C10.switches(enc9.ksp10_cfg),
+                                    world_branch=bool(enc9.world_branch), n_extra_query_tokens=int(enc9.n_extra_query),
+                                    slow=bool(enc9.slow), wrist_key=getattr(enc9, "wrist_key", None),
+                                    cond_layout=enc9.cond_layout() if callable(getattr(enc9, "cond_layout", None)) else None,
+                                    n_kf_max=int(_KF11.N_KF_MAX), kf_grip_delta=float(enc9.ksp11_cfg["kf_grip_delta"]),
+                                    spatial_backbone=None if sp11 is None else dict(
+                                        name=getattr(sp11, "name", None), weights_file=getattr(sp11, "weights_file", None),
+                                        weights_loaded=getattr(sp11, "weights_loaded", None)))
             if args.ksp9_world_cache:
                 # FABLE-REVIEW 18: prompt side (cache) and the robot's online rows must share the frozen ViT and the
                 # patch space - refuse a cache whose signature differs from the model's
@@ -585,6 +616,9 @@ def main(argv=None):
         # ksp7: no chunk limit (ordinal ranks clamp at max_rank; n and K are recorded per trial)
         task_pe = args.policy_kind == "ksp9" and policy.obs_encoder.ksp9_cfg["prompt_pe"] == "task"
         if args.ksp10:                                  # v10: BPP's 50 slots only with rope off + prompt_pe absolute
+            from ksp10 import config as _C10
+            task_pe = not _C10.uses_absolute_slots(policy.obs_encoder.ksp10_cfg)
+        if args.ksp11:                                  # v11: the ksp10 rule on the encoder's ksp10 view (the L2 block)
             from ksp10 import config as _C10
             task_pe = not _C10.uses_absolute_slots(policy.obs_encoder.ksp10_cfg)
         max_chunks = None if (args.policy_kind == "ksp7" or task_pe) else (args.max_prompt_chunks or lr.max_prompt_chunks(policy))
@@ -720,6 +754,9 @@ def main(argv=None):
                         if args.ksp10:
                             from ksp10 import eval as k10e
                             k9e_engine = k10e.make_engine
+                        elif args.ksp11:                   # the ksp10 engine + res['ksp11'] (summarize_trace11)
+                            from ksp11 import eval as k11e
+                            k9e_engine = k11e.make_engine
                         else:
                             k9e_engine = k9e.make_engine
                         engine = k9e_engine(runner, policy, log_attention=args.log_attention,
@@ -783,6 +820,11 @@ def main(argv=None):
                                           f"fall back to mask + fill", flush=True)
                                 else:
                                     policy.obs_encoder.prompt_world = policy.normalize_world(pw, prompt_side=True)
+                            if args.ksp11:                 # v11: + the ksp11_kf key-frame block of the prompt demo
+                                prompt_batch, kf_info = ksp11_prompt_keyframes(policy, psource, p0, prompt_batch,
+                                                                               shape_meta["prompt_chunk_n_actions"])
+                                for p in batch:
+                                    p["ksp11_kf"] = kf_info
                     else:
                         items = [psource.build_item(p["cp"], [p["prompt_index"]] + ([p["partner"]] if p["partner"] is not None else []))
                                  for p in batch]
@@ -881,6 +923,24 @@ def build_prompt(psource, pidx, transform, tparams, args, oracle, keep_scores, t
             imgs = np.stack([acc[int(sv)]([int(f)])[key][0] for sv, f in zip(np.asarray(cp.sources), np.asarray(cp.frames))])
         cp = BL.dedup_static(cp, args.static_dedup, images=imgs, thr=args.static_dedup_thr)
     return cp, None, partner
+
+
+def ksp11_prompt_keyframes(policy, psource, plan, prompt_batch, chunk_n):
+    """--policy-kind ksp11: the finalised prompt dict + metadata['ksp11_kf'] (ksp11.eval.attach_keyframes: gripper
+    events of the plan's prompt demo on its full-rate width, the native frames through the rollout's own prompt accessor
+    (canonical_256 with --image-root), src_map of the plan's final ChunkedPrompt (transform / dedup / overlength
+    applied), seed sha256(prompt episode uid)) -> (prompt dict, JSON record of the block). Slow pathway off (= L2): the
+    prompt unchanged and None (the encoder never reads the block)."""
+    enc = policy.obs_encoder
+    if not getattr(enc, "slow", False):
+        return prompt_batch, None
+    from ksp11 import eval as k11e
+    pidx = int(plan["prompt_index"])
+    out = k11e.attach_keyframes(prompt_batch, k11e.source_accessor(psource, pidx), chunk_n=int(chunk_n),
+                                delta=float(enc.ksp11_cfg["kf_grip_delta"]), prompt_uid=str(plan["prompt_episode_uid"]),
+                                transform_cp=plan["cp"], world_key=enc.world_key, wrist_key=enc.wrist_key,
+                                read_wrist=bool(getattr(enc, "wrist_on", True)))
+    return out, k11e.kf_summary(out["metadata"][k11e.KF_META])
 
 
 def ksp9_prompt_masks(psource, cp, srcs, mask_key):
@@ -983,6 +1043,8 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
         meta["ksp7_prompt"] = plan["ksp7_prompt"]
     if plan.get("key_swap") is not None:
         meta["key_swap"] = dict(plan["key_swap"])
+    if plan.get("ksp11_kf") is not None:
+        meta["ksp11_kf"] = plan["ksp11_kf"]
     cp = plan.get("cp")
     if cp is not None:
         meta["transform"] = pt.transform_record(cp)
@@ -1063,6 +1125,11 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
         pert = log.get("perturbation") or {}
         if pert.get("triggered") and pert.get("trigger_step") is not None and "p_t" in k10:
             meta["ksp10_p_at_perturbation"] = p_at_step10(k10, int(pert["trigger_step"]))
+    if res.get("ksp11") is not None:
+        from ksp11.eval import trace_summary11
+        k11 = res["ksp11"]
+        meta["ksp11_summary"] = trace_summary11(k11, inserted=meta.get("prompt_inserted_chunks"))
+        arrays.update({f"ksp11_{k}": np.asarray(v) for k, v in k11.items()})
     if log.get("relocation") is not None:
         meta["relocation"] = log["relocation"]
     if res.get("ksp8") is not None:

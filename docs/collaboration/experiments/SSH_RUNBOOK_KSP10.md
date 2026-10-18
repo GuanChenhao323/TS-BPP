@@ -297,6 +297,96 @@ load: 14 (D1) + 4 (D2b) + 6 (D2c) = 24 cells × 500 episodes; nothing is trained
 finish; the two report files hold the full tables, the commands, the GPU sets and the prompt / init mappings. Start the
 status reply with the state of the Chain 7 ep and E_pooled runs (epoch, ETA, any issue files).
 
+### Phase 1e — KSP v11 (key-state dual-anchor; Fable 2026-10-18 PDT, PI-approved 09:37). Pre-empts Phase 1c items 3, 5, 7; Phase 1d keeps running
+**Trigger**: this section's commit on `cvpr27-v10` (message starts with `runbook Phase 1e`). Pull `cvpr27-v10` at or after it;
+make a fresh worktree. Read: `design/v11_spec.md` (all), `worklog/2026-10-18_opus_ksp11.md` (A, B, C sections: FABLE-REVIEW
+list, run commands), the ksp11 command appendix at the end of this file. Code: `implementation/ksp11/`, `tools/ksp11/`.
+**None of the ksp11 torch code has run anywhere yet** — Phase 0 is its first execution; expect engineering bugs
+(change policy as before: `ksp11 fix (engineering): …`, issue files `results/K11_P0_issue_<name>.md`). ksp9 / ksp10 /
+upstream stay untouched; `implementation/ksp11/` method files (`matcher.py`, `policy.py`, `keyframes.py` semantics,
+`config.py` defaults, `spatial.py` normalisation) are Fable's — the grey-zone rule applies (`# EXEC-FIX`, separate commit).
+**Follow-up commit** (`ksp11: tools C2`, expected on `cvpr27-v10` within ~2 h of the trigger): `tools/ksp11/checks/k11_regression.py`,
+`tools/ksp11/k11_gate_b.py`, `implementation/ksp11/tests/test_configs.py`, worklog section C2. Until it lands: do the weights
+report, Phase 0 items 1, 3, 4; item 2 (both regressions) the moment it lands — **Phase 1 / Phase 2 do not launch before item 2
+passes**. Re-run item 1 after the merge (test_configs.py is part of it).
+
+**Weights (before Phase 0).** `KSP11_SPATIAL_WEIGHTS` = the local DINOv3 timm file
+(`/data/guanchenhao/ts_bpp/weights/vit_base_patch16_dinov3.lvd1689m/model.safetensors`, relayed by the PI). Decision
+rules: (a) if the DINOv3 file has not arrived when Phase 0 is ready to start, fetch `timm/vit_base_patch14_dinov2.lvd142m`
+(Apache-2.0, ungated) over the local uplink, place it under `weights/vit_base_patch14_dinov2.lvd142m/`, and run EVERYTHING
+below with `spatial_backbone: dinov2_b14, spatial_input: 196` (= the `ksp11_dinov2.yaml` switches applied to each config
+by launch override; record it in every resolved config and report) until DINOv3 lands; (b) if the installed timm lacks
+`vit_base_patch16_dinov3` (needs ≥ 1.0.20), do NOT upgrade timm in the shared env — run on dinov2_b14 and report the
+timm version; (c) **the 7-ep main run uses whichever backbone is in place when it starts** and the other becomes a
+2-ep ablation later — do not hold the main run for the weights. Write `results/K11_P0_weights.md`: timm version per
+machine, which file loaded, 196 tokens confirmed, prefix count (DINOv3: 1 CLS + 4 registers).
+
+**Phase 0 — tests, regressions, smoke (1 GPU, ≤ 3 h).**
+1. `pytest -q implementation/ksp11/tests` (CPU parts + `test_ksp11_server.py` with `KSP11_SPATIAL_WEIGHTS` set so the
+   real-backbone test runs) and `implementation/ksp10/tests`, `ksp9/tests` (unchanged, must still pass).
+2. `tools/ksp11/checks/k11_regression.py` (both checks): `ksp11_l2_regression` — v11 (`ksp11_chain`, slow on, fresh init,
+   seed 0) vs `ksp10_L2_B_pooled` from the same Stage 0 init on fixed batches: the first `cond_layout()['l2']` dims equal
+   (bf16 2e-2 / fp32 1e-6), the rest exactly 0, loss equal after the U-Net cond-column copy; `ksp11_bpp_regression`
+   (all switches off) vs BPP R1. **Either failing = STOP** (method-equivalence bug: issue file; Fable / Opus fix).
+3. 5-step smoke of `ksp11_chain` on 1 GPU (`--smoke-steps 5`, `--init-checkpoint $S0_CHAIN`): `warm_start.json`
+   (new_keys: ksp10 / ksp11_slow / ksp11_spatial > 0; reshaped_reinitialised = U-Net cond tensors only; spatial_backbone
+   weights_loaded true; cond_layout), train log rows (`ksp11_C`, `ksp11_C_wrist`, `ksp11_tokens`, `ksp11_budget`,
+   `ksp11_n_transit`, `ksp11_g_*`, `ksp11_kappa_*`, `ksp11_a_1/a_2` = 0 at step 1, `ksp11_t_phi / t_matcher / t_readout`),
+   loss finite, peak memory. Step time vs L2 on the same card (target ≤ 1.35× BPP; > 1.6× = engineering flag, report).
+4. Eval plumbing (one task, 2 inits, `--policy-kind ksp11 --log-attention`, the smoke checkpoint): trial json carries
+   `ksp11_summary`, npz carries `ksp11_*` keys; `--prompt-transform pause_long` once (attach_keyframes under a transform).
+Report `results/K11_P0_phase0.md` (fixes table, EXEC-FIX table, numbers). Then Phase 1 and Phase 2 start **together**.
+
+**Phase 1 — the full-module screen the PI asked for (first free 6-GPU set; ws6 × 100 only; ≈ 4 h + evals).**
+`ksp11_chain` (slow on, all defaults), 2 epochs of the official 7-ep schedule, init = v92c Chain Stage 0, exactly the
+ladder's launch. Epoch-2 EMA → held-out Chain, 500 episodes each: **clean, P2 (8 cm), pause_long**, and **D2b farthest**
++ **D2b nearest** when the Phase 1d assignment JSONs exist (else skip, say so). `k11_gate_b.py run --name V11` → row
+with the slow-path statistics; references (2 ep Chain): L2 61.2 / P2 20.6 / pause 61.0, M0_tempo 60.0 / 18.6, BPP@256
+57.6 / 17.6. Full-schedule bars (K10_P1d_spatial.md, K11_P0_comb_baseline.md): Chain 7 ep BPP@256 81.8 / M0_tempo 79.4 /
+L2 81.6 (P2 22.2); Combination 13 ep BPP@256 61.4 / M0_tempo 73.0 / L2 66.4 (epoch 2: 32.6 / 36.2 / 46.6).
+From the train log: a_1 / a_2 over steps, g by kind (event kinds vs `random`), κ by kind, attention mass by kind, budget
+fraction, step time. Report `results/K11_P1_screen.md` **as soon as clean is in** (the other cells follow).
+Reading (for the report, not a stop rule): clean ≥ 59.2 and P2 ≥ 23 → the slow path is being used and helps; clean in
+[55.2, 59.2) → neutral at 2 ep (judge by the gates: if tanh(a_1), tanh(a_2) are still ≈ 0 the path has not switched on);
+clean < 55.2 → see Phase 2's stop rule.
+
+**Phase 2 — main runs (start the moment Phase 0 passes; do NOT wait for the Phase 1 evals).**
+1. `ksp11_chain` **7 epochs**, ws6 × 100, next free 6-GPU set, checkpoint selection by `unseen_test_mean_score` (BPP
+   protocol). **Stop rule**: if the Phase 1 epoch-2 clean comes in < 55.2 (L2 − 6) AND both gates are > 0.2 in
+   magnitude (the path switched on and hurt), stop this run and report; otherwise let it finish. Eval the selected
+   checkpoint: clean, P2, pause_long, speed_0.5, D2b nearest / farthest, relocation 0.05 → `results/K11_P2_main.md`
+   with L2 7 ep / BPP@256 / M0_tempo rows (Chain bars 81.6 / 81.8 / 79.4; the paper's bar is the best of the three).
+   Also evaluate the epoch-2 EMA of this run on clean (= a second sample of the Phase 1 screen; report both).
+2. `ksp11_combination` 13 ep on the following 6-GPU set (the Combination Stage 0 `k9_s0v92c_comb` and the baselines
+   exist: K11_P0_comb_baseline.md); evals on held-out Combination at the epoch-2 EMA (clean) and the epoch-13 EMA (clean,
+   P2, relocation 0.05) → `results/K11_P2_comb.md` with the BPP@256 61.4 / M0_tempo 73.0 / L2 66.4 rows. **The bar on
+   Combination is M0_tempo 73.0**, not BPP. Base question (Fable, after K11_P0_comb_baseline): the fast path L2 is level
+   with BPP@256 at 7 ep on Chain and 6.6 below M0_tempo on Combination; Phase 1 / 2 run as planned on the L2 base (the
+   code is L2-based, P7); any M0_tempo-base variant is a Fable decision after the 2-ep screen — do not start one yourself.
+3. World-view protocol (PI decision: non-privileged is the main protocol): the Stage 0 in use was fitted on the
+   robot-invisible render. Step 1 = evaluate the Phase 2 checkpoints additionally with `world_image: masked_plate`
+   (`--ksp9-plate-dilate-px 7`, online per-env plate) on clean + P2. There is no eval-time switch for this yet (the view is
+   read from the checkpoint's `ksp9_cfg`): add `--ksp9-world-image {invisible,masked_plate}` to `tools/ksp/eval_run.py`
+   (after `load_policy`: set `policy.obs_encoder.ksp9_cfg['world_image']`, record the override in `run.json`; the prompt-side
+   key swap to `agentview_plate_256` and the online plate then apply as for a plate-trained checkpoint) — a tools change,
+   separate `EXEC-FIX` commit, CPU test for the flag. If the swap costs ≤ 3 points, the plate numbers
+   are reported as the main protocol; if more, open `ksp11_chain_plate` (needs the plate Stage 0 `ksp9_stage0_plate`;
+   run it if absent, 20 min) as a 7-ep run on the next free set.
+
+**Phase 3 — spare GPUs, in this priority (each 2 ep, ws6 × 100, clean + P2; one 6-GPU set ≈ 4 h):**
+1. `ksp11_gate_one` (P7 necessity), 2. `ksp11_no_explicit`, 3. `ksp11_synthicl` (the SynthICL-style control),
+4. `ksp11_no_footprint`, 5. `ksp11_no_wrist`, 6. `ksp11_m3`, 7. the other backbone (`ksp11_dinov2` or DINOv3, whichever
+is not the main). Report `results/K11_P3_ablations.md` (one row per run, the V11 and L2 rows repeated).
+Eval-only cells on idle GPUs: (i) the C3 relocation curve for the v11 main checkpoint, 0.03 and 0.08 (0.05 is in
+Phase 2) → the D2c table of K10_P1d_spatial.md gains a v11 column; (ii) D1 `pause` and `mixed` only (the two types that
+hurt BPP@256: −13.0 / −20.0; M0_tempo is not hurt — K10_P1d_redundancy.md) for **L2 7 ep and the v11 main checkpoint**
+(ksp11 evals of the liberogen prompts go through `attach_keyframes` automatically; `--split train`); the other D1 types
+and D2a/b are not worth GPU time on v11 (D2b is flat for every model).
+
+**Reporting.** Post each gate / headline table the moment its cells finish; results files hold the full tables,
+commands, GPU sets and resolved configs. Start every status reply with: Chain 7 ep L2 result (when in), Phase 1d
+progress (D1 cells done / D2a numbers), weights state, then Phase 1e.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
@@ -476,3 +566,104 @@ $PY $CODE/tools/ksp9/k9_recovery_curve.py --eval-dir v10=$AUD/k10_P3/chain/P4 --
 $PY $CODE/tools/ksp10/k10_attention_fig.py --trial BPP=<bpp eval>/trials/<task>/init_007.json \
   --trial v10=$AUD/k10_P3/chain/P4/trials/<task>/init_007.json --out $AUD/k10_P3/figs --name p4_init007
 ```
+
+### ksp11 (Phase 1e) — commands (Fable 2026-10-18; code at `cvpr27-v10` ≥ the `runbook Phase 1e` merge commit)
+Same environment block as above (`$CODE` = a fresh worktree of `cvpr27-v10` at or after the trigger commit, e.g.
+`/home/guanchenhao/BPP_cvpr_k11`; `PYTHONPATH=$CODE/implementation:$CODE/tools:$BPP_ROOT`). ksp11 adds:
+```
+export KSP11_SPATIAL_WEIGHTS=/data/guanchenhao/ts_bpp/weights/vit_base_patch16_dinov3.lvd1689m/model.safetensors   # DINOv3 (PI relay)
+#   fallback (weights rule (a)/(b) of Phase 1e): /data/guanchenhao/ts_bpp/weights/vit_base_patch14_dinov2.lvd142m/model.safetensors
+#   + launch every config with the ksp11_dinov2 switches (spatial_backbone: dinov2_b14, spatial_input: 196) — for a one-off
+#   override copy the yaml (ksp11_<cfg>_dinov2.yaml) with ONLY those two keys changed; never edit the shipped yamls.
+# The preparation step pins the weights file by ABSOLUTE PATH + sha256 into resolved_config.yaml (--spatial-weights beats
+# encoder.spatial_weights beats $KSP11_SPATIAL_WEIGHTS); every machine that trains or evaluates the run must see that path.
+# `--policy-kind ksp11` accepts every --ksp9-* / ksp10 eval flag (perturbations, prompt transforms, --prompt-assignment,
+# --relocation, --ksp9-plate-dilate-px, --ksp9-time-inference, --log-attention). Trial json: ksp11_summary (+ ksp10_summary);
+# npz: ksp11_t / ksp11_kind / ksp11_chunk / ksp11_g / ksp11_gates / ksp11_budget / ksp11_n_transit / ksp11_n_events (+ kappa,
+# m, attn_kind when the readout / --log-attention provide them); metadata ksp11_kf = the key-frame block record (events,
+# src_chunks, seed). Train log: RUN/ksp11_train_log.rank0.jsonl (ksp11_a_1 / a_2, ksp11_gamma_1 / 2, ksp11_g_<kind>,
+# ksp11_kappa_<kind>, ksp11_attn_<kind>, ksp11_budget, ksp11_C, ksp11_C_wrist, ksp11_n_transit, ksp11_n_events,
+# ksp11_tokens, ksp11_t_phi / t_matcher / t_readout on profiled steps). Warm start: RUN/warm_start.json (new_keys by family,
+# reshaped_reinitialised, spatial_backbone.weights_loaded, cond_layout).
+```
+**Phase 0**
+```
+# 1. tests: CPU parts + the server file (KSP11_SPATIAL_WEIGHTS set -> the real-backbone test runs; report the count)
+cd $CODE/implementation && $PY -m pytest -q ksp11/tests ksp10/tests ksp9/tests ksp/tests/test_eval_run_ksp11.py \
+  ksp/tests/test_eval_ksp7.py ksp/tests/test_eval_pipeline.py ksp/tests/test_eval_libero_state.py
+# 2. regressions (tools/ksp11/checks/k11_regression.py lands with the `ksp11: tools C2` merge commit on cvpr27-v10 — if it is
+#    not there yet, do steps 3-4 + the weights report first and come back; Phase 1 / Phase 2 do NOT launch before both pass)
+$PY $CODE/tools/ksp11/train_ksp11.py --config ksp11_chain --suite chain --out $RUNS/k11_regression_l2 \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 1 --smoke-steps 5 \
+  --init-checkpoint $S0_CHAIN
+$PY $CODE/tools/ksp10/train_ksp10.py --config ksp10_L2_B_pooled --suite chain --out $RUNS/k11_regression_l2_twin \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 1 --smoke-steps 5 \
+  --init-checkpoint $S0_CHAIN
+$PY $CODE/tools/ksp11/train_ksp11.py --config ksp11_bpp_regression --suite chain --out $RUNS/k11_regression_bpp \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA --world-size 1 --smoke-steps 5
+$PY $CODE/tools/ksp11/checks/k11_regression.py --check l2 --run $RUNS/k11_regression_l2 --l2-run $RUNS/k11_regression_l2_twin \
+  --stage0-checkpoint $S0_CHAIN --out $AUD/k11_p0/regression_l2 --batches 3 --device cuda:<g>
+$PY $CODE/tools/ksp11/checks/k11_regression.py --check bpp --run $RUNS/k11_regression_bpp \
+  --r1-checkpoint <BPP R1 Chain latest.ckpt (the one k10_regression used)> --out $AUD/k11_p0/regression_bpp --batches 3 --device cuda:<g>
+#    -> k11_regression.json: passed true for BOTH; report cond_rel_maxabs (l2 dims), max |slow+explicit dims| (must be 0),
+#       loss_rel_diff, step_time_ratio. (exact flag spellings: the script's --help / worklog section C2.)  FAIL = STOP.
+# 3. 5-step smoke of ksp11_chain on 1 GPU (reuse $RUNS/k11_regression_l2 if you prepared it, else prepare the same way)
+CUDA_VISIBLE_DEVICES=<g> accelerate launch --num_processes 1 $CODE/tools/ksp11/train_ksp11.py --worker --out $RUNS/k11_regression_l2
+#    check warm_start.json, the train log keys listed above (ksp11_a_1 = ksp11_a_2 = 0 at the first logged step), loss finite,
+#    peak memory, step_seconds vs the L2 twin's smoke on the same card.
+# 4. eval plumbing (one task, 2 inits) + once under a prompt transform
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $RUNS/k11_regression_l2/checkpoints/latest.ckpt \
+  $EVAL_FLAGS --manifest <one held-out Chain manifest> --n-inits 2 --gpu <g> --log-attention --out $AUD/k11_p0/eval_smoke
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $RUNS/k11_regression_l2/checkpoints/latest.ckpt \
+  $EVAL_FLAGS --manifest <same manifest> --n-inits 2 --gpu <g> --log-attention --prompt-transform pause_long \
+  --out $AUD/k11_p0/eval_smoke_pause
+#    check: run.json has ksp11 (switches, cond_layout, spatial_backbone.weights_loaded true), trial json ksp11_summary +
+#    metadata ksp11_kf, npz ksp11_* keys; under pause_long the block's src_map is not the identity.
+```
+**Phase 1 (full-module 2-ep screen) and Phase 2 (7-ep main) — the ladder's launch with the ksp11 launcher**
+```
+# Phase 1: 2 epochs of the official schedule (--stop-after-epoch 2), one 6-GPU set
+$PY $CODE/tools/ksp11/train_ksp11.py --config ksp11_chain --suite chain --out $RUNS/k11_chain_ep2 \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 6 \
+  --init-checkpoint $S0_CHAIN --stop-after-epoch 2
+CUDA_VISIBLE_DEVICES=<6 free gpus> setsid nohup accelerate launch --num_processes 6 \
+  $CODE/tools/ksp11/train_ksp11.py --worker --out $RUNS/k11_chain_ep2 > $RUNS/k11_chain_ep2/train.out 2>&1 &
+# Phase 2: the 7-ep main run (no --stop-after-epoch), the next free 6-GPU set; per-epoch EMA checkpoints, offline selection
+$PY $CODE/tools/ksp11/train_ksp11.py --config ksp11_chain --suite chain --out $RUNS/k11_chain \
+  --bpp-root $BPP_ROOT --plan $CHAIN_PLAN --sidecar $CHAIN_SIDECAR --data-root $DATA256 --world-size 6 --init-checkpoint $S0_CHAIN
+# Combination (after S0_COMB + the BPP@256 Combination baseline exist):
+$PY $CODE/tools/ksp11/train_ksp11.py --config ksp11_combination --suite combination --out $RUNS/k11_comb \
+  --bpp-root $BPP_ROOT --plan $COMB_PLAN --sidecar $COMB_SIDECAR --data-root $DATA256 --world-size 6 --init-checkpoint $S0_COMB
+# evals (500 episodes per cell, any free GPU); CK = epoch_0002_ema.ckpt (Phase 1) / the selected EMA checkpoint (Phase 2)
+CK=$RUNS/k11_chain_ep2/checkpoints/epoch_0002_ema.ckpt
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --log-attention --out $AUD/k11_P1/V11/clean
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --log-attention --perturbation P2 --out $AUD/k11_P1/V11/P2
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --log-attention --prompt-transform pause_long --out $AUD/k11_P1/V11/pause_long
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --log-attention --prompt-transform speed_0.5 --out $AUD/k11_P1/V11/speed_0.5            # Phase 2 only
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --prompt-assignment <Phase 1d D2b nearest json> --label d2b_nearest --out $AUD/k11_P1/V11/d2b_nearest   # when the JSONs exist
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --prompt-assignment <Phase 1d D2b farthest json> --label d2b_farthest --out $AUD/k11_P1/V11/d2b_farthest
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --relocation --relocation-param distance_m=0.05 --label d2c_0.05 --out $AUD/k11_P2/V11/reloc_0.05      # Phase 2 only
+# world-view swap (Phase 2 item 3): the same checkpoint evaluated with the plate world image
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $CK $EVAL_FLAGS --manifest $CHAIN_TEST --gpu <g> \
+  --ksp9-world-image masked_plate --ksp9-plate-dilate-px 7 --out $AUD/k11_P2/V11/clean_plate   # flag added by you (Phase 2 item 3)
+# inference step time (idle GPU, no --log-attention) vs BPP R1@256, as the ladder:
+$PY $CODE/tools/ksp/eval_run.py --policy-kind ksp11 --checkpoint $CK $EVAL_FLAGS --manifest <one held-out Chain manifest> \
+  --n-inits 10 --gpu <idle g> --ksp9-time-inference --out $AUD/k11_P1/V11/timing
+# gate row (+ slow-path statistics from ksp11_summary and the train log)
+$PY $CODE/tools/ksp11/k11_gate_b.py run --name V11 --out $AUD/k11_P1/gate --clean-eval $AUD/k11_P1/V11/clean \
+  --p2-eval $AUD/k11_P1/V11/P2 --pause-eval $AUD/k11_P1/V11/pause_long [--speed-eval ...] \
+  --infer-eval $AUD/k11_P1/V11/timing --bpp-infer-eval $AUD/k10_P1/bpp_timing --train-run $RUNS/k11_chain_ep2
+$PY $CODE/tools/ksp11/k11_gate_b.py table --out $AUD/k11_P1/gate --row V11=$AUD/k11_P1/gate/k11_gate_b_V11.json \
+  --row L2=$AUD/k10_P1/gate/k10_gate_b_L2.json      # (exact flags: the script's --help / worklog section C2)
+```
+**Phase 3 (ablations, 2 ep each; the Phase 1 launch with CFG in: ksp11_gate_one ksp11_no_explicit ksp11_synthicl
+ksp11_no_footprint ksp11_no_wrist ksp11_m3 ksp11_dinov2 [--spatial-weights <the DINOv2 file>])** → evals clean + P2 →
+`k11_gate_b.py run --name <CFG>` → `table` with the V11 and L2 rows. Phase 1d D1 / D2 cells on the v11 checkpoints: the
+Phase 1d command lines with `--policy-kind ksp11` (and `--split train` for the liberogen prompts).
