@@ -413,7 +413,7 @@ def test_cond_is_l2_then_zeros_at_init_and_trace_keys():
     with torch.no_grad():                                   # non-zero gates: the slow slots appear, L2 unchanged
         v11.ksp11_slow.a_1.fill_(0.5)
         v11.ksp11_slow.a_2.fill_(0.5)
-        a2, _ = v11(dict(obs))
+        a2, _ = v11(dict(obs), need_weights=True)     # same attention path as b (need_weights=False differs by ~2e-7)
     assert torch.equal(a2[:, :22 * D], b) and float(a2[:, 22 * D:].abs().max()) > 0
 
 
@@ -478,7 +478,7 @@ def test_missing_block_or_seed_is_an_error():
         with torch.no_grad():
             enc.prompt(prompt)
     enc.reset()
-    prompt, obs = inputs(seed=True)
+    prompt, obs = inputs()                                  # kf block with its seed (kf_block seed=True default)
     prompt['metadata']['ksp11_kf'].pop('seed')
     with pytest.raises(ValueError, match='seed'):
         with torch.no_grad():
