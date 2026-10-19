@@ -1387,3 +1387,31 @@ def test_every_shipped_ksp11_config_builds_and_reads(path):
     assert out.shape == (B, sum(lay.values())) and torch.isfinite(out).all()
     if enc.slow and C11.gates_learnable(enc.ksp11_cfg):
         assert float(out[:, lay['l2']:].abs().max()) == 0.0
+
+
+def test_knockout_zeroes_only_the_requested_slots():
+    """EXEC-FIX (Fable 90a2a23 item 4b): eval-only ksp11_knockout zeroes the Z and / or R slot vectors of the cond and
+    nothing else (default zero_weight: both are non-zero at init)."""
+    enc = _eval(build(KSP11ObsEncoder, {}))
+    lay = enc.cond_layout()
+    l2, sz = lay['l2'], lay['slow']
+    prompt, obs = inputs()
+    outs = {}
+    for ko in ('none', 'Z', 'R', 'both'):
+        enc.ksp11_knockout = ko
+        with torch.no_grad():
+            torch.manual_seed(0)
+            enc.prompt(prompt)
+            outs[ko], _ = enc(dict(obs))
+    enc.ksp11_knockout = 'none'
+    a = outs['none']
+    Zs, Rs = slice(l2, l2 + sz), slice(l2 + sz, None)
+    assert int(torch.count_nonzero(a[:, Zs])) > 0 and int(torch.count_nonzero(a[:, Rs])) > 0
+    for ko, o in outs.items():
+        assert torch.equal(o[:, :l2], a[:, :l2])
+        assert (int(torch.count_nonzero(o[:, Zs])) == 0) == (ko in ('Z', 'both'))
+        assert (int(torch.count_nonzero(o[:, Rs])) == 0) == (ko in ('R', 'both'))
+        if ko == 'Z':
+            assert torch.equal(o[:, Rs], a[:, Rs])
+        if ko == 'R':
+            assert torch.equal(o[:, Zs], a[:, Zs])
