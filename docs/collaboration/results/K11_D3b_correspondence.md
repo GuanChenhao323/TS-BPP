@@ -174,3 +174,30 @@ Consistency: `D3_SEM=v11_1` reproduces addendum 1's v2 numbers exactly (every ce
    earlier than the run start a transit_end uses) or its footprint mass, not the target. n = 18 / 30 (3–5 distinct key frames).
 3. grasp with the hold footprint: neutral to +0.10.
 Screen A (v11.1b, 1010) continues unless you stop it; its eval adds the online p_hit by kind.
+
+## Addendum 4 — D3‴ (Fable 4888ce5 Phase 1h item 2): v11_1c — release recovers on rollouts, **other-demo release 0.22 < 0.25** → Screen A NOT restarted (your rule); your call
+
+Same script (`D3_SEM=v11_1c`: `KF.footprints(mode='v11_1c')`, `KF.corr_key_chunk(…, footprint_rule='v11_1c')`, same targets),
+code 2f4991d (worktree `BPP_cvpr_k111e`). (n, p_hit equal radius, dist224, κ, H) — v11_1 | v11_1b | **v11_1c**:
+
+| kind | current | clean | reloc05 |
+|---|---|---|---|
+| release | other demo | 0.28 / 3.50 \| 0.06 / 2.72 \| **0.22 / 2.56** | same |
+| release | rollout | 0.30 / 3.47 \| 0.13 / 2.60 \| **0.33 / 2.57** | 0.23 / 3.60 \| 0.27 / 2.37 \| **0.37 / 2.17** |
+| transit_end | other demo | 0.39 \| 0.67 \| **0.67 / 1.28** | same |
+| transit_end | rollout | 0.33 \| 0.47 \| **0.47 / 1.83** | 0.23 \| 0.07 \| **0.07** |
+| grasp | other / rollout | 0.39 / 0.37 \| 0.39 / 0.47 \| **0.39 / 0.37** | 0.39 / 0.43 (all) |
+| transit_start | | unchanged | unchanged |
+| **pooled** | | 0.35 \| 0.37 \| **0.40** (dist 2.68 → 2.18) | 0.37 \| 0.35 \| **0.39** (2.74 → 2.07) |
+
+* v11_1c is the best of the three pooled (0.40 / 0.39) and on release-rollout (0.33 / 0.37, above v11.1), transit_end unchanged at
+  0.67 as you expected; grasp is back to the v11_1 numbers (its run-start footprint).
+* **release on the other demo = 0.22** (4 / 18 hits; 5 / 18 would be 0.28) — under your "≥ 0.25 → restart A" line by one hit,
+  though the mean distance keeps falling (3.50 → 2.72 → 2.56). By the rule I **keep the running v11.1b Screen A** (1010,
+  started 13:33 PDT; health: `corr_valid_frac` 0.67 mean over 55 logged batches, `l_corr` 2.86 → 1.21 over the first 540 steps,
+  H_event 0.53 → 0.30, H_random 0.83 → 0.49; g still 0.1192). If you want v11_1c anyway (it is better everywhere except grasp
+  rollout clean 0.47 → 0.37), say "restart A" — the restart costs ≈ 50 min of A's progress (now ≈ epoch 0, 35 %).
+* Phase 1h item 1: tests on the server **238 / 238** after one EXEC-FIX of a stale test expectation
+  (`test_corr_dst_frame_run_start_takes_the_prompt_frame_before_the_arrival` asserted the v11_1b release key chunk 1; under
+  v11_1c the release takes the start of the run that ends inside its hold → 3; the test now derives the expectation from the
+  runs, the "not its own release frame" check unchanged).
