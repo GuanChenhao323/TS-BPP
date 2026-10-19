@@ -38,6 +38,30 @@ def test_summarize_and_summary():
     assert set(empty) == {'t'} and len(empty['t']) == 0
 
 
+def test_v11_1_trace_nan_outside_the_explicit_candidates():
+    """corr frozen / learned_aux: kappa / m / m_hard / H are NaN for first / last; the summary skips them."""
+    rows, kinds = fake_rows()
+    off = np.isin(kinds, [KF.type_index('first'), KF.type_index('last')])
+    for c, r in enumerate(rows):
+        r['ksp11_kappa'] = r['ksp11_kappa'].copy()
+        r['ksp11_kappa'][:, off] = np.nan
+        r['ksp11_m'] = r['ksp11_m'].copy()
+        r['ksp11_m'][:, off] = np.nan
+        r['ksp11_m_hard'] = np.where(off[None, :, None], np.nan, 0.25 + 0.5 * (c == 2)) * np.ones((2, len(kinds), 2))
+        r['ksp11_H'] = np.where(off[None], np.nan, 0.4 + 0.1 * c) * np.ones((2, len(kinds)))
+    arr = T.summarize_trace11([0, 12, 24], rows, 0)
+    assert arr['m_hard'].shape == (3, 6, 2) and arr['H'].shape == (3, 6) and np.isnan(arr['kappa'][:, off]).all()
+    s = T.trace_summary11(arr, inserted=np.array([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], bool))     # chunk 0 = first
+    assert s['kappa_by_kind']['first'] is None and s['kappa_by_kind']['last'] is None
+    assert s['kappa_by_kind']['grasp'] == pytest.approx(0.2 + 0.01)
+    assert s['H_by_kind']['random'] == pytest.approx(0.5) and s['H_by_kind']['first'] is None
+    assert s['m_mean'] == [pytest.approx(0.51), pytest.approx(0.51)] and np.isfinite(s['m_std_over_calls'])
+    assert s['m_hard_change_frac'] == pytest.approx(0.5)                # the argmax moves at the 2nd of 2 steps
+    assert s['kappa_inserted'] is None and s['g_inserted'] == pytest.approx(0.119, abs=1e-6)
+    import json
+    json.dumps(s, allow_nan=False)                                      # no NaN reaches the JSON summary
+
+
 def test_train_log_rows():
     cols = T.train_log_rows([dict(ksp11_a_1=0.0, loss=1.0), dict(ksp11_a_1=0.1, ksp11_g_random=0.12)])
     assert cols == dict(ksp11_a_1=[0.0, 0.1], ksp11_g_random=[0.12])

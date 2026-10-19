@@ -36,6 +36,7 @@ COPIES = {
     'ksp11_dinov2': {'encoder.spatial_backbone', 'encoder.spatial_input'},
     'ksp11_chain_plate': {'encoder.world_image', 'data.world_image'},
     'ksp11_combination': {'suite'},
+    'ksp11_chain_aux': {'encoder.corr'},
 }
 EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
 MISSING = object()

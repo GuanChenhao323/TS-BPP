@@ -176,6 +176,108 @@ def test_ksp11_prompt_keyframes_attaches_the_block():
     enc.slow = False                                                  # slow off (= L2): nothing attached
     out_off, info_off = ER.ksp11_prompt_keyframes(policy, src, plan, prompt, 20)
     assert out_off is prompt and info_off is None
+    # v11.1 defaults: no world key -> has_world False recorded, no labels -> no 'labels' entry
+    assert info["has_world"] == [False, False] and info["n_has_world"] == 0 and info["world_key"] is None
+    assert "labels" not in info and not set(E.LABEL_FIELDS) & set(blk)
+
+
+def test_ksp11_world_key_rule():
+    assert ER.ksp11_world_key("invisible", "agentview_world_256") == "agentview_world_256"
+    assert ER.ksp11_world_key("invisible", "my_world") == "my_world"
+    assert ER.ksp11_world_key("masked_plate", "agentview_world_256") == "agentview_plate_256"   # = the loop's rule
+    assert ER.ksp11_world_key("masked_plate", "custom_plate") == "custom_plate"
+    assert ER.ksp11_world_key("masked", "agentview_world_256") is None
+    text = SRC.read_text()                                            # the 1 Hz prompt-world rule it mirrors
+    assert 'wk = "agentview_plate_256"' in text and "world_key=wv11" in text
+
+
+def _write_labels(root, uid, T=300):
+    """Synthetic label npz (tools/ksp11/labels.py layout): the end effector sits at object 0 before step 100, at
+    object 1 after; z = t / 1000."""
+    t = np.arange(T, dtype=np.float32)
+    pos = np.zeros((T, 2, 3), np.float32)
+    pos[..., 0] = [0.0, 1.0]
+    pos[..., 2] = (t / 1000.0)[:, None]
+    ee = np.stack([np.where(t < 100, 0.05, 0.98), np.zeros(T), t / 1000.0], 1).astype(np.float32)
+    px = np.full((T, 2, 2), 64.0, np.float32)
+    p = Path(root) / (uid.replace("::", "__") + ".npz")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(p, obj_names=np.array(["bowl", "plate"]), obj_pos=pos, obj_px=px, ee_pos=ee,
+             obj_vis=np.ones((T, 2), bool))
+
+
+def test_ksp11_prompt_keyframes_world_view_and_label_record(tmp_path, monkeypatch):
+    src = FakeSource()
+    calls = []
+    raw = np.random.default_rng(0).integers(0, 256, (300, 16, 16, 3)).astype(np.uint8)
+
+    def fake_prompt_world(psource, cp, srcs, world_key):              # = ksp9_prompt_world's contract
+        calls.append((np.asarray(cp.sources).tolist(), np.asarray(cp.frames).tolist(), list(srcs), world_key))
+        if world_key == "missing_key":
+            return None
+        return np.ascontiguousarray(raw[np.asarray(cp.frames)].transpose(0, 3, 1, 2)[..., ::-1, :])
+    monkeypatch.setattr(ER, "ksp9_prompt_world", fake_prompt_world)
+    enc = SimpleNamespace(slow=True, ksp11_cfg=dict(kf_grip_delta=0.01), world_key="agentview_rgb",
+                          wrist_key="eye_in_hand_rgb", wrist_on=True)
+    policy = SimpleNamespace(obs_encoder=enc)
+    cp = pt.apply_transform("pause_long", actions(), seed=pt.transform_seed(2, "task_a", "task_a::demo_3"))
+    plan = dict(prompt_index=3, prompt_episode_uid="task_a::demo_3", cp=cp)
+    _write_labels(tmp_path, "task_a::demo_3")
+    store = ER.ksp11_label_store(tmp_path)
+    assert ER.ksp11_label_store(tmp_path) is store and ER.ksp11_label_store(None) is None
+    out, info = ER.ksp11_prompt_keyframes(policy, src, plan, prompt_dict(cp.n_chunks), 20,
+                                          world_key="agentview_world_256", labels=store)
+    assert calls == [([0, 0], [60, 150], [3], "agentview_world_256")]  # the primary demo at its native event steps
+    blk = out["metadata"][E.KF_META]
+    assert blk["has_world"].tolist() == [True, True] + [False] * 6 and blk["agentview_world"].shape == (8, 3, H, W)
+    want = E.world_like_prompt(fake_prompt_world(None, SimpleNamespace(sources=[0, 0], frames=[60, 150]), [3], "k"),
+                               (3, H, W))
+    assert np.allclose(blk["agentview_world"][:2], want) and 0 <= blk["agentview_world"].min() <= 1
+    # the policy sees images only: no label field in the block, no ksp11_corr_* key
+    assert not set(E.LABEL_FIELDS) & set(blk) and not any(k.startswith("ksp11_corr") for k in out)
+    assert info["has_world"] == [True, True] and info["n_has_world"] == 2 and info["world_key"] == "agentview_world_256"
+    lab = info["labels"]
+    assert lab["obj_names"] == ["bowl", "plate"] and lab["obj_idx"] == [0, 1] and lab["obj"] == ["bowl", "plate"]
+    assert lab["n_obj"] == 2 and lab["ee_obj_dist_m"] == [0.05, 0.02]
+    frames = E.prompt_chunk_frames(cp.n_chunks, cp, 20)
+    assert lab["chunk_frames"] == frames.tolist() and len(lab["obj_pos_chunks"]) == cp.n_chunks
+    assert lab["ee_pos_chunks"][1][2] == round(float(frames[1]) / 1000.0, 4)
+    json.dumps(info, allow_nan=False)                                 # strict JSON (NaN -> null) in every trial json
+    # a prompt file without the world key: has_world False, loudly (once per process)
+    E._WARNED.discard("ksp11_eval_no_world")
+    with pytest.warns(UserWarning, match="world-view key"):
+        out2, info2 = ER.ksp11_prompt_keyframes(policy, src, plan, prompt_dict(cp.n_chunks), 20,
+                                                world_key="missing_key")
+    assert info2["n_has_world"] == 0 and not out2["metadata"][E.KF_META]["agentview_world"].any()
+    # a prompt demo without a label file: loud, with the uid
+    plan_x = dict(plan, prompt_episode_uid="task_a::demo_8")
+    with pytest.raises(FileNotFoundError, match="task_a::demo_8"):
+        ER.ksp11_prompt_keyframes(policy, src, plan_x, prompt_dict(cp.n_chunks), 20, labels=store)
+
+
+def test_assert_no_label_inputs_guards_the_policy_input():
+    blk = KF.pack_events([(60, "grasp")], np.zeros((1, 3, H, W)), np.zeros((1, 3, H, W)), seed=np.zeros(8, np.uint8))
+    E.assert_no_label_inputs(dict(obs={}, metadata={E.KF_META: blk}))
+    with pytest.raises(AssertionError, match="obj_idx"):
+        E.assert_no_label_inputs(dict(obs={}, metadata={E.KF_META: dict(blk, obj_idx=np.zeros(8, np.int64))}))
+    with pytest.raises(AssertionError, match="ksp11_corr_px"):
+        E.assert_no_label_inputs(dict(obs={}, metadata={"ksp11_corr_px": 0}))
+    with pytest.raises(AssertionError, match="ksp11_corr_vis"):
+        E.assert_no_label_inputs(dict(ksp11_corr_vis=0, metadata={}))
+    text = SRC.read_text()
+    assert "k11e.assert_no_label_inputs(out)" in text                  # on every ksp11 prompt of the evaluator
+
+
+def test_main_ksp11_labels_flag_rules(tmp_path):
+    base = ["--checkpoint", str(tmp_path / "x.ckpt"), "--bpp-root", str(tmp_path), "--manifest", "m", "--gpu", "0"]
+    with pytest.raises(SystemExit):                                   # only for ksp11
+        ER.main(["--policy-kind", "ksp10", *base, "--out", str(tmp_path / "a"), "--ksp11-labels", str(tmp_path)])
+    with pytest.raises(SystemExit):                                   # must be a directory
+        ER.main(["--policy-kind", "ksp11", *base, "--out", str(tmp_path / "b"), "--ksp11-labels",
+                 str(tmp_path / "none")])
+    assert not (tmp_path / "a").exists() and not (tmp_path / "b").exists()
+    r = _run_until_manifest(tmp_path, "ksp11", "--ksp11-labels", str(tmp_path))      # accepted (fails at the manifest)
+    assert r["status"] == "failed" and r["policy_kind"] == "ksp11"
 
 
 # ------------------------------------------------------------------------------------------------ trial record
@@ -208,7 +310,12 @@ def test_write_trial_records_the_ksp11_trace(tmp_path, monkeypatch):
     assert any(meta["prompt_inserted_chunks"])                                  # pause_long inserts chunks
     z = np.load(task_dir / "init_000.npz")
     assert {"ksp11_t", "ksp11_gates", "ksp11_kind", "ksp11_g", "ksp10_p_t"} <= set(z.files)
-    assert z["ksp11_gates"].shape == (2, 2)
+    assert z["ksp11_gates"].shape == (2, 2) and "ksp11_obj_names" not in saved
+    # v11.1: --ksp11-labels -> the task's object order in the trial metadata (from the record's labels entry)
+    plan9 = dict(plan, init_index=9, ksp11_kf=dict(kf_info, has_world=[True, True], n_has_world=2,
+                                                   labels=dict(obj_names=["bowl", "plate"], obj_idx=[0, 1])))
+    m9 = ER.write_trial(task_dir, dict(task_uid="task_a"), plan9, res, args, "c", "pause_long", {}, None, [], "task_a")
+    assert m9["ksp11_obj_names"] == ["bowl", "plate"] and m9["ksp11_kf"]["n_has_world"] == 2
     # a trial without the ksp11 trace (any other kind) is unchanged: no ksp11 keys
     res.pop("ksp11")
     plan.pop("ksp11_kf")

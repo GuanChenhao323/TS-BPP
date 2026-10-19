@@ -38,6 +38,19 @@ encoder:
   gate_init: zero_weight      # Fable 2026-10-19 (was zero: deadlock)
   cand_gate: "off"
   dual_softmax_tau: 0.1
+  # v11.1 explicit correspondence (spec §2.9): fixed dual softmax on frozen Phi tokens at 448 px, world-view key
+  # frames, F_early / F_late footprints; corr: learned = the v11.0 path (ksp11.config.LEARNED_FORCED: corr_input 224,
+  # corr_key_view raw, matcher_init default, readout_gate_input on). train.corr_weight (learned_aux) stays at the
+  # ksp11.config default 1.0 (the train block equals ksp10_L2_B_pooled's)                              # FABLE-REVIEW
+  corr: frozen
+  corr_input: 448
+  corr_key_view: world
+  corr_tau: 0.05
+  corr_alpha: 8.0
+  corr_omega: soft
+  corr_hard_thr: 0.25
+  matcher_init: zero_residual
+  readout_gate_input: "off"
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed
