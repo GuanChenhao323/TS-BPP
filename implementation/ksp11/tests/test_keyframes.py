@@ -101,7 +101,8 @@ def test_dedup_by_frame_identity_and_priority():
     assert len({KF._identity(x) for x in c}) == len(c)
 
 
-def test_footprints_normalised_floored_and_uniform_elsewhere():
+def test_footprints_v11_0_mode_is_the_v11_0_rule():
+    """mode 'v11_0' (corr: learned): transit candidates only, the change summed over [s - 1, e], floor 0.1 x max."""
     phase, kk, rho = chain_layout()
     c = KF.candidates(20, 20, phase, kk, rho, EVENTS, None, np.random.default_rng(0), 2)
     g = np.random.default_rng(3)
@@ -109,7 +110,7 @@ def test_footprints_normalised_floored_and_uniform_elsewhere():
     Wp[4:9, 50:60] += np.arange(5)[:, None, None] * 3.0      # the first transit moves patches 50-59
     D = KF.patch_change_norms(Wp)
     assert D.shape == (19, 196)
-    F = KF.footprints(D, c, phase)
+    F = KF.footprints(D, c, phase, mode='v11_0')
     assert F.shape == (12, 196) and F.dtype == np.float32
     assert np.allclose(F.sum(1), 1.0, atol=1e-5)
     for j, x in enumerate(c):
@@ -121,10 +122,122 @@ def test_footprints_normalised_floored_and_uniform_elsewhere():
             assert np.allclose(F[j], 1.0 / 196)
     t0 = [j for j, x in enumerate(c) if x['transit'] == 0]
     assert np.allclose(F[t0[0]], F[t0[1]])                   # start and end share the transit's footprint
-    assert np.allclose(KF.footprints(None, c, phase), 1.0 / 196)
+    assert np.allclose(KF.footprints(None, c, phase, mode='v11_0'), 1.0 / 196)
     Fp = KF.pool_footprints(F)
     assert Fp.shape == (12, 49) and np.allclose(Fp.sum(1), 1.0, atol=1e-5)
     assert np.allclose(Fp[[j for j, x in enumerate(c) if x['kind'] == 'first'][0]], 1.0 / 49)
+    # floor_rel is a v11_0 parameter: the default v11_1 rule ignores it
+    assert np.array_equal(KF.footprints(D, c, phase, 0.5), KF.footprints(D, c, phase))
+    with pytest.raises(ValueError, match='mode'):
+        KF.footprints(D, c, phase, mode='v10')
+
+
+def _sparse_change(n=20, spec=()):
+    """(n - 1, 196) change matrix that is exactly 0 except D[row, patch] = value for (row, patch, value) in spec."""
+    D = np.zeros((n - 1, 196))
+    for row, patch, value in spec:
+        D[row, patch] = value
+    return D
+
+
+# run 0 = chunks 4..7: D_3 + D_4 (left) / D_6 + D_7 (arrived), D_5 mid-carry; run 1 = 12..15: D_11 + D_12 / D_14 + D_15
+CHAIN_CHANGE = ((3, 10, 1.0), (3, 11, 1.0), (4, 12, 1.0), (5, 50, 5.0), (6, 30, 2.0), (7, 31, 2.0),
+                (11, 70, 1.0), (12, 71, 3.0), (13, 80, 9.0), (14, 90, 1.0), (15, 91, 1.0))
+
+
+def test_footprints_v11_1_early_late_split_and_event_assignment():
+    """spec §2.9: F_early = D_{s-1} + D_s, F_late = D_{e-1} + D_e; transit_start / grasp -> F_early, transit_end /
+    release -> F_late of the adjacent run; no floor; everything else uniform."""
+    phase, kk, rho = chain_layout()
+    c = KF.candidates(20, 20, phase, kk, rho, EVENTS, None, np.random.default_rng(0), 2)
+    F = KF.footprints(_sparse_change(20, CHAIN_CHANGE), c, phase)
+    assert F.shape == (12, 196) and F.dtype == np.float32 and np.allclose(F.sum(1), 1.0, atol=1e-6)
+    at = {(x['kind'], x['chunk']): F[j] for j, x in enumerate(c)}
+    early0, late0 = np.zeros(196), np.zeros(196)
+    early0[[10, 11, 12]] = 1.0 / 3
+    late0[[30, 31]] = 0.5
+    early1, late1 = np.zeros(196), np.zeros(196)
+    early1[[70, 71]] = [0.25, 0.75]
+    late1[[90, 91]] = 0.5
+    # the transit's own start / end
+    assert np.allclose(at[('transit_start', 4)], early0) and np.allclose(at[('transit_end', 8)], late0)
+    assert np.allclose(at[('transit_start', 12)], early1) and np.allclose(at[('transit_end', 16)], late1)
+    # grasp (chunk 3) -> the first run starting at / after it = run 0; release (chunk 8) -> the last run ending at /
+    # before it = run 0; grasp (chunk 11) -> run 1; release (chunk 16) -> run 1
+    assert np.allclose(at[('grasp', 3)], early0) and np.allclose(at[('release', 8)], late0)
+    assert np.allclose(at[('grasp', 11)], early1) and np.allclose(at[('release', 16)], late1)
+    # early / late are different regions; the mid-carry change (D_5, D_13) is in neither; no floor: exact zeros
+    assert not np.allclose(early0, late0)
+    for j, x in enumerate(c):
+        if x['kind'] in ('first', 'last', 'random'):
+            assert np.allclose(F[j], 1.0 / 196)
+        else:
+            assert F[j, 50] == 0.0 and F[j, 80] == 0.0 and int((F[j] > 0).sum()) <= 3
+    assert [KF.footprint_source(x, KF.transit_runs(phase)) for x in c if x['kind'] == 'grasp'] == \
+        [(0, 'early'), (1, 'early')]
+    assert [KF.footprint_source(x, KF.transit_runs(phase)) for x in c if x['kind'] == 'release'] == \
+        [(0, 'late'), (1, 'late')]
+    assert all(KF.footprint_source(x, KF.transit_runs(phase)) is None for x in c
+               if x['kind'] in ('first', 'last', 'random'))
+
+
+def test_footprints_v11_1_fallbacks_and_edges():
+    n = 12
+    phase = np.zeros(n, np.int64)
+    phase[5:9] = 1                                            # one run 5..8
+    kk = np.where(np.arange(n) > 8, 1, 0)
+    rho = np.where(phase == 1, 0.5, 0.0)
+    ev = [(45, 'release'), (205, 'grasp')]                    # release in chunk 2 (before the run ends), grasp in 10
+    c = KF.candidates(n, 20, phase, kk, rho, ev, None, None, 0)
+    D = _sparse_change(n, ((4, 3, 1.0), (5, 4, 1.0), (7, 7, 1.0), (8, 8, 1.0)))
+    F = KF.footprints(D, c, phase)
+    at = {(x['kind'], x['chunk']): F[j] for j, x in enumerate(c)}
+    assert np.allclose(at[('grasp', 10)], at[('transit_start', 5)])      # no run starts at / after 10: the last run
+    assert np.allclose(at[('release', 2)], at[('transit_end', 9)])       # no run ends at / before 2: the first run
+    assert np.allclose(at[('transit_start', 5)][[3, 4]], 0.5) and np.allclose(at[('transit_end', 9)][[7, 8]], 0.5)
+    # no change at all -> uniform; no transit run -> uniform; no world patches -> uniform
+    assert np.allclose(KF.footprints(np.zeros((n - 1, 196)), c, phase), 1.0 / 196)
+    flat = np.zeros(n, np.int64)
+    c0 = KF.candidates(n, 20, flat, np.zeros(n, np.int64), np.zeros(n), ev, None, None, 0)
+    assert np.allclose(KF.footprints(D, c0, flat), 1.0 / 196)
+    assert np.allclose(KF.footprints(None, c, phase), 1.0 / 196)
+    assert KF.footprints(np.zeros((0, 196)), c, phase).shape == (len(c), 196)
+    # a run at the very start (s = 0: D_{-1} dropped) and at the very end (e = n - 1: D_{n-1} dropped)
+    ends = np.zeros(n, np.int64)
+    ends[:2] = 1
+    ends[10:] = 1
+    ce = KF.candidates(n, 20, ends, np.where(np.arange(n) >= 2, 1, 0), np.where(ends == 1, 0.5, 0.0), [], None, None, 0)
+    De = _sparse_change(n, ((0, 1, 1.0), (1, 2, 1.0), (9, 20, 1.0), (10, 21, 1.0)))
+    Fe = KF.footprints(De, ce, ends)
+    by = {(x['kind'], x['transit']): Fe[j] for j, x in enumerate(ce)}
+    assert np.allclose(by[('transit_start', 0)][1], 1.0)                 # F_early(0..1) = D_0 only
+    assert np.allclose(by[('transit_end', 0)][[1, 2]], 0.5)              # F_late(0..1) = D_0 + D_1
+    assert np.allclose(by[('transit_start', 1)][[20, 21]], 0.5)          # F_early(10..11) = D_9 + D_10
+    assert np.allclose(by[('transit_end', 1)][21], 1.0)                  # F_late(10..11) = D_10 only (no D_11)
+
+
+def test_footprint_hat_and_upsample():
+    g = np.random.default_rng(7)
+    F = g.random((3, 196))
+    F[1] = 1.0 / 196
+    F[2, :] = 0.0
+    F[2, 17] = 1.0
+    F /= F.sum(1, keepdims=True)
+    Fh = KF.footprint_hat(F)
+    assert np.allclose(Fh.max(1), 1.0) and np.allclose(Fh[1], 1.0) and Fh.dtype == np.float32
+    assert Fh[2, 17] == 1.0 and Fh[2].sum() == 1.0
+    U = KF.upsample_footprint(F, 14, 28)
+    assert U.shape == (3, 784) and U.dtype == np.float32 and np.allclose(U.sum(1), 1.0, atol=1e-6)
+    blocks = U.reshape(3, 14, 2, 14, 2)                      # (r, dr, c, dc): every 2 x 2 block is constant
+    assert np.allclose(blocks, blocks[:, :, :1, :, :1])
+    assert np.allclose(blocks[:, :, 0, :, 0].reshape(3, 196), F / 4.0, atol=1e-7)
+    assert np.allclose(KF.footprint_hat(U).reshape(3, 14, 2, 14, 2)[:, :, 0, :, 0].reshape(3, 196), Fh, atol=1e-6)
+    assert np.allclose(KF.upsample_footprint(F, 14, 14), F, atol=1e-7)
+    with pytest.raises(ValueError):
+        KF.upsample_footprint(F, 14, 21)
+    with pytest.raises(ValueError):
+        KF.upsample_footprint(F[:, :49], 14, 28)
+    assert KF.footprint_hat(np.zeros((0, 196))).shape == (0, 196)
 
 
 def test_sinusoidal_2d_and_centres():

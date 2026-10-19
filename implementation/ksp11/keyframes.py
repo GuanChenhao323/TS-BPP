@@ -14,8 +14,14 @@ Candidates C (one list per prompt, deterministic given the rng):
 Candidate record: dict(kind, step (source-demo step of a native frame, else None), chunk (prompt chunk), p (world
 coordinate k + rho of that chunk; a transit end takes the next plateau's integer), transit (run index or None),
 is_native, event (index into the event list or None)).
-Footprints F (C, P): transit candidates = sum over the transit of the per-patch world change |Ep_{i+1} - Ep_i|
-(floored at 0.1 x max, normalised to sum 1); every other candidate uniform 1 / P.
+Footprints F (C, P) (v11.1, spec §2.9; mode 'v11_1', the default): per transit run s..e the per-step world change
+D_i = |Ep_{i+1} - Ep_i| (row i of the (n - 1, P) change matrix = chunk frames i -> i + 1); F_early = D_{s-1} + D_s (where
+the object left), F_late = D_{e-1} + D_e (where it arrived), rows outside 0..n-2 dropped; transit_start -> F_early of its
+run, transit_end -> F_late, grasp -> F_early of the first run starting at or after its chunk (none: the last run), release
+-> F_late of the last run ending at or before its chunk (none: the first run); first / last / random, a prompt without
+runs and a footprint without any change -> uniform 1 / P. No floor; sum-normalised (footprint_hat: max-normalised F^ for
+the omega logits; upsample_footprint: 14 x 14 -> 28 x 28 nearest). mode 'v11_0' = the v11.0 rule (corr: learned): transit
+candidates only, the summed change over [s - 1, e], floored at 0.1 x max.
 Budget: every frame of a prompt is pooled 14 x 14 -> 7 x 7 when the total key-frame token count (agentview + wrist)
 exceeds patch_budget (all-or-nothing per prompt).
 Also: the numpy twins of the 2-D sinusoidal PE, the patch centres, the explicit-slot selection rule, and the fixed-size
@@ -159,12 +165,103 @@ def patch_change_norms(Wp) -> np.ndarray:
     return np.linalg.norm(X[1:] - X[:-1], axis=-1)
 
 
-def footprints(Wp_change, cands: Sequence[dict], phase, floor_rel: float = 0.1, n_patches: int = 196) -> np.ndarray:
-    """(C, P) float32 world-change footprints (spec §1.2): a transit candidate (start or end of run s..e) gets
+FOOTPRINT_MODES = ('v11_1', 'v11_0')
+
+
+def footprint_source(c: dict, runs: Sequence[Tuple[int, int]]) -> Optional[Tuple[int, str]]:
+    """(run index, 'early' | 'late') whose change footprint candidate c takes (spec §2.9), None = uniform.
+    transit_start / transit_end -> their own run (early / late). grasp -> F_early of the FIRST run whose start chunk
+    s >= the grasp's prompt chunk (none: the last run); release -> F_late of the LAST run whose end chunk e <= the release's
+    prompt chunk (none: the first run). The event's prompt chunk is the candidate's `chunk` (= the first prompt chunk showing
+    the event's source chunk, keyframes.candidates), i.e. runs and events are compared in the prompt's own chunk index
+    (the Stage 0 runs are segmented on the augmented prompt).                                       # FABLE-REVIEW"""
+    kind = c['kind']
+    if kind in ('transit_start', 'transit_end'):
+        return int(c['transit']), ('early' if kind == 'transit_start' else 'late')
+    if not runs or kind not in NATIVE_KINDS:
+        return None
+    ch = int(c['chunk'])
+    if kind == 'grasp':
+        after = [t for t, (s, _) in enumerate(runs) if s >= ch]
+        return (after[0] if after else len(runs) - 1), 'early'
+    before = [t for t, (_, e) in enumerate(runs) if e <= ch]
+    return (before[-1] if before else 0), 'late'
+
+
+def footprints(Wp_change, cands: Sequence[dict], phase, floor_rel: float = 0.1, n_patches: int = 196, *,
+               mode: str = 'v11_1') -> np.ndarray:
+    """(C, P) float32 world-change footprints, sum-normalised (rows sum to 1). Wp_change (n - 1, P) = row i is
+    |Ep_{i+1} - Ep_i| per patch (patch_change_norms), or None (no world patches: all uniform).
+    mode 'v11_1' (spec §2.9, the default): F_early(run s..e) = D_{s-1} + D_s, F_late = D_{e-1} + D_e (rows outside
+    0..n-2 dropped; after the sum-normalisation this equals clamping the index), assigned by footprint_source; NO floor
+    (floor_rel is ignored); a candidate without a source run, or whose source footprint has no change -> uniform 1 / P.
+    mode 'v11_0' (corr: learned = v11.0 exactly): the v11.0 rule (_footprints_v110)."""
+    if mode == 'v11_0':
+        return _footprints_v110(Wp_change, cands, phase, floor_rel, n_patches)
+    if mode != 'v11_1':
+        raise ValueError(f'footprint mode must be one of {FOOTPRINT_MODES}, got {mode!r}')
+    P = int(n_patches) if Wp_change is None else int(np.asarray(Wp_change).shape[1])
+    C = len(cands)
+    F = np.full((C, P), 1.0 / P)
+    if Wp_change is None or C == 0:
+        return F.astype(np.float32)
+    D = np.asarray(Wp_change, np.float64)
+    n1 = len(D)
+    runs = transit_runs(phase)
+    if n1 == 0 or not runs:
+        return F.astype(np.float32)
+
+    def change(a: int, b: int):
+        rows = [i for i in (a, b) if 0 <= i < n1]
+        return D[rows].sum(0) if rows else None
+    parts = dict(early=[change(s - 1, s) for s, _ in runs], late=[change(e - 1, e) for _, e in runs])
+    for j, c in enumerate(cands):
+        src = footprint_source(c, runs)
+        if src is None:
+            continue
+        m = parts[src[1]][src[0]]
+        if m is None:
+            continue
+        tot = float(m.sum())
+        if not tot > 0:
+            continue
+        F[j] = m / tot
+    return F.astype(np.float32)
+
+
+def footprint_hat(F) -> np.ndarray:
+    """(C, P) sum-normalised footprints -> max-normalised F^ in [0, 1] (the omega logits use alpha F^: a sum-normalised
+    footprint is ~1 / P per patch). A uniform row -> 1 everywhere; an all-zero row (cannot come out of footprints) -> 0."""
+    F = np.asarray(F, np.float64)
+    top = F.max(axis=-1, keepdims=True) if F.size else np.ones(F.shape[:-1] + (1,))
+    return (F / np.maximum(top, 1e-12)).astype(np.float32)
+
+
+def upsample_footprint(F, grid_from: int = GRID_FULL, grid_to: int = 28) -> np.ndarray:
+    """(C, grid_from^2) -> (C, grid_to^2): nearest-neighbour upsampling (each patch -> its (grid_to / grid_from)^2 block,
+    row-major grids) re-normalised to sum 1 per row (spec §2.9: the 14 x 14 world footprint on the 28 x 28 grid of the
+    448-px explicit path; F^ is unchanged by it)."""
+    F = np.asarray(F, np.float64)
+    gf, gt = int(grid_from), int(grid_to)
+    if gt % gf:
+        raise ValueError(f'grid_to {gt} must be a multiple of grid_from {gf}')
+    C = F.shape[0]
+    if F.shape[1] != gf * gf:
+        raise ValueError(f'footprints have {F.shape[1]} patches, expected {gf} x {gf}')
+    k = gt // gf
+    up = np.repeat(np.repeat(F.reshape(C, gf, gf), k, axis=1), k, axis=2).reshape(C, gt * gt)
+    tot = up.sum(1, keepdims=True)
+    up = np.where(tot > 0, up / np.maximum(tot, 1e-300), 1.0 / (gt * gt))
+    return up.astype(np.float32)
+
+
+def _footprints_v110(Wp_change, cands: Sequence[dict], phase, floor_rel: float = 0.1,
+                     n_patches: int = 196) -> np.ndarray:
+    """The v11.0 rule (spec §1.2 / §2.7b, kept for corr: learned): a transit candidate (start or end of run s..e) gets
     m_p = sum_{i = s-1..e} |Ep_{i+1} - Ep_i|_p (the changes whose both frames lie in [s - 1, e + 1], i.e. the last
     plateau frame before the transit to the first frame after it), floored at floor_rel x max_p m_p, normalised to sum
     1; every other candidate - and a transit without any change - uniform 1 / P. Wp_change (n - 1, P) or None (no world
-    patches: all uniform).                                                                          # FABLE-REVIEW"""
+    patches: all uniform)."""
     P = int(n_patches) if Wp_change is None else int(np.asarray(Wp_change).shape[1])
     C = len(cands)
     F = np.full((C, P), 1.0 / P)
@@ -276,6 +373,137 @@ def select_explicit_np(kinds, kappa, g, r, eps: float = 1e-8):
         slots[:, -1] = (w[..., None] * r[:, idx]).sum(1) / (w.sum(1, keepdims=True) + eps)
         valid[:, -1] = True
     return slots, valid, chosen
+
+
+# ------------------------------------------------------------------------------------------------ v11.1 correspondence
+# The explicit path's candidates (spec §2.9): the four explicit kinds (one slot each) + the random controls (the random
+# summary slot, kappa-weighted). first / last never reach a slot, so they get no correspondence.     # FABLE-REVIEW
+CORR_KINDS = EXPLICIT_KINDS + ('random',)
+HEAT_GRID = 7                           # heat49: q pooled to 7 x 7
+CORR_LOSS_EPS = 1e-6                    # -log(q_u* / kappa + 1e-6)
+TRANSIT_MIN_DISP = 0.01                 # m: below it no object "moved" in a transit run -> the object nearest the EE  # FABLE-REVIEW
+
+
+def corr_order(cands: Sequence[dict], kinds: Sequence[str] = CORR_KINDS) -> np.ndarray:
+    """Indices (into cands, in cands order = time order) of the explicit path's candidates: the deterministic candidate
+    order of comp['kf']['corr'] and of every (B, C_e) correspondence tensor."""
+    return np.asarray([j for j, c in enumerate(cands) if c['kind'] in tuple(kinds)], np.int64)
+
+
+def omega_np(F_hat, n: int, alpha: float, mode: str = 'soft', thr: float = 0.25, C: Optional[int] = None) -> np.ndarray:
+    """Target-region weights omega (C, n) (spec §2.9): 'soft' softmax_v(alpha F^_v); 'hard' uniform over the patches with
+    F^ >= thr (none -> uniform); F_hat None -> uniform."""
+    if F_hat is None:
+        return np.full((int(C or 0), int(n)), 1.0 / int(n))
+    Fh = np.asarray(F_hat, np.float64)
+    if mode == 'soft':
+        z = float(alpha) * Fh
+        z = np.exp(z - z.max(-1, keepdims=True))
+        return z / z.sum(-1, keepdims=True)
+    if mode != 'hard':
+        raise ValueError(f'omega mode {mode!r}')
+    m = (Fh >= float(thr)).astype(np.float64)
+    cnt = m.sum(-1, keepdims=True)
+    return np.where(cnt > 0, m / np.maximum(cnt, 1.0), 1.0 / Fh.shape[-1])
+
+
+def dual_softmax_q_np(Xc, Xk, omega, tau: float) -> np.ndarray:
+    """Numpy twin of matcher.dual_softmax_q: Xc (B, N_c, d) current tokens, Xk (C, N_k, d) key tokens (both
+    L2-normalised here), omega (C, N_k) -> q (B, C, N_c) = sum_v P_uv omega_v with P = softmax_u(S) * softmax_v(S),
+    S = Xc Xk^T / tau per candidate."""
+    def unit(x):
+        x = np.asarray(x, np.float64)
+        return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
+
+    def softmax(z, axis):
+        z = np.exp(z - z.max(axis=axis, keepdims=True))
+        return z / z.sum(axis=axis, keepdims=True)
+    Qn, Kn, om = unit(Xc), unit(Xk), np.asarray(omega, np.float64)
+    B, Nc = Qn.shape[:2]
+    out = np.zeros((B, len(Kn), Nc))
+    for c in range(len(Kn)):
+        S = np.einsum('bud,vd->buv', Qn, Kn[c]) / float(tau)
+        out[:, c] = (softmax(S, 1) * softmax(S, 2)) @ om[c]
+    return out
+
+
+def corr_stats_np(q, grid: Optional[int] = None, heat_grid: int = HEAT_GRID) -> Dict[str, np.ndarray]:
+    """Numpy twin of matcher.corr_stats: q (B, C, N), N = G^2 row-major -> kappa (B, C) = sum_u q, p = q / kappa,
+    m_soft (B, C, 2) = sum_u p x_u, m_hard (B, C, 2) = x_argmax (patch centres (x = column, y = row) in [0, 1]^2), H (B, C)
+    = entropy(p) / log N in [0, 1], heat (B, C, heat_grid^2) = p sum-pooled to heat_grid x heat_grid (sums to 1)."""
+    q = np.asarray(q, np.float64)
+    B, Cn, N = q.shape
+    G = int(round(math.sqrt(N))) if grid is None else int(grid)
+    if G * G != N or G % int(heat_grid):
+        raise ValueError(f'{N} patches are not a G x G grid divisible into {heat_grid} x {heat_grid}')
+    kappa = q.sum(-1)
+    p = q / np.maximum(kappa, 1e-8)[..., None]
+    x = patch_centres(G)
+    k = G // int(heat_grid)
+    return dict(kappa=kappa, p=p, m_soft=p @ x, m_hard=x[q.argmax(-1)],
+                H=-(p * np.log(np.maximum(p, 1e-12))).sum(-1) / math.log(N),
+                heat=p.reshape(B, Cn, heat_grid, k, heat_grid, k).sum((3, 5)).reshape(B, Cn, -1))
+
+
+def aux_loss_np(q, target, eps: float = CORR_LOSS_EPS) -> float:
+    """Numpy twin of matcher.Correspondence.aux_loss: mean over target >= 0 of -log(q_u* / kappa + eps); 0 without a
+    label."""
+    q = np.asarray(q, np.float64)
+    t = np.asarray(target, np.int64)
+    ok = t >= 0
+    if not ok.any():
+        return 0.0
+    p = q / np.maximum(q.sum(-1, keepdims=True), 1e-8)
+    pt = np.take_along_axis(p, np.maximum(t, 0)[..., None], -1)[..., 0]
+    return float(-np.log(pt[ok] + eps).mean())
+
+
+def transit_object(obj_pos, ee_pos, s: int, e: int, n: int, n_obj: Optional[int] = None,
+                   min_disp: float = TRANSIT_MIN_DISP) -> int:
+    """Object index of a transit run s..e (spec §2.9 aux-loss labels): obj_pos (n, n_obj, 3) per PROMPT chunk (its 1 Hz
+    frame), ee_pos (n, 3) or None. The object with the largest displacement between the run's candidate frames (chunk s
+    = transit_start and chunk e + 1, or e at the very end = transit_end); when nothing moved >= min_disp, the object
+    nearest the EE at chunk s; -1 when neither is known (NaN positions are ignored).             # FABLE-REVIEW"""
+    P = np.asarray(obj_pos, np.float64)
+    if P.ndim != 3 or P.shape[0] != int(n) or P.shape[-1] != 3:
+        raise ValueError(f'obj_pos must be (n = {n}, n_obj, 3), got {P.shape}')
+    m = P.shape[1] if n_obj is None else min(int(n_obj), P.shape[1])
+    if m <= 0:
+        return -1
+    a = int(s)
+    b = int(e) + 1 if int(e) + 1 < int(n) else int(e)
+    d = np.linalg.norm(P[b, :m] - P[a, :m], axis=-1)
+    if np.isfinite(d).any() and float(np.nanmax(d)) >= float(min_disp):
+        return int(np.nanargmax(d))
+    if ee_pos is not None:
+        E = np.asarray(ee_pos, np.float64).reshape(-1, 3)
+        if len(E) == int(n):
+            dist = np.linalg.norm(P[a, :m] - E[a][None], axis=-1)
+            if np.isfinite(dist).any():
+                return int(np.nanargmin(dist))
+    return -1
+
+
+def candidate_objects(cands: Sequence[dict], sel, phase, *, event_obj=None, obj_pos=None, ee_pos=None,
+                      n_obj: Optional[int] = None) -> np.ndarray:
+    """(len(sel),) int64 object index of the selected candidates (corr_order), -1 = none: native events -> event_obj[e]
+    with e = the candidate's `event` = its index among the block's VALID events (event_obj = the block's
+    obj_idx[valid]; -1 unknown); transit_start / transit_end -> transit_object of their run (needs obj_pos (n, n_obj, 3)
+    per prompt chunk); random / first / last -> -1. Indices >= n_obj -> -1."""
+    runs = transit_runs(phase)
+    n = len(np.asarray(phase).reshape(-1))
+    ev = None if event_obj is None else np.asarray(event_obj, np.int64).reshape(-1)
+    out = np.full(len(sel), -1, np.int64)
+    for k, j in enumerate(np.asarray(sel, np.int64).reshape(-1)):
+        c = cands[int(j)]
+        if c['is_native'] and ev is not None and c.get('event') is not None and int(c['event']) < len(ev):
+            out[k] = int(ev[int(c['event'])])
+        elif c['kind'] in ('transit_start', 'transit_end') and obj_pos is not None:
+            s, e = runs[int(c['transit'])]
+            out[k] = transit_object(obj_pos, ee_pos, s, e, n, n_obj)
+    if n_obj is not None:
+        out[out >= int(n_obj)] = -1
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ the ksp11_kf block
@@ -396,6 +624,9 @@ def unpack_events(block: dict, detail: bool = False) -> List:
 
 __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 'N_KF_MAX', 'GRID_FULL', 'GRID_POOL',
            'type_index', 'gripper_event_steps', 'gripper_width', 'transit_runs', 'candidates', 'kinds_array',
-           'count_kinds', 'patch_change_norms', 'footprints', 'pool_footprints', 'budget', 'tokens_after_budget',
-           'patch_centres', 'sinusoidal_2d_np', 'frac', 'select_explicit_np', 'seed_from_uid', 'rng_from_seed',
+           'count_kinds', 'patch_change_norms', 'FOOTPRINT_MODES', 'footprint_source', 'footprints', 'footprint_hat',
+           'upsample_footprint', 'pool_footprints', 'budget', 'tokens_after_budget',
+           'patch_centres', 'sinusoidal_2d_np', 'frac', 'select_explicit_np', 'CORR_KINDS', 'HEAT_GRID',
+           'CORR_LOSS_EPS', 'TRANSIT_MIN_DISP', 'corr_order', 'omega_np', 'dual_softmax_q_np', 'corr_stats_np',
+           'aux_loss_np', 'transit_object', 'candidate_objects', 'seed_from_uid', 'rng_from_seed',
            'pack_events', 'unpack_events']

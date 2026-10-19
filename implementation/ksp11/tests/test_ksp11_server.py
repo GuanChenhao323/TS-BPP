@@ -12,6 +12,13 @@ cond_layout; [L2 cond ; zeros] at init and the L2 loss (P7 regression, U-Net con
 slow off == L2; forward_train with every trainable parameter reached and the train-log diagnostics; optimizer groups;
 the ablation variants; budget on / off; augmented prompts (src_map); warm start from an L2-like checkpoint; prompt
 caching; trace keys + summarize_trace11 on a real trace; every shipped ksp11 config builds and reads.
+v11.1 (spec §2.9; the stand-in has dynamic_img_size like spatial.build_timm_model): Phi at 448 on the same instance (+ the
+real DINOv3 with KSP11_SPATIAL_WEIGHTS); prepare_corr = the deterministic eval transform and the label geometry against the
+real torchvision ops; Correspondence vs the numpy twins, frozen no-grad, the identity adapter, exact-match recovery, an
+aux-loss step through the adapter; zero_residual = identity; the slow pathway per corr mode; world-view key frames,
+footprints and the cache; corr: learned = the v11.0 path; the checkpoint hint; the aux loss from agent D's label rows,
+its log and its targets; P7 with the adapter; the gradient order under zero_weight + zero_residual; agentview_world
+normalisation; the corr ablation variants.
 """
 
 import os
@@ -38,7 +45,8 @@ from ksp11 import config as C11  # noqa: E402
 from ksp11 import keyframes as KF  # noqa: E402
 from ksp11 import spatial as SP  # noqa: E402
 from ksp11 import trace as TR  # noqa: E402
-from ksp11.matcher import (DualSoftmaxReadout, SlowPathway, attention_mass, select_explicit)  # noqa: E402
+from ksp11.matcher import (CorrAdapter, Correspondence, DualSoftmaxReadout, SlowPathway, attention_mass,  # noqa: E402
+                           omega_from_footprint, residual_outputs, select_explicit)
 from ksp11.policy import KSP11ObsEncoder, KSP11Policy  # noqa: E402
 
 D = 192
@@ -62,8 +70,9 @@ def tiny_dino(request, monkeypatch):
 
     def build(name, weights, input_size):
         patch = 16 if name == 'dinov3_b16' else 14
+        # dynamic_img_size as spatial.build_timm_model asks for it: the v11.1 explicit path runs 448 / 392 px
         return timm.create_model('vit_tiny_patch16_224', pretrained=False, num_classes=0, img_size=int(input_size),
-                                 patch_size=patch, reg_tokens=4, depth=2)
+                                 patch_size=patch, reg_tokens=4, depth=2, dynamic_img_size=True)
     monkeypatch.setattr(SP, 'build_timm_model', build)
     monkeypatch.setattr(SP, 'resolve_weights', lambda path: 'tiny-test-weights')
     yield
@@ -140,9 +149,16 @@ def worlds(n, seed=0, h=256):
     return out
 
 
-def kf_block(prompt, events=EVENTS, uid=UID, src_map='identity', seed=True, batch_dim=False):
+N_OBJ = 3
+
+
+def kf_block(prompt, events=EVENTS, uid=UID, src_map='identity', seed=True, batch_dim=False, world=True,
+             has_world=None, labels=False):
     """The ksp11_kf block of a prompt (keyframes.pack_events): native frames = noisy copies of the prompt's 1 Hz frames
-    of the event chunks (stand-ins for the source demo's 20 Hz frames)."""
+    of the event chunks (stand-ins for the source demo's 20 Hz frames). v11.1 (agent D's contract): world=True adds
+    agentview_world (8, 3, 224, 224) [0, 1] (stand-in: half the native agentview frame; zeros where absent) + has_world
+    (8,) (default True for every event); labels=True adds obj_idx (8,), obj_pos_chunks (n, 3, 3), ee_pos_chunks (n, 3),
+    n_obj (1,) (object e % 3 for event e; object j moves (j + 1) cm per chunk)."""
     obs = prompt['obs']
     n = int(obs['agentview_rgb'].shape[1])
     g = torch.Generator().manual_seed(11)
@@ -153,14 +169,42 @@ def kf_block(prompt, events=EVENTS, uid=UID, src_map='identity', seed=True, batc
         return torch.stack([(obs[key][0, min(s // 20, n - 1)] + 0.05 * torch.rand(3, 224, 224, generator=g)).clamp(0, 1)
                             for s, _ in events]).numpy()
     sm = np.arange(n) if isinstance(src_map, str) else src_map
-    blk = KF.pack_events(events, nat('agentview_rgb'), nat('eye_in_hand_rgb'),
+    av = nat('agentview_rgb')
+    blk = KF.pack_events(events, av, nat('eye_in_hand_rgb'),
                          seed=KF.seed_from_uid(uid) if seed else np.zeros(8, np.uint8), src_map=sm)
     out = {k: torch.as_tensor(v) for k, v in blk.items()}
+    E = min(len(events), KF.N_KF_MAX)
+    if world:
+        hw = torch.zeros(KF.N_KF_MAX, dtype=torch.bool)
+        hw[:E] = True if has_world is None else torch.as_tensor(np.asarray(has_world, bool)[:E])
+        aw = torch.zeros(KF.N_KF_MAX, 3, 224, 224)
+        if E:
+            aw[:E] = 0.5 * torch.as_tensor(av[:E])
+        out['agentview_world'], out['has_world'] = aw * hw[:, None, None, None], hw
+    if labels:
+        oi = torch.full((KF.N_KF_MAX,), -1, dtype=torch.long)
+        oi[:E] = torch.arange(E) % N_OBJ
+        t = torch.arange(n, dtype=torch.float32)[:, None]
+        pos = torch.stack([torch.cat([0.1 * j + 0.01 * (j + 1) * t, torch.zeros(n, 1), torch.full((n, 1), 0.8)], 1)
+                           for j in range(N_OBJ)], 1)                               # (n, n_obj, 3)
+        out.update(obj_idx=oi, obj_pos_chunks=pos, ee_pos_chunks=pos[:, 0] + 0.02, n_obj=torch.as_tensor([N_OBJ]))
     if not seed:
         out.pop('seed')
     if batch_dim:
         out = {k: v.unsqueeze(0) for k, v in out.items()}
     return out
+
+
+def corr_rows(b=B, seed=0):
+    """Batch rows of the aux-loss labels (agent D): ksp11_corr_px (B, 3, 2) upright-256 pixels (NaN = missing),
+    ksp11_corr_vis (B, 3)."""
+    g = torch.Generator().manual_seed(100 + seed)
+    px = 20.0 + 216.0 * torch.rand(b, N_OBJ, 2, generator=g)
+    vis = torch.ones(b, N_OBJ, dtype=torch.bool)
+    px[0, 2] = float('nan')
+    vis[0, 2] = False
+    vis[-1, 1] = False
+    return px, vis
 
 
 def inputs(n=N_CHUNKS, b=B, seed=0, world=True, kf=True, **kfkw):
@@ -206,13 +250,16 @@ def _policy(enc, train=None, norm=True):
     return pol
 
 
-def _batch(seed=0, n=N_CHUNKS, b=B, src_in_block=True):
+def _batch(seed=0, n=N_CHUNKS, b=B, src_in_block=True, labels=False):
     prompt, obs = inputs(n=n, b=b, seed=seed, world=False, kf=False)
     prompt['metadata'] = {}
     batch = dict(obs=dict(obs, prompt=prompt), action=torch.randn(b, 16, 10))
     prompt['metadata']['ksp9_world'] = worlds(n, seed)
     prompt['metadata']['ksp9_src_chunk'] = torch.arange(n).unsqueeze(0)
-    prompt['metadata']['ksp11_kf'] = kf_block(prompt, src_map='identity' if src_in_block else None, batch_dim=True)
+    prompt['metadata']['ksp11_kf'] = kf_block(prompt, src_map='identity' if src_in_block else None, batch_dim=True,
+                                              labels=labels)
+    if labels:
+        batch['ksp11_corr_px'], batch['ksp11_corr_vis'] = corr_rows(b, seed)
     if not src_in_block:
         prompt['metadata']['ksp11_kf'].pop('src_map', None)
     batch['ksp9_query_world'] = worlds(b, seed + 1)
@@ -286,6 +333,82 @@ def test_real_timm_without_dinov3_raises_a_clear_error(monkeypatch):
         SP.build_timm_model('dinov3_b16', None, 224)
 
 
+def test_real_backbone_448_784_tokens_same_instance():
+    """v11.1 (spec §2.9): the real DINOv3 (timm Eva, RoPE) at 448 px through dynamic_img_size -> 28 x 28 tokens; the
+    224 path of the same instance is unaffected."""
+    path = os.environ.get('KSP11_SPATIAL_WEIGHTS')
+    if not path:
+        pytest.skip('set KSP11_SPATIAL_WEIGHTS to the local DINOv3 ViT-B/16 timm weights')
+    bb = SP.FrozenSpatialBackbone('dinov3_b16', path, 224)
+    assert bb.dynamic and bb.patch == 16
+    y = torch.rand(1, 3, 224, 224)
+    before = bb(y)
+    x = torch.rand(2, 3, 448, 448)
+    a, b = bb(x, size=448), bb(x, size=448)
+    assert a.shape == (2, 784, 768) and torch.equal(a, b) and torch.isfinite(a).all() and not a.requires_grad
+    assert torch.equal(bb(y), before) and before.shape == (1, 196, 768)
+
+
+def test_tiny_backbone_448_path_and_the_224_path_unchanged():
+    bb = SP.FrozenSpatialBackbone('dinov3_b16', '', 224)
+    assert bb.dynamic and bb.patch == 16 and bb.n_patches == 196 and bb.tokens_at(448) == 784
+    x = torch.rand(2, 3, 224, 224)
+    a = bb(x)
+    assert torch.equal(a, bb(x, size=None)) and torch.equal(a, bb(x, size=224)) and a.shape == (2, 196, bb.dim)
+    t = bb(torch.rand(2, 3, 448, 448), size=448)
+    assert t.shape == (2, 784, bb.dim) and torch.isfinite(t).all() and not t.requires_grad
+    assert bb(x, size=448).shape == (2, 784, bb.dim)                     # resized to 448 inside
+    assert bb(torch.rand(0, 3, 224, 224), size=448).shape == (0, 784, bb.dim)
+    assert torch.equal(bb(x), a)                                        # the 448 calls left the 224 path alone
+    b2 = SP.FrozenSpatialBackbone('dinov2_b14', '', 196)
+    assert b2(torch.rand(1, 3, 224, 224), size=392).shape == (1, 784, b2.dim)
+    big = SP.FrozenSpatialBackbone('dinov3_b16', '', 448)
+    assert big.n_patches == 784 and big(torch.rand(1, 3, 448, 448)).shape == (1, 784, big.dim)
+    with pytest.raises(ValueError):
+        SP.FrozenSpatialBackbone('dinov3_b16', '', 336)
+    with pytest.raises(ValueError):
+        bb(x, size=440)                                                  # not a multiple of the patch
+    bb.dynamic = False                                                   # a model without dynamic_img_size
+    with pytest.raises(ValueError, match='dynamic'):
+        bb(x, size=448)
+    assert torch.equal(bb(x), a)
+
+
+def _fake_encoder_with_eval_transform(key='agentview_rgb'):
+    from types import SimpleNamespace as NS
+    tv = pytest.importorskip('torchvision')
+    tf = nn.Sequential(tv.transforms.CenterCrop(int(224 * 0.95)), tv.transforms.Resize(224, antialias=True))
+    return NS(obs_encoder=NS(prompt_obs_encoder=NS(key_eval_transform_map={key: tf}))), tf
+
+
+def test_prepare_corr_is_the_deterministic_eval_transform_and_matches_patch_of_pixel():
+    """prepare_corr = BPP's eval CenterCrop + Resize (no random draw, also while training) + resize to the corr input;
+    a blob drawn at (u, v) of a 256 frame lands where spatial.corr_coords_of_pixel says after the REAL ops (the dataset's
+    256 -> 224 F.interpolate, torchvision CenterCrop / Resize, prepare_corr's resize)."""
+    enc, tf = _fake_encoder_with_eval_transform()
+    assert SP.eval_crop_size(enc, 'agentview_rgb') == 212 and SP.eval_crop_size(enc, 'nope') is None
+    img = torch.rand(3, 3, 224, 224)
+    st = torch.get_rng_state()
+    out = SP.prepare_corr(img, 'agentview_rgb', enc, 448)
+    assert torch.equal(torch.get_rng_state(), st)                        # no random number drawn
+    ref = torch.nn.functional.interpolate(tf(img), size=(448, 448), mode='bilinear', align_corners=False,
+                                          antialias=True)
+    assert out.shape == (3, 3, 448, 448) and torch.allclose(out, ref) and torch.equal(out, SP.prepare_corr(
+        img, 'agentview_rgb', enc, 448))
+    assert SP.prepare_corr(img[:0], 'agentview_rgb', enc, 448).shape == (0, 3, 448, 448)
+    assert SP.prepare_corr(img, 'agentview_rgb', enc, 224).shape == (3, 3, 224, 224)
+    for i, j in ((40, 200), (128, 128), (215, 37), (90, 60)):
+        im = torch.zeros(1, 3, 256, 256)
+        im[..., i - 1:i + 2, j - 1:j + 2] = 1.0
+        x224 = torch.nn.functional.interpolate(im, size=(224, 224), mode='bilinear', align_corners=False)
+        q = SP.prepare_corr(x224, 'agentview_rgb', enc, 448)[0, 0].double()
+        w = q / q.sum()
+        rows, cols = torch.meshgrid(torch.arange(448.0), torch.arange(448.0), indexing='ij')
+        centroid = np.array([float((w * (cols + 0.5)).sum()), float((w * (rows + 0.5)).sum())])
+        xy, ins = SP.corr_coords_of_pixel([j + 0.5, i + 0.5], 448)
+        assert ins and np.allclose(centroid, xy, atol=0.35), (i, j, centroid, xy)
+
+
 # ------------------------------------------------------------------------------------------------ slow pathway
 KINDS10 = ['first', 'grasp', 'transit_start', 'release', 'transit_end', 'grasp', 'release', 'random', 'random', 'last']
 
@@ -313,31 +436,187 @@ def make_kf(slow, grid, d_feat=32, kinds_list=KINDS10, seed=0):
     return dict(views=[vA, vW], g=gg, log_g=log_g, wrist_idx=widx, kinds=kinds)
 
 
+def make_corr(slow, kf, kinds_list=KINDS10, d_feat=32, grid=28, seed=1):
+    """kf + the v11.1 explicit path's prompt side (corr_view per view): agentview key frames of the CORR_KINDS
+    candidates with random footprints, wrist key frames of the corr candidates among the wrist frames (uniform omega)."""
+    g = torch.Generator().manual_seed(seed)
+    kinds = kf['kinds']
+    N = grid * grid
+    cand = [j for j, k in enumerate(kinds_list) if k in KF.CORR_KINDS]
+    F_ = torch.rand(len(cand), N, generator=g)
+    vA = slow.corr_view(torch.randn(len(cand), N, d_feat, generator=g), F_ / F_.amax(-1, keepdim=True), kinds[cand],
+                        cand, cand)
+    widx = kf['wrist_idx'].tolist()
+    wpos = [i for i, j in enumerate(widx) if kinds_list[j] in KF.CORR_KINDS]
+    wc = [widx[i] for i in wpos]
+    vW = slow.corr_view(torch.randn(len(wc), N, d_feat, generator=g), None, kinds[wc], wc, wpos)
+    return dict(kf, corr=dict(views=[vA, vW]))
+
+
+@pytest.mark.parametrize('corr', ['learned', 'frozen'])
 @pytest.mark.parametrize('grid', [14, 7])
-def test_slow_pathway_shapes_c10_zero_gates_and_budget_branch(grid):
-    slow, cfg = _slow(dict(gate_init='zero'))       # legacy tanh gates
+def test_slow_pathway_shapes_c10_zero_gates_and_budget_branch(grid, corr):
+    slow, cfg = _slow(dict(gate_init='zero', corr=corr))       # legacy tanh gates
     kf = make_kf(slow, grid)
     assert kf['views'][0]['C'] == 10 and kf['views'][1]['C'] == 4 and kf['views'][0]['N_p'] == grid * grid
     assert torch.allclose(kf['g'], torch.sigmoid(torch.tensor(-2.0)).expand(10))       # b_g = -2, zero-init last layer
     cur = dict(A=torch.randn(B, 196, 32), W=torch.randn(B, 196, 32))
+    cur_corr = None
+    n_a = n_w = None
+    if corr == 'learned':                                   # v11.0: the readout over every candidate
+        assert slow.readout is not None and slow.corr is None and slow.n_zero_residual == 0
+        n_a, n_w = 10, 4
+    else:                                                   # v11.1: CORR_KINDS only (no first / last), 28 x 28 grid
+        assert slow.readout is None and isinstance(slow.corr, Correspondence) and slow.corr.adapter is None
+        kf = make_corr(slow, kf)
+        cur_corr = dict(A=torch.randn(B, 784, 32), W=torch.randn(B, 784, 32))
+        n_a, n_w = 8, 4
     p_t = torch.tensor([0.0, 0.7, 1.9])
     with torch.no_grad():
-        res = slow(kf, cur, p_t)
+        res = slow(kf, cur, p_t, cur_corr=cur_corr)
     assert res['Z'].shape == (B, 4, 48) and res['R'].shape == (B, 10, 48)
     assert float(res['Z'].abs().max()) == 0.0 and float(res['R'].abs().max()) == 0.0         # tanh(0) = 0 (P7)
     va, vw = res['views']
-    assert va['kappa'].shape == (B, 10) and vw['kappa'].shape == (B, 4)
+    assert va['kappa'].shape == (B, n_a) and vw['kappa'].shape == (B, n_w)
     for v in (va, vw):
         assert float(v['kappa'].min()) >= 0.0 and float(v['kappa'].max()) <= 1.0
         assert float(v['m'].min()) >= 0.0 and float(v['m'].max()) <= 1.0
+        if corr == 'frozen':
+            assert v['m_hard'].shape == v['m'].shape and float(v['H'].min()) >= 0.0 and float(v['H'].max()) <= 1.0
+            assert v['q'].shape == (B, v['corr_C'], 784) and torch.allclose(v['heat'].sum(-1), torch.ones(B, v['corr_C']))
     assert va['valid'].all() and vw['valid'][:, :2].all() and not vw['valid'][:, 2:].any()   # wrist: grasp / release
     with torch.no_grad():
         slow.a_1.fill_(0.3)
         slow.a_2.fill_(0.3)
-        res = slow(kf, cur, p_t)
+        res = slow(kf, cur, p_t, cur_corr=cur_corr)
     assert float(res['Z'].abs().max()) > 0 and float(res['R'][:, :5].abs().min()) > 0
     assert float(res['R'][:, 5 + 2:].abs().max()) == 0.0          # wrist transit / random slots stay empty
     assert torch.allclose(res['gammas'][0], torch.tanh(torch.tensor(0.3)))
+    if corr == 'frozen':                                    # no current tokens at corr_input -> empty explicit slots
+        with torch.no_grad():
+            res0 = slow(kf, cur, p_t)
+        assert float(res0['R'].abs().max()) == 0.0 and float(res0['Z'].abs().max()) > 0
+
+
+def _corr(mode='frozen', d_feat=32, d=48, **kw):
+    torch.manual_seed(0)
+    return Correspondence(d_feat, d, mode=mode, heads=4, **kw).eval()
+
+
+KINDS4 = torch.as_tensor([KF.type_index(k) for k in ('grasp', 'release', 'transit_start', 'random')])
+
+
+def test_correspondence_matches_the_numpy_twin_and_the_frozen_path_has_no_grad():
+    co = _corr('frozen', tau=0.05, alpha=8.0)
+    g = torch.Generator().manual_seed(3)
+    Xk = torch.randn(4, 784, 32, generator=g)
+    Xc = torch.randn(2, 784, 32, generator=g).requires_grad_(True)
+    F_ = torch.rand(4, 784, generator=g)
+    F_hat = F_ / F_.amax(-1, keepdim=True)
+    keys = co.keys(Xk, F_hat, KINDS4)
+    out = co(Xc, keys, torch.full((4,), 0.3))
+    q_np = KF.dual_softmax_q_np(Xc.detach().numpy(), Xk.numpy(), KF.omega_np(F_hat.numpy(), 784, 8.0), 0.05)
+    st = KF.corr_stats_np(q_np)
+    assert out['q'].shape == (2, 4, 784) and np.allclose(out['q'].numpy(), q_np, atol=1e-5)
+    for k in ('kappa', 'm_soft', 'm_hard', 'H', 'heat'):
+        assert np.allclose(out[k].numpy(), st[k], atol=1e-4), k
+    assert out['r'].shape == (2, 4, 48) and out['heat'].shape == (2, 4, 49) and keys['grid'] == 28
+    assert not out['q'].requires_grad and not keys['Kn'].requires_grad and out['r'].requires_grad
+    out['r'].sum().backward()
+    assert Xc.grad is None and all(p.grad is not None for p in co.mlp_r.parameters())
+    assert co.adapter is None and {n.split('.')[0] for n, _ in co.named_parameters()} == {'mlp_r'}
+    assert co.mlp_r.fc1.in_features == 2 * 32 + 1 + 1 + 49 + len(KF.KINDS)                  # g is not an input
+    assert _corr('frozen', gate_input=True).mlp_r.fc1.in_features == co.mlp_r.fc1.in_features + 1
+    assert torch.allclose(omega_from_footprint(None, 784, alpha=8.0, C=3), torch.full((3, 784), 1 / 784))
+    hard = omega_from_footprint(F_hat, 784, alpha=8.0, mode='hard', thr=0.25)
+    assert torch.allclose(hard, torch.as_tensor(KF.omega_np(F_hat.numpy(), 784, 8.0, 'hard', 0.25), dtype=torch.float32))
+    assert torch.allclose(keys['omega'], torch.as_tensor(KF.omega_np(F_hat.numpy(), 784, 8.0), dtype=torch.float32),
+                          atol=1e-6)
+    with pytest.raises(ValueError):
+        co(torch.randn(2, 196, 32), keys)                                # current and key grids differ
+
+
+def test_correspondence_adapter_is_the_identity_at_init():
+    fz, la = _corr('frozen'), _corr('learned_aux')
+    la.mlp_r.load_state_dict(fz.mlp_r.state_dict())
+    assert isinstance(la.adapter, CorrAdapter)
+    assert all(float(lin.weight.abs().max()) == 0.0 for lin in (la.adapter.attn.out_proj, la.adapter.ffn.fc2))
+    g = torch.Generator().manual_seed(4)
+    Xk, Xc = torch.randn(4, 196, 32, generator=g), torch.randn(2, 196, 32, generator=g)
+    assert torch.equal(la.adapter(Xc), Xc)
+    a = fz(Xc, fz.keys(Xk, None, KINDS4), torch.ones(4))
+    b = la(Xc, la.keys(Xk, None, KINDS4), torch.ones(4))
+    for k in ('q', 'kappa', 'm_soft', 'm_hard', 'H', 'heat', 'r'):
+        assert torch.allclose(a[k], b[k], atol=1e-6), k
+    assert b['q'].requires_grad and not a['q'].requires_grad
+
+
+def test_correspondence_exact_match_recovers_u_star():
+    """Key patch v* of candidate 2 = current patch u* of row 1 and omega one-hot at v* (hard mask): argmax q = u*,
+    kappa ~ 1 at a small tau, m_hard = the centre of u*."""
+    co = Correspondence(64, 48, mode='frozen', tau=0.01, omega='hard', hard_thr=0.25, heads=4).eval()
+    g = torch.Generator().manual_seed(5)
+    Xc, Xk = torch.randn(2, 784, 64, generator=g), torch.randn(3, 784, 64, generator=g)
+    u_star, v_star = 17 * 28 + 5, 3 * 28 + 20
+    Xk[2, v_star] = Xc[1, u_star]
+    F_hat = torch.zeros(3, 784)
+    F_hat[2, v_star] = 1.0
+    keys = co.keys(Xk, F_hat, KINDS4[:3])
+    assert float(keys['omega'][2, v_star]) == 1.0 and torch.allclose(keys['omega'][0], torch.full((784,), 1 / 784))
+    out = co(Xc, keys, torch.ones(3))
+    assert int(out['q'][1, 2].argmax()) == u_star and float(out['kappa'][1, 2]) > 0.99
+    assert torch.allclose(out['m_hard'][1, 2], torch.as_tensor(KF.patch_centres(28)[u_star], dtype=torch.float32))
+    assert float(out['H'][1, 2]) < 0.02
+
+
+def test_aux_loss_decreases_on_a_gradient_step_through_the_adapter():
+    co = _corr('learned_aux').train()
+    g = torch.Generator().manual_seed(6)
+    Xk, Xc = torch.randn(4, 196, 32, generator=g), torch.randn(3, 196, 32, generator=g)
+    tgt = torch.randint(0, 196, (3, 4), generator=g)
+    tgt[0, 1] = -1
+
+    def loss():
+        out = co(Xc, co.keys(Xk, None, KINDS4), torch.ones(4))
+        return Correspondence.aux_loss(out['q'], out['kappa'], tgt), out
+    l0, out = loss()
+    assert np.isclose(float(l0), KF.aux_loss_np(out['q'].detach().numpy(), tgt.numpy()), rtol=1e-4)
+    l0.backward()
+    assert all(p.grad is None for p in co.mlp_r.parameters())           # the aux loss does not reach MLP_r
+    params = [p for p in co.adapter.parameters() if p.grad is not None]
+    gn = torch.sqrt(sum((p.grad.double() ** 2).sum() for p in params))
+    assert float(gn) > 0 and float(co.adapter.ffn.fc2.weight.grad.abs().max()) > 0
+    with torch.no_grad():
+        for p in params:
+            p -= (0.02 * p.grad / gn).to(p.dtype)
+    l1, _ = loss()
+    assert float(l1) < float(l0), (float(l0), float(l1))
+    z = Correspondence.aux_loss(out['q'], out['kappa'], torch.full((3, 4), -1))
+    assert float(z) == 0.0 and z.requires_grad
+    v = torch.ones(3, 4, dtype=torch.bool)
+    v[:, 0] = False
+    assert np.isclose(float(Correspondence.aux_loss(out['q'], out['kappa'], tgt, v)),
+                      KF.aux_loss_np(out['q'].detach().numpy(), np.where(v.numpy(), tgt.numpy(), -1)), rtol=1e-4)
+
+
+def test_matcher_zero_residual_is_the_identity_at_init():
+    slow, _ = _slow(dict(matcher_init='zero_residual'))
+    assert slow.n_zero_residual == 4 * len(slow.matcher.blocks)
+    for blk in slow.matcher.blocks:
+        assert all(float(lin.weight.abs().max()) == 0.0 and float(lin.bias.abs().max()) == 0.0
+                   for lin in residual_outputs(blk))
+    g = torch.Generator().manual_seed(7)
+    K, Q = torch.randn(3, 49, 64, generator=g), torch.randn(2, 196, 64, generator=g)
+    keys = slow.matcher.encode_keys(K)
+    assert torch.equal(keys['final'], K) and all(torch.equal(m, K) for m in keys['mids'])
+    with torch.no_grad():
+        Qp, mass = slow.matcher(Q, keys, p_q=torch.tensor([0.1, 0.9]), p_k=torch.linspace(0, 2, 3 * 49),
+                                logit_bias=torch.zeros(3 * 49), last_weights=True)
+    assert torch.equal(Qp, Q) and mass.shape == (2, 3 * 49)             # the attention itself is still computed
+    d, _ = _slow(dict(matcher_init='default'))
+    assert d.n_zero_residual == 0 and float(d.matcher.blocks[0].ffn.fc2.weight.abs().max()) > 0
+    lr, _ = _slow(dict(corr='learned', matcher_init='zero_residual'))  # corr: learned forces matcher_init default
+    assert lr.n_zero_residual == 0 and lr.readout is not None
 
 
 def test_dual_softmax_recovers_an_identity_correspondence():
@@ -403,6 +682,12 @@ def test_cond_is_l2_then_zeros_at_init_and_trace_keys():
     C = len(tr['ksp11_kind'])
     assert tr['ksp11_gates'].tolist() == [0.0, 0.0] and np.allclose(tr['ksp11_g'], 1 / (1 + np.exp(2.0)), atol=1e-6)
     assert tr['ksp11_kappa'].shape == (B, C) and tr['ksp11_m'].shape == (B, C, 2)
+    # v11.1 (corr frozen): kappa / m / m_hard / H of the explicit candidates, NaN for first / last
+    explicit = np.isin(tr['ksp11_kind'], [KF.type_index(k) for k in KF.CORR_KINDS])
+    assert tr['ksp11_m_hard'].shape == (B, C, 2) and tr['ksp11_H'].shape == (B, C)
+    assert np.isfinite(tr['ksp11_kappa'][:, explicit]).all() and np.isnan(tr['ksp11_kappa'][:, ~explicit]).all()
+    assert np.isnan(tr['ksp11_m'][:, ~explicit]).all() and np.isfinite(tr['ksp11_H'][:, explicit]).all()
+    assert tr['ksp11_kappa_w'].shape == (B, 2) and np.isfinite(tr['ksp11_kappa_w']).all()    # wrist: grasp / release
     assert tr['ksp11_attn_kind'].shape == (B, 7) and np.allclose(tr['ksp11_attn_kind'].sum(1), 1.0, atol=1e-4)
     kinds = [KF.KINDS[int(k)] for k in tr['ksp11_kind']]
     assert kinds.count('grasp') == 1 and kinds.count('release') == 1
@@ -417,10 +702,11 @@ def test_cond_is_l2_then_zeros_at_init_and_trace_keys():
     assert torch.equal(a2[:, :22 * D], b) and float(a2[:, 22 * D:].abs().max()) > 0
 
 
-def test_prompt_compiles_the_key_frames_once_per_rollout():
-    enc = _eval(build(KSP11ObsEncoder, {}))
-    calls = dict(compile=0, phi=0)
-    oc, op = enc._compile_keyframes, enc._phi
+@pytest.mark.parametrize('corr', ['frozen', 'learned'])
+def test_prompt_compiles_the_key_frames_once_per_rollout(corr):
+    enc = _eval(build(KSP11ObsEncoder, dict(corr=corr)))
+    calls = dict(compile=0, phi=0, phi_corr=0)
+    oc, op, oq = enc._compile_keyframes, enc._phi, enc._phi_corr
 
     def c(*a, **k):
         calls['compile'] += 1
@@ -429,13 +715,19 @@ def test_prompt_compiles_the_key_frames_once_per_rollout():
     def p(*a, **k):
         calls['phi'] += 1
         return op(*a, **k)
-    enc._compile_keyframes, enc._phi = c, p
+
+    def q(*a, **k):
+        calls['phi_corr'] += 1
+        return oq(*a, **k)
+    enc._compile_keyframes, enc._phi, enc._phi_corr = c, p, q
     prompt, obs = inputs()
     with torch.no_grad():
         enc.prompt(prompt)
         for _ in range(3):
             out, _ = enc(dict(obs))
-    assert calls == dict(compile=1, phi=2 + 3 * 2) and out.shape == (B, 36 * D)
+    # v11.1: one 448-px forward per view at compile (the explicit key frames) and per call (the current frames)
+    n_corr = 2 + 3 * 2 if corr == 'frozen' else 0
+    assert calls == dict(compile=1, phi=2 + 3 * 2, phi_corr=n_corr) and out.shape == (B, 36 * D)
 
 
 @pytest.mark.parametrize('budget,pooled', [(196, True), (100000, False)])
@@ -581,11 +873,12 @@ def test_zero_weight_p7_through_zero_unet_columns():
 
 @pytest.mark.parametrize('gate', ['zero_weight', 'zero'])
 def test_slow_pathway_gradient_after_one_update(gate):
-    """The deadlock of K11_P1_screen and its fix. Step 0: the slow pathway gets no gradient in both modes (zero_weight:
-    W_new = 0 blocks the path back; zero: tanh(a) = 0). zero_weight: W_new itself gets a gradient, and after one update of
-    W_new a second backward reaches the slow pathway (matcher tokenizer, Perceiver, candidate gate). zero: W_new gets no
-    gradient (its input is 0), so after the same update the slow pathway still gets none."""
-    enc = build(KSP11ObsEncoder, dict(gate_init=gate), p_drop=0.0)
+    """The deadlock of K11_P1_screen and its fix (v11.0 path, corr: learned). Step 0: the slow pathway gets no gradient
+    in both modes (zero_weight: W_new = 0 blocks the path back; zero: tanh(a) = 0). zero_weight: W_new itself gets a
+    gradient, and after one update of W_new a second backward reaches the slow pathway (matcher tokenizer, Perceiver,
+    candidate gate). zero: W_new gets no gradient (its input is 0), so after the same update the slow pathway still gets
+    none."""
+    enc = build(KSP11ObsEncoder, dict(gate_init=gate, corr='learned'), p_drop=0.0)
     pol = _policy(enc, dict(total_train_steps=100))
     pol.train()
     pol.ksp_step.fill_(50)
@@ -613,6 +906,47 @@ def test_slow_pathway_gradient_after_one_update(gate):
         assert all(x == 0.0 for x in second.values()), second
 
 
+def test_v11_1_gradient_order_under_zero_weight_and_zero_residual():
+    """v11.1 defaults (corr frozen, matcher_init zero_residual, readout_gate_input off, gate_init zero_weight). Step 0:
+    only W_new. After an update of W_new: the Perceiver queries, W_in (the identity matcher passes the current tokens
+    through) and MLP_r of the explicit path; the candidate gate's only gradient path (log g in the cross-attention
+    logits) is still blocked by the zero cross out_proj, which itself gets a gradient. After an update of the cross
+    out_proj as well, the candidate gate gets a gradient: no deadlock, just a two-step order."""
+    enc = build(KSP11ObsEncoder, {}, p_drop=0.0)
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    s = enc.ksp11_slow
+    assert s.n_zero_residual > 0 and s.corr is not None and not s.corr.gate_input
+    extra = enc.cond_layout()['slow'] + enc.cond_layout()['explicit']
+    cl = [m for n, m in pol.model.named_modules() if n.endswith('cond_encoder.1')]
+    cross = [b.cross.out_proj for b in s.matcher.blocks]
+    probe = dict(queries=s.perceiver.queries, W_in=s.tokenizer.W_in.weight, mlp_r=s.corr.mlp_r.fc1.weight,
+                 gate_last=s.gate.mlp[-1].weight)
+    batch = _batch(src_in_block=False)
+
+    def grads():
+        pol.zero_grad(set_to_none=True)
+        torch.manual_seed(3)
+        pol.compute_loss(batch).backward()
+        return {k: (0.0 if p.grad is None else float(p.grad.abs().max())) for k, p in probe.items()}
+    first = grads()
+    assert all(x == 0.0 for x in first.values()), first
+    assert all(float(m.weight.grad[:, m.in_features - extra:].abs().max()) > 0 for m in cl)
+    with torch.no_grad():
+        for m in cl:
+            m.weight -= 1.0 * m.weight.grad
+    second = grads()
+    assert second['queries'] > 0 and second['W_in'] > 0 and second['mlp_r'] > 0, second
+    assert second['gate_last'] == 0.0, second
+    assert all(float(o.weight.grad.abs().max()) > 0 for o in cross)
+    with torch.no_grad():
+        for o in cross:
+            o.weight -= 1.0 * o.weight.grad
+    third = grads()
+    assert third['gate_last'] > 0, third
+
+
 @pytest.mark.skipif(not torch.cuda.is_available(), reason='CUDA bf16 check')
 def test_l2_regression_bf16_cuda():
     v11 = build(KSP11ObsEncoder, {}, p_drop=0.1)
@@ -632,9 +966,10 @@ def test_l2_regression_bf16_cuda():
     assert abs(la - lb) / max(abs(la), 1e-12) <= 2e-2
 
 
-@pytest.mark.parametrize('gate', ['zero_weight', 'zero'])
-def test_forward_train_reaches_every_parameter_and_logs_the_diagnostics(gate):
-    enc = build(KSP11ObsEncoder, dict(gate_init=gate), p_drop=0.1)
+@pytest.mark.parametrize('gate,corr', [('zero_weight', 'frozen'), ('zero', 'frozen'), ('zero_weight', 'learned_aux'),
+                                       ('zero_weight', 'learned')])
+def test_forward_train_reaches_every_parameter_and_logs_the_diagnostics(gate, corr):
+    enc = build(KSP11ObsEncoder, dict(gate_init=gate, corr=corr), p_drop=0.1)
     pol = _policy(enc, dict(total_train_steps=100))
     pol.train()
     pol.ksp_step.fill_(50)
@@ -656,11 +991,19 @@ def test_forward_train_reaches_every_parameter_and_logs_the_diagnostics(gate):
         assert cl and all(float(m.weight[:, m.in_features - extra:].abs().max()) == 0.0 for m in cl)
         assert all(float(m.weight.grad[:, m.in_features - extra:].abs().max()) > 0 for m in cl)
     rec = [r for r in recs if 'l_diff' in r][-1]
-    assert abs(rec['loss'] - rec['l_diff']) < 1e-9                       # L_diff only
+    assert abs(rec['loss'] - rec['l_diff']) < 1e-9 and 'l_corr' not in rec   # L_diff only (no label rows)
     g0 = 0.0 if gate == 'zero' else 1.0
     assert rec['ksp11_gamma_1'] == g0 and rec['ksp11_a_2'] == g0 and rec['ksp11_n_transit'] >= 0
     assert 'ksp11_g_first' in rec and 'ksp11_kappa_grasp' in rec and 'ksp11_attn_grasp' in rec
     assert 'ksp11_budget' in rec and rec['ksp11_C'] >= 4
+    if corr == 'learned':                                                # v11.0: kappa of every candidate
+        assert 'ksp11_kappa_first' in rec and 'ksp11_H_grasp' not in rec and 'ksp11_C_corr' not in rec
+    else:                                                                # v11.1: the explicit candidates only
+        assert 'ksp11_kappa_first' not in rec and 0.0 <= rec['ksp11_H_grasp'] <= 1.0
+        assert rec['ksp11_C_corr'] >= 2 and rec['ksp11_corr_world_frac'] > 0                # world-view key frames
+        assert 'ksp11_t_phi_corr' in rec and 'ksp11_t_corr' in rec                          # profiled step
+    if corr == 'learned_aux':                                            # A is reached through r (L_diff)
+        assert all(p.grad is not None for p in s.corr.adapter.parameters())
 
 
 def test_optimizer_groups_cover_every_parameter_once():
@@ -676,8 +1019,9 @@ def test_optimizer_groups_cover_every_parameter_once():
     s = enc.ksp11_slow
     gates = (s.a_1, s.a_2) if s.gated else ()                 # zero_weight: a_1 / a_2 are constant buffers
     assert s.gated or ('ksp11_slow.a_1' not in dict(enc.named_parameters()))
-    for p in gates + (s.readout.log_tau, s.readout.alpha, s.readout.beta, s.perceiver.queries,
-                      s.tokenizer.E_type.weight, s.tokenizer.E_view.weight, s.gate.mlp[-1].bias):
+    ro = (s.readout.log_tau, s.readout.alpha, s.readout.beta) if s.readout is not None else ()   # corr: learned only
+    for p in gates + ro + (s.perceiver.queries, s.tokenizer.E_type.weight, s.tokenizer.E_view.weight,
+                           s.gate.mlp[-1].bias):
         assert id(p) in no_decay
     assert id(s.tokenizer.W_in.weight) not in no_decay
     from behavior_prompting.train_network.utils.training_utils import validate_optimizer_parameters
@@ -690,7 +1034,12 @@ VARIANTS = dict(gate_one=dict(gate_init='one', cand_gate='off'), no_explicit=dic
                 no_wrist=dict(kf_wrist='none'), synthicl=dict(explicit_readout='off', footprint_prior='off',
                                                               cand_gate='off', matcher_rope='off'),
                 m3=dict(matcher_layers=3), dinov2=dict(spatial_backbone='dinov2_b14', spatial_input=196),
-                wrist_all=dict(kf_wrist='all'))
+                wrist_all=dict(kf_wrist='all'),
+                # v11.1 (spec §2.9)
+                corr_learned=dict(corr='learned'), corr_aux=dict(corr='learned_aux'), corr_224=dict(corr_input=224),
+                corr_raw=dict(corr_key_view='raw'), corr_hard=dict(corr_omega='hard'),
+                gate_input=dict(readout_gate_input='on'), matcher_default=dict(matcher_init='default'),
+                dinov2_224=dict(spatial_backbone='dinov2_b14', spatial_input=196, corr_input=224))
 
 
 @pytest.mark.parametrize('name', sorted(VARIANTS))
@@ -714,16 +1063,37 @@ def test_ablation_variants_build_and_read(name):
         assert s.readout is None and float(R.abs().max()) == 0.0 and float(s.a_2) == 0.0
     if name in ('no_footprint', 'synthicl'):
         assert s.tokenizer.MLP_fp is None and (s.readout is None or float(s.readout.alpha) == 0.0)
+        assert s.corr is None or s.corr.alpha == 0.0
+        if s.corr is not None:                                  # uniform omega without the footprint prior
+            om = enc._cache['kf']['corr']['views'][0]['keys']['omega']
+            assert torch.allclose(om, torch.full_like(om, 1.0 / om.shape[-1]))
     if name in ('no_rope_m', 'synthicl'):
         assert all(b.cross.rope is None for b in s.matcher.blocks)
     if name == 'no_wrist':
-        assert info['C_wrist'] == 0 and not enc.wrist_on
-    if name == 'wrist_all':
-        assert info['C_wrist'] == info['C']
+        assert info['C_wrist'] == 0 and not enc.wrist_on and info['corr_C_wrist'] == 0
+    if name == 'wrist_all':                                    # every frame on the wrist; the explicit ones correspond
+        assert info['C_wrist'] == info['C'] and info['corr_C_wrist'] == info['corr_C']
     if name == 'm3':
         assert len(s.matcher.blocks) == 3
-    if name == 'dinov2':
-        assert enc.ksp11_spatial.input_size == 196
+    if name == 'dinov2':                                        # 448 -> the 28 x 28 grid at 392 px
+        assert enc.ksp11_spatial.input_size == 196 and enc.corr_px == 392
+        assert enc._cache['kf']['corr']['views'][0]['N'] == 784
+    if name == 'dinov2_224':
+        assert enc.corr_px == 196 and enc._cache['kf']['corr']['views'][0]['N'] == 196
+    if name == 'corr_learned':                                  # v11.0
+        assert s.readout is not None and s.corr is None and enc._cache['kf']['corr'] is None
+        assert s.n_zero_residual == 0 and enc.ksp11_cfg['corr_input'] == 224
+    elif name not in ('no_explicit', 'synthicl'):               # v11.1
+        cv = enc._cache['kf']['corr']['views'][0]
+        assert s.corr is not None and cv['N'] == (196 if name in ('corr_224', 'dinov2_224') else 784)
+        assert (s.corr.adapter is not None) == (name == 'corr_aux')
+        assert s.corr.gate_input == (name == 'gate_input') and (s.n_zero_residual > 0) == (name != 'matcher_default')
+        assert set(info['corr_key_view_used']) <= ({'raw'} if name == 'corr_raw' else {'world', 'raw'})
+        if name == 'corr_hard':
+            om = cv['keys']['omega']
+            nz = om > 0
+            assert torch.allclose((om * nz).sum(-1), torch.ones(om.shape[0]))
+            assert all(torch.allclose(om[c][nz[c]], om[c][nz[c]][:1].expand(int(nz[c].sum()))) for c in range(len(om)))
 
 
 def test_warm_start_from_an_l2_like_checkpoint(tmp_path):
@@ -765,11 +1135,242 @@ def test_summarize_trace11_on_a_real_trace():
     arr = TR.summarize_trace11([0, 12, 24], rows, 1)
     C = len(arr['kind'])
     assert arr['gates'].shape == (3, 2) and arr['kappa'].shape == (3, C) and arr['m'].shape == (3, C, 2)
-    assert arr['attn_kind'].shape == (3, 7)
+    assert arr['attn_kind'].shape == (3, 7) and arr['m_hard'].shape == (3, C, 2) and arr['H'].shape == (3, C)
     s = TR.trace_summary11(arr, inserted=np.zeros(N_CHUNKS, bool))
     assert s['calls'] == 3 and s['n_candidates'] == C and s['count_by_kind']['random'] == expected_random(rows[0])
     assert s['g_by_kind']['grasp'] == pytest.approx(0.1192, abs=1e-3) and s['attn_mass_by_kind'] is not None
     assert s['n_inserted_candidates'] == 0 and s['g_inserted'] is None
+    assert s['kappa_by_kind']['first'] is None and 0.0 <= s['kappa_by_kind']['grasp'] <= 1.0      # v11.1 NaN rule
+    assert 0.0 <= s['H_by_kind']['release'] <= 1.0 and s['m_mean'] is not None
+    import json
+    json.dumps(s, allow_nan=False)
+
+
+def test_corr_compile_world_view_key_frames_footprints_and_cache():
+    """v11.1 prompt side (corr frozen): the explicit candidates (keyframes.corr_order) get 448-px key frames from the
+    world view - the block's agentview_world for native events with has_world, the prompt's ksp9_world (resized to the
+    raw frame size) for 1 Hz candidates, the raw frame otherwise - and omega from the F_early / F_late footprints upsampled
+    to 28 x 28 (wrist: uniform); corr_key_view raw takes the raw frames."""
+    enc = _eval(build(KSP11ObsEncoder, {}))
+    seen = []
+    oq = enc._phi_corr
+
+    def cap(img, key):
+        seen.append((key, img.detach().clone()))
+        return oq(img, key)
+    enc._phi_corr = cap
+    prompt, obs = inputs(has_world=[True, False])               # grasp: world view; release: none -> raw
+    with torch.no_grad():
+        enc.prompt(prompt)
+        enc(dict(obs))
+    comp = enc._cache
+    kf = comp['kf']
+    cands, info = kf['cands'], kf['info']
+    sel = KF.corr_order(cands)
+    assert info['corr_cands'] == sel.tolist() and info['corr_C'] == len(sel) and info['corr_grid'] == 28
+    assert np.array_equal(kf['corr']['order'], sel) and len(kf['corr']['obj']) == len(sel)
+    assert (np.asarray(kf['corr']['obj']) == -1).all()          # no label fields in the block -> no objects
+    blk = prompt['metadata']['ksp11_kf']
+    w224 = torch.nn.functional.interpolate(prompt['metadata']['ksp9_world'].float(), size=(224, 224),
+                                           mode='bilinear', align_corners=False)
+    (kA, imgA), (kW, imgW) = seen[0], seen[1]                    # compile: agentview, wrist key frames
+    assert kA == 'agentview_rgb' and kW == 'eye_in_hand_rgb' and imgA.shape == (len(sel), 3, 224, 224)
+    for i, (j, used) in enumerate(zip(sel, info['corr_key_view_used'])):
+        c = cands[int(j)]
+        if not c['is_native']:
+            assert used == 'world' and torch.allclose(imgA[i], w224[c['chunk']])
+        elif c['event'] == 0:
+            assert used == 'world' and torch.allclose(imgA[i], blk['agentview_world'][0])
+        else:
+            assert used == 'raw' and torch.allclose(imgA[i], blk['agentview'][1])
+    assert imgW.shape == (2, 3, 224, 224) and torch.allclose(imgW[0], blk['wrist'][0])   # wrist: raw native frames
+    assert len(seen) == 4 and seen[2][1].shape == (B, 3, 224, 224)                     # + the current frames (A, W)
+    # omega = softmax(8 F^) of the v11.1 footprints on the 28 x 28 grid; uniform on the wrist
+    D_ch = KF.patch_change_norms(comp['Wp'].detach().float().cpu().numpy())
+    Fr = KF.footprints(D_ch, cands, np.asarray(comp['ev']['phase']), n_patches=196)
+    om = KF.omega_np(KF.footprint_hat(KF.upsample_footprint(Fr[sel], 14, 28)), 784, 8.0)
+    vA, vW = kf['corr']['views']
+    assert torch.allclose(vA['keys']['omega'], torch.as_tensor(om, dtype=torch.float32), atol=1e-6)
+    assert torch.allclose(vW['keys']['omega'], torch.full((2, 784), 1 / 784))
+    assert vA['keys']['Kn'].shape == (len(sel), 784, enc.ksp11_spatial.dim) and not vA['keys']['Kn'].requires_grad
+    assert np.allclose(kf['F'].cpu().numpy(), KF.pool_footprints(Fr) if info['budget'] else Fr, atol=1e-7)   # Perceiver
+    # corr_key_view raw: every key frame is the raw frame
+    raw = _eval(build(KSP11ObsEncoder, dict(corr_key_view='raw')))
+    with torch.no_grad():
+        raw.prompt(prompt)
+    assert set(raw._cache['kf']['info']['corr_key_view_used']) == {'raw'}
+
+
+def test_corr_learned_is_the_v11_0_path():
+    """corr: learned = v11.0: the DualSoftmaxReadout on the matcher outputs (g into MLP_r), no 448-px pass, the v11.0
+    footprints, the default matcher init, the v11.0 trace (kappa of every candidate, no m_hard / H)."""
+    enc = _eval(build(KSP11ObsEncoder, dict(corr='learned')))
+    s = enc.ksp11_slow
+    assert isinstance(s.readout, DualSoftmaxReadout) and s.corr is None and s.n_zero_residual == 0
+    assert not enc.corr_on and not any(k.startswith('ksp11_slow.corr.') for k in enc.state_dict())
+    assert s.readout.mlp_r.fc1.in_features == 4 * 8 + 1 + len(KF.KINDS) + 1                 # + g (v11.0)
+    calls = []
+    enc._phi_corr = lambda *a, **k: calls.append(1)
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+        enc(dict(obs))
+    comp = enc._cache
+    assert not calls and comp['kf']['corr'] is None and 'corr_C' not in comp['kf']['info']
+    D_ch = KF.patch_change_norms(comp['Wp'].detach().float().cpu().numpy())
+    F0 = KF.footprints(D_ch, comp['kf']['cands'], np.asarray(comp['ev']['phase']), n_patches=196, mode='v11_0')
+    assert np.allclose(comp['kf']['F'].cpu().numpy(), KF.pool_footprints(F0) if comp['kf']['info']['budget'] else F0,
+                       atol=1e-7)
+    tr = enc.trace
+    assert 'ksp11_m_hard' not in tr and 'ksp11_H' not in tr and np.isfinite(tr['ksp11_kappa']).all()
+    assert tr['ksp11_kappa'].shape == (B, len(comp['kf']['cands']))
+
+
+def test_a_v11_0_checkpoint_into_a_v11_1_encoder_names_the_remedy():
+    old, new = build(KSP11ObsEncoder, dict(corr='learned')), build(KSP11ObsEncoder, {})
+    with pytest.raises(RuntimeError, match='corr: learned'):
+        new.load_state_dict(old.state_dict(), strict=True)
+    with pytest.raises(RuntimeError, match='trained with'):
+        old.load_state_dict(new.state_dict(), strict=True)
+    rep = new.load_state_dict(old.state_dict(), strict=False)            # non-strict: no hint, the usual report
+    assert any(k.startswith('ksp11_slow.corr.') for k in rep.missing_keys)
+    assert any(k.startswith('ksp11_slow.readout.') for k in rep.unexpected_keys)
+
+
+def test_learned_aux_loss_from_the_label_rows_and_its_log():
+    """corr: learned_aux + agent D's label rows: loss = L_diff + corr_weight L_corr (targets from the block's obj_idx /
+    obj_pos_chunks and the rows' pixels through patch_of_pixel), logged l_corr / corr_valid_frac; the gradient reaches
+    the adapter's zero-initialised projections. Without the rows: L_diff only. corr frozen ignores the rows."""
+    enc = build(KSP11ObsEncoder, dict(corr='learned_aux'), p_drop=0.0)
+    pol = _policy(enc, dict(total_train_steps=100, corr_weight=0.5))
+    assert pol.ksp11_train_cfg == dict(corr_weight=0.5) and 'corr_weight' not in pol.ksp9_train_cfg
+    pol.train()
+    recs, l_diffs = [], []
+    pol._log = recs.append
+    orig = pol.diffusion_loss
+    pol.diffusion_loss = lambda cond, native: (lambda l: (l_diffs.append(l.detach()), l)[1])(orig(cond, native))
+    batch = _batch(labels=True)
+
+    def step(b):
+        pol.ksp_step.fill_(50)
+        pol._ksp_step_host = None
+        pol.zero_grad(set_to_none=True)
+        torch.manual_seed(3)
+        return pol.compute_loss(b)
+    loss = step(batch)
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert 'l_corr' in rec and 0.0 < rec['corr_valid_frac'] <= 1.0 and rec['corr_weight'] == 0.5
+    assert rec['corr_n_valid'] > 0 and np.isfinite(rec['l_corr']) and rec['l_corr'] > 0
+    assert abs(rec['loss'] - (rec['l_diff'] + 0.5 * rec['l_corr'])) < 1e-5
+    assert abs(float(loss) - (float(l_diffs[-1]) + 0.5 * rec['l_corr'])) < 1e-5
+    assert enc._corr_out is None and enc._corr_rows is None                 # nothing leaks into the next call
+    loss.backward()
+    ad = enc.ksp11_slow.corr.adapter
+    assert float(ad.ffn.fc2.weight.grad.abs().max()) > 0 and float(ad.attn.out_proj.weight.grad.abs().max()) > 0
+    # no label rows: L_diff only (warned once)
+    recs.clear()
+    loss2 = step(_batch())
+    rec2 = [r for r in recs if 'l_diff' in r][-1]
+    assert 'l_corr' not in rec2 and abs(rec2['loss'] - rec2['l_diff']) < 1e-9 and torch.isfinite(loss2)
+    # corr frozen: the rows are consumed (stripped) but give no loss
+    fz = build(KSP11ObsEncoder, {}, p_drop=0.0)
+    pf = _policy(fz, dict(total_train_steps=100))
+    pf.train()
+    rf = []
+    pf._log = rf.append
+    pf.ksp_step.fill_(50)
+    torch.manual_seed(3)
+    pf.compute_loss(_batch(labels=True))
+    assert 'l_corr' not in [r for r in rf if 'l_diff' in r][-1]
+
+
+def test_corr_targets_inside_the_encoder_match_the_pure_rule(monkeypatch):
+    """The encoder's aux targets = spatial.corr_targets(keyframes.candidate_objects(...), rows) on the corr grid of the
+    prepare_corr geometry: native events take the block's obj_idx (per valid event), transit candidates the moving-object
+    rule on obj_pos_chunks, random candidates none. (The tiny test encoder's eval transform is nn.Identity: no crop.)"""
+    enc = build(KSP11ObsEncoder, dict(corr='learned_aux'), p_drop=0.0)
+    assert enc.corr_crop == 224 and enc.corr_model_px == 224 and enc.corr_input == 448
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    captured = {}
+    seen_kf = {}
+    orig, orig_compile = SP.corr_targets, enc._compile_corr
+
+    def spy(obj, px, vis, *a, **k):
+        captured.update(obj=np.asarray(obj).copy(), args=a, kw=k, out=orig(obj, px, vis, *a, **k))
+        return captured['out']
+
+    def spy_compile(*a, **k):
+        out = orig_compile(*a, **k)
+        seen_kf.update(cands=a[2], blk=a[1], phase=a[6], corr=out)
+        return out
+    monkeypatch.setattr(SP, 'corr_targets', spy)
+    enc._compile_corr = spy_compile
+    torch.manual_seed(3)
+    pol.compute_loss(_batch(labels=True))
+    obj = captured['obj']
+    cands, sel = seen_kf['cands'], seen_kf['corr']['order']
+    assert captured['out'].shape == (B, len(sel)) and len(obj) == len(sel)
+    blk = seen_kf['blk']
+    rows = np.flatnonzero(blk['valid'])
+    want = KF.candidate_objects(cands, sel, seen_kf['phase'], event_obj=blk['obj_idx'][rows],
+                                obj_pos=blk['obj_pos_chunks'], ee_pos=blk['ee_pos_chunks'], n_obj=blk['n_obj'])
+    assert np.array_equal(obj, want)
+    runs = KF.transit_runs(seen_kf['phase'])
+    for j, o in zip(sel, obj):
+        c = cands[int(j)]
+        if c['kind'] == 'random':
+            assert o == -1
+        elif c['is_native']:
+            assert o == int(c['event']) % N_OBJ                              # kf_block: obj_idx of event e = e % 3
+        else:          # object 2 moves fastest (3 cm / chunk); a 1-chunk run at the very end moves nothing -> nearest EE
+            s, e = runs[int(c['transit'])]
+            moved = (e + 1 if e + 1 < N_CHUNKS else e) > s
+            assert o == (N_OBJ - 1 if moved else 0), (c, o)
+    px, vis = corr_rows(B, 0)
+    assert captured['args'] == (448,) and captured['kw'] == dict(crop_size=224, model=224)
+    assert np.array_equal(captured['out'], orig(obj, px.numpy(), vis.numpy(), 448, crop_size=224, model=224))
+    assert (captured['out'] >= 0).any()
+
+
+def test_p7_holds_with_the_adapter_and_without_labels():
+    """zero_weight P7 with corr: learned_aux (the adapter is the identity, the explicit slots enter through zero U-Net
+    columns): without label rows the loss and the RNG stream equal L2's."""
+    v11 = build(KSP11ObsEncoder, dict(corr='learned_aux'), p_drop=0.1)
+    l2 = build(KSP10ObsEncoder, l2_view(), p_drop=0.1)
+    l2.load_state_dict(shared_state(v11), strict=True)
+    p11, p2 = _policy(v11), _policy(l2)
+    copy_l2_unet(p2, p11)
+    p11.train()
+    p2.train()
+    batch = _batch()
+    torch.manual_seed(7)
+    la = p2.compute_loss(batch)
+    ra = torch.rand(4)
+    torch.manual_seed(7)
+    lb = p11.compute_loss(batch)
+    rb = torch.rand(4)
+    assert torch.allclose(la, lb, rtol=1e-5, atol=0) and torch.equal(ra, rb)
+
+
+def test_with_keyframes_normalises_the_world_view_like_agentview(monkeypatch):
+    enc = build(KSP11ObsEncoder, {})
+    pol = _policy(enc)
+    prompt, _ = inputs()
+    norm = pol.normalizer.get_prompt_normalizer()
+    seen = []
+    orig = norm.normalize
+
+    def spy(d):
+        seen.extend(d.keys())
+        return orig(d)
+    monkeypatch.setattr(norm, 'normalize', spy)
+    out = pol._with_keyframes(prompt)
+    blk = out['metadata']['ksp11_kf']
+    assert seen.count('agentview_rgb') == 2 and seen.count('eye_in_hand_rgb') == 1      # agentview + agentview_world
+    assert torch.allclose(blk['agentview_world'], prompt['metadata']['ksp11_kf']['agentview_world'])   # identity norm
+    assert prompt['metadata']['ksp11_kf'] is not blk                                  # the input is not mutated
 
 
 @pytest.mark.parametrize('path', sorted(CONFIGS.glob('ksp11_*.yaml')), ids=lambda p: p.stem)
