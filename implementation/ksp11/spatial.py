@@ -259,7 +259,8 @@ def prepare_corr(img: torch.Tensor, key: str, encoder, size: int) -> torch.Tenso
 
 def eval_crop_size(encoder, key: str) -> Optional[int]:
     """Side (px) of the CenterCrop inside camera `key`'s eval transform (BPP: CenterCrop(int(224 x 0.95)) = 212), read
-    from the transform object (torchvision CenterCrop.size); None when there is none (callers then use the 0.95 ratio)."""
+    from the transform object (torchvision CenterCrop.size); None when there is none (e.g. nn.Identity: prepare_corr
+    then crops nothing, and the encoder maps labels onto the full frame)."""
     try:
         tf = encoder.obs_encoder.prompt_obs_encoder.key_eval_transform_map[key]
     except (AttributeError, KeyError, TypeError):

@@ -4,6 +4,9 @@ Per-call encoder trace (KSP11ObsEncoder._trace, batched over envs): ksp11_gates 
 ksp11_g (C,), ksp11_kind (C,), ksp11_chunk (C,), ksp11_budget, ksp11_n_transit, ksp11_n_events, ksp11_kappa (B, C),
 ksp11_m (B, C, 2), ksp11_valid (B, 5), [ksp11_kappa_w (B, C_W), ksp11_m_w (B, C_W, 2), ksp11_valid_w], ksp11_attn_kind
 (B, 7) last-block cross-attention mass per candidate kind (agentview; heads and current patches averaged).
+v11.1 (corr frozen / learned_aux): kappa / m (= m_soft) / m_hard (B, C, 2) / H (B, C) (+ _w) come from the explicit
+correspondence and are NaN for the candidates outside it (first / last; wrist frames of other kinds): every statistic
+below skips NaN entries (a kind without any finite entry -> None).
 summarize_trace11(t, rows, b) -> npz-ready arrays of env b (written as ksp11_<key>); trace_summary11(arr, ...) -> the
 JSON `ksp11_summary` of one trial (gates, per-kind mean g / kappa / attention mass incl. random, m statistics, budget
 frequency, candidate / transit-run counts, inserted-chunk statistics when prompt_inserted_chunks is known: a candidate is
@@ -42,6 +45,7 @@ def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[st
     out['n_events'] = np.asarray([int(r0.get('ksp11_n_events', 0))], np.int32)
     out['gates'] = np.stack([np.asarray(r['ksp11_gates'], np.float32) for r in rows])          # (calls, 2)
     for key, dt in (('kappa', np.float32), ('m', np.float32), ('kappa_w', np.float32), ('m_w', np.float32),
+                    ('m_hard', np.float32), ('H', np.float32), ('m_hard_w', np.float32), ('H_w', np.float32),
                     ('attn_kind', np.float32), ('valid', bool), ('valid_w', bool)):
         k = 'ksp11_' + key
         if all(r.get(k) is not None for r in rows):
@@ -49,12 +53,20 @@ def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[st
     return out
 
 
+def _finite_mean(values, nd: int = 5) -> Optional[float]:
+    """Mean over the finite entries (None when there is none)."""
+    v = np.asarray(values, np.float64)
+    v = v[np.isfinite(v)]
+    return round(float(v.mean()), nd) if v.size else None
+
+
 def _mean_by_kind(values: np.ndarray, kinds: np.ndarray) -> Dict[str, Optional[float]]:
-    """values (..., C) -> {kind: mean over the candidates of that kind (and the leading axes)} (None when absent)."""
+    """values (..., C) -> {kind: mean over the finite entries of the candidates of that kind (and the leading axes)}
+    (None when the kind is absent or has no finite entry)."""
     out = {}
     for j, name in enumerate(KIND_NAMES):
         sel = kinds == j
-        out[name] = round(float(np.mean(values[..., sel])), 5) if sel.any() and values.size else None
+        out[name] = _finite_mean(values[..., sel]) if sel.any() and values.size else None
     return out
 
 
@@ -74,14 +86,24 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
         kap = np.asarray(arr['kappa'], np.float64)                         # (calls, C)
         out['kappa_by_kind'] = _mean_by_kind(kap, kinds)
         out['kappa_last_by_kind'] = _mean_by_kind(kap[-1:], kinds)
+    if 'H' in arr:
+        out['H_by_kind'] = _mean_by_kind(np.asarray(arr['H'], np.float64), kinds)
     if 'm' in arr:
         m = np.asarray(arr['m'], np.float64)                               # (calls, C, 2)
-        out['m_mean'] = [round(float(x), 4) for x in m.mean((0, 1))]
-        out['m_std_over_calls'] = round(float(m.std(0).mean()), 5)
+        ok = np.isfinite(m).all(-1).all(0)                                 # candidates with an m at every call
+        mm = m[:, ok]
+        out['m_mean'] = [round(float(x), 4) for x in mm.mean((0, 1))] if mm.size else None
+        out['m_std_over_calls'] = round(float(mm.std(0).mean()), 5) if mm.size else None
         if len(m) > 1:
-            out['m_step_median'] = round(float(np.median(np.linalg.norm(np.diff(m, axis=0), axis=-1))), 5)
+            out['m_step_median'] = (round(float(np.median(np.linalg.norm(np.diff(mm, axis=0), axis=-1))), 5)
+                                    if mm.size else None)
+    if 'm_hard' in arr:
+        mh = np.asarray(arr['m_hard'], np.float64)
+        okh = np.isfinite(mh).all(-1).all(0)
+        if okh.any() and len(mh) > 1:                                      # how often the argmax patch moves
+            out['m_hard_change_frac'] = round(float(np.mean(np.any(np.diff(mh[:, okh], axis=0) != 0, axis=-1))), 5)
     if 'kappa_w' in arr:
-        out['kappa_wrist_mean'] = round(float(np.mean(arr['kappa_w'])), 5) if np.asarray(arr['kappa_w']).size else None
+        out['kappa_wrist_mean'] = _finite_mean(arr['kappa_w']) if np.asarray(arr['kappa_w']).size else None
     if 'attn_kind' in arr:
         at = np.asarray(arr['attn_kind'], np.float64)                      # (calls, 7)
         out['attn_mass_by_kind'] = {name: round(float(at[:, j].mean()), 5) for j, name in enumerate(KIND_NAMES)}
@@ -95,7 +117,7 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
         out['g_inserted'] = round(float(g[is_ins].mean()), 5) if is_ins.any() else None
         out['g_not_inserted'] = round(float(g[~is_ins].mean()), 5) if (~is_ins).any() else None
         if 'kappa' in arr and is_ins.any():
-            out['kappa_inserted'] = round(float(np.asarray(arr['kappa'])[:, is_ins].mean()), 5)
+            out['kappa_inserted'] = _finite_mean(np.asarray(arr['kappa'])[:, is_ins])
     return out
 
 
