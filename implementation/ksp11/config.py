@@ -7,10 +7,17 @@ Pure python (no torch). Every value Opus had to choose is marked `# FABLE-REVIEW
 
 The L2 block is the fast path of v11 (spec §1.1, P7): a v11 config may not change it unless `allow_l2_override: True`
 (ablations only, e.g. ksp11_bpp_regression = every v10 switch off through the ksp11 class).
+
+v11.1 (spec §2.9): corr frozen (default) | learned_aux | learned, corr_input, corr_key_view, corr_tau, corr_alpha,
+corr_omega (+ corr_hard_thr), matcher_init, readout_gate_input; train key corr_weight (learned_aux). corr: learned is
+v11.0 exactly: LEARNED_FORCED overrides corr_input / corr_key_view / matcher_init / readout_gate_input with the v11.0
+values (corr_tau / corr_alpha / corr_omega are unused there: the learnable dual_softmax_tau / footprint_alpha0 / beta0
+of the v11.0 readout apply).
 """
 
 from __future__ import annotations
 
+import math
 from typing import Dict, Optional
 
 from ksp10 import config as C10
@@ -55,23 +62,50 @@ V11_SWITCHES: Dict = dict(
     dual_softmax_tau=0.1,          # §2.4 tau initial value (log tau learnable)
     kf_grip_delta=0.01,            # §1.2 gripper-width hysteresis (oracle_events.gripper_events_from_width)
     kf_cross_view='off',           # §2.3 view pairing: current view v -> key frames of view v only ('on' = second batch)
+    # ---- v11.1 explicit correspondence (spec §2.9, Fable 2026-10-19 10:00 PDT)
+    corr='frozen',                 # 'frozen' = the explicit slots from a FIXED dual softmax on frozen Phi tokens (no grad) |
+                                   # 'learned_aux' = + a residual adapter A on those tokens (identity at init) trained by the
+                                   # auxiliary correspondence loss (train.corr_weight) | 'learned' = v11.0 exactly (the
+                                   # learnable dual softmax on the matcher outputs; forces LEARNED_FORCED below)
+    corr_input=448,                # Phi input side of the explicit path: 448 -> 28 x 28 patches (8 px on the 224 frame) |
+                                   # 224 -> 14 x 14 (DINOv2: 392 / 196 px, the same grids)
+    corr_key_view='world',         # agentview key frames: the robot-free world view (ksp11_kf agentview_world for native
+                                   # events, the prompt's ksp9_world for 1 Hz candidates; raw when absent) | 'raw'
+    corr_tau=0.05,                 # fixed dual-softmax temperature (D3' decides; spec preset 0.05)
+    corr_alpha=8.0,                # omega = softmax(alpha F^) (D3' decides between 4, 8 and the hard mask)
+    corr_omega='soft',             # 'soft' = softmax(alpha F^) | 'hard' = uniform over the patches with F^ >= corr_hard_thr
+    corr_hard_thr=0.25,            # the hard mask's threshold on F^ (spec §2.9 "F^ >= 0.25")
+    matcher_init='zero_residual',  # §2.9: the output projections of self_q / self_k / cross / ffn of every MatcherBlock
+                                   # start at 0 (the Perceiver path's matcher = identity at init) | 'default' (v11.0)
+    readout_gate_input='off',      # §2.9: g is NOT an input of MLP_r ('on' = v11.0; forced under corr: learned)
 )
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
                        spatial_backbone=('dinov3_b16', 'dinov2_b14'), matcher_rope=('on', 'off'),
                        footprint_prior=('on', 'off'), explicit_readout=('on', 'off'), gate_init=('zero_weight', 'zero', 'one'),
-                       cand_gate=('on', 'off'), kf_cross_view=('off',))
+                       cand_gate=('on', 'off'), kf_cross_view=('off',),
+                       corr=('frozen', 'learned_aux', 'learned'), corr_input=(224, 448), corr_key_view=('world', 'raw'),
+                       corr_omega=('soft', 'hard'), matcher_init=('zero_residual', 'default'),
+                       readout_gate_input=('off', 'on'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
 N_EXPLICIT_KINDS = 4                                       # grasp, release, transit_start, transit_end (+ random)
+PATCH_PX = dict(dinov3_b16=16, dinov2_b14=14)              # Phi patch side (px)
+CORR_GRID = {224: 14, 448: 28}                             # corr_input -> patch grid side of the explicit path
+# corr: learned = v11.0 exactly (spec §2.9 "learned = the v11.0 path"): these keys take the v11.0 values whatever the
+# config says (the v11.1 defaults are not errors there; a copy "ksp11_chain with corr: learned" needs one key)  # FABLE-REVIEW
+LEARNED_FORCED = dict(corr_input=224, corr_key_view='raw', matcher_init='default', readout_gate_input='on')
 
 DEFAULT_KSP11: Dict = dict(C10.DEFAULT_KSP10)
 DEFAULT_KSP11.update(L2_SWITCHES)
 DEFAULT_KSP11.update(V11_SWITCHES)
 DEFAULT_KSP11['allow_l2_override'] = False
 
-DEFAULT_TRAIN11: Dict = dict(C10.DEFAULT_TRAIN10)          # brief §1: unchanged (L_diff only, P10)
+# brief §1: L_diff only (P10) ... + spec §2.9 lambda_corr of the auxiliary correspondence loss (corr: learned_aux only)
+DEFAULT_TRAIN11: Dict = dict(C10.DEFAULT_TRAIN10)
+DEFAULT_TRAIN11['corr_weight'] = 1.0
+TRAIN11_KEYS = ('corr_weight',)                            # the v11 train keys (KSP10Policy never sees them)
 
 SECOND_BATCH = dict(kf_candidates=('strided', 'learned top-k candidates (spec §4.4 "strided", second batch)'),
                     kf_cross_view=('on', 'cross-view correspondence (spec §2.3 "left as an ablation")'))
@@ -125,6 +159,21 @@ def resolve(user: Optional[dict] = None) -> dict:
                          f'random summary = {N_EXPLICIT_KINDS + 1}), got {base["explicit_max"]}')
     if not float(base['dual_softmax_tau']) > 0 or not float(base['kf_grip_delta']) > 0:
         raise ValueError('ksp11.dual_softmax_tau and kf_grip_delta must be > 0')
+    # ---- v11.1 (spec §2.9): validated as given, then corr: learned forces the v11.0 values
+    try:
+        tau, alpha, thr = (float(base[k]) for k in ('corr_tau', 'corr_alpha', 'corr_hard_thr'))
+    except (TypeError, ValueError):
+        raise ValueError('ksp11.corr_tau / corr_alpha / corr_hard_thr must be numbers') from None
+    if not (math.isfinite(tau) and tau > 0):
+        raise ValueError(f'ksp11.corr_tau must be a finite number > 0, got {base["corr_tau"]!r}')
+    if not (math.isfinite(alpha) and alpha >= 0):
+        raise ValueError(f'ksp11.corr_alpha must be a finite number >= 0, got {base["corr_alpha"]!r}')
+    if not 0.0 < thr <= 1.0:
+        raise ValueError(f'ksp11.corr_hard_thr must be in (0, 1] (a threshold on the max-normalised footprint), '
+                         f'got {base["corr_hard_thr"]!r}')
+    base['corr_input'] = int(base['corr_input'])
+    if base['corr'] == 'learned':
+        base.update(LEARNED_FORCED)
     view = C10.resolve(ksp10_view(base))
     if base['slow'] == 'on':
         if not C10.world_branch_needed(view):
@@ -136,11 +185,50 @@ def resolve(user: Optional[dict] = None) -> dict:
 
 
 def resolve_train(user: Optional[dict] = None) -> dict:
-    return C10.resolve_train(user)
+    """ksp10's train config (L_diff only, its own validation) + the v11 train keys (TRAIN11_KEYS: corr_weight = the
+    auxiliary correspondence loss weight, spec §2.9 lambda_corr, used with corr: learned_aux only). KSP11Policy hands
+    KSP10Policy the dict without the v11 keys (split_train)."""
+    user = dict(user or {})
+    extra = {k: user.pop(k) for k in TRAIN11_KEYS if k in user}
+    out = C10.resolve_train(user)
+    w = float(extra.get('corr_weight', DEFAULT_TRAIN11['corr_weight']))
+    if not (math.isfinite(w) and w >= 0):
+        raise ValueError(f'ksp11_train.corr_weight must be a finite number >= 0, got {extra.get("corr_weight")!r}')
+    out['corr_weight'] = w
+    return out
+
+
+def split_train(cfg: dict):
+    """A resolved v11 train config -> (the ksp10 train config, {v11 key: value})."""
+    return ({k: v for k, v in cfg.items() if k not in TRAIN11_KEYS}, {k: cfg[k] for k in TRAIN11_KEYS if k in cfg})
 
 
 def slow_enabled(cfg: dict) -> bool:
     return cfg['slow'] == 'on'
+
+
+def corr_enabled(cfg: dict) -> bool:
+    """The v11.1 explicit path (spec §2.9: frozen Phi tokens at corr_input -> fixed dual softmax -> explicit slots) is
+    built: slow on, explicit_readout on, corr frozen | learned_aux (corr: learned = the v11.0 DualSoftmaxReadout)."""
+    return slow_enabled(cfg) and cfg['explicit_readout'] == 'on' and cfg['corr'] != 'learned'
+
+
+def corr_aux(cfg: dict) -> bool:
+    """The residual adapter A + the auxiliary correspondence loss (corr: learned_aux)."""
+    return corr_enabled(cfg) and cfg['corr'] == 'learned_aux'
+
+
+def corr_grid(corr_input: int) -> int:
+    """Patch grid side of the explicit path: 224 -> 14, 448 -> 28."""
+    if int(corr_input) not in CORR_GRID:
+        raise ValueError(f'corr_input must be one of {sorted(CORR_GRID)}, got {corr_input!r}')
+    return CORR_GRID[int(corr_input)]
+
+
+def corr_pixels(backbone: str, corr_input: int) -> int:
+    """Phi input side (px) of the explicit path: grid x patch (dinov3_b16: 224 / 448; dinov2_b14: 196 / 392 - the same
+    14 x 14 / 28 x 28 grids).                                                                        # FABLE-REVIEW"""
+    return corr_grid(corr_input) * PATCH_PX[backbone]
 
 
 def n_slow_tokens(cfg: dict) -> int:
@@ -175,5 +263,7 @@ def switches(cfg: dict) -> dict:
 
 
 __all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'SWITCH_VALUES11', 'SPATIAL_INPUT', 'SPATIAL_GRID', 'N_EXPLICIT_KINDS',
-           'DEFAULT_KSP11', 'DEFAULT_TRAIN11', 'ksp10_view', 'resolve', 'resolve_train', 'slow_enabled',
-           'n_slow_tokens', 'wrist_view', 'gates_learnable', 'cand_gate_enabled', 'switches']
+           'PATCH_PX', 'CORR_GRID', 'LEARNED_FORCED', 'DEFAULT_KSP11', 'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view',
+           'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'corr_grid',
+           'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable', 'cand_gate_enabled', 'zero_init_new_cond',
+           'switches']

@@ -465,7 +465,9 @@ def zero_new_cond_columns(unet, extra: int) -> int:
 class KSP11Policy(KSP10Policy):
     def __init__(self, *args, ksp11_train: Optional[dict] = None, ksp10_train: Optional[dict] = None, **kwargs):
         train = ksp11_train if ksp11_train is not None else ksp10_train
-        super().__init__(*args, ksp10_train=C.resolve_train(train), **kwargs)
+        train10, train11 = C.split_train(C.resolve_train(train))      # KSP10Policy validates its own keys only
+        super().__init__(*args, ksp10_train=train10, **kwargs)
+        self.ksp11_train_cfg = train11
         if not isinstance(self.obs_encoder, KSP11ObsEncoder):
             raise ValueError('KSP11Policy needs a KSP11ObsEncoder')
         enc = self.obs_encoder
