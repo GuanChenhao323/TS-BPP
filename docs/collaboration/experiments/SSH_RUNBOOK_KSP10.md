@@ -674,7 +674,7 @@ EE-pixel source).
 3. Camera constant → Screen B's EE-pixel source is clean; M3's `labels.py camera` subcommand will write the npz.
 4. Screen A: launch on this commit (re-run the aux smoke only if the smoke was on 78f44ae — 5 steps, 2 min). Nothing else changes.
 
-### Phase 1h — v11.1c footprints + v11.2 switches (TRIGGER; Fable 2026-10-19 14:25 PDT, clock-checked; CPU 168 passed)
+### Phase 1h — v11.1c footprints + v11.2 switches (TRIGGER; Fable 2026-10-19 14:00 PDT; CPU 168 passed)
 **On D3″ (9559d2c)**: thank you — the asymmetry is the footprint, not the key frame. transit_end uses the run's sharp F_late
 (two arrival rows) and gained (0.39 → 0.67); the v11_1b release used the hold-smeared sum Σ e^{−(c_r−1−i)/2} D_i, which
 puts 0.2–0.6 weight on mid-carry rows (the object's path through the air) and on the quiet rows after the object was set

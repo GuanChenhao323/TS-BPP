@@ -202,13 +202,13 @@ LIBERO 里 10–30 px 的物体太粗，关键帧里夹爪又遮住物体。
 - 开关：`readout_offset: on|off`、`train.obs_dropout: 0.0`；默认 off / 0（= v11.1b），Screen B = A + 两者。预期：clean 不降（dropout 0.3 对 7 ep 的代价待看），
   relocation 3 / 5 cm 明显高于 V11 tanh ws8 参照，knockout R 时 clean 明显下降（= 头在用）。
 - 不做的：把观测编码器整个换成以 m 为中心的 foveated patch 特征（物体中心策略）——改动太大、clean 风险高，留作后备。
-- 实现（Opus M3，14:20 PDT 合入，默认关）：偏移特征 = [Fourier₈(m_soft − e); Fourier₈(m_hard − e); m_soft − e; e_valid]（67 维，接在 v11.1b 读出输入之后；关时模块与 v11.1b
+- 实现（Opus M3，13:58 PDT 合入，默认关）：偏移特征 = [Fourier₈(m_soft − e); Fourier₈(m_hard − e); m_soft − e; e_valid]（67 维，接在 v11.1b 读出输入之后；关时模块与 v11.1b
   完全一致，检查点可互载）；e 训练取标签 `ee_px`（新 batch 行 `ksp11_ee_px / _vis`），评测用 `predict_action` 传入的原始 `ee_pos` × `corr_camera`（npz，4×4，`labels.py camera`
   校验全集恒定后写出）；dropout 以 forward hook 在 BPP tokenizer 输出上把 agentview token（每个观测步的位置 0 / 5）置零，掩码取自慢通路自己的随机流，
   世界层定位、prompt 侧、对应的当前帧不受影响；日志 `obs_dropout_frac`、`ksp11_e_valid_frac`、`ksp11_e_cam_err_px`。**M3 指出**：dropout 只去掉 BPP 的 agentview token，
   L2 的查询世界 token c_t 与 Perceiver Z（也读当前帧 Φ token）仍看得到当前图——头可能经 Z 而非 R 定位；knockout R / Z / both 三格分辨；若需要，再加同掩码遮 Z 的当前帧输入（默认关）。
 
-### 2.9c v11.1c（Fable 2026-10-19 14:05 PDT，依据 D3″）
+### 2.9c v11.1c（Fable 2026-10-19 13:50 PDT，依据 D3″）
 D3″：transit_end 改用 run 起点关键帧 + 目的地目标后 p_hit 0.39 → 0.67；release 却 0.28 → 0.06。差别不在关键帧而在足迹：transit_end 用 run 的两行到达变化（F_late，尖锐），
 v11_1b 的 release 用持有区间的指数加权和（搬运路径上的中间行与放下后的安静行各占 0.2–0.6 的权重），目的地被稀释。**v11_1c**：grasp / release 若其持有区间内含有过渡 run 的
 起点（∈ [c_g, c_r−1]）/ 终点（∈ [c_g+1, c_r]），取该 run 的 F_early / F_late（与 transit 类同），release 的对应关键帧取该 run 起点；区间内无 run（旋钮、推）才退回持有加权和。
