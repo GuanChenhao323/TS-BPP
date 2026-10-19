@@ -137,3 +137,40 @@ prompts; the oddity is only that a knob sub-task has no carry, so its `release` 
 No spurious open event in any of the six; I have not looked at chain_train (`event_rule_stats` will, per item 5).
 For `kf_grip_open_frac` / `kf_grip_min_dwell`: the six real releases rise ≥ 0.96 of the opening and come 34–114 steps after
 their close, so 0.5 / 10 would keep all of them.
+
+## Addendum 3 — D3″ (Fable 0c2e61a item 5): v11.1 vs v11.1b semantics — **release at the destination is BELOW v11.1** (flag)
+
+`k7/k11/d3/d3c_analyze.py` = D3′ v2 + a semantics switch (`D3_SEM`), v11.1b code 50637a0, same dumps / labels, 224, world key,
+τ 0.05, α8, equal-radius hit (≤ 1 patch). v11.1b: footprints `KF.footprints(mode='v11_1b', tau_hold=2)` on the dump's
+candidates; release / transit_end key frame = the world frame of `KF.corr_key_chunk(…, 'run_start')` (release → its hold's
+grasp chunk, transit_end → its run's start); target for release / transit_end = the object's **next rest**:
+`DemoLabels.px_dst_at(step)` for the other-demo frames, **the object's final rollout position** for rollout frames (the eval
+dumps carry no next-rest label; a failed rollout's final position is not the destination — a weaker target, see below).
+Consistency: `D3_SEM=v11_1` reproduces addendum 1's v2 numbers exactly (every cell).
+
+(n, p_hit, mean dist224, κ, H); v11.1 → **v11.1b**
+
+| kind | current | clean | reloc05 |
+|---|---|---|---|
+| grasp | other demo | 0.39 / 2.28 → **0.39 / 2.39** | same |
+| grasp | rollout | 0.37 / 2.23 → **0.47 / 2.27** | 0.43 / 2.10 → **0.43 / 2.20** |
+| release | other demo | 0.28 / 3.50 → **0.06 / 2.72** | same |
+| release | rollout | 0.30 / 3.47 → **0.13 / 2.60** | 0.23 / 3.60 → **0.27 / 2.37** |
+| transit_start | both | unchanged (0.44 / 0.37; reloc 0.57) | unchanged |
+| transit_end | other demo | 0.39 / 2.83 → **0.67 / 1.28** | same |
+| transit_end | rollout | 0.33 / 2.63 → **0.47 / 1.83** | 0.23 / 3.43 → **0.07 / 2.07** |
+| **pooled** | | 0.35 / 2.68 → **0.37 / 2.22** (κ 0.094 → 0.105) | 0.37 / 2.74 → **0.35 / 2.15** |
+
+**Reading.**
+1. **transit_end at its run start → its destination: clearly better** on the other demo (0.39 → 0.67, dist 2.83 → 1.28) and
+   on clean rollouts (0.33 → 0.47). The reloc05 rollout cell (0.07) is the target problem: under relocation many rollouts fail,
+   and the object's final position there is not where it should have gone.
+2. **release at the hold's grasp frame → its destination: worse by p_hit** (other demo 0.28 → **0.06**, clean rollout 0.30 →
+   **0.13**), below your 0.23–0.30 line, although the mean distance shrinks (3.5 → 2.7: the argmax lands nearer but rarely
+   within 1 patch). Note the two tasks differ: v11.1 matched the object at the release frame to the object (where it already
+   sits at the destination); v11.1b must match the destination *region* on a frame where the object is still at its origin —
+   the footprint (hold rows weighted toward its end) then marks where the object arrived, but the key frame shows the
+   destination empty. For transit_end the same change works (0.67), so I suspect the release's key frame (the grasp chunk,
+   earlier than the run start a transit_end uses) or its footprint mass, not the target. n = 18 / 30 (3–5 distinct key frames).
+3. grasp with the hold footprint: neutral to +0.10.
+Screen A (v11.1b, 1010) continues unless you stop it; its eval adds the online p_hit by kind.
