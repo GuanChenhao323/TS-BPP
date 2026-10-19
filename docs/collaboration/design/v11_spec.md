@@ -162,6 +162,30 @@ LIBERO 里 10–30 px 的物体太粗，关键帧里夹爪又遮住物体。
 **论文叙事。** 贡献句不变。"何处"= 关键状态上、由世界变化足迹选定区域的稠密对应（冻结基础模型 + 轻量适配器，训练时用仿真位置监督，推理只看图像）→ 显式坐标 / 热力图
 进扩散头。对照：SynthICL 式、`corr: learned`（v11.0）、无足迹、`corr_key_view: raw`、无辅助损失。
 
+### 2.9b v11.1b — 稳健的夹爪事件 + release / transit_end 的"目的地"语义（Fable 2026-10-19 12:05 PDT，依据 D3′ 附录）
+**诊断。** (1) D3′ 的 6 条 held-out 示范里有 2 条的第一个 `release` 出现在抓取后 1–2 个 chunk（搬运 run 的开头）：zig-zag
+滞回（close_delta = open_delta = 1 cm）把"再抓一次"或"物体在指间打滑 / 转动使宽度上升 ≥ 1 cm"当成了 release；若宽度随后不再回落，
+状态已是 open，**真正的 release 反而漏检**。(2) 更大的语义缺口：release / transit_end 候选的关键帧取在 release 时刻（物体已在目的地），
+辅助目标 u* = 该物体在**当前帧的像素**——搬运途中这只是在训练"跟着夹爪里的物体走"（本体感知已知），而策略此时需要的是**目的地在哪**。
+冻结对应也同理：关键帧足迹里是"目的地上的物体"，与当前帧里（还空着的）目的地外观不一致，只能和夹爪里的物体匹配。
+
+**修正。**
+- **事件规则 `kf_event_rule: v11_1`**：close 检测不变（相对上一个 open 平台 `hi` 下降 ≥ δ，onset 回溯）；open 检测改为相对"闭合前的平台"：
+  w ≥ lo + max(δ, `kf_grip_open_frac`·(w_open − lo))，`kf_grip_open_frac` = 0.5（张开至少回到平台一半；3 cm 物体打滑 1–2 cm 不算）；
+  再按 onset 做**成对去抖**：相邻异类事件 onset 间隔 < `kf_grip_min_dwell`（10 步 = 0.5 s）的一对（re-grip = (release, grasp)，
+  失败 / 弹跳抓取 = (grasp, release)）整对删除，反复扫描。`v11_0` = 原规则（可复现旧数值）。默认值待执行者给出 D3′ 6 条示范的宽度轨迹后确认。
+- **目的地关键帧 `corr_dst_frame: run_start`**：release / transit_end 的对应关键帧 = 其足迹 run 的**起始 chunk s 的 1 Hz 世界帧**
+  （目的地在物体到达前的样子 = 策略搬运时看到的样子；足迹仍是 F_late）。Perceiver 通路、腕部关键帧、ksp11_kf 块不变。
+  grasp / transit_start 不变（起点帧 + F_early + 当前像素：抓取前即"物体现在在哪"）。
+- **目的地监督 `corr_dst_target: next_rest`**：release / transit_end 的 u* = 该物体在当前步之后**下一次静止**时的像素
+  （`DemoLabels.next_rest_step`：从当前步起找到下一段运动，再找其后连续 `corr_rest_window` = 20 步位移 < `corr_rest_eps` = 2 mm/步
+  的静止起点；之后不再运动 → 末帧）。搬运前 / 搬运中 → 目的地；放下后 → 当前位置（= 目的地）。新增 batch 行 `ksp11_corr_px_dst / _vis_dst`。
+- 由此显式槽的 κ 自带"进度"：子任务 1 完成后，grasp₁ 的起点区域已空、release₁ 的目的地已被占，κ 下降；grasp₂ / release₂ 的区域仍与当前帧
+  一致，κ 高 → 槽选择（κ·g）自然推进到下一子任务，与 HSMM 的 p 互补。
+- 开关：`kf_event_rule`、`kf_grip_open_frac`、`kf_grip_min_dwell`、`corr_dst_frame: run_start | event`、`corr_dst_target: next_rest | current`、
+  `corr_rest_window`、`corr_rest_eps`；`corr: learned` 强制 `event` / `current`。验证：D3″（离线：run_start 关键帧 + 目的地像素的
+  p_hit，对比 v11.1）与 Screen A（learned_aux，224，ws8 2 ep）。
+
 ## 3. 训练
 
 ### 3.1 数据与采样（BPP / L2 原样）

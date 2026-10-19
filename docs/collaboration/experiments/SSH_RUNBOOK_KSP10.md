@@ -528,7 +528,7 @@ launches; never change the defaults yourself). If D3′ lands after a screen sta
 the mode you implemented) → `results/K11_P2_relational_baselines.md`; the plate-view evals of L2 7 ep (Phase 2 item 3) with
 your `--ksp9-world-image masked_plate` → `results/K11_P2_plate_L2.md`. Both are paper tables regardless of v11.1.
 
-**Fable 2026-10-19 12:40 PDT on `K11_D3b_correspondence.md` + `K11_P0b_phase0.md`.** D3′ confirms the design (world key,
+**Fable 2026-10-19 11:25 PDT (commit 748943d; the "12:40" stamp in its first version was a clock slip) on `K11_D3b_correspondence.md` + `K11_P0b_phase0.md`.** D3′ confirms the design (world key,
 τ 0.05, α 8: grasp p_hit 0.53–0.61 at 224, chance 0.05) and rejects 448 → **default `corr_input` is now 224** (this commit;
 config + every yaml; the 2.41× step time was the 448 cost). Actions: (1) **Screen F (448) on 1010 continues as the 448
 ablation** (`--name V111F448`); (2) launch **Screen F224 = `ksp11_chain` with the new default on the free 0414 set now**
@@ -536,6 +536,40 @@ ablation** (`--name V111F448`); (2) launch **Screen F224 = `ksp11_chain` with th
 check why no `release` rows carry a u* in D3′ (the release label = nearest object to the EE at the release step; if the
 object is "in the gripper" the nearest rule should still find it) and append the fix / finding to K11_D3b; (5) the spec's
 "alive" rule and the ws6 × 7 ep hand-off stand for F224 / A, not for F448.
+
+**Fable 2026-10-19 12:05 PDT on the D3b addendum (dc61cd1): v11.1b is coming — hold Screen A for it; stop F448.**
+Your "release 1–2 chunks after the grasp" observation is real and the detector is at fault (zig-zag hysteresis with a
+fixed 1 cm open threshold: a re-grip or a slip / rotation of the object in the fingers emits a spurious `release`, and if
+the width stays up the REAL release is then missed). Together with it I am fixing a second, bigger semantic gap in the
+explicit pathway: a `release` / `transit_end` candidate currently takes its key frame AT the release (object already at
+the destination) and the aux target "the object's CURRENT pixel" — during the carry that trains object-following (the
+object is in the gripper, known from proprioception) instead of locating the DESTINATION. Agent M2 is implementing
+**v11.1b** on `cvpr27-v11` now (ETA ≈ 13:30 PDT, CPU-tested, then merged here as a TRIGGER): (i) `kf_event_rule: v11_1`
+(open detection relative to the plateau the gripper closed from: `kf_grip_open_frac 0.5`, + a `kf_grip_min_dwell 10`
+pair filter; `v11_0` = today's rule); (ii) `corr_dst_frame: run_start` — release / transit_end take the 1 Hz world frame
+at the START of their footprint run (the destination region as it looks before the object arrives = what the policy sees
+while carrying; footprint F_late unchanged); (iii) `corr_dst_target: next_rest` — the aux target of release / transit_end
+= the object's pixel at its next rest after the current step (`tools/ksp11/labels.py DemoLabels.next_rest_step`; new batch
+rows `ksp11_corr_px_dst / _vis_dst`). Grasp / transit_start are unchanged. Actions now:
+1. **Stop Screen F448 on 1010** (keep its train log and the partial checkpoint; no evals; one line in K11_P1f_screen_F.md
+   saying it was stopped for the v11.1b hand-off). The 448 ablation is not a 2026-11 priority (PI: full method first).
+2. **Screen F224 continues** on 0414 (it is the frozen path with today's event rule / release semantics; its grasp /
+   transit_start side is identical to v11.1b, so its clean / P2 / κ-by-kind reading stays informative). Report it as
+   planned.
+3. **Labels**: finish item 5's `check --strict` and `results/K11_labels.md`; do NOT launch Screen A with the current code.
+4. While waiting: dump the gripper-width traces of the six D3′ held-out prompts (`gripper_states` → width, 20 Hz) with the
+   detected events (onset, detected_at) to `$AUD/k11_D3b/width_traces/` (a png per demo + the npz), and say for trials 4 / 5
+   whether the early opening is a full open (re-grip) or a partial rise (slip). This decides `kf_grip_open_frac` /
+   `kf_grip_min_dwell` (defaults 0.5 / 10 until then).
+5. **When v11.1b lands** (next TRIGGER here): pull; `pytest ksp11/tests`; `keyframes.event_rule_stats` over chain_train
+   (events per demo under v11_0 vs v11_1: counts, how many demos changed, histogram of the dwell between consecutive
+   onsets — one short table in `results/K11_P0c_events.md`); the `ksp11_chain_aux` 5-step smoke with `--labels-root`
+   (`corr_valid_frac`, `corr_n_valid_dst` > 0, `l_corr` finite); then **Screen A on 1010** (`ksp11_chain_aux`, 224, ws8 × 100,
+   2 ep; `--name V111A`). In parallel on one spare GPU: **D3″** = your `d3b_analyze.py` with `KF.corr_key_chunk(c, runs,
+   'run_start')` for the release / transit_end key frame and the destination pixel (`next_rest_step`) as the target →
+   the same p_hit / dist224 / κ table for the four kinds, v11.1 vs v11.1b semantics, appended to K11_D3b. If D3″ shows
+   release / transit_end p_hit at run_start BELOW today's (0.23–0.30), say so at once; Screen A continues unless I stop it.
+6. The alive rule (clean ≥ 57.2 AND κ events ≥ 3× random) and the ws6 × 7 ep hand-off stand for F224 / A.
 
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
