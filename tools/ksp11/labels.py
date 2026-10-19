@@ -105,6 +105,15 @@ def flat_name(uid: str) -> str:
     return str(uid).replace('::', '__')
 
 
+def _is_file(p: Path) -> bool:
+    """Path.is_file that treats an OS error (ENAMETOOLONG: the flat rule-1 / rule-2 name of a long Combination uid
+    exceeds 255 bytes) as 'not here' so the index / sha rules still run (EXEC-FIX 2026-10-19)."""
+    try:
+        return p.is_file()
+    except OSError:
+        return False
+
+
 def _safe_rel(rel: str) -> Optional[Path]:
     p = Path(str(rel).lstrip('/'))
     if any(part == '..' for part in p.parts):
@@ -416,7 +425,7 @@ class LabelStore:
             cands.append(self.root / rel)                                 # rule 1 ('/' = sub-directories)
         cands.append(self.root / (base.replace('/', '__') + '.npz'))      # rule 2 (flat)
         for c in cands:
-            if c.is_file():
+            if _is_file(c):
                 self._paths[uid] = c
                 return c
         f, _ = self._index_entry(uid)
