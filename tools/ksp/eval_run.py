@@ -335,6 +335,10 @@ def main(argv=None):
     ap.add_argument("--image-suffix", default="_256", help="RGB key suffix in the --image-root files")
     ap.add_argument("--ksp9-no-ema", action="store_true", help="ksp9 diagnosis: no test-time EMA of s_k")
     ap.add_argument("--ksp9-allow-missing-masks", action="store_true", help="ksp9 plumbing smoke only: unmasked world images")
+    ap.add_argument("--ksp11-labels", type=Path, default=None,
+                    help="ksp11 diagnostics: simulator label root (tools/ksp11/labels.py layout) of the PROMPT demos -> "
+                         "the trial record's ksp11_kf.labels (obj_idx per event, object positions at the chunk frames) "
+                         "and ksp11_obj_names; never a policy input")
     args = ap.parse_args(argv)
     # v10: the encoder is a KSP9ObsEncoder subclass -> every ksp9 branch / flag applies; the ksp10 engine adds its trace
     args.ksp10 = args.policy_kind == "ksp10"
@@ -350,6 +354,10 @@ def main(argv=None):
     err = ksp7_argument_errors(args)
     if err:
         ap.error(err)
+    if args.ksp11_labels is not None and not args.ksp11:
+        ap.error("--ksp11-labels needs --policy-kind ksp11")
+    if args.ksp11_labels is not None and not args.ksp11_labels.is_dir():
+        ap.error(f"--ksp11-labels {args.ksp11_labels} is not a directory")
     if args.overlength is None:
         args.overlength = "skip"
     if args.keep_method and args.keep_fraction is None:
@@ -591,7 +599,12 @@ def main(argv=None):
                                     n_kf_max=int(_KF11.N_KF_MAX), kf_grip_delta=float(enc9.ksp11_cfg["kf_grip_delta"]),
                                     spatial_backbone=None if sp11 is None else dict(
                                         name=getattr(sp11, "name", None), weights_file=getattr(sp11, "weights_file", None),
-                                        weights_loaded=getattr(sp11, "weights_loaded", None)))
+                                        weights_loaded=getattr(sp11, "weights_loaded", None)),
+                                    # v11.1: the world-view key of the native event frames (at load; the prompt hook
+                                    # re-derives it from the encoder's world_image per batch) and the label root
+                                    world_view_key=ksp11_world_key(enc9.ksp9_cfg.get("world_image", "masked"),
+                                                                   args.ksp9_world_key),
+                                    labels_root=None if args.ksp11_labels is None else str(args.ksp11_labels))
             if args.ksp9_world_cache:
                 # FABLE-REVIEW 18: prompt side (cache) and the robot's online rows must share the frozen ViT and the
                 # patch space - refuse a cache whose signature differs from the model's
@@ -821,8 +834,12 @@ def main(argv=None):
                                 else:
                                     policy.obs_encoder.prompt_world = policy.normalize_world(pw, prompt_side=True)
                             if args.ksp11:                 # v11: + the ksp11_kf key-frame block of the prompt demo
+                                wv11 = ksp11_world_key(policy.obs_encoder.ksp9_cfg.get("world_image", "masked"),
+                                                       args.ksp9_world_key)
                                 prompt_batch, kf_info = ksp11_prompt_keyframes(policy, psource, p0, prompt_batch,
-                                                                               shape_meta["prompt_chunk_n_actions"])
+                                                                               shape_meta["prompt_chunk_n_actions"],
+                                                                               world_key=wv11,
+                                                                               labels=ksp11_label_store(args.ksp11_labels))
                                 for p in batch:
                                     p["ksp11_kf"] = kf_info
                     else:
@@ -925,22 +942,66 @@ def build_prompt(psource, pidx, transform, tparams, args, oracle, keep_scores, t
     return cp, None, partner
 
 
-def ksp11_prompt_keyframes(policy, psource, plan, prompt_batch, chunk_n):
+def ksp11_world_key(world_image, ksp9_world_key):
+    """v11.1: the HDF5 world-view key of the prompt's native event frames = the key of its 1 Hz world view (the ksp9
+    prompt-world rule of the rollout loop): world_image invisible -> --ksp9-world-key; masked_plate -> the plate renders
+    (agentview_plate_256 for the default key); masked (no world renders) -> None (has_world False).   # FABLE-REVIEW"""
+    if world_image not in ("invisible", "masked_plate"):
+        return None
+    if world_image == "masked_plate" and ksp9_world_key == "agentview_world_256":
+        return "agentview_plate_256"
+    return ksp9_world_key
+
+
+_K11_LABEL_STORES = {}
+
+
+def ksp11_label_store(root):
+    """One tools/ksp11/labels.LabelStore per --ksp11-labels root (None -> None)."""
+    if root is None:
+        return None
+    key = str(root)
+    if key not in _K11_LABEL_STORES:
+        from ksp11 import eval as k11e
+        _K11_LABEL_STORES[key] = k11e.labels_module().LabelStore(root)
+    return _K11_LABEL_STORES[key]
+
+
+def ksp11_prompt_keyframes(policy, psource, plan, prompt_batch, chunk_n, world_key=None, labels=None):
     """--policy-kind ksp11: the finalised prompt dict + metadata['ksp11_kf'] (ksp11.eval.attach_keyframes: gripper
     events of the plan's prompt demo on its full-rate width, the native frames through the rollout's own prompt accessor
     (canonical_256 with --image-root), src_map of the plan's final ChunkedPrompt (transform / dedup / overlength
     applied), seed sha256(prompt episode uid)) -> (prompt dict, JSON record of the block). Slow pathway off (= L2): the
-    prompt unchanged and None (the encoder never reads the block)."""
+    prompt unchanged and None (the encoder never reads the block).
+    v11.1: world_key (ksp11_world_key) -> agentview_world / has_world from the prompt HDF5 at the event steps
+    (ksp9_prompt_world on the primary demo; None = no world view); labels (ksp11_label_store; --ksp11-labels) -> the
+    record's 'labels' (ksp11.eval.label_record), NEVER the policy's input (assert_no_label_inputs on the prompt).
+                                                                                                    # FABLE-REVIEW"""
     enc = policy.obs_encoder
     if not getattr(enc, "slow", False):
         return prompt_batch, None
+    from types import SimpleNamespace
     from ksp11 import eval as k11e
     pidx = int(plan["prompt_index"])
+    read_world = None
+    if world_key:
+        def read_world(steps):
+            s = np.asarray(steps, np.int64).reshape(-1)
+            one = SimpleNamespace(sources=np.zeros(len(s), np.int64), frames=s)     # the primary demo at its steps
+            return ksp9_prompt_world(psource, one, [pidx], world_key)
     out = k11e.attach_keyframes(prompt_batch, k11e.source_accessor(psource, pidx), chunk_n=int(chunk_n),
                                 delta=float(enc.ksp11_cfg["kf_grip_delta"]), prompt_uid=str(plan["prompt_episode_uid"]),
                                 transform_cp=plan["cp"], world_key=enc.world_key, wrist_key=enc.wrist_key,
-                                read_wrist=bool(getattr(enc, "wrist_on", True)))
-    return out, k11e.kf_summary(out["metadata"][k11e.KF_META])
+                                read_wrist=bool(getattr(enc, "wrist_on", True)), read_world=read_world)
+    k11e.assert_no_label_inputs(out)
+    blk = out["metadata"][k11e.KF_META]
+    info = k11e.kf_summary(blk)
+    info["world_key"] = world_key
+    if labels is not None:
+        lab = labels.load(str(plan["prompt_episode_uid"]))
+        info["labels"] = k11e.label_record(lab, blk, k11e.prompt_chunk_frames(int(info["n_chunks"]), plan["cp"],
+                                                                              int(chunk_n)))
+    return out, info
 
 
 def ksp9_prompt_masks(psource, cp, srcs, mask_key):
@@ -1045,6 +1106,8 @@ def write_trial(task_dir, record, plan, res, args, label, transform, oracle, pso
         meta["key_swap"] = dict(plan["key_swap"])
     if plan.get("ksp11_kf") is not None:
         meta["ksp11_kf"] = plan["ksp11_kf"]
+        if (plan["ksp11_kf"].get("labels") or {}).get("obj_names") is not None:      # v11.1 --ksp11-labels
+            meta["ksp11_obj_names"] = list(plan["ksp11_kf"]["labels"]["obj_names"])
     cp = plan.get("cp")
     if cp is not None:
         meta["transform"] = pt.transform_record(cp)

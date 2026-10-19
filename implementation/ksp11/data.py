@@ -18,25 +18,47 @@ as the evaluation side (ksp11.eval.attach_keyframes), so training and evaluation
     seed (8,) uint8                        random-control seed: 8 bytes of the item's dataset rng, drawn after the tempo
                                            augmentation; p_aug 0 (no rng) -> sha256(prompt episode uid) (eval rule)
     n_events (1,)                          events detected (before the truncation to 8)
+    v11.1 (spec §2.9; contract in ksp11.keyframes.pack_events):
+    agentview_world (8, 3, H, W) float32 [0, 1] + has_world (8,) bool   the robot-free world view at each native event
+                                           step: the dataset's world image reader (ksp9 `_world` = WorldImageReader of
+                                           obs/agentview_world_256, or of the plate key for world_image masked_plate)
+                                           .read(prompt uid, event steps) -> upright uint8 -> eval.world_like_prompt (the
+                                           agentview frames' size / orientation / range). No world image reader (world_image
+                                           masked, render missing) -> zeros, has_world False (one loud warning at init)
+    with data_config['ksp11']['labels_root'] (simulator labels, tools/ksp11/labels.py; None = no label keys anywhere):
+    obj_idx (8,) / obj_pos_chunks (n, n_obj, 3) / ee_pos_chunks (n, 3) / n_obj (1,)   of the prompt demo: the object
+                                           nearest the end effector at each event step; positions at the prompt's chunk
+                                           frames (ksp9 _prompt's logical frames of the shown images, so augmented prompts
+                                           stay aligned), logical -> stored through the world / mask reader's map
+Batch additions with labels_root (per QUERY row, the R1 rows of ksp9_query):
+    ksp11_corr_px  (B, n_obj_max, 2) float32   agentview pixel (u col, v row, upright 256 frame) of every object at the
+                                               row's LAST current frame (logical t + query_frame_offset, clamped to the
+                                               segment: ksp9's rule for the query world images); NaN = missing / invisible
+    ksp11_corr_vis (B, n_obj_max) bool         visible
+    Object order = the task's obj_names order of the label files (the prompt demo's; every query demo of the batch must
+    agree, else ValueError); n_obj_max = the batch maximum (padding NaN / False). The names never enter the batch: they
+    are the dataset attribute ksp11_obj_names {task name: [names]}.
 The block's tensors have no batch dim; ksp9's __getitem__ adds it (add_batch_dim) like every prompt entry -> (1, 8, ...).
 No torch random number is drawn here, so the batch stream is exactly the ksp9 dataset's (the L2 regression compares the
 two on the same batches).
 Knobs: self.cfg9['ksp11'] (set by ksp11.workspace.data_config from the resolved encoder config: kf_grip_delta,
-kf_random, kf_wrist, world_key, wrist_key, n_kf_max, slow); slow off -> no block (the encoder never reads it).
-Set `data_config` (class attribute) through ksp11.workspace before construction, exactly as ksp9.
+kf_random, kf_wrist, world_key, wrist_key, n_kf_max, slow) + labels_root (from cfg.ksp9_data.ksp11_labels_root, i.e.
+self.cfg9['ksp11_labels_root'], which tools/ksp11/train_ksp11.py --labels-root writes); slow off -> no block (the encoder
+never reads it) and no label keys. Set `data_config` (class attribute) through ksp11.workspace before construction,
+exactly as ksp9.
 KSP11Dataset needs torch + behavior_prompting (server); the helpers above it are pure (CPU tests with a fake sampler).
 """
 
 from __future__ import annotations
 
 import warnings
-from typing import Dict, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 from . import config as C
 from . import keyframes as KF
-from .eval import KF_META, WIDTH_KEY, block_seed, keyframe_block
+from .eval import KF_META, WIDTH_KEY, block_seed, keyframe_block, labels_module
 
 try:                                    # server: torch + behavior_prompting (the dataset class below)
     from ksp9.data import KSP9CrossEpisodeBatchedByTaskDataset as _KSP9Dataset
@@ -45,6 +67,8 @@ except ImportError as _exc:             # CPU tests: the pure helpers stay impor
     _KSP9Dataset, _BASE_ERROR = None, f'{type(_exc).__name__}: {_exc}'
 
 SRC_META = 'ksp9_src_chunk'
+LABELS_ROOT_KEY9 = 'ksp11_labels_root'   # cfg.ksp9_data key (the workspace copies cfg.ksp9_data into the data config)
+CORR_PX, CORR_VIS = 'ksp11_corr_px', 'ksp11_corr_vis'
 
 
 # ------------------------------------------------------------------------------------------------ configuration
@@ -52,13 +76,15 @@ def ksp11_data_defaults() -> dict:
     """The 'ksp11' entry of the data config from DEFAULT_KSP11 (= ksp11.workspace.data_config of a default encoder)."""
     cfg = C.DEFAULT_KSP11
     return dict(kf_grip_delta=float(cfg['kf_grip_delta']), kf_random=int(cfg['kf_random']), kf_wrist=cfg['kf_wrist'],
-                world_key=cfg['world_key'], wrist_key=cfg['ego_key'], n_kf_max=int(KF.N_KF_MAX), slow=cfg['slow'])
+                world_key=cfg['world_key'], wrist_key=cfg['ego_key'], n_kf_max=int(KF.N_KF_MAX), slow=cfg['slow'],
+                labels_root=None)
 
 
 def ksp11_data_config(user: Optional[dict]) -> dict:
     """Defaults updated with the workspace's 'ksp11' entry; invalid values are errors. Keys this dataset does not use
     (a later workspace addition) are ignored with a loud warning, so the producer may grow the entry without breaking
-    training.                                                                                       # FABLE-REVIEW"""
+    training.                                                                                       # FABLE-REVIEW
+    labels_root: None (no simulator labels) or the label root directory (tools/ksp11/labels.py layout)."""
     out = ksp11_data_defaults()
     user = dict(user or {})
     unknown = sorted(set(user) - set(out))
@@ -73,7 +99,25 @@ def ksp11_data_config(user: Optional[dict]) -> dict:
         raise ValueError('ksp11 data needs kf_grip_delta > 0 and n_kf_max >= 1')
     if out['world_key'] == out['wrist_key']:
         raise ValueError('ksp11 data: the wrist camera must differ from the world camera')
+    root = out['labels_root']
+    if root is not None and (not isinstance(root, str) or not root.strip()):
+        raise ValueError(f'ksp11 data labels_root must be None or a directory path, got {root!r}')
     return out
+
+
+def ksp11_user_config(cfg9: dict) -> dict:
+    """The dataset's 'ksp11' entry: data_config['ksp11'] (the workspace's, from the encoder config) + labels_root from
+    cfg.ksp9_data.ksp11_labels_root (= cfg9['ksp11_labels_root']; the launcher's --labels-root). Both given and
+    different -> ValueError."""
+    user = dict(cfg9.get('ksp11') or {})
+    root9 = cfg9.get(LABELS_ROOT_KEY9)
+    if root9 is not None:
+        root9 = str(root9)
+        if user.get('labels_root') not in (None, root9):
+            raise ValueError(f"ksp11 labels root given twice: data_config['ksp11']['labels_root'] = "
+                             f"{user['labels_root']!r}, ksp9_data.{LABELS_ROOT_KEY9} = {root9!r}")
+        user['labels_root'] = root9
+    return user
 
 
 def _loud(msg: str) -> None:
@@ -162,10 +206,29 @@ def _np1(x) -> np.ndarray:
     return np.asarray(a, np.int64).reshape(-1)
 
 
-def training_keyframes(ds, prompt: dict, prompt_index: int, rng: Optional[np.random.Generator]) -> dict:
+def stored_index(replay, uid: str, logical) -> np.ndarray:
+    """Logical -> stored frame of episode uid: pure twin of ksp9.data.MaskReader.stored_index (the replay's causal
+    obs_source_index; identity when the replay has no causal record). The dataset uses its world / mask reader's own
+    method when it has one; this twin only when it has neither."""
+    logical = np.asarray(logical, np.int64)
+    try:
+        rec = replay.get_causal_indices(uid)
+    except (ValueError, AttributeError):
+        return logical
+    src = np.asarray(rec.obs_source_index, np.int64)
+    return src[np.clip(logical, 0, len(src) - 1)]
+
+
+def training_keyframes(ds, prompt: dict, prompt_index: int, rng: Optional[np.random.Generator], frames=None, *,
+                       world_reader=None, labels=None, stored: Optional[Callable] = None) -> dict:
     """The (numpy) ksp11_kf block of one training prompt (see the module docstring). ds: the dataset (cfg11,
     prompt_dataset, _prompt_indices, _task_to_episode, _episode_uids); prompt: ksp9's prompt dict (obs (n, ...),
-    metadata ksp9_src_chunk); rng: the item's dataset rng (None with p_aug 0)."""
+    metadata ksp9_src_chunk); rng: the item's dataset rng (None with p_aug 0); frames: ksp9 _prompt's logical frames of
+    the chunks' shown images (None: the first step of each source chunk).
+    v11.1: world_reader.read(uid, logical steps) -> (E, 3, h, w) upright uint8 (ksp9.data.WorldImageReader; None = no
+    world view); labels = the prompt demo's tools/ksp11/labels.DemoLabels (None = no label fields); stored(uid, logical)
+    -> stored frames (the reader's map; identity when None) indexes the label arrays. obj_pos_chunks / ee_pos_chunks
+    are sampled at `frames` (the shown image of each chunk), not at src_map * chunk_n.             # FABLE-REVIEW"""
     c = ds.cfg11
     sampler = ds.prompt_dataset.sampler
     task_idx = int(ds._prompt_indices[int(prompt_index)])
@@ -176,6 +239,9 @@ def training_keyframes(ds, prompt: dict, prompt_index: int, rng: Optional[np.ran
     src = np.arange(n, dtype=np.int64) if src is None else _np1(src)
     if len(src) != n:
         raise ValueError(f'{SRC_META} has {len(src)} entries for {n} prompt chunks')
+    if frames is not None and len(_np1(frames)) != n:
+        raise ValueError(f'{len(_np1(frames))} chunk frames for {n} prompt chunks')
+    uid = prompt_episode_uid(ds, prompt_index)
     qpos = source_lowdim(sampler, task_idx, WIDTH_KEY)
     command = None if qpos is not None else source_command(sampler, task_idx)   # spec §1.2 no-width fallback
 
@@ -185,11 +251,50 @@ def training_keyframes(ds, prompt: dict, prompt_index: int, rng: Optional[np.ran
         if missing:
             raise ValueError(f'ksp11: the prompt sampler returned no {missing} frames (RGB ignored?)')
         return decode_like_prompt(ds.prompt_dataset, prompt_index, {k: raw[k] for k in keys})
-    return keyframe_block(qpos, read, delta=float(c['kf_grip_delta']),
-                          seed=block_seed(rng, prompt_episode_uid(ds, prompt_index)), src_map=src, chunk_n=chunk_n,
-                          n_max=int(c['n_kf_max']), world_key=c['world_key'], wrist_key=c['wrist_key'],
-                          read_wrist=c['kf_wrist'] != 'none', frame_shape=tuple(int(x) for x in ref.shape[-3:]),
-                          command=command)
+    read_world = None if world_reader is None else (lambda steps: world_reader.read(uid, steps))
+    label_index = None if stored is None else (lambda f: stored(uid, f))
+    return keyframe_block(qpos, read, delta=float(c['kf_grip_delta']), seed=block_seed(rng, uid), src_map=src,
+                          chunk_n=chunk_n, n_max=int(c['n_kf_max']), world_key=c['world_key'],
+                          wrist_key=c['wrist_key'], read_wrist=c['kf_wrist'] != 'none',
+                          frame_shape=tuple(int(x) for x in ref.shape[-3:]), command=command, read_world=read_world,
+                          labels=labels, label_index=label_index, chunk_frames=None if frames is None else _np1(frames))
+
+
+def query_rows(ds, query_index) -> np.ndarray:
+    """(B, 3) int64 (logical t, episode, replay segment) of the batch's query rows (batch metadata ksp_query_index ->
+    ds._query_indices, exactly as ksp9's __getitem__)."""
+    rows = query_index.tolist() if hasattr(query_index, 'tolist') else list(query_index)
+    return np.asarray([ds._query_indices[int(r)][:3] for r in rows], np.int64).reshape(-1, 3)
+
+
+def query_corr_labels(trip, episode_uids, lengths, offset: int, load: Callable, stored: Optional[Callable],
+                      names: Sequence[str], prompt_uid: Optional[str] = None) -> Tuple[np.ndarray, np.ndarray]:
+    """(ksp11_corr_px (B, n_obj_max, 2) float32, ksp11_corr_vis (B, n_obj_max) bool) of the query rows trip (B, 3) =
+    (t, episode, segment): the agentview pixels / visibility of every object at the row's LAST current frame = logical
+    min(t + offset, segment length - 1) (ksp9's rule for the query world images), mapped to the stored frame by
+    stored(uid, logical) (None = identity) -> labels.px_at (NaN where invisible / missing). load(uid) -> DemoLabels
+    (FileNotFoundError naming the uid). names: the prompt demo's (the task's) obj_names order; a query demo with another
+    order is a ValueError (no silent re-indexing). n_obj_max = the batch maximum (padding NaN / False).  # FABLE-REVIEW"""
+    trip = np.asarray(trip, np.int64).reshape(-1, 3)
+    names = [str(x) for x in names]
+    lengths = np.asarray(lengths, np.int64).reshape(-1)
+    rows = []
+    for t, ep, seg in trip:
+        uid = str(episode_uids[int(ep)])
+        lab = load(uid)
+        if [str(x) for x in lab.names] != names:
+            raise ValueError(f'ksp11 labels: the object order of query demo {uid!r} {list(lab.names)} differs from '
+                             f'that of the prompt demo {prompt_uid!r} {names} (same task; tools/ksp11/labels.py check)')
+        cur = min(int(t) + int(offset), int(lengths[int(seg)]) - 1)
+        s = cur if stored is None else int(np.asarray(stored(uid, [cur]), np.int64).reshape(-1)[0])
+        rows.append(lab.px_at(s))
+    n_max = max([len(names)] + [len(v) for _, v in rows])
+    px = np.full((len(rows), n_max, 2), np.nan, np.float32)
+    vis = np.zeros((len(rows), n_max), bool)
+    for b, (p, v) in enumerate(rows):
+        px[b, :len(v)] = p
+        vis[b, :len(v)] = v
+    return px, vis
 
 
 # ------------------------------------------------------------------------------------------------ dataset (server)
@@ -202,11 +307,10 @@ if _KSP9Dataset is not None:
 
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
-            user = self.cfg9.get('ksp11')
-            if user is None:
+            if self.cfg9.get('ksp11') is None:
                 _loud("KSP11Dataset: data_config has no 'ksp11' entry (ksp11.workspace.data_config sets it from the "
                       'encoder config); using the DEFAULT_KSP11 key-frame settings')            # FABLE-REVIEW
-            self.cfg11 = ksp11_data_config(user)
+            self.cfg11 = ksp11_data_config(ksp11_user_config(self.cfg9))
             sampler = self.prompt_dataset.sampler
             if self.cfg11['slow'] == 'on':
                 for key in (self.cfg11['world_key'], self.cfg11['wrist_key']):
@@ -215,15 +319,88 @@ if _KSP9Dataset is not None:
                 if WIDTH_KEY not in sampler.prepared_replay_buffer:
                     _loud(f'KSP11Dataset: the replay has no {WIDTH_KEY!r}; gripper events from the commanded gripper '
                           'channel of the prompt actions (spec §1.2 fallback)')
+            # v11.1 world view of the native event frames: ksp9's world IMAGE reader (never the feature cache _wcache)
+            from ksp9.data import WorldImageReader
+            reader = getattr(self, '_world', None)
+            self.ksp11_world_reader = reader if isinstance(reader, WorldImageReader) else None
+            if self.cfg11['slow'] == 'on' and self.ksp11_world_reader is None:
+                _loud('KSP11Dataset: no world image reader (world_image masked or the robot-free render missing): '
+                      'ksp11_kf agentview_world is zeros and has_world False for every event')   # FABLE-REVIEW
+            # logical -> stored frames of the label files: the readers' map (= the world images' frames)  # FABLE-REVIEW
+            base = reader if reader is not None else getattr(self, '_masks', None)
+            if base is not None and callable(getattr(base, 'stored_index', None)):
+                self.ksp11_stored_index = base.stored_index
+            else:
+                import functools
+                self.ksp11_stored_index = functools.partial(stored_index, self.dataset.replay_buffer)
+            self.ksp11_obj_names: Dict[str, List[str]] = {}     # task name -> obj_names order (labels)  # FABLE-REVIEW
+            self._ksp11_root = None                             # labels on <=> a root (slow on)
+            self._ksp11_store = None                            # created lazily per process (_ksp11_labels)
+            self._ksp11_item = None
+            root = self.cfg11['labels_root']
+            if root is not None and self.cfg11['slow'] == 'on':
+                store = labels_module().LabelStore(root)         # FileNotFoundError: not a directory
+                uids = np.asarray(self._episode_uids)
+                meta = getattr(self.dataset.replay_buffer, 'meta', None) or {}
+                roles = np.asarray(meta.get('episode_roles', []))
+                if len(roles) == len(uids) and getattr(self.dataset, 'role', None) is not None:
+                    uids = uids[roles == self.dataset.role]     # the batches' episodes (the replay is role-filtered)
+                uids = [str(u) for u in uids]
+                missing = store.missing(uids)
+                if missing:                                     # FABLE-REVIEW: every episode, before the first batch
+                    raise FileNotFoundError(f'ksp11 labels: {len(missing)} of {len(uids)} episodes have no label file '
+                                            f'under {root} (e.g. {missing[:3]}); tools/ksp11/labels.py check')
+                self._ksp11_root = str(root)
+                print(f'KSP11Dataset: simulator labels from {root} ({len(uids)} episodes): block obj_idx / '
+                      f'obj_pos_chunks / ee_pos_chunks / n_obj, batch {CORR_PX} / {CORR_VIS}', flush=True)
+            elif root is not None:
+                _loud(f'KSP11Dataset: labels_root {root} ignored (slow off)')                    # FABLE-REVIEW
+
+        def __getstate__(self):
+            """Pickled without the label store (tools/ksp11/labels.py is loaded by path, so a fresh process may not
+            import its class by name): each process re-creates it from _ksp11_root on first use."""
+            base = getattr(super(), '__getstate__', None)
+            state = base() if base is not None else self.__dict__
+            state = dict(state if state is not None else self.__dict__)
+            state['_ksp11_store'] = None
+            return state
+
+        def _ksp11_labels(self, uid: str):
+            if self._ksp11_store is None:
+                self._ksp11_store = labels_module().LabelStore(self._ksp11_root)
+            return self._ksp11_store.load(str(uid))
 
         def _prompt(self, prompt_index: int, rng: Optional[np.random.Generator]):
             """ksp9's (prompt dict, logical chunk frames, augmentation record) + metadata['ksp11_kf'] (slow on)."""
             prompt, frames, rec = super()._prompt(prompt_index, rng)
             if self.cfg11['slow'] == 'on':
                 import torch
-                blk = training_keyframes(self, prompt, int(prompt_index), rng)
+                uid = prompt_episode_uid(self, int(prompt_index))
+                labels = None if self._ksp11_root is None else self._ksp11_labels(uid)
+                blk = training_keyframes(self, prompt, int(prompt_index), rng, frames,
+                                         world_reader=self.ksp11_world_reader, labels=labels,
+                                         stored=self.ksp11_stored_index)
                 prompt['metadata'][KF_META] = {k: torch.as_tensor(v) for k, v in blk.items()}
+                self._ksp11_item = dict(uid=uid, names=None if labels is None else list(labels.names))
             return prompt, frames, rec
+
+        def __getitem__(self, idx):
+            """ksp9's batch + (labels) ksp11_corr_px / ksp11_corr_vis of its query rows (module docstring)."""
+            self._ksp11_item = None
+            batch = super().__getitem__(idx)
+            if self._ksp11_root is None:
+                return batch
+            import torch
+            item = self._ksp11_item
+            if item is None or item['names'] is None:
+                raise RuntimeError('KSP11Dataset: the prompt of this batch carried no labels (ksp9 _prompt not called?)')
+            trip = query_rows(self, batch['metadata']['ksp_query_index'])
+            px, vis = query_corr_labels(trip, self._episode_uids, self.dataset.replay_buffer.task_lengths,
+                                        int(self.cfg9.get('query_frame_offset', 0)), self._ksp11_labels,
+                                        self.ksp11_stored_index, item['names'], prompt_uid=item['uid'])
+            batch[CORR_PX], batch[CORR_VIS] = torch.as_tensor(px), torch.as_tensor(vis)
+            self.ksp11_obj_names[str(batch['metadata']['task_name'])] = list(item['names'])
+            return batch
 else:
     def __getattr__(name):
         if name == 'KSP11Dataset':
@@ -231,5 +408,7 @@ else:
         raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
-__all__ = ['SRC_META', 'ksp11_data_defaults', 'ksp11_data_config', 'segment_bounds', 'source_lowdim', 'source_command',
-           'native_raw_frames', 'decode_like_prompt', 'prompt_episode_uid', 'training_keyframes', 'KSP11Dataset']
+__all__ = ['SRC_META', 'LABELS_ROOT_KEY9', 'CORR_PX', 'CORR_VIS', 'ksp11_data_defaults', 'ksp11_data_config',
+           'ksp11_user_config', 'segment_bounds', 'source_lowdim', 'source_command', 'native_raw_frames',
+           'decode_like_prompt', 'prompt_episode_uid', 'stored_index', 'training_keyframes', 'query_rows',
+           'query_corr_labels', 'KSP11Dataset']

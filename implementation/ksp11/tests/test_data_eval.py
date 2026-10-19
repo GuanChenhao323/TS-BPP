@@ -3,6 +3,8 @@ events -> pack_events -> unpack_events, the augmentation map under duplicated / 
 frames through the prompt's own reader and decode, seeds, the engine wrapper and the checkpoint key rule.
 Numpy only (fake samplers / accessors); the KSP11Dataset class itself is checked when torch + BPP are installed."""
 import hashlib
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -103,7 +105,10 @@ def test_width_events_pack_unpack_round_trip():
     blk = E.keyframe_block(q, read, delta=0.01, seed=KF.seed_from_uid('u'), src_map=np.arange(15), chunk_n=20,
                            frame_shape=(3, H, W))
     assert reads == [([60, 150, 230], ('agentview_rgb', 'eye_in_hand_rgb'))]   # one read, both cameras
-    assert set(blk) == {'steps', 'src_chunk', 'kind', 'valid', 'agentview', 'wrist', 'seed', 'n_events', 'src_map'}
+    assert set(blk) == {'steps', 'src_chunk', 'kind', 'valid', 'agentview', 'wrist', 'seed', 'n_events', 'src_map',
+                        'agentview_world', 'has_world'}                  # v11.1: world view always present
+    assert not blk['has_world'].any() and not blk['agentview_world'].any()  # no reader: zeros / False
+    assert blk['agentview_world'].shape == blk['agentview'].shape and blk['has_world'].dtype == bool
     assert blk['agentview'].shape == (KF.N_KF_MAX, 3, H, W) and blk['agentview'].dtype == np.float32
     assert blk['wrist'].shape == (KF.N_KF_MAX, 3, H, W)
     assert blk['valid'].tolist() == [True] * 3 + [False] * 5
@@ -160,6 +165,278 @@ def test_wrist_none_reads_only_agentview():
     blk = E.keyframe_block(qpos_of(width_profile()), read, delta=0.01, seed=np.zeros(8, np.uint8), read_wrist=False,
                            frame_shape=(3, H, W))
     assert seen == [('agentview_rgb',)] and blk['valid'].sum() == 3 and not blk['wrist'].any()
+
+
+# ------------------------------------------------------------------------------------------------ v11.1 block fields
+LB = E.labels_module()                                                 # tools/ksp11/labels.py (pure numpy)
+
+
+def bpp_decode_resized(raw, size):
+    """BPP's prompt decode (libero_replay_image_dataset._receding_rgb_numpy_thwc_to_float_chw): THWC uint8 -> CHW
+    float / 255 -> flip H (stored upside down) -> bilinear resize (align_corners False)."""
+    x = (np.moveaxis(np.asarray(raw), -1, 1).astype(np.float32) / 255.0)[:, :, ::-1]
+    return E.resize_bilinear(x, size, size).astype(np.float32)
+
+
+class FakeWorldReader:
+    """ksp9.data.WorldImageReader twin: stored robot-free renders in the raw (upside-down) convention (T, h, w, 3)
+    uint8 -> read(uid, logical frames) = (F, 3, h, w) uint8 flipped upright (mask_to_image_orientation = [..., ::-1, :])."""
+
+    def __init__(self, stored, uid='task::demo_1'):
+        self.stored, self.uid, self.calls = stored, uid, []
+
+    def read(self, uid, frames):
+        assert uid == self.uid
+        f = np.asarray(frames, np.int64)
+        self.calls.append((uid, f.tolist()))
+        return np.ascontiguousarray(self.stored[f].transpose(0, 3, 1, 2)[..., ::-1, :])
+
+    def stored_index(self, uid, logical):
+        return np.asarray(logical, np.int64) + 1          # a non-trivial logical -> stored map (labels follow it)
+
+
+def stored_renders(T=300, size=16, seed=0):
+    """(T, size, size, 3) uint8 renders with a bright marker in the TOP stored rows (= bottom of the upright image)."""
+    r = np.random.default_rng(seed).integers(0, 120, (T, size, size, 3)).astype(np.uint8)
+    r[:, :2, : size // 2, 0] = 255
+    return r
+
+
+def write_labels(root, uid, T=301, n_obj=3, names=('bowl', 'plate', 'cheese'), vis=True, seed=0, **extra):
+    """A synthetic label npz at the runbook name ROOT/<uid with '::' -> '__'>.npz (object o sits at x = o; the end
+    effector visits object 0 before step 100, object 1 in 100-200, object 2 after)."""
+    t = np.arange(T, dtype=np.float32)
+    pos = np.zeros((T, n_obj, 3), np.float32)
+    pos[..., 0] = np.arange(n_obj, dtype=np.float32)[None]
+    pos[..., 2] = (t / 1000.0)[:, None]
+    ee = np.zeros((T, 3), np.float32)
+    ee[:, 0] = np.where(t < 100, 0.1, np.where(t < 200, 1.05, 2.0))
+    ee[:, 2] = t / 1000.0
+    px = np.stack([np.broadcast_to(10.0 + 40 * np.arange(n_obj), (T, n_obj)),
+                   np.broadcast_to(5.0 + t[:, None] % 250, (T, n_obj))], -1).astype(np.float32)
+    fields = dict(obj_names=np.array(list(names)[:n_obj]), obj_pos=pos, obj_px=px, ee_pos=ee, **extra)
+    if vis is True:
+        v = np.ones((T, n_obj), bool)
+        v[:, -1] = t % 2 == 0                                         # the last object is visible every other frame
+        fields['obj_vis'] = v
+    p = Path(root) / (LB.flat_name(uid) + '.npz')
+    p.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(p, **fields)
+    return p
+
+
+def test_resize_bilinear_is_torch_bilinear_without_antialias():
+    up = E.resize_bilinear(np.array([[1.0, 2.0]]), 1, 4)
+    assert np.allclose(up, [[1.0, 1.25, 1.75, 2.0]])                   # torch: [1, 2] -> [1, 1.25, 1.75, 2]
+    down = E.resize_bilinear(np.array([[1.0, 2.0, 3.0, 5.0]]), 1, 2)
+    assert np.allclose(down, [[1.5, 4.0]])                             # 4 -> 2: means of the pairs
+    x = np.random.default_rng(0).random((2, 3, 5, 7))
+    assert np.array_equal(E.resize_bilinear(x, 5, 7), x)               # same size: unchanged
+    y = E.resize_bilinear(x, 9, 4)
+    assert y.shape == (2, 3, 9, 4) and y.min() >= x.min() and y.max() <= x.max()
+    # separable = joint bilinear: the corner value of a 2 x 2 upsampled to 3 x 3 (src 0.17 / 0.17 -> weights)
+    a = np.array([[0.0, 1.0], [2.0, 3.0]])
+    s = (1 + 0.5) * 2 / 3 - 0.5
+    assert np.isclose(E.resize_bilinear(a, 3, 3)[1, 1], (1 - s) * (1 - s) * 0 + (1 - s) * s * 1 + s * (1 - s) * 2
+                      + s * s * 3)
+
+
+def test_world_view_frames_have_the_prompt_frame_orientation_size_and_range():
+    """The block's world frame of an event = what BPP's decode gives the SAME render as an agentview_rgb frame:
+    the readers flip (WorldImageReader / ksp9_prompt_world), world_like_prompt only scales to [0, 1] and resizes."""
+    renders = stored_renders()
+    reader = FakeWorldReader(renders)
+    up = reader.read('task::demo_1', [60, 150])
+    assert up.dtype == np.uint8 and up.shape == (2, 3, 16, 16)
+    wl = E.world_like_prompt(up, (3, H, W))
+    assert wl.shape == (2, 3, H, W) and wl.dtype == np.float32 and 0.0 <= wl.min() and wl.max() <= 1.0
+    assert np.allclose(wl, bpp_decode_resized(renders[[60, 150]], H), atol=1e-6)
+    # the marker of the top STORED rows sits at the BOTTOM of the upright frame, as in the decoded agentview frame
+    red = wl[0, 0] - wl[0, 1]
+    assert red[-1, : W // 2].mean() > 0.5 and abs(red[0]).max() < 0.5
+    assert np.allclose(E.world_like_prompt(up.astype(np.float32) / 255.0, (3, 16, 16)), up / 255.0)   # float input
+    with pytest.raises(ValueError, match='upright CHW'):
+        E.world_like_prompt(renders[:2], (3, H, W))                    # HWC (not read through a reader) is refused
+    # through the block builder: one world read at the packed event steps, rows aligned with the events
+    q = qpos_of(width_profile())
+
+    def read(steps, keys):
+        return {k: np.stack([coded(int(s), c) for s in steps]) for c, k in enumerate(keys)}
+    blk = E.keyframe_block(q, read, delta=0.01, seed=np.zeros(8, np.uint8), src_map=np.arange(15), frame_shape=(3, H, W),
+                           read_world=lambda s: reader.read('task::demo_1', s))
+    assert reader.calls[-1] == ('task::demo_1', [60, 150, 230])
+    assert blk['has_world'].tolist() == [True] * 3 + [False] * 5
+    assert np.allclose(blk['agentview_world'][:3], bpp_decode_resized(renders[[60, 150, 230]], H), atol=1e-6)
+    assert not blk['agentview_world'][3:].any()
+    gone = E.keyframe_block(q, read, delta=0.01, seed=np.zeros(8, np.uint8), frame_shape=(3, H, W),
+                            read_world=lambda s: None)                 # the prompt file has no world key
+    assert not gone['has_world'].any() and not gone['agentview_world'].any()
+    flat = E.keyframe_block(np.full(50, 0.08), read, delta=0.01, seed=np.zeros(8, np.uint8), frame_shape=(3, H, W),
+                            read_world=lambda s: pytest.fail('no event: no world read'))
+    assert flat['agentview_world'].shape == (8, 3, H, W) and not flat['has_world'].any()
+
+
+def test_keyframe_block_label_fields_and_summary(tmp_path):
+    uid = 'repo/suite::demonstration_data/view/put_bowl_demo.hdf5::demo_1'
+    write_labels(tmp_path, uid)
+    lab = LB.LabelStore(tmp_path).load(uid)
+    q = qpos_of(width_profile())
+
+    def read(steps, keys):
+        return {k: np.stack([coded(int(s), c) for s in steps]) for c, k in enumerate(keys)}
+    src = np.array([0, 1, 2, 2, 3, 4, -1, 5, 6, 7, 8, 9, 10, 11, 12])     # a duplicated chunk + one foreign chunk
+    frames = np.where(src >= 0, src * 20 + 3, 0)                         # e.g. a speed warp: not chunk-aligned
+    blk = E.keyframe_block(q, read, delta=0.01, seed=np.zeros(8, np.uint8), src_map=src, frame_shape=(3, H, W),
+                           labels=lab, chunk_frames=frames, label_index=lambda f: np.asarray(f, np.int64) + 1)
+    # events 60 / 150 / 230 -> stored 61 / 151 / 231: the end effector is at object 0 / 1 / 2
+    assert blk['obj_idx'].tolist() == [0, 1, 2] + [-1] * 5 and int(blk['n_obj'][0]) == 3
+    assert blk['obj_pos_chunks'].shape == (15, 3, 3) and blk['ee_pos_chunks'].shape == (15, 3)
+    assert np.isnan(blk['obj_pos_chunks'][6]).all() and np.isnan(blk['ee_pos_chunks'][6]).all()   # foreign chunk
+    ok = src >= 0
+    assert np.allclose(blk['obj_pos_chunks'][ok, :, 2], ((frames[ok] + 1) / 1000.0)[:, None])  # stored = logical + 1
+    assert np.allclose(blk['ee_pos_chunks'][ok, 2], (frames[ok] + 1) / 1000.0)
+    s = E.kf_summary(blk)
+    assert s['obj_idx'] == [0, 1, 2] and s['n_obj'] == 3 and s['n_has_world'] == 0 and s['has_world'] == [False] * 3
+    # without chunk frames: the first step of each source chunk (foreign chunks NaN)
+    b2 = E.keyframe_block(q, read, delta=0.01, seed=np.zeros(8, np.uint8), src_map=src, frame_shape=(3, H, W),
+                          labels=lab)
+    assert np.allclose(b2['ee_pos_chunks'][ok, 2], (src[ok] * 20) / 1000.0) and np.isnan(b2['ee_pos_chunks'][6]).all()
+    # no labels: no label field at all (keys absent, not -1-filled)
+    b3 = E.keyframe_block(q, read, delta=0.01, seed=np.zeros(8, np.uint8), src_map=src, frame_shape=(3, H, W))
+    assert not set(E.LABEL_FIELDS) & set(b3) and 'obj_idx' not in E.kf_summary(b3)
+    # labels shorter than the demo: loud
+    short = 'repo/suite::demonstration_data/view/put_bowl_demo.hdf5::demo_2'
+    write_labels(tmp_path, short, T=100)
+    with pytest.raises(IndexError, match='T = 100'):
+        E.keyframe_block(q, read, delta=0.01, seed=np.zeros(8, np.uint8), src_map=src, frame_shape=(3, H, W),
+                         labels=LB.LabelStore(tmp_path).load(short))
+
+
+# ------------------------------------------------------------------------------------------------ tools/ksp11/labels.py
+def test_labels_helpers_nearest_moving_and_px_at(tmp_path):
+    assert LB.nearest_object([[0, 0, 0], [1, 0, 0], [0.2, 0, 0]], [0.15, 0, 0]) == 2
+    assert LB.nearest_object([[np.nan] * 3, [1, 0, 0]], [0, 0, 0]) == 1                    # NaN objects skipped
+    assert LB.nearest_object([[0, 0, 0]], [np.nan, 0, 0]) == -1 and LB.nearest_object(np.zeros((0, 3)), [0, 0, 0]) == -1
+    assert LB.nearest_object([[1, 0, 0], [-1, 0, 0]], [0, 0, 0]) == 0                       # tie -> lower index
+    a = np.zeros((3, 3))
+    b = a.copy()
+    b[1, 2] = 0.05
+    b[2, 0] = 0.004
+    assert LB.moving_object(a, b) == 1 and LB.moving_object(a, b, min_m=0.1) == -1
+    assert LB.moving_object(a, a) == -1 and LB.moving_object(np.zeros((0, 3)), np.zeros((0, 3))) == -1
+    with pytest.raises(ValueError):
+        LB.moving_object(a, b[:2])
+    uid = 'repo/suite::demonstration_data/view/put_bowl_demo.hdf5::demo_1'
+    path = write_labels(tmp_path, uid)
+    assert path == tmp_path / 'repo/suite__demonstration_data/view/put_bowl_demo.hdf5__demo_1.npz'   # runbook rule
+    d = LB.load_demo(tmp_path, uid)
+    assert (d.T, d.n_obj, d.names, d.uid, d.vis_source) == (301, 3, ['bowl', 'plate', 'cheese'], uid, 'file')
+    px, vis = d.px_at(7)                                               # odd frame: the last object is invisible
+    assert px.shape == (3, 2) and px.dtype == np.float32 and vis.tolist() == [True, True, False]
+    assert np.allclose(px[:2], [[10, 12], [50, 12]]) and np.isnan(px[2]).all()
+    pxs, viss = d.px_at([6, 7])
+    assert pxs.shape == (2, 3, 2) and viss[:, 2].tolist() == [True, False]
+    assert d.nearest_at(50) == 0 and d.nearest_at(150) == 1 and d.nearest_at(250) == 2
+    assert d.pos_at(10).shape == (3, 3) and d.ee_at([1, 2]).shape == (2, 3)
+    with pytest.raises(IndexError, match=f'{uid}.*T = 301'):
+        d.px_at(301)
+
+
+def test_labels_resolution_rules_aliases_and_loud_failures(tmp_path):
+    root = tmp_path / 'lab'
+    root.mkdir()
+    uid = 'repo/suite::demonstration_data/view/put_bowl_demo.hdf5::demo_1'
+    T, n = 40, 2
+    base = dict(obj_pos=np.zeros((T, n, 3), np.float32), obj_px=np.full((T, n, 2), 100.0, np.float32),
+                ee_pos=np.zeros((T, 3), np.float32))
+    # rule 2: flat file name ('/' -> '__' too), aliases (object_names, eef_pos), no visibility flag -> derived
+    flat = root / (LB.flat_name(uid).replace('/', '__') + '.npz')
+    px = base['obj_px'].copy()
+    px[:, 1, 0] = 300.0                                                # outside the 256 image
+    px[3, 0] = np.nan
+    np.savez(flat, object_names=np.array(['bowl', 'plate']), obj_pos=base['obj_pos'], obj_px=px,
+             eef_pos=base['ee_pos'], episode_uid=np.array(uid))
+    store = LB.LabelStore(root)
+    assert store.path(uid) == flat and store.has(uid)
+    d = store.load(uid)
+    assert d.vis_source == 'derived' and d.obj_vis[:, 1].sum() == 0 and not d.obj_vis[3, 0] and d.obj_vis[4, 0]
+    assert store.load(uid) is d                                        # LRU cache
+    # rule 3: index.json (gen_k8_world_sidecar layout: ep/<file>; obj_names from the index when the npz has none)
+    uid3 = 'task_b::demo_4'
+    (root / 'ep').mkdir()
+    np.savez(root / 'ep' / 'abc.npz', **base)
+    (root / 'index.json').write_text(json.dumps({'episodes': {uid3: {'file': 'abc.npz', 'object_names': ['x', 'y']}},
+                                                 'failures': {'task_b::demo_9': 'replay diverged'}}))
+    s2 = LB.LabelStore(root)
+    assert s2.path(uid3) == root / 'ep' / 'abc.npz' and s2.load(uid3).names == ['x', 'y']
+    with pytest.raises(FileNotFoundError, match='FAILED.*replay diverged'):
+        s2.path('task_b::demo_9')
+    # rule 4: the fallback glob on the basename (one match), ambiguous with two
+    uid4 = 'other/suite::demonstration_data/view/open_drawer_demo.hdf5::demo_2'
+    (root / 'deep' / 'x').mkdir(parents=True)
+    np.savez(root / 'deep' / 'x' / 'open_drawer_demo.hdf5__demo_2.npz', obj_names=np.array(['a', 'b']), **base)
+    assert LB.LabelStore(root).path(uid4).name == 'open_drawer_demo.hdf5__demo_2.npz'
+    (root / 'deep' / 'y').mkdir()
+    np.savez(root / 'deep' / 'y' / 'open_drawer_demo.hdf5__demo_2.npz', obj_names=np.array(['a', 'b']), **base)
+    with pytest.raises(FileNotFoundError, match='ambiguous'):
+        LB.LabelStore(root).path(uid4)
+    # rule 5: the k8 sidecar naming sha1(uid)[:20]
+    uid5 = 'task_c::demo_0'
+    sha = hashlib.sha1(uid5.encode()).hexdigest()[:20]
+    np.savez(root / 'ep' / f'{sha}.npz', obj_names=np.array(['a', 'b']), **base)
+    assert LB.LabelStore(root).path(uid5).name == f'{sha}.npz'
+    # missing: the uid it looked for, loudly
+    with pytest.raises(FileNotFoundError, match="'task_z::demo_1'.*tried"):
+        LB.LabelStore(root).load('task_z::demo_1')
+    with pytest.raises(FileNotFoundError, match='not a directory'):
+        LB.LabelStore(root / 'nope')
+    # invalid files: wrong uid inside, missing fields, shape errors, duplicate names
+    bad_uid = 'task_d::demo_0'
+    np.savez(root / (LB.flat_name(bad_uid) + '.npz'), obj_names=np.array(['a', 'b']), episode_uid=np.array('else'),
+             **base)
+    with pytest.raises(ValueError, match="'else'"):
+        LB.LabelStore(root).load(bad_uid)
+    for name, fields, msg in (
+            ('m1', dict(obj_names=np.array(['a', 'b']), obj_pos=base['obj_pos'], ee_pos=base['ee_pos']), 'missing'),
+            ('m2', dict(obj_names=np.array(['a', 'b', 'c']), **base), 'obj_pos shape'),
+            ('m3', dict(obj_names=np.array(['a', 'a']), **base), 'duplicate'),
+            ('m4', dict(obj_names=np.array(['a', 'b']), obj_vis=np.ones((T + 1, n), bool), **base), 'obj_vis shape')):
+        np.savez(root / f'{name}__demo_0.npz', **fields)
+        with pytest.raises(ValueError, match=msg):
+            LB.LabelStore(root).load(f'{name}::demo_0')
+    # picklable without its caches (DataLoader workers)
+    import pickle
+    s3 = pickle.loads(pickle.dumps(store))
+    assert s3.root == store.root and s3._demos == {} and s3.load(uid).names == ['bowl', 'plate']
+
+
+def test_labels_check_cli_coverage_per_manifest(tmp_path, capsys):
+    root = tmp_path / 'lab'
+    task = 'repo/suite::demonstration_data/view/put_bowl_demo.hdf5'
+    for k in (0, 1, 2):
+        write_labels(root, f'{task}::demo_{k}', T=301 if k != 2 else 300)
+    write_labels(root, 'other::demo_0', names=('plate', 'bowl', 'cheese'))            # another order, unreferenced
+    np.savez(root / 'broken.npz', obj_pos=np.zeros((3, 1, 3)))
+    man = tmp_path / 'm.json'
+    eps = [dict(episode_uid=f'{task}::demo_{k}', demo_key=f'demo_{k}', role='train', length=301) for k in range(4)]
+    eps.append(dict(episode_uid=f'{task}::demo_9', demo_key='demo_9', role='test', length=301))
+    man.write_text(json.dumps(dict(task_uid=task, episodes=eps)))
+    rep = LB.check(root, [man], roles=('train',))
+    assert rep['walk']['n_files'] == 5 and rep['walk']['n_invalid'] == 1 and rep['walk']['n_valid'] == 4
+    row = rep['manifests'][0]
+    assert (row['n_episodes'], row['labelled'], row['names_orders'], row['n_obj']) == (4, 3, 1, 3)
+    assert row['missing'] == [f'{task}::demo_3'] and [m['uid'] for m in row['T_mismatch']] == [f'{task}::demo_2']
+    assert row['vis_frac'] is not None and rep['unreferenced_files'] == 2
+    assert rep['totals']['missing'] == 1 and rep['totals']['invalid'] == 1
+    out = tmp_path / 'rep.json'
+    assert LB.main(['check', '--root', str(root), '--manifest', str(man), '--roles', 'train', '--json', str(out)]) == 1
+    text = capsys.readouterr().out
+    assert 'INVALID' in text and 'missing' in text and json.loads(out.read_text())['totals']['labelled'] == 3
+    (root / 'broken.npz').unlink()
+    assert LB.main(['check', '--root', str(root), '--manifest', str(man), '--roles', 'train']) == 0
+    assert LB.main(['check', '--root', str(root), '--manifest', str(man), '--roles', 'train', '--strict']) == 1
+    assert LB.main(['where', '--root', str(root), '--uid', f'{task}::demo_1']) == 0
+    assert capsys.readouterr().out.strip().endswith('put_bowl_demo.hdf5__demo_1.npz')
 
 
 # ------------------------------------------------------------------------------------------------ augmentation map
@@ -447,10 +724,92 @@ def test_training_keyframes_under_augmentation_and_fallbacks():
     assert np.array_equal(cmd['agentview'][0], bpp_decode(s.prepared_replay_buffer['agentview_rgb'][[120 + 61]])[0])
 
 
+def test_training_keyframes_world_view_and_labels(tmp_path):
+    """v11.1 training block: world frames of the prompt demo at its native event steps through the dataset's world
+    image reader (same orientation / size / range as its agentview frames), labels at the stored frames of the events
+    and of ksp9 _prompt's chunk frames."""
+    renders = stored_renders(size=16)
+    reader = FakeWorldReader(renders)                                  # prompt item 0 -> episode task::demo_1
+    write_labels(tmp_path, 'task::demo_1')
+    lab = LB.LabelStore(tmp_path).load('task::demo_1')
+    ds = fake_ds(labels_root=str(tmp_path))
+    T = 300
+    a = np.zeros((T, 10))
+    a[:, 3:9] = [1, 0, 0, 0, 1, 0]
+    cp = pt.warp_prompt(a, tw.WarpSpec(boundaries=[0, T], speeds=[1.0], pauses=[(50, 60)], offset=0), 'pause', 20)
+    src, frames = A9.chunk_source_chunks(cp), np.asarray(cp.frames)
+    blk = D.training_keyframes(ds, train_prompt(cp.n_chunks, src), 0, None, frames, world_reader=reader, labels=lab,
+                               stored=reader.stored_index)
+    assert reader.calls == [('task::demo_1', [60, 150, 230])] and blk['has_world'][:3].all()
+    assert np.allclose(blk['agentview_world'][:3], bpp_decode_resized(renders[[60, 150, 230]], H), atol=1e-6)
+    assert blk['agentview_world'].shape == blk['agentview'].shape
+    assert blk['obj_idx'][:3].tolist() == [0, 1, 2] and int(blk['n_obj'][0]) == 3
+    assert blk['obj_pos_chunks'].shape == (cp.n_chunks, 3, 3)
+    assert np.allclose(blk['ee_pos_chunks'][:, 2], (frames + 1) / 1000.0)  # the pause chunks repeat their frame
+    assert frames[3:6].tolist() == [50, 50, 50] and src[3] * 20 == 40     # shown frame != first step of its source chunk
+    assert np.allclose(blk['ee_pos_chunks'][3], blk['ee_pos_chunks'][5])
+    with pytest.raises(ValueError, match='chunk frames'):
+        D.training_keyframes(ds, train_prompt(cp.n_chunks, src), 0, None, frames[:-1], labels=lab)
+    # no reader, no labels: the v11.0 block + has_world False, no label fields
+    b0 = D.training_keyframes(ds, train_prompt(15), 0, None)
+    assert not b0['has_world'].any() and not set(E.LABEL_FIELDS) & set(b0)
+
+
+def test_query_corr_labels_rule_order_and_failures(tmp_path):
+    for k in (0, 1, 2):
+        write_labels(tmp_path, f'task::demo_{k}')
+    write_labels(tmp_path, 'task::demo_3', names=('plate', 'bowl', 'cheese'))
+    store = LB.LabelStore(tmp_path)
+    uids = np.array([f'task::demo_{k}' for k in range(5)])
+    lengths = np.array([300, 120])
+    trip = np.array([[10, 0, 0], [299, 1, 0], [118, 2, 1], [119, 2, 1]])
+    px, vis = D.query_corr_labels(trip, uids, lengths, 1, store.load, None, ['bowl', 'plate', 'cheese'], 'task::demo_0')
+    assert px.shape == (4, 3, 2) and px.dtype == np.float32 and vis.shape == (4, 3) and vis.dtype == bool
+    # current frame = min(t + 1, length - 1): 11, 299 (clamped), 119, 119 (clamped); v = 5 + frame % 250
+    assert px[:, 0, 1].tolist() == [5.0 + 11, 5.0 + 299 % 250, 5.0 + 119, 5.0 + 119]
+    assert vis[:, 2].tolist() == [False, False, False, False] and np.isnan(px[:, 2]).all()   # odd frames: invisible
+    assert vis[:, :2].all() and np.allclose(px[:, 1, 0], 50.0)
+    # through a logical -> stored map (+1): even frames -> the last object visible
+    px2, vis2 = D.query_corr_labels(trip[:1], uids, lengths, 1, store.load, lambda u, f: np.asarray(f) + 1,
+                                    ['bowl', 'plate', 'cheese'])
+    assert px2[0, 0, 1] == 5.0 + 12 and vis2[0, 2]
+    with pytest.raises(ValueError, match="object order of query demo 'task::demo_3'"):
+        D.query_corr_labels(np.array([[10, 3, 0]]), uids, lengths, 0, store.load, None, ['bowl', 'plate', 'cheese'])
+    with pytest.raises(FileNotFoundError, match="'task::demo_4'"):
+        D.query_corr_labels(np.array([[10, 4, 0]]), uids, lengths, 0, store.load, None, ['bowl', 'plate', 'cheese'])
+    with pytest.raises(IndexError, match='T = 301'):                    # labels shorter than the replay segment
+        D.query_corr_labels(np.array([[400, 0, 0]]), uids, np.array([500]), 0, store.load, None,
+                            ['bowl', 'plate', 'cheese'])
+    # padding to the batch maximum when the reference order is shorter (never happens after the order check)
+    e0, v0 = D.query_corr_labels(np.zeros((0, 3), np.int64), uids, lengths, 0, store.load, None, ['a', 'b'])
+    assert e0.shape == (0, 2, 2) and v0.shape == (0, 2)
+
+
+def test_stored_index_twin_and_query_rows():
+    rec = SimpleNamespace(obs_source_index=np.array([0, 2, 4, 6]))
+    rb = SimpleNamespace(get_causal_indices=lambda uid: rec if uid == 'a' else (_ for _ in ()).throw(ValueError()))
+    assert D.stored_index(rb, 'a', [0, 1, 3, 9]).tolist() == [0, 2, 6, 6]       # clipped like MaskReader.stored_index
+    assert D.stored_index(rb, 'b', [5, 1]).tolist() == [5, 1]                    # no causal record -> identity
+    assert D.stored_index(SimpleNamespace(), 'a', [3]).tolist() == [3]
+    ds = SimpleNamespace(_query_indices={4: (10, 2, 1, 99), 9: (30, 0, 0, 7)})
+    assert D.query_rows(ds, np.array([9, 4])).tolist() == [[30, 0, 0], [10, 2, 1]]
+    assert D.query_rows(ds, []).shape == (0, 3)
+
+
 def test_data_config_rules():
     d = D.ksp11_data_config(None)
     assert d == dict(kf_grip_delta=0.01, kf_random=2, kf_wrist='grasp_release', world_key='agentview_rgb',
-                     wrist_key='eye_in_hand_rgb', n_kf_max=KF.N_KF_MAX, slow='on')
+                     wrist_key='eye_in_hand_rgb', n_kf_max=KF.N_KF_MAX, slow='on', labels_root=None)
+    assert D.ksp11_data_config(dict(labels_root='/data/labels'))['labels_root'] == '/data/labels'
+    for bad in ('', 3):
+        with pytest.raises(ValueError, match='labels_root'):
+            D.ksp11_data_config(dict(labels_root=bad))
+    # cfg.ksp9_data.ksp11_labels_root (the launcher's --labels-root) -> the 'ksp11' entry's labels_root
+    cfg9 = dict(ksp11=dict(kf_random=0), ksp11_labels_root='/data/labels')
+    assert D.ksp11_user_config(cfg9) == dict(kf_random=0, labels_root='/data/labels')
+    assert D.ksp11_user_config(dict(ksp11=None)) == {} and D.ksp11_user_config({}) == {}
+    with pytest.raises(ValueError, match='given twice'):
+        D.ksp11_user_config(dict(ksp11=dict(labels_root='/a'), ksp11_labels_root='/b'))
     # exactly the entry ksp11.workspace.data_config writes (values from the resolved encoder config)
     a = D.ksp11_data_config(dict(kf_grip_delta=0.02, kf_random=0, kf_wrist='none', world_key='agentview_rgb',
                                  wrist_key='eye_in_hand_rgb', n_kf_max=8, slow='off'))
@@ -461,6 +820,39 @@ def test_data_config_rules():
                 dict(wrist_key='agentview_rgb')):
         with pytest.raises(ValueError):
             D.ksp11_data_config(bad)
+
+
+def test_launcher_labels_root_plumbing(tmp_path):
+    """tools/ksp11/train_ksp11.py --labels-root -> cfg.ksp9_data.ksp11_labels_root (the key ksp11_user_config reads)."""
+    import importlib.util
+    repo = Path(__file__).resolve().parents[3]
+    spec = importlib.util.spec_from_file_location('ksp11_launcher_labels_test', repo / 'tools' / 'ksp11' / 'train_ksp11.py')
+    L = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(L)
+    assert L.LABELS_ROOT_KEY9 == D.LABELS_ROOT_KEY9
+    root = tmp_path / 'lab'
+    for k in (0, 1):
+        write_labels(root, f'task::demo_{k}')
+    run = dict(name='ksp11_chain', encoder={}, data=dict(masks=True))
+    assert L.labels_plumbing(None, run, ['task::demo_0']) == {}                   # no labels: nothing
+    got = L.labels_plumbing(root, run, ['task::demo_0', 'task::demo_1'])
+    assert got == dict(path=str(root.resolve()), source='--labels-root', n_episodes=2)
+    with pytest.raises(FileNotFoundError, match="1 of 3 training episodes.*task::demo_7"):
+        L.labels_plumbing(root, run, ['task::demo_0', 'task::demo_1', 'task::demo_7'])
+    with pytest.raises(FileNotFoundError, match='not a directory'):
+        L.labels_plumbing(tmp_path / 'none', run, [])
+    with pytest.raises(ValueError, match='learned_aux'):                          # the aux loss needs its targets
+        L.labels_plumbing(None, dict(name='aux', encoder=dict(corr='learned_aux'), data={}), [])
+    in_yaml = dict(run, data=dict(masks=True, ksp11_labels_root=str(root)))
+    assert L.labels_plumbing(None, in_yaml, ['task::demo_0'])['source'] == 'data.ksp11_labels_root'
+    assert L.labels_plumbing(root, in_yaml, ['task::demo_0'])['path'] == str(root.resolve())
+    with pytest.raises(ValueError, match='differ'):
+        L.labels_plumbing(tmp_path, in_yaml, [])
+    args = L.build_parser().parse_args(['--out', str(tmp_path / 'run'), '--labels-root', str(root)])
+    assert args.labels_root == root and L.build_parser().parse_args(['--out', 'x']).labels_root is None
+    src = (repo / 'tools' / 'ksp11' / 'train_ksp11.py').read_text()               # prepare's wiring
+    assert "data9[LABELS_ROOT_KEY9] = labels['path']" in src and 'cfg.ksp9_data = data9' in src
+    assert "labels_plumbing(getattr(args, 'labels_root', None), run, selected['train_episode_uids'])" in src
 
 
 # ------------------------------------------------------------------------------------------------ eval plumbing
@@ -519,6 +911,23 @@ def test_trace_reexport_is_guarded():
 
 
 # ------------------------------------------------------------------------------------------------ server only
+def test_world_like_prompt_matches_torch_and_the_ksp9_reader_flip():
+    """Server: the numpy resize = torch F.interpolate (bilinear, align_corners False) on 256 -> 224 renders, and the
+    fake reader's flip = ksp9.data.mask_to_image_orientation (the real WorldImageReader's)."""
+    torch = pytest.importorskip('torch')
+    import torch.nn.functional as F
+    x = np.random.default_rng(0).integers(0, 256, (3, 3, 256, 256)).astype(np.uint8)
+    ours = E.world_like_prompt(x, (3, 224, 224))
+    ref = F.interpolate(torch.as_tensor(x).float() / 255.0, size=(224, 224), mode='bilinear',
+                        align_corners=False).numpy()
+    assert np.abs(ours - ref).max() < 1e-5
+    pytest.importorskip('behavior_prompting')
+    from ksp9.data import mask_to_image_orientation
+    raw = stored_renders(T=4)
+    assert np.array_equal(FakeWorldReader(raw).read('task::demo_1', [1, 3]),
+                          mask_to_image_orientation(raw[[1, 3]].transpose(0, 3, 1, 2)))
+
+
 def test_ksp11_dataset_adds_the_block_after_the_parent():
     torch = pytest.importorskip('torch')
     pytest.importorskip('behavior_prompting')
@@ -529,6 +938,8 @@ def test_ksp11_dataset_adds_the_block_after_the_parent():
     ds.cfg11, ds.prompt_dataset = fake.cfg11, fake.prompt_dataset
     ds._prompt_indices, ds._task_to_episode, ds._episode_uids = (fake._prompt_indices, fake._task_to_episode,
                                                                  fake._episode_uids)
+    ds.ksp11_world_reader, ds.ksp11_stored_index, ds._ksp11_store, ds._ksp11_item = None, None, None, None
+    ds._ksp11_root = None
     calls = []
 
     def parent(self, prompt_index, rng):
@@ -548,3 +959,53 @@ def test_ksp11_dataset_adds_the_block_after_the_parent():
     blk = prompt['metadata'][E.KF_META]
     assert calls == [0, 0] and rec == dict(kind='none') and all(torch.is_tensor(v) for v in blk.values())
     assert blk['agentview'].shape == (8, 3, H, W) and blk['valid'].sum() == 3 and E.KF_META not in off['metadata']
+    assert blk['has_world'].dtype == torch.bool and not bool(blk['has_world'].any())     # no world reader
+    assert not set(E.LABEL_FIELDS) & set(blk) and ds._ksp11_item == dict(uid='task::demo_1', names=None)
+
+
+def test_ksp11_dataset_world_frames_labels_and_query_corr(tmp_path):
+    """Server: _prompt with a world reader + labels, __getitem__ adds ksp11_corr_* of the query rows (fake parent)."""
+    torch = pytest.importorskip('torch')
+    pytest.importorskip('behavior_prompting')
+    from ksp9.data import KSP9CrossEpisodeBatchedByTaskDataset as K9
+    for k in (0, 1):
+        write_labels(tmp_path, f'task::demo_{k}')
+    ds = object.__new__(D.KSP11Dataset)
+    fake = fake_ds(labels_root=str(tmp_path))
+    ds.cfg11, ds.prompt_dataset, ds.cfg9 = fake.cfg11, fake.prompt_dataset, dict(query_frame_offset=1)
+    ds._prompt_indices, ds._task_to_episode, ds._episode_uids = (fake._prompt_indices, fake._task_to_episode,
+                                                                 fake._episode_uids)
+    reader = FakeWorldReader(stored_renders(size=H))
+    ds.ksp11_world_reader, ds.ksp11_stored_index = reader, reader.stored_index
+    ds._ksp11_root, ds._ksp11_store, ds._ksp11_item, ds.ksp11_obj_names = str(tmp_path), None, None, {}
+    ds._query_indices = {7: (20, 0, 0), 8: (119, 0, 0)}
+    ds.dataset = SimpleNamespace(replay_buffer=SimpleNamespace(task_lengths=np.array([120, 300])))
+
+    def parent_prompt(self, prompt_index, rng):
+        p = train_prompt(15, np.arange(15))
+        p['obs'] = {k: torch.as_tensor(v) for k, v in p['obs'].items()}
+        p['metadata'] = {D.SRC_META: torch.arange(15)}
+        return p, np.arange(15) * 20, dict(kind='none')
+
+    def parent_item(self, idx):
+        prompt, _, _ = self._prompt(0, None)
+        return dict(obs=dict(prompt=prompt), metadata=dict(ksp_query_index=torch.tensor([7, 8]), task_name='task'))
+    orig = K9._prompt, K9.__getitem__
+    K9._prompt, K9.__getitem__ = parent_prompt, parent_item
+    try:
+        batch = ds[0]
+    finally:
+        K9._prompt, K9.__getitem__ = orig
+    blk = batch['obs']['prompt']['metadata'][E.KF_META]
+    assert blk['has_world'][:3].all() and reader.calls == [('task::demo_1', [60, 150, 230])]
+    assert blk['obj_idx'][:3].tolist() == [0, 1, 2] and int(blk['n_obj'][0]) == 3
+    assert torch.allclose(blk['ee_pos_chunks'][:, 2], torch.as_tensor(np.arange(15) * 20 + 1, dtype=torch.float32)
+                          / 1000.0)
+    px, vis = batch[D.CORR_PX], batch[D.CORR_VIS]
+    assert px.shape == (2, 3, 2) and px.dtype == torch.float32 and vis.dtype == torch.bool
+    # rows (t 20, ep 0) -> logical 21 -> stored 22; (t 119) -> min(120, 119) = 119 -> stored 120
+    assert torch.allclose(px[:, 0, 1], torch.tensor([5.0 + 22, 5.0 + 120])) and vis[:, 2].tolist() == [True, True]
+    assert ds.ksp11_obj_names == {'task': ['bowl', 'plate', 'cheese']}
+    # the label store was created lazily and is not part of the pickled state (re-created per process)
+    state = ds.__getstate__()
+    assert ds._ksp11_store is not None and state['_ksp11_store'] is None and state['_ksp11_root'] == str(tmp_path)
