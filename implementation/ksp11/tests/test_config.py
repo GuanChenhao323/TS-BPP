@@ -36,11 +36,16 @@ def test_defaults_are_the_brief_values():
     assert (cfg['footprint_alpha0'], cfg['footprint_beta0'], cfg['explicit_max'], cfg['perceiver_queries']) == \
         (2.0, 0.0, 5, 4)
     assert (cfg['gate_init'], cfg['cand_gate'], cfg['cand_gate_bias0'], cfg['dual_softmax_tau']) == \
-        ('zero', 'on', -2.0, 0.1)
+        ('zero_weight', 'on', -2.0, 0.1)
     assert cfg['kf_grip_delta'] == 0.01 and cfg['kf_cross_view'] == 'off' and cfg['allow_l2_override'] is False
     assert C.n_slow_tokens(cfg) == 4 + 2 * 5 and C.n_slow_tokens(C.resolve(dict(slow='off'))) == 0
     assert C.DEFAULT_TRAIN11 == C10.DEFAULT_TRAIN10
     assert C.cand_gate_enabled(cfg) and not C.cand_gate_enabled(C.resolve(dict(gate_init='one')))
+    assert C.cand_gate_enabled(C.resolve(dict(gate_init='zero')))
+    assert C.zero_init_new_cond(cfg) and not C.gates_learnable(cfg)          # Fable 2026-10-19: zero weights
+    assert not C.zero_init_new_cond(C.resolve(dict(gate_init='zero')))
+    assert not C.zero_init_new_cond(C.resolve(dict(gate_init='one')))
+    assert not C.zero_init_new_cond(C.resolve(dict(slow='off')))
     assert C.wrist_view(cfg) and not C.wrist_view(C.resolve(dict(kf_wrist='none')))
 
 

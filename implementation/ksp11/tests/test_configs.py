@@ -107,7 +107,7 @@ def test_chain_is_the_l2_block_plus_the_v11_switches():
     for k, v in C.L2_SWITCHES.items():
         assert enc[k] == v, k
     assert {k: enc[k] for k in C.V11_SWITCHES} == {k: C.DEFAULT_KSP11[k] for k in C.V11_SWITCHES}   # v11 defaults
-    assert C.slow_enabled(enc) and C.gates_learnable(enc) and not enc['allow_l2_override']
+    assert C.slow_enabled(enc) and C.zero_init_new_cond(enc) and not enc['allow_l2_override']
     # the L2 protocol: same data / train / init / training as the L2 run, Chain
     assert chain['data'] == l2['data'] and chain['train'] == l2['train']
     assert chain['init'] == l2['init'] == 'stage0' and chain.get('training') == l2.get('training') == {}
@@ -137,7 +137,7 @@ def test_copies_differ_from_the_chain_in_exactly_their_header_keys(name):
 
 def test_ablation_switch_values():
     e = {n: C.resolve(load(n)['encoder']) for n in COPIES}
-    assert not C.gates_learnable(e['ksp11_gate_one']) and not C.cand_gate_enabled(e['ksp11_gate_one'])
+    assert not C.zero_init_new_cond(e['ksp11_gate_one']) and not C.cand_gate_enabled(e['ksp11_gate_one'])
     assert e['ksp11_no_explicit']['explicit_readout'] == 'off' and e['ksp11_no_footprint']['footprint_prior'] == 'off'
     assert e['ksp11_no_rope_m']['matcher_rope'] == 'off' and not C.wrist_view(e['ksp11_no_wrist'])
     s = e['ksp11_synthicl']

@@ -11,7 +11,8 @@ KSP11ObsEncoder(ksp10.policy.KSP10ObsEncoder)
         branch's patch features comp['Wp']), candidate gates, key-side matcher states.
     read (per call): parent read -> (out_L2 (B, 22 D), meta, loc); slow on: the current agentview / wrist frames (last
         history frame, the content ViT's tensors through spatial.prepare) -> Phi -> SlowPathway(kf, cur, p_t from
-        loc['p_t_used']) -> out = [out_L2 ; tanh(a_1) Z (K_s D) ; tanh(a_2) R (2 explicit_max D)]. slow off: the
+        loc['p_t_used']) -> out = [out_L2 ; gamma_1 Z (K_s D) ; gamma_2 R (2 explicit_max D)] (gate_init zero_weight, the default: gamma = 1
+        and the matching U-Net cond columns start at 0; zero: gamma = tanh(a), a = 0 at init). slow off: the
         parent's output untouched (ksp11 with slow off IS L2).
     Every random draw of the slow path (training augmentation, dropout) comes from an independent persistent stream
         (the caller's CPU / CUDA RNG states are restored), so the fast path and the diffusion loss consume exactly L2's
@@ -439,12 +440,39 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         return groups
 
 
+def zero_new_cond_columns(unet, extra: int) -> int:
+    """Fable 2026-10-19 fix (results/K11_P1_screen.md: with tanh gates at 0 the new U-Net columns W_new and the whole slow
+    pathway receive no gradient - a deadlock). ControlNet-style zero WEIGHTS: the last `extra` input columns of every U-Net
+    cond Linear (model.*.cond_encoder.1 = Linear(dsed + l2 + slow + explicit, C)) multiply the slow Z / explicit R dims and
+    are set to 0, so step 0 = L2 exactly (P7) while Z, R are non-zero and W_new gets a gradient from the first step.
+    -> the number of cond Linear layers zeroed."""
+    import torch
+    n = 0
+    if extra <= 0:
+        return 0
+    for name, mod in unet.named_modules():
+        if name.endswith('cond_encoder.1') and isinstance(mod, torch.nn.Linear):
+            if mod.in_features <= extra:
+                raise ValueError(f'{name}: in_features {mod.in_features} <= the {extra} new cond columns')
+            with torch.no_grad():
+                mod.weight[:, mod.in_features - extra:].zero_()
+            n += 1
+    if not n:
+        raise ValueError('zero_weight: no U-Net cond Linear (model.*.cond_encoder.1) found')
+    return n
+
+
 class KSP11Policy(KSP10Policy):
     def __init__(self, *args, ksp11_train: Optional[dict] = None, ksp10_train: Optional[dict] = None, **kwargs):
         train = ksp11_train if ksp11_train is not None else ksp10_train
         super().__init__(*args, ksp10_train=C.resolve_train(train), **kwargs)
         if not isinstance(self.obs_encoder, KSP11ObsEncoder):
             raise ValueError('KSP11Policy needs a KSP11ObsEncoder')
+        enc = self.obs_encoder
+        self.ksp11_zeroed_cond_layers = 0
+        if C.zero_init_new_cond(enc.ksp11_cfg):
+            lay = enc.cond_layout()
+            self.ksp11_zeroed_cond_layers = zero_new_cond_columns(self.model, int(lay['slow']) + int(lay['explicit']))
 
     def cond_layout(self) -> dict:
         return self.obs_encoder.cond_layout()

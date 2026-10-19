@@ -20,7 +20,8 @@ DualSoftmaxReadout  S = <Q'_n, K'_n> / tau (L2-normalised, log tau learnable); P
 PerceiverReadout    K_s learned queries x perceiver_layers [cross-attention over the current tokens of both views
                     (D_m -> D), FFN] -> Z (B, K_s, D).
 SlowPathway         owns the modules above and the gates gamma_1 = tanh(a_1), gamma_2 = tanh(a_2) (a = 0 at init; P7);
-                    gate_init 'one' -> constants 1 and no candidate gate (g = 1).
+                    gate_init 'one' -> constants 1 and no candidate gate (g = 1); 'zero_weight' (default, Fable 2026-10-19) ->
+                    constants 1 with the candidate gate, P7 via the zero-initialised U-Net cond columns.
 Reference reading (structure only, no code copied): LoFTR `LoFTREncoderLayer` / dual-softmax coarse matching
 (zju3dv/LoFTR src/loftr/loftr_module/transformer.py, src/loftr/utils/coarse_matching.py); open-flamingo
 `PerceiverResampler` (open_flamingo/src/helpers.py); BLIP-2 Q-Former (salesforce/LAVIS lavis/models/blip2_models).
@@ -391,7 +392,7 @@ class SlowPathway(nn.Module):
             else:                                                       # no_explicit: a_2 frozen at 0
                 self.register_buffer('a_2', torch.zeros(()))
             self.gated = True
-        else:                                                           # gate_init one: gamma = 1 (constants)
+        else:                                                           # gate_init one / zero_weight: gamma = 1
             self.register_buffer('a_1', torch.ones(()))
             self.register_buffer('a_2', torch.ones(()) if self.explicit else torch.zeros(()))
             self.gated = False
