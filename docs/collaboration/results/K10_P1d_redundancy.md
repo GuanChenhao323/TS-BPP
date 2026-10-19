@@ -121,3 +121,22 @@ Per task (success %, clean = the reference on the same inits):
 - Cells: `$AUD/k10_P1d/d1/{bppr1_256,m0tempo}/{none,pause,hesitate,detour,speed,mixed}` (eval_run outputs, trials).
 - Read-out: `$AUD/k10_P1d/d1_read.json` (per cell: success, paired Δs, first, s|f, taxonomy, per-task); generation audit
   `$GEN/audit.md`, `$AUD/k10_P1d/d1_audit_all.log`.
+
+## Addendum (2026-10-19, runbook Phase 1e Phase 3 eval-only cell (ii)): L2 Chain 7 ep under pause / mixed
+Model `k10_chain` epoch-7 EMA (clean 81.6, `$AUD/k10_P2/chain_ep7/clean`); same D1 prompts, flags and inits as above, plus
+the ksp10 eval flags (`--ksp9-world-key agentview_world_256 --log-attention`). Run on the A100 server (GPUs 0 / 1,
+2026-10-19 06:12–06:51 UTC) with a verified copy of the D1 pause / mixed data (manifest paths re-rooted to the A100's
+`/data/guanchenhao/...`) and of the checkpoint (sha256 `31f5cd1f…` = NAS); code = `BPP_cvpr_k10` 071eaf8 (ksp10 unchanged).
+Results copied to `$AUD/k10_P1d/d1/L2/{pause,mixed}`; read-out `$AUD/k10_P1d/d1_read_L2.json`.
+
+| type | L2 success | **L2 Δ vs clean** (paired, 500) | first / s\|f | BPP@256 Δ | M0_tempo Δ |
+|---|---|---|---|---|---|
+| clean | 81.6 | – | 98.0 / 0.82 | – | – |
+| pause | 84.4 | **+2.8** [−0.4, +6.0] | 98.2 / 0.85 | −13.0 | −4.8 |
+| mixed | 81.8 | **+0.2** [−3.4, +3.8] | 97.0 / 0.83 | −20.0 | +0.0 |
+
+- L2 is not hurt by either type. On the two tasks where BPP@256 collapses, L2 keeps its level: `put_the_wine_bottle_in_front_of_the_stove…`
+  90 (pause) / 88 (mixed) vs BPP 28 / 24; `turn_on_the_stove…` 100 / 100 vs BPP 66 / 70.
+- Failure taxonomy shows none of BPP's new failure types: wrong_place 1 / 3, wrong_object 0 / 1 (BPP pause / mixed: 35 / 28 and 17 / 22).
+- mixed: 0 `not_applicable` for L2 (500 pairs) — the 50-chunk overlength limit applies to the BPP / ksp9 path only; BPP / M0 mixed
+  cells are over 495 trials.
