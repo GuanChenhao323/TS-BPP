@@ -284,7 +284,7 @@ def zero_residual_(matcher: Matcher) -> int:
         for blk in matcher.blocks:
             for lin in residual_outputs(blk):
                 lin.weight.zero_()
-                if lin.bias is not None:
+                if lin.bias is not None:                 # the bias too (timm's fc2 has a random one)   # FABLE-REVIEW
                     lin.bias.zero_()
                 n += 1
     return n
@@ -447,8 +447,8 @@ class CorrAdapter(nn.Module):
     def __init__(self, d: int, heads: int, dropout: float = ADAPTER_DROPOUT):
         super().__init__()
         d, heads = int(d), int(heads)
-        if d % heads:
-            heads = math.gcd(d, heads)
+        if d % heads:                                    # heads = matcher_heads (8 -> 96-d heads on 768-d DINO tokens)
+            heads = math.gcd(d, heads)                   # ... or the largest common divisor          # FABLE-REVIEW
         self.norm_a = nn.LayerNorm(d)
         self.attn = nn.MultiheadAttention(d, heads, dropout=dropout, batch_first=True)
         self.norm_f = nn.LayerNorm(d)
@@ -485,6 +485,7 @@ class Correspondence(nn.Module):
         self.n_kinds = int(n_kinds)
         self.adapter = CorrAdapter(int(d_feat), int(heads)) if mode == 'learned_aux' else None
         n_in = 2 * 4 * len(FOURIER_FREQS) + 2 + HEAT_GRID * HEAT_GRID + self.n_kinds + int(self.gate_input)
+        # MLP_r as v11.0's (hidden = D, GELU); the same Fourier_8 table for m_soft and m_hard           # FABLE-REVIEW
         self.mlp_r = Mlp(in_features=n_in, hidden_features=int(d_out), out_features=int(d_out), act_layer=nn.GELU)
         for G in sorted(set(C.CORR_GRID.values())):
             self.register_buffer(f'centres{G}', torch.as_tensor(KF.patch_centres(G), dtype=torch.float32),
@@ -501,7 +502,7 @@ class Correspondence(nn.Module):
     def _unit(self, X: torch.Tensor) -> torch.Tensor:
         """Frozen tokens -> (adapter under the ambient autocast) -> L2-normalised float32 tokens."""
         if self.adapter is not None:
-            X = self.adapter(X)
+            X = self.adapter(X)                          # bf16 under the training autocast; S / P in fp32  # FABLE-REVIEW
         with torch.autocast(device_type=X.device.type, enabled=False):
             return F.normalize(X.float(), dim=-1, eps=EPS)
 
@@ -533,8 +534,8 @@ class Correspondence(nn.Module):
         """r_c = MLP_r([Fourier_8(m_soft); Fourier_8(m_hard); kappa; H; heat49; one-hot(kind) (; g)]) (B, C, D)."""
         B, Cn = st['kappa'].shape
         oh = F.one_hot(kinds, self.n_kinds).float()[None].expand(B, -1, -1)
-        parts = [fourier2d(st['m_soft']), fourier2d(st['m_hard']), st['kappa'].clamp(0.0, 1.0)[..., None],
-                 st['H'][..., None], st['heat'], oh]
+        parts = [fourier2d(st['m_soft']), fourier2d(st['m_hard']), st['kappa'].clamp(0.0, 1.0)[..., None],  # FABLE-REVIEW
+                 st['H'][..., None], st['heat'], oh]                # kappa clamped as v11.0 (<= 1 by construction)
         if self.gate_input:
             parts.append(g.float()[None, :, None].expand(B, -1, 1))
         x = torch.cat([t.float() for t in parts], -1)
@@ -618,6 +619,7 @@ class SlowPathway(nn.Module):
                                            footprint=self.footprint) if (self.explicit and self.v110) else None)
         # v11.1: built where the v11.0 readout was (corr: learned keeps v11.0's construction order and RNG draws)
         self.corr = (Correspondence(d_feat, self.d_model, mode=self.corr_mode, tau=float(cfg['corr_tau']),
+                                    # footprint_prior off: alpha 0 (and no footprint passed): uniform omega  # FABLE-REVIEW
                                     alpha=float(cfg['corr_alpha']) if self.footprint else 0.0, omega=cfg['corr_omega'],
                                     hard_thr=float(cfg['corr_hard_thr']),
                                     gate_input=cfg['readout_gate_input'] == 'on', heads=H)

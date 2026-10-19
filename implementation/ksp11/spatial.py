@@ -159,7 +159,7 @@ class FrozenSpatialBackbone(_Module):
         ps = getattr(getattr(self.model, 'patch_embed', None), 'patch_size', None)
         self.patch = int(ps[0] if isinstance(ps, (tuple, list)) else (ps or C.PATCH_PX[name]))
         # another input side at forward time needs timm's dynamic_img_size (build_timm_model asks for it; a model class
-        # without it serves its creation size only)
+        # without it serves its creation size only): the 448 path is the SAME frozen instance        # FABLE-REVIEW
         self.dynamic = bool(getattr(self.model, 'dynamic_img_size', False))
         self.n_patches = self.tokens_at(self.input_size)
         # timm builds some ViTs with global_pool 'avg' as norm = Identity + fc_norm = the trained final LayerNorm (applied
@@ -251,8 +251,8 @@ def prepare_corr(img: torch.Tensor, key: str, encoder, size: int) -> torch.Tenso
     if img.shape[0] == 0:
         return img.new_zeros((0, int(img.shape[1]), int(size), int(size))).float()
     vit = encoder.obs_encoder.prompt_obs_encoder
-    x = vit.key_eval_transform_map[key](img)
-    if tuple(x.shape[-2:]) != (int(size), int(size)):
+    x = vit.key_eval_transform_map[key](img)                 # eval transform also while training   # FABLE-REVIEW
+    if tuple(x.shape[-2:]) != (int(size), int(size)):        # Phi's own resize op, done here       # FABLE-REVIEW
         x = F.interpolate(x.float(), size=(int(size), int(size)), mode='bilinear', align_corners=False, antialias=True)
     return x
 

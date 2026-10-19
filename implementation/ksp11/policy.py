@@ -151,7 +151,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         # the CenterCrop side of the world camera's eval transform (BPP: 212): prepare_corr crops exactly so; an eval
         # transform without a CenterCrop crops nothing, so the labels then map onto the full frame
         crop = SP.eval_crop_size(self, self.world_key)
-        self.corr_crop = self.corr_model_px if crop is None else int(crop)
+        self.corr_crop = self.corr_model_px if crop is None else int(crop)                 # FABLE-REVIEW
         if crop is None and C.corr_aux(cfg):
             _warn_once(self, 'no_center_crop', f'ksp11 corr labels: no CenterCrop in the eval transform of '
                                                f'{self.world_key}: label pixels map onto the full {self.corr_model_px} '
@@ -180,7 +180,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         """A strict load of a v11.0 checkpoint (explicit readout ksp11_slow.readout.*) into a v11.1 encoder (the default
         corr: frozen builds ksp11_slow.corr.*), or the reverse, fails anyway; this adds the remedy to the error."""
         slow = self.ksp11_slow
-        if not strict or slow is None:
+        if not strict or slow is None:                   # a hint on strict loads only            # FABLE-REVIEW
             return
         has_v110 = any(k.startswith(prefix + 'ksp11_slow.readout.') for k in state_dict)
         has_v111 = any(k.startswith(prefix + 'ksp11_slow.corr.') for k in state_dict)
@@ -289,7 +289,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             _warn_once(self, 'world_frames', f'ksp11 corr_key_view world: {tuple(w.shape)} world frames for {n} prompt '
                                              'chunks; the 1 Hz key frames use the raw view')
             return None
-        if tuple(w.shape[-2:]) != tuple(hw):
+        if tuple(w.shape[-2:]) != tuple(hw):             # the world branch's / BPP decode's resize op   # FABLE-REVIEW
             w = F.interpolate(w, size=tuple(hw), mode='bilinear', align_corners=False)
         return w
 
@@ -311,7 +311,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         out['src_map'] = None if src is None else _np(src, 1).astype(np.int64)
         # v11.1 (agent D's optional fields): native world frames, object indices / positions for the aux-loss labels
         out['agentview_world'] = None if blk.get('agentview_world') is None else _img(blk['agentview_world'], device)
-        hw_ = blk.get('has_world')
+        hw_ = blk.get('has_world')                       # world frames without flags: every row      # FABLE-REVIEW
         out['has_world'] = (None if out['agentview_world'] is None else
                             np.ones(len(out['valid']), bool) if hw_ is None else _np(hw_, 1).astype(bool))
         out['obj_idx'] = None if blk.get('obj_idx') is None else _np(blk['obj_idx'], 1).astype(np.int64)
@@ -497,7 +497,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         if oi is not None and (not len(rows) or len(oi) > int(rows.max())):
             ev_obj = oi[rows]
         pos, ee = blk.get('obj_pos_chunks'), blk.get('ee_pos_chunks')
-        if pos is not None and (pos.ndim != 3 or pos.shape[0] != int(n) or pos.shape[-1] != 3):
+        if pos is not None and (pos.ndim != 3 or pos.shape[0] != int(n) or pos.shape[-1] != 3):     # FABLE-REVIEW
             _warn_once(self, 'obj_pos_chunks', f'ksp11 corr labels: obj_pos_chunks {pos.shape} for {n} prompt chunks '
                                                '(expected (n, n_obj, 3) per prompt chunk): no transit labels')
             pos = None
@@ -576,7 +576,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         for i, (v, suffix) in enumerate(((vA, ''), (vW, '_w'))):
             if v is None:
                 continue
-            if self.corr_on:                    # v11.1: (B, C_e) -> aligned with the view's frames, NaN elsewhere
+            if self.corr_on:                    # v11.1: (B, C_e) -> aligned with the view's frames, NaN elsewhere  # FABLE-REVIEW
                 B = int(v['slots'].shape[0])
                 pos = v.get('corr_pos')
                 pos = np.zeros(0, np.int64) if pos is None else np.asarray(pos, np.int64)
@@ -806,7 +806,7 @@ class KSP11Policy(KSP10Policy):
             batch = dict(batch, obs=dict(batch['obs'], prompt=prompt))
             if enc.corr_aux:
                 rows = self._corr_rows(batch)
-        if any(str(k).startswith(CORR_ROW_PREFIX) for k in batch):        # labels never reach the native code path
+        if any(str(k).startswith(CORR_ROW_PREFIX) for k in batch):        # labels never reach BPP  # FABLE-REVIEW
             batch = {k: v for k, v in batch.items() if not str(k).startswith(CORR_ROW_PREFIX)}
         enc._corr_rows, enc._corr_out = rows, None
         try:
@@ -814,7 +814,7 @@ class KSP11Policy(KSP10Policy):
         finally:
             enc._corr_rows = None
         out, enc._corr_out = enc._corr_out, None
-        if out is not None:                           # spec §2.9: L = L_diff + lambda_corr L_corr
+        if out is not None:                           # spec §2.9: L = L_diff + lambda_corr L_corr (eval too)  # FABLE-REVIEW
             loss = loss + float(self.ksp11_train_cfg.get('corr_weight', C.DEFAULT_TRAIN11['corr_weight'])) * out['l_corr']
         return loss
 

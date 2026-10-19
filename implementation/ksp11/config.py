@@ -166,9 +166,9 @@ def resolve(user: Optional[dict] = None) -> dict:
         raise ValueError('ksp11.corr_tau / corr_alpha / corr_hard_thr must be numbers') from None
     if not (math.isfinite(tau) and tau > 0):
         raise ValueError(f'ksp11.corr_tau must be a finite number > 0, got {base["corr_tau"]!r}')
-    if not (math.isfinite(alpha) and alpha >= 0):
+    if not (math.isfinite(alpha) and alpha >= 0):            # alpha 0 = uniform omega          # FABLE-REVIEW
         raise ValueError(f'ksp11.corr_alpha must be a finite number >= 0, got {base["corr_alpha"]!r}')
-    if not 0.0 < thr <= 1.0:
+    if not 0.0 < thr <= 1.0:                                 # F^ is max-normalised to [0, 1]   # FABLE-REVIEW
         raise ValueError(f'ksp11.corr_hard_thr must be in (0, 1] (a threshold on the max-normalised footprint), '
                          f'got {base["corr_hard_thr"]!r}')
     base['corr_input'] = int(base['corr_input'])
