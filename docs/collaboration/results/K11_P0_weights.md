@@ -37,3 +37,17 @@ Everything in Phase 0 and the Phase 1 / Phase 2 launches runs with config `ksp11
 preparation pins `/mnt/data/gch/data_guanchenhao/ts_bpp/weights/vit_base_patch14_dinov2.lvd142m/model.safetensors` +
 sha256 `55cbb5d8…` in every resolved config. The 7-ep main uses DINOv2 (rule (c)); DINOv3 becomes a 2-ep ablation when it
 lands.
+
+## Addendum 2026-10-19 10:42 UTC: DINOv3 fetched (user-approved; no PI relay had arrived)
+- `timm/vit_base_patch16_dinov3.lvd1689m` (= `facebook/dinov3-vitb16-pretrain-lvd1689m`, ViT-B/16 distilled from the DINOv3 7B
+  teacher, LVD-1689M; licence: Meta DINOv3 License, `LICENSE.md` stored next to the weights) is NOT gated on the Hub; fetched on
+  0414 from `hf-mirror.com` into `/data/guanchenhao/ts_bpp/weights/vit_base_patch16_dinov3.lvd1689m/`, verified against the
+  official Hugging Face API:
+  - `model.safetensors` 342 579 728 bytes, sha256 `1f9ed8a2378d65e24bb710ba522ac9fa7be4e036d7aefb4384ce022833926332` = official ✓
+  - `config.json` git blob `6e181ce8178040dc7eadd23c2749c9be9fbf0794` ✓, `LICENSE.md` `f531b1e6b5ab2318957bbf8ad1bda9f800a23e17` ✓
+- Load / forward (`k11_weights_check.py dinov3_b16`, `$AUD/k11_p0/weights_dinov3.json`): zero batch (1, 3, 224, 224) →
+  (1, 201, 768), finite; prefix **5 = 1 CLS + 4 registers** → **196 patch tokens**; `FrozenSpatialBackbone('dinov3_b16', file, 224)`:
+  weights_loaded, (2, 196, 768), deterministic, frozen.
+- `test_real_backbone_196_tokens_frozen_deterministic` with `KSP11_SPATIAL_WEIGHTS` = this file: **passed** (it was the one skip).
+- Rule (c): the running 7-ep main (`k11_chain`, DINOv2, started 09:58 UTC) stays on DINOv2; DINOv3 is the 2-ep backbone
+  ablation (Phase 3 item 7) when a free set exists.
