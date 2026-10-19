@@ -19,6 +19,10 @@ aux-loss step through the adapter; zero_residual = identity; the slow pathway pe
 footprints and the cache; corr: learned = the v11.0 path; the checkpoint hint; the aux loss from agent D's label rows,
 its log and its targets; P7 with the adapter; the gradient order under zero_weight + zero_residual; agentview_world
 normalisation; the corr ablation variants.
+v11.1b (brief M2 + Fable's amendment): corr_dst_frame run_start key images (release -> its hold's grasp chunk,
+transit_end -> its run's start; raw / event variants), the next-rest aux targets of the destination kinds and their log,
+the required ksp11_corr_px_dst / _vis_dst rows, the block's event_rule check, footprint_rule into the footprints / omega,
+the v11.1 values as variants. corr_input 448 is pinned where a test checks the 448 path (the default is 224, 748943d).
 """
 
 import os
@@ -197,14 +201,18 @@ def kf_block(prompt, events=EVENTS, uid=UID, src_map='identity', seed=True, batc
 
 def corr_rows(b=B, seed=0):
     """Batch rows of the aux-loss labels (agent D): ksp11_corr_px (B, 3, 2) upright-256 pixels (NaN = missing),
-    ksp11_corr_vis (B, 3)."""
+    ksp11_corr_vis (B, 3); v11.1b ksp11_corr_px_dst / ksp11_corr_vis_dst (the next-rest pixels: a second draw; object 0
+    invisible at its rest in row 1 while visible now, object 1 visible at its rest in the last row while invisible now)."""
     g = torch.Generator().manual_seed(100 + seed)
     px = 20.0 + 216.0 * torch.rand(b, N_OBJ, 2, generator=g)
     vis = torch.ones(b, N_OBJ, dtype=torch.bool)
     px[0, 2] = float('nan')
     vis[0, 2] = False
     vis[-1, 1] = False
-    return px, vis
+    px_dst = 20.0 + 216.0 * torch.rand(b, N_OBJ, 2, generator=g)
+    vis_dst = torch.ones(b, N_OBJ, dtype=torch.bool)
+    vis_dst[1, 0] = False
+    return px, vis, px_dst, vis_dst
 
 
 def inputs(n=N_CHUNKS, b=B, seed=0, world=True, kf=True, **kfkw):
@@ -250,7 +258,7 @@ def _policy(enc, train=None, norm=True):
     return pol
 
 
-def _batch(seed=0, n=N_CHUNKS, b=B, src_in_block=True, labels=False):
+def _batch(seed=0, n=N_CHUNKS, b=B, src_in_block=True, labels=False, dst=True):
     prompt, obs = inputs(n=n, b=b, seed=seed, world=False, kf=False)
     prompt['metadata'] = {}
     batch = dict(obs=dict(obs, prompt=prompt), action=torch.randn(b, 16, 10))
@@ -259,7 +267,10 @@ def _batch(seed=0, n=N_CHUNKS, b=B, src_in_block=True, labels=False):
     prompt['metadata']['ksp11_kf'] = kf_block(prompt, src_map='identity' if src_in_block else None, batch_dim=True,
                                               labels=labels)
     if labels:
-        batch['ksp11_corr_px'], batch['ksp11_corr_vis'] = corr_rows(b, seed)
+        px, vis, px_dst, vis_dst = corr_rows(b, seed)
+        batch['ksp11_corr_px'], batch['ksp11_corr_vis'] = px, vis
+        if dst:                                             # v11.1b: the next-rest rows (KSP11Dataset adds them)
+            batch['ksp11_corr_px_dst'], batch['ksp11_corr_vis_dst'] = px_dst, vis_dst
     if not src_in_block:
         prompt['metadata']['ksp11_kf'].pop('src_map', None)
     batch['ksp9_query_world'] = worlds(b, seed + 1)
@@ -1033,13 +1044,16 @@ VARIANTS = dict(gate_one=dict(gate_init='one', cand_gate='off'), no_explicit=dic
                 no_footprint=dict(footprint_prior='off'), no_rope_m=dict(matcher_rope='off'),
                 no_wrist=dict(kf_wrist='none'), synthicl=dict(explicit_readout='off', footprint_prior='off',
                                                               cand_gate='off', matcher_rope='off'),
-                m3=dict(matcher_layers=3), dinov2=dict(spatial_backbone='dinov2_b14', spatial_input=196),
+                m3=dict(matcher_layers=3), dinov2=dict(spatial_backbone='dinov2_b14', spatial_input=196, corr_input=448),
                 wrist_all=dict(kf_wrist='all'),
-                # v11.1 (spec §2.9)
+                # v11.1 (spec §2.9); corr_input 224 is the default since 748943d, 448 the ablation
                 corr_learned=dict(corr='learned'), corr_aux=dict(corr='learned_aux'), corr_224=dict(corr_input=224),
-                corr_raw=dict(corr_key_view='raw'), corr_hard=dict(corr_omega='hard'),
+                corr_448=dict(corr_input=448), corr_raw=dict(corr_key_view='raw'), corr_hard=dict(corr_omega='hard'),
                 gate_input=dict(readout_gate_input='on'), matcher_default=dict(matcher_init='default'),
-                dinov2_224=dict(spatial_backbone='dinov2_b14', spatial_input=196, corr_input=224))
+                dinov2_224=dict(spatial_backbone='dinov2_b14', spatial_input=196, corr_input=224),
+                # v11.1b (brief M2 + amendment): the v11.1 behaviour and single switches back
+                v11_1_values=dict(C11.V11_1_VALUES), event_v110=dict(kf_event_rule='v11_0'),
+                footprint_v111=dict(footprint_rule='v11_1'), dst_event=dict(corr_dst_frame='event'))
 
 
 @pytest.mark.parametrize('name', sorted(VARIANTS))
@@ -1085,7 +1099,11 @@ def test_ablation_variants_build_and_read(name):
         assert s.n_zero_residual == 0 and enc.ksp11_cfg['corr_input'] == 224
     elif name not in ('no_explicit', 'synthicl'):               # v11.1
         cv = enc._cache['kf']['corr']['views'][0]
-        assert s.corr is not None and cv['N'] == (196 if name in ('corr_224', 'dinov2_224') else 784)
+        assert s.corr is not None and cv['N'] == C11.corr_grid(enc.corr_input) ** 2
+        assert cv['N'] == (784 if name in ('corr_448', 'dinov2') else 196)
+        assert len(info['corr_key_chunk']) == info['corr_C']                      # v11.1b
+        if name in ('v11_1_values', 'dst_event'):
+            assert set(info['corr_key_chunk']) == {-1}                           # the own frames (v11.1)
         assert (s.corr.adapter is not None) == (name == 'corr_aux')
         assert s.corr.gate_input == (name == 'gate_input') and (s.n_zero_residual > 0) == (name != 'matcher_default')
         assert set(info['corr_key_view_used']) <= ({'raw'} if name == 'corr_raw' else {'world', 'raw'})
@@ -1150,8 +1168,9 @@ def test_corr_compile_world_view_key_frames_footprints_and_cache():
     """v11.1 prompt side (corr frozen): the explicit candidates (keyframes.corr_order) get 448-px key frames from the
     world view - the block's agentview_world for native events with has_world, the prompt's ksp9_world (resized to the
     raw frame size) for 1 Hz candidates, the raw frame otherwise - and omega from the F_early / F_late footprints upsampled
-    to 28 x 28 (wrist: uniform); corr_key_view raw takes the raw frames."""
-    enc = _eval(build(KSP11ObsEncoder, {}))
+    to 28 x 28 (wrist: uniform); corr_key_view raw takes the raw frames. (corr_input 448 pinned since the default is 224
+    (748943d); corr_dst_frame event = the v11.1 frames, run_start: test_corr_dst_frame_run_start_*.)"""
+    enc = _eval(build(KSP11ObsEncoder, dict(corr_input=448, corr_dst_frame='event')))
     seen = []
     oq = enc._phi_corr
 
@@ -1195,7 +1214,7 @@ def test_corr_compile_world_view_key_frames_footprints_and_cache():
     assert vA['keys']['Kn'].shape == (len(sel), 784, enc.ksp11_spatial.dim) and not vA['keys']['Kn'].requires_grad
     assert np.allclose(kf['F'].cpu().numpy(), KF.pool_footprints(Fr) if info['budget'] else Fr, atol=1e-7)   # Perceiver
     # corr_key_view raw: every key frame is the raw frame
-    raw = _eval(build(KSP11ObsEncoder, dict(corr_key_view='raw')))
+    raw = _eval(build(KSP11ObsEncoder, dict(corr_input=448, corr_key_view='raw')))
     with torch.no_grad():
         raw.prompt(prompt)
     assert set(raw._cache['kf']['info']['corr_key_view_used']) == {'raw'}
@@ -1261,6 +1280,7 @@ def test_learned_aux_loss_from_the_label_rows_and_its_log():
     rec = [r for r in recs if 'l_diff' in r][-1]
     assert 'l_corr' in rec and 0.0 < rec['corr_valid_frac'] <= 1.0 and rec['corr_weight'] == 0.5
     assert rec['corr_n_valid'] > 0 and np.isfinite(rec['l_corr']) and rec['l_corr'] > 0
+    assert 0 < rec['corr_n_valid_dst'] <= rec['corr_n_valid']          # v11.1b next_rest: the release's labels
     assert abs(rec['loss'] - (rec['l_diff'] + 0.5 * rec['l_corr'])) < 1e-5
     assert abs(float(loss) - (float(l_diffs[-1]) + 0.5 * rec['l_corr'])) < 1e-5
     assert enc._corr_out is None and enc._corr_rows is None                 # nothing leaks into the next call
@@ -1287,8 +1307,10 @@ def test_learned_aux_loss_from_the_label_rows_and_its_log():
 def test_corr_targets_inside_the_encoder_match_the_pure_rule(monkeypatch):
     """The encoder's aux targets = spatial.corr_targets(keyframes.candidate_objects(...), rows) on the corr grid of the
     prepare_corr geometry: native events take the block's obj_idx (per valid event), transit candidates the moving-object
-    rule on obj_pos_chunks, random candidates none. (The tiny test encoder's eval transform is nn.Identity: no crop.)"""
-    enc = build(KSP11ObsEncoder, dict(corr='learned_aux'), p_drop=0.0)
+    rule on obj_pos_chunks, random candidates none. (The tiny test encoder's eval transform is nn.Identity: no crop.)
+    corr_input 448 pinned (the default is 224 since 748943d); corr_dst_target current = the v11.1 targets (one
+    corr_targets call on the current rows; next_rest: test_corr_aux_destination_targets_*)."""
+    enc = build(KSP11ObsEncoder, dict(corr='learned_aux', corr_input=448, corr_dst_target='current'), p_drop=0.0)
     assert enc.corr_crop == 224 and enc.corr_model_px == 224 and enc.corr_input == 448
     pol = _policy(enc, dict(total_train_steps=100))
     pol.train()
@@ -1328,7 +1350,7 @@ def test_corr_targets_inside_the_encoder_match_the_pure_rule(monkeypatch):
             s, e = runs[int(c['transit'])]
             moved = (e + 1 if e + 1 < N_CHUNKS else e) > s
             assert o == (N_OBJ - 1 if moved else 0), (c, o)
-    px, vis = corr_rows(B, 0)
+    px, vis, _, _ = corr_rows(B, 0)
     assert captured['args'] == (448,) and captured['kw'] == dict(crop_size=224, model=224)
     assert np.array_equal(captured['out'], orig(obj, px.numpy(), vis.numpy(), 448, crop_size=224, model=224))
     assert (captured['out'] >= 0).any()
@@ -1352,6 +1374,214 @@ def test_p7_holds_with_the_adapter_and_without_labels():
     lb = p11.compute_loss(batch)
     rb = torch.rand(4)
     assert torch.allclose(la, lb, rtol=1e-5, atol=0) and torch.equal(ra, rb)
+
+
+# ------------------------------------------------------------------------------------------------ v11.1b
+def test_corr_dst_frame_run_start_takes_the_prompt_frame_before_the_arrival():
+    """v11.1b corr_dst_frame run_start (brief M2 part 2 + Fable's amendment): the agentview key image of a release is the
+    prompt's world frame of its hold's grasp chunk (EVENTS: grasp chunk 1), that of a transit_end the world frame of its
+    run's start; every other explicit candidate keeps its frame. The world frames get a distinct offset per chunk, so
+    the image that reached the corr forward names its chunk. info['corr_key_chunk'] = keyframes.corr_key_chunks (-1 =
+    own frame); corr_key_view raw takes the raw frame of that chunk; corr_dst_frame event = the v11.1 frames; the wrist
+    key frames are unchanged."""
+    prompt, obs = inputs()
+    n = N_CHUNKS
+    prompt['metadata']['ksp9_world'] = (0.5 * prompt['metadata']['ksp9_world']
+                                        + (torch.arange(n, dtype=torch.float32) / 16.0)[:, None, None, None])
+    w224 = torch.nn.functional.interpolate(prompt['metadata']['ksp9_world'].float(), size=(224, 224), mode='bilinear',
+                                           align_corners=False)
+    assert all(not torch.allclose(w224[a], w224[b]) for a in range(n) for b in range(n) if a != b)
+    blk = prompt['metadata']['ksp11_kf']
+
+    def compiled(cfg):
+        enc = _eval(build(KSP11ObsEncoder, cfg))
+        seen = []
+        oq = enc._phi_corr
+
+        def cap(img, key):
+            seen.append((key, img.detach().clone()))
+            return oq(img, key)
+        enc._phi_corr = cap
+        with torch.no_grad():
+            enc.prompt(prompt)
+        return enc._cache, seen
+    comp, seen = compiled(dict(corr_dst_frame='run_start'))
+    kf = comp['kf']
+    cands, info = kf['cands'], kf['info']
+    sel = KF.corr_order(cands)
+    phase = np.asarray(comp['ev']['phase'])
+    runs = KF.transit_runs(phase)
+    want = KF.corr_key_chunks(cands, sel, phase, 'run_start')
+    assert info['corr_key_chunk'] == want.tolist() and len(want) == len(sel)
+    (kA, imgA), (kW, imgW) = seen[0], seen[1]
+    assert kA == 'agentview_rgb' and imgA.shape == (len(sel), 3, 224, 224) and kW == 'eye_in_hand_rgb'
+    n_dst = 0
+    for i, j in enumerate(sel):
+        c = cands[int(j)]
+        if c['kind'] == 'release':
+            assert want[i] == 1                                  # its hold's grasp chunk (EVENTS: step 25 -> chunk 1)
+            assert not torch.allclose(imgA[i], blk['agentview_world'][1])        # not the release's own world frame
+        elif c['kind'] == 'transit_end':
+            assert want[i] == runs[int(c['transit'])][0]
+        else:
+            assert want[i] == -1
+            if c['kind'] == 'grasp':
+                assert torch.allclose(imgA[i], blk['agentview_world'][0])        # its native world frame, as before
+            else:                                                # transit_start / random: their chunk's world frame
+                assert torch.allclose(imgA[i], w224[c['chunk']])
+            continue
+        n_dst += 1
+        assert info['corr_key_view_used'][i] == 'world' and torch.allclose(imgA[i], w224[int(want[i])])
+        if int(want[i]) != int(c['chunk']):
+            assert not torch.allclose(imgA[i], w224[c['chunk']])
+    assert n_dst >= 1
+    assert kf['corr']['kinds'] == [cands[int(j)]['kind'] for j in sel]
+    assert kf['corr']['dst'].tolist() == [cands[int(j)]['kind'] in KF.DST_KINDS for j in sel]
+    assert torch.allclose(imgW[0], blk['wrist'][0]) and torch.allclose(imgW[1], blk['wrist'][1])   # wrist: unchanged
+    # corr_key_view raw: the raw prompt frame of that chunk
+    comp_r, seen_r = compiled(dict(corr_dst_frame='run_start', corr_key_view='raw'))
+    for i, ch in enumerate(comp_r['kf']['info']['corr_key_chunk']):
+        if ch >= 0:
+            assert comp_r['kf']['info']['corr_key_view_used'][i] == 'raw'
+            assert torch.allclose(seen_r[0][1][i], prompt['obs']['agentview_rgb'][0, ch])
+    # corr_dst_frame event (v11.1): the own frames
+    comp_e, seen_e = compiled(dict(corr_dst_frame='event'))
+    assert set(comp_e['kf']['info']['corr_key_chunk']) == {-1}
+    for i, j in enumerate(KF.corr_order(comp_e['kf']['cands'])):
+        c = comp_e['kf']['cands'][int(j)]
+        if c['kind'] == 'release':
+            assert torch.allclose(seen_e[0][1][i], blk['agentview_world'][1])
+        elif c['kind'] == 'transit_end':
+            assert torch.allclose(seen_e[0][1][i], w224[c['chunk']])
+    # corr: learned (v11.0) forces event: no explicit path at all
+    lr = build(KSP11ObsEncoder, dict(corr='learned', corr_dst_frame='run_start'))
+    assert lr.corr_dst_frame == 'event' and lr.corr_dst_target == 'current' and lr.footprint_rule == 'v11_0'
+
+
+def test_corr_aux_destination_targets_from_the_next_rest_rows(monkeypatch):
+    """v11.1b corr_dst_target next_rest (brief M2 part 3): the aux targets that reach the loss take the release /
+    transit_end columns from ksp11_corr_px_dst / _vis_dst and the grasp / transit_start / random columns from
+    ksp11_corr_px / _vis; n_valid over the merged targets, corr_n_valid_dst logged; 'current' = the v11.1 targets."""
+    captured = {}
+    orig_loss = Correspondence.aux_loss
+
+    def spy_loss(q, kappa, target, valid=None, eps=KF.CORR_LOSS_EPS):
+        captured['target'] = target.detach().cpu().numpy().copy()
+        return orig_loss(q, kappa, target, valid, eps)
+    monkeypatch.setattr(Correspondence, 'aux_loss', staticmethod(spy_loss))
+
+    def run(cfg):
+        enc = build(KSP11ObsEncoder, dict(corr='learned_aux', **cfg), p_drop=0.0)
+        pol = _policy(enc, dict(total_train_steps=100))
+        pol.train()
+        recs, seen = [], {}
+        pol._log = recs.append
+        orig = enc._compile_corr
+
+        def spy_compile(*a, **k):
+            out = orig(*a, **k)
+            seen.update(cands=a[2], corr=out)
+            return out
+        enc._compile_corr = spy_compile
+        pol.ksp_step.fill_(50)
+        pol._ksp_step_host = None
+        torch.manual_seed(3)
+        pol.compute_loss(_batch(labels=True))
+        return enc, seen, [r for r in recs if 'l_diff' in r][-1]
+    enc, seen, rec = run({})                                     # the default corr_dst_target next_rest
+    corr, cands = seen['corr'], seen['cands']
+    sel, obj, dst = corr['order'], corr['obj'], np.asarray(corr['dst'], bool)
+    assert dst.tolist() == [cands[int(j)]['kind'] in KF.DST_KINDS for j in sel] and dst.any() and (~dst).any()
+    px, vis, pxd, visd = (t.numpy() for t in corr_rows(B, 0))
+    kw = dict(crop_size=enc.corr_crop, model=enc.corr_model_px)
+    cur = SP.corr_targets(obj, px, vis, enc.corr_input, **kw)
+    nxt = SP.corr_targets(obj, pxd, visd, enc.corr_input, **kw)
+    tgt = captured['target']
+    assert tgt.shape == (B, len(sel)) and np.array_equal(tgt[:, dst], nxt[:, dst])
+    assert np.array_equal(tgt[:, ~dst], cur[:, ~dst])
+    rel = [i for i, j in enumerate(sel) if cands[int(j)]['kind'] == 'release']
+    gr = [i for i, j in enumerate(sel) if cands[int(j)]['kind'] == 'grasp']
+    assert rel and gr
+    # release = object 1 (kf_block: event e -> object e % 3): invisible now in the last row, visible at its rest
+    assert cur[-1, rel[0]] == -1 and tgt[-1, rel[0]] >= 0
+    # grasp = object 0: visible now in row 1, invisible at its rest -> the grasp keeps the current label
+    assert nxt[1, gr[0]] == -1 and tgt[1, gr[0]] >= 0
+    assert rec['corr_n_valid'] == int((tgt >= 0).sum()) and rec['corr_n_valid_dst'] == int((tgt[:, dst] >= 0).sum())
+    assert rec['corr_n_valid_dst'] > 0
+    # corr_dst_target current: the v11.1 targets (current rows everywhere), no destination count
+    enc_c, seen_c, rec_c = run(dict(corr_dst_target='current'))
+    cur_c = SP.corr_targets(seen_c['corr']['obj'], px, vis, enc_c.corr_input, **kw)
+    assert np.array_equal(captured['target'], cur_c) and rec_c['corr_n_valid_dst'] == 0
+
+
+def test_corr_rows_need_the_next_rest_rows_under_next_rest():
+    """KSP11Policy._corr_rows: next_rest + the px rows without ksp11_corr_px_dst / _vis_dst -> ValueError naming the keys;
+    current ignores them; shapes must match; no rows at all -> None (no aux loss)."""
+    nxt = _policy(build(KSP11ObsEncoder, dict(corr='learned_aux')))
+    cur = _policy(build(KSP11ObsEncoder, dict(corr='learned_aux', corr_dst_target='current')))
+    px, vis, pxd, visd = corr_rows()
+    full = dict(ksp11_corr_px=px, ksp11_corr_vis=vis, ksp11_corr_px_dst=pxd, ksp11_corr_vis_dst=visd)
+    r = nxt._corr_rows(full)
+    assert set(r) == {'px', 'vis', 'px_dst', 'vis_dst'} and np.array_equal(r['px_dst'], pxd.numpy())
+    assert r['vis_dst'].dtype == bool and r['vis_dst'].tolist() == visd.tolist()
+    assert set(cur._corr_rows(full)) == {'px', 'vis'}
+    part = dict(ksp11_corr_px=px, ksp11_corr_vis=vis)
+    with pytest.raises(ValueError, match='ksp11_corr_px_dst'):
+        nxt._corr_rows(part)
+    assert set(cur._corr_rows(part)) == {'px', 'vis'}
+    with pytest.raises(ValueError, match='shapes'):
+        nxt._corr_rows(dict(full, ksp11_corr_px_dst=pxd[:2]))
+    assert nxt._corr_rows({}) is None
+    pol = _policy(build(KSP11ObsEncoder, dict(corr='learned_aux'), p_drop=0.0), dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    with pytest.raises(ValueError, match='ksp11_corr_px_dst'):
+        pol.compute_loss(_batch(labels=True, dst=False))
+
+
+def test_block_event_rule_must_be_the_encoders():
+    """v11.1b: a ksp11_kf block carries the rule its events were detected with (event_rule); the encoder refuses another
+    rule (one rule for training and evaluation) and accepts its own; blocks without the field (older callers) pass."""
+    prompt, obs = inputs()
+    blk = prompt['metadata']['ksp11_kf']
+    enc = _eval(build(KSP11ObsEncoder, {}))                              # kf_event_rule v11_1 (default)
+    blk['event_rule'] = torch.as_tensor(KF.event_rule_record('v11_0', 0.01))
+    with pytest.raises(ValueError, match='expects v11_1'):
+        with torch.no_grad():
+            enc.prompt(prompt)
+    enc.reset()
+    blk['event_rule'] = torch.as_tensor(KF.event_rule_record('v11_1', 0.01, 0.5, 10))
+    with torch.no_grad():
+        enc.prompt(prompt)
+    old = _eval(build(KSP11ObsEncoder, dict(kf_event_rule='v11_0')))
+    blk['event_rule'] = torch.as_tensor(KF.event_rule_record('v11_0', 0.01))[None]      # with a batch dim
+    with torch.no_grad():
+        old.prompt(prompt)
+    md = _eval(build(KSP11ObsEncoder, dict(kf_grip_min_dwell=20)))
+    blk['event_rule'] = torch.as_tensor(KF.event_rule_record('v11_1', 0.01, 0.5, 10))
+    with pytest.raises(ValueError, match='min_dwell 20'):
+        with torch.no_grad():
+            md.prompt(prompt)
+    assert enc.event_rule == dict(rule='v11_1', open_frac=0.5, min_dwell=10) and enc.kf_grip_delta == 0.01
+
+
+@pytest.mark.parametrize('rule', ['v11_1b', 'v11_1', 'v11_0'])
+def test_footprint_rule_reaches_the_footprints(rule):
+    """v11.1b footprint_rule: comp['kf']['F'] (the Perceiver path's footprints, budget-pooled) and the explicit path's
+    omega are keyframes.footprints with that mode (v11_1b = the default)."""
+    enc = _eval(build(KSP11ObsEncoder, dict(footprint_rule=rule)))
+    assert enc.footprint_rule == rule and enc.footprint_tau_hold == 2.0
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+    comp = enc._cache
+    D_ch = KF.patch_change_norms(comp['Wp'].detach().float().cpu().numpy())
+    Fr = KF.footprints(D_ch, comp['kf']['cands'], np.asarray(comp['ev']['phase']), n_patches=196, mode=rule)
+    assert np.allclose(comp['kf']['F'].cpu().numpy(), KF.pool_footprints(Fr) if comp['kf']['info']['budget'] else Fr,
+                       atol=1e-7)
+    sel = KF.corr_order(comp['kf']['cands'])
+    om = KF.omega_np(KF.footprint_hat(Fr[sel]), 196, 8.0)                 # corr_input 224: the 14 x 14 grid
+    assert np.allclose(comp['kf']['corr']['views'][0]['keys']['omega'].cpu().numpy(), om, atol=1e-6)
 
 
 def test_with_keyframes_normalises_the_world_view_like_agentview(monkeypatch):

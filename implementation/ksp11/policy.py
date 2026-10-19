@@ -33,6 +33,11 @@ KSP11ObsEncoder(ksp10.policy.KSP10ObsEncoder)
     corr: learned_aux: the auxiliary correspondence loss when the policy hands the batch's label rows over
         (_corr_rows): targets u* = spatial.corr_targets(candidate object, ksp11_corr_px, ksp11_corr_vis) on the
         agentview candidates -> _corr_out (l_corr, valid fraction).
+    v11.1b (brief M2 + amendment; ksp11.config V11B_KEYS): the ksp11_kf block's event_rule record must be the encoder's
+        kf_event_rule (keyframes.check_event_rule); footprints by footprint_rule (v11_1b: grasp / release from their
+        gripper hold); corr_dst_frame run_start: release / transit_end key frames = the prompt frame of
+        keyframes.corr_key_chunk (info corr_key_chunk); corr_dst_target next_rest: their aux targets from the batch rows
+        ksp11_corr_px_dst / ksp11_corr_vis_dst (spatial.corr_targets_dst; logged corr_n_valid_dst).
 KSP11Policy(ksp10.policy.KSP10Policy)
     Normalises the key-frame images of the ksp11_kf block with the prompt normaliser (as the 1 Hz prompt frames), adds
     the augmentation map (batch metadata ksp9_src_chunk, stripped before the encoder by strip_ksp9) and delegates to
@@ -67,6 +72,7 @@ KF_META = 'ksp11_kf'                     # prompt metadata key of the key-frame 
 SRC_META = 'ksp9_src_chunk'
 WORLD_META = 'ksp9_world'                # the prompt's robot-free world frames (1 Hz; ksp9.policy.WORLD_META)
 CORR_PX, CORR_VIS = 'ksp11_corr_px', 'ksp11_corr_vis'     # v11.1 label rows (agent D): (B, n_obj, 2) / (B, n_obj)
+CORR_PX_DST, CORR_VIS_DST = 'ksp11_corr_px_dst', 'ksp11_corr_vis_dst'    # v11.1b: the objects' next-rest pixels
 CORR_ROW_PREFIX = 'ksp11_corr_'          # every batch key with this prefix is consumed here (never reaches BPP code)
 NO_DECAY_NAMES = ('a_1', 'a_2', 'log_tau', 'alpha', 'beta', 'queries')
 KIND_NAMES = KF.KINDS[:-1]               # without 'query'
@@ -169,6 +175,21 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                                                'px frame')
         self._corr_rows = None                    # set by KSP11Policy.compute_loss: the batch's label rows
         self._corr_out = None                     # the auxiliary loss of the last read (learned_aux with labels)
+        # v11.1b (brief M2 + amendment): the event rule the ksp11_kf blocks must carry, the footprint rule, the
+        # destination key frame / aux target of release / transit_end
+        self.event_rule = C.event_config(cfg)
+        self.kf_grip_delta = float(cfg['kf_grip_delta'])
+        self.footprint_rule = cfg['footprint_rule']
+        self.footprint_tau_hold = float(cfg['footprint_tau_hold'])
+        self.corr_dst_frame = cfg['corr_dst_frame']
+        self.corr_dst_target = cfg['corr_dst_target']
+        missing = C.missing_v11b(ksp11)
+        if self.slow and missing:                 # e.g. a checkpoint trained before v11.1b      # FABLE-REVIEW
+            applied = {k: cfg[k] for k in missing}
+            _warn_once(self, 'v11b_defaults', f'ksp11: the encoder config does not set {missing}: the v11.1b defaults '
+                                              f'apply ({applied}). A checkpoint trained before v11.1b used '
+                                              f'{C.V11_1_VALUES}: evaluate it from its frozen run sources '
+                                              '(run_sources/<run>/tools/ksp/eval_run.py) or pin those values')
         if self.slow:
             if not self.world_branch:
                 raise ValueError('ksp11 slow pathway needs the world branch (Stage 0 segmentation, footprints)')
@@ -314,6 +335,10 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         if blk is None:
             raise ValueError(f'ksp11 slow pathway needs prompt metadata {KF_META!r} (ksp11.data.KSP11Dataset at '
                              'training, ksp11.eval.attach_keyframes at evaluation)')
+        if blk.get('event_rule') is not None:            # v11.1b: one event rule for training and evaluation
+            ev = self.event_rule
+            KF.check_event_rule(_np(blk['event_rule'], 1), ev['rule'], self.kf_grip_delta, ev['open_frac'],
+                                ev['min_dwell'])
         out = dict(steps=_np(blk['steps'], 1).astype(np.int64), kind=_np(blk['kind'], 1).astype(np.int64),
                    valid=_np(blk['valid'], 1).astype(bool), agentview=_img(blk['agentview'], device),
                    wrist=_img(blk['wrist'], device))
@@ -406,9 +431,10 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         D_ch = KF.patch_change_norms(Wp.detach().float().cpu().numpy()) if Wp is not None else None
         if D_ch is not None and D_ch.shape[1] != KF.GRID_FULL ** 2:
             raise ValueError(f'world patch grid has {D_ch.shape[1]} patches, the footprint needs 196 (14 x 14)')
-        # v11.1 rule (F_early / F_late) for corr frozen / learned_aux, the v11.0 rule for corr: learned (= v11.0)
-        Fp_full = KF.footprints(D_ch, cands, phase, n_patches=KF.GRID_FULL ** 2,
-                                mode='v11_0' if self.corr_mode == 'learned' else 'v11_1')
+        # footprint_rule (v11.1b): v11_1b = hold-based grasp / release footprints (the default), v11_1 = the nearest
+        # run's F_early / F_late (v11.1), v11_0 = the v11.0 rule (forced under corr: learned = v11.0)
+        Fp_full = KF.footprints(D_ch, cands, phase, n_patches=KF.GRID_FULL ** 2, mode=self.footprint_rule,
+                                tau_hold=self.footprint_tau_hold)
         Fp = KF.pool_footprints(Fp_full, KF.GRID_FULL, grid) if pool else Fp_full
         F_t = torch.as_tensor(Fp, device=dev)
         F_hat = F_t / F_t.amax(-1, keepdim=True).clamp_min(1e-12)         # max-normalised (uniform -> 1)
@@ -461,16 +487,28 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         has_world) / the prompt's world frames (1 Hz candidates) - else the raw frame; resized like the world branch's
         images; footprints = the v11.1 rule, 14 x 14 nearest-upsampled to the corr grid, F^ max-normalised (None with
         footprint_prior off: uniform omega). Wrist key images: the raw frames of the explicit candidates among the
-        wrist frames, uniform omega (spec §2.9 "腕部关键帧：ω 均匀")."""
+        wrist frames, uniform omega (spec §2.9 "腕部关键帧：ω 均匀").
+        v11.1b corr_dst_frame run_start: a destination candidate (keyframes.DST_KINDS: release / transit_end) takes the
+        PROMPT 1 Hz frame of keyframes.corr_key_chunk instead (release: its hold's grasp chunk; transit_end: its run's
+        start - the destination before the object arrives): the world frame of that chunk (corr_key_view world, when
+        the prompt has world frames) else the raw one; info['corr_key_chunk'] (-1 = own frame). Footprints, the wrist /
+        Perceiver key frames and the block are unchanged. corr['kinds'] / corr['dst'] = the kinds / the DST_KINDS mask
+        of the explicit candidates (the aux targets, _corr_aux)."""
         slow = self.ksp11_slow
         obs = prompt['obs']
         sel = KF.corr_order(cands)
+        key_ch = KF.corr_key_chunks(cands, sel, phase, self.corr_dst_frame)            # (C_e,) -1 = own frame
         world = self._world_frames(prompt, n, hw, dev) if self.corr_world else None
         nat_world = blk['agentview_world'] if self.corr_world else None
         imgs, used = [], []
-        for j in sel:
+        for j, ch in zip(sel, key_ch):
             c = cands[int(j)]
-            if c['is_native']:
+            if ch >= 0:                                   # v11.1b destination key frame (a prompt chunk's frame)
+                if world is not None:
+                    x, view = world[int(ch)], 'world'
+                else:
+                    x, view = obs[self.world_key][0, int(ch)], 'raw'
+            elif c['is_native']:
                 r = int(rows[int(c['event'])])
                 if nat_world is not None and bool(blk['has_world'][r]):
                     x, view = nat_world[r], 'world'
@@ -500,8 +538,11 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         vW = slow.corr_view(XW, None, kinds[torch.as_tensor(wc, device=dev, dtype=torch.long)], wc, wpos)
         obj = self._corr_objects(blk, cands, sel, phase, rows, n)
         info = dict(corr_C=int(len(sel)), corr_C_wrist=len(wc), corr_grid=self.corr_grid,
-                    corr_cands=[int(j) for j in sel], corr_key_view_used=used, corr_obj=[int(o) for o in obj])
-        return dict(views=[vA, vW], order=sel, obj=obj, info=info)
+                    corr_cands=[int(j) for j in sel], corr_key_view_used=used, corr_obj=[int(o) for o in obj],
+                    corr_key_chunk=[int(x) for x in key_ch])
+        kinds_e = [cands[int(j)]['kind'] for j in sel]
+        return dict(views=[vA, vW], order=sel, obj=obj, info=info, kinds=kinds_e,
+                    dst=np.asarray([k in KF.DST_KINDS for k in kinds_e], bool))
 
     def _corr_objects(self, blk: dict, cands, sel, phase, rows, n: int) -> np.ndarray:
         """(C_e,) object index of the agentview explicit candidates (keyframes.candidate_objects): native events from
@@ -563,7 +604,11 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
     def _corr_aux(self, kf: dict, res: dict) -> None:
         """corr: learned_aux with the batch's label rows (KSP11Policy.compute_loss): u* = spatial.corr_targets(the
         agentview candidates' objects, ksp11_corr_px, ksp11_corr_vis) on the corr grid -> L_corr = Correspondence.aux_loss
-        (the wrist view is not supervised, spec §2.9) -> _corr_out (KSP11Policy adds corr_weight L_corr)."""
+        (the wrist view is not supervised, spec §2.9) -> _corr_out (KSP11Policy adds corr_weight L_corr).
+        v11.1b corr_dst_target next_rest: the destination candidates' columns (corr['dst'], keyframes.DST_KINDS) take
+        u* from ksp11_corr_px_dst / ksp11_corr_vis_dst (the object's next-rest pixel: where it will be put down, not the
+        gripper that carries it) - spatial.corr_targets_dst; 'current' = the v11.1 targets exactly. n_valid / valid_frac
+        over the merged targets, n_valid_dst over the destination columns."""
         vA = res['views'][0]
         corr = kf.get('corr') or {}
         if vA is None or vA.get('q') is None or not len(corr.get('obj', ())):
@@ -574,10 +619,19 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         if rows['px'].shape[0] != B or rows['vis'].shape[0] != B:
             raise ValueError(f"ksp11 corr labels have {rows['px'].shape[0]} rows for {B} current rows")
         kw = dict(crop_size=self.corr_crop, model=self.corr_model_px)
-        tgt = SP.corr_targets(corr['obj'], rows['px'], rows['vis'], self.corr_input, **kw)
+        dst = None
+        if self.corr_dst_target == 'next_rest':
+            dst = np.asarray(corr.get('dst', np.zeros(len(corr['obj']), bool)), bool).reshape(-1)
+        if dst is None or not dst.any():                  # 'current' / no destination candidate: the v11.1 call
+            tgt = SP.corr_targets(corr['obj'], rows['px'], rows['vis'], self.corr_input, **kw)
+        else:
+            tgt = SP.corr_targets_dst(corr['obj'], dst, rows['px'], rows['vis'], rows.get('px_dst'),
+                                      rows.get('vis_dst'), self.corr_input, **kw)
         loss = Correspondence.aux_loss(q, vA['kappa'], torch.as_tensor(tgt, device=q.device))
         n_valid = int((tgt >= 0).sum())
-        self._corr_out = dict(l_corr=loss, n_valid=n_valid, valid_frac=n_valid / max(int(tgt.size), 1))
+        n_valid_dst = 0 if dst is None else int((tgt[:, dst] >= 0).sum())
+        self._corr_out = dict(l_corr=loss, n_valid=n_valid, valid_frac=n_valid / max(int(tgt.size), 1),
+                              n_valid_dst=n_valid_dst)
 
     def _slow_trace(self, kf: dict, res: dict) -> dict:
         g1, g2 = res['gammas']
@@ -784,27 +838,48 @@ class KSP11Policy(KSP10Policy):
     def _corr_rows(self, batch: dict) -> Optional[dict]:
         """The batch's label rows for the auxiliary correspondence loss (agent D, training with labels only):
         ksp11_corr_px (B, n_obj, 2) float pixels in the upright 256 frame of each row's LAST current agentview frame
-        (NaN = missing), ksp11_corr_vis (B, n_obj) bool -> numpy dict, or None (no labels: no aux loss, warned once)."""
+        (NaN = missing), ksp11_corr_vis (B, n_obj) bool -> numpy dict, or None (no labels: no aux loss, warned once).
+        v11.1b corr_dst_target next_rest: + px_dst / vis_dst from ksp11_corr_px_dst / ksp11_corr_vis_dst (the same
+        shapes; the objects' next-rest pixels), REQUIRED once the px rows are there (ValueError naming the keys);
+        corr_dst_target current ignores them (compute_loss strips every ksp11_corr_* key either way)."""
         px, vis = batch.get(CORR_PX), batch.get(CORR_VIS)
         if px is None or vis is None:
             _warn_once(self, 'corr_rows', f'ksp11 corr: learned_aux but the batch has no {CORR_PX} / {CORR_VIS}: no '
                                           'auxiliary correspondence loss on such batches (labels root not set?)')
             return None
-        px = (px.detach().float().cpu().numpy() if torch.is_tensor(px) else np.asarray(px, np.float32))
-        vis = (vis.detach().cpu().numpy() if torch.is_tensor(vis) else np.asarray(vis)).astype(bool)
+
+        def as_np(p, v):
+            p = (p.detach().float().cpu().numpy() if torch.is_tensor(p) else np.asarray(p, np.float32))
+            v = (v.detach().cpu().numpy() if torch.is_tensor(v) else np.asarray(v)).astype(bool)
+            return p, v
+        px, vis = as_np(px, vis)
         if px.ndim != 3 or px.shape[-1] != 2 or vis.shape != px.shape[:2]:
             raise ValueError(f'{CORR_PX} {px.shape} / {CORR_VIS} {vis.shape}: expected (B, n_obj, 2) / (B, n_obj)')
-        return dict(px=px, vis=vis)
+        out = dict(px=px, vis=vis)
+        if self.obs_encoder.corr_dst_target == 'next_rest':
+            pd, vd = batch.get(CORR_PX_DST), batch.get(CORR_VIS_DST)
+            if pd is None or vd is None:
+                raise ValueError(f'ksp11 corr_dst_target next_rest: the batch has {CORR_PX} / {CORR_VIS} but no '
+                                 f'{CORR_PX_DST} / {CORR_VIS_DST} (ksp11.data.KSP11Dataset adds them with the labels; '
+                                 'corr_dst_target: current = the v11.1 targets)')
+            pd, vd = as_np(pd, vd)
+            if pd.shape != px.shape or vd.shape != vis.shape:
+                raise ValueError(f'{CORR_PX_DST} {pd.shape} / {CORR_VIS_DST} {vd.shape} must have the shapes of '
+                                 f'{CORR_PX} {px.shape} / {CORR_VIS} {vis.shape}')
+            out.update(px_dst=pd, vis_dst=vd)
+        return out
 
     def _step_log(self, record: Dict) -> None:
         """KSP10Policy logs loss = L_diff; with the auxiliary correspondence loss of this step (corr: learned_aux +
-        labels) the record carries the total loss, l_corr, corr_valid_frac, corr_n_valid and corr_weight."""
+        labels) the record carries the total loss, l_corr, corr_valid_frac, corr_n_valid, corr_n_valid_dst (v11.1b:
+        labelled destination entries) and corr_weight."""
         out = getattr(self.obs_encoder, '_corr_out', None)
         if out is not None:
             w = float(self.ksp11_train_cfg.get('corr_weight', C.DEFAULT_TRAIN11['corr_weight']))
             l_corr = out['l_corr'].detach()
             record = dict(record, l_corr=l_corr, corr_valid_frac=float(out['valid_frac']),
-                          corr_n_valid=int(out['n_valid']), corr_weight=w)
+                          corr_n_valid=int(out['n_valid']), corr_n_valid_dst=int(out.get('n_valid_dst', 0)),
+                          corr_weight=w)
             record['loss'] = record['loss'] + w * l_corr
         super()._step_log(record)
 

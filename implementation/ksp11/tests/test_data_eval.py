@@ -1201,6 +1201,10 @@ def test_ksp11_dataset_world_frames_labels_and_query_corr(tmp_path):
     assert px.shape == (2, 3, 2) and px.dtype == torch.float32 and vis.dtype == torch.bool
     # rows (t 20, ep 0) -> logical 21 -> stored 22; (t 119) -> min(120, 119) = 119 -> stored 120
     assert torch.allclose(px[:, 0, 1], torch.tensor([5.0 + 22, 5.0 + 120])) and vis[:, 2].tolist() == [True, True]
+    # v11.1b next-rest rows: these objects never move (1 mm / step < corr_rest_eps) -> their rest = the last frame 300
+    pxd, visd = batch[D.CORR_PX_DST], batch[D.CORR_VIS_DST]
+    assert pxd.shape == px.shape and pxd.dtype == torch.float32 and visd.dtype == torch.bool and bool(visd.all())
+    assert torch.allclose(pxd[:, 0, 1], torch.tensor([5.0 + 300 % 250] * 2))
     assert ds.ksp11_obj_names == {'task': ['bowl', 'plate', 'cheese']}
     # the label store was created lazily and is not part of the pickled state (re-created per process)
     state = ds.__getstate__()
