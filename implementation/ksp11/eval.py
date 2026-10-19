@@ -214,7 +214,7 @@ def label_fields(labels, steps, chunk_frames=None, src_map=None, label_index: Op
     native event steps; chunk_frames (n,) the logical frame of every prompt chunk's shown image (-1 = unknown) with
     src_map < 0 marking chunks of another demo (NaN rows); label_index(logical frames) -> stored frames (the dataset's
     logical -> stored map; identity at evaluation). obj_idx = the object nearest the end effector at the event step.
-    A step outside the label file raises (labels and replay disagree on the demo length)."""
+    A step outside the label file raises (labels and replay disagree on the demo length).            # FABLE-REVIEW"""
     idx = (lambda f: np.asarray(f, np.int64)) if label_index is None else label_index
     st = np.asarray(steps, np.int64).reshape(-1)
     sst = np.asarray(idx(st), np.int64).reshape(-1) if len(st) else st
@@ -424,7 +424,8 @@ def _rounded(a, decimals: int = 4):
 def label_record(labels, blk: dict, chunk_frames, label_index: Optional[Callable] = None) -> dict:
     """Trial-record diagnostics of the prompt demo's simulator labels (eval_run --ksp11-labels; NEVER a policy input):
     the file, the task's obj_names order, label_fields of the block's packed events and chunks (obj_idx, the object
-    names, end-effector distance of the chosen object, obj_pos_chunks / ee_pos_chunks rounded to 0.1 mm, NaN -> null)."""
+    names, end-effector distance of the chosen object, obj_pos_chunks / ee_pos_chunks rounded to 0.1 mm, NaN -> null).
+                                                                                                    # FABLE-REVIEW"""
     b = {k: _numpy(v) for k, v in blk.items() if k not in ('agentview', 'wrist', 'agentview_world')}
     ev = KF.unpack_events(b)
     steps = [s for s, _ in ev]

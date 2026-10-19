@@ -50,7 +50,8 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-IMAGE_SIZE = 256                # the canonical render the pixels refer to (runbook: "the canonical 256 render frame")
+IMAGE_SIZE = 256                # the canonical render the pixels refer to (runbook: "the canonical 256 render frame");
+                                # "inside the image" = 0 <= u, v < 256 (half-open)                     # FABLE-REVIEW
 DEFAULT_CACHE = 512             # demos kept in a LabelStore's LRU (~100 KB each)                      # FABLE-REVIEW
 ALIASES = dict(
     obj_names=('obj_names', 'object_names', 'names'),
@@ -140,6 +141,8 @@ class DemoLabels:
         return int(self.obj_pos.shape[1])
 
     def _steps(self, step) -> np.ndarray:
+        """A step outside the file is an IndexError (labels and replay disagree on the demo length), never a silent
+        NaN.                                                                                        # FABLE-REVIEW"""
         s = np.asarray(step, np.int64)
         if s.size and (int(s.min()) < 0 or int(s.max()) >= self.T):
             raise IndexError(f'ksp11 labels of {self.uid!r} have T = {self.T} frames; step(s) '
@@ -156,7 +159,8 @@ class DemoLabels:
 
     def px_at(self, step) -> Tuple[np.ndarray, np.ndarray]:
         """(px (..., n_obj, 2) float32 upright-256 pixels (u col, v row) with NaN where not visible / missing,
-        vis (..., n_obj) bool) at stored frame(s) `step`."""
+        vis (..., n_obj) bool) at stored frame(s) `step`. vis = the file's flag AND finite px; an invisible object's
+        projection is not passed on (NaN), even when the file has one outside the image.             # FABLE-REVIEW"""
         s = self._steps(step)
         vis = self.obj_vis[s] & np.isfinite(self.obj_px[s]).all(-1)
         px = np.where(vis[..., None], self.obj_px[s], np.float32(np.nan)).astype(np.float32)
@@ -185,7 +189,7 @@ def _names(z, path) -> Tuple[Optional[List[str]], Optional[str]]:
     if name is None:
         return None, None
     if v is None:                                    # object array: our own executor's file (pickle needed for it)
-        with np.load(path, allow_pickle=True) as zz:
+        with np.load(path, allow_pickle=True) as zz:                                            # FABLE-REVIEW
             v = zz[name]
     v = np.asarray(v).reshape(-1)
     return [x.decode() if isinstance(x, bytes) else str(x) for x in v.tolist()], name
@@ -337,6 +341,8 @@ class LabelStore:
                 f'{self.root}/**/{sha[:20]}.npz | {sha}.npz']
 
     def path(self, uid: str) -> Path:
+        """The label file of episode uid by the rules 1-5 of the module docstring (first hit wins; a fallback glob
+        with several hits is an error, never a guess).                                              # FABLE-REVIEW"""
         uid = str(uid)
         hit = self._paths.get(uid)
         if hit is not None:

@@ -311,7 +311,7 @@ def pack_events(events: Sequence[Tuple[int, str]], agentview, wrist, *, seed, sr
       obj_pos_chunks (n, n_obj, 3) float32, ee_pos_chunks (n, 3) float32   object / end-effector positions at the
                                      prompt's chunk frames (n = len(src_map)); NaN = unknown (chunk of another demo)
       n_obj (1,) int64               objects of the task (obj_names stay out of the block: dataset attribute / eval
-                                     trial record)"""
+                                     trial record)                                                  # FABLE-REVIEW"""
     events = list(events)[:int(n_max)]
     E = len(events)
     av = np.asarray(agentview, np.float32)

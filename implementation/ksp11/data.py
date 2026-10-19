@@ -227,7 +227,8 @@ def training_keyframes(ds, prompt: dict, prompt_index: int, rng: Optional[np.ran
     the chunks' shown images (None: the first step of each source chunk).
     v11.1: world_reader.read(uid, logical steps) -> (E, 3, h, w) upright uint8 (ksp9.data.WorldImageReader; None = no
     world view); labels = the prompt demo's tools/ksp11/labels.DemoLabels (None = no label fields); stored(uid, logical)
-    -> stored frames (the reader's map; identity when None) indexes the label arrays."""
+    -> stored frames (the reader's map; identity when None) indexes the label arrays. obj_pos_chunks / ee_pos_chunks
+    are sampled at `frames` (the shown image of each chunk), not at src_map * chunk_n.             # FABLE-REVIEW"""
     c = ds.cfg11
     sampler = ds.prompt_dataset.sampler
     task_idx = int(ds._prompt_indices[int(prompt_index)])
@@ -273,7 +274,7 @@ def query_corr_labels(trip, episode_uids, lengths, offset: int, load: Callable, 
     min(t + offset, segment length - 1) (ksp9's rule for the query world images), mapped to the stored frame by
     stored(uid, logical) (None = identity) -> labels.px_at (NaN where invisible / missing). load(uid) -> DemoLabels
     (FileNotFoundError naming the uid). names: the prompt demo's (the task's) obj_names order; a query demo with another
-    order is a ValueError (no silent re-indexing). n_obj_max = the batch maximum (padding NaN / False)."""
+    order is a ValueError (no silent re-indexing). n_obj_max = the batch maximum (padding NaN / False).  # FABLE-REVIEW"""
     trip = np.asarray(trip, np.int64).reshape(-1, 3)
     names = [str(x) for x in names]
     lengths = np.asarray(lengths, np.int64).reshape(-1)
@@ -325,14 +326,14 @@ if _KSP9Dataset is not None:
             if self.cfg11['slow'] == 'on' and self.ksp11_world_reader is None:
                 _loud('KSP11Dataset: no world image reader (world_image masked or the robot-free render missing): '
                       'ksp11_kf agentview_world is zeros and has_world False for every event')   # FABLE-REVIEW
-            # logical -> stored frames of the label files: the readers' map (= the world images' frames)
+            # logical -> stored frames of the label files: the readers' map (= the world images' frames)  # FABLE-REVIEW
             base = reader if reader is not None else getattr(self, '_masks', None)
             if base is not None and callable(getattr(base, 'stored_index', None)):
                 self.ksp11_stored_index = base.stored_index
             else:
                 import functools
                 self.ksp11_stored_index = functools.partial(stored_index, self.dataset.replay_buffer)
-            self.ksp11_obj_names: Dict[str, List[str]] = {}     # task name -> the task's obj_names order (labels)
+            self.ksp11_obj_names: Dict[str, List[str]] = {}     # task name -> obj_names order (labels)  # FABLE-REVIEW
             self._ksp11_root = None                             # labels on <=> a root (slow on)
             self._ksp11_store = None                            # created lazily per process (_ksp11_labels)
             self._ksp11_item = None
@@ -353,7 +354,7 @@ if _KSP9Dataset is not None:
                 print(f'KSP11Dataset: simulator labels from {root} ({len(uids)} episodes): block obj_idx / '
                       f'obj_pos_chunks / ee_pos_chunks / n_obj, batch {CORR_PX} / {CORR_VIS}', flush=True)
             elif root is not None:
-                _loud(f'KSP11Dataset: labels_root {root} ignored (slow off)')
+                _loud(f'KSP11Dataset: labels_root {root} ignored (slow off)')                    # FABLE-REVIEW
 
         def __getstate__(self):
             """Pickled without the label store (tools/ksp11/labels.py is loaded by path, so a fresh process may not

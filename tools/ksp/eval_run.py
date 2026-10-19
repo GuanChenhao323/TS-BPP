@@ -945,7 +945,7 @@ def build_prompt(psource, pidx, transform, tparams, args, oracle, keep_scores, t
 def ksp11_world_key(world_image, ksp9_world_key):
     """v11.1: the HDF5 world-view key of the prompt's native event frames = the key of its 1 Hz world view (the ksp9
     prompt-world rule of the rollout loop): world_image invisible -> --ksp9-world-key; masked_plate -> the plate renders
-    (agentview_plate_256 for the default key); masked (no world renders) -> None (has_world False)."""
+    (agentview_plate_256 for the default key); masked (no world renders) -> None (has_world False).   # FABLE-REVIEW"""
     if world_image not in ("invisible", "masked_plate"):
         return None
     if world_image == "masked_plate" and ksp9_world_key == "agentview_world_256":
@@ -975,7 +975,8 @@ def ksp11_prompt_keyframes(policy, psource, plan, prompt_batch, chunk_n, world_k
     prompt unchanged and None (the encoder never reads the block).
     v11.1: world_key (ksp11_world_key) -> agentview_world / has_world from the prompt HDF5 at the event steps
     (ksp9_prompt_world on the primary demo; None = no world view); labels (ksp11_label_store; --ksp11-labels) -> the
-    record's 'labels' (ksp11.eval.label_record), NEVER the policy's input (assert_no_label_inputs on the prompt)."""
+    record's 'labels' (ksp11.eval.label_record), NEVER the policy's input (assert_no_label_inputs on the prompt).
+                                                                                                    # FABLE-REVIEW"""
     enc = policy.obs_encoder
     if not getattr(enc, "slow", False):
         return prompt_batch, None
