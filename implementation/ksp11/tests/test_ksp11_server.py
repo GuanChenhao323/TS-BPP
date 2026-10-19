@@ -62,8 +62,9 @@ def tiny_dino(request, monkeypatch):
 
     def build(name, weights, input_size):
         patch = 16 if name == 'dinov3_b16' else 14
+        # dynamic_img_size as spatial.build_timm_model asks for it: the v11.1 explicit path runs 448 / 392 px
         return timm.create_model('vit_tiny_patch16_224', pretrained=False, num_classes=0, img_size=int(input_size),
-                                 patch_size=patch, reg_tokens=4, depth=2)
+                                 patch_size=patch, reg_tokens=4, depth=2, dynamic_img_size=True)
     monkeypatch.setattr(SP, 'build_timm_model', build)
     monkeypatch.setattr(SP, 'resolve_weights', lambda path: 'tiny-test-weights')
     yield
@@ -284,6 +285,82 @@ def test_real_timm_without_dinov3_raises_a_clear_error(monkeypatch):
     monkeypatch.setattr(SP, '_timm_has', lambda arch: False)
     with pytest.raises(RuntimeError, match='1.0.20'):
         SP.build_timm_model('dinov3_b16', None, 224)
+
+
+def test_real_backbone_448_784_tokens_same_instance():
+    """v11.1 (spec §2.9): the real DINOv3 (timm Eva, RoPE) at 448 px through dynamic_img_size -> 28 x 28 tokens; the
+    224 path of the same instance is unaffected."""
+    path = os.environ.get('KSP11_SPATIAL_WEIGHTS')
+    if not path:
+        pytest.skip('set KSP11_SPATIAL_WEIGHTS to the local DINOv3 ViT-B/16 timm weights')
+    bb = SP.FrozenSpatialBackbone('dinov3_b16', path, 224)
+    assert bb.dynamic and bb.patch == 16
+    y = torch.rand(1, 3, 224, 224)
+    before = bb(y)
+    x = torch.rand(2, 3, 448, 448)
+    a, b = bb(x, size=448), bb(x, size=448)
+    assert a.shape == (2, 784, 768) and torch.equal(a, b) and torch.isfinite(a).all() and not a.requires_grad
+    assert torch.equal(bb(y), before) and before.shape == (1, 196, 768)
+
+
+def test_tiny_backbone_448_path_and_the_224_path_unchanged():
+    bb = SP.FrozenSpatialBackbone('dinov3_b16', '', 224)
+    assert bb.dynamic and bb.patch == 16 and bb.n_patches == 196 and bb.tokens_at(448) == 784
+    x = torch.rand(2, 3, 224, 224)
+    a = bb(x)
+    assert torch.equal(a, bb(x, size=None)) and torch.equal(a, bb(x, size=224)) and a.shape == (2, 196, bb.dim)
+    t = bb(torch.rand(2, 3, 448, 448), size=448)
+    assert t.shape == (2, 784, bb.dim) and torch.isfinite(t).all() and not t.requires_grad
+    assert bb(x, size=448).shape == (2, 784, bb.dim)                     # resized to 448 inside
+    assert bb(torch.rand(0, 3, 224, 224), size=448).shape == (0, 784, bb.dim)
+    assert torch.equal(bb(x), a)                                        # the 448 calls left the 224 path alone
+    b2 = SP.FrozenSpatialBackbone('dinov2_b14', '', 196)
+    assert b2(torch.rand(1, 3, 224, 224), size=392).shape == (1, 784, b2.dim)
+    big = SP.FrozenSpatialBackbone('dinov3_b16', '', 448)
+    assert big.n_patches == 784 and big(torch.rand(1, 3, 448, 448)).shape == (1, 784, big.dim)
+    with pytest.raises(ValueError):
+        SP.FrozenSpatialBackbone('dinov3_b16', '', 336)
+    with pytest.raises(ValueError):
+        bb(x, size=440)                                                  # not a multiple of the patch
+    bb.dynamic = False                                                   # a model without dynamic_img_size
+    with pytest.raises(ValueError, match='dynamic'):
+        bb(x, size=448)
+    assert torch.equal(bb(x), a)
+
+
+def _fake_encoder_with_eval_transform(key='agentview_rgb'):
+    from types import SimpleNamespace as NS
+    tv = pytest.importorskip('torchvision')
+    tf = nn.Sequential(tv.transforms.CenterCrop(int(224 * 0.95)), tv.transforms.Resize(224, antialias=True))
+    return NS(obs_encoder=NS(prompt_obs_encoder=NS(key_eval_transform_map={key: tf}))), tf
+
+
+def test_prepare_corr_is_the_deterministic_eval_transform_and_matches_patch_of_pixel():
+    """prepare_corr = BPP's eval CenterCrop + Resize (no random draw, also while training) + resize to the corr input;
+    a blob drawn at (u, v) of a 256 frame lands where spatial.corr_coords_of_pixel says after the REAL ops (the dataset's
+    256 -> 224 F.interpolate, torchvision CenterCrop / Resize, prepare_corr's resize)."""
+    enc, tf = _fake_encoder_with_eval_transform()
+    assert SP.eval_crop_size(enc, 'agentview_rgb') == 212 and SP.eval_crop_size(enc, 'nope') is None
+    img = torch.rand(3, 3, 224, 224)
+    st = torch.get_rng_state()
+    out = SP.prepare_corr(img, 'agentview_rgb', enc, 448)
+    assert torch.equal(torch.get_rng_state(), st)                        # no random number drawn
+    ref = torch.nn.functional.interpolate(tf(img), size=(448, 448), mode='bilinear', align_corners=False,
+                                          antialias=True)
+    assert out.shape == (3, 3, 448, 448) and torch.allclose(out, ref) and torch.equal(out, SP.prepare_corr(
+        img, 'agentview_rgb', enc, 448))
+    assert SP.prepare_corr(img[:0], 'agentview_rgb', enc, 448).shape == (0, 3, 448, 448)
+    assert SP.prepare_corr(img, 'agentview_rgb', enc, 224).shape == (3, 3, 224, 224)
+    for i, j in ((40, 200), (128, 128), (215, 37), (90, 60)):
+        im = torch.zeros(1, 3, 256, 256)
+        im[..., i - 1:i + 2, j - 1:j + 2] = 1.0
+        x224 = torch.nn.functional.interpolate(im, size=(224, 224), mode='bilinear', align_corners=False)
+        q = SP.prepare_corr(x224, 'agentview_rgb', enc, 448)[0, 0].double()
+        w = q / q.sum()
+        rows, cols = torch.meshgrid(torch.arange(448.0), torch.arange(448.0), indexing='ij')
+        centroid = np.array([float((w * (cols + 0.5)).sum()), float((w * (rows + 0.5)).sum())])
+        xy, ins = SP.corr_coords_of_pixel([j + 0.5, i + 0.5], 448)
+        assert ins and np.allclose(centroid, xy, atol=0.35), (i, j, centroid, xy)
 
 
 # ------------------------------------------------------------------------------------------------ slow pathway
