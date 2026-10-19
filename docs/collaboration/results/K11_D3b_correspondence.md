@@ -68,3 +68,48 @@ left: the key frame with ω (world view, α8); right: q on the current frame at 
 * `corr_input 448` is not: at an equal physical radius it is 0.13–0.18 below 224 on p_hit, κ is halved, and it costs most of
   the 2.41× step time (K11_P0b_phase0.md). If the default changes to 224, Screen F (448, running on 1010) becomes the 448
   ablation and a 224 screen would be next; I'll wait for your commit.
+
+## Addendum 2026-10-19 11:45 PDT — the missing `release` rows (Fable 748943d item 4): an analysis-script bug, fixed; re-run
+
+**Cause.** My `d3b_analyze.py` did not use the method's footprint assignment. It had grasp → first run with s **>** c,
+release → last run with e **<** c, and **no fallbacks**. In these held-out demos the release chunk is never strictly after
+the end of its carry run (e == c in 3 / 6 trials, inside the run in 3 / 6), so every release got no footprint, only the
+`uniform` ω rows were written, and those are not in the α tables. **The method code is not affected**:
+`ksp11.keyframes.footprint_source` (e ≤ c, fallback = the first run; grasp s ≥ c, fallback = the last run) gives every
+release a footprint in training.
+
+**Fix.** `d3b_analyze.py` now calls `KF.footprint_source(dict(kind, chunk), runs)` for grasp / release (v1 kept as
+`d3b_analyze.v1.py`); re-run on the same dumps with the v11.1 code → `$AUD/k11_D3b/analysis_v2/`.
+
+**The fix also changes grasp in 2 / 6 trials** (trials 2 and 3, one task: the grasp chunk = the carry run's start, so
+v1's `s > c` took the *second* sub-task's run; v2 takes the carry run, as training does). Per trial (clean dumps):
+
+| trial | runs | grasp chunk → v1 / v2 run | release chunk → v1 / v2 run |
+|---|---|---|---|
+| 0 | (2,3) (8,10) | 1 → (2,3) / (2,3) | 3 → none / (2,3) |
+| 1 | (3,5) (8,11) | 2 → (3,5) / (3,5) | 4 → none / (3,5) (inside the run) |
+| 2 | (4,6) (12,17) | 4 → **(12,17)** / (4,6) | 6 → none / (4,6) |
+| 3 | (3,7) (13,18) | 3 → **(13,18)** / (3,7) | 7 → none / (3,7) |
+| 4 | (3,7) (9,13) | 2 → (3,7) / (3,7) | **3** → none / (3,7) (1 chunk after the grasp) |
+| 5 | (3,14) | 2 → (3,14) / (3,14) | **4** → none / (3,14) (2 chunks after the grasp) |
+
+Trials 4 / 5 have their first `release` 1–2 chunks after the grasp, at the start of the carry run — that looks like an
+early gripper-open onset (re-grip) rather than the place event; worth a look on your side (keyframes event detection /
+hysteresis), I haven't changed anything.
+
+**v2 numbers (world, τ 0.05, α8; equal-radius p_hit / dist224 / κ)** — transit kinds are unchanged:
+
+| kind | current | 224 clean | 224 reloc05 | 448 clean | 448 reloc05 |
+|---|---|---|---|---|---|
+| grasp | other demo | 0.39 / 2.28 / 0.131 (v1 0.61) | 0.39 (v1 0.61) | 0.11 (v1 0.28) | 0.11 (v1 0.28) |
+| grasp | rollout | 0.37 / 2.23 / 0.089 (v1 0.53) | 0.43 (v1 0.53) | 0.23 (v1 0.30) | 0.13 (v1 0.27) |
+| release | other demo | 0.28 / 3.50 / 0.106 | 0.28 | 0.39 | 0.39 |
+| release | rollout | 0.30 / 3.47 / 0.096 | 0.23 | 0.33 | 0.27 |
+| **pooled (4 kinds)** | | **0.35** (κ 0.094) | **0.37** (κ 0.086) | **0.30** (κ 0.053) | **0.25** (κ 0.048) |
+| pooled, uniform ω | | 0.12 | 0.13 | 0.12 | 0.08 |
+
+Reading: **224 > 448 still holds** with the training rule (pooled 0.35 / 0.37 vs 0.30 / 0.25), and the footprint is still
+~3× uniform. But the grasp figure quoted in 748943d ("grasp p_hit 0.53–0.61 at 224") came from v1's rule; under the rule
+training uses it is **0.37–0.43**. Release at 224 is 0.23–0.30 (448: 0.27–0.39, the one cell where 448 is not worse —
+n = 18 / 30, i.e. 3–5 distinct key frames, so treat per-kind differences of ±0.15 as noise). The trial-2/3 difference (v1's
+wrong run hitting more often) rests on one task and I would not read anything into it without more trials.
