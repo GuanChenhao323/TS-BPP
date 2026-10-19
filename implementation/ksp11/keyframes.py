@@ -375,6 +375,137 @@ def select_explicit_np(kinds, kappa, g, r, eps: float = 1e-8):
     return slots, valid, chosen
 
 
+# ------------------------------------------------------------------------------------------------ v11.1 correspondence
+# The explicit path's candidates (spec §2.9): the four explicit kinds (one slot each) + the random controls (the random
+# summary slot, kappa-weighted). first / last never reach a slot, so they get no correspondence.     # FABLE-REVIEW
+CORR_KINDS = EXPLICIT_KINDS + ('random',)
+HEAT_GRID = 7                           # heat49: q pooled to 7 x 7
+CORR_LOSS_EPS = 1e-6                    # -log(q_u* / kappa + 1e-6)
+TRANSIT_MIN_DISP = 0.01                 # m: below it no object "moved" in a transit run -> the object nearest the EE  # FABLE-REVIEW
+
+
+def corr_order(cands: Sequence[dict], kinds: Sequence[str] = CORR_KINDS) -> np.ndarray:
+    """Indices (into cands, in cands order = time order) of the explicit path's candidates: the deterministic candidate
+    order of comp['kf']['corr'] and of every (B, C_e) correspondence tensor."""
+    return np.asarray([j for j, c in enumerate(cands) if c['kind'] in tuple(kinds)], np.int64)
+
+
+def omega_np(F_hat, n: int, alpha: float, mode: str = 'soft', thr: float = 0.25, C: Optional[int] = None) -> np.ndarray:
+    """Target-region weights omega (C, n) (spec §2.9): 'soft' softmax_v(alpha F^_v); 'hard' uniform over the patches with
+    F^ >= thr (none -> uniform); F_hat None -> uniform."""
+    if F_hat is None:
+        return np.full((int(C or 0), int(n)), 1.0 / int(n))
+    Fh = np.asarray(F_hat, np.float64)
+    if mode == 'soft':
+        z = float(alpha) * Fh
+        z = np.exp(z - z.max(-1, keepdims=True))
+        return z / z.sum(-1, keepdims=True)
+    if mode != 'hard':
+        raise ValueError(f'omega mode {mode!r}')
+    m = (Fh >= float(thr)).astype(np.float64)
+    cnt = m.sum(-1, keepdims=True)
+    return np.where(cnt > 0, m / np.maximum(cnt, 1.0), 1.0 / Fh.shape[-1])
+
+
+def dual_softmax_q_np(Xc, Xk, omega, tau: float) -> np.ndarray:
+    """Numpy twin of matcher.dual_softmax_q: Xc (B, N_c, d) current tokens, Xk (C, N_k, d) key tokens (both
+    L2-normalised here), omega (C, N_k) -> q (B, C, N_c) = sum_v P_uv omega_v with P = softmax_u(S) * softmax_v(S),
+    S = Xc Xk^T / tau per candidate."""
+    def unit(x):
+        x = np.asarray(x, np.float64)
+        return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
+
+    def softmax(z, axis):
+        z = np.exp(z - z.max(axis=axis, keepdims=True))
+        return z / z.sum(axis=axis, keepdims=True)
+    Qn, Kn, om = unit(Xc), unit(Xk), np.asarray(omega, np.float64)
+    B, Nc = Qn.shape[:2]
+    out = np.zeros((B, len(Kn), Nc))
+    for c in range(len(Kn)):
+        S = np.einsum('bud,vd->buv', Qn, Kn[c]) / float(tau)
+        out[:, c] = (softmax(S, 1) * softmax(S, 2)) @ om[c]
+    return out
+
+
+def corr_stats_np(q, grid: Optional[int] = None, heat_grid: int = HEAT_GRID) -> Dict[str, np.ndarray]:
+    """Numpy twin of matcher.corr_stats: q (B, C, N), N = G^2 row-major -> kappa (B, C) = sum_u q, p = q / kappa,
+    m_soft (B, C, 2) = sum_u p x_u, m_hard (B, C, 2) = x_argmax (patch centres (x = column, y = row) in [0, 1]^2), H (B, C)
+    = entropy(p) / log N in [0, 1], heat (B, C, heat_grid^2) = p sum-pooled to heat_grid x heat_grid (sums to 1)."""
+    q = np.asarray(q, np.float64)
+    B, Cn, N = q.shape
+    G = int(round(math.sqrt(N))) if grid is None else int(grid)
+    if G * G != N or G % int(heat_grid):
+        raise ValueError(f'{N} patches are not a G x G grid divisible into {heat_grid} x {heat_grid}')
+    kappa = q.sum(-1)
+    p = q / np.maximum(kappa, 1e-8)[..., None]
+    x = patch_centres(G)
+    k = G // int(heat_grid)
+    return dict(kappa=kappa, p=p, m_soft=p @ x, m_hard=x[q.argmax(-1)],
+                H=-(p * np.log(np.maximum(p, 1e-12))).sum(-1) / math.log(N),
+                heat=p.reshape(B, Cn, heat_grid, k, heat_grid, k).sum((3, 5)).reshape(B, Cn, -1))
+
+
+def aux_loss_np(q, target, eps: float = CORR_LOSS_EPS) -> float:
+    """Numpy twin of matcher.Correspondence.aux_loss: mean over target >= 0 of -log(q_u* / kappa + eps); 0 without a
+    label."""
+    q = np.asarray(q, np.float64)
+    t = np.asarray(target, np.int64)
+    ok = t >= 0
+    if not ok.any():
+        return 0.0
+    p = q / np.maximum(q.sum(-1, keepdims=True), 1e-8)
+    pt = np.take_along_axis(p, np.maximum(t, 0)[..., None], -1)[..., 0]
+    return float(-np.log(pt[ok] + eps).mean())
+
+
+def transit_object(obj_pos, ee_pos, s: int, e: int, n: int, n_obj: Optional[int] = None,
+                   min_disp: float = TRANSIT_MIN_DISP) -> int:
+    """Object index of a transit run s..e (spec §2.9 aux-loss labels): obj_pos (n, n_obj, 3) per PROMPT chunk (its 1 Hz
+    frame), ee_pos (n, 3) or None. The object with the largest displacement between the run's candidate frames (chunk s
+    = transit_start and chunk e + 1, or e at the very end = transit_end); when nothing moved >= min_disp, the object
+    nearest the EE at chunk s; -1 when neither is known (NaN positions are ignored).             # FABLE-REVIEW"""
+    P = np.asarray(obj_pos, np.float64)
+    if P.ndim != 3 or P.shape[0] != int(n) or P.shape[-1] != 3:
+        raise ValueError(f'obj_pos must be (n = {n}, n_obj, 3), got {P.shape}')
+    m = P.shape[1] if n_obj is None else min(int(n_obj), P.shape[1])
+    if m <= 0:
+        return -1
+    a = int(s)
+    b = int(e) + 1 if int(e) + 1 < int(n) else int(e)
+    d = np.linalg.norm(P[b, :m] - P[a, :m], axis=-1)
+    if np.isfinite(d).any() and float(np.nanmax(d)) >= float(min_disp):
+        return int(np.nanargmax(d))
+    if ee_pos is not None:
+        E = np.asarray(ee_pos, np.float64).reshape(-1, 3)
+        if len(E) == int(n):
+            dist = np.linalg.norm(P[a, :m] - E[a][None], axis=-1)
+            if np.isfinite(dist).any():
+                return int(np.nanargmin(dist))
+    return -1
+
+
+def candidate_objects(cands: Sequence[dict], sel, phase, *, event_obj=None, obj_pos=None, ee_pos=None,
+                      n_obj: Optional[int] = None) -> np.ndarray:
+    """(len(sel),) int64 object index of the selected candidates (corr_order), -1 = none: native events -> event_obj[e]
+    with e = the candidate's `event` = its index among the block's VALID events (event_obj = the block's
+    obj_idx[valid]; -1 unknown); transit_start / transit_end -> transit_object of their run (needs obj_pos (n, n_obj, 3)
+    per prompt chunk); random / first / last -> -1. Indices >= n_obj -> -1."""
+    runs = transit_runs(phase)
+    n = len(np.asarray(phase).reshape(-1))
+    ev = None if event_obj is None else np.asarray(event_obj, np.int64).reshape(-1)
+    out = np.full(len(sel), -1, np.int64)
+    for k, j in enumerate(np.asarray(sel, np.int64).reshape(-1)):
+        c = cands[int(j)]
+        if c['is_native'] and ev is not None and c.get('event') is not None and int(c['event']) < len(ev):
+            out[k] = int(ev[int(c['event'])])
+        elif c['kind'] in ('transit_start', 'transit_end') and obj_pos is not None:
+            s, e = runs[int(c['transit'])]
+            out[k] = transit_object(obj_pos, ee_pos, s, e, n, n_obj)
+    if n_obj is not None:
+        out[out >= int(n_obj)] = -1
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ the ksp11_kf block
 def seed_from_uid(prompt_uid: str) -> np.ndarray:
     """Evaluation seed bytes of the random controls: sha256(prompt uid)[:8] (brief §0)."""
@@ -432,5 +563,7 @@ __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 
            'type_index', 'gripper_event_steps', 'gripper_width', 'transit_runs', 'candidates', 'kinds_array',
            'count_kinds', 'patch_change_norms', 'FOOTPRINT_MODES', 'footprint_source', 'footprints', 'footprint_hat',
            'upsample_footprint', 'pool_footprints', 'budget', 'tokens_after_budget',
-           'patch_centres', 'sinusoidal_2d_np', 'frac', 'select_explicit_np', 'seed_from_uid', 'rng_from_seed',
+           'patch_centres', 'sinusoidal_2d_np', 'frac', 'select_explicit_np', 'CORR_KINDS', 'HEAT_GRID',
+           'CORR_LOSS_EPS', 'TRANSIT_MIN_DISP', 'corr_order', 'omega_np', 'dual_softmax_q_np', 'corr_stats_np',
+           'aux_loss_np', 'transit_object', 'candidate_objects', 'seed_from_uid', 'rng_from_seed',
            'pack_events', 'unpack_events']

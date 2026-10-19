@@ -19,9 +19,23 @@ DualSoftmaxReadout  S = <Q'_n, K'_n> / tau (L2-normalised, log tau learnable); P
                     the kappa-weighted mean of the random candidates (select_explicit).
 PerceiverReadout    K_s learned queries x perceiver_layers [cross-attention over the current tokens of both views
                     (D_m -> D), FFN] -> Z (B, K_s, D).
+Correspondence      (v11.1, spec §2.9; corr frozen | learned_aux, replaces DualSoftmaxReadout's inputs) on the FROZEN Phi
+                    tokens of the explicit candidates (CORR_KINDS) at corr_input: L2-normalised tokens (no W_in / matcher /
+                    PE / type terms), S = X_cur X_key^T / tau (fixed corr_tau, float32), P = softmax_u * softmax_v,
+                    omega = softmax(alpha F^) (fixed corr_alpha) or the hard mask F^ >= corr_hard_thr, q_u = sum_v P_uv
+                    omega_v, kappa = sum_u q_u, m_soft, m_hard (argmax patch centre), H = entropy(q / kappa) / log N,
+                    heat49 = q / kappa sum-pooled to 7 x 7; r_c = MLP_r([Fourier_8(m_soft); Fourier_8(m_hard); kappa; H;
+                    heat49; one-hot(kind)] (+ g with readout_gate_input on)). corr frozen: everything before MLP_r under
+                    no_grad; learned_aux: + CorrAdapter A (one self-attention + FFN block on the frozen tokens, shared by
+                    the key and current sides and both views, residual output projections zero-initialised -> A =
+                    identity at init) trained by aux_loss (-log(q_u* / kappa + 1e-6), sim labels) and by L_diff through r.
+                    The per-candidate dual softmax is checkpointed when it carries a gradient (no (B, N_c, C, N_k) graph).
 SlowPathway         owns the modules above and the gates gamma_1 = tanh(a_1), gamma_2 = tanh(a_2) (a = 0 at init; P7);
                     gate_init 'one' -> constants 1 and no candidate gate (g = 1); 'zero_weight' (default, Fable 2026-10-19) ->
-                    constants 1 with the candidate gate, P7 via the zero-initialised U-Net cond columns.
+                    constants 1 with the candidate gate, P7 via the zero-initialised U-Net cond columns. corr: learned =
+                    the v11.0 DualSoftmaxReadout path unchanged; corr frozen / learned_aux = Correspondence; matcher_init
+                    zero_residual zero-initialises every MatcherBlock's residual output projections (the Perceiver path's
+                    matcher = identity at init).
 Reference reading (structure only, no code copied): LoFTR `LoFTREncoderLayer` / dual-softmax coarse matching
 (zju3dv/LoFTR src/loftr/loftr_module/transformer.py, src/loftr/utils/coarse_matching.py); open-flamingo
 `PerceiverResampler` (open_flamingo/src/helpers.py); BLIP-2 Q-Former (salesforce/LAVIS lavis/models/blip2_models).
@@ -37,6 +51,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import torch.utils.checkpoint
 from timm.layers.mlp import Mlp
 
 from ksp10 import layout as LY
@@ -54,6 +69,9 @@ FEAT_PROJ = 64                                   # brief §4 mean_feat projectio
 GATE_HIDDEN = 64                                 # brief §4 MLP_g hidden width
 TAU_MIN = 1e-2                                   # floor of the learnable dual-softmax temperature      # FABLE-REVIEW
 EPS = 1e-8
+HEAT_GRID = KF.HEAT_GRID                         # v11.1 heat49 = 7 x 7
+CORR_LOSS_EPS = KF.CORR_LOSS_EPS                 # v11.1 aux loss -log(q_u* / kappa + 1e-6)
+ADAPTER_DROPOUT = 0.0                            # v11.1 adapter A: no dropout (a supervised matching) # FABLE-REVIEW
 
 
 def fourier2d(m: torch.Tensor, freqs=FOURIER_FREQS) -> torch.Tensor:
@@ -252,6 +270,26 @@ class Matcher(nn.Module):
         return Q, mass
 
 
+def residual_outputs(block: MatcherBlock):
+    """The output projections of a MatcherBlock's four residual branches: self_q / self_k / cross out_proj, ffn fc2."""
+    return [block.self_q.out_proj, block.self_k.out_proj, block.cross.out_proj, block.ffn.fc2]
+
+
+def zero_residual_(matcher: Matcher) -> int:
+    """matcher_init zero_residual (spec §2.9): weight and bias of every residual output projection set to 0, so each
+    block (and the matcher) is the identity at init on both the current and the key side (the inputs still reach the
+    zeroed projections, which get a gradient). No random number is drawn. -> number of projections zeroed."""
+    n = 0
+    with torch.no_grad():
+        for blk in matcher.blocks:
+            for lin in residual_outputs(blk):
+                lin.weight.zero_()
+                if lin.bias is not None:
+                    lin.bias.zero_()
+                n += 1
+    return n
+
+
 # ------------------------------------------------------------------------------------------------ readouts
 def select_explicit(kinds: torch.Tensor, kappa: torch.Tensor, g: torch.Tensor, r: torch.Tensor):
     """Spec §2.4 slot rule (numpy twin keyframes.select_explicit_np): kinds (C,), kappa (B, C), g (C,), r (B, C, D) ->
@@ -334,6 +372,197 @@ class DualSoftmaxReadout(nn.Module):
         return dict(r=r, kappa=kappa, m=m, omega=omega)
 
 
+# ------------------------------------------------------------------------------------------------ v11.1 correspondence
+def omega_from_footprint(F_hat: Optional[torch.Tensor], n: int, *, alpha: float, mode: str = 'soft',
+                         thr: float = 0.25, C: int = 0, device=None) -> torch.Tensor:
+    """Target-region weights (C, n) float32 (spec §2.9; numpy twin keyframes.omega_np): 'soft' softmax_v(alpha F^);
+    'hard' uniform over F^ >= thr (an empty mask -> uniform); F_hat None -> uniform. Never carries a gradient."""
+    if F_hat is None:
+        return torch.full((int(C), int(n)), 1.0 / int(n), device=device)
+    Fh = F_hat.detach().float()
+    if mode == 'soft':
+        return torch.softmax(float(alpha) * Fh, dim=-1)
+    if mode != 'hard':
+        raise ValueError(f'omega mode {mode!r}')
+    m = (Fh >= float(thr)).float()
+    cnt = m.sum(-1, keepdim=True)
+    return torch.where(cnt > 0, m / cnt.clamp_min(1.0), torch.full_like(Fh, 1.0 / Fh.shape[-1]))
+
+
+def _q_one(Qn: torch.Tensor, Kn_c: torch.Tensor, om_c: torch.Tensor, tau: float) -> torch.Tensor:
+    """One candidate: Qn (B, N_c, d), Kn_c (N_k, d), om_c (N_k,) -> q (B, N_c) = (softmax_u(S) * softmax_v(S)) omega."""
+    S = torch.matmul(Qn, Kn_c.t()) / tau                                    # (B, N_c, N_k)
+    P = torch.softmax(S, dim=1) * torch.softmax(S, dim=2)
+    return torch.matmul(P, om_c)
+
+
+def dual_softmax_q(Qn: torch.Tensor, Kn: torch.Tensor, omega: torch.Tensor, tau: float, *,
+                   checkpoint: bool = False) -> torch.Tensor:
+    """Qn (B, N_c, d), Kn (C, N_k, d) L2-normalised float32, omega (C, N_k) -> q (B, C, N_c) float32 (numpy twin
+    keyframes.dual_softmax_q_np). One candidate at a time (peak memory 4 x B N_c N_k floats, not C times that);
+    checkpoint=True (a gradient flows: learned_aux) recomputes each candidate's S / P in the backward instead of keeping
+    them (no random number is involved, so the RNG state is not preserved).                         # FABLE-REVIEW"""
+    B, Nc = int(Qn.shape[0]), int(Qn.shape[1])
+    Cn = int(Kn.shape[0])
+    if Cn == 0:
+        return Qn.new_zeros(B, 0, Nc)
+    with torch.autocast(device_type=Qn.device.type, enabled=False):
+        Qn, Kn, omega = Qn.float(), Kn.float(), omega.float()
+        out = []
+        for c in range(Cn):
+            if checkpoint:
+                out.append(torch.utils.checkpoint.checkpoint(_q_one, Qn, Kn[c], omega[c], float(tau),
+                                                             use_reentrant=False, preserve_rng_state=False))
+            else:
+                out.append(_q_one(Qn, Kn[c], omega[c], float(tau)))
+        return torch.stack(out, 1)
+
+
+def corr_stats(q: torch.Tensor, centres: torch.Tensor, grid: int) -> Dict[str, torch.Tensor]:
+    """q (B, C, N) (N = grid^2 row-major), centres (N, 2) -> dict(q, kappa (B, C), p = q / kappa, m_soft (B, C, 2),
+    m_hard (B, C, 2) (argmax patch centre, no gradient), H (B, C) normalised entropy of p, heat (B, C, 49) = p
+    sum-pooled to 7 x 7) in float32 (numpy twin keyframes.corr_stats_np)."""
+    with torch.autocast(device_type=q.device.type, enabled=False):
+        q = q.float()
+        B, Cn, N = q.shape
+        G = int(grid)
+        k = G // HEAT_GRID
+        if G * G != N or k * HEAT_GRID != G:
+            raise ValueError(f'{N} patches are not a {G} x {G} grid divisible into {HEAT_GRID} x {HEAT_GRID}')
+        kappa = q.sum(-1)
+        p = q / kappa.clamp_min(EPS)[..., None]
+        x = centres.to(device=q.device, dtype=torch.float32)
+        m_soft = torch.einsum('bcn,nd->bcd', p, x)
+        m_hard = x[q.argmax(-1)] if N else q.new_zeros(B, Cn, 2)
+        H = -(p * torch.log(p.clamp_min(1e-12))).sum(-1) / math.log(max(N, 2))
+        heat = p.reshape(B, Cn, HEAT_GRID, k, HEAT_GRID, k).sum((3, 5)).reshape(B, Cn, HEAT_GRID * HEAT_GRID)
+    return dict(q=q, kappa=kappa, p=p, m_soft=m_soft, m_hard=m_hard, H=H, heat=heat)
+
+
+class CorrAdapter(nn.Module):
+    """Residual adapter A of corr: learned_aux (spec §2.9): one pre-norm block [self-attention within a frame -> FFN]
+    on the frozen Phi tokens (d_feat), shared by the key and the current side (and both views). The attention's out_proj
+    and the FFN's fc2 (weights and biases) start at 0, so A(X) = X exactly at init.                 # FABLE-REVIEW"""
+
+    def __init__(self, d: int, heads: int, dropout: float = ADAPTER_DROPOUT):
+        super().__init__()
+        d, heads = int(d), int(heads)
+        if d % heads:
+            heads = math.gcd(d, heads)
+        self.norm_a = nn.LayerNorm(d)
+        self.attn = nn.MultiheadAttention(d, heads, dropout=dropout, batch_first=True)
+        self.norm_f = nn.LayerNorm(d)
+        self.ffn = Mlp(in_features=d, hidden_features=4 * d, out_features=d, act_layer=nn.GELU, drop=dropout)
+        with torch.no_grad():
+            for lin in (self.attn.out_proj, self.ffn.fc2):
+                lin.weight.zero_()
+                if lin.bias is not None:
+                    lin.bias.zero_()
+
+    def forward(self, X: torch.Tensor) -> torch.Tensor:
+        """X (N, L, d) -> (N, L, d): the frames are the batch (attention within each frame)."""
+        h = self.norm_a(X)
+        X = X + self.attn(h, h, h, need_weights=False)[0]
+        return X + self.ffn(self.norm_f(X))
+
+
+class Correspondence(nn.Module):
+    """v11.1 explicit correspondence on frozen Phi tokens (spec §2.9; see the module docstring).
+    keys(X_key, F_hat, kinds) once per prompt -> forward(X_cur, keys, g) per call -> dict(r (B, C, D), q, p, kappa,
+    m_soft, m_hard, H, heat). aux_loss(q, kappa, target) is the auxiliary correspondence loss of learned_aux."""
+
+    def __init__(self, d_feat: int, d_out: int, *, mode: str = 'frozen', tau: float = 0.05, alpha: float = 8.0,
+                 omega: str = 'soft', hard_thr: float = 0.25, gate_input: bool = False, heads: int = 8,
+                 n_kinds: int = N_KINDS):
+        super().__init__()
+        if mode not in ('frozen', 'learned_aux'):
+            raise ValueError(f"Correspondence mode must be 'frozen' or 'learned_aux', got {mode!r}")
+        if omega not in ('soft', 'hard'):
+            raise ValueError(f"omega must be 'soft' or 'hard', got {omega!r}")
+        self.mode = mode
+        self.tau, self.alpha, self.omega, self.hard_thr = float(tau), float(alpha), omega, float(hard_thr)
+        self.gate_input = bool(gate_input)
+        self.n_kinds = int(n_kinds)
+        self.adapter = CorrAdapter(int(d_feat), int(heads)) if mode == 'learned_aux' else None
+        n_in = 2 * 4 * len(FOURIER_FREQS) + 2 + HEAT_GRID * HEAT_GRID + self.n_kinds + int(self.gate_input)
+        self.mlp_r = Mlp(in_features=n_in, hidden_features=int(d_out), out_features=int(d_out), act_layer=nn.GELU)
+        for G in sorted(set(C.CORR_GRID.values())):
+            self.register_buffer(f'centres{G}', torch.as_tensor(KF.patch_centres(G), dtype=torch.float32),
+                                 persistent=False)
+
+    def centres(self, grid: int) -> torch.Tensor:
+        buf = getattr(self, f'centres{int(grid)}', None)
+        return buf if buf is not None else torch.as_tensor(KF.patch_centres(int(grid)), dtype=torch.float32)
+
+    def _grad_ctx(self):
+        """frozen: no gradient anywhere before MLP_r; learned_aux: the ambient grad mode (the adapter trains)."""
+        return contextlib.nullcontext() if self.adapter is not None else torch.no_grad()
+
+    def _unit(self, X: torch.Tensor) -> torch.Tensor:
+        """Frozen tokens -> (adapter under the ambient autocast) -> L2-normalised float32 tokens."""
+        if self.adapter is not None:
+            X = self.adapter(X)
+        with torch.autocast(device_type=X.device.type, enabled=False):
+            return F.normalize(X.float(), dim=-1, eps=EPS)
+
+    def keys(self, X_key: torch.Tensor, F_hat: Optional[torch.Tensor], kinds: torch.Tensor) -> dict:
+        """Prompt side: X_key (C, N_k, d_feat) frozen key tokens, F_hat (C, N_k) max-normalised footprint or None
+        (uniform omega), kinds (C,) -> dict(Kn (C, N_k, d) unit tokens (adapted under learned_aux), omega (C, N_k),
+        kinds, C, N, grid)."""
+        Cn, N = int(X_key.shape[0]), int(X_key.shape[1])
+        grid = int(round(math.sqrt(N)))
+        if grid * grid != N:
+            raise ValueError(f'{N} key tokens are not a square grid')
+        with self._grad_ctx():
+            Kn = self._unit(X_key)
+        omega = omega_from_footprint(F_hat, N, alpha=self.alpha, mode=self.omega, thr=self.hard_thr, C=Cn,
+                                     device=X_key.device)
+        return dict(Kn=Kn, omega=omega, kinds=kinds, C=Cn, N=N, grid=grid)
+
+    def correspond(self, X_cur: torch.Tensor, keys: dict) -> Dict[str, torch.Tensor]:
+        """X_cur (B, N_c, d_feat) frozen current tokens (N_c = N_k: the same corr grid) -> corr_stats dict."""
+        if int(X_cur.shape[1]) != int(keys['N']):
+            raise ValueError(f'current tokens {int(X_cur.shape[1])} != key tokens {keys["N"]} (one corr grid)')
+        with self._grad_ctx():
+            Qn = self._unit(X_cur)
+            q = dual_softmax_q(Qn, keys['Kn'], keys['omega'], self.tau,
+                               checkpoint=self.adapter is not None and torch.is_grad_enabled())
+            return corr_stats(q, self.centres(keys['grid']), keys['grid'])
+
+    def readout(self, st: Dict[str, torch.Tensor], kinds: torch.Tensor, g: Optional[torch.Tensor]) -> torch.Tensor:
+        """r_c = MLP_r([Fourier_8(m_soft); Fourier_8(m_hard); kappa; H; heat49; one-hot(kind) (; g)]) (B, C, D)."""
+        B, Cn = st['kappa'].shape
+        oh = F.one_hot(kinds, self.n_kinds).float()[None].expand(B, -1, -1)
+        parts = [fourier2d(st['m_soft']), fourier2d(st['m_hard']), st['kappa'].clamp(0.0, 1.0)[..., None],
+                 st['H'][..., None], st['heat'], oh]
+        if self.gate_input:
+            parts.append(g.float()[None, :, None].expand(B, -1, 1))
+        x = torch.cat([t.float() for t in parts], -1)
+        return self.mlp_r(x.to(self.mlp_r.fc1.weight.dtype))
+
+    def forward(self, X_cur: torch.Tensor, keys: dict, g: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+        st = self.correspond(X_cur, keys)
+        st['r'] = self.readout(st, keys['kinds'], g)
+        return st
+
+    @staticmethod
+    def aux_loss(q: torch.Tensor, kappa: torch.Tensor, target: torch.Tensor, valid: Optional[torch.Tensor] = None,
+                 eps: float = CORR_LOSS_EPS) -> torch.Tensor:
+        """Auxiliary correspondence loss (spec §2.9): q (B, C, N), kappa (B, C), target (B, C) long patch u* on the corr
+        grid (-1 = no label), valid (B, C) bool or None -> mean over the labelled entries of -log(q_u* / kappa + eps);
+        a graph-connected 0 without any label (numpy twin keyframes.aux_loss_np)."""
+        t = target.to(device=q.device, dtype=torch.long)
+        ok = t >= 0
+        if valid is not None:
+            ok = ok & valid.to(device=q.device, dtype=torch.bool)
+        if not bool(ok.any()):
+            return q.sum() * 0.0
+        with torch.autocast(device_type=q.device.type, enabled=False):
+            qt = q.float().gather(-1, t.clamp_min(0)[..., None])[..., 0]
+            pt = qt / kappa.float().clamp_min(EPS)
+            return -torch.log(pt[ok] + float(eps)).mean()
+
+
 class PerceiverReadout(nn.Module):
     def __init__(self, n_queries: int, n_layers: int, d: int, d_ctx: int, heads: int = 8, dropout: float = 0.1):
         super().__init__()
@@ -374,15 +603,25 @@ class SlowPathway(nn.Module):
         self.explicit = cfg['explicit_readout'] == 'on'
         self.wrist = C.wrist_view(cfg)
         self.n_slots = int(cfg['explicit_max'])
+        self.corr_mode = cfg['corr']
+        self.v110 = self.corr_mode == 'learned'              # corr: learned = the v11.0 readout, unchanged
         self.tokenizer = KeyFrameTokenizer(d_feat, dm, footprint=self.footprint)
         self.gate = (CandidateGate(d_feat, bias0=float(cfg['cand_gate_bias0'])) if C.cand_gate_enabled(cfg)
                      else None)
         rope = (TaskCoordRoPE(dm // H, int(cfg['matcher_d_rope']), float(cfg['rope_period_min']),
                               float(cfg['rope_period_max'])) if cfg['matcher_rope'] == 'on' else None)
         self.matcher = Matcher(int(cfg['matcher_layers']), dm, H, rope, dropout)
+        # matcher_init zero_residual (spec §2.9): no random draw, so every module built after it initialises as before
+        self.n_zero_residual = zero_residual_(self.matcher) if cfg['matcher_init'] == 'zero_residual' else 0
         self.readout = (DualSoftmaxReadout(self.d_model, tau0=float(cfg['dual_softmax_tau']),
                                            alpha0=float(cfg['footprint_alpha0']), beta0=float(cfg['footprint_beta0']),
-                                           footprint=self.footprint) if self.explicit else None)
+                                           footprint=self.footprint) if (self.explicit and self.v110) else None)
+        # v11.1: built where the v11.0 readout was (corr: learned keeps v11.0's construction order and RNG draws)
+        self.corr = (Correspondence(d_feat, self.d_model, mode=self.corr_mode, tau=float(cfg['corr_tau']),
+                                    alpha=float(cfg['corr_alpha']) if self.footprint else 0.0, omega=cfg['corr_omega'],
+                                    hard_thr=float(cfg['corr_hard_thr']),
+                                    gate_input=cfg['readout_gate_input'] == 'on', heads=H)
+                     if (self.explicit and not self.v110) else None)
         self.perceiver = PerceiverReadout(int(cfg['perceiver_queries']), int(cfg['perceiver_layers']), self.d_model,
                                           dm, heads=perceiver_heads, dropout=dropout)
         if C.gates_learnable(cfg):
@@ -425,19 +664,64 @@ class SlowPathway(nn.Module):
         out['bias_tok'] = log_g.float().repeat_interleave(Np)
         return out
 
+    def corr_view(self, X, F_hat, kinds, cand, pos) -> dict:
+        """One view of the v11.1 explicit path's prompt side (corr frozen / learned_aux): X (C_e, N, d_feat) frozen key
+        tokens at corr_input, F_hat (C_e, N) max-normalised footprints or None (uniform omega: wrist, footprint_prior
+        off), kinds (C_e,), cand (C_e,) candidate indices (into the prompt's candidate list), pos (C_e,) positions in the
+        view's frame list (agentview: = cand; wrist: into the wrist frames) -> dict(keys (Correspondence.keys), kinds,
+        cand, cand_t, pos, C, N)."""
+        Ce, N = int(X.shape[0]), int(X.shape[1])
+        dev = X.device
+        out = dict(C=Ce, N=N, kinds=kinds, cand=np.asarray(cand, np.int64).reshape(-1),
+                   pos=np.asarray(pos, np.int64).reshape(-1),
+                   cand_t=torch.as_tensor(np.asarray(cand, np.int64).reshape(-1), device=dev, dtype=torch.long))
+        if F_hat is not None and tuple(F_hat.shape) != (Ce, N):
+            raise ValueError(f'footprints {tuple(F_hat.shape)} for {Ce} key frames of {N} tokens')
+        out['keys'] = self.corr.keys(X, F_hat, kinds) if Ce > 0 else None
+        return out
+
+    def _corr_touch(self, ref: torch.Tensor) -> torch.Tensor:
+        """0 x (sum of the trainable correspondence parameters): a view without explicit candidates keeps them in the
+        graph (DDP)."""
+        params = [p for p in self.corr.parameters() if p.requires_grad]
+        if not params:
+            return ref.new_zeros(())
+        return sum(p.sum() for p in params).to(ref.dtype) * 0.0
+
+    def _corr_slots(self, kf: dict, v: int, key: str, cur_corr, B: int, ref: torch.Tensor, timed):
+        """v11.1 explicit slots of view v: Correspondence on the frozen tokens at corr_input (cur_corr[key]) against the
+        view's explicit key frames (kf['corr']['views'][v]); slots by select_explicit (kappa g per kind, the random
+        summary kappa-weighted). -> (slots (B, explicit_max, D), trace pieces)."""
+        corr = kf.get('corr') or {}
+        cv = (corr.get('views') or [None, None])[v]
+        Xc = None if cur_corr is None else cur_corr.get(key)
+        if cv is None or cv['C'] == 0 or Xc is None:
+            slots = ref.new_zeros(B, self.n_slots, self.d_model) + self._corr_touch(ref)
+            return slots, dict(corr_C=0 if cv is None else int(cv['C']),
+                               corr_pos=None if cv is None else cv['pos'])
+        g_v = kf['g'][cv['cand_t']]
+        with timed('corr'):
+            out = self.corr(Xc, cv['keys'], g_v)
+            slots, valid, chosen = select_explicit(cv['kinds'], out['kappa'], g_v, out['r'])
+            # every correspondence parameter stays in the graph even when no slot selects a candidate (DDP)
+            slots = slots + out['r'].sum() * 0.0
+        return slots, dict(kappa=out['kappa'], m=out['m_soft'], m_hard=out['m_hard'], H=out['H'], q=out['q'],
+                           heat=out['heat'], valid=valid, chosen=chosen, corr_pos=cv['pos'], corr_C=int(cv['C']))
+
     # ------------------------------------------------------------------------------------------- current side
     def forward(self, kf: dict, cur: Dict[str, Optional[torch.Tensor]], p_t, *, want_weights: bool = False,
-                timer=None) -> dict:
+                timer=None, cur_corr: Optional[Dict[str, Optional[torch.Tensor]]] = None) -> dict:
         """kf = the compiled prompt side (KSP11ObsEncoder._compile_keyframes): views [agentview, wrist] of prompt_view
-        dicts + g (C,), wrist_idx (C_W,) candidate index of every wrist frame; cur = dict(A=(B, 196, d_feat),
-        W=(B, 196, d_feat) or None) frozen Phi tokens of the current frames; p_t (B,) or None.
+        dicts + g (C,), wrist_idx (C_W,) candidate index of every wrist frame (+ corr: the corr_view dicts of the v11.1
+        explicit path); cur = dict(A=(B, 196, d_feat), W=(B, 196, d_feat) or None) frozen Phi tokens of the current
+        frames; p_t (B,) or None; cur_corr = dict(A=, W=) frozen tokens of the current frames at corr_input (v11.1).
         -> dict(Z (B, K_s, D) gated, R (B, 2 explicit_max, D) gated, per-view trace pieces). timer(name) = an optional
-        context manager factory (the encoder's step-time profiler: 'matcher', 'readout')."""
+        context manager factory (the encoder's step-time profiler: 'matcher', 'readout', 'corr')."""
         timed = timer if timer is not None else (lambda name: contextlib.nullcontext())
         g1, g2 = self.gammas()
         views = []
         ctx = []
-        need = want_weights or self.explicit
+        need = want_weights or (self.explicit and self.v110)    # v11.0: a_hat needs the last block's attention mass
         for v, key in ((0, 'A'), (1, 'W')):
             X = cur.get(key)
             if X is None:
@@ -452,7 +736,10 @@ class SlowPathway(nn.Module):
             ctx.append(Qp)
             info = dict(C=pv['C'], N_p=pv['N_p'], mass=mass, kappa=None, m=None, valid=None, chosen=None)
             B = int(Qp.shape[0])
-            if self.explicit and pv['C'] > 0:
+            if self.corr is not None:                           # v11.1 explicit path (corr frozen / learned_aux)
+                slots, cinfo = self._corr_slots(kf, v, key, cur_corr, B, Qp, timed)
+                info.update(cinfo)
+            elif self.explicit and pv['C'] > 0:                 # v11.0 (corr: learned), unchanged
                 g_v = kf['g'] if v == 0 else kf['g'][kf['wrist_idx']]
                 a_hat = None
                 if mass is not None:     # one max per row over every candidate patch: the mass stays gate-weighted
@@ -476,5 +763,6 @@ class SlowPathway(nn.Module):
 
 
 __all__ = ['N_KINDS', 'fourier2d', 'max_normalise', 'KeyFrameTokenizer', 'CandidateGate', 'attention_mass',
-           'MatcherBlock', 'Matcher',
-           'select_explicit', 'DualSoftmaxReadout', 'PerceiverReadout', 'SlowPathway']
+           'MatcherBlock', 'Matcher', 'residual_outputs', 'zero_residual_',
+           'select_explicit', 'DualSoftmaxReadout', 'omega_from_footprint', 'dual_softmax_q', 'corr_stats',
+           'CorrAdapter', 'Correspondence', 'PerceiverReadout', 'SlowPathway']

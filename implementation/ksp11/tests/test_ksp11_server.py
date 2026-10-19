@@ -38,7 +38,8 @@ from ksp11 import config as C11  # noqa: E402
 from ksp11 import keyframes as KF  # noqa: E402
 from ksp11 import spatial as SP  # noqa: E402
 from ksp11 import trace as TR  # noqa: E402
-from ksp11.matcher import (DualSoftmaxReadout, SlowPathway, attention_mass, select_explicit)  # noqa: E402
+from ksp11.matcher import (CorrAdapter, Correspondence, DualSoftmaxReadout, SlowPathway, attention_mass,  # noqa: E402
+                           omega_from_footprint, residual_outputs, select_explicit)
 from ksp11.policy import KSP11ObsEncoder, KSP11Policy  # noqa: E402
 
 D = 192
@@ -390,31 +391,187 @@ def make_kf(slow, grid, d_feat=32, kinds_list=KINDS10, seed=0):
     return dict(views=[vA, vW], g=gg, log_g=log_g, wrist_idx=widx, kinds=kinds)
 
 
+def make_corr(slow, kf, kinds_list=KINDS10, d_feat=32, grid=28, seed=1):
+    """kf + the v11.1 explicit path's prompt side (corr_view per view): agentview key frames of the CORR_KINDS
+    candidates with random footprints, wrist key frames of the corr candidates among the wrist frames (uniform omega)."""
+    g = torch.Generator().manual_seed(seed)
+    kinds = kf['kinds']
+    N = grid * grid
+    cand = [j for j, k in enumerate(kinds_list) if k in KF.CORR_KINDS]
+    F_ = torch.rand(len(cand), N, generator=g)
+    vA = slow.corr_view(torch.randn(len(cand), N, d_feat, generator=g), F_ / F_.amax(-1, keepdim=True), kinds[cand],
+                        cand, cand)
+    widx = kf['wrist_idx'].tolist()
+    wpos = [i for i, j in enumerate(widx) if kinds_list[j] in KF.CORR_KINDS]
+    wc = [widx[i] for i in wpos]
+    vW = slow.corr_view(torch.randn(len(wc), N, d_feat, generator=g), None, kinds[wc], wc, wpos)
+    return dict(kf, corr=dict(views=[vA, vW]))
+
+
+@pytest.mark.parametrize('corr', ['learned', 'frozen'])
 @pytest.mark.parametrize('grid', [14, 7])
-def test_slow_pathway_shapes_c10_zero_gates_and_budget_branch(grid):
-    slow, cfg = _slow(dict(gate_init='zero'))       # legacy tanh gates
+def test_slow_pathway_shapes_c10_zero_gates_and_budget_branch(grid, corr):
+    slow, cfg = _slow(dict(gate_init='zero', corr=corr))       # legacy tanh gates
     kf = make_kf(slow, grid)
     assert kf['views'][0]['C'] == 10 and kf['views'][1]['C'] == 4 and kf['views'][0]['N_p'] == grid * grid
     assert torch.allclose(kf['g'], torch.sigmoid(torch.tensor(-2.0)).expand(10))       # b_g = -2, zero-init last layer
     cur = dict(A=torch.randn(B, 196, 32), W=torch.randn(B, 196, 32))
+    cur_corr = None
+    n_a = n_w = None
+    if corr == 'learned':                                   # v11.0: the readout over every candidate
+        assert slow.readout is not None and slow.corr is None and slow.n_zero_residual == 0
+        n_a, n_w = 10, 4
+    else:                                                   # v11.1: CORR_KINDS only (no first / last), 28 x 28 grid
+        assert slow.readout is None and isinstance(slow.corr, Correspondence) and slow.corr.adapter is None
+        kf = make_corr(slow, kf)
+        cur_corr = dict(A=torch.randn(B, 784, 32), W=torch.randn(B, 784, 32))
+        n_a, n_w = 8, 4
     p_t = torch.tensor([0.0, 0.7, 1.9])
     with torch.no_grad():
-        res = slow(kf, cur, p_t)
+        res = slow(kf, cur, p_t, cur_corr=cur_corr)
     assert res['Z'].shape == (B, 4, 48) and res['R'].shape == (B, 10, 48)
     assert float(res['Z'].abs().max()) == 0.0 and float(res['R'].abs().max()) == 0.0         # tanh(0) = 0 (P7)
     va, vw = res['views']
-    assert va['kappa'].shape == (B, 10) and vw['kappa'].shape == (B, 4)
+    assert va['kappa'].shape == (B, n_a) and vw['kappa'].shape == (B, n_w)
     for v in (va, vw):
         assert float(v['kappa'].min()) >= 0.0 and float(v['kappa'].max()) <= 1.0
         assert float(v['m'].min()) >= 0.0 and float(v['m'].max()) <= 1.0
+        if corr == 'frozen':
+            assert v['m_hard'].shape == v['m'].shape and float(v['H'].min()) >= 0.0 and float(v['H'].max()) <= 1.0
+            assert v['q'].shape == (B, v['corr_C'], 784) and torch.allclose(v['heat'].sum(-1), torch.ones(B, v['corr_C']))
     assert va['valid'].all() and vw['valid'][:, :2].all() and not vw['valid'][:, 2:].any()   # wrist: grasp / release
     with torch.no_grad():
         slow.a_1.fill_(0.3)
         slow.a_2.fill_(0.3)
-        res = slow(kf, cur, p_t)
+        res = slow(kf, cur, p_t, cur_corr=cur_corr)
     assert float(res['Z'].abs().max()) > 0 and float(res['R'][:, :5].abs().min()) > 0
     assert float(res['R'][:, 5 + 2:].abs().max()) == 0.0          # wrist transit / random slots stay empty
     assert torch.allclose(res['gammas'][0], torch.tanh(torch.tensor(0.3)))
+    if corr == 'frozen':                                    # no current tokens at corr_input -> empty explicit slots
+        with torch.no_grad():
+            res0 = slow(kf, cur, p_t)
+        assert float(res0['R'].abs().max()) == 0.0 and float(res0['Z'].abs().max()) > 0
+
+
+def _corr(mode='frozen', d_feat=32, d=48, **kw):
+    torch.manual_seed(0)
+    return Correspondence(d_feat, d, mode=mode, heads=4, **kw).eval()
+
+
+KINDS4 = torch.as_tensor([KF.type_index(k) for k in ('grasp', 'release', 'transit_start', 'random')])
+
+
+def test_correspondence_matches_the_numpy_twin_and_the_frozen_path_has_no_grad():
+    co = _corr('frozen', tau=0.05, alpha=8.0)
+    g = torch.Generator().manual_seed(3)
+    Xk = torch.randn(4, 784, 32, generator=g)
+    Xc = torch.randn(2, 784, 32, generator=g).requires_grad_(True)
+    F_ = torch.rand(4, 784, generator=g)
+    F_hat = F_ / F_.amax(-1, keepdim=True)
+    keys = co.keys(Xk, F_hat, KINDS4)
+    out = co(Xc, keys, torch.full((4,), 0.3))
+    q_np = KF.dual_softmax_q_np(Xc.detach().numpy(), Xk.numpy(), KF.omega_np(F_hat.numpy(), 784, 8.0), 0.05)
+    st = KF.corr_stats_np(q_np)
+    assert out['q'].shape == (2, 4, 784) and np.allclose(out['q'].numpy(), q_np, atol=1e-5)
+    for k in ('kappa', 'm_soft', 'm_hard', 'H', 'heat'):
+        assert np.allclose(out[k].numpy(), st[k], atol=1e-4), k
+    assert out['r'].shape == (2, 4, 48) and out['heat'].shape == (2, 4, 49) and keys['grid'] == 28
+    assert not out['q'].requires_grad and not keys['Kn'].requires_grad and out['r'].requires_grad
+    out['r'].sum().backward()
+    assert Xc.grad is None and all(p.grad is not None for p in co.mlp_r.parameters())
+    assert co.adapter is None and {n.split('.')[0] for n, _ in co.named_parameters()} == {'mlp_r'}
+    assert co.mlp_r.fc1.in_features == 2 * 32 + 1 + 1 + 49 + len(KF.KINDS)                  # g is not an input
+    assert _corr('frozen', gate_input=True).mlp_r.fc1.in_features == co.mlp_r.fc1.in_features + 1
+    assert torch.allclose(omega_from_footprint(None, 784, alpha=8.0, C=3), torch.full((3, 784), 1 / 784))
+    hard = omega_from_footprint(F_hat, 784, alpha=8.0, mode='hard', thr=0.25)
+    assert torch.allclose(hard, torch.as_tensor(KF.omega_np(F_hat.numpy(), 784, 8.0, 'hard', 0.25), dtype=torch.float32))
+    assert torch.allclose(keys['omega'], torch.as_tensor(KF.omega_np(F_hat.numpy(), 784, 8.0), dtype=torch.float32),
+                          atol=1e-6)
+    with pytest.raises(ValueError):
+        co(torch.randn(2, 196, 32), keys)                                # current and key grids differ
+
+
+def test_correspondence_adapter_is_the_identity_at_init():
+    fz, la = _corr('frozen'), _corr('learned_aux')
+    la.mlp_r.load_state_dict(fz.mlp_r.state_dict())
+    assert isinstance(la.adapter, CorrAdapter)
+    assert all(float(lin.weight.abs().max()) == 0.0 for lin in (la.adapter.attn.out_proj, la.adapter.ffn.fc2))
+    g = torch.Generator().manual_seed(4)
+    Xk, Xc = torch.randn(4, 196, 32, generator=g), torch.randn(2, 196, 32, generator=g)
+    assert torch.equal(la.adapter(Xc), Xc)
+    a = fz(Xc, fz.keys(Xk, None, KINDS4), torch.ones(4))
+    b = la(Xc, la.keys(Xk, None, KINDS4), torch.ones(4))
+    for k in ('q', 'kappa', 'm_soft', 'm_hard', 'H', 'heat', 'r'):
+        assert torch.allclose(a[k], b[k], atol=1e-6), k
+    assert b['q'].requires_grad and not a['q'].requires_grad
+
+
+def test_correspondence_exact_match_recovers_u_star():
+    """Key patch v* of candidate 2 = current patch u* of row 1 and omega one-hot at v* (hard mask): argmax q = u*,
+    kappa ~ 1 at a small tau, m_hard = the centre of u*."""
+    co = Correspondence(64, 48, mode='frozen', tau=0.01, omega='hard', hard_thr=0.25, heads=4).eval()
+    g = torch.Generator().manual_seed(5)
+    Xc, Xk = torch.randn(2, 784, 64, generator=g), torch.randn(3, 784, 64, generator=g)
+    u_star, v_star = 17 * 28 + 5, 3 * 28 + 20
+    Xk[2, v_star] = Xc[1, u_star]
+    F_hat = torch.zeros(3, 784)
+    F_hat[2, v_star] = 1.0
+    keys = co.keys(Xk, F_hat, KINDS4[:3])
+    assert float(keys['omega'][2, v_star]) == 1.0 and torch.allclose(keys['omega'][0], torch.full((784,), 1 / 784))
+    out = co(Xc, keys, torch.ones(3))
+    assert int(out['q'][1, 2].argmax()) == u_star and float(out['kappa'][1, 2]) > 0.99
+    assert torch.allclose(out['m_hard'][1, 2], torch.as_tensor(KF.patch_centres(28)[u_star], dtype=torch.float32))
+    assert float(out['H'][1, 2]) < 0.02
+
+
+def test_aux_loss_decreases_on_a_gradient_step_through_the_adapter():
+    co = _corr('learned_aux').train()
+    g = torch.Generator().manual_seed(6)
+    Xk, Xc = torch.randn(4, 196, 32, generator=g), torch.randn(3, 196, 32, generator=g)
+    tgt = torch.randint(0, 196, (3, 4), generator=g)
+    tgt[0, 1] = -1
+
+    def loss():
+        out = co(Xc, co.keys(Xk, None, KINDS4), torch.ones(4))
+        return Correspondence.aux_loss(out['q'], out['kappa'], tgt), out
+    l0, out = loss()
+    assert np.isclose(float(l0), KF.aux_loss_np(out['q'].detach().numpy(), tgt.numpy()), rtol=1e-4)
+    l0.backward()
+    assert all(p.grad is None for p in co.mlp_r.parameters())           # the aux loss does not reach MLP_r
+    params = [p for p in co.adapter.parameters() if p.grad is not None]
+    gn = torch.sqrt(sum((p.grad.double() ** 2).sum() for p in params))
+    assert float(gn) > 0 and float(co.adapter.ffn.fc2.weight.grad.abs().max()) > 0
+    with torch.no_grad():
+        for p in params:
+            p -= (0.02 * p.grad / gn).to(p.dtype)
+    l1, _ = loss()
+    assert float(l1) < float(l0), (float(l0), float(l1))
+    z = Correspondence.aux_loss(out['q'], out['kappa'], torch.full((3, 4), -1))
+    assert float(z) == 0.0 and z.requires_grad
+    v = torch.ones(3, 4, dtype=torch.bool)
+    v[:, 0] = False
+    assert np.isclose(float(Correspondence.aux_loss(out['q'], out['kappa'], tgt, v)),
+                      KF.aux_loss_np(out['q'].detach().numpy(), np.where(v.numpy(), tgt.numpy(), -1)), rtol=1e-4)
+
+
+def test_matcher_zero_residual_is_the_identity_at_init():
+    slow, _ = _slow(dict(matcher_init='zero_residual'))
+    assert slow.n_zero_residual == 4 * len(slow.matcher.blocks)
+    for blk in slow.matcher.blocks:
+        assert all(float(lin.weight.abs().max()) == 0.0 and float(lin.bias.abs().max()) == 0.0
+                   for lin in residual_outputs(blk))
+    g = torch.Generator().manual_seed(7)
+    K, Q = torch.randn(3, 49, 64, generator=g), torch.randn(2, 196, 64, generator=g)
+    keys = slow.matcher.encode_keys(K)
+    assert torch.equal(keys['final'], K) and all(torch.equal(m, K) for m in keys['mids'])
+    with torch.no_grad():
+        Qp, mass = slow.matcher(Q, keys, p_q=torch.tensor([0.1, 0.9]), p_k=torch.linspace(0, 2, 3 * 49),
+                                logit_bias=torch.zeros(3 * 49), last_weights=True)
+    assert torch.equal(Qp, Q) and mass.shape == (2, 3 * 49)             # the attention itself is still computed
+    d, _ = _slow(dict(matcher_init='default'))
+    assert d.n_zero_residual == 0 and float(d.matcher.blocks[0].ffn.fc2.weight.abs().max()) > 0
+    lr, _ = _slow(dict(corr='learned', matcher_init='zero_residual'))  # corr: learned forces matcher_init default
+    assert lr.n_zero_residual == 0 and lr.readout is not None
 
 
 def test_dual_softmax_recovers_an_identity_correspondence():
@@ -753,8 +910,9 @@ def test_optimizer_groups_cover_every_parameter_once():
     s = enc.ksp11_slow
     gates = (s.a_1, s.a_2) if s.gated else ()                 # zero_weight: a_1 / a_2 are constant buffers
     assert s.gated or ('ksp11_slow.a_1' not in dict(enc.named_parameters()))
-    for p in gates + (s.readout.log_tau, s.readout.alpha, s.readout.beta, s.perceiver.queries,
-                      s.tokenizer.E_type.weight, s.tokenizer.E_view.weight, s.gate.mlp[-1].bias):
+    ro = (s.readout.log_tau, s.readout.alpha, s.readout.beta) if s.readout is not None else ()   # corr: learned only
+    for p in gates + ro + (s.perceiver.queries, s.tokenizer.E_type.weight, s.tokenizer.E_view.weight,
+                           s.gate.mlp[-1].bias):
         assert id(p) in no_decay
     assert id(s.tokenizer.W_in.weight) not in no_decay
     from behavior_prompting.train_network.utils.training_utils import validate_optimizer_parameters
