@@ -301,8 +301,9 @@ def keyframe_block(qpos, read_frames: Callable, *, delta: float, seed, src_map=N
     of default_chunk_frames).                                                                         # FABLE-REVIEW
     v11.1b: events = dict(rule, open_frac, min_dwell) of the gripper-event rule (ksp11.config.event_config of the
     encoder config; training: the workspace data config, evaluation: attach_keyframes); None = EVENTS_V110 (the
-    pre-v11.1b events). Every block records it: event_rule (4,) float64 = keyframes.event_rule_record(rule, delta,
-    open_frac, min_dwell); the encoder refuses a block whose record is not its own rule."""
+    pre-v11.1b events: a caller that passes no rule gets the old events, and a v11_1 encoder refuses them loudly).
+    Every block records it: event_rule (4,) float64 = keyframes.event_rule_record(rule, delta, open_frac, min_dwell);
+    the encoder refuses a block whose record is not its own rule.                                   # FABLE-REVIEW"""
     ev = events_dict(events)
     events = source_events(qpos, delta, rule=ev['rule'], open_frac=ev['open_frac'], min_dwell=ev['min_dwell'],
                            command=command)

@@ -200,7 +200,8 @@ class DemoLabels:
         none -> T - 1 (the object does not move again: its destination is where it is); else the first t1 > t0 with
         window steps of rest, moving[t1 .. t1 + window - 1] all False (clamped at the demo's end: a rest that runs into
         the end counts) -> t1; none -> T - 1. A hover shorter than `window` inside a motion is no rest. NaN positions
-        count as not moving. Pure numpy, O(T) per object (tables cached per (window, eps))."""
+        count as not moving (an unknown object is no destination evidence; px_at then gives NaN / invisible anyway).
+        Pure numpy, O(T) per object (tables cached per (window, eps)).                               # FABLE-REVIEW"""
         s = int(self._steps(int(step)))
         moving, rest_ok = self._rest_tables(window, eps)
         T = self.T

@@ -124,7 +124,9 @@ def pair_filter(events: Sequence[Tuple[int, str]], min_dwell: int) -> List[Tuple
     """v11_1 pair filter on the ONSET steps: repeatedly, scanning from the earliest, drop an adjacent pair (event_i,
     event_i+1) of opposite kinds whose onsets differ by < min_dwell steps (a re-grip = (release, grasp), a failed /
     bounced grasp = (grasp, release)); after a removal the scan restarts from the first event (a removal can make two
-    new neighbours). min_dwell 0 = no filter. Removing adjacent opposite pairs keeps the alternation."""
+    new neighbours). min_dwell 0 = no filter. Removing adjacent opposite pairs keeps the alternation.
+    Onset-to-onset includes the movement itself: a full 10-step close held 4 steps is 14 steps apart (kept at the
+    default 10), a 3-step bounce held 4 steps 7 (dropped); event_rule_stats shows the raw pairs.      # FABLE-REVIEW"""
     ev = [(int(s), str(k)) for s, k in events]
     m = int(min_dwell)
     if m <= 0:
@@ -441,7 +443,9 @@ def footprints(Wp_change, cands: Sequence[dict], phase, floor_rel: float = 0.1, 
     after the sum-normalisation this equals clamping the index), assigned by footprint_source (grasp / release too);
     NO floor (floor_rel is ignored in both v11.1 modes); a candidate without a source run, or whose source footprint
     has no change -> uniform 1 / P.
-    mode 'v11_0' (corr: learned = v11.0 exactly): the v11.0 rule (_footprints_v110)."""
+    mode 'v11_0' (corr: learned = v11.0 exactly): the v11.0 rule (_footprints_v110).
+    The function's default mode follows the config default footprint_rule (v11_1b); the encoder always passes its
+    footprint_rule explicitly.                                                                       # FABLE-REVIEW"""
     if mode == 'v11_0':
         return _footprints_v110(Wp_change, cands, phase, floor_rel, n_patches)
     if mode not in ('v11_1b', 'v11_1'):

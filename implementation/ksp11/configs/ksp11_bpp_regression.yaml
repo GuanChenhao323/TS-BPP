@@ -3,6 +3,7 @@
 # off; the L2 block is overridden (allow_l2_override: True, ablations only). No world branch, no augmentation / partner
 # / masks, trained from scratch like bpp_r1_regression (same batch stream). Must reproduce BPP R1 numerically through
 # KSP11ObsEncoder / KSP11Policy (tools/ksp11/checks/k11_regression.py bpp: same global cond and loss, fp32 1e-6 / bf16 2e-2).
+# No v11 / v11.1 / v11.1b key is pinned here (slow off: they are unused; test_configs: encoder = ksp10's + 2 keys). # FABLE-REVIEW
 name: ksp11_bpp_regression
 stage: 1
 encoder:

@@ -335,8 +335,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         if blk is None:
             raise ValueError(f'ksp11 slow pathway needs prompt metadata {KF_META!r} (ksp11.data.KSP11Dataset at '
                              'training, ksp11.eval.attach_keyframes at evaluation)')
-        if blk.get('event_rule') is not None:            # v11.1b: one event rule for training and evaluation
-            ev = self.event_rule
+        if blk.get('event_rule') is not None:            # v11.1b: one event rule for training and evaluation;
+            ev = self.event_rule                         # blocks without the record (older callers) pass  # FABLE-REVIEW
             KF.check_event_rule(_np(blk['event_rule'], 1), ev['rule'], self.kf_grip_delta, ev['open_frac'],
                                 ev['min_dwell'])
         out = dict(steps=_np(blk['steps'], 1).astype(np.int64), kind=_np(blk['kind'], 1).astype(np.int64),
