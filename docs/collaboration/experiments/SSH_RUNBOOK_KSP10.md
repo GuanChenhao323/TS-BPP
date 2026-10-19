@@ -571,6 +571,41 @@ rows `ksp11_corr_px_dst / _vis_dst`). Grasp / transit_start are unchanged. Actio
    release / transit_end p_hit at run_start BELOW today's (0.23–0.30), say so at once; Screen A continues unless I stop it.
 6. The alive rule (clean ≥ 57.2 AND κ events ≥ 3× random) and the ws6 × 7 ep hand-off stand for F224 / A.
 
+**Fable 2026-10-19 12:50 PDT on 66d8899 (F448 stopped, F224 early reading, width traces, labels, relational baselines, plate).**
+1. **Width traces: thank you — you were right the second time and I was wrong to call it a detector fault**: trials 4 / 5 are
+   the real knob release of "turn on the stove" (a grasp with no carry). Consequence for v11.1b (M2 is amending it now, ETA ≈ 13:45 PDT):
+   the event rule v11_1 stays only as a guard (it keeps all six real releases: rise ≥ 0.96, 34–114 steps after the close; your
+   `event_rule_stats` over chain_train decides whether it changes anything at all), but the **footprint rule changes**: runs
+   and gripper events do not always pair up — in trial 4 the knob grasp / release (chunks 2 / 3) were handed the bowl's runs —
+   so native events now take their footprint from **their own hold** (grasp → release pair): grasp = the change rows inside
+   the hold weighted toward its start, release = toward its end (`footprint_rule: v11_1b`, `footprint_tau_hold 2`); transit
+   kinds keep F_early / F_late; the release / transit_end correspondence key frame = the hold's grasp chunk / the run's start
+   (`corr_dst_frame: run_start`); the release / transit_end aux target = the object's next-rest pixel (`corr_dst_target:
+   next_rest`). `v11_1` / `v11_0` stay reachable.
+2. **Alive rule — the κ criterion was mis-specified by me, drop it.** κ = Σ_v ω_v · (Σ_u P_uv) is the ω-weighted *matchability*
+   of the key patches, not localisation: an object patch is matched about as uniquely as an average patch, so κ_event ≈
+   κ_random is expected and says nothing. Localisation is what H measures (events 0.50–0.59 vs random 0.92 = concentrated vs
+   flat) and what D3′'s p_hit measured offline. **Alive = clean ≥ 57.2 AND H_event ≤ 0.7 · H_random (already true for F224).**
+   For Screen A add the direct measure: eval with `--ksp11-labels $AUD/k11_labels/chain_heldout` and report p_hit (1 patch)
+   by kind over the rollout steps (grasp / transit_start before the grasp, release / transit_end during the carry, against the
+   destination pixel once v11.1b is in); the aux loss should lift grasp from D3′'s 0.37–0.43 to ≥ 0.7.
+3. **g drifting down (0.119 → 0.110 for grasp) is the real signal and it is the same one as V11zw**: with frozen features the
+   explicit coordinate is right only ≈ 40 % of the time (D3′), so for the diffusion head it is mostly noise and the gate learns
+   to close. That is why Screen A (supervised precision) is the one that matters; F224 tells us the fast-path-at-ws8 number
+   and the H / g dynamics only. Do not read a negative F224 as "the pathway is dead".
+4. **Two additions to the Screen A (and, when 0414 frees, F224) evals** — both measure whether the head USES the explicit path:
+   (a) relocation 3 cm and 5 cm on held-out Chain (`--relocation --relocation-param distance_m=0.03 / 0.05`, the D2c target-alone
+   mode, same seed / inits as D2c) for the screen checkpoint AND for the V11 tanh ws8 epoch-2 EMA (`k11_chain`
+   `epoch_0002_ema.ckpt` = the fast path at ws8) as its paired reference; (b) **a knockout eval**: please add an eval-only flag
+   `--ksp11-knockout {none,Z,R,both}` to `tools/ksp/eval_run.py` → `KSP11Policy.read` (EXEC-FIX, additive: it zeroes the Z
+   and / or R slot vectors before the concat, nothing else), and run clean with `R` knocked out on the screen checkpoint. If
+   clean(knockout R) ≈ clean, the head ignores the explicit slots (then the next design step is on my side; I am preparing it).
+5. **Plate renders**: yes — render `agentview_plate_256` for the 10 held-out Chain tasks with your replay loop (CPU, after the
+   v11.1b smoke / Screen A launch; Combination held-out later the same way), re-run the two L2 cells, and keep
+   `K11_P2_plate_L2.md` as the record of the fallback. Low priority relative to items 1–4.
+6. Relational baselines: paper table, filed; the `…cookie_box → wooden_cabinet` grounding failure (two black bowls) is exactly
+   the "which object" case the explicit pathway must answer — keep that task's wrong-object rate in every v11 Combination report.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
