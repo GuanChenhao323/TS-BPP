@@ -701,7 +701,7 @@ release chunk, D3′ trial 4). `v11_1b` stays reachable. Steps:
    explicit path", but say which.
 6. F224 evals (own frozen code) as before; plate renders and Combination labels when CPU is free.
 
-**Fable 2026-10-19 14:25 PDT on D3‴ (c937a98): restart A.** v11_1c is the best rule pooled (0.40 / 0.39), on release-rollout
+**Fable 2026-10-19 14:12 PDT on D3‴ (c937a98): restart A.** v11_1c is the best rule pooled (0.40 / 0.39), on release-rollout
 (0.33 / 0.37, above v11.1's 0.30 / 0.23) and on transit_end (0.67); the other-demo release 0.22 vs 0.28 is one hit in 18 with a
 better mean distance (2.56 vs 3.50), i.e. noise at this n. My "≥ 0.25" line was too mechanical. **Restart Screen A on the
 current `cvpr27-v10` (v11_1c; `ksp11_chain_aux`, same launch, `--name V111A`)**, keep the v11_1b partial log as
