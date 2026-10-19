@@ -543,6 +543,11 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         if self.corr_aux and self._corr_rows is not None:
             self._corr_aux(kf, res)
         Z, R = res['Z'], res['R']
+        ko = getattr(self, 'ksp11_knockout', 'none')    # EXEC-FIX (Fable 90a2a23 item 4b): eval-only slot knockout
+        if ko in ('Z', 'both'):
+            Z = torch.zeros_like(Z)
+        if ko in ('R', 'both'):
+            R = torch.zeros_like(R)
         out = torch.cat([out, Z.reshape(Z.shape[0], -1).to(out.dtype), R.reshape(R.shape[0], -1).to(out.dtype)], 1)
         if log_now:                                   # flat ksp11_* keys in meta (and in the eval trace)
             tr = self._slow_trace(kf, res)

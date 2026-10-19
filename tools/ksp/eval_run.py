@@ -334,6 +334,10 @@ def main(argv=None):
     ap.add_argument("--ksp9-pt-noise", type=float, default=0.0,
                     help="ksp9 §16.2.3: Gaussian noise (std, task-coordinate units) added to p_t, clipped to [0, K-1]")
     ap.add_argument("--ksp9-object-sidecar", default=None, help="object-state sidecar dir (gen_k8_world_sidecar.py)")
+    ap.add_argument("--ksp11-knockout", choices=("none", "Z", "R", "both"), default="none",
+                    help="ksp11 eval-only knockout (EXEC-FIX, Fable 90a2a23 item 4b): zero the Perceiver Z and / or the explicit "
+                         "R slot vectors before the U-Net cond concat (KSP11ObsEncoder.read), nothing else; recorded in "
+                         "run.json ksp11.knockout")
     ap.add_argument("--ksp9-plate-dilate-px", type=int, default=7, help="ksp9 world_image masked_plate: mask dilation")
     ap.add_argument("--ksp9-world-image", choices=WORLD_IMAGE_OVERRIDES, default=None,
                     help="ksp9 / ksp10 / ksp11: evaluate with this world view instead of the checkpoint's "
@@ -382,6 +386,8 @@ def main(argv=None):
     err = ksp7_argument_errors(args)
     if err:
         ap.error(err)
+    if args.ksp11_knockout != "none" and not args.ksp11:
+        ap.error("--ksp11-knockout needs --policy-kind ksp11")
     if args.ksp11_labels is not None and not args.ksp11:
         ap.error("--ksp11-labels needs --policy-kind ksp11")
     if args.ksp11_labels is not None and not args.ksp11_labels.is_dir():
@@ -634,7 +640,9 @@ def main(argv=None):
                                     # re-derives it from the encoder's world_image per batch) and the label root
                                     world_view_key=ksp11_world_key(enc9.ksp9_cfg.get("world_image", "masked"),
                                                                    args.ksp9_world_key),
-                                    labels_root=None if args.ksp11_labels is None else str(args.ksp11_labels))
+                                    labels_root=None if args.ksp11_labels is None else str(args.ksp11_labels),
+                                    knockout=args.ksp11_knockout)
+                enc9.ksp11_knockout = args.ksp11_knockout          # EXEC-FIX (Fable 90a2a23 item 4b)
             if args.ksp9_world_cache:
                 # FABLE-REVIEW 18: prompt side (cache) and the robot's online rows must share the frozen ViT and the
                 # patch space - refuse a cache whose signature differs from the model's
