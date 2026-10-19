@@ -184,14 +184,15 @@ def event_rule_record(rule: str, delta: float, open_frac: float = 0.5, min_dwell
 
 def check_event_rule(record, rule: str, delta: float, open_frac: float = 0.5, min_dwell: int = 10) -> None:
     """ValueError when a block's `event_rule` record (event_rule_record) is not the given rule: rule and delta always,
-    open_frac / min_dwell for v11_1 only (the zig-zag rule has neither). One rule for training and evaluation."""
+    open_frac / min_dwell for v11_1 only (the zig-zag rule has neither). One rule for training and evaluation. The
+    tolerance survives a float32 copy of the record (1e-6 relative)."""
     r = np.asarray(record, np.float64).reshape(-1)
     want = event_rule_record(rule, delta, open_frac, min_dwell)
-    if len(r) != len(want) or not 0 <= int(r[0]) < len(EVENT_RULES):
+    if len(r) != len(want) or not np.isfinite(r).all() or not 0 <= int(round(r[0])) < len(EVENT_RULES):
         raise ValueError(f'ksp11_kf event_rule record {r.tolist()} is malformed (expected {want.tolist()})')
-    got = EVENT_RULES[int(r[0])]
+    got = EVENT_RULES[int(round(r[0]))]
     n = 4 if rule == 'v11_1' else 2
-    if got != rule or not np.allclose(r[1:n], want[1:n], rtol=1e-9, atol=1e-12):
+    if got != rule or not np.allclose(r[1:n], want[1:n], rtol=1e-6, atol=1e-9):
         raise ValueError(f'ksp11_kf block events were detected with rule {got} (delta {r[1]:g}, open_frac {r[2]:g}, '
                          f'min_dwell {r[3]:g}) but the encoder expects {rule} (delta {float(delta):g}, open_frac '
                          f'{float(open_frac):g}, min_dwell {int(min_dwell)}): build the block with the encoder\'s rule '

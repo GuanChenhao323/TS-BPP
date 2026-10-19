@@ -161,6 +161,9 @@ def test_event_rule_stats_record_and_check():
         KF.check_event_rule(r, 'v11_1', 0.01, 0.5, 20)
     with pytest.raises(ValueError, match='delta'):
         KF.check_event_rule(r, 'v11_1', 0.02, 0.5, 10)
+    KF.check_event_rule(r.astype(np.float32), 'v11_1', 0.01, 0.5, 10)  # a float32 copy of the record still matches
+    with pytest.raises(ValueError, match='open_frac'):
+        KF.check_event_rule(r, 'v11_1', 0.01, 0.55, 10)
     r0 = KF.event_rule_record('v11_0', 0.01)
     KF.check_event_rule(r0, 'v11_0', 0.01, 0.9, 99)                    # v11_0: open_frac / min_dwell do not apply
     with pytest.raises(ValueError, match='malformed'):
