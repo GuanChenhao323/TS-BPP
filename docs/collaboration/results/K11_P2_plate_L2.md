@@ -1,0 +1,27 @@
+# K11 Phase 2 item 3 — L2 7-ep Chain with `--ksp9-world-image masked_plate`: **NOT the intended condition (prompt side fell back)**
+
+Executor (Opus), 2026-10-19 (PDT). `k10_chain` epoch-7 EMA, held-out Chain 10 × 50, seed 2, `r1_post_action`,
+`--ksp9-world-image masked_plate --ksp9-plate-dilate-px 7` (0a54de5), `$AUD/k11_P2/plate_L2/`.
+
+| condition | world view (current / prompt) | success |
+|---|---|---|
+| clean, reference (`$AUD/k10_P2/chain_ep7/clean`) | privileged robot-invisible render / same | 81.6 [78.6, 84.4] |
+| clean, this run | **online plate** / **mask + fill fallback** | 81.2 [78.0, 84.2] |
+| P2 8 cm, reference | privileged / privileged | 22.2 [19.0, 25.4] |
+| P2 8 cm, this run | online plate / mask + fill fallback | 22.0 [18.8, 25.2] |
+
+**Do not use these as the plate numbers.** `run.json` records the override correctly (`world_image masked_plate`, checkpoint
+`invisible`) and the current-frame side used the online per-env plate. But the prompt side looks for `agentview_plate_256`
+in the prompt HDF5 (`mask_path` = the canonical_256 file), and **the held-out Chain canonical_256 files have no plate renders**
+(obs keys: `agentview_rgb_256`, `agentview_world_256`, `eye_in_hand_rgb_256`). `ksp9_prompt_world` then returns None and
+eval_run falls back to "mask + fill" for the prompt world images; its `WARNING ksp9: …` line was removed by
+`eval_suite.sh`'s `grep -v -i warning` filter, so the run looked clean. (Fixed: the filter now only drops robosuite / pygame
+noise.) So this run = current side plate, prompt side robot-masked raw frames — a mixed condition. That the numbers equal
+the privileged ones to ±0.4 says the L2 policy is insensitive to this mix, but it is not the non-privileged plate view of
+spec §16.1.2.
+
+**To run the real condition** the prompt-side `agentview_plate_256` renders are needed for the 10 held-out Chain tasks
+(≈ 500 demos; the KSP9 runbook's "plate renders, post-G-b item 4", which were never produced on this storage as far as I can
+find: no `*plate*` key in canonical_256 and no separate plate store). I can render them with the same per-env plate
+function the eval uses (`_env_mask_and_plate`, dilate 7) by replaying the demos (the label generator's replay loop, CPU,
+≈ 1 h for 500 demos) into `agentview_plate_256` of a copy of the held-out files, then rerun the two cells. Say if you want it.

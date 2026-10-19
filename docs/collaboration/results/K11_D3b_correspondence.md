@@ -113,3 +113,27 @@ Reading: **224 > 448 still holds** with the training rule (pooled 0.35 / 0.37 vs
 training uses it is **0.37–0.43**. Release at 224 is 0.23–0.30 (448: 0.27–0.39, the one cell where 448 is not worse —
 n = 18 / 30, i.e. 3–5 distinct key frames, so treat per-kind differences of ±0.15 as noise). The trial-2/3 difference (v1's
 wrong run hitting more often) rests on one task and I would not read anything into it without more trials.
+
+## Addendum 2 — gripper-width traces of the six D3′ prompts (Fable cb31d17 item 4): **the early `release` in trials 4 / 5 is real**
+
+`$AUD/k11_D3b/width_traces/` (png + npz per demo, `summary.json`); also in `results/k11_d3b/width_*.png`. Width =
+`gripper_states` q0 − q1 at 20 Hz, events = `keyframes.gripper_event_steps` (v11_0, delta 0.01): solid line = onset,
+dotted = detected_at; grey = the commanded gripper channel (> 0 close).
+
+| trial | task (held-out) | events (kind onset / detected) | each open: closed width → peak, rise fraction, commanded open |
+|---|---|---|---|
+| 0 | bowl on plate → cream cheese in bowl | close 32/34, open 69/72, close 148/150, open 214/216 | 0.006→0.080 (1.01, yes); 0.043→0.079 (0.99, yes) |
+| 1 | same, demo 1 | close 48/50, open 93/96, close 161/163, open 234/236 | 0.005→0.080 (1.00, yes); 0.043→0.079 (0.98, yes) |
+| 2 | wine bottle on rack → bowl on cabinet | close 81/83, open 132/135, close 232/234, open 346/349 | 0.015→0.080 (1.00, yes); 0.005→0.078 (0.98, yes) |
+| 3 | same, demo 1 | close 71/73, open 147/149, close 255/257, open 296/307 | 0.018→0.080 (1.00, yes); 0.005→0.078 (0.98, cmd later) |
+| **4** | **turn on the stove → bowl on the stove** | close 42/44, **open 78/81**, close 182/184, open 267/270 | **0.035→0.080 (1.01, yes)**; 0.005→0.076 (0.96, yes) |
+| **5** | same, demo 1 | close 54/60, **open 88/91**, close 183/185, open 284/287 | **0.041→0.080 (1.01, yes)**; 0.005→0.078 (0.98, yes) |
+
+Every demo has exactly two close + two open events; every open is a **full** re-opening (rise 0.96–1.01) **commanded** by
+the demo. In trials 4 / 5 the first close stops at width 0.035–0.041 (the stove knob between the fingers), is held 34–36
+steps, and the demo then commands open: this is the release of sub-task 1 (**turn on the stove**), not a re-grip or a slip.
+**I was wrong in addendum 1** ("looks like an early gripper-open onset (re-grip)") — the detector is right on these six
+prompts; the oddity is only that a knob sub-task has no carry, so its `release` sits at the start of the next transit run.
+No spurious open event in any of the six; I have not looked at chain_train (`event_rule_stats` will, per item 5).
+For `kf_grip_open_frac` / `kf_grip_min_dwell`: the six real releases rise ≥ 0.96 of the opening and come 34–114 steps after
+their close, so 0.5 / 10 would keep all of them.
