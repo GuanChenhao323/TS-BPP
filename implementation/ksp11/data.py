@@ -43,6 +43,10 @@ Batch additions with labels_root (per QUERY row, the R1 rows of ksp9_query):
                                                object's NEXT REST from that frame (tools/ksp11/labels.py
                                                DemoLabels.px_dst_at, corr_rest_window / corr_rest_eps): the destination
                                                target of release / transit_end candidates (corr_dst_target next_rest)
+    ksp11_ee_px (B, 2) float32 / ksp11_ee_vis (B,) bool   v11.2 (readout_offset): the end effector's agentview pixel
+                                               (upright 256 frame, NaN = missing) at the same stored frame
+                                               (query_label_step; DemoLabels.ee_px_at), whatever corr_dst_target; the
+                                               encoder's training e when readout_offset is on, stripped otherwise
     Object order = the task's obj_names order of the label files (the prompt demo's; every query demo of the batch must
     agree, else ValueError); n_obj_max = the batch maximum (padding NaN / False). The names never enter the batch: they
     are the dataset attribute ksp11_obj_names {task name: [names]}.
@@ -79,6 +83,7 @@ SRC_META = 'ksp9_src_chunk'
 LABELS_ROOT_KEY9 = 'ksp11_labels_root'   # cfg.ksp9_data key (the workspace copies cfg.ksp9_data into the data config)
 CORR_PX, CORR_VIS = 'ksp11_corr_px', 'ksp11_corr_vis'
 CORR_PX_DST, CORR_VIS_DST = 'ksp11_corr_px_dst', 'ksp11_corr_vis_dst'      # v11.1b: the objects' next-rest pixels
+EE_PX, EE_VIS = 'ksp11_ee_px', 'ksp11_ee_vis'          # v11.2: the end effector's pixel (readout_offset, training)
 
 
 # ------------------------------------------------------------------------------------------------ configuration
@@ -297,6 +302,30 @@ def query_rows(ds, query_index) -> np.ndarray:
     return np.asarray([ds._query_indices[int(r)][:3] for r in rows], np.int64).reshape(-1, 3)
 
 
+def query_label_step(t: int, seg: int, uid: str, lengths, offset: int, stored: Optional[Callable]) -> int:
+    """The STORED label frame of a query row's LAST current frame: logical min(t + offset, segment length - 1) (ksp9's
+    rule for the query world images) through stored(uid, [logical]) (None = identity). One rule for every label row
+    (query_corr_labels, query_ee_labels)."""
+    cur = min(int(t) + int(offset), int(np.asarray(lengths, np.int64).reshape(-1)[int(seg)]) - 1)
+    return cur if stored is None else int(np.asarray(stored(uid, [cur]), np.int64).reshape(-1)[0])
+
+
+def query_ee_labels(trip, episode_uids, lengths, offset: int, load: Callable,
+                    stored: Optional[Callable]) -> Tuple[np.ndarray, np.ndarray]:
+    """v11.2 readout_offset label rows (ksp11_ee_px (B, 2) float32, ksp11_ee_vis (B,) bool) of the query rows trip (B, 3)
+    = (t, episode, segment): the end effector's agentview pixel (u col, v row, upright 256 frame; NaN = missing /
+    invisible) at the row's stored current frame (query_label_step = the frame of ksp11_corr_px) from
+    labels.ee_px_at. load(uid) -> DemoLabels."""
+    trip = np.asarray(trip, np.int64).reshape(-1, 3)
+    px = np.full((len(trip), 2), np.nan, np.float32)
+    vis = np.zeros(len(trip), bool)
+    for b, (t, ep, seg) in enumerate(trip):
+        uid = str(episode_uids[int(ep)])
+        p, v = load(uid).ee_px_at(query_label_step(t, seg, uid, lengths, offset, stored))
+        px[b], vis[b] = p, bool(v)
+    return px, vis
+
+
 def query_corr_labels(trip, episode_uids, lengths, offset: int, load: Callable, stored: Optional[Callable],
                       names: Sequence[str], prompt_uid: Optional[str] = None, *, rest_window: Optional[int] = None,
                       rest_eps: Optional[float] = None) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -321,8 +350,7 @@ def query_corr_labels(trip, episode_uids, lengths, offset: int, load: Callable, 
         if [str(x) for x in lab.names] != names:
             raise ValueError(f'ksp11 labels: the object order of query demo {uid!r} {list(lab.names)} differs from '
                              f'that of the prompt demo {prompt_uid!r} {names} (same task; tools/ksp11/labels.py check)')
-        cur = min(int(t) + int(offset), int(lengths[int(seg)]) - 1)
-        s = cur if stored is None else int(np.asarray(stored(uid, [cur]), np.int64).reshape(-1)[0])
+        s = query_label_step(t, seg, uid, lengths, offset, stored)
         rows.append(lab.px_at(s) + lab.px_dst_at(s, window=window, eps=eps))
     n_max = max([len(names)] + [len(v) for _, v, _, _ in rows])
     px = np.full((len(rows), n_max, 2), np.nan, np.float32)
@@ -440,6 +468,12 @@ if _KSP9Dataset is not None:
                 rest_eps=float(self.cfg11['corr_rest_eps']))
             batch[CORR_PX], batch[CORR_VIS] = torch.as_tensor(px), torch.as_tensor(vis)
             batch[CORR_PX_DST], batch[CORR_VIS_DST] = torch.as_tensor(px_dst), torch.as_tensor(vis_dst)
+            # v11.2: the end effector's pixel at the same stored frame, whenever labels are present (consumed by the
+            # encoder under readout_offset on, stripped by KSP11Policy otherwise)
+            ee_px, ee_vis = query_ee_labels(trip, self._episode_uids, self.dataset.replay_buffer.task_lengths,
+                                            int(self.cfg9.get('query_frame_offset', 0)), self._ksp11_labels,
+                                            self.ksp11_stored_index)
+            batch[EE_PX], batch[EE_VIS] = torch.as_tensor(ee_px), torch.as_tensor(ee_vis)
             self.ksp11_obj_names[str(batch['metadata']['task_name'])] = list(item['names'])
             return batch
 else:
@@ -449,8 +483,8 @@ else:
         raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
-__all__ = ['SRC_META', 'LABELS_ROOT_KEY9', 'CORR_PX', 'CORR_VIS', 'CORR_PX_DST', 'CORR_VIS_DST', 'ksp11_data_entry',
-           'ksp11_data_defaults', 'ksp11_data_config',
+__all__ = ['SRC_META', 'LABELS_ROOT_KEY9', 'CORR_PX', 'CORR_VIS', 'CORR_PX_DST', 'CORR_VIS_DST', 'EE_PX', 'EE_VIS',
+           'ksp11_data_entry', 'ksp11_data_defaults', 'ksp11_data_config',
            'ksp11_user_config', 'segment_bounds', 'source_lowdim', 'source_command', 'native_raw_frames',
            'decode_like_prompt', 'prompt_episode_uid', 'stored_index', 'training_keyframes', 'query_rows',
-           'query_corr_labels', 'KSP11Dataset']
+           'query_label_step', 'query_ee_labels', 'query_corr_labels', 'KSP11Dataset']

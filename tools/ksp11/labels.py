@@ -16,10 +16,13 @@ accepted aliases in ALIASES):
                                         dataset applies to agentview_rgb is applied): u = column, v = row, origin top-left
     obj_vis    (T, n_obj)        bool   inside the image (optional: derived as finite px with 0 <= u, v < 256)
     ee_pos     (T, 3)            float  end-effector position (m)
-    camera     (4, 4) [+ intrinsics]    the task's agentview camera matrix (optional here; informational)
+    ee_px      (T, 2) / ee_vis (T,)     optional (v11.2): the end effector's agentview pixel (upright 256 frame) and its
+                                        visibility (derived as finite px inside the image when the flag is missing)
+    camera     (4, 4) [+ intrinsics]    the task's agentview camera matrix (gen_k11_labels: cam_agentview /
+                                        cam_agentview_K; world -> homogeneous pixel of the upright frame)
     wrist_px / wrist_vis         optional projection into the per-step wrist camera (robot0_eye_in_hand)
     episode_uid                  optional; checked against the uid that was asked for
-Missing values: NaN (positions / pixels); an invisible object has vis False and px NaN in px_at().
+Missing values: NaN (positions / pixels); an invisible object has vis False and px NaN in px_at() (ee_px_at alike).
 
 Resolution of a demo's file (LabelStore.path / load_demo, in this order; FileNotFoundError naming the uid otherwise):
     1. ROOT/<episode_uid with '::' -> '__'>.npz        ('/' of the uid = sub-directories; the runbook name)
@@ -36,6 +39,11 @@ CLI:
         manifest (episodes of the roles with a valid file, T vs the manifest length, one obj_names order per task);
         exit 1 on an invalid file (and, with --strict, on a missing or mismatched episode)
     python tools/ksp11/labels.py where --root ROOT --uid UID      the file a uid resolves to
+    python tools/ksp11/labels.py camera --root ROOT --out FILE.npz [--tol 1e-6] [--limit N] [--force]
+        v11.2 readout_offset (spec §2.10 (a)): every *.npz under ROOT -> its agentview camera (cam_agentview); prints the
+        max abs deviation from the mean and the distinct matrices (tolerance --tol, with their tasks from index.json);
+        constant -> writes FILE.npz (cam_agentview (4, 4) float64 = the mean, image_size, n_episodes, max_abs_dev,
+        source_root) = the encoder's corr_camera; not constant -> exit 1 and nothing written (--force writes the mean)
 """
 
 from __future__ import annotations
@@ -60,8 +68,10 @@ ALIASES = dict(
     obj_px=('obj_px', 'obj_px_agentview', 'agentview_px', 'px'),
     obj_vis=('obj_vis', 'obj_visible', 'obj_px_vis', 'agentview_vis', 'visible', 'vis'),
     ee_pos=('ee_pos', 'eef_pos', 'robot0_eef_pos'),
-    camera=('camera', 'camera_matrix', 'agentview_camera', 'world_to_pixel', 'cam'),
-    intrinsics=('intrinsics', 'camera_intrinsics', 'K'),
+    ee_px=('ee_px', 'eef_px', 'ee_px_agentview'),                        # v11.2 (gen_k11_labels: ee_px / ee_vis)
+    ee_vis=('ee_vis', 'eef_vis', 'ee_px_vis'),
+    camera=('camera', 'camera_matrix', 'agentview_camera', 'world_to_pixel', 'cam', 'cam_agentview'),
+    intrinsics=('intrinsics', 'camera_intrinsics', 'K', 'cam_agentview_K'),
     wrist_px=('wrist_px', 'obj_px_wrist', 'eye_in_hand_px'),
     wrist_vis=('wrist_vis', 'obj_vis_wrist', 'eye_in_hand_vis'),
     episode_uid=('episode_uid', 'uid'),
@@ -118,7 +128,7 @@ class DemoLabels:
 
     def __init__(self, uid: Optional[str], path: Optional[str], names: Sequence[str], obj_pos, obj_px, obj_vis, ee_pos,
                  *, vis_source: str = 'file', camera=None, intrinsics=None, wrist_px=None, wrist_vis=None,
-                 image_size: int = IMAGE_SIZE):
+                 image_size: int = IMAGE_SIZE, ee_px=None, ee_vis=None):
         self.uid = None if uid is None else str(uid)
         self.path = None if path is None else str(path)
         self.names = [str(x) for x in names]
@@ -132,6 +142,8 @@ class DemoLabels:
         self.wrist_px = None if wrist_px is None else np.asarray(wrist_px, np.float32)
         self.wrist_vis = None if wrist_vis is None else np.asarray(wrist_vis, bool)
         self.image_size = int(image_size)
+        self.ee_px = None if ee_px is None else np.asarray(ee_px, np.float32)       # v11.2 (optional)
+        self.ee_vis = None if ee_vis is None else np.asarray(ee_vis, bool)
 
     @property
     def T(self) -> int:
@@ -170,6 +182,24 @@ class DemoLabels:
     def nearest_at(self, step) -> int:
         s = int(self._steps(int(step)))
         return nearest_object(self.obj_pos[s], self.ee_pos[s])
+
+    def ee_px_at(self, step) -> Tuple[np.ndarray, np.ndarray]:
+        """v11.2 readout_offset label rows: (px (..., 2) float32 upright-256 pixel (u col, v row) of the end effector at
+        stored frame(s) `step`, NaN where not visible / missing; vis (...,) bool = the file's ee_vis (or, without it,
+        inside the image) AND finite px). A file without ee_px -> NaN / False everywhere (training then has no
+        end-effector pixel from the labels: the encoder logs ksp11_e_valid_frac).                  # FABLE-REVIEW"""
+        s = self._steps(step)
+        if self.ee_px is None:
+            return (np.full(np.shape(s) + (2,), np.nan, np.float32), np.zeros(np.shape(s), bool))
+        px = self.ee_px[s].astype(np.float64)
+        with np.errstate(invalid='ignore'):
+            vis = np.isfinite(px).all(-1)
+            if self.ee_vis is not None:
+                vis &= self.ee_vis[s]
+            else:
+                S = self.image_size
+                vis &= (px[..., 0] >= 0) & (px[..., 0] < S) & (px[..., 1] >= 0) & (px[..., 1] < S)
+        return np.where(vis[..., None], px, np.nan).astype(np.float32), vis
 
     def _rest_tables(self, window: int, eps: float) -> Tuple[np.ndarray, np.ndarray]:
         """(moving (T, n_obj) bool, rest_ok (T, n_obj) bool) for next_rest_step, cached per (window, eps): moving[t] =
@@ -273,7 +303,7 @@ def parse_npz(path, uid: Optional[str] = None, index_names: Optional[Sequence[st
             warnings.append('obj_names from index.json')
         got = {}
         for field in ('obj_pos', 'obj_px', 'obj_vis', 'ee_pos', 'camera', 'intrinsics', 'wrist_px', 'wrist_vis',
-                      'episode_uid', 'image_size'):
+                      'episode_uid', 'image_size', 'ee_px', 'ee_vis'):
             got[field] = _get(z, field)[1]
     missing = [f for f in REQUIRED if (names is None if f == 'obj_names' else got.get(f) is None)]
     if missing:
@@ -321,8 +351,15 @@ def parse_npz(path, uid: Optional[str] = None, index_names: Optional[Sequence[st
     cam = got.get('camera')
     if cam is not None and np.asarray(cam).shape not in ((4, 4), (3, 4)):
         warnings.append(f'camera shape {np.asarray(cam).shape} (expected (4, 4))')
+    epx, evis = got.get('ee_px'), got.get('ee_vis')               # v11.2: optional, ignored (warned) when malformed
+    if epx is not None and np.asarray(epx).shape != (T, 2):
+        warnings.append(f'ee_px shape {np.asarray(epx).shape} ignored (expected ({T}, 2))')
+        epx = evis = None
+    if evis is not None and (epx is None or np.asarray(evis).shape != (T,)):
+        evis = None
     demo = DemoLabels(uid if uid is not None else file_uid, str(path), names, pos, px, vis, ee, vis_source=src,
-                      camera=cam, intrinsics=got.get('intrinsics'), wrist_px=wpx, wrist_vis=wvis, image_size=size)
+                      camera=cam, intrinsics=got.get('intrinsics'), wrist_px=wpx, wrist_vis=wvis, image_size=size,
+                      ee_px=epx, ee_vis=evis)
     return demo, errors, warnings
 
 
@@ -583,6 +620,159 @@ def _print_report(rep: dict) -> None:
               + (f"; unreferenced files {rep['unreferenced_files']}" if 'unreferenced_files' in rep else ''))
 
 
+# ------------------------------------------------------------------------------------------------ the constant camera
+CAMERA_FIELD = 'cam_agentview'      # = ksp11.spatial.CAMERA_FIELD (the encoder's corr_camera reader; imports torch there)
+CAMERA_TOL = 1e-6                   # max abs deviation (matrix entries, pixel units) still called constant  # FABLE-REVIEW
+
+
+def _index_tasks(root: Path) -> Tuple[Dict[str, str], Optional[int]]:
+    """index.json of a gen_k11_labels root -> ({resolved file path: task_uid}, image_size or None); ({}, None) without."""
+    p = root / 'index.json'
+    if not p.is_file():
+        return {}, None
+    idx = json.loads(p.read_text())
+    eps = idx.get('episodes') if isinstance(idx.get('episodes'), dict) else {}
+    out = {}
+    for ent in eps.values():
+        if isinstance(ent, dict) and ent.get('file'):
+            for q in (root / str(ent['file']), root / 'ep' / str(ent['file'])):
+                out[str(q.resolve())] = str(ent.get('task_uid'))
+    size = idx.get('image_size')
+    return out, None if size is None else int(size)
+
+
+def read_camera(path) -> Tuple[np.ndarray, int]:
+    """A corr_camera file (write_camera) -> (cam_agentview (4, 4) float64, image_size): the same checks as the encoder's
+    reader ksp11.spatial.load_camera (FileNotFoundError / ValueError) without importing torch (train_ksp11.py)."""
+    p = Path(str(path)).expanduser()
+    if not p.is_file():
+        raise FileNotFoundError(f'ksp11 corr_camera {str(path)!r}: no such file ({p.resolve()})')
+    with np.load(p, allow_pickle=False) as z:
+        if CAMERA_FIELD not in z.files:
+            raise ValueError(f'ksp11 corr_camera {p}: no {CAMERA_FIELD!r} (fields {sorted(z.files)})')
+        P = np.asarray(z[CAMERA_FIELD], np.float64)
+        size = int(np.asarray(z['image_size']).reshape(-1)[0]) if 'image_size' in z.files else IMAGE_SIZE
+    if P.shape != (4, 4) or not np.isfinite(P).all():
+        raise ValueError(f'ksp11 corr_camera {p}: {CAMERA_FIELD} must be a finite (4, 4) matrix, got {P.shape}')
+    if size <= 0:
+        raise ValueError(f'ksp11 corr_camera {p}: image_size must be > 0, got {size}')
+    return P, size
+
+
+def write_camera(path, P, image_size: int = IMAGE_SIZE, *, n_episodes: int = 0, max_abs_dev: float = 0.0,
+                 source_root: str = '') -> Path:
+    """The encoder's corr_camera file at exactly `path`: cam_agentview (4, 4) float64, image_size, n_episodes,
+    max_abs_dev, source_root (plain arrays: np.load(allow_pickle=False) reads them)."""
+    P = np.asarray(P, np.float64)
+    if P.shape != (4, 4) or not np.isfinite(P).all():
+        raise ValueError(f'camera must be a finite (4, 4) matrix, got {P.shape}')
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, 'wb') as f:                       # np.savez on a name would append '.npz'
+        np.savez(f, **{CAMERA_FIELD: P}, image_size=np.asarray(int(image_size), np.int64),
+                 n_episodes=np.asarray(int(n_episodes), np.int64), max_abs_dev=np.asarray(float(max_abs_dev)),
+                 source_root=np.asarray(str(source_root)))
+    return path
+
+
+def camera_report(root, tol: float = CAMERA_TOL, limit: Optional[int] = None) -> dict:
+    """The agentview camera of every label file under `root` (*.npz with cam_agentview; an earlier write_camera output
+    - it carries source_root - is skipped): count, image sizes, the mean, max abs deviation from it (+ relative to
+    max |mean|), the distinct matrices within `tol` (groups: count, example file, tasks from index.json), constant =
+    one group and one image size; camera = the matrix to write (the first one when all are equal, else the mean)."""
+    root = Path(root).expanduser()
+    if not root.is_dir():
+        raise FileNotFoundError(f'ksp11 labels root {str(root)!r} is not a directory')
+    files = sorted(root.rglob('*.npz'))
+    if limit:
+        files = files[:int(limit)]
+    tasks, idx_size = _index_tasks(root)
+    mats, sizes, without, invalid, groups, skipped = [], [], [], [], [], 0
+    for p in files:
+        try:
+            with np.load(p, allow_pickle=False) as z:
+                if 'source_root' in z.files and CAMERA_FIELD in z.files and 'obj_pos' not in z.files:
+                    skipped += 1                      # a corr_camera file of an earlier run of this command
+                    continue
+                _, cam = _get(z, 'camera')
+                _, size = _get(z, 'image_size')
+        except Exception as exc:                      # noqa: BLE001 - reported, not raised
+            invalid.append(dict(file=str(p), error=f'{type(exc).__name__}: {exc}'))
+            continue
+        if cam is None:
+            without.append(str(p))
+            continue
+        cam = np.asarray(cam, np.float64)
+        if cam.shape != (4, 4) or not np.isfinite(cam).all():
+            invalid.append(dict(file=str(p), error=f'camera shape {cam.shape} / non-finite'))
+            continue
+        mats.append(cam)
+        sizes.append(int(np.asarray(size).reshape(-1)[0]) if size is not None else (idx_size or IMAGE_SIZE))
+        task = tasks.get(str(p.resolve()))
+        for g in groups:
+            if float(np.abs(cam - g['rep']).max()) <= float(tol):
+                g['n'] += 1
+                if task is not None and task not in g['tasks'] and len(g['tasks']) < 5:
+                    g['tasks'].append(task)
+                break
+        else:
+            groups.append(dict(rep=cam, n=1, example=str(p), tasks=[] if task is None else [task]))
+    out = dict(root=str(root), n_files=len(files), n_camera=len(mats), n_without=len(without), without=without[:10],
+               n_invalid=len(invalid), invalid=invalid[:10], n_skipped=skipped, tol=float(tol), image_sizes=[],
+               groups=[], constant=False, camera=None, mean=None, max_abs_dev=None, rel_dev=None)
+    if not mats:
+        return out
+    S = np.stack(mats)
+    mean = S.mean(0)
+    dev = float(np.abs(S - mean).max())
+    out.update(image_sizes=sorted(set(sizes)), mean=mean, max_abs_dev=dev,
+               rel_dev=dev / max(float(np.abs(mean).max()), 1e-12),
+               groups=[dict(n=g['n'], example=g['example'], tasks=g['tasks'], matrix=g['rep'].tolist())
+                       for g in groups],
+               constant=bool(len(groups) == 1 and len(set(sizes)) == 1),
+               camera=S[0].copy() if dev == 0.0 else mean)
+    return out
+
+
+def _print_camera(rep: dict) -> None:
+    print(f"ksp11 labels camera under {rep['root']}: {rep['n_files']} npz, {rep['n_camera']} with {CAMERA_FIELD} "
+          f"({rep['n_without']} without, {rep['n_invalid']} invalid, {rep['n_skipped']} earlier camera files skipped); "
+          f"image_size {rep['image_sizes']}")
+    if rep['n_camera']:
+        print(f"  max |P - mean| = {rep['max_abs_dev']:.3g} (relative {rep['rel_dev']:.3g}); {len(rep['groups'])} "
+              f"distinct matrices at tol {rep['tol']:g} -> {'CONSTANT' if rep['constant'] else 'NOT CONSTANT'}")
+        for i, g in enumerate(rep['groups'][:10]):
+            print(f"  group {i}: {g['n']} files, e.g. {g['example']} (tasks {g['tasks'][:3]})")
+    for bad in rep['invalid'][:5]:
+        print(f"  INVALID {bad['file']}: {bad['error']}")
+
+
+def camera_main(args) -> int:
+    """`camera` CLI: report, then write --out when the camera is constant (or --force); exit 1 otherwise."""
+    rep = camera_report(args.root, args.tol, args.limit)
+    _print_camera(rep)
+    out = Path(args.out).expanduser().resolve()
+    root = Path(args.root).expanduser().resolve()
+    if root == out.parent or root in out.parents:     # `check` would count the file as an invalid label file
+        print(f'refusing to write {out} inside the label root {root} (labels.py check walks every *.npz there)')
+        return 1
+    if not rep['n_camera']:
+        print(f'no {CAMERA_FIELD} under {root}: nothing written')
+        return 1
+    if len(rep['image_sizes']) != 1:
+        print(f"mixed image sizes {rep['image_sizes']}: nothing written")
+        return 1
+    if not rep['constant'] and not args.force:
+        print('the camera is NOT constant across the label files: nothing written (--force writes the mean)')
+        return 1
+    write_camera(out, rep['camera'], rep['image_sizes'][0], n_episodes=rep['n_camera'],
+                 max_abs_dev=rep['max_abs_dev'], source_root=str(root))
+    print(f"wrote {out} ({CAMERA_FIELD} = {'the common matrix' if rep['max_abs_dev'] == 0 else 'the mean'} of "
+          f"{rep['n_camera']} files, image_size {rep['image_sizes'][0]}) -> encoder corr_camera / train_ksp11.py "
+          f'--corr-camera {out}')
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -597,10 +787,18 @@ def main(argv=None) -> int:
     w = sub.add_parser('where', help='the file an episode uid resolves to')
     w.add_argument('--root', type=Path, required=True)
     w.add_argument('--uid', required=True)
+    cm = sub.add_parser('camera', help='v11.2: the constant agentview camera of a label root -> the corr_camera npz')
+    cm.add_argument('--root', type=Path, required=True)
+    cm.add_argument('--out', type=Path, required=True, help='the corr_camera file (outside the label root)')
+    cm.add_argument('--tol', type=float, default=CAMERA_TOL, help='max abs deviation still called constant')
+    cm.add_argument('--limit', type=int, default=None, help='only the first N files (smoke)')
+    cm.add_argument('--force', action='store_true', help='write the mean even if the camera is not constant')
     args = ap.parse_args(argv)
     if args.cmd == 'where':
         print(LabelStore(args.root, cache=1).path(args.uid))
         return 0
+    if args.cmd == 'camera':
+        return camera_main(args)
     manifests = list(args.manifest or [])
     if args.from_run:
         manifests += _run_manifests(args.from_run)
@@ -614,7 +812,8 @@ def main(argv=None) -> int:
 
 
 __all__ = ['IMAGE_SIZE', 'DEFAULT_CACHE', 'ALIASES', 'REQUIRED', 'nearest_object', 'moving_object', 'flat_name',
-           'DemoLabels', 'parse_npz', 'read_file', 'LabelStore', 'load_demo', 'demo_stats', 'check', 'main']
+           'DemoLabels', 'parse_npz', 'read_file', 'LabelStore', 'load_demo', 'demo_stats', 'check', 'CAMERA_FIELD',
+           'CAMERA_TOL', 'read_camera', 'write_camera', 'camera_report', 'camera_main', 'main']
 
 if __name__ == '__main__':
     sys.exit(main())

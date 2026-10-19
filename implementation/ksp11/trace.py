@@ -6,7 +6,8 @@ ksp11_m (B, C, 2), ksp11_valid (B, 5), [ksp11_kappa_w (B, C_W), ksp11_m_w (B, C_
 (B, 7) last-block cross-attention mass per candidate kind (agentview; heads and current patches averaged).
 v11.1 (corr frozen / learned_aux): kappa / m (= m_soft) / m_hard (B, C, 2) / H (B, C) (+ _w) come from the explicit
 correspondence and are NaN for the candidates outside it (first / last; wrist frames of other kinds): every statistic
-below skips NaN entries (a kind without any finite entry -> None).
+below skips NaN entries (a kind without any finite entry -> None). v11.2 readout_offset: ksp11_e (B, 2) / ksp11_e_valid
+(B,) = the end effector in the corr coordinates the offsets were taken from (stacked per call as e / e_valid).
 summarize_trace11(t, rows, b) -> npz-ready arrays of env b (written as ksp11_<key>); trace_summary11(arr, ...) -> the
 JSON `ksp11_summary` of one trial (gates, per-kind mean g / kappa / attention mass incl. random, m statistics, budget
 frequency, candidate / transit-run counts, inserted-chunk statistics when prompt_inserted_chunks is known: a candidate is
@@ -46,7 +47,8 @@ def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[st
     out['gates'] = np.stack([np.asarray(r['ksp11_gates'], np.float32) for r in rows])          # (calls, 2)
     for key, dt in (('kappa', np.float32), ('m', np.float32), ('kappa_w', np.float32), ('m_w', np.float32),
                     ('m_hard', np.float32), ('H', np.float32), ('m_hard_w', np.float32), ('H_w', np.float32),
-                    ('attn_kind', np.float32), ('valid', bool), ('valid_w', bool)):
+                    ('attn_kind', np.float32), ('valid', bool), ('valid_w', bool),
+                    ('e', np.float32), ('e_valid', bool)):          # v11.2 readout_offset: the end effector (B, 2)
         k = 'ksp11_' + key
         if all(r.get(k) is not None for r in rows):
             out[key] = np.stack([np.asarray(_row(r[k], b), dt) for r in rows])
