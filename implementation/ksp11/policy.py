@@ -273,7 +273,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         D_ch = KF.patch_change_norms(Wp.detach().float().cpu().numpy()) if Wp is not None else None
         if D_ch is not None and D_ch.shape[1] != KF.GRID_FULL ** 2:
             raise ValueError(f'world patch grid has {D_ch.shape[1]} patches, the footprint needs 196 (14 x 14)')
-        Fp = KF.footprints(D_ch, cands, phase, n_patches=KF.GRID_FULL ** 2)
+        Fp = KF.footprints(D_ch, cands, phase, n_patches=KF.GRID_FULL ** 2, mode='v11_0')
         if pool:
             Fp = KF.pool_footprints(Fp, KF.GRID_FULL, grid)
         F_t = torch.as_tensor(Fp, device=dev)
