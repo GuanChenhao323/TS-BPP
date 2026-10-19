@@ -50,13 +50,14 @@ gets no gradient.)
   (`ksp11_dinov2`, resolved `gate_init: zero_weight`) vs `k11_regression_zw_twin` (`ksp10_L2_B_pooled`), and
   `k11_regression_bpp`; `$AUD/k11_p0/regression_zw`): **passed: true** for both.
 
-| check | gates at start | new U-Net cond columns (max abs, 12 layers) | cond L2 dims rel max-abs | slow / explicit dims max abs | loss rel diff (max; fp32 rows ≤ 6.2e-6) | RNG stream | step-time ratio |
+| check | gates at start | new U-Net cond columns (max abs, 12 layers) | cond L2 dims rel max-abs | slow / explicit dims max abs | loss rel diff (max) | RNG stream | step-time ratio |
 |---|---|---|---|---|---|---|---|
-| l2 | 1.0, 1.0 | **0.0** | **0.0** (eval and train) | 2.0 / 2.53 (non-zero by design) | 1.2e-4 (bf16) | equal | 1.47 |
+| l2 | 1.0, 1.0 | **0.0** | **0.0** (eval and train) | 2.0 / 2.53 (non-zero by design) | 1.2e-4 (bf16; fp32 rows within the 1e-5 tolerance) | equal | 1.47 |
 | bpp | – | – | 0.0 | – | 1.1e-7 | – | – |
 
 ## Relaunch
-The tanh-gate main run (`k11_chain`, 3 epochs, stopped 2026-10-19 08:57 UTC on Fable's instruction) is kept as
+The tanh-gate main run (`k11_chain`, 3 epochs, stopped 2026-10-19 09:11 UTC on Fable's instruction) is kept as
 `runs/k11_chain_tanhgate` (EMA checkpoints of epochs 1–3; training_state removed); its epoch-2 EMA is the checkpoint of
 `K11_P1_screen.md`. The 7-ep main run restarts from the v92c Chain Stage 0 with the fixed code: `k11_chain` (`ksp11_dinov2`,
-gate_init zero_weight, ws8 × 100, 0414 g0–7).
+gate_init zero_weight, ws8 × 100, 0414 g0–7), started 2026-10-19 09:58 UTC (code 7e7d53c; resolved
+`gate_init: zero_weight`, `num_epochs` 7).
