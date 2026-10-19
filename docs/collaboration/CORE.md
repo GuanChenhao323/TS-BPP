@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-19 13:10 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
+最后更新：2026-10-19 14:05 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
 
 - v11 规格：`design/v11_spec.md`；实现 brief：`experiments/KSP11_IMPLEMENTATION_BRIEF.md`；代码 `implementation/ksp11/` + `tools/ksp11/`（Opus A/B/C/C2，`worklog/2026-10-18_opus_ksp11.md`）；手册：`experiments/SSH_RUNBOOK_KSP10.md` Phase 1e + ksp11 命令附录
 - v10 规格：`design/v10_spec.md`（L2 = 快通路的唯一权威）+ `design/v9_spec.md` §15.6–§15.13（Stage 0、定位器）；实现 brief：`experiments/KSP10_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP10.md`（含 Opus 的命令附录）；代码 `implementation/ksp10/`（Opus，`worklog/2026-10-17_opus_ksp10.md` 22 条 FABLE-REVIEW）
@@ -57,7 +57,11 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-19 13:10 PDT）
+## 7. 状态与待决（2026-10-19 14:05 PDT）
+- **（14:05 PDT）D3″ → v11.1c；v11.2 开关合入（`cvpr27-v10` @ 2f4991d，CPU 168 passed）**：D3″ 离线验证目的地语义——transit_end 用 run 起点关键帧 + 目的地目标 p_hit 0.39 → **0.67**，
+  但 release 0.28 → 0.06：差别在足迹（transit_end 用 run 的两行到达变化，v11_1b 的 release 用持有区间指数加权和，把搬运路径稀释进去）。v11.1c：事件若其持有区间内含过渡 run
+  的起/终点，取该 run 的尖锐 F_early / F_late（与 transit 类同），区间内无 run（旋钮、推）才退回持有加权和。待 D3‴ 确认后重启 Screen A；Screen B（v11.2：偏移读出 + agentview
+  dropout 0.3）在 0414 空出后开；事件规则 v11_1 对照夹爪命令通道优于旧规则（release 精确率 .948→.964、召回 .985→.995），保持默认；相机矩阵全集恒定。
 - **（13:10 PDT）v11.1b 落地并触发（`cvpr27-v10` @ 0c2e61a；Opus M2，CPU 154 passed）**：执行者的宽度轨迹证明 D3′ 的"早 release"是真实的旋钮松手（turn on the stove，
   无搬运），不是检测 bug——但暴露了 HSMM 过渡 run 与夹爪事件**不总一一对应**（旋钮事件被配给了碗的 run）。v11.1b：事件规则 v11_1（相对平台的张开阈值 + 成对去抖；
   六条示范上与旧规则一致，训练集统计待执行者）、足迹改按"抓—放"持有区间自取（`footprint_rule v11_1b`）、release / transit_end 的对应关键帧改为持有起点 / run 起点的世界帧
