@@ -38,12 +38,29 @@ KSP11ObsEncoder(ksp10.policy.KSP10ObsEncoder)
         gripper hold); corr_dst_frame run_start: release / transit_end key frames = the prompt frame of
         keyframes.corr_key_chunk (info corr_key_chunk); corr_dst_target next_rest: their aux targets from the batch rows
         ksp11_corr_px_dst / ksp11_corr_vis_dst (spatial.corr_targets_dst; logged corr_n_valid_dst).
-KSP11Policy(ksp10.policy.KSP10Policy)
+    v11.2 (spec §2.10, brief M3; both off by default = v11.1b exactly):
+        readout_offset on (Part A): read() computes e (B, 2) = the end effector of every current row in the agentview corr
+        coordinates (spatial.ee_coords) + e_valid - training with the batch label rows ksp11_ee_px / ksp11_ee_vis
+        (KSP11Policy.compute_loss hands them over: _ee_rows), otherwise the CONSTANT camera corr_camera (spatial.
+        load_camera at construction) projecting the RAW proprioceptive ee_pos of the last obs step (spatial.project_ee;
+        KSP11Policy.compute_loss / predict_action hand it over: _ee_raw, the encoder only sees the normalised one) -
+        and the explicit readout appends matcher.offset_features (agentview view; the wrist view gets zeros). Trace
+        ksp11_e / ksp11_e_valid; train diag ksp11_e_valid_frac, ksp11_e_from_labels, ksp11_e_cam_err_px (labels vs camera).
+        obs_dropout > 0 (Part B, KSP11Policy calls set_obs_dropout): a forward hook on BPP's tokenizer self.obs_encoder
+        (the module ksp10's read calls as self.obs_encoder(receding) -> (prompt_receding_tokens, receding_tokens)) zeroes
+        the agentview token of every obs step in BOTH outputs for the rows of a mask that read() draws from the slow
+        path's RNG stream (_slow_rng: the base stream is untouched) before calling the parent; training only; the
+        world-layer localiser (_localize: the raw / world image through the world ViT), the prompt side and the
+        correspondence's current frames (_corr_current: the raw image) never pass through the tokenizer. Train diag
+        obs_dropout_frac. No hook is installed with obs_dropout 0.
     Normalises the key-frame images of the ksp11_kf block with the prompt normaliser (as the 1 Hz prompt frames), adds
     the augmentation map (batch metadata ksp9_src_chunk, stripped before the encoder by strip_ksp9) and delegates to
     KSP10Policy (L_diff only); train log ksp11_train_log.rank<r>.jsonl with the slow-path diagnostics (spec §3.4).
     corr: learned_aux + batch rows ksp11_corr_px / ksp11_corr_vis: loss = L_diff + corr_weight L_corr (spec §2.9),
     logged l_corr / corr_valid_frac; without the rows no auxiliary loss (warned once).
+    v11.2: train obs_dropout > 0 -> encoder.set_obs_dropout(p) at construction; readout_offset on -> compute_loss /
+    predict_action hand the encoder the raw ee_pos of the last obs step (+ the ksp11_ee_* label rows while training);
+    every ksp11_ee_* batch key is stripped before BPP's code, as the ksp11_corr_* ones.
 Spec: docs/collaboration/design/v11_spec.md; brief: docs/collaboration/experiments/KSP11_IMPLEMENTATION_BRIEF.md.
 Choices made by Opus are marked FABLE-REVIEW.
 """
@@ -51,6 +68,7 @@ Choices made by Opus are marked FABLE-REVIEW.
 from __future__ import annotations
 
 import contextlib
+import math
 import os
 import time
 from typing import Dict, List, Optional
@@ -74,6 +92,9 @@ WORLD_META = 'ksp9_world'                # the prompt's robot-free world frames 
 CORR_PX, CORR_VIS = 'ksp11_corr_px', 'ksp11_corr_vis'     # v11.1 label rows (agent D): (B, n_obj, 2) / (B, n_obj)
 CORR_PX_DST, CORR_VIS_DST = 'ksp11_corr_px_dst', 'ksp11_corr_vis_dst'    # v11.1b: the objects' next-rest pixels
 CORR_ROW_PREFIX = 'ksp11_corr_'          # every batch key with this prefix is consumed here (never reaches BPP code)
+EE_PX, EE_VIS = 'ksp11_ee_px', 'ksp11_ee_vis'          # v11.2 label rows (ksp11.data): (B, 2) / (B,)
+EE_ROW_PREFIX = 'ksp11_ee_'              # v11.2: consumed here as well (never reaches BPP code)
+EE_KEY = 'ee_pos'                        # v11.2: the proprioceptive end-effector position (BPP LIBERO obs key)  # FABLE-REVIEW
 NO_DECAY_NAMES = ('a_1', 'a_2', 'log_tau', 'alpha', 'beta', 'queries')
 KIND_NAMES = KF.KINDS[:-1]               # without 'query'
 SLOW_SEED_SALT = 0x5EED11                # FABLE-REVIEW: slow-path RNG stream = initial_seed + salt + 7919 rank
@@ -88,6 +109,49 @@ def _warn_once(owner, tag: str, msg: str) -> None:
     import warnings
     warnings.warn(msg)
     print('!' * 20 + ' ' + msg, flush=True)
+
+
+def _info_once(owner, tag: str, msg: str) -> None:
+    """An informational line once per owner object and tag (stdout, no warning)."""
+    seen = owner.__dict__.setdefault('_ksp11_said', set())
+    if tag in seen:
+        return
+    seen.add(tag)
+    print(msg, flush=True)
+
+
+def ee_raw_of(obs) -> Optional[np.ndarray]:
+    """v11.2: the RAW proprioceptive end-effector position of the current rows from an un-normalised obs dict (batch
+    obs / predict_action's obs_dict: obs[EE_KEY] (B, T, 3) -> the last obs step, or (B, 3)) as float64 numpy; None
+    when the dict has no EE_KEY."""
+    x = obs.get(EE_KEY) if isinstance(obs, dict) else None
+    if x is None:
+        return None
+    a = x.detach().double().cpu().numpy() if torch.is_tensor(x) else np.asarray(x, np.float64)
+    if a.ndim == 3:
+        a = a[:, -1]
+    if a.ndim != 2 or a.shape[-1] != 3:
+        raise ValueError(f'ksp11 readout_offset: {EE_KEY} must be (B, T, 3) or (B, 3), got {tuple(a.shape)}')
+    return a
+
+
+def _zero_tokens(tokens: torch.Tensor, drop: torch.Tensor, n_mod: int, idx: Optional[int]) -> torch.Tensor:
+    """v11.2 obs_dropout: tokens (B, T n_mod, D) in BPP's tokenizer layout (time-major: token t n_mod + m = modality m of
+    obs step t) -> a copy with modality idx zeroed at EVERY obs step of the rows where drop (B,) is True (exact zeros;
+    every other token bit-identical; no gradient to the zeroed entries). idx None (the modality is not in this output)
+    -> tokens unchanged. Zeros, not a learned "missing" token (BPP's dropped_token_embedding of prompt-token dropout):
+    the decoder query of that slot keeps only its position embedding.                               # FABLE-REVIEW"""
+    if idx is None:
+        return tokens
+    B, L = int(tokens.shape[0]), int(tokens.shape[1])
+    if L % int(n_mod):
+        raise ValueError(f'ksp11 obs_dropout: {L} tokens are not a multiple of the {n_mod} modalities per obs step')
+    if int(drop.shape[0]) != B:
+        raise ValueError(f'ksp11 obs_dropout: a mask of {int(drop.shape[0])} rows for {B} current rows')
+    pos = torch.arange(int(idx), L, int(n_mod), device=tokens.device)
+    m = torch.zeros(B, L, dtype=torch.bool, device=tokens.device)
+    m[:, pos] = drop.to(device=tokens.device, dtype=torch.bool)[:, None]
+    return tokens.masked_fill(m[..., None], 0.0)
 
 
 def _scatter(x, pos, n: int) -> np.ndarray:
@@ -190,6 +254,30 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                                               f'apply ({applied}). A checkpoint trained before v11.1b used '
                                               f'{C.V11_1_VALUES}: evaluate it from its frozen run sources '
                                               '(run_sources/<run>/tools/ksp/eval_run.py) or pin those values')
+        # v11.2 Part A (spec §2.10 (a)): the end-effector-relative offset readout. The constant camera is opened HERE
+        # (a missing / malformed corr_camera file is a construction error); no buffer: off = the v11.1b state dict, and
+        # an evaluation machine needs the file at the configured path (the checkpoint does not carry it)  # FABLE-REVIEW
+        self.readout_offset = C.offset_enabled(cfg)
+        self.corr_camera_P, self.corr_camera_size = None, SP.LABEL_FRAME
+        self._ee_rows = None                      # set by KSP11Policy.compute_loss: the batch's ksp11_ee_* label rows
+        # set by KSP11Policy.compute_loss / predict_action: the RAW ee_pos (B, 3) - the policy holds the normaliser, the
+        # encoder only receives the normalised obs (stash per call rather than un-normalising here)   # FABLE-REVIEW
+        self._ee_raw = None
+        self._ee_diag: Dict[str, float] = {}
+        if self.readout_offset:
+            ee = (shape_meta.get('obs') or {}).get(EE_KEY)
+            if ee is None or [int(x) for x in ee.get('shape', [])] != [3]:
+                raise ValueError(f'ksp11 readout_offset on needs the proprioceptive {EE_KEY!r} (shape [3]) in '
+                                 f'shape_meta obs')
+            self.corr_camera_P, self.corr_camera_size = SP.load_camera(cfg['corr_camera'])
+            _info_once(self, 'camera', f"ksp11 readout_offset on: corr_camera {cfg['corr_camera']} (image_size "
+                                       f'{self.corr_camera_size}, P row 0 {np.round(self.corr_camera_P[0], 3).tolist()})')
+        # v11.2 Part B (spec §2.10 (b)): agentview-feature dropout; KSP11Policy calls set_obs_dropout(train obs_dropout)
+        self._obs_dropout_p = 0.0
+        self._obs_drop_layout = None
+        self._obs_drop_mask = None                # the rows of the current read() (set / cleared around the parent's read)
+        self._obs_drop_hits = 0
+        self._obs_drop_diag: Dict[str, float] = {}
         if self.slow:
             if not self.world_branch:
                 raise ValueError('ksp11 slow pathway needs the world branch (Stage 0 segmentation, footprints)')
@@ -562,12 +650,163 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             ee = None
         return KF.candidate_objects(cands, sel, phase, event_obj=ev_obj, obj_pos=pos, ee_pos=ee, n_obj=blk.get('n_obj'))
 
+    # ------------------------------------------------------------------------------------------- v11.2 Part B
+    def set_obs_dropout(self, p: float) -> None:
+        """Agentview-feature dropout (spec §2.10 (b)): p > 0 installs a forward hook on BPP's tokenizer (self.obs_encoder)
+        that, while training, zeroes the agentview token of every obs step of the rows drawn by read() (probability p
+        per current row; the slow path's RNG stream); p = 0 removes it (nothing installed: bit-identical to v11.1b).
+        A hook rather than a wrapper module: a wrapper would rename every state-dict key under obs_encoder.obs_encoder.*
+        (Stage 0 warm start, the world-ViT fill hook, v11.1b checkpoints) and need attribute delegation for the many
+        ksp9 / ksp10 accesses to self.obs_encoder.<x>.                                               # FABLE-REVIEW
+        It does not need the slow pathway: with slow off it drops the agentview tokens of L2 alike (an ablation; the
+        mask then comes from the otherwise unused slow stream).                                       # FABLE-REVIEW"""
+        p = float(p)
+        if not (math.isfinite(p) and 0.0 <= p <= 1.0):
+            raise ValueError(f'ksp11 obs_dropout must be in [0, 1], got {p!r}')
+        self._remove_obs_dropout_hook()
+        self._obs_dropout_p = p
+        self._obs_drop_layout = None
+        if p > 0.0:
+            self._obs_drop_layout = self._obs_dropout_layout()
+            self.obs_encoder.register_forward_hook(self._obs_dropout_hook)
+
+    @property
+    def obs_dropout_installed(self) -> bool:
+        return any(getattr(h, '__func__', None) is KSP11ObsEncoder._obs_dropout_hook
+                   for h in self.obs_encoder._forward_hooks.values())
+
+    def _remove_obs_dropout_hook(self) -> int:
+        """Remove this encoder's dropout hook(s) from the tokenizer (found by the bound function, so a deep copy - the
+        EMA model - finds its own: no RemovableHandle is kept). -> the number removed."""
+        hooks = self.obs_encoder._forward_hooks
+        mine = [k for k, h in hooks.items() if getattr(h, '__func__', None) is KSP11ObsEncoder._obs_dropout_hook]
+        for k in mine:
+            del hooks[k]
+        return len(mine)
+
+    def _obs_dropout_layout(self) -> dict:
+        """(n modalities per obs step, index of the agentview camera) of both tokenizer outputs, from BPP's own token
+        order (TransformerObsEncoder.get_obs_names: sorted rgb keys then sorted low-dim keys, per obs step; the
+        tokenizer flattens (B, T, n_mod, D) time-major): receding_tokens (the U-Net cond's current tokens) over the
+        current-obs keys, prompt_receding_tokens (the prompt decoder's query) over the prompt-current-obs keys (None
+        when the agentview camera is not one of them)."""
+        tok = self.obs_encoder
+        names_r = list(tok.receding_obs_encoder.get_obs_names(rgb_keys=tok.current_obs_rgb_keys,
+                                                              low_dim_keys=tok.current_obs_low_dim_keys))
+        names_p = list(tok.prompt_obs_encoder.get_obs_names(rgb_keys=tok.prompt_current_obs_rgb_keys,
+                                                            low_dim_keys=tok.prompt_current_obs_low_dim_keys))
+        key = self.world_key
+        if key not in names_r:
+            raise ValueError(f'ksp11 obs_dropout: the agentview camera {key!r} is not a current-obs token {names_r}')
+        return dict(receding=(len(names_r), names_r.index(key)),
+                    prompt=(len(names_p), names_p.index(key) if key in names_p else None),
+                    names=dict(receding=names_r, prompt=names_p))
+
+    def _obs_dropout_hook(self, module, args, output):
+        """Forward hook of the tokenizer: only a receding-only call (ksp10 read: self.obs_encoder(receding) ->
+        (prompt_receding_tokens, receding_tokens)) while training with a drawn mask is rewritten; every other call
+        (prompt-only, the output_shape dummy pass, evaluation) passes untouched."""
+        drop = self._obs_drop_mask
+        if drop is None or not self.training:
+            return None
+        obs = args[0] if args else None
+        if not isinstance(output, tuple) or len(output) != 2 or not isinstance(obs, dict) or 'prompt' in obs:
+            return None
+        lay = self._obs_drop_layout
+        prc, rc = output
+        self._obs_drop_hits += 1
+        return _zero_tokens(prc, drop, *lay['prompt']), _zero_tokens(rc, drop, *lay['receding'])
+
+    def _draw_obs_dropout(self, receding: dict) -> Optional[torch.Tensor]:
+        """The rows (B,) bool whose agentview tokens are dropped in this read: training with obs_dropout > 0 only; one
+        uniform per row from the slow path's own CPU stream (_slow_rng), so the base CPU / CUDA streams - BPP's
+        augmentation, dropout, the diffusion noise - are untouched. None otherwise (no draw)."""
+        p = float(self._obs_dropout_p)
+        if p <= 0.0 or not self.training:
+            return None
+        img = receding[self.world_key]
+        with self._slow_rng(img.device):        # CPU draw: the same mask on any device for one seed   # FABLE-REVIEW
+            u = torch.rand(int(img.shape[0]))                      # the default CPU generator = the slow stream here
+        return (u < p).to(img.device)
+
+    # ------------------------------------------------------------------------------------------- v11.2 Part A
+    def set_ee_pos(self, ee_pos) -> None:
+        """The RAW (un-normalised) proprioceptive end-effector position of the current rows ((B, 3), or (B, T, 3): the last
+        obs step) for the following read() calls - what KSP11Policy.compute_loss / predict_action hand over (and clear)
+        around every call; a direct encoder call under readout_offset on needs it. None clears it."""
+        self._ee_raw = None if ee_pos is None else ee_raw_of({EE_KEY: ee_pos})
+
+    def _ee_point(self, B: int, device):
+        """e (B, 2) float32 = the end effector of each current row in the agentview corr coordinates (spatial.ee_coords:
+        the frame of the readout's m) and e_valid (B,) bool (False -> the offset features are zeros + flag 0). Source:
+        training with the batch label rows (ksp11_ee_px / _vis, upright 256 frame) -> those; else the camera projection
+        of the raw ee_pos (spatial.project_ee with corr_camera; the evaluation source), logged once. With both
+        (training with labels) the mean pixel distance of the two is logged (ksp11_e_cam_err_px: the check that the
+        evaluation source reproduces the training one). The label rows count only in training mode (a validation
+        compute_loss in eval mode takes the camera, as evaluation does); no source at all is a ValueError, never a silent
+        zero offset; label rows that are all invalid while the camera sees the end effector warn once.  # FABLE-REVIEW"""
+        rows, raw = self._ee_rows, self._ee_raw
+        cam = None
+        if raw is not None:
+            raw = np.asarray(raw, np.float64).reshape(-1, 3)
+            if raw.shape[0] != B:
+                raise ValueError(f'ksp11 readout_offset: {raw.shape[0]} end-effector positions for {B} current rows')
+            cam = SP.project_ee(raw, self.corr_camera_P)                # (B, 2) pixels of the camera's frame
+        kw = dict(crop_size=self.corr_crop, model=self.corr_model_px)
+        diag: Dict[str, float] = {}
+        if rows is not None and self.training:
+            px = np.asarray(rows['px'], np.float64).reshape(-1, 2)
+            vis = np.asarray(rows['vis'], bool).reshape(-1)
+            if px.shape[0] != B or vis.shape[0] != B:
+                raise ValueError(f'ksp11 readout_offset: {EE_PX} has {px.shape[0]} / {EE_VIS} {vis.shape[0]} rows for '
+                                 f'{B} current rows')
+            xn, inside = SP.ee_coords(px, self.corr_input, src=SP.LABEL_FRAME, **kw)
+            valid = vis & inside
+            src = 'labels'
+            if cam is not None:                                         # training check of the evaluation source
+                cam_l = cam * (float(SP.LABEL_FRAME) / float(self.corr_camera_size))
+                both = np.isfinite(px).all(-1) & np.isfinite(cam_l).all(-1)
+                if both.any():
+                    diag['ksp11_e_cam_err_px'] = float(np.linalg.norm(px[both] - cam_l[both], axis=-1).mean())
+                if not valid.any() and SP.ee_coords(cam, self.corr_input, src=self.corr_camera_size, **kw)[1].any():
+                    _warn_once(self, 'ee_labels_empty', f'ksp11 readout_offset: no valid {EE_PX} row in a batch whose '
+                                                        'camera projection is inside the crop (label files without '
+                                                        'ee_px?): the offset features are zero on such batches')
+        elif cam is not None:
+            xn, inside = SP.ee_coords(cam, self.corr_input, src=self.corr_camera_size, **kw)
+            valid = inside
+            src = 'camera'
+        else:
+            raise ValueError(f'ksp11 readout_offset on: no end-effector position for this call (KSP11Policy.compute_loss '
+                             f'/ predict_action hand the raw {EE_KEY} over; a direct encoder call needs '
+                             'encoder.set_ee_pos(raw ee_pos))')
+        what = (f'the batch label rows {EE_PX}' if src == 'labels' else
+                f'the corr_camera projection of the proprioceptive {EE_KEY}')
+        _info_once(self, f'ee_src_{src}', f'ksp11 readout_offset: e from {what} '
+                                          f'({"training" if self.training else "evaluation"})')
+        diag.update(ksp11_e_valid_frac=float(valid.mean()) if B else 0.0, ksp11_e_from_labels=float(src == 'labels'))
+        self._ee_diag = diag
+        e = torch.as_tensor(np.where(valid[:, None], xn, 0.0), dtype=torch.float32, device=device)
+        return e, torch.as_tensor(valid, dtype=torch.bool, device=device)
+
     # ------------------------------------------------------------------------------------------- read
     def read(self, receding: dict, comp: dict, *, mask: Optional[torch.Tensor] = None, need_weights: bool = False,
              average_attn_weights: bool = False, use_ema: bool = False, world=None, world_prev=None, has_prev=None):
-        out, meta, loc = super().read(receding, comp, mask=mask, need_weights=need_weights,
-                                      average_attn_weights=average_attn_weights, use_ema=use_ema, world=world,
-                                      world_prev=world_prev, has_prev=has_prev)
+        # v11.2 Part B: the rows whose agentview tokens the tokenizer hook zeroes inside the parent's read (None: no
+        # dropout this call; nothing drawn)
+        drop = self._draw_obs_dropout(receding)
+        self._obs_drop_mask, self._obs_drop_hits = drop, 0
+        try:
+            out, meta, loc = super().read(receding, comp, mask=mask, need_weights=need_weights,
+                                          average_attn_weights=average_attn_weights, use_ema=use_ema, world=world,
+                                          world_prev=world_prev, has_prev=has_prev)
+        finally:
+            self._obs_drop_mask = None
+        if drop is not None:                      # the hook must have rewritten exactly the one tokenizer call: a
+            if self._obs_drop_hits != 1:          # dropout that silently did not happen is an error   # FABLE-REVIEW
+                raise RuntimeError(f'ksp11 obs_dropout: the tokenizer output was rewritten {self._obs_drop_hits} times '
+                                   'in this read (expected 1: is the forward hook installed?)')
+            self._obs_drop_diag = dict(obs_dropout_frac=float(drop.float().mean()) if drop.numel() else 0.0)
         if not self.slow:
             return out, meta, loc
         kf = comp['kf']
@@ -576,12 +815,15 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             p_t = torch.as_tensor(np.asarray(loc['p_t_used'], np.float64), device=out.device, dtype=torch.float32)
         log_now = (not self.training) or bool(getattr(self, '_ksp11_log_step', True))
         want = bool(need_weights or log_now)
+        # v11.2 Part A: the end effector of every current row (deterministic: labels / camera, no random number)
+        ee = self._ee_point(int(out.shape[0]), out.device) if self.readout_offset else None
         with self._slow_rng(out.device):
             cur = dict(A=self._phi(receding[self.world_key][:, -1], self.world_key, is_prompt=False),
                        W=(self._phi(receding[self.wrist_key][:, -1], self.wrist_key, is_prompt=False)
                           if self.wrist_on else None))
             cur_corr = self._corr_current(receding, kf) if self.corr_on else None
-            res = self.ksp11_slow(kf, cur, p_t, want_weights=want, timer=self._timed, cur_corr=cur_corr)
+            res = self.ksp11_slow(kf, cur, p_t, want_weights=want, timer=self._timed, cur_corr=cur_corr, ee=ee)
+        res['ee'] = ee
         if self.corr_aux and self._corr_rows is not None:
             self._corr_aux(kf, res)
         Z, R = res['Z'], res['R']
@@ -647,6 +889,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                   ksp11_g=kf['g'].detach().float().cpu().numpy(), ksp11_kind=kf['kinds'].detach().cpu().numpy(),
                   ksp11_chunk=np.asarray(kf['chunks'], np.int64), ksp11_budget=bool(kf['info']['budget']),
                   ksp11_n_transit=int(kf['info']['n_transit']), ksp11_n_events=int(kf['info']['n_events']))
+        if res.get('ee') is not None:  # v11.2 readout_offset: the end effector the offsets were taken from  # FABLE-REVIEW
+            tr['ksp11_e'] = res['ee'][0].detach().float().cpu().numpy()
+            tr['ksp11_e_valid'] = res['ee'][1].detach().cpu().numpy().astype(bool)
         n_view = (len(kf['kinds']), len(kf['wrist_idx']))
         for i, (v, suffix) in enumerate(((vA, ''), (vW, '_w'))):
             if v is None:
@@ -713,9 +958,12 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         self._t_slow = {}
         self._slow_diag = {}
         self._corr_out = None
+        self._obs_drop_diag, self._ee_diag = {}, {}          # v11.2 (empty with both switches off)
         cond, diag = super().forward_train(nobs, **kw)
         diag.update(self._slow_diag)
         diag.update({f'ksp11_t_{k}': v for k, v in self._t_slow.items()})
+        diag.update(self._obs_drop_diag)
+        diag.update(self._ee_diag)
         return cond, diag
 
     def _trace(self, loc: dict, meta: dict, comp: dict) -> dict:
@@ -798,6 +1046,11 @@ class KSP11Policy(KSP10Policy):
         if C.zero_init_new_cond(enc.ksp11_cfg):
             lay = enc.cond_layout()
             self.ksp11_zeroed_cond_layers = zero_new_cond_columns(self.model, int(lay['slow']) + int(lay['explicit']))
+        # v11.2 Part B (spec §2.10 (b)): the agentview-feature dropout of BPP's current-observation tokens (training
+        # only; nothing is installed with obs_dropout 0). Installed after BPP's output_shape() dummy pass
+        p = float(train11.get('obs_dropout', 0.0))
+        if p > 0.0:
+            enc.set_obs_dropout(p)
 
     def cond_layout(self) -> dict:
         return self.obs_encoder.cond_layout()
@@ -875,6 +1128,35 @@ class KSP11Policy(KSP10Policy):
             out.update(px_dst=pd, vis_dst=vd)
         return out
 
+    @staticmethod
+    def _ee_label_rows(batch: dict) -> Optional[dict]:
+        """v11.2 readout_offset: the batch's end-effector label rows ksp11_ee_px (B, 2) (upright 256 pixels, NaN =
+        missing) / ksp11_ee_vis (B,) (ksp11.data, training with labels) -> numpy dict(px, vis), or None without them
+        (the encoder then projects the raw ee_pos with corr_camera)."""
+        px, vis = batch.get(EE_PX), batch.get(EE_VIS)
+        if px is None or vis is None:
+            return None
+        px = px.detach().double().cpu().numpy() if torch.is_tensor(px) else np.asarray(px, np.float64)
+        vis = (vis.detach().cpu().numpy() if torch.is_tensor(vis) else np.asarray(vis)).astype(bool)
+        if px.ndim != 2 or px.shape[-1] != 2 or vis.shape != px.shape[:1]:
+            raise ValueError(f'{EE_PX} {px.shape} / {EE_VIS} {vis.shape}: expected (B, 2) / (B,)')
+        return dict(px=px, vis=vis)
+
+    def predict_action(self, obs_dict: Dict[str, torch.Tensor], fixed_action_prefix: torch.Tensor = None,
+                       need_weights: bool = False, average_attn_weights: bool = False) -> Dict[str, torch.Tensor]:
+        """BPP's predict_action (same signature: libero_rollout inspects it); v11.2 readout_offset on: the RAW ee_pos of
+        the last obs step goes to the encoder for this call (BPP normalises obs_dict before the encoder sees it)."""
+        enc = self.obs_encoder
+        kw = dict(fixed_action_prefix=fixed_action_prefix, need_weights=need_weights,
+                  average_attn_weights=average_attn_weights)
+        if not getattr(enc, 'readout_offset', False):
+            return super().predict_action(obs_dict, **kw)
+        enc._ee_raw = ee_raw_of(obs_dict)
+        try:
+            return super().predict_action(obs_dict, **kw)
+        finally:
+            enc._ee_raw = None
+
     def _step_log(self, record: Dict) -> None:
         """KSP10Policy logs loss = L_diff; with the auxiliary correspondence loss of this step (corr: learned_aux +
         labels) the record carries the total loss, l_corr, corr_valid_frac, corr_n_valid, corr_n_valid_dst (v11.1b:
@@ -892,6 +1174,7 @@ class KSP11Policy(KSP10Policy):
     def compute_loss(self, batch):
         enc = self.obs_encoder
         rows = None
+        ee_rows = ee_raw = None
         if enc.slow:
             c = self.ksp9_train_cfg
             nxt = (self._ksp_step_host if self._ksp_step_host is not None else int(self.ksp_step.item())) + 1
@@ -902,17 +1185,24 @@ class KSP11Policy(KSP10Policy):
             batch = dict(batch, obs=dict(batch['obs'], prompt=prompt))
             if enc.corr_aux:
                 rows = self._corr_rows(batch)
+            if enc.readout_offset:                # v11.2: the label rows (training with labels) + the raw ee_pos
+                ee_rows = self._ee_label_rows(batch)
+                ee_raw = ee_raw_of(batch['obs'])
         if any(str(k).startswith(CORR_ROW_PREFIX) for k in batch):        # labels never reach BPP  # FABLE-REVIEW
             batch = {k: v for k, v in batch.items() if not str(k).startswith(CORR_ROW_PREFIX)}
+        if any(str(k).startswith(EE_ROW_PREFIX) for k in batch):          # v11.2: nor the end-effector rows
+            batch = {k: v for k, v in batch.items() if not str(k).startswith(EE_ROW_PREFIX)}
         enc._corr_rows, enc._corr_out = rows, None
+        enc._ee_rows, enc._ee_raw = ee_rows, ee_raw
         try:
             loss = super().compute_loss(batch)
         finally:
             enc._corr_rows = None
+            enc._ee_rows = enc._ee_raw = None
         out, enc._corr_out = enc._corr_out, None
         if out is not None:                           # spec §2.9: L = L_diff + lambda_corr L_corr (eval too)  # FABLE-REVIEW
             loss = loss + float(self.ksp11_train_cfg.get('corr_weight', C.DEFAULT_TRAIN11['corr_weight'])) * out['l_corr']
         return loss
 
 
-__all__ = ['KSP11ObsEncoder', 'KSP11Policy', 'KF_META', 'KSP11_PREFIX']
+__all__ = ['KSP11ObsEncoder', 'KSP11Policy', 'KF_META', 'KSP11_PREFIX', 'EE_PX', 'EE_VIS', 'EE_KEY', 'ee_raw_of']

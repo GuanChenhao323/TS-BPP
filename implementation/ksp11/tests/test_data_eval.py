@@ -1167,12 +1167,15 @@ def test_ksp11_dataset_adds_the_block_after_the_parent():
 
 
 def test_ksp11_dataset_world_frames_labels_and_query_corr(tmp_path):
-    """Server: _prompt with a world reader + labels, __getitem__ adds ksp11_corr_* of the query rows (fake parent)."""
+    """Server: _prompt with a world reader + labels, __getitem__ adds ksp11_corr_* (+ v11.2 ksp11_ee_*) of the query rows
+    (fake parent)."""
     torch = pytest.importorskip('torch')
     pytest.importorskip('behavior_prompting')
     from ksp9.data import KSP9CrossEpisodeBatchedByTaskDataset as K9
-    for k in (0, 1):
-        write_labels(tmp_path, f'task::demo_{k}')
+    t_ee = np.arange(301, dtype=np.float32)
+    for k in (0, 1):                                    # v11.2: the end effector's pixel u = 20 + t % 200, v = 30 + t % 100
+        write_labels(tmp_path, f'task::demo_{k}', ee_px=np.stack([20.0 + t_ee % 200, 30.0 + t_ee % 100], -1),
+                     ee_vis=(t_ee % 7 != 0))
     ds = object.__new__(D.KSP11Dataset)
     fake = fake_ds(labels_root=str(tmp_path))
     ds.cfg11, ds.prompt_dataset, ds.cfg9 = fake.cfg11, fake.prompt_dataset, dict(query_frame_offset=1)
@@ -1212,6 +1215,10 @@ def test_ksp11_dataset_world_frames_labels_and_query_corr(tmp_path):
     pxd, visd = batch[D.CORR_PX_DST], batch[D.CORR_VIS_DST]
     assert pxd.shape == px.shape and pxd.dtype == torch.float32 and visd.dtype == torch.bool and bool(visd.all())
     assert torch.allclose(pxd[:, 0, 1], torch.tensor([5.0 + 300 % 250] * 2))
+    # v11.2: the end effector's pixel at the same stored frames 22 / 120
+    epx, evis = batch[D.EE_PX], batch[D.EE_VIS]
+    assert epx.shape == (2, 2) and epx.dtype == torch.float32 and evis.dtype == torch.bool and bool(evis.all())
+    assert torch.allclose(epx, torch.tensor([[42.0, 52.0], [140.0, 50.0]]))
     assert ds.ksp11_obj_names == {'task': ['bowl', 'plate', 'cheese']}
     # the label store was created lazily and is not part of the pickled state (re-created per process)
     state = ds.__getstate__()

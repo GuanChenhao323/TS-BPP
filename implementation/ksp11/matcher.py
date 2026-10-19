@@ -30,6 +30,10 @@ Correspondence      (v11.1, spec §2.9; corr frozen | learned_aux, replaces Dual
                     the key and current sides and both views, residual output projections zero-initialised -> A =
                     identity at init) trained by aux_loss (-log(q_u* / kappa + 1e-6), sim labels) and by L_diff through r.
                     The per-candidate dual softmax is checkpointed when it carries a gradient (no (B, N_c, C, N_k) graph).
+                    v11.2 readout_offset (offset=True): MLP_r also reads offset_features = [Fourier_8(m_soft - e);
+                    Fourier_8(m_hard - e); m_soft - e; e_valid] (e (B, 2) = the end effector in the same normalised corr
+                    coordinates; all zeros for a row without a valid e and for the wrist view); offset=False = the v11.1b
+                    module exactly (same MLP_r shapes and names).
 SlowPathway         owns the modules above and the gates gamma_1 = tanh(a_1), gamma_2 = tanh(a_2) (a = 0 at init; P7);
                     gate_init 'one' -> constants 1 and no candidate gate (g = 1); 'zero_weight' (default, Fable 2026-10-19) ->
                     constants 1 with the candidate gate, P7 via the zero-initialised U-Net cond columns. corr: learned =
@@ -72,6 +76,7 @@ EPS = 1e-8
 HEAT_GRID = KF.HEAT_GRID                         # v11.1 heat49 = 7 x 7
 CORR_LOSS_EPS = KF.CORR_LOSS_EPS                 # v11.1 aux loss -log(q_u* / kappa + 1e-6)
 ADAPTER_DROPOUT = 0.0                            # v11.1 adapter A: no dropout (a supervised matching) # FABLE-REVIEW
+OFFSET_DIM = KF.OFFSET_FEATURES                  # v11.2 readout_offset: 32 + 32 + 2 + 1 inputs of MLP_r
 
 
 def fourier2d(m: torch.Tensor, freqs=FOURIER_FREQS) -> torch.Tensor:
@@ -80,6 +85,28 @@ def fourier2d(m: torch.Tensor, freqs=FOURIER_FREQS) -> torch.Tensor:
     a = 2.0 * math.pi * m.float()[..., None] * f                       # (..., 2, F)
     return torch.cat([torch.sin(a[..., 0, :]), torch.cos(a[..., 0, :]), torch.sin(a[..., 1, :]),
                       torch.cos(a[..., 1, :])], -1)
+
+
+def offset_features(m_soft: torch.Tensor, m_hard: torch.Tensor, e: Optional[torch.Tensor] = None,
+                    e_valid: Optional[torch.Tensor] = None) -> torch.Tensor:
+    """v11.2 readout_offset (spec §2.10 (a); numpy twin keyframes.offset_features_np): m_soft / m_hard (B, C, 2) in the
+    normalised corr coordinates, e (B, 2) the end effector in the same coordinates (None: no end effector, e.g. the
+    wrist view), e_valid (B,) bool or None (= every finite e) -> (B, C, OFFSET_DIM) float32 [Fourier_8(m_soft - e);
+    Fourier_8(m_hard - e); m_soft - e; 1], all zeros (the flag too) for a row without a valid e. An invalid e is
+    replaced by 0 BEFORE the difference, so no NaN reaches the features nor the gradient of m_soft (learned_aux)."""
+    B, Cn = int(m_soft.shape[0]), int(m_soft.shape[1])
+    if e is None:
+        return torch.zeros(B, Cn, OFFSET_DIM, device=m_soft.device, dtype=torch.float32)
+    with torch.autocast(device_type=m_soft.device.type, enabled=False):
+        e = torch.as_tensor(e, device=m_soft.device).float().reshape(B, 2)
+        ok = torch.isfinite(e).all(-1)
+        if e_valid is not None:
+            ok = ok & torch.as_tensor(e_valid, device=m_soft.device).bool().reshape(B)
+        e0 = torch.where(ok[:, None], e, torch.zeros_like(e))
+        d_soft = m_soft.float() - e0[:, None]
+        d_hard = m_hard.float() - e0[:, None]
+        x = torch.cat([fourier2d(d_soft), fourier2d(d_hard), d_soft, torch.ones_like(d_soft[..., :1])], -1)
+        return x.masked_fill(~ok[:, None, None], 0.0)
 
 
 def max_normalise(x: torch.Tensor, dims) -> torch.Tensor:
@@ -473,7 +500,7 @@ class Correspondence(nn.Module):
 
     def __init__(self, d_feat: int, d_out: int, *, mode: str = 'frozen', tau: float = 0.05, alpha: float = 8.0,
                  omega: str = 'soft', hard_thr: float = 0.25, gate_input: bool = False, heads: int = 8,
-                 n_kinds: int = N_KINDS):
+                 n_kinds: int = N_KINDS, offset: bool = False):
         super().__init__()
         if mode not in ('frozen', 'learned_aux'):
             raise ValueError(f"Correspondence mode must be 'frozen' or 'learned_aux', got {mode!r}")
@@ -482,9 +509,12 @@ class Correspondence(nn.Module):
         self.mode = mode
         self.tau, self.alpha, self.omega, self.hard_thr = float(tau), float(alpha), omega, float(hard_thr)
         self.gate_input = bool(gate_input)
+        self.offset = bool(offset)                       # v11.2 readout_offset (False: the v11.1b MLP_r exactly)
         self.n_kinds = int(n_kinds)
         self.adapter = CorrAdapter(int(d_feat), int(heads)) if mode == 'learned_aux' else None
         n_in = 2 * 4 * len(FOURIER_FREQS) + 2 + HEAT_GRID * HEAT_GRID + self.n_kinds + int(self.gate_input)
+        if self.offset:                                  # appended after the v11.1b inputs           # FABLE-REVIEW
+            n_in += OFFSET_DIM
         # MLP_r as v11.0's (hidden = D, GELU); the same Fourier_8 table for m_soft and m_hard           # FABLE-REVIEW
         self.mlp_r = Mlp(in_features=n_in, hidden_features=int(d_out), out_features=int(d_out), act_layer=nn.GELU)
         for G in sorted(set(C.CORR_GRID.values())):
@@ -530,20 +560,25 @@ class Correspondence(nn.Module):
                                checkpoint=self.adapter is not None and torch.is_grad_enabled())
             return corr_stats(q, self.centres(keys['grid']), keys['grid'])
 
-    def readout(self, st: Dict[str, torch.Tensor], kinds: torch.Tensor, g: Optional[torch.Tensor]) -> torch.Tensor:
-        """r_c = MLP_r([Fourier_8(m_soft); Fourier_8(m_hard); kappa; H; heat49; one-hot(kind) (; g)]) (B, C, D)."""
+    def readout(self, st: Dict[str, torch.Tensor], kinds: torch.Tensor, g: Optional[torch.Tensor],
+                e: Optional[torch.Tensor] = None, e_valid: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """r_c = MLP_r([Fourier_8(m_soft); Fourier_8(m_hard); kappa; H; heat49; one-hot(kind) (; g)
+        (; v11.2 offset_features(m_soft, m_hard, e, e_valid))]) (B, C, D). e / e_valid are ignored without offset."""
         B, Cn = st['kappa'].shape
         oh = F.one_hot(kinds, self.n_kinds).float()[None].expand(B, -1, -1)
         parts = [fourier2d(st['m_soft']), fourier2d(st['m_hard']), st['kappa'].clamp(0.0, 1.0)[..., None],  # FABLE-REVIEW
                  st['H'][..., None], st['heat'], oh]                # kappa clamped as v11.0 (<= 1 by construction)
         if self.gate_input:
             parts.append(g.float()[None, :, None].expand(B, -1, 1))
+        if self.offset:
+            parts.append(offset_features(st['m_soft'], st['m_hard'], e, e_valid))
         x = torch.cat([t.float() for t in parts], -1)
         return self.mlp_r(x.to(self.mlp_r.fc1.weight.dtype))
 
-    def forward(self, X_cur: torch.Tensor, keys: dict, g: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+    def forward(self, X_cur: torch.Tensor, keys: dict, g: Optional[torch.Tensor] = None,
+                e: Optional[torch.Tensor] = None, e_valid: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
         st = self.correspond(X_cur, keys)
-        st['r'] = self.readout(st, keys['kinds'], g)
+        st['r'] = self.readout(st, keys['kinds'], g, e, e_valid)
         return st
 
     @staticmethod
@@ -622,7 +657,8 @@ class SlowPathway(nn.Module):
                                     # footprint_prior off: alpha 0 (and no footprint passed): uniform omega  # FABLE-REVIEW
                                     alpha=float(cfg['corr_alpha']) if self.footprint else 0.0, omega=cfg['corr_omega'],
                                     hard_thr=float(cfg['corr_hard_thr']),
-                                    gate_input=cfg['readout_gate_input'] == 'on', heads=H)
+                                    gate_input=cfg['readout_gate_input'] == 'on', heads=H,
+                                    offset=cfg.get('readout_offset', 'off') == 'on')         # v11.2 (spec §2.10 (a))
                      if (self.explicit and not self.v110) else None)
         self.perceiver = PerceiverReadout(int(cfg['perceiver_queries']), int(cfg['perceiver_layers']), self.d_model,
                                           dm, heads=perceiver_heads, dropout=dropout)
@@ -690,10 +726,11 @@ class SlowPathway(nn.Module):
             return ref.new_zeros(())
         return sum(p.sum() for p in params).to(ref.dtype) * 0.0
 
-    def _corr_slots(self, kf: dict, v: int, key: str, cur_corr, B: int, ref: torch.Tensor, timed):
+    def _corr_slots(self, kf: dict, v: int, key: str, cur_corr, B: int, ref: torch.Tensor, timed, ee=None):
         """v11.1 explicit slots of view v: Correspondence on the frozen tokens at corr_input (cur_corr[key]) against the
         view's explicit key frames (kf['corr']['views'][v]); slots by select_explicit (kappa g per kind, the random
-        summary kappa-weighted). -> (slots (B, explicit_max, D), trace pieces)."""
+        summary kappa-weighted). v11.2 ee = (e (B, 2), e_valid (B,)) of the end effector (agentview only; None = no
+        offset input / zeros under readout_offset). -> (slots (B, explicit_max, D), trace pieces)."""
         corr = kf.get('corr') or {}
         cv = (corr.get('views') or [None, None])[v]
         Xc = None if cur_corr is None else cur_corr.get(key)
@@ -702,8 +739,9 @@ class SlowPathway(nn.Module):
             return slots, dict(corr_C=0 if cv is None else int(cv['C']),
                                corr_pos=None if cv is None else cv['pos'])
         g_v = kf['g'][cv['cand_t']]
+        e, e_valid = (None, None) if ee is None else ee
         with timed('corr'):
-            out = self.corr(Xc, cv['keys'], g_v)
+            out = self.corr(Xc, cv['keys'], g_v, e, e_valid)
             slots, valid, chosen = select_explicit(cv['kinds'], out['kappa'], g_v, out['r'])
             # every correspondence parameter stays in the graph even when no slot selects a candidate (DDP)
             slots = slots + out['r'].sum() * 0.0
@@ -712,11 +750,13 @@ class SlowPathway(nn.Module):
 
     # ------------------------------------------------------------------------------------------- current side
     def forward(self, kf: dict, cur: Dict[str, Optional[torch.Tensor]], p_t, *, want_weights: bool = False,
-                timer=None, cur_corr: Optional[Dict[str, Optional[torch.Tensor]]] = None) -> dict:
+                timer=None, cur_corr: Optional[Dict[str, Optional[torch.Tensor]]] = None, ee=None) -> dict:
         """kf = the compiled prompt side (KSP11ObsEncoder._compile_keyframes): views [agentview, wrist] of prompt_view
         dicts + g (C,), wrist_idx (C_W,) candidate index of every wrist frame (+ corr: the corr_view dicts of the v11.1
         explicit path); cur = dict(A=(B, 196, d_feat), W=(B, 196, d_feat) or None) frozen Phi tokens of the current
-        frames; p_t (B,) or None; cur_corr = dict(A=, W=) frozen tokens of the current frames at corr_input (v11.1).
+        frames; p_t (B,) or None; cur_corr = dict(A=, W=) frozen tokens of the current frames at corr_input (v11.1);
+        ee = (e (B, 2), e_valid (B,)) the end effector in the agentview corr coordinates (v11.2 readout_offset; the
+        wrist view never gets it: its offset inputs are zeros + e_valid 0).                         # FABLE-REVIEW
         -> dict(Z (B, K_s, D) gated, R (B, 2 explicit_max, D) gated, per-view trace pieces). timer(name) = an optional
         context manager factory (the encoder's step-time profiler: 'matcher', 'readout', 'corr')."""
         timed = timer if timer is not None else (lambda name: contextlib.nullcontext())
@@ -739,7 +779,7 @@ class SlowPathway(nn.Module):
             info = dict(C=pv['C'], N_p=pv['N_p'], mass=mass, kappa=None, m=None, valid=None, chosen=None)
             B = int(Qp.shape[0])
             if self.corr is not None:                           # v11.1 explicit path (corr frozen / learned_aux)
-                slots, cinfo = self._corr_slots(kf, v, key, cur_corr, B, Qp, timed)
+                slots, cinfo = self._corr_slots(kf, v, key, cur_corr, B, Qp, timed, ee=ee if v == 0 else None)
                 info.update(cinfo)
             elif self.explicit and pv['C'] > 0:                 # v11.0 (corr: learned), unchanged
                 g_v = kf['g'] if v == 0 else kf['g'][kf['wrist_idx']]
@@ -764,7 +804,8 @@ class SlowPathway(nn.Module):
         return dict(Z=g1.to(Z.dtype) * Z, R=g2.to(Z.dtype) * R, views=views, gammas=(g1, g2))
 
 
-__all__ = ['N_KINDS', 'fourier2d', 'max_normalise', 'KeyFrameTokenizer', 'CandidateGate', 'attention_mass',
+__all__ = ['N_KINDS', 'OFFSET_DIM', 'fourier2d', 'offset_features', 'max_normalise', 'KeyFrameTokenizer', 'CandidateGate',
+           'attention_mass',
            'MatcherBlock', 'Matcher', 'residual_outputs', 'zero_residual_',
            'select_explicit', 'DualSoftmaxReadout', 'omega_from_footprint', 'dual_softmax_q', 'corr_stats',
            'CorrAdapter', 'Correspondence', 'PerceiverReadout', 'SlowPathway']

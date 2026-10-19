@@ -46,8 +46,8 @@ def test_defaults_are_the_brief_values():
     assert C.corr_enabled(cfg) and not C.corr_aux(cfg) and C.corr_aux(C.resolve(dict(corr='learned_aux')))
     assert not C.corr_enabled(C.resolve(dict(corr='learned'))) and not C.corr_enabled(C.resolve(dict(slow='off')))
     assert not C.corr_enabled(C.resolve(dict(explicit_readout='off')))
-    assert {k: v for k, v in C.DEFAULT_TRAIN11.items() if k != 'corr_weight'} == C10.DEFAULT_TRAIN10
-    assert C.DEFAULT_TRAIN11['corr_weight'] == 1.0 and C.TRAIN11_KEYS == ('corr_weight',)
+    assert {k: v for k, v in C.DEFAULT_TRAIN11.items() if k not in C.TRAIN11_KEYS} == C10.DEFAULT_TRAIN10
+    assert C.DEFAULT_TRAIN11['corr_weight'] == 1.0 and C.TRAIN11_KEYS == ('corr_weight', 'obs_dropout')   # + v11.2
     assert C.cand_gate_enabled(cfg) and not C.cand_gate_enabled(C.resolve(dict(gate_init='one')))
     assert C.cand_gate_enabled(C.resolve(dict(gate_init='zero')))
     assert C.zero_init_new_cond(cfg) and not C.gates_learnable(cfg)          # Fable 2026-10-19: zero weights
@@ -76,7 +76,8 @@ def test_corr_learned_is_v11_0_and_the_corr_geometry():
     """corr: learned = v11.0 exactly (spec §2.9): the v11.1 keys that change the v11.0 computation are forced to their
     v11.0 values whatever the config says; the other corr keys are unused there."""
     want = dict(corr_input=224, corr_key_view='raw', matcher_init='default', readout_gate_input='on',
-                footprint_rule='v11_0', corr_dst_frame='event', corr_dst_target='current')      # + v11.1b
+                footprint_rule='v11_0', corr_dst_frame='event', corr_dst_target='current',      # + v11.1b
+                readout_offset='off')                                                           # + v11.2
     assert C.LEARNED_FORCED == want
     for user in (dict(corr='learned'), dict(corr='learned', corr_input=448, corr_key_view='world',
                                             matcher_init='zero_residual', readout_gate_input='off')):
@@ -135,11 +136,50 @@ def test_v11_1b_keys_defaults_validation_and_forcing():
     assert C.missing_v11b(dict(kf_event_rule='v11_0')) == [k for k in C.V11B_KEYS if k != 'kf_event_rule']
 
 
+def test_v11_2_keys_defaults_validation_and_forcing():
+    """v11.2 (brief M3): readout_offset off / corr_camera None / train obs_dropout 0.0 by default (= v11.1b); readout_offset
+    on needs corr_camera and the v11.1 explicit path; corr: learned forces it off; corr_camera is a path string (its file
+    is opened by the encoder, never by resolve); obs_dropout is a number in [0, 1)."""
+    cfg = C.resolve({})
+    assert {k: cfg[k] for k in C.V112_KEYS} == dict(readout_offset='off', corr_camera=None)
+    assert set(C.V112_KEYS) <= set(C.V11_SWITCHES) and set(C.V112_KEYS) <= set(C.switches(cfg))
+    assert C.SWITCH_VALUES11['readout_offset'] == ('off', 'on') and not C.offset_enabled(cfg)
+    on = C.resolve(dict(readout_offset='on', corr_camera='labels/cam_agentview.npz'))     # no file needed here
+    assert C.offset_enabled(on) and on['corr_camera'] == 'labels/cam_agentview.npz' and C.resolve(on) == on
+    assert C.offset_enabled(C.resolve(dict(readout_offset='on', corr_camera='/x.npz', corr='learned_aux')))
+    for bad in (dict(readout_offset='on'), dict(readout_offset=True, corr_camera='/x.npz'),
+                dict(readout_offset='yes', corr_camera='/x.npz'), dict(corr_camera=''), dict(corr_camera='  '),
+                dict(corr_camera=3), dict(readout_offset='on', corr_camera='/x.npz', slow='off'),
+                dict(readout_offset='on', corr_camera='/x.npz', explicit_readout='off')):
+        with pytest.raises(ValueError):
+            C.resolve(bad)
+    with pytest.raises(ValueError, match='corr_camera'):
+        C.resolve(dict(readout_offset='on'))
+    # corr: learned (v11.0) forces readout_offset off - also without a camera
+    for user in (dict(corr='learned', readout_offset='on'), dict(corr='learned', readout_offset='on', corr_camera='/x')):
+        lr = C.resolve(user)
+        assert lr['readout_offset'] == 'off' and not C.offset_enabled(lr)
+    assert C.resolve(dict(corr_camera='/x.npz'))['readout_offset'] == 'off'               # unused camera: allowed
+    # a config without the v11.2 keys (every pre-v11.2 checkpoint) resolves to the v11.1b behaviour
+    assert C.missing_v11b(dict(cfg)) == [] and not C.offset_enabled(C.resolve({k: v for k, v in cfg.items()
+                                                                                if k not in C.V112_KEYS}))
+    # train key obs_dropout
+    t = C.resolve_train({})
+    assert t['obs_dropout'] == 0.0 and C.split_train(t)[1] == dict(corr_weight=1.0, obs_dropout=0.0)
+    t10, t11 = C.split_train(C.resolve_train(dict(obs_dropout=0.3)))
+    assert t11['obs_dropout'] == 0.3 and 'obs_dropout' not in t10 and t10 == C10.resolve_train(t10)
+    assert C.resolve_train(dict(obs_dropout=0))['obs_dropout'] == 0.0 and type(C.resolve_train(dict(obs_dropout=0))[
+        'obs_dropout']) is float
+    for bad in (1.0, 1.5, -0.1, float('nan'), True, '0.3', None):
+        with pytest.raises(ValueError, match='obs_dropout'):
+            C.resolve_train(dict(obs_dropout=bad))
+
+
 def test_resolve_train_carries_the_corr_weight():
     t = C.resolve_train({})
-    assert t['corr_weight'] == 1.0 and {k: v for k, v in t.items() if k != 'corr_weight'} == C10.resolve_train({})
+    assert t['corr_weight'] == 1.0 and {k: v for k, v in t.items() if k not in C.TRAIN11_KEYS} == C10.resolve_train({})
     t10, t11 = C.split_train(C.resolve_train(dict(corr_weight=0.5, log_every=7)))
-    assert t11 == dict(corr_weight=0.5) and 'corr_weight' not in t10 and t10['log_every'] == 7
+    assert t11 == dict(corr_weight=0.5, obs_dropout=0.0) and 'corr_weight' not in t10 and t10['log_every'] == 7
     assert t10 == C10.resolve_train(t10)                              # KSP10Policy accepts the split dict
     for bad in (dict(corr_weight=-1.0), dict(corr_weight=float('inf')), dict(nope=1)):
         with pytest.raises(ValueError):

@@ -30,6 +30,10 @@ convention of robosuite's intrinsics (principal point W / 2) and of torch's alig
 round((224 - 212) / 2) = 6, torchvision's rule) -> resize back to 224 -> resize to the corr input -> patch
 floor(x_n G) on the G x G corr grid (G = 28 at 448, 14 at 224), x_n = (u 224 / 256 - 6) / 212. Outside the crop -> no
 patch (-1).                                                                                      # FABLE-REVIEW
+v11.2 (spec §2.10 (a), brief M3 Part A; pure numpy): load_camera (the CONSTANT agentview calibration corr_camera: an .npz
+with cam_agentview (4, 4) [+ image_size]), project_ee ((u, v) = (x / z, y / z) of P [p, 1], already the upright frame;
+NaN behind the camera) and ee_coords (a pixel -> the normalised corr coordinates x_n in [0, 1)^2 of the centre-cropped
+corr frame = the frame of the readout's m, + the inside-the-crop flag).
 """
 
 from __future__ import annotations
@@ -398,6 +402,61 @@ def corr_targets_dst(obj_of_cand, dst, px, vis, px_dst=None, vis_dst=None, corr_
     return np.where(m[None], corr_targets(obj_of_cand, px_dst, vis_dst, corr_input, crop_ratio, **kw), tgt)
 
 
+# ------------------------------------------------------------------------------------------------ v11.2 end effector
+CAMERA_FIELD = 'cam_agentview'          # the label files' / tools/ksp11/labels.py camera's world -> pixel matrix
+
+
+def load_camera(path) -> Tuple[np.ndarray, int]:
+    """corr_camera (v11.2): the .npz written by `tools/ksp11/labels.py camera` -> (P (4, 4) float64 world -> homogeneous
+    pixel of the upright `image_size` frame, image_size (default LABEL_FRAME = 256)). A relative path is taken against
+    the current directory (the launcher pins an absolute one). FileNotFoundError without a file there, ValueError for a
+    file without a finite cam_agentview (4, 4) or with an image_size <= 0."""
+    p = Path(str(path)).expanduser()
+    if not p.is_file():
+        raise FileNotFoundError(f'ksp11 corr_camera {str(path)!r}: no such file ({p.resolve()}; tools/ksp11/labels.py '
+                                f'camera --root LABELS --out FILE writes it)')
+    with np.load(p, allow_pickle=False) as z:
+        if CAMERA_FIELD not in z.files:
+            raise ValueError(f'ksp11 corr_camera {p}: no {CAMERA_FIELD!r} (fields {sorted(z.files)})')
+        P = np.asarray(z[CAMERA_FIELD], np.float64)
+        size = int(np.asarray(z['image_size']).reshape(-1)[0]) if 'image_size' in z.files else LABEL_FRAME
+    if P.shape != (4, 4) or not np.isfinite(P).all():
+        raise ValueError(f'ksp11 corr_camera {p}: {CAMERA_FIELD} must be a finite (4, 4) matrix, got {P.shape}')
+    if size <= 0:
+        raise ValueError(f'ksp11 corr_camera {p}: image_size must be > 0, got {size}')
+    return P, size
+
+
+def project_ee(ee_pos, P) -> np.ndarray:
+    """End-effector positions (..., 3) (the frame P maps from: LIBERO world = the proprioceptive ee_pos = the labels'
+    ee_pos) -> (..., 2) float64 pixels (u col, v row) = (x / z, y / z) of P [p, 1] (P (4, 4) or (3, 4); robosuite's
+    get_camera_transform_matrix rows are already the upright frame: tools/ksp11/gen_k11_labels.project). A point behind
+    the camera (z <= 0) or a non-finite one -> NaN."""
+    p = _as_np(ee_pos)
+    if p.shape[-1] != 3:
+        raise ValueError(f'end-effector positions must be (..., 3), got {p.shape}')
+    M = _as_np(P)
+    if M.shape not in ((4, 4), (3, 4)):
+        raise ValueError(f'camera matrix must be (4, 4) or (3, 4), got {M.shape}')
+    h = np.concatenate([p, np.ones(p.shape[:-1] + (1,))], -1) @ M.T
+    z = h[..., 2]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        uv = h[..., :2] / z[..., None]
+        ok = np.isfinite(uv).all(-1) & (z > 0)
+    return np.where(ok[..., None], uv, np.nan)
+
+
+def ee_coords(px, corr_input: int = 224, crop_ratio: float = CROP_RATIO, *, crop_size: Optional[int] = None,
+              src: int = LABEL_FRAME, model: int = MODEL_FRAME):
+    """A pixel (..., 2) of the upright `src` frame (the end effector's: label rows ksp11_ee_px or project_ee) -> (x_n
+    (..., 2) float64 normalised corr coordinates = the frame of the readout's m (patch centres (j + 0.5) / G of the
+    centre-cropped corr input; corr_coords_of_pixel with corr_px 1), inside-the-crop flag (...,)). Points outside the
+    crop keep their out-of-range coordinates, NaN pixels stay NaN (inside False). corr_input only names the corr grid
+    (the normalised coordinates are the same for 224 and 448)."""
+    C.corr_grid(corr_input)                                  # an unknown corr input is an error here as well
+    return corr_coords_of_pixel(px, corr_input, crop_ratio, crop_size=crop_size, src=src, model=model, corr_px=1)
+
+
 def grid_pool(tokens: torch.Tensor, grid: int = KF.GRID_POOL) -> torch.Tensor:
     """(B, G^2, C) square grid -> (B, grid^2, C) by average pooling of the (G / grid) x (G / grid) blocks."""
     B, P, Cc = tokens.shape
@@ -424,4 +483,4 @@ __all__ = ['TIMM_NAMES', 'TIMM_DINOV3_MIN', 'WEIGHTS_ENV', 'WEIGHT_FILES', 'reso
            'input_sizes', 'FrozenSpatialBackbone', 'prepare', 'prepare_corr', 'eval_crop_size', 'grid_pool',
            'patch_centres', 'sinusoidal_2d', 'LABEL_FRAME', 'MODEL_FRAME', 'CROP_RATIO', 'center_crop_box',
            'corr_coords_of_pixel', 'pixel_of_corr_coords', 'patch_of_pixel', 'pixel_of_patch', 'corr_targets',
-           'corr_targets_dst']
+           'corr_targets_dst', 'CAMERA_FIELD', 'load_camera', 'project_ee', 'ee_coords']

@@ -33,7 +33,8 @@ transit_end -> its run's start) and their auxiliary target the object's next-res
 Budget: every frame of a prompt is pooled 14 x 14 -> 7 x 7 when the total key-frame token count (agentview + wrist)
 exceeds patch_budget (all-or-nothing per prompt).
 Also: the numpy twins of the 2-D sinusoidal PE, the patch centres, the explicit-slot selection rule, and the fixed-size
-ksp11_kf event block shared by the training dataset and the evaluation accessor.
+ksp11_kf event block shared by the training dataset and the evaluation accessor; v11.2 (readout_offset) the numpy twins
+of the readout's Fourier features and of the end-effector offset block (fourier2d_np, offset_features_np).
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from ksp.eval import oracle_events as OE
+from ksp10 import layout as LY10                    # pure numpy (frequency tables)
 
 KINDS = ('grasp', 'release', 'transit_start', 'transit_end', 'first', 'last', 'random', 'query')
 KIND_INDEX = {k: i for i, k in enumerate(KINDS)}
@@ -764,6 +766,45 @@ def aux_loss_np(q, target, eps: float = CORR_LOSS_EPS) -> float:
     return float(-np.log(pt[ok] + eps).mean())
 
 
+# ------------------------------------------------------------------------------------------------ v11.2 offset readout
+# The Fourier table of the explicit readout (= ksp11.matcher.FOURIER_FREQS, ksp10's u_freqs: 8 frequencies geometric in
+# [0.5, 8] cycles per image side); an offset m - e in [-1, 1]^2 is one turn of the lowest frequency, so its (sin, cos)
+# pair stays one-to-one.
+FOURIER_FREQS = LY10.geometric(0.5, 8.0, 8)
+# v11.2 readout_offset (spec §2.10 (a), brief M3 Part A): per candidate [Fourier_8(m_soft - e) 32; Fourier_8(m_hard - e)
+# 32; the raw m_soft - e 2; e_valid 1]. The raw difference is the SOFT one (the 2 values of the brief; m_hard - e
+# is in the Fourier block only)                                                                    # FABLE-REVIEW
+OFFSET_FEATURES = 2 * 4 * len(FOURIER_FREQS) + 2 + 1
+
+
+def fourier2d_np(m, freqs=FOURIER_FREQS) -> np.ndarray:
+    """Numpy twin of ksp11.matcher.fourier2d: m (..., 2) -> (..., 4 F) [sin(2 pi f x); cos(2 pi f x); sin(2 pi f y);
+    cos(2 pi f y)] (float64)."""
+    a = 2.0 * math.pi * np.asarray(m, np.float64)[..., None] * np.asarray(freqs, np.float64)      # (..., 2, F)
+    return np.concatenate([np.sin(a[..., 0, :]), np.cos(a[..., 0, :]), np.sin(a[..., 1, :]), np.cos(a[..., 1, :])],
+                          -1)
+
+
+def offset_features_np(m_soft, m_hard, e=None, e_valid=None) -> np.ndarray:
+    """Numpy twin of ksp11.matcher.offset_features: m_soft / m_hard (B, C, 2) matched locations in the normalised corr
+    coordinates, e (B, 2) the end effector's (None = no end effector: every row invalid, e.g. the wrist view), e_valid
+    (B,) bool or None (= every finite e) -> (B, C, OFFSET_FEATURES) [Fourier_8(m_soft - e); Fourier_8(m_hard - e);
+    m_soft - e; 1]; a row with an invalid / non-finite e gets ALL zeros (the flag 0 included), so the MLP can tell."""
+    ms, mh = np.asarray(m_soft, np.float64), np.asarray(m_hard, np.float64)
+    B, Cn = ms.shape[:2]
+    out = np.zeros((B, Cn, OFFSET_FEATURES))
+    if e is None:
+        return out
+    e = np.asarray(e, np.float64).reshape(B, 2)
+    ok = np.isfinite(e).all(-1) & (np.ones(B, bool) if e_valid is None else np.asarray(e_valid, bool).reshape(B))
+    if not ok.any():
+        return out
+    d_soft, d_hard = ms[ok] - e[ok][:, None], mh[ok] - e[ok][:, None]
+    out[ok] = np.concatenate([fourier2d_np(d_soft), fourier2d_np(d_hard), d_soft, np.ones(d_soft.shape[:-1] + (1,))],
+                             -1)
+    return out
+
+
 def transit_object(obj_pos, ee_pos, s: int, e: int, n: int, n_obj: Optional[int] = None,
                    min_disp: float = TRANSIT_MIN_DISP) -> int:
     """Object index of a transit run s..e (spec §2.9 aux-loss labels): obj_pos (n, n_obj, 3) per PROMPT chunk (its 1 Hz
@@ -937,5 +978,5 @@ __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 
            'footprints', 'footprint_hat', 'upsample_footprint', 'pool_footprints', 'budget', 'tokens_after_budget',
            'patch_centres', 'sinusoidal_2d_np', 'frac', 'select_explicit_np', 'CORR_KINDS', 'HEAT_GRID',
            'CORR_LOSS_EPS', 'TRANSIT_MIN_DISP', 'corr_order', 'omega_np', 'dual_softmax_q_np', 'corr_stats_np',
-           'aux_loss_np', 'transit_object', 'candidate_objects', 'seed_from_uid', 'rng_from_seed',
-           'pack_events', 'unpack_events']
+           'aux_loss_np', 'FOURIER_FREQS', 'OFFSET_FEATURES', 'fourier2d_np', 'offset_features_np', 'transit_object',
+           'candidate_objects', 'seed_from_uid', 'rng_from_seed', 'pack_events', 'unpack_events']

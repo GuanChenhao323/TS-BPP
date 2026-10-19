@@ -23,6 +23,13 @@ v11.1b (brief M2 + Fable's amendment): corr_dst_frame run_start key images (rele
 transit_end -> its run's start; raw / event variants), the next-rest aux targets of the destination kinds and their log,
 the required ksp11_corr_px_dst / _vis_dst rows, the block's event_rule check, footprint_rule into the footprints / omega,
 the v11.1 values as variants. corr_input 448 is pinned where a test checks the 448 path (the default is 224, 748943d).
+v11.2 (brief M3): matcher.offset_features vs its numpy twin (no NaN into the gradient); readout_offset off = the v11.1b
+Correspondence / encoder (width, names, state dict, output), on = MLP_r + 67 inputs that move only R when the end effector
+moves; the camera required and opened at construction; KSP11Policy hands over the raw ee_pos (predict_action) and the
+ksp11_ee_* rows (training: e from the labels, the camera check logged, the rows stripped); obs_dropout: p = 1 zeroes
+exactly the agentview tokens of both tokenizer outputs while p_t / the localisation / the corr current features stay,
+eval mode and p = 0 change nothing (no hook at p = 0), the draw leaves the base RNG stream alone, a deep copy (EMA) keeps
+its own hook.
 """
 
 import os
@@ -46,11 +53,13 @@ from behavior_prompting.train_network.model.vision.transformer_obs_encoder impor
 
 from ksp10.policy import RAW_ACTION_META, KSP10ObsEncoder, KSP10Policy  # noqa: E402
 from ksp11 import config as C11  # noqa: E402
+from ksp11 import eval as E11  # noqa: E402
 from ksp11 import keyframes as KF  # noqa: E402
 from ksp11 import spatial as SP  # noqa: E402
 from ksp11 import trace as TR  # noqa: E402
-from ksp11.matcher import (CorrAdapter, Correspondence, DualSoftmaxReadout, SlowPathway, attention_mass,  # noqa: E402
-                           omega_from_footprint, residual_outputs, select_explicit)
+from ksp11.matcher import (FOURIER_FREQS, OFFSET_DIM, CorrAdapter, Correspondence, DualSoftmaxReadout,  # noqa: E402
+                           SlowPathway, attention_mass, offset_features, omega_from_footprint, residual_outputs,
+                           select_explicit)
 from ksp11.policy import KSP11ObsEncoder, KSP11Policy  # noqa: E402
 
 D = 192
@@ -1262,7 +1271,7 @@ def test_learned_aux_loss_from_the_label_rows_and_its_log():
     the adapter's zero-initialised projections. Without the rows: L_diff only. corr frozen ignores the rows."""
     enc = build(KSP11ObsEncoder, dict(corr='learned_aux'), p_drop=0.0)
     pol = _policy(enc, dict(total_train_steps=100, corr_weight=0.5))
-    assert pol.ksp11_train_cfg == dict(corr_weight=0.5) and 'corr_weight' not in pol.ksp9_train_cfg
+    assert pol.ksp11_train_cfg == dict(corr_weight=0.5, obs_dropout=0.0) and 'corr_weight' not in pol.ksp9_train_cfg
     pol.train()
     recs, l_diffs = [], []
     pol._log = recs.append
@@ -1604,13 +1613,17 @@ def test_with_keyframes_normalises_the_world_view_like_agentview(monkeypatch):
 
 
 @pytest.mark.parametrize('path', sorted(CONFIGS.glob('ksp11_*.yaml')), ids=lambda p: p.stem)
-def test_every_shipped_ksp11_config_builds_and_reads(path):
+def test_every_shipped_ksp11_config_builds_and_reads(path, tmp_path):
     yaml = pytest.importorskip('yaml')
     cfg = yaml.safe_load(path.read_text())['encoder']
+    if cfg.get('readout_offset') == 'on':        # v11.2: the shipped relative corr_camera path -> a test camera file
+        cfg = dict(cfg, corr_camera=str(camera_npz(tmp_path)[0]))
     enc = _eval(build(KSP11ObsEncoder, cfg, small=False))
     lay = enc.cond_layout()
     assert tuple(enc.output_shape()) == (1, sum(lay.values()))
     prompt, obs = inputs()
+    if enc.readout_offset:                       # a direct encoder call: the raw ee_pos (KSP11Policy hands it over)
+        enc.set_ee_pos(obs['ee_pos'])
     with torch.no_grad():
         enc.prompt(prompt)
         out, _ = enc(dict(obs))
@@ -1645,3 +1658,309 @@ def test_knockout_zeroes_only_the_requested_slots():
             assert torch.equal(o[:, Rs], a[:, Rs])
         if ko == 'R':
             assert torch.equal(o[:, Zs], a[:, Zs])
+
+
+# ------------------------------------------------------------------------------------------------ v11.2
+def camera_npz(tmp_path, f=120.0, c=128.0, dz=12.0):
+    """A constant agentview camera file (tools/ksp11/labels.py write_camera) for the tiny test encoder: P = K4 [I | (0, 0,
+    dz)], so the test end effectors (N(0, 1) positions) project near the centre of the 256 frame. -> (path, P)."""
+    K = np.array([[f, 0.0, c, 0.0], [0.0, f, c, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]])
+    ext = np.eye(4)
+    ext[2, 3] = dz
+    P = K @ ext
+    path = tmp_path / 'cam_agentview.npz'
+    E11.labels_module().write_camera(path, P, 256, n_episodes=1)
+    return path, P
+
+
+def test_offset_features_match_the_numpy_twin_and_never_carry_nan():
+    """matcher.offset_features = keyframes.offset_features_np (the readout's Fourier table); a row without a valid e is
+    all zeros (the flag too); a NaN e gives a finite, zero gradient to m_soft on its row (e is zeroed first)."""
+    assert np.array_equal(np.asarray(FOURIER_FREQS, np.float64), KF.FOURIER_FREQS)
+    assert OFFSET_DIM == KF.OFFSET_FEATURES == 67
+    g = torch.Generator().manual_seed(9)
+    ms, mh = torch.rand(3, 4, 2, generator=g), torch.rand(3, 4, 2, generator=g)
+    e = torch.rand(3, 2, generator=g)
+    e[2] = float('nan')
+    ev = torch.tensor([True, False, True])
+    out = offset_features(ms, mh, e, ev)
+    ref = KF.offset_features_np(ms.numpy(), mh.numpy(), e.numpy(), ev.numpy())
+    assert out.shape == (3, 4, OFFSET_DIM) and out.dtype == torch.float32 and np.allclose(out.numpy(), ref, atol=1e-5)
+    assert float(out[1:].abs().max()) == 0.0 and torch.equal(out[0, :, -1], torch.ones(4))
+    z = offset_features(ms, mh)                                          # no end effector (the wrist view)
+    assert z.shape == (3, 4, OFFSET_DIM) and float(z.abs().max()) == 0.0
+    leaf = ms.clone().requires_grad_(True)
+    offset_features(leaf, mh, e).sum().backward()                        # e_valid None: every finite e
+    assert torch.isfinite(leaf.grad).all() and float(leaf.grad[2].abs().max()) == 0.0
+    assert float(leaf.grad[0].abs().max()) > 0
+
+
+def test_correspondence_offset_off_is_v11_1b_and_on_reads_e():
+    off, on = _corr('frozen'), _corr('frozen', offset=True)
+    assert not off.offset and on.offset
+    assert off.mlp_r.fc1.in_features == 2 * 32 + 1 + 1 + 49 + len(KF.KINDS)                 # the v11.1b width
+    assert on.mlp_r.fc1.in_features == off.mlp_r.fc1.in_features + OFFSET_DIM
+    assert [n for n, _ in off.named_parameters()] == [n for n, _ in on.named_parameters()]  # the same names
+    ref = _corr('frozen')
+    assert all(torch.equal(a, b) for a, b in zip(off.state_dict().values(), ref.state_dict().values()))
+    g = torch.Generator().manual_seed(10)
+    Xk, Xc = torch.randn(4, 196, 32, generator=g), torch.randn(2, 196, 32, generator=g)
+    keys = off.keys(Xk, None, KINDS4)
+    a = off(Xc, keys, torch.ones(4))
+    b = off(Xc, keys, torch.ones(4), torch.rand(2, 2, generator=g), torch.ones(2, dtype=torch.bool))
+    assert torch.equal(a['r'], b['r'])                                                      # e is ignored when off
+    kon = on.keys(Xk, None, KINDS4)
+    e1, yes = torch.tensor([[0.2, 0.3], [0.6, 0.6]]), torch.ones(2, dtype=torch.bool)
+    r1 = on(Xc, kon, torch.ones(4), e1, yes)['r']
+    r2 = on(Xc, kon, torch.ones(4), e1 + 0.1, yes)['r']
+    r0 = on(Xc, kon, torch.ones(4))['r']                                                    # no e: zeros + flag 0
+    rv = on(Xc, kon, torch.ones(4), e1, torch.tensor([False, True]))['r']
+    assert not torch.allclose(r1, r2) and not torch.allclose(r1, r0)
+    assert torch.equal(rv[0], r0[0]) and torch.allclose(rv[1], r1[1])
+
+
+def test_readout_offset_camera_is_required_and_opened_at_construction(tmp_path):
+    with pytest.raises(ValueError, match='corr_camera'):
+        build(KSP11ObsEncoder, dict(readout_offset='on'))
+    with pytest.raises(FileNotFoundError, match='corr_camera'):
+        build(KSP11ObsEncoder, dict(readout_offset='on', corr_camera=str(tmp_path / 'absent.npz')))
+    bad = tmp_path / 'bad.npz'
+    np.savez(bad, other=np.eye(4))
+    with pytest.raises(ValueError, match='cam_agentview'):
+        build(KSP11ObsEncoder, dict(readout_offset='on', corr_camera=str(bad)))
+    lr = build(KSP11ObsEncoder, dict(readout_offset='on', corr='learned'))                 # forced off: no camera
+    assert not lr.readout_offset and lr.corr_camera_P is None
+
+
+def test_readout_offset_off_is_the_v11_1b_encoder_and_on_moves_only_r(tmp_path):
+    """readout_offset off (the default): no camera, the v11.1b MLP_r and state dict; on: e = the camera projection of
+    the raw ee_pos (a direct encoder call needs set_ee_pos), trace ksp11_e = ee_coords(project_ee(ee_pos)); moving the
+    end effector moves only the explicit slots R (L2 and Z unchanged)."""
+    path, P = camera_npz(tmp_path)
+    off = build(KSP11ObsEncoder, {})
+    ref = build(KSP11ObsEncoder, dict(readout_offset='off', corr_camera=None))
+    assert not off.readout_offset and off.corr_camera_P is None and not off.ksp11_slow.corr.offset
+    sd_off, sd_ref = off.state_dict(), ref.state_dict()
+    assert list(sd_off) == list(sd_ref) and all(torch.equal(sd_off[k], sd_ref[k]) for k in sd_off)
+    enc = _eval(build(KSP11ObsEncoder, dict(readout_offset='on', corr_camera=str(path))))
+    assert enc.readout_offset and enc.ksp11_slow.corr.offset and np.array_equal(enc.corr_camera_P, P)
+    assert enc.ksp11_slow.corr.mlp_r.fc1.in_features == off.ksp11_slow.corr.mlp_r.fc1.in_features + OFFSET_DIM
+    assert set(enc.state_dict()) == set(sd_off)                                             # no new buffer / name
+    prompt, obs = inputs()
+    with torch.no_grad():
+        enc.prompt(prompt)
+        with pytest.raises(ValueError, match='set_ee_pos'):
+            enc(dict(obs))
+    outs, trs = [], []
+    ee2 = obs['ee_pos'].clone()
+    ee2[:, -1, 0] += 0.5                                                                    # the end effector moves +x
+    for ee in (obs['ee_pos'], ee2):
+        enc.set_ee_pos(ee)
+        with torch.no_grad():
+            enc.prompt(prompt)
+            out, _ = enc(dict(obs))
+        outs.append(out)
+        trs.append(dict(enc.trace))
+    kw = dict(crop_size=enc.corr_crop, model=enc.corr_model_px)
+    want = SP.ee_coords(SP.project_ee(obs['ee_pos'][:, -1].double().numpy(), P), enc.corr_input, **kw)[0]
+    assert np.allclose(trs[0]['ksp11_e'], want, atol=1e-6) and trs[0]['ksp11_e_valid'].all()
+    assert (trs[1]['ksp11_e'][:, 0] > trs[0]['ksp11_e'][:, 0]).all()                       # +x -> right in the image
+    assert np.allclose(trs[1]['ksp11_e'][:, 1], trs[0]['ksp11_e'][:, 1])
+    lay = enc.cond_layout()
+    cut = lay['l2'] + lay['slow']
+    assert torch.equal(outs[0][:, :cut], outs[1][:, :cut]) and not torch.allclose(outs[0][:, cut:], outs[1][:, cut:])
+    arr = TR.summarize_trace11([0, 12], trs, 1)                                             # the eval trace summary
+    assert arr['e'].shape == (2, 2) and arr['e_valid'].tolist() == [True, True]
+
+
+def _scaled_ee_normalizer():
+    """Identity normalisers except ee_pos: x -> 0.5 x + 0.1 (current obs and prompt), so the RAW ee_pos is
+    distinguishable from what the encoder's receding dict carries."""
+    nm = Normalizer()
+    stats = dict(min=torch.tensor([-1.0]), max=torch.tensor([1.0]), mean=torch.tensor([0.0]), std=torch.tensor([1.0]))
+    for key in ['agentview_rgb', 'eye_in_hand_rgb', 'ee_pos', 'ee_ori', 'gripper_states', 'action']:
+        f = (SingleFieldLinearNormalizer.create_manual(torch.tensor([0.5]), torch.tensor([0.1]), dict(stats))
+             if key == 'ee_pos' else SingleFieldLinearNormalizer.create_identity())
+        nm[key] = f
+        nm.prompt_normalizer[key] = f
+    return nm
+
+
+def test_readout_offset_policy_hands_over_the_raw_ee_pos_and_the_label_rows(tmp_path):
+    """KSP11Policy: predict_action -> the encoder gets the RAW ee_pos of the last obs step for that call only (the
+    normaliser scales the receding one); compute_loss with the ksp11_ee_* rows -> e from the labels while training, the
+    camera check logged (2 px off -> 2 sqrt 2), the rows stripped before BPP; without the rows -> the camera; every
+    trainable parameter reached (learned_aux + the offset readout)."""
+    path, P = camera_npz(tmp_path)
+    enc = build(KSP11ObsEncoder, dict(readout_offset='on', corr_camera=str(path), corr='learned_aux'), p_drop=0.0)
+    pol = _policy(enc, dict(total_train_steps=100), norm=False)
+    pol.set_normalizer(_scaled_ee_normalizer())
+    seen = []
+    orig = enc._ee_point
+
+    def spy(Bn, device):
+        seen.append(dict(rows=None if enc._ee_rows is None else dict(enc._ee_rows),
+                         raw=None if enc._ee_raw is None else np.array(enc._ee_raw), training=enc.training))
+        return orig(Bn, device)
+    enc._ee_point = spy
+    # evaluation (the rollout's call): predict_action under inference mode
+    pol.eval()
+    enc.current_world_img = worlds(B, 1).float() / 255.0
+    prompt, obs = inputs()
+    with torch.inference_mode():
+        pol.prompt(prompt)
+        res = pol.predict_action(dict(obs))
+    assert res['action'].shape == (B, 16, 10) and len(seen) == 1
+    assert not seen[0]['training'] and seen[0]['rows'] is None
+    assert np.allclose(seen[0]['raw'], obs['ee_pos'][:, -1].double().numpy())              # raw, not 0.5 x + 0.1
+    assert enc._ee_raw is None and enc.trace['ksp11_e_valid'].all()
+    # training with the label rows
+    pol.train()
+    recs, native = [], {}
+    pol._log = recs.append
+    orig_dl = pol.diffusion_loss
+    pol.diffusion_loss = lambda cond, nat: (native.update(keys=sorted(nat)), orig_dl(cond, nat))[1]
+    batch = _batch(labels=True)
+    raw = batch['obs']['ee_pos'][:, -1].double().numpy()
+    cam_px = SP.project_ee(raw, P)
+    batch['ksp11_ee_px'] = torch.as_tensor(cam_px + 2.0, dtype=torch.float32)
+    batch['ksp11_ee_vis'] = torch.tensor([True, True, False])
+
+    def step(b):
+        pol.ksp_step.fill_(50)
+        pol._ksp_step_host = None
+        pol.zero_grad(set_to_none=True)
+        torch.manual_seed(3)
+        return pol.compute_loss(b)
+    loss = step(batch)
+    s = seen[-1]
+    assert s['training'] and s['rows'] is not None and np.allclose(s['rows']['px'], cam_px + 2.0, atol=1e-4)
+    assert s['rows']['vis'].tolist() == [True, True, False] and np.allclose(s['raw'], raw)
+    assert not [k for k in native['keys'] if str(k).startswith(('ksp11_ee_', 'ksp11_corr_'))]
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert rec['ksp11_e_from_labels'] == 1.0 and abs(rec['ksp11_e_valid_frac'] - 2.0 / 3.0) < 1e-6
+    assert abs(rec['ksp11_e_cam_err_px'] - 2.0 * np.sqrt(2.0)) < 1e-3
+    assert enc._ee_rows is None and enc._ee_raw is None                                   # cleared after the call
+    loss.backward()
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    # training without the rows: the camera projection of the raw ee_pos
+    recs.clear()
+    assert torch.isfinite(step(_batch()))
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert rec['ksp11_e_from_labels'] == 0.0 and 'ksp11_e_cam_err_px' not in rec and rec['ksp11_e_valid_frac'] == 1.0
+
+
+def _tokens_after_hooks(enc):
+    """What the prompt decoder / U-Net receive from BPP's tokenizer on receding-only calls: a forward hook registered
+    AFTER the dropout hook sees its rewritten output."""
+    got = []
+
+    def hook(module, args, output):
+        obs = args[0] if args else None
+        if isinstance(output, tuple) and len(output) == 2 and isinstance(obs, dict) and 'prompt' not in obs:
+            got.append(tuple(t.detach().clone() for t in output))
+    enc.obs_encoder.register_forward_hook(hook)
+    return got
+
+
+def _train_step_capture(p, seed=3, via_config=False):
+    """One training compute_loss (decoder dropout 0.1: base-stream draws) with obs_dropout p (set on the encoder, or
+    through the train config) -> the tokenizer outputs, the localisation dicts, the corr current features, the log, the
+    loss and the next base-stream draws."""
+    enc = build(KSP11ObsEncoder, {}, p_drop=0.1)
+    pol = _policy(enc, dict(total_train_steps=100, obs_dropout=p) if via_config else dict(total_train_steps=100))
+    if p and not via_config:
+        enc.set_obs_dropout(p)
+    got = _tokens_after_hooks(enc)
+    locs, cur = [], []
+    ol, oc = enc._localize, enc._corr_current
+    enc._localize = lambda *a, **k: (lambda r: (locs.append(r), r)[1])(ol(*a, **k))
+    enc._corr_current = lambda *a, **k: (lambda r: (cur.append(r), r)[1])(oc(*a, **k))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    recs = []
+    pol._log = recs.append
+    torch.manual_seed(seed)
+    loss = pol.compute_loss(_batch())
+    probe = torch.rand(4)
+    return dict(enc=enc, pol=pol, got=got, locs=locs, cur=cur, recs=recs, loss=loss.detach(), probe=probe)
+
+
+def test_obs_dropout_p1_zeroes_only_the_agentview_tokens_in_training():
+    """p = 1, training: the agentview token of both obs steps is exactly 0 in BOTH tokenizer outputs (prompt-decoder
+    query and U-Net cond tokens) of every row; the wrist / low-dim tokens, p_t / k* / rho_t / static / w_t of the
+    localiser and the correspondence's current features equal p = 0; obs_dropout_frac 1 logged; the base RNG stream
+    after the step is p = 0's."""
+    a, z = _train_step_capture(1.0), _train_step_capture(0.0)
+    assert a['enc'].obs_dropout_installed and not z['enc'].obs_dropout_installed
+    lay = z['enc']._obs_dropout_layout()
+    assert lay['names']['receding'] == ['agentview_rgb', 'eye_in_hand_rgb', 'ee_ori', 'ee_pos', 'gripper_states']
+    assert lay['receding'] == (5, 0) and lay['prompt'] == (5, 0)
+    assert len(a['got']) == len(z['got']) == 1
+    (pa, ra), (pz, rz) = a['got'][0], z['got'][0]
+    assert ra.shape == rz.shape == (B, 2 * 5, D) and pa.shape == pz.shape
+    av = torch.zeros(ra.shape[1], dtype=torch.bool)
+    av[[0, 5]] = True                                       # agentview_rgb T-1 and T-0 (BPP's get_obs_names order)
+    for x, y in ((pa, pz), (ra, rz)):
+        assert float(x[:, av].abs().max()) == 0.0 and float(y[:, av].abs().max()) > 0
+        assert torch.equal(x[:, ~av], y[:, ~av])            # wrist + low-dim tokens bit-identical
+    la, lz = a['locs'][0], z['locs'][0]
+    assert np.array_equal(la['p_t'], lz['p_t']) and np.array_equal(la['k_star'], lz['k_star'])
+    assert np.array_equal(np.asarray(la['static']), np.asarray(lz['static']))
+    assert torch.equal(torch.as_tensor(la['rho_t']), torch.as_tensor(lz['rho_t'])) and torch.equal(la['w_t'], lz['w_t'])
+    ca, cz = a['cur'][0], z['cur'][0]
+    assert torch.equal(ca['A'], cz['A']) and (ca['W'] is None) == (cz['W'] is None)
+    assert ca['W'] is None or torch.equal(ca['W'], cz['W'])
+    rec_a = [r for r in a['recs'] if 'l_diff' in r][-1]
+    rec_z = [r for r in z['recs'] if 'l_diff' in r][-1]
+    assert rec_a['obs_dropout_frac'] == 1.0 and 'obs_dropout_frac' not in rec_z
+    assert torch.equal(a['probe'], z['probe'])              # the slow stream drew the mask, not the base stream
+    assert not torch.allclose(a['loss'], z['loss'])         # the head saw other tokens
+
+
+def test_obs_dropout_draws_from_the_slow_stream_only():
+    """p = 0.5 through the train config (KSP11Policy installs the hook): the base RNG stream after the step equals
+    p = 0's; the logged fraction is the realised one; the kept rows' tokens equal p = 0's."""
+    a, z = _train_step_capture(0.5, via_config=True), _train_step_capture(0.0)
+    assert a['enc'].obs_dropout_installed and a['pol'].ksp11_train_cfg['obs_dropout'] == 0.5
+    assert torch.equal(a['probe'], z['probe'])
+    frac = [r for r in a['recs'] if 'l_diff' in r][-1]['obs_dropout_frac']
+    assert min(abs(frac - k / 3.0) for k in range(4)) < 1e-6
+    (pa, ra), (pz, rz) = a['got'][0], z['got'][0]
+    dropped = ra[:, 0].abs().amax(-1) == 0
+    assert abs(float(dropped.float().mean()) - frac) < 1e-6 and torch.equal(ra[~dropped], rz[~dropped])
+    assert torch.equal(pa[~dropped], pz[~dropped]) and bool((pa[dropped][:, [0, 5]] == 0).all())
+
+
+def test_obs_dropout_is_training_only_absent_at_p0_and_follows_a_deep_copy():
+    """Eval mode: even p = 1 zeroes nothing (outputs equal the no-hook encoder); set_obs_dropout(0) removes the hook;
+    p = 0 through the config installs nothing; a deep copy (the EMA model) carries one hook bound to the copy."""
+    import copy
+    enc = build(KSP11ObsEncoder, {})
+    pol = _policy(enc, dict(total_train_steps=100, obs_dropout=0.3))
+    assert pol.ksp11_train_cfg['obs_dropout'] == 0.3 and enc.obs_dropout_installed and enc._obs_dropout_p == 0.3
+    got = _tokens_after_hooks(enc)
+    _eval(enc)
+    prompt, obs = inputs()
+    outs = []
+    for p in (0.3, 1.0, 0.0):
+        enc.set_obs_dropout(p)
+        with torch.no_grad():
+            enc.prompt(prompt)
+            outs.append(enc(dict(obs))[0])
+    assert not enc.obs_dropout_installed and len(enc.obs_encoder._forward_hooks) == 1      # only the capture hook
+    assert torch.equal(outs[0], outs[2]) and torch.equal(outs[1], outs[2]) and len(got) == 3
+    assert all(torch.equal(g[0], got[2][0]) and torch.equal(g[1], got[2][1]) for g in got)
+    assert float(got[0][1][:, 0].abs().max()) > 0                                           # agentview tokens kept
+    p0 = _policy(build(KSP11ObsEncoder, {}), dict(total_train_steps=100))
+    assert p0.ksp11_train_cfg['obs_dropout'] == 0.0 and not p0.obs_encoder.obs_dropout_installed
+    assert len(p0.obs_encoder.obs_encoder._forward_hooks) == 0                             # p = 0: nothing installed
+    enc.set_obs_dropout(0.5)
+    twin = copy.deepcopy(enc)
+    mine = [h for h in twin.obs_encoder._forward_hooks.values()
+            if getattr(h, '__func__', None) is KSP11ObsEncoder._obs_dropout_hook]
+    assert len(mine) == 1 and mine[0].__self__ is twin and twin._obs_dropout_p == 0.5
+    for bad in (1.5, -0.1, float('nan')):
+        with pytest.raises(ValueError):
+            enc.set_obs_dropout(bad)

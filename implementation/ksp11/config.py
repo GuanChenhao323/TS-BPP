@@ -24,6 +24,15 @@ next_rest (default) | current with corr_rest_window / corr_rest_eps (their auxil
 pixel, training only). The v11.1 behaviour = kf_event_rule v11_0, footprint_rule v11_1, corr_dst_frame event,
 corr_dst_target current. corr: learned forces footprint_rule v11_0, corr_dst_frame event, corr_dst_target current
 (LEARNED_FORCED); kf_event_rule is not forced (a v11.0-exact reproduction also pins kf_event_rule: v11_0).
+
+v11.2 (spec §2.10, Fable 2026-10-19 13:00 PDT; brief M3; V112_KEYS + the train key obs_dropout). Both OFF by default =
+v11.1b exactly: readout_offset off | on (the explicit readout input of every candidate gains the end-effector-relative
+offset m - e: Fourier_8 of m_soft - e and of m_hard - e, the raw m_soft - e and a flag e_valid; e = the end-effector pixel
+in the corr coordinates - training: the label rows ksp11_ee_px, else / evaluation: the proprioceptive ee_pos projected
+with the CONSTANT agentview camera corr_camera) with corr_camera None | <.npz with cam_agentview (4, 4) [+ image_size]>
+(required by readout_offset on; the file is opened at encoder construction); train obs_dropout 0.0 in [0, 1) (training
+only: the agentview feature tokens of BPP's current-observation encoder are zeroed for each current row with this
+probability; ksp11.policy.KSP11ObsEncoder.set_obs_dropout). corr: learned forces readout_offset off (LEARNED_FORCED).
 """
 
 from __future__ import annotations
@@ -105,10 +114,19 @@ V11_SWITCHES: Dict = dict(
                                    # | 'current' = its current pixel (v11.1)
     corr_rest_window=20,           # next_rest: native steps without motion that make a rest (>= 1)
     corr_rest_eps=0.002,           # next_rest: m per native step above which the object moves (> 0)
+    # ---- v11.2 (spec §2.10, Fable 2026-10-19 13:00 PDT; brief M3 Part A). Off = v11.1b exactly (same MLP_r)
+    readout_offset='off',          # 'on' = MLP_r of every explicit candidate also reads [Fourier_8(m_soft - e);
+                                   # Fourier_8(m_hard - e); m_soft - e; e_valid] (e = the end-effector pixel in the corr
+                                   # coordinates; zeros + e_valid 0 where e is missing / outside the crop and on the wrist
+                                   # view) | 'off'
+    corr_camera=None,              # None | path of an .npz holding cam_agentview (4, 4) (+ image_size, default 256): the
+                                   # CONSTANT agentview calibration that projects the proprioceptive ee_pos (tools/ksp11/
+                                   # labels.py camera writes it); required by readout_offset on, opened at construction
 )
 V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
              'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
 V11_1_VALUES = dict(kf_event_rule='v11_0', footprint_rule='v11_1', corr_dst_frame='event', corr_dst_target='current')
+V112_KEYS = ('readout_offset', 'corr_camera')               # v11.2 encoder keys (+ the train key obs_dropout)
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
                        spatial_backbone=('dinov3_b16', 'dinov2_b14'), matcher_rope=('on', 'off'),
@@ -118,7 +136,8 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        corr_omega=('soft', 'hard'), matcher_init=('zero_residual', 'default'),
                        readout_gate_input=('off', 'on'),
                        kf_event_rule=('v11_1', 'v11_0'), footprint_rule=('v11_1c', 'v11_1b', 'v11_1', 'v11_0'),
-                       corr_dst_frame=('run_start', 'event'), corr_dst_target=('next_rest', 'current'))
+                       corr_dst_frame=('run_start', 'event'), corr_dst_target=('next_rest', 'current'),
+                       readout_offset=('off', 'on'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -129,8 +148,9 @@ CORR_GRID = {224: 14, 448: 28}                             # corr_input -> patch
 # config says (the v11.1 defaults are not errors there; a copy "ksp11_chain with corr: learned" needs one key)  # FABLE-REVIEW
 # v11.1b (brief M2 + amendment): + footprint_rule v11_0, corr_dst_frame event, corr_dst_target current. kf_event_rule
 # is NOT forced (the brief lists only these three): a v11.0-exact run also pins kf_event_rule: v11_0   # FABLE-REVIEW
+# v11.2 (brief M3 Part C): + readout_offset off (the v11.0 DualSoftmaxReadout has no offset input)
 LEARNED_FORCED = dict(corr_input=224, corr_key_view='raw', matcher_init='default', readout_gate_input='on',
-                      footprint_rule='v11_0', corr_dst_frame='event', corr_dst_target='current')
+                      footprint_rule='v11_0', corr_dst_frame='event', corr_dst_target='current', readout_offset='off')
 
 DEFAULT_KSP11: Dict = dict(C10.DEFAULT_KSP10)
 DEFAULT_KSP11.update(L2_SWITCHES)
@@ -138,9 +158,12 @@ DEFAULT_KSP11.update(V11_SWITCHES)
 DEFAULT_KSP11['allow_l2_override'] = False
 
 # brief §1: L_diff only (P10) ... + spec §2.9 lambda_corr of the auxiliary correspondence loss (corr: learned_aux only)
+# + v11.2 (spec §2.10 (b), brief M3 Part B) obs_dropout: the per-row probability of zeroing the current agentview feature
+# token(s) of BPP's observation encoder while training (0 = no dropout, nothing installed)
 DEFAULT_TRAIN11: Dict = dict(C10.DEFAULT_TRAIN10)
 DEFAULT_TRAIN11['corr_weight'] = 1.0
-TRAIN11_KEYS = ('corr_weight',)                            # the v11 train keys (KSP10Policy never sees them)
+DEFAULT_TRAIN11['obs_dropout'] = 0.0
+TRAIN11_KEYS = ('corr_weight', 'obs_dropout')              # the v11 train keys (KSP10Policy never sees them)
 
 SECOND_BATCH = dict(kf_candidates=('strided', 'learned top-k candidates (spec §4.4 "strided", second batch)'),
                     kf_cross_view=('on', 'cross-view correspondence (spec §2.3 "left as an ablation")'))
@@ -250,8 +273,20 @@ def resolve(user: Optional[dict] = None) -> dict:
     base.update(kf_grip_open_frac=frac, kf_grip_min_dwell=_integer(base, 'kf_grip_min_dwell', 0),
                 footprint_tau_hold=tau_hold, corr_rest_window=_integer(base, 'corr_rest_window', 1), corr_rest_eps=eps)
     base['corr_input'] = int(base['corr_input'])
+    # ---- v11.2: corr_camera is None or a path string (its file is opened by the encoder, not here: resolve() stays
+    # pure - the launcher / workspace / eval resolve configs on machines that may not hold the file)   # FABLE-REVIEW
+    cam = base['corr_camera']
+    if cam is not None and not (isinstance(cam, str) and cam.strip()):
+        raise ValueError(f'ksp11.corr_camera must be None or the path of an .npz with cam_agentview, got {cam!r}')
     if base['corr'] == 'learned':
         base.update(LEARNED_FORCED)
+    if base['readout_offset'] == 'on':                       # after the forcing: corr: learned has no offset input
+        if base['corr_camera'] is None:
+            raise ValueError('ksp11.readout_offset on needs corr_camera (an .npz holding cam_agentview (4, 4): '
+                             'tools/ksp11/labels.py camera --root LABELS --out FILE)')
+        if not corr_enabled(base):                           # no explicit readout to extend    # FABLE-REVIEW
+            raise ValueError('ksp11.readout_offset on needs the v11.1 explicit path (slow on, explicit_readout on, '
+                             'corr frozen | learned_aux)')
     view = C10.resolve(ksp10_view(base))
     if base['slow'] == 'on':
         if not C10.world_branch_needed(view):
@@ -264,8 +299,9 @@ def resolve(user: Optional[dict] = None) -> dict:
 
 def resolve_train(user: Optional[dict] = None) -> dict:
     """ksp10's train config (L_diff only, its own validation) + the v11 train keys (TRAIN11_KEYS: corr_weight = the
-    auxiliary correspondence loss weight, spec §2.9 lambda_corr, used with corr: learned_aux only). KSP11Policy hands
-    KSP10Policy the dict without the v11 keys (split_train)."""
+    auxiliary correspondence loss weight, spec §2.9 lambda_corr, used with corr: learned_aux only; v11.2 obs_dropout =
+    the per-row probability of zeroing the current agentview feature tokens while training, a number in [0, 1)).
+    KSP11Policy hands KSP10Policy the dict without the v11 keys (split_train)."""
     user = dict(user or {})
     extra = {k: user.pop(k) for k in TRAIN11_KEYS if k in user}
     out = C10.resolve_train(user)
@@ -273,6 +309,11 @@ def resolve_train(user: Optional[dict] = None) -> dict:
     if not (math.isfinite(w) and w >= 0):
         raise ValueError(f'ksp11_train.corr_weight must be a finite number >= 0, got {extra.get("corr_weight")!r}')
     out['corr_weight'] = w
+    p = extra.get('obs_dropout', DEFAULT_TRAIN11['obs_dropout'])
+    ok = not isinstance(p, (bool, str)) and isinstance(p, numbers.Real) and math.isfinite(float(p))
+    if not ok or not 0.0 <= float(p) < 1.0:        # 1 = never an agentview token: not a training setting  # FABLE-REVIEW
+        raise ValueError(f'ksp11_train.obs_dropout must be a number in [0, 1), got {p!r}')
+    out['obs_dropout'] = float(p)
     return out
 
 
@@ -294,6 +335,12 @@ def corr_enabled(cfg: dict) -> bool:
 def corr_aux(cfg: dict) -> bool:
     """The residual adapter A + the auxiliary correspondence loss (corr: learned_aux)."""
     return corr_enabled(cfg) and cfg['corr'] == 'learned_aux'
+
+
+def offset_enabled(cfg: dict) -> bool:
+    """v11.2 Part A (spec §2.10 (a)): the explicit readout reads the end-effector-relative offset m - e (readout_offset on
+    on the v11.1 explicit path; resolve() refuses it elsewhere and corr: learned forces it off)."""
+    return corr_enabled(cfg) and cfg['readout_offset'] == 'on'
 
 
 def corr_grid(corr_input: int) -> int:
@@ -340,9 +387,9 @@ def switches(cfg: dict) -> dict:
     return {k: cfg[k] for k in keys if k in cfg}
 
 
-__all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'SWITCH_VALUES11', 'SPATIAL_INPUT',
+__all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'V112_KEYS', 'SWITCH_VALUES11', 'SPATIAL_INPUT',
            'SPATIAL_GRID', 'N_EXPLICIT_KINDS', 'PATCH_PX', 'CORR_GRID', 'LEARNED_FORCED', 'DEFAULT_KSP11',
            'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view', 'event_config', 'missing_v11b',
-           'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'corr_grid',
-           'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable', 'cand_gate_enabled', 'zero_init_new_cond',
-           'switches']
+           'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'offset_enabled',
+           'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable', 'cand_gate_enabled',
+           'zero_init_new_cond', 'switches']

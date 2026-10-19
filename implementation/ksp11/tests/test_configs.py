@@ -37,6 +37,8 @@ COPIES = {
     'ksp11_chain_plate': {'encoder.world_image', 'data.world_image'},
     'ksp11_combination': {'suite'},
     'ksp11_chain_aux': {'encoder.corr'},
+    # v11.2 Screen B (brief M3) = ksp11_chain_aux + both v11.2 switches
+    'ksp11_chain_aux_v112': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera', 'train.obs_dropout'},
 }
 EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
 MISSING = object()
@@ -109,8 +111,10 @@ def test_chain_is_the_l2_block_plus_the_v11_switches():
         assert enc[k] == v, k
     assert {k: enc[k] for k in C.V11_SWITCHES} == {k: C.DEFAULT_KSP11[k] for k in C.V11_SWITCHES}   # v11 defaults
     assert C.slow_enabled(enc) and C.zero_init_new_cond(enc) and not enc['allow_l2_override']
-    # the L2 protocol: same data / train / init / training as the L2 run, Chain
-    assert chain['data'] == l2['data'] and chain['train'] == l2['train']
+    # the L2 protocol: same data / train / init / training as the L2 run, Chain (v11.2: + the pinned v11 train key
+    # obs_dropout 0.0, which KSP10Policy never sees)
+    assert chain['data'] == l2['data'] and {k: v for k, v in chain['train'].items() if k not in C.TRAIN11_KEYS} == \
+        l2['train'] and chain['train']['obs_dropout'] == 0.0
     assert chain['init'] == l2['init'] == 'stage0' and chain.get('training') == l2.get('training') == {}
     assert chain['suite'] == l2['suite'] == 'chain'
 
@@ -215,6 +219,43 @@ def test_launcher_pins_the_spatial_weights(launcher, tmp_path, monkeypatch):
     d2.mkdir()
     (d2 / 'pytorch_model.bin').write_bytes(b'dino-two')
     assert mod.pin_spatial_weights(load('ksp11_dinov2')['encoder'], str(d2), env='')['backbone'] == 'dinov2_b14'
+
+
+def test_launcher_pins_the_corr_camera(launcher, tmp_path, monkeypatch):
+    """v11.2: --corr-camera (else the yaml's corr_camera against the working directory) -> the absolute file + sha256 of
+    a valid corr_camera npz; nothing with readout_offset off; --corr-camera with it off is an error; prepare() wires it."""
+    import numpy as np
+    mod = launcher
+    chain, v112 = load(MAIN)['encoder'], load('ksp11_chain_aux_v112')['encoder']
+    assert v112['readout_offset'] == 'on' and v112['corr_camera'] == 'labels/cam_agentview.npz'
+    assert mod.pin_corr_camera(chain, None) == {}                                   # readout_offset off
+    with pytest.raises(ValueError, match='readout_offset'):
+        mod.pin_corr_camera(chain, tmp_path / 'cam.npz')
+    with pytest.raises(ValueError, match='corr_camera'):                            # on without any camera
+        mod.pin_corr_camera(dict(v112, corr_camera=None), None)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(FileNotFoundError, match='labels/cam_agentview.npz'):        # the placeholder, not written yet
+        mod.pin_corr_camera(v112, None)
+    P = np.eye(4)
+    P[0, 3] = 3.0
+    lab = mod._labels_module()
+    f = lab.write_camera(tmp_path / 'labels' / 'cam_agentview.npz', P, 256)
+    pin = mod.pin_corr_camera(v112, None)
+    assert pin == dict(path=str(f.resolve()), sha256=hashlib.sha256(f.read_bytes()).hexdigest(),
+                       bytes=f.stat().st_size, source='encoder.corr_camera', image_size=256)
+    g = lab.write_camera(tmp_path / 'elsewhere' / 'cam.npz', P, 256)
+    got = mod.pin_corr_camera(v112, g)
+    assert got['source'] == '--corr-camera' and got['path'] == str(g.resolve())
+    bad = tmp_path / 'bad.npz'
+    np.savez(bad, other=np.eye(4))
+    with pytest.raises(ValueError, match='cam_agentview'):
+        mod.pin_corr_camera(v112, bad)
+    assert mod.pin_corr_camera(dict(v112, corr='learned'), None) == {}               # forced off: no file needed
+    assert mod.build_parser().parse_args(['--out', 'x', '--corr-camera', str(g)]).corr_camera == g
+    assert mod.build_parser().parse_args(['--out', 'x']).corr_camera is None
+    src = (ROOT / 'tools' / 'ksp11' / 'train_ksp11.py').read_text()                 # prepare's wiring
+    assert "pin_corr_camera(encoder, getattr(args, 'corr_camera', None))" in src
+    assert "encoder['corr_camera'] = camera['path']" in src and "protocol['corr_camera_sha256']" in src
 
 
 def test_launcher_weight_file_names_match_the_backbone_module(launcher):
