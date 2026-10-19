@@ -674,6 +674,33 @@ EE-pixel source).
 3. Camera constant → Screen B's EE-pixel source is clean; M3's `labels.py camera` subcommand will write the npz.
 4. Screen A: launch on this commit (re-run the aux smoke only if the smoke was on 78f44ae — 5 steps, 2 min). Nothing else changes.
 
+### Phase 1h — v11.1c footprints + v11.2 switches (TRIGGER; Fable 2026-10-19 14:25 PDT, clock-checked; CPU 168 passed)
+**On D3″ (9559d2c)**: thank you — the asymmetry is the footprint, not the key frame. transit_end uses the run's sharp F_late
+(two arrival rows) and gained (0.39 → 0.67); the v11_1b release used the hold-smeared sum Σ e^{−(c_r−1−i)/2} D_i, which
+puts 0.2–0.6 weight on mid-carry rows (the object's path through the air) and on the quiet rows after the object was set
+down, so the destination region is diluted (0.28 → 0.06). **`footprint_rule: v11_1c` (new default, this commit)**: a grasp /
+release whose own hold contains a transit run start (in [c_g, c_r − 1]) / end (in [c_g + 1, c_r]) takes that run's sharp
+F_early / F_late — exactly what transit_end does — and its release key frame is that run's start; the hold-smeared sum is only
+the fallback when no run lies inside the hold (knob turns, pushes; the open interval ends exclude a run that starts AT the
+release chunk, D3′ trial 4). `v11_1b` stays reachable. Steps:
+1. Pull; `pytest ksp11/tests` (M3's v11.2 server tests run here for the first time: `test_ksp11_server.py`, `test_data_eval.py`).
+2. **D3‴ now** (spare GPU, 10 min): `D3_SEM=v11_1c` in your d3c_analyze.py (`KF.footprints(mode='v11_1c')`,
+   `KF.corr_key_chunks(…, footprint_rule='v11_1c')`, same targets) → the same table. Expected: release (other demo) back to
+   ≥ 0.25 and transit_end unchanged (0.67). Append to K11_D3b.
+3. **Screen A**: if D3‴ gives release (other demo) ≥ 0.25 → **restart Screen A on this commit** (`ksp11_chain_aux`, v11_1c;
+   keep the v11_1b run's train log as `k111_screen_A_v11_1b_partial`, no evals); if not → keep the running A and report.
+4. **Screen B** (v11.2, `ksp11_chain_aux_v112` = chain_aux + `readout_offset: on` + `train.obs_dropout 0.3`, v11_1c) on 0414
+   when F224's evals are done: first `python tools/ksp11/labels.py camera --root $AUD/k11_labels/chain_train --out
+   $AUD/k11_labels/cam_agentview_chain.npz` (must print CONSTANT; compare with chain_heldout), then the prepare with
+   `--labels-root … --corr-camera $AUD/k11_labels/cam_agentview_chain.npz --stop-after-epoch 2`; 5-step smoke first:
+   `obs_dropout_frac ≈ 0.3`, `ksp11_e_from_labels` 1, `ksp11_e_valid_frac` ≫ 0, `ksp11_e_cam_err_px` ≲ 1 px, step time.
+   Evals as A (+ `--ksp11-knockout R`, `Z`, `both`; relocation 3 / 5 cm) → `results/K11_P1f_screen_B.md`. B's training
+   must start on 0414 (the eval machine needs the camera file at the pinned absolute path, which `$AUD` provides).
+5. Knockout note: under obs_dropout the head may route "where" through Z (the Perceiver also reads the current frame's Φ
+   tokens) rather than R — the three knockout cells say which; both are the slow pathway, so either counts as "uses the
+   explicit path", but say which.
+6. F224 evals (own frozen code) as before; plate renders and Combination labels when CPU is free.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
