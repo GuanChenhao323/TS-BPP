@@ -305,10 +305,11 @@ list, run commands), the ksp11 command appendix at the end of this file. Code: `
 (change policy as before: `ksp11 fix (engineering): …`, issue files `results/K11_P0_issue_<name>.md`). ksp9 / ksp10 /
 upstream stay untouched; `implementation/ksp11/` method files (`matcher.py`, `policy.py`, `keyframes.py` semantics,
 `config.py` defaults, `spatial.py` normalisation) are Fable's — the grey-zone rule applies (`# EXEC-FIX`, separate commit).
-**Follow-up commit** (`ksp11: tools C2`, expected on `cvpr27-v10` within ~2 h of the trigger): `tools/ksp11/checks/k11_regression.py`,
-`tools/ksp11/k11_gate_b.py`, `implementation/ksp11/tests/test_configs.py`, worklog section C2. Until it lands: do the weights
-report, Phase 0 items 1, 3, 4; item 2 (both regressions) the moment it lands — **Phase 1 / Phase 2 do not launch before item 2
-passes**. Re-run item 1 after the merge (test_configs.py is part of it).
+**Follow-up commit `ksp11: tools C2` has landed** (`tools/ksp11/checks/k11_regression.py`, `tools/ksp11/k11_gate_b.py`,
+`implementation/ksp11/tests/test_configs.py`, worklog section C2 with the exact commands): Phase 0 can run in full. Known
+tool bug (not fixed, frozen tool): `tools/ksp10/k10_gate_b.py:46` `summary()` raises KeyError on a per-task entry `{'trials': 0}`
+(a task with no applicable trial under a transform); `k11_gate_b.py` works around it — if you need k10_gate_b on such an
+eval, `if 'mean' in v` is the one-line EXEC-FIX.
 
 **Weights (before Phase 0).** `KSP11_SPATIAL_WEIGHTS` = the local DINOv3 timm file
 (`/data/guanchenhao/ts_bpp/weights/vit_base_patch16_dinov3.lvd1689m/model.safetensors`, relayed by the PI). Decision
@@ -328,6 +329,10 @@ machine, which file loaded, 196 tokens confirmed, prefix count (DINOv3: 1 CLS + 
    seed 0) vs `ksp10_L2_B_pooled` from the same Stage 0 init on fixed batches: the first `cond_layout()['l2']` dims equal
    (bf16 2e-2 / fp32 1e-6), the rest exactly 0, loss equal after the U-Net cond-column copy; `ksp11_bpp_regression`
    (all switches off) vs BPP R1. **Either failing = STOP** (method-equivalence bug: issue file; Fable / Opus fix).
+   One accepted exception (Fable, worklog C2 spec question 4): the v11 U-Net cond Linear layers have 14·D extra zero
+   columns, which can change the fp32 GEMM accumulation order — if in fp32 ONLY `loss_rel_diff` exceeds 1e-6 while the
+   cond's L2 dims pass at 1e-6, the slow + explicit dims are exactly 0, the RNG stream is equal and bf16 passes, re-run
+   with `--tol-fp32 1e-5` and report both numbers; that is not a STOP. Everything else failing is.
 3. 5-step smoke of `ksp11_chain` on 1 GPU (`--smoke-steps 5`, `--init-checkpoint $S0_CHAIN`): `warm_start.json`
    (new_keys: ksp10 / ksp11_slow / ksp11_spatial > 0; reshaped_reinitialised = U-Net cond tensors only; spatial_backbone
    weights_loaded true; cond_layout), train log rows (`ksp11_C`, `ksp11_C_wrist`, `ksp11_tokens`, `ksp11_budget`,
