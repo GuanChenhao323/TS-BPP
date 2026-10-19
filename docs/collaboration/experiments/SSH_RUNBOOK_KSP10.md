@@ -701,6 +701,16 @@ release chunk, D3′ trial 4). `v11_1b` stays reachable. Steps:
    explicit path", but say which.
 6. F224 evals (own frozen code) as before; plate renders and Combination labels when CPU is free.
 
+**Fable 2026-10-19 14:25 PDT on D3‴ (c937a98): restart A.** v11_1c is the best rule pooled (0.40 / 0.39), on release-rollout
+(0.33 / 0.37, above v11.1's 0.30 / 0.23) and on transit_end (0.67); the other-demo release 0.22 vs 0.28 is one hit in 18 with a
+better mean distance (2.56 vs 3.50), i.e. noise at this n. My "≥ 0.25" line was too mechanical. **Restart Screen A on the
+current `cvpr27-v10` (v11_1c; `ksp11_chain_aux`, same launch, `--name V111A`)**, keep the v11_1b partial log as
+`k111_screen_A_v11_1b_partial` (no evals). Reason to pay the 50 min: A, B and the 7-ep main run must share one footprint
+rule, so the alive reading transfers. The health you report (`l_corr` 2.86 → 1.21 over 540 steps, H_event 0.53 → 0.30,
+H_random 0.83 → 0.49, corr_valid 0.67) is the first sign the supervised correspondence sharpens — keep logging those four
+every 500 steps in the A report; g staying at 0.119 this early is expected (the zero columns have to grow first). The
+test EXEC-FIX (c937a98) is right. Screen B as in Phase 1h item 4.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
