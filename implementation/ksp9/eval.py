@@ -280,12 +280,28 @@ def ksp9_env_class():
             if reloc and self._spec is not None and self._rows:
                 from ksp.eval import libero_state as ls
                 rng = np.random.default_rng(np.random.SeedSequence([int(reloc.get('seed', 0)) & ((1 << 63) - 1), 5]))
-                movable = [o for o in ls.stage_objects(self._spec.stages) if o in self._spec.objects]
-                plan = relocation_plan(rng, self._spec.objects, self._rows[-1]['obj_pos'], movable, reloc)
-                try:
-                    self._ksp9_relocation = apply_relocation(plan, self._rows[-1], self._ops, reloc)
-                except Exception as exc:          # never crash a rollout because of the condition
-                    self._ksp9_relocation = dict(kind='relocation', applied=False, error=f'{type(exc).__name__}: {exc}')
+                if reloc.get('mode', 'independent') == 'relational':
+                    # runbook Phase 1e Phase 2 item 4 (additive): grasp target + landmark by one shared displacement
+                    from ksp11 import relocation as RL
+                    c = dict(DEFAULT_RELOCATION)
+                    c.update(reloc)
+                    try:
+                        tg = RL.relational_targets(reloc.get('task_uid', ''), self._spec.stages, self._spec.objects)
+                        if tg['target'] is None:
+                            raise ValueError(tg['reason'])
+                        rplan = RL.relational_plan(rng, self._spec.objects, self._rows[-1]['obj_pos'], tg, c)
+                        self._ksp9_relocation = RL.apply_relational(rplan, self._rows[-1], self._ops, c)
+                    except Exception as exc:      # never crash a rollout because of the condition
+                        self._ksp9_relocation = dict(kind='relocation', mode='relational', applied=False,
+                                                     error=f'{type(exc).__name__}: {exc}')
+                else:
+                    movable = [o for o in ls.stage_objects(self._spec.stages) if o in self._spec.objects]
+                    plan = relocation_plan(rng, self._spec.objects, self._rows[-1]['obj_pos'], movable, reloc)
+                    try:
+                        self._ksp9_relocation = apply_relocation(plan, self._rows[-1], self._ops, reloc)
+                    except Exception as exc:      # never crash a rollout because of the condition
+                        self._ksp9_relocation = dict(kind='relocation', applied=False,
+                                                     error=f'{type(exc).__name__}: {exc}')
                 self._record(obs, np.zeros(7), 0.0, False)
             return obs
 

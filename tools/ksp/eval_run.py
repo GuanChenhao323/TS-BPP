@@ -316,7 +316,9 @@ def main(argv=None):
                     help="ksp7 only: the checkpoint was trained with v7.5 code (C0, C0-full); rebuild with v7.5 defaults")
     ap.add_argument("--relocation", action="store_true",
                     help="v9 object-relocation condition (any policy kind): at reset every movable task object is "
-                         "shifted --relocation-param distance_m (default 0.05 m) in a seeded collision-free direction")
+                         "shifted --relocation-param distance_m (default 0.05 m) in a seeded collision-free direction; "
+                         "--relocation-param mode=relational: only the grasp target and its landmark, by one shared "
+                         "displacement (ksp11.relocation)")
     ap.add_argument("--relocation-param", action="append", default=[], help="key=value (JSON value)")
     ap.add_argument("--ksp9-mask-key", default="agentview_robot_mask",
                     help="ksp9: HDF5 obs key of the prompt robot masks (canonical_256)")
@@ -368,6 +370,8 @@ def main(argv=None):
     if args.ksp11:
         args.policy_kind = "ksp9"
 
+    if args.relocation and parse_kv(args.relocation_param).get("mode", "independent") not in ("independent", "relational"):
+        ap.error("--relocation-param mode must be independent (default) or relational")
     if args.ksp9_world_image is not None and args.policy_kind != "ksp9":
         ap.error("--ksp9-world-image needs --policy-kind ksp9 / ksp10 / ksp11")
 
@@ -862,7 +866,9 @@ def main(argv=None):
                                      seed=pt.transform_seed(args.seed, record["task_uid"], p["init_index"], args.perturbation)),
                                  relocation=None if not args.relocation else dict(
                                      parse_kv(args.relocation_param),
-                                     seed=pt.transform_seed(args.seed, record["task_uid"], p["init_index"], "relocation")))
+                                     seed=pt.transform_seed(args.seed, record["task_uid"], p["init_index"], "relocation"),
+                                     **({"task_uid": record["task_uid"]}            # relational mode: landmark from the name
+                                        if parse_kv(args.relocation_param).get("mode") == "relational" else {})))
                             for p in batch]
                     keep_override = batch[0]["cp"].keep_mask if (batching == "by-prompt" and args.policy_kind != "ksp7") else None
                     bseed = pt.transform_seed(args.seed, record["task_uid"], "batch",
