@@ -11,11 +11,15 @@ slow: on - the frozen spatial backbone's weights file (timm format) is pinned at
 the config's spatial_weights, else $KSP11_SPATIAL_WEIGHTS (a file, or a directory holding model.safetensors /
 pytorch_model.bin) -> its absolute path in the resolved config, its sha256 in preparation.json and the training-state
 protocol. A path naming the other DINO family than spatial_backbone is refused.
+v11.2 readout_offset on (ksp11_chain_aux_v112): the CONSTANT agentview camera is pinned the same way - --corr-camera,
+else the yaml's corr_camera against the working directory -> its absolute path in the resolved config, its sha256 in
+preparation.json and the training-state protocol (tools/ksp11/labels.py camera --root LABELS --out FILE writes it).
 
 Usage (preparation, CPU):
   python tools/ksp11/train_ksp11.py --config ksp11_chain --suite chain --out RUN_DIR \
       --bpp-root $BPP_ROOT --plan PLAN.json --sidecar SIDECAR.json --data-root $DATA256 [--world-size 6] \
-      --init-checkpoint STAGE0.ckpt [--stop-after-epoch 2] [--spatial-weights WEIGHTS]
+      --init-checkpoint STAGE0.ckpt [--stop-after-epoch 2] [--spatial-weights WEIGHTS] \
+      [--labels-root LABELS] [--corr-camera CAMERA.npz]
   python tools/ksp11/train_ksp11.py --config ksp11_bpp_regression --suite chain --out RUN_DIR ... (no init)
 Stage 0 is ksp9's (tools/ksp9/train_ksp9.py --config ksp9_stage0); v11 only starts from it.
 Worker (one per rank, launched with accelerate like R1):
@@ -205,6 +209,33 @@ def labels_plumbing(cli, run: dict, train_episode_uids) -> dict:
                 n_episodes=len(uids))
 
 
+def pin_corr_camera(encoder: dict, cli=None) -> dict:
+    """v11.2 readout_offset on: the CONSTANT agentview camera file (tools/ksp11/labels.py camera) -> dict(path (absolute),
+    sha256, bytes, source, image_size) for cfg.model.obs_encoder.ksp11.corr_camera; {} when readout_offset is off (after
+    resolve: corr: learned forces it off). The source is --corr-camera, else the yaml's encoder.corr_camera (a relative
+    path is taken against the working directory: ksp11_chain_aux_v112 ships the placeholder labels/cam_agentview.npz).
+    The file must be a corr_camera npz (labels.read_camera: a finite cam_agentview (4, 4)); --corr-camera with
+    readout_offset off is an error (a camera that nothing would read).                              # FABLE-REVIEW"""
+    _paths_for_import(REPO)
+    from ksp11 import config as C
+    user = dict(encoder)
+    if cli is not None:
+        user['corr_camera'] = str(cli)
+    enc = C.resolve(user)                             # readout_offset on without any camera: ValueError here
+    if not C.offset_enabled(enc):
+        if cli is not None:
+            raise ValueError('--corr-camera needs encoder readout_offset: on (corr: learned forces it off)')
+        return {}
+    source = '--corr-camera' if cli is not None else 'encoder.corr_camera'
+    p = Path(str(enc['corr_camera'])).expanduser()
+    if not p.is_file():
+        raise FileNotFoundError(f"{source} = {str(enc['corr_camera'])!r}: no such file ({p.resolve()}); write it with "
+                                'tools/ksp11/labels.py camera --root LABELS --out FILE and pass --corr-camera FILE')
+    _, size = _labels_module().read_camera(p)        # ValueError: not a corr_camera file
+    f = p.resolve()
+    return dict(path=str(f), sha256=sha(f), bytes=int(f.stat().st_size), source=source, image_size=int(size))
+
+
 def prepare(args):
     _paths_for_import(REPO)
     from omegaconf import OmegaConf, open_dict
@@ -219,6 +250,9 @@ def prepare(args):
     weights = pin_spatial_weights(encoder, args.spatial_weights)
     if weights:
         encoder['spatial_weights'] = weights['path']
+    camera = pin_corr_camera(encoder, getattr(args, 'corr_camera', None))         # v11.2 readout_offset
+    if camera:
+        encoder['corr_camera'] = camera['path']
     selected = selection_from_snapshot(args.plan, args.sidecar, args.suite)
     labels = labels_plumbing(getattr(args, 'labels_root', None), run, selected['train_episode_uids'])
     official = load_official_protocol(args.bpp_root, args.suite)
@@ -300,6 +334,8 @@ def prepare(args):
             cfg.training_state.protocol['init_checkpoint_sha256'] = sha(args.init_checkpoint)
         if weights:
             cfg.training_state.protocol['spatial_weights_sha256'] = weights['sha256']
+        if camera:
+            cfg.training_state.protocol['corr_camera_sha256'] = camera['sha256']
 
     args.out.mkdir(parents=True, exist_ok=False)
     OmegaConf.save(cfg, args.out / 'resolved_config.yaml')
@@ -317,7 +353,8 @@ def prepare(args):
         config_sha256=sha(args.out / 'resolved_config.yaml'), command=sys.argv, epochs=int(cfg.training.num_epochs),
         lr=float(cfg.optimizer.lr), seed=args.seed, encoder=encoder, train=train, data=run['data'],
         init_checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None,
-        spatial_weights=weights or None, labels=labels or None, task_count=len(selected['task_uids']),
+        spatial_weights=weights or None, labels=labels or None, corr_camera=camera or None,
+        task_count=len(selected['task_uids']),
         notes=['From the Stage 0 run (ksp11_bpp_regression: from scratch); R1 low-data protocol, official '
                'epochs/optimizer/seed', 'Checkpoint selection: per-epoch EMA, offline by unseen_test_mean_score',
                'Frozen spatial backbone weights pinned (path + sha256) when slow: on']))
@@ -350,6 +387,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help='v11.1 corr: learned_aux - simulator label root (tools/ksp11/labels.py layout; every training '
                              f'episode must have a file) -> cfg.ksp9_data.{LABELS_ROOT_KEY9} (ksp11_kf obj_* fields + '
                              'batch ksp11_corr_px / ksp11_corr_vis)')
+    parser.add_argument('--corr-camera', type=Path, default=None,
+                        help='v11.2 readout_offset on - the constant agentview camera npz (tools/ksp11/labels.py camera '
+                             '--root LABELS --out FILE) -> encoder corr_camera (absolute path + sha256 pinned); default: '
+                             "the yaml's corr_camera against the working directory")
     return parser
 
 
