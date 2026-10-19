@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-19 12:15 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
+最后更新：2026-10-19 13:10 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
 
 - v11 规格：`design/v11_spec.md`；实现 brief：`experiments/KSP11_IMPLEMENTATION_BRIEF.md`；代码 `implementation/ksp11/` + `tools/ksp11/`（Opus A/B/C/C2，`worklog/2026-10-18_opus_ksp11.md`）；手册：`experiments/SSH_RUNBOOK_KSP10.md` Phase 1e + ksp11 命令附录
 - v10 规格：`design/v10_spec.md`（L2 = 快通路的唯一权威）+ `design/v9_spec.md` §15.6–§15.13（Stage 0、定位器）；实现 brief：`experiments/KSP10_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP10.md`（含 Opus 的命令附录）；代码 `implementation/ksp10/`（Opus，`worklog/2026-10-17_opus_ksp10.md` 22 条 FABLE-REVIEW）
@@ -57,7 +57,18 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-19 12:15 PDT）
+## 7. 状态与待决（2026-10-19 13:10 PDT）
+- **（13:10 PDT）v11.1b 落地并触发（`cvpr27-v10` @ 0c2e61a；Opus M2，CPU 154 passed）**：执行者的宽度轨迹证明 D3′ 的"早 release"是真实的旋钮松手（turn on the stove，
+  无搬运），不是检测 bug——但暴露了 HSMM 过渡 run 与夹爪事件**不总一一对应**（旋钮事件被配给了碗的 run）。v11.1b：事件规则 v11_1（相对平台的张开阈值 + 成对去抖；
+  六条示范上与旧规则一致，训练集统计待执行者）、足迹改按"抓—放"持有区间自取（`footprint_rule v11_1b`）、release / transit_end 的对应关键帧改为持有起点 / run 起点的世界帧
+  （目的地到达前的样子）、辅助目标改为物体下一次静止的像素。执行者排程：服务器测试 → 事件统计 + 静止抖动 / 相机常量检查 → aux 冒烟 → **Screen A**（learned_aux，1010）
+  + 并行 D3″ → F224 评测用其冻结代码（旧检查点不含新键）。
+- **alive 规则修正**：κ 判据作废（κ = 足迹加权的可匹配度，不是定位；F224 早读 κ_event ≈ κ_random 属正常），改为 clean ≥ 57.2 且 H_event ≤ 0.7·H_random（熵分离，F224 已满足）。
+  F224 早读里 g 从 0.119 漂向 0.110 才是真信号：冻结对应只有 ≈ 40 % 正确 → 对扩散头是噪声 → 门自闭（与 V11zw 同源）。
+- **v11.2 预案（spec §2.10，Opus M3 在写开关，默认关）**：训练时 prompt 与当前示范布局只差 1–4 cm，显式槽 R 与观测编码器看到的东西冗余，头没有理由走 R。
+  (a) 读出加「匹配位置 − 末端像素」偏移（训练用标签 ee_px，评测用本体 ee_pos × 常数相机矩阵）→ 可学跨任务共享的伺服律并外推；(b) 训练时 30 % 行把当前 agentview token 置零
+  （modality dropout）→ 头必须经 R 定位。Screen B = A + 两者，A 一开跑、空出 8 卡就开；判读靠 relocation 3/5 cm（对照 V11zw 2 ep）与 knockout R（执行者已加评测开关 88454ea）。
+- 新基线表：Combination 关系型 relocation（BPP / M0 / L2 @13 ep；M0 在 3/5 cm 最好，8 cm 三者 ≈ 46–50；掉分主要在第一子任务抓取）；plate 口径 prompt 侧渲染缺失，已批 CPU 补渲。
 - **（12:15 PDT）v11.1 代码已合入并触发（`cvpr27-v10` @ ee5cd11 → 748943d）；D3′ 通过设计（`K11_D3b_correspondence.md` + 附录）**：世界视图关键帧 + F_early/F_late 足迹 + τ 0.05 + α 8 下，
   冻结 DINOv3 在 agentview 上定位 grasp 物体 p_hit 0.37–0.43（1 patch 内；机会 0.05；足迹 ≈ 3× 均匀），release 0.23–0.30；**448 比 224 差**（p_hit 0.31 vs 0.44，且步时 2.41×）→ `corr_input` 默认 224。
   执行者：Screen F224（冻结，ws8 2 ep）在 0414；训练集标签（物体 3D 位置 + 像素投影，5.9 k 条）已生成，待 `check`。
