@@ -178,6 +178,54 @@ def test_kind_table_and_seed_and_event_block():
     assert not empty['valid'].any() and KF.unpack_events(empty) == []
 
 
+def test_event_block_v11_1_world_and_label_fields():
+    """v11.1 block fields (agent D): agentview_world / has_world, obj_idx, obj_pos_chunks / ee_pos_chunks, n_obj."""
+    ev = [(70, 'grasp'), (165, 'release'), (225, 'grasp')]
+    av = np.random.default_rng(0).random((3, 3, 8, 8)).astype(np.float32)
+    wv = np.random.default_rng(1).random((3, 3, 8, 8)).astype(np.float32)
+    seed = np.zeros(8, np.uint8)
+    old = KF.pack_events(ev, av, av, seed=seed, src_map=np.arange(5))
+    assert not {'agentview_world', 'has_world', 'obj_idx', 'obj_pos_chunks', 'ee_pos_chunks', 'n_obj'} & set(old)
+    pos = np.random.default_rng(2).random((5, 4, 3)).astype(np.float32)
+    pos[2] = np.nan                                                    # a chunk of another demo
+    blk = KF.pack_events(ev, av, av, seed=seed, src_map=np.arange(5), world=wv, has_world=[True, False, True],
+                         obj_idx=[2, 2, 0], obj_pos_chunks=pos, ee_pos_chunks=pos[:, 0], n_obj=4)
+    assert blk['agentview_world'].shape == (KF.N_KF_MAX, 3, 8, 8) and blk['agentview_world'].dtype == np.float32
+    assert blk['has_world'].tolist() == [True, False, True] + [False] * 5
+    assert np.array_equal(blk['agentview_world'][0], wv[0]) and np.array_equal(blk['agentview_world'][2], wv[2])
+    assert not blk['agentview_world'][1].any() and not blk['agentview_world'][3:].any()     # zeros where absent
+    assert blk['obj_idx'].tolist() == [2, 2, 0] + [-1] * 5 and blk['obj_idx'].dtype == np.int64
+    assert blk['obj_pos_chunks'].shape == (5, 4, 3) and np.isnan(blk['obj_pos_chunks'][2]).all()
+    assert blk['ee_pos_chunks'].shape == (5, 3) and int(blk['n_obj'][0]) == 4 and blk['n_obj'].shape == (1,)
+    assert KF.unpack_events(blk) == ev                                 # the policy's view is unchanged
+    det = KF.unpack_events(blk, detail=True)
+    assert [(d['step'], d['kind'], d['row'], d['has_world'], d['obj_idx']) for d in det] == [
+        (70, 'grasp', 0, True, 2), (165, 'release', 1, False, 2), (225, 'grasp', 2, True, 0)]
+    assert [d['has_world'] for d in KF.unpack_events(old, detail=True)] == [None] * 3
+    # world frames without flags = every given row; flags without frames must all be False
+    allw = KF.pack_events(ev, av, av, seed=seed, world=wv)
+    assert allw['has_world'][:3].all() and np.array_equal(allw['agentview_world'][:3], wv)
+    none = KF.pack_events(ev, av, av, seed=seed, has_world=np.zeros(3, bool))
+    assert not none['has_world'].any() and not none['agentview_world'].any()
+    e0 = KF.pack_events([], np.zeros((1, 3, 4, 4)), np.zeros((1, 3, 4, 4)), seed=seed, has_world=np.zeros(0, bool))
+    assert e0['agentview_world'].shape == (KF.N_KF_MAX, 3, 4, 4) and not e0['has_world'].any()
+    with pytest.raises(ValueError, match='world frames'):
+        KF.pack_events(ev, av, av, seed=seed, has_world=[True, True, True])
+    with pytest.raises(ValueError, match='agentview frame shape'):          # BPP's fixed crop needs the same size
+        KF.pack_events(ev, av, av, seed=seed, world=np.zeros((3, 3, 16, 16), np.float32))
+    with pytest.raises(ValueError, match='obj_pos_chunks'):
+        KF.pack_events(ev, av, av, seed=seed, src_map=np.arange(6), obj_pos_chunks=pos)
+    with pytest.raises(ValueError, match='n_obj'):
+        KF.pack_events(ev, av, av, seed=seed, src_map=np.arange(5), obj_pos_chunks=pos, n_obj=3)
+    with pytest.raises(ValueError, match='obj_idx'):
+        KF.pack_events(ev, av, av, seed=seed, obj_idx=[1])
+    # events beyond n_max: the per-event fields are truncated with the events
+    many = [(20 * i, 'grasp' if i % 2 == 0 else 'release') for i in range(11)]
+    big = KF.pack_events(many, np.zeros((11, 3, 4, 4)), np.zeros((11, 3, 4, 4)), seed=seed,
+                         world=np.ones((11, 3, 4, 4)), obj_idx=np.arange(11))
+    assert big['has_world'].all() and big['obj_idx'].tolist() == list(range(8))
+
+
 def test_over_segmented_stage0_many_transit_runs_are_tolerated():
     """Stage 0 splits a prompt with a mid-carry pause into extra plateaus (executor, 2026-10-18): more transit runs than
     true events. Every run gives a start / end pair, frames stay unique, the count is reported, the budget decides."""

@@ -292,12 +292,26 @@ def rng_from_seed(seed_bytes) -> np.random.Generator:
 
 
 def pack_events(events: Sequence[Tuple[int, str]], agentview, wrist, *, seed, src_map=None, chunk_n: int = 20,
-                n_max: int = N_KF_MAX, n_detected: Optional[int] = None) -> dict:
+                n_max: int = N_KF_MAX, n_detected: Optional[int] = None, world=None, has_world=None, obj_idx=None,
+                obj_pos_chunks=None, ee_pos_chunks=None, n_obj: Optional[int] = None) -> dict:
     """Fixed-size event block of one prompt (brief §6), numpy: steps / src_chunk / kind (n_max,) int64 (-1 = padding),
     valid (n_max,) bool, agentview / wrist (n_max, 3, H, W) float32 (the native frames of the first n_max events,
     decoded like the 1 Hz prompt frames, NO image transform; zeros = padding), seed (8,) uint8 (random controls),
     src_map (n,) int64 source chunk of every prompt chunk (or absent), n_events (1,) int64 = events detected (before
-    truncation to n_max).                                                                           # FABLE-REVIEW"""
+    truncation to n_max).                                                                           # FABLE-REVIEW
+    v11.1 optional fields (spec §2.9; each absent unless given - blocks of older callers are unchanged):
+      agentview_world (n_max, 3, H, W) float32 [0, 1]  the robot-free world view at each native event step, upright and
+                                     at the agentview frame size like the 1 Hz prompt frames; zeros where has_world
+                                     is False / padding. Given with `world` (rows aligned with `events`) and / or
+                                     `has_world` (default: every given row True); a block that has one has both.
+      has_world (n_max,) bool        a world-view frame exists for the event (False = padding / no world view)
+      obj_idx (n_max,) int64         the manipulated object of each event (the object nearest the end effector at the
+                                     event step, simulator labels) as an index into the TASK's obj_names order; -1 =
+                                     unknown / padding. TRAINING ONLY (no simulator label reaches the policy at eval)
+      obj_pos_chunks (n, n_obj, 3) float32, ee_pos_chunks (n, 3) float32   object / end-effector positions at the
+                                     prompt's chunk frames (n = len(src_map)); NaN = unknown (chunk of another demo)
+      n_obj (1,) int64               objects of the task (obj_names stay out of the block: dataset attribute / eval
+                                     trial record)"""
     events = list(events)[:int(n_max)]
     E = len(events)
     av = np.asarray(agentview, np.float32)
@@ -320,15 +334,64 @@ def pack_events(events: Sequence[Tuple[int, str]], agentview, wrist, *, seed, sr
         out['wrist'][j] = wr[j]
     if src_map is not None:
         out['src_map'] = np.asarray(src_map, np.int64).reshape(-1)
+    if world is not None or has_world is not None:
+        hw = np.zeros(n_max, bool)
+        if has_world is not None:
+            h = np.asarray(has_world, bool).reshape(-1)[:E]
+            if len(h) < E:
+                raise ValueError(f'has_world has {len(h)} entries for {E} events')
+            hw[:E] = h
+        elif world is not None:
+            hw[:E] = True
+        aw = np.zeros((n_max,) + tuple(shape), np.float32)
+        if hw.any():
+            wv = None if world is None else np.asarray(world, np.float32)
+            if wv is None or len(wv) < E:
+                raise ValueError(f'{int(hw.sum())} events have a world view but {0 if wv is None else len(wv)} '
+                                 'world frames were given')
+            if tuple(wv.shape[1:]) != tuple(shape):
+                # the policy crops key frames with BPP's fixed-size camera transform: same size as agentview
+                raise ValueError(f'world frames {tuple(wv.shape[1:])} must have the agentview frame shape {shape}')
+            aw[:E][hw[:E]] = wv[:E][hw[:E]]
+        out['agentview_world'], out['has_world'] = aw, hw
+    if obj_idx is not None:
+        oi = np.full(n_max, -1, np.int64)
+        o = np.asarray(obj_idx, np.int64).reshape(-1)[:E]
+        if len(o) < E:
+            raise ValueError(f'obj_idx has {len(o)} entries for {E} events')
+        oi[:E] = o
+        out['obj_idx'] = oi
+    n_ch = None if src_map is None else len(out['src_map'])
+    for name, arr, tail in (('obj_pos_chunks', obj_pos_chunks, 2), ('ee_pos_chunks', ee_pos_chunks, 1)):
+        if arr is None:
+            continue
+        a = np.asarray(arr, np.float32)
+        if a.ndim != tail + 1 or a.shape[-1] != 3 or (n_ch is not None and len(a) != n_ch):
+            raise ValueError(f'{name} shape {a.shape} (expected ({n_ch}{", n_obj" if tail == 2 else ""}, 3))')
+        out[name] = a
+    if n_obj is not None:
+        out['n_obj'] = np.asarray([int(n_obj)], np.int64)
+        if 'obj_pos_chunks' in out and out['obj_pos_chunks'].shape[1] != int(n_obj):
+            raise ValueError(f"obj_pos_chunks has {out['obj_pos_chunks'].shape[1]} objects, n_obj = {n_obj}")
     return out
 
 
-def unpack_events(block: dict) -> List[Tuple[int, str]]:
-    """[(step, kind)] of the valid entries of a (numpy) ksp11_kf block, in block order."""
+def unpack_events(block: dict, detail: bool = False) -> List:
+    """[(step, kind)] of the valid entries of a (numpy) ksp11_kf block, in block order. detail True: one dict per
+    valid event instead - step, kind, row (its block slot), has_world (None when the block has no world view field),
+    obj_idx (None when the block carries no labels; -1 = unknown)."""
     steps = np.asarray(block['steps']).reshape(-1)
     kind = np.asarray(block['kind']).reshape(-1)
     valid = np.asarray(block['valid']).reshape(-1).astype(bool)
-    return [(int(s), KINDS[int(k)]) for s, k, v in zip(steps, kind, valid) if v]
+    if not detail:
+        return [(int(s), KINDS[int(k)]) for s, k, v in zip(steps, kind, valid) if v]
+    hw = block.get('has_world')
+    hw = None if hw is None else np.asarray(hw).reshape(-1).astype(bool)
+    oi = block.get('obj_idx')
+    oi = None if oi is None else np.asarray(oi).reshape(-1).astype(np.int64)
+    return [dict(step=int(steps[j]), kind=KINDS[int(kind[j])], row=int(j),
+                 has_world=None if hw is None else bool(hw[j]), obj_idx=None if oi is None else int(oi[j]))
+            for j in np.flatnonzero(valid)]
 
 
 __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 'N_KF_MAX', 'GRID_FULL', 'GRID_POOL',
