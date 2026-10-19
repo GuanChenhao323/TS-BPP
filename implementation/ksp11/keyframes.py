@@ -1,8 +1,10 @@
 """KSP v11 key-frame bookkeeping without torch (spec §1.2, §2.1, §2.4, §2.6, §3.2; brief §2).
 
 Candidates C (one list per prompt, deterministic given the rng):
-    grasp / release   gripper close / open onset steps of the SOURCE demo (ksp.eval.oracle_events, hysteresis delta,
-                      onset back-tracking); the native 20 Hz frame of the source demo is read (is_native).
+    grasp / release   gripper close / open onset steps of the SOURCE demo (gripper_event_steps: kf_event_rule v11_1 =
+                      gripper_events_v111 - re-open by kf_grip_open_frac of the grasp's opening + the kf_grip_min_dwell
+                      pair filter (v11.1b) - or v11_0 = ksp.eval.oracle_events' zig-zag hysteresis delta, onset
+                      back-tracking); the native 20 Hz frame of the source demo is read (is_native).
     transit_start / transit_end   per maximal Stage 0 transit run s..e of the (augmented) prompt: chunk s and chunk
                       e + 1 (e at the very end); the prompt's own 1 Hz frame of that chunk.
     first / last      chunk 0 / chunk n - 1 (1 Hz frames).
@@ -14,14 +16,20 @@ Candidates C (one list per prompt, deterministic given the rng):
 Candidate record: dict(kind, step (source-demo step of a native frame, else None), chunk (prompt chunk), p (world
 coordinate k + rho of that chunk; a transit end takes the next plateau's integer), transit (run index or None),
 is_native, event (index into the event list or None)).
-Footprints F (C, P) (v11.1, spec §2.9; mode 'v11_1', the default): per transit run s..e the per-step world change
+Footprints F (C, P) (v11.1, spec §2.9; mode 'v11_1'): per transit run s..e the per-step world change
 D_i = |Ep_{i+1} - Ep_i| (row i of the (n - 1, P) change matrix = chunk frames i -> i + 1); F_early = D_{s-1} + D_s (where
 the object left), F_late = D_{e-1} + D_e (where it arrived), rows outside 0..n-2 dropped; transit_start -> F_early of its
 run, transit_end -> F_late, grasp -> F_early of the first run starting at or after its chunk (none: the last run), release
 -> F_late of the last run ending at or before its chunk (none: the first run); first / last / random, a prompt without
 runs and a footprint without any change -> uniform 1 / P. No floor; sum-normalised (footprint_hat: max-normalised F^ for
-the omega logits; upsample_footprint: 14 x 14 -> 28 x 28 nearest). mode 'v11_0' = the v11.0 rule (corr: learned): transit
-candidates only, the summed change over [s - 1, e], floored at 0.1 x max.
+the omega logits; upsample_footprint: 14 x 14 -> 28 x 28 nearest). mode 'v11_1b' (v11.1b footprint_rule, the default):
+transit kinds as v11_1, grasp / release from the change rows of their own gripper hold (hold_pairs: grasp chunk c_g ..
+release chunk c_r, exponentially weighted towards the hold's start / end with footprint_tau_hold) instead of the
+nearest run. mode 'v11_0' = the v11.0 rule (corr: learned): transit candidates only, the summed change over [s - 1, e],
+floored at 0.1 x max.
+Destination candidates (v11.1b, DST_KINDS = release / transit_end; corr_dst_frame run_start): their correspondence key
+frame is a PROMPT 1 Hz frame from before the object arrives (corr_key_chunk: a release -> its hold's grasp chunk, a
+transit_end -> its run's start) and their auxiliary target the object's next-rest pixel (corr_dst_target next_rest).
 Budget: every frame of a prompt is pooled 14 x 14 -> 7 x 7 when the total key-frame token count (agentview + wrist)
 exceeds patch_budget (all-or-nothing per prompt).
 Also: the numpy twins of the 2-D sinusoidal PE, the patch centres, the explicit-slot selection rule, and the fixed-size
@@ -53,13 +61,140 @@ def type_index(kind: str) -> int:
 
 
 # ------------------------------------------------------------------------------------------------ gripper events
-def gripper_event_steps(width, delta: float = 0.01) -> List[Tuple[int, str]]:
-    """Full-rate gripper opening width (T,) of the SOURCE demo -> [(onset step, 'grasp' | 'release')] (thin wrapper of
-    ksp.eval.oracle_events.gripper_events_from_width: zig-zag hysteresis close_delta = open_delta = delta, onset
-    back-tracking, no open event before the first close)."""
-    evs = OE.gripper_events_from_width(np.asarray(width, np.float64).reshape(-1), close_delta=float(delta),
-                                       open_delta=float(delta))
-    return [(int(e['step']), EVENT_KIND[e['kind']]) for e in evs]
+EVENT_RULES = ('v11_1', 'v11_0')        # v11.1b kf_event_rule: the robust detector | the v11.0 zig-zag hysteresis
+ONSET_FRACTION = 0.25                   # = oracle_events.gripper_events_from_width's onset_fraction (back-tracking tol)
+# v11_1 open onset: the back-tracking reference is the minimum width over the last OPEN_ONSET_WINDOW native steps (one
+# 20 Hz chunk) before the detection, not the minimum since the close: after a sub-threshold rise (a slip / rotation in
+# the fingers) the onset is the start of the REAL opening, not the slip (with the global minimum it would be the slip).
+# Holds shorter than the window give the oracle's onset exactly.                                     # FABLE-REVIEW
+OPEN_ONSET_WINDOW = 20
+
+
+def _event_args(delta, open_frac, min_dwell, onset_window) -> Tuple[float, float, int, int]:
+    d, f = float(delta), float(open_frac)
+    if not (math.isfinite(d) and d > 0):
+        raise ValueError(f'gripper event delta must be a finite number > 0, got {delta!r}')
+    if not 0.0 <= f <= 1.0:
+        raise ValueError(f'gripper event open_frac must be in [0, 1], got {open_frac!r}')
+    if isinstance(min_dwell, bool) or int(min_dwell) != min_dwell or int(min_dwell) < 0:
+        raise ValueError(f'gripper event min_dwell must be an integer >= 0 (native steps), got {min_dwell!r}')
+    if isinstance(onset_window, bool) or int(onset_window) != onset_window or int(onset_window) < 1:
+        raise ValueError(f'gripper event onset_window must be an integer >= 1, got {onset_window!r}')
+    return d, f, int(min_dwell), int(onset_window)
+
+
+def gripper_events_v111_raw(width, delta: float = 0.01, open_frac: float = 0.5, *,
+                            onset_window: int = OPEN_ONSET_WINDOW) -> List[dict]:
+    """The v11_1 detections BEFORE the pair filter: [dict(step = onset, kind 'grasp' | 'release', detected_at)], time
+    order, alternating (state 'open' initially: no release before the first grasp).
+    Close: the zig-zag rule of oracle_events (running max `hi` since the last event; detected at the first t with
+    w[t] <= hi - delta; onset = the last step <= t with w >= hi - ONSET_FRACTION delta); the grasp's open plateau
+    w_open = hi at the detection; then lo = w[t] and the running minimum (the grasp width).
+    Open: detected at the first t with w[t] >= lo + max(delta, open_frac (w_open - lo)) - the gripper must re-open by at
+    least open_frac of the way from the grasp width back to the plateau it closed from (a 1-2 cm slip of a 3 cm object
+    is no release; a width that never gets that high gives no event); onset = the last step s in [a, t] with
+    w[s] <= min(w[a..t]) + ONSET_FRACTION delta, a = max(close detection, t - onset_window); then hi = w[t].
+    Pure numpy; the running max / min update before the tests exactly as oracle_events."""
+    w = np.asarray(width, np.float64).reshape(-1)
+    d, f, _, win = _event_args(delta, open_frac, 0, onset_window)
+    out: List[dict] = []
+    if len(w) == 0:
+        return out
+    tol = ONSET_FRACTION * d
+    closed = False
+    hi = lo = w[0]
+    w_open, t_close = hi, 0
+    for t in range(1, len(w)):
+        x = w[t]
+        hi, lo = max(hi, x), min(lo, x)
+        if not closed and x <= hi - d:
+            onset = next(s for s in range(t, -1, -1) if w[s] >= hi - tol)
+            out.append(dict(step=int(onset), kind='grasp', detected_at=int(t)))
+            closed, w_open, lo, t_close = True, hi, x, t
+        elif closed and x >= lo + max(d, f * (w_open - lo)):
+            a = max(t_close, t - win)
+            base = w[a:t + 1].min()
+            onset = next(s for s in range(t, a - 1, -1) if w[s] <= base + tol)
+            out.append(dict(step=int(onset), kind='release', detected_at=int(t)))
+            closed, hi = False, x
+    return out
+
+
+def pair_filter(events: Sequence[Tuple[int, str]], min_dwell: int) -> List[Tuple[int, str]]:
+    """v11_1 pair filter on the ONSET steps: repeatedly, scanning from the earliest, drop an adjacent pair (event_i,
+    event_i+1) of opposite kinds whose onsets differ by < min_dwell steps (a re-grip = (release, grasp), a failed /
+    bounced grasp = (grasp, release)); after a removal the scan restarts from the first event (a removal can make two
+    new neighbours). min_dwell 0 = no filter. Removing adjacent opposite pairs keeps the alternation."""
+    ev = [(int(s), str(k)) for s, k in events]
+    m = int(min_dwell)
+    if m <= 0:
+        return ev
+    i = 0
+    while i + 1 < len(ev):
+        (s0, k0), (s1, k1) = ev[i], ev[i + 1]
+        if k0 != k1 and s1 - s0 < m:
+            del ev[i:i + 2]
+            i = 0
+        else:
+            i += 1
+    return ev
+
+
+def gripper_events_v111(width, delta: float = 0.01, open_frac: float = 0.5, min_dwell: int = 10, *,
+                        onset_window: int = OPEN_ONSET_WINDOW) -> List[Tuple[int, str]]:
+    """v11.1b robust gripper events (kf_event_rule v11_1): [(onset step, 'grasp' | 'release')] = pair_filter(
+    gripper_events_v111_raw(width, delta, open_frac), min_dwell)."""
+    _event_args(delta, open_frac, min_dwell, onset_window)
+    raw = gripper_events_v111_raw(width, delta, open_frac, onset_window=onset_window)
+    return pair_filter([(e['step'], e['kind']) for e in raw], min_dwell)
+
+
+def gripper_event_steps(width, delta: float = 0.01, *, rule: str = 'v11_0', open_frac: float = 0.5,
+                        min_dwell: int = 10) -> List[Tuple[int, str]]:
+    """Full-rate gripper opening width (T,) of the SOURCE demo -> [(onset step, 'grasp' | 'release')].
+    rule 'v11_0' (this function's default; the v11.0 / v11.1 events): a thin wrapper of
+    ksp.eval.oracle_events.gripper_events_from_width (zig-zag hysteresis close_delta = open_delta = delta, onset
+    back-tracking, no open event before the first close); open_frac / min_dwell unused. rule 'v11_1' (the v11.1b
+    config default kf_event_rule): gripper_events_v111(width, delta, open_frac, min_dwell)."""
+    if rule == 'v11_0':
+        evs = OE.gripper_events_from_width(np.asarray(width, np.float64).reshape(-1), close_delta=float(delta),
+                                           open_delta=float(delta))
+        return [(int(e['step']), EVENT_KIND[e['kind']]) for e in evs]
+    if rule == 'v11_1':
+        return gripper_events_v111(width, delta, open_frac, min_dwell)
+    raise ValueError(f'gripper event rule must be one of {EVENT_RULES}, got {rule!r}')
+
+
+def event_rule_stats(width, delta: float = 0.01, open_frac: float = 0.5, min_dwell: int = 10) -> Dict[str, list]:
+    """The executor's offline comparison of the rules on one width trace: dict(v11_0 = the zig-zag events, v11_1 = the
+    robust events, raw = the v11_1 detections before the pair filter), each [(onset step, kind)]."""
+    raw = [(e['step'], e['kind']) for e in gripper_events_v111_raw(width, delta, open_frac)]
+    return dict(v11_0=gripper_event_steps(width, delta, rule='v11_0'), v11_1=pair_filter(raw, min_dwell), raw=raw)
+
+
+def event_rule_record(rule: str, delta: float, open_frac: float = 0.5, min_dwell: int = 10) -> np.ndarray:
+    """(4,) float64 [EVENT_RULES index, delta, open_frac, min_dwell]: the rule a ksp11_kf block's events were detected
+    with (the block field `event_rule`; check_event_rule compares it with an encoder's config)."""
+    if rule not in EVENT_RULES:
+        raise ValueError(f'gripper event rule must be one of {EVENT_RULES}, got {rule!r}')
+    return np.asarray([EVENT_RULES.index(rule), float(delta), float(open_frac), float(min_dwell)], np.float64)
+
+
+def check_event_rule(record, rule: str, delta: float, open_frac: float = 0.5, min_dwell: int = 10) -> None:
+    """ValueError when a block's `event_rule` record (event_rule_record) is not the given rule: rule and delta always,
+    open_frac / min_dwell for v11_1 only (the zig-zag rule has neither). One rule for training and evaluation."""
+    r = np.asarray(record, np.float64).reshape(-1)
+    want = event_rule_record(rule, delta, open_frac, min_dwell)
+    if len(r) != len(want) or not 0 <= int(r[0]) < len(EVENT_RULES):
+        raise ValueError(f'ksp11_kf event_rule record {r.tolist()} is malformed (expected {want.tolist()})')
+    got = EVENT_RULES[int(r[0])]
+    n = 4 if rule == 'v11_1' else 2
+    if got != rule or not np.allclose(r[1:n], want[1:n], rtol=1e-9, atol=1e-12):
+        raise ValueError(f'ksp11_kf block events were detected with rule {got} (delta {r[1]:g}, open_frac {r[2]:g}, '
+                         f'min_dwell {r[3]:g}) but the encoder expects {rule} (delta {float(delta):g}, open_frac '
+                         f'{float(open_frac):g}, min_dwell {int(min_dwell)}): build the block with the encoder\'s rule '
+                         '(ksp11.config.event_config: training = the workspace data config, evaluation = '
+                         'ksp11.eval.make_engine / attach_keyframes(events=...))')
 
 
 def gripper_width(qpos) -> np.ndarray:
@@ -165,7 +300,112 @@ def patch_change_norms(Wp) -> np.ndarray:
     return np.linalg.norm(X[1:] - X[:-1], axis=-1)
 
 
-FOOTPRINT_MODES = ('v11_1', 'v11_0')
+FOOTPRINT_MODES = ('v11_1b', 'v11_1', 'v11_0')     # v11.1b footprint_rule (corr: learned forces v11_0)
+TAU_HOLD = 2.0                          # v11.1b footprint_tau_hold (chunks): decay of the hold-based native footprints
+HOLD_LOOKBACK = 3                       # chunks: a release without an open hold starts its hold at max(c_r - 3, 0)
+DST_KINDS = ('release', 'transit_end')            # v11.1b: candidates whose correspondence is the DESTINATION
+ORIGIN_KINDS = ('grasp', 'transit_start')         # ... and those of the origin (unchanged semantics)
+CORR_DST_FRAMES = ('run_start', 'event')          # v11.1b corr_dst_frame
+
+
+def hold_pairs(cands: Sequence[dict], n: int) -> List[dict]:
+    """Gripper holds of a prompt (v11.1b, Fable's amendment 2026-10-19): the native candidates walked in time order
+    (prompt chunk, then source step); a `grasp` opens a hold (c_g = its chunk), the next `release` closes it (c_r = its
+    chunk); a grasp still open at the end closes at c_r = n - 1; a release without an open hold gets c_g =
+    max(c_r - HOLD_LOOKBACK, 0) and grasp None. A grasp while a hold is open (the release between them is absent from
+    the augmented prompt) closes the open hold at c_r = max(c_g, its chunk - 1) with release None.       # FABLE-REVIEW
+    -> [dict(grasp=candidate index | None, release=candidate index | None, c_g, c_r)] in time order; every native
+    candidate is in exactly one hold."""
+    nat = sorted((j for j, c in enumerate(cands) if c['is_native']),
+                 key=lambda j: (int(cands[j]['chunk']), -1 if cands[j]['step'] is None else int(cands[j]['step'])))
+    holds: List[dict] = []
+    cur = None
+    for j in nat:
+        c = cands[j]
+        ch = int(c['chunk'])
+        if c['kind'] == 'grasp':
+            if cur is not None:
+                cur['c_r'] = max(cur['c_g'], ch - 1)
+                holds.append(cur)
+            cur = dict(grasp=int(j), release=None, c_g=ch, c_r=None)
+        elif c['kind'] == 'release':
+            if cur is not None:
+                cur.update(release=int(j), c_r=ch)
+                holds.append(cur)
+                cur = None
+            else:
+                holds.append(dict(grasp=None, release=int(j), c_g=max(ch - HOLD_LOOKBACK, 0), c_r=ch))
+        else:
+            raise ValueError(f'native candidate of kind {c["kind"]!r}')
+    if cur is not None:
+        cur['c_r'] = max(cur['c_g'], int(n) - 1)
+        holds.append(cur)
+    return holds
+
+
+def _cand_index(c, cands: Sequence[dict]) -> int:
+    """Index of candidate c (a dict of cands, or an index) in cands."""
+    if isinstance(c, (int, np.integer)):
+        return int(c)
+    for j, x in enumerate(cands):
+        if x is c:
+            return j
+    for j, x in enumerate(cands):
+        if x == c:
+            return j
+    raise ValueError(f'candidate {c} is not in the candidate list')
+
+
+def corr_key_chunk(c, cands: Sequence[dict], runs: Sequence[Tuple[int, int]], mode: str = 'run_start', *,
+                   holds: Optional[List[dict]] = None) -> Optional[int]:
+    """v11.1b corr_dst_frame: the PROMPT chunk whose 1 Hz (world) frame is the correspondence key frame of candidate c
+    (a dict of cands or its index), or None = the candidate's own frame as before (native: its event frame; others:
+    their chunk's frame). mode 'event' -> None for every candidate (v11.1). mode 'run_start' (Fable's amendment): a
+    release -> c_g of its hold (hold_pairs; the grasp chunk's frame: the object still at its origin, the destination
+    as it looks before the object arrives = what the policy sees while carrying; no paired grasp -> max(c_r - 3, 0));
+    transit_end -> its run's start s; every other kind -> None. The footprints are not affected. holds: hold_pairs of
+    cands (computed when None; c_g does not depend on the prompt length)."""
+    if mode not in CORR_DST_FRAMES:
+        raise ValueError(f'corr_dst_frame must be one of {CORR_DST_FRAMES}, got {mode!r}')
+    j = _cand_index(c, cands)
+    c = cands[j]
+    if mode == 'event' or c['kind'] not in DST_KINDS:
+        return None
+    if c['kind'] == 'transit_end':
+        t = c.get('transit')
+        if t is None or not 0 <= int(t) < len(runs):
+            return None
+        return int(runs[int(t)][0])
+    if holds is None:
+        holds = hold_pairs(cands, 1 + max(int(x['chunk']) for x in cands))
+    for h in holds:
+        if h['release'] == j:
+            return int(h['c_g'])
+    return None
+
+
+def corr_key_chunks(cands: Sequence[dict], sel, phase, mode: str = 'run_start') -> np.ndarray:
+    """(len(sel),) int64 corr_key_chunk of the selected candidates (corr_order), -1 = None (own frame)."""
+    runs = transit_runs(phase)
+    holds = hold_pairs(cands, len(np.asarray(phase).reshape(-1)))
+    out = [corr_key_chunk(int(j), cands, runs, mode, holds=holds) for j in np.asarray(sel, np.int64).reshape(-1)]
+    return np.asarray([-1 if x is None else int(x) for x in out], np.int64)
+
+
+def _hold_change(D: np.ndarray, kind: str, c_g: int, c_r: int, tau: float) -> Optional[np.ndarray]:
+    """v11.1b native footprint (unnormalised): the hold's own change rows D_i (i in 0..n-2), grasp: i = max(c_g - 1, 0)
+    .. min(c_r, n - 2) weighted exp(-max(i - c_g, 0) / tau); release: i = c_g .. min(c_r, n - 2) weighted
+    exp(-max(c_r - 1 - i, 0) / tau). None when the hold has no change row."""
+    last = len(D) - 1
+    if kind == 'grasp':
+        lo, hi = max(int(c_g) - 1, 0), min(int(c_r), last)
+    else:
+        lo, hi = int(c_g), min(int(c_r), last)
+    if hi < lo:
+        return None
+    i = np.arange(lo, hi + 1)
+    lag = np.maximum(i - int(c_g), 0) if kind == 'grasp' else np.maximum(int(c_r) - 1 - i, 0)
+    return (np.exp(-lag / float(tau))[:, None] * D[i]).sum(0)
 
 
 def footprint_source(c: dict, runs: Sequence[Tuple[int, int]]) -> Optional[Tuple[int, str]]:
@@ -189,17 +429,26 @@ def footprint_source(c: dict, runs: Sequence[Tuple[int, int]]) -> Optional[Tuple
 
 
 def footprints(Wp_change, cands: Sequence[dict], phase, floor_rel: float = 0.1, n_patches: int = 196, *,
-               mode: str = 'v11_1') -> np.ndarray:
+               mode: str = 'v11_1b', tau_hold: float = TAU_HOLD) -> np.ndarray:
     """(C, P) float32 world-change footprints, sum-normalised (rows sum to 1). Wp_change (n - 1, P) = row i is
     |Ep_{i+1} - Ep_i| per patch (patch_change_norms), or None (no world patches: all uniform).
-    mode 'v11_1' (spec §2.9, the default): F_early(run s..e) = D_{s-1} + D_s, F_late = D_{e-1} + D_e (rows outside
-    0..n-2 dropped; after the sum-normalisation this equals clamping the index), assigned by footprint_source; NO floor
-    (floor_rel is ignored); a candidate without a source run, or whose source footprint has no change -> uniform 1 / P.
+    mode 'v11_1b' (the default; Fable's amendment 2026-10-19, D3' trials 4 / 5: HSMM runs and gripper events do not
+    always pair up, so the run-nearest rule can hand an event ANOTHER sub-task's run): transit_start / transit_end as
+    'v11_1' (F_early / F_late of their own run); grasp / release from their hold's own change rows (hold_pairs,
+    _hold_change with tau_hold: early changes go to the grasp, late ones to the release); first / last / random,
+    a footprint without any change (or without rows) -> uniform 1 / P.
+    mode 'v11_1' (spec §2.9): F_early(run s..e) = D_{s-1} + D_s, F_late = D_{e-1} + D_e (rows outside 0..n-2 dropped;
+    after the sum-normalisation this equals clamping the index), assigned by footprint_source (grasp / release too);
+    NO floor (floor_rel is ignored in both v11.1 modes); a candidate without a source run, or whose source footprint
+    has no change -> uniform 1 / P.
     mode 'v11_0' (corr: learned = v11.0 exactly): the v11.0 rule (_footprints_v110)."""
     if mode == 'v11_0':
         return _footprints_v110(Wp_change, cands, phase, floor_rel, n_patches)
-    if mode != 'v11_1':
+    if mode not in ('v11_1b', 'v11_1'):
         raise ValueError(f'footprint mode must be one of {FOOTPRINT_MODES}, got {mode!r}')
+    tau = float(tau_hold)
+    if mode == 'v11_1b' and not (math.isfinite(tau) and tau > 0):
+        raise ValueError(f'footprint tau_hold must be a finite number > 0 (chunks), got {tau_hold!r}')
     P = int(n_patches) if Wp_change is None else int(np.asarray(Wp_change).shape[1])
     C = len(cands)
     F = np.full((C, P), 1.0 / P)
@@ -208,18 +457,26 @@ def footprints(Wp_change, cands: Sequence[dict], phase, floor_rel: float = 0.1, 
     D = np.asarray(Wp_change, np.float64)
     n1 = len(D)
     runs = transit_runs(phase)
-    if n1 == 0 or not runs:
+    if n1 == 0:
         return F.astype(np.float32)
 
     def change(a: int, b: int):
         rows = [i for i in (a, b) if 0 <= i < n1]
         return D[rows].sum(0) if rows else None
     parts = dict(early=[change(s - 1, s) for s, _ in runs], late=[change(e - 1, e) for _, e in runs])
+    hold_of: Dict[int, Tuple[str, dict]] = {}
+    if mode == 'v11_1b':
+        for h in hold_pairs(cands, len(np.asarray(phase).reshape(-1))):
+            for key in ('grasp', 'release'):
+                if h[key] is not None:
+                    hold_of[int(h[key])] = (key, h)
     for j, c in enumerate(cands):
-        src = footprint_source(c, runs)
-        if src is None:
-            continue
-        m = parts[src[1]][src[0]]
+        if mode == 'v11_1b' and c['is_native']:
+            key, h = hold_of[j]
+            m = _hold_change(D, key, h['c_g'], h['c_r'], tau)
+        else:
+            src = footprint_source(c, runs)
+            m = None if src is None else parts[src[1]][src[0]]
         if m is None:
             continue
         tot = float(m.sum())
@@ -623,9 +880,12 @@ def unpack_events(block: dict, detail: bool = False) -> List:
 
 
 __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 'N_KF_MAX', 'GRID_FULL', 'GRID_POOL',
-           'type_index', 'gripper_event_steps', 'gripper_width', 'transit_runs', 'candidates', 'kinds_array',
-           'count_kinds', 'patch_change_norms', 'FOOTPRINT_MODES', 'footprint_source', 'footprints', 'footprint_hat',
-           'upsample_footprint', 'pool_footprints', 'budget', 'tokens_after_budget',
+           'type_index', 'EVENT_RULES', 'ONSET_FRACTION', 'OPEN_ONSET_WINDOW', 'gripper_events_v111_raw', 'pair_filter',
+           'gripper_events_v111', 'gripper_event_steps', 'event_rule_stats', 'event_rule_record', 'check_event_rule',
+           'gripper_width', 'transit_runs', 'candidates', 'kinds_array',
+           'count_kinds', 'patch_change_norms', 'FOOTPRINT_MODES', 'TAU_HOLD', 'HOLD_LOOKBACK', 'DST_KINDS',
+           'ORIGIN_KINDS', 'CORR_DST_FRAMES', 'hold_pairs', 'corr_key_chunk', 'corr_key_chunks', 'footprint_source',
+           'footprints', 'footprint_hat', 'upsample_footprint', 'pool_footprints', 'budget', 'tokens_after_budget',
            'patch_centres', 'sinusoidal_2d_np', 'frac', 'select_explicit_np', 'CORR_KINDS', 'HEAT_GRID',
            'CORR_LOSS_EPS', 'TRANSIT_MIN_DISP', 'corr_order', 'omega_np', 'dual_softmax_q_np', 'corr_stats_np',
            'aux_loss_np', 'transit_object', 'candidate_objects', 'seed_from_uid', 'rng_from_seed',
