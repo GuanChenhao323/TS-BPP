@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-18 18:10 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
+最后更新：2026-10-19 10:30 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
 
 - v11 规格：`design/v11_spec.md`；实现 brief：`experiments/KSP11_IMPLEMENTATION_BRIEF.md`；代码 `implementation/ksp11/` + `tools/ksp11/`（Opus A/B/C/C2，`worklog/2026-10-18_opus_ksp11.md`）；手册：`experiments/SSH_RUNBOOK_KSP10.md` Phase 1e + ksp11 命令附录
 - v10 规格：`design/v10_spec.md`（L2 = 快通路的唯一权威）+ `design/v9_spec.md` §15.6–§15.13（Stage 0、定位器）；实现 brief：`experiments/KSP10_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP10.md`（含 Opus 的命令附录）；代码 `implementation/ksp10/`（Opus，`worklog/2026-10-17_opus_ksp10.md` 22 条 FABLE-REVIEW）
@@ -57,7 +57,19 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-18 17:00 PDT，汇报导师用的摘要）
+## 7. 状态与待决（2026-10-19 10:30 PDT）
+- **v11.0 两轮筛选（8 卡，2 ep）都失败，原因已定位，不是调参问题**：(1) tanh 零门 + U-Net 新列随机初始化 = 梯度死锁，慢通路从未学习（`K11_P1_screen.md`，clean 55.2 = 8 卡下的 L2）；
+  (2) 改为 U-Net 新列零初始化（ControlNet 式）后慢通路有梯度，但 κ 停在均匀下限 1/49——显式对应从未形成（随机 W_in + 随机匹配器把 DINO 的相似度结构抹平，且只有
+  扩散损失、没有对应监督），显式槽是噪声，网络经 g 唯一的"绝对值"通路（MLP_r 输入）把它关掉（`K11_P1_screen_zw.md`，clean 52.6，−2.6 vs 55.2）。(3) D3：冻结 DINOv3 直接
+  dual-softmax 也不定位物体——但该测试的 ω 对 grasp / release 恒为均匀（足迹只给 transit 类且 floor 把背景抬起来），测的是整图对整图（`K11_D3_correspondence.md`）。
+- **v11.1（PI 已批方向 + 辅助损失后备，spec §2.9）**：足迹改为 F_early / F_late 并分配给 grasp / release，α = 8 无 floor；关键帧用无机器人视图；显式类 448 px（28 × 28）；
+  冻结特征不过 W_in / 匹配器；g 退出 MLP_r；`corr: frozen | learned_aux`（残差适配器 + 训练时仿真物体位置投影的辅助对应损失，推理不用，论文披露）。Opus M / D 正在写
+  （分支 `cvpr27-v11-m` / `-d`）；执行者在跑 D3′（修正后的 ω、世界视图关键帧、448、腕部视角、投影指标）并生成训练集标签（物体 3D 位置 + agentview 像素投影）。
+- 协议：8 卡只用于 2 ep 筛选（参照 = 8 卡 tanh 版 55.2）；7 ep / 13 ep 主跑回 6 卡；骨干统一 DINOv3。
+- L2 Combination 诊断（`K11_P0_comb_diag.md`）：两只同款碗任务的掉分与 p_t 单调性 / static 无关；sink 质量随训练上升（所有任务）。基座问题仍待 v11.1 结果。
+- 可行性（10-19）：v11.1 筛选 ≈ 10-20；若显式对应成立且 2 ep 超 55.2 明显 → 6 卡 7 ep；否则 10-22 前要做基座 / 范围决定。中稿概率 ≈ 10–15%。
+
+## 7-prev3. 状态与待决（2026-10-18 17:00 PDT，汇报导师用的摘要）
 - **基线跑满了（执行者，`results/K10_P1d_spatial.md`、`K11_P0_comb_baseline.md`）**：Chain 7 ep BPP@256 81.8 / M0_tempo 79.4 / **L2 81.6**（2 ep 的 +3.6 领先跑满后消失，持平）；Combination 13 ep BPP@256 61.4 / **M0_tempo 73.0** / L2 66.4（L2 赢 BPP +5.0 但输 M0_tempo −6.6，CI 不含 0；L2 在 2 ep 领先两者 +14.0 / +10.4，到 13 ep 落到中间——结构早期加速、后期拖累）。**Combination 的线是 M0_tempo 73.0，不是 BPP。**
 - **D1 冗余门（基线，`results/K10_P1d_redundancy.md`）：FAIL**。M0_tempo 对 none / detour / hesitate / speed / pause / mixed 全部在 ±5 内（pause −4.8 是唯一 CI 不含 0 的）；只有原版 BPP@256 被静止帧打伤：pause −13.0、mixed −20.0（wrong_place 2→35、wrong_object 0→17），detour / hesitate / speed 无影响。regrasp 生成失败未跑。→ "冗余示范打坏 BPP" 在 LIBERO-Gen 上只对原版成立，节奏增广即解决；冗余这条线不再作为主张（PI 之前已同意降级）。
 - **D2 空间门（基线 + L2，`results/K10_P1d_spatial.md`）：in between → Fable 决定 = 不以 prompt 布局失配为卖点。** 自然 prompt-rollout 布局距离只有 1–4 cm（p90 3.1–3.7），D2b nearest/farthest 对三个模型都平（−1.0 / −2.6 / +1.8，CI 含 0）；D2a 弱趋势（−4.9 / −7.3，CI 含 0）；D2c 整体挪 3/5/8 cm 三模型一起崩（BPP 69.0/44.0/11.2，M0 63.4/41.6/11.2，L2 63.6/36.4/9.0；首子任务 97→35%），L2 的世界坐标没有空间鲁棒性。剩余的硬杠杆：**Combination clean（73.0 的线；失败 = place_inaccuracy / wrong_object）与 relocation 曲线（C3 轴）**——这正是 v11 "显式对应给何处" 瞄准的；但 LIBERO-Gen 自然变化太小，论文里的空间证据必须靠 relocation 曲线与 Combination 的关系条件（地标与碗同移）。
