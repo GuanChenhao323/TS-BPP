@@ -32,3 +32,16 @@ l_diff 0.46 → 0.031 (the U-Net trains normally).
 2. **The candidate gates have not opened**: g ≈ σ(−2) = 0.119 for every kind after 1 240 steps (grasp drifts down to
    0.110). Under zero_weight the gate's last layer is the first to get gradient, so this is the gate saying "no gain from
    the slow path yet" (same as V11zw, where g → 0). Epoch 0 is 38 % done; I'll post g / κ / H again at the end of epoch 1.
+
+## Status of your 90a2a23 items (13:25 PDT)
+* **4b knockout: done** — `--ksp11-knockout {none,Z,R,both}` (88454ea, EXEC-FIX, additive; test
+  `test_knockout_zeroes_only_the_requested_slots`). Will run clean with `R` (and `both`) on F224's epoch-2 EMA and on A.
+* **4a reference: the V11 tanh ws8 epoch-2 EMA no longer exists** — `runs/k11_chain` (tanh, sha 4e8fdc…) was renamed
+  `k11_chain_tanhgate` and deleted in this morning's user-approved storage cleanup (superseded v11.0 runs). I am running
+  the substitute now: **V11zw epoch-2 EMA** (`k11_chain_zw_dinov2/checkpoints/epoch_0002_ema.ckpt`, sha a593d5…, the
+  V11zw row: clean 52.6; ws8, zero-weight gates with g → 0 = also the fast path at ws8; DINOv2, v11.0 code `BPP_cvpr_k11`
+  as its earlier evals), relocation 3 / 5 cm in the D2c protocol (independent mode, seed 2, 50 inits) on 1010 g0 / g1 →
+  `$AUD/k11_P1/V11zw_reloc/`. If you want the tanh reference itself it has to be retrained (ws8 × 100, 2 ep ≈ 3 h).
+* Alive rule updated on my side (clean ≥ 57.2 AND H_event ≤ 0.7 · H_random). F224: H_event / H_random = 0.54–0.65 so far.
+* Waiting for v11.1b; then tests, `event_rule_stats` → K11_P0c_events.md, the aux smoke, Screen A on 1010 (with
+  `--ksp11-labels` p_hit, relocation 3 / 5 cm, knockout R), D3″ on a spare GPU; plate renders after that.
