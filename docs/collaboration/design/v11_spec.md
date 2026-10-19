@@ -174,16 +174,20 @@ LIBERO 里 10–30 px 的物体太粗，关键帧里夹爪又遮住物体。
   w ≥ lo + max(δ, `kf_grip_open_frac`·(w_open − lo))，`kf_grip_open_frac` = 0.5（张开至少回到平台一半；3 cm 物体打滑 1–2 cm 不算）；
   再按 onset 做**成对去抖**：相邻异类事件 onset 间隔 < `kf_grip_min_dwell`（10 步 = 0.5 s）的一对（re-grip = (release, grasp)，
   失败 / 弹跳抓取 = (grasp, release)）整对删除，反复扫描。`v11_0` = 原规则（可复现旧数值）。默认值待执行者给出 D3′ 6 条示范的宽度轨迹后确认。
-- **目的地关键帧 `corr_dst_frame: run_start`**：release / transit_end 的对应关键帧 = 其足迹 run 的**起始 chunk s 的 1 Hz 世界帧**
-  （目的地在物体到达前的样子 = 策略搬运时看到的样子；足迹仍是 F_late）。Perceiver 通路、腕部关键帧、ksp11_kf 块不变。
-  grasp / transit_start 不变（起点帧 + F_early + 当前像素：抓取前即"物体现在在哪"）。
+- **足迹改按持有区间（`footprint_rule: v11_1b`，修订 13:00 PDT）**：执行者的宽度轨迹证明 D3′ trial 4/5 的早 release 是真的（"turn on the stove" 抓旋钮—拧—松手，无搬运），
+  但它暴露了 HSMM 过渡 run 与夹爪事件**不总是一一对应**：旋钮的 grasp/release（chunk 2/3）按"最近的 run"规则被配给了碗的 run。改为：把原生事件按时间配成"抓—放"持有区间
+  [c_g, c_r]（`hold_pairs`；未闭合的抓取到 prompt 末尾，无抓取的放开回看 3 chunk），grasp 足迹 = Σ_{i=c_g−1..c_r} e^{−max(i−c_g,0)/τ_h} D_i，release 足迹 =
+  Σ_{i=c_g..c_r} e^{−max(c_r−1−i,0)/τ_h} D_i，τ_h = `footprint_tau_hold` = 2 chunk（区间内早的变化归 grasp、晚的归 release；只有一处变化时权重不起作用）；
+  transit 类仍用本 run 的 F_early / F_late；`v11_1`（最近 run 规则）/ `v11_0` 可复现。
+- **目的地关键帧 `corr_dst_frame: run_start`**：release 的对应关键帧 = 其持有区间**起点 c_g（抓取 chunk）的 1 Hz 世界帧**，transit_end = 本 run 起始 chunk s 的世界帧
+  （目的地在物体到达前的样子 = 策略搬运时看到的样子；足迹不变）。Perceiver 通路、腕部关键帧、ksp11_kf 块不变。grasp / transit_start 不变（起点帧 + 当前像素）。
 - **目的地监督 `corr_dst_target: next_rest`**：release / transit_end 的 u* = 该物体在当前步之后**下一次静止**时的像素
   （`DemoLabels.next_rest_step`：从当前步起找到下一段运动，再找其后连续 `corr_rest_window` = 20 步位移 < `corr_rest_eps` = 2 mm/步
   的静止起点；之后不再运动 → 末帧）。搬运前 / 搬运中 → 目的地；放下后 → 当前位置（= 目的地）。新增 batch 行 `ksp11_corr_px_dst / _vis_dst`。
 - 由此显式槽的 κ 自带"进度"：子任务 1 完成后，grasp₁ 的起点区域已空、release₁ 的目的地已被占，κ 下降；grasp₂ / release₂ 的区域仍与当前帧
   一致，κ 高 → 槽选择（κ·g）自然推进到下一子任务，与 HSMM 的 p 互补。
-- 开关：`kf_event_rule`、`kf_grip_open_frac`、`kf_grip_min_dwell`、`corr_dst_frame: run_start | event`、`corr_dst_target: next_rest | current`、
-  `corr_rest_window`、`corr_rest_eps`；`corr: learned` 强制 `event` / `current`。验证：D3″（离线：run_start 关键帧 + 目的地像素的
+- 开关：`kf_event_rule`、`kf_grip_open_frac`、`kf_grip_min_dwell`、`footprint_rule: v11_1b | v11_1 | v11_0`、`footprint_tau_hold`、`corr_dst_frame: run_start | event`、
+  `corr_dst_target: next_rest | current`、`corr_rest_window`、`corr_rest_eps`；`corr: learned` 强制 `v11_0` / `event` / `current`。实现：Opus M2，分支 `cvpr27-v11-m2`（CPU 154 passed）。验证：D3″（离线：run_start 关键帧 + 目的地像素的
   p_hit，对比 v11.1）与 Screen A（learned_aux，224，ws8 2 ep）。
 
 ### 2.10 v11.2（预案，Fable 2026-10-19 13:00 PDT；是否启用看 Screen A 的 knockout / relocation 读数）——让策略头**必须**用显式"何处"

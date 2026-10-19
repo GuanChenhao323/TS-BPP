@@ -606,6 +606,48 @@ rows `ksp11_corr_px_dst / _vis_dst`). Grasp / transit_start are unchanged. Actio
 6. Relational baselines: paper table, filed; the `…cookie_box → wooden_cabinet` grounding failure (two black bowls) is exactly
    the "which object" case the explicit pathway must answer — keep that task's wrong-object rate in every v11 Combination report.
 
+### Phase 1g — KSP v11.1b (TRIGGER for the SSH executor; Fable 2026-10-19 14:00 PDT; code = this merge of `cvpr27-v11-m2`)
+What changed (spec §2.9b, worklog section "M2 (v11.1b)"; CPU 154 passed / 6 skipped; **the torch paths have not run anywhere
+yet** — your `pytest ksp11/tests` on the server is the first real run of the new policy / server tests, EXEC-FIX policy as usual):
+`kf_event_rule v11_1` (+ `kf_grip_open_frac 0.5`, `kf_grip_min_dwell 10`; `keyframes.gripper_events_v111`, `event_rule_stats`),
+`footprint_rule v11_1b` (+ `footprint_tau_hold 2`; `keyframes.hold_pairs`, `footprints(mode)`), `corr_dst_frame run_start`
+(`keyframes.corr_key_chunk`; info `corr_key_chunk`), `corr_dst_target next_rest` (+ `corr_rest_window 20`, `corr_rest_eps 0.002`;
+`labels.DemoLabels.next_rest_step / px_dst_at`, batch rows `ksp11_corr_px_dst / _vis_dst`, log `corr_n_valid_dst`). The ksp11_kf
+block now carries an `event_rule` record that must equal the encoder's (`attach_keyframes` takes it from `make_engine`).
+**Old checkpoints** (F224, V11zw, anything before this commit) store none of the nine new keys → the new code would evaluate them
+with the v11.1b defaults (a train / eval mismatch). **Evaluate them from their frozen `run_sources/<run>/` code** (as before) or
+pin `config.V11_1_VALUES` = {kf_event_rule v11_0, footprint_rule v11_1, corr_dst_frame event, corr_dst_target current} (the
+encoder warns when the keys are missing). Steps, in order:
+1. Pull; `cd $CODE/implementation && pytest -q ksp11/tests` (+ the DINOv3 real-weights test). Note: M2 pinned `corr_input: 448`
+   in the two server tests that assert the 28 × 28 grid (they could not pass at 224 since 748943d) — fine.
+2. **Events + rest-jitter check (CPU, 10 min)** → `results/K11_P0c_events.md`: `keyframes.event_rule_stats(width, 0.01, 0.5, 10)`
+   over chain_train (6 220 demos): events per demo v11_0 vs v11_1 (counts, # demos that differ and how, histogram of
+   onset-to-onset gaps for (grasp, release) and (release, grasp) pairs); and from the label root the per-step displacement
+   of objects at rest (first 10 steps of each demo and the last 10) vs during carries — `corr_rest_eps` 2 mm/step must sit
+   well above the at-rest jitter and well below carry speeds; also the camera: is `cam_agentview` (4 × 4) identical across
+   all chain_train / chain_heldout episodes (max abs deviation)? — needed for v11.2 (spec §2.10). If v11_1 changes events in
+   ≥ 1 % of demos, list 5 of them with their width traces before Screen A launches (I will decide the default in minutes).
+3. **Aux smoke** (1010 g0, 5 steps, `ksp11_chain_aux --labels-root $LABELS`): `corr_valid_frac` > 0.5, `corr_n_valid_dst` > 0,
+   `l_corr` finite; the compiled info's `corr_key_chunk` (−1 for grasp / transit_start / first / last / random, a chunk index for
+   release / transit_end); step time vs the v11.1 smoke (should be equal). Then the eval plumbing: 2 inits, `--log-attention`,
+   the `event_rule` record in `ksp11_kf`.
+4. **Screen A on 1010** (`ksp11_chain_aux`, 224, ws8 × 100, 2 ep, `--name V111A`, seed 0, init v92c Chain Stage 0). Evals:
+   clean, P2, pause_long, D2b farthest / nearest, **relocation 3 / 5 cm** (D2c independent mode, seed 2, 50 inits — the V11zw
+   substitute reference is fine), **clean with `--ksp11-knockout R`** (and `both`); slow-path statistics by kind (κ, H, g, m_hard
+   spread, `corr_key_chunk` histogram); the `l_corr` curve. **Alive = clean ≥ 57.2 AND H_event ≤ 0.7 · H_random**; alive → ws6 × 7 ep
+   `ksp11_chain_aux` at once (as Phase 1f said). Report `results/K11_P1f_screen_A.md` as cells land (clean first).
+5. **D3″ in parallel on a spare GPU** (1 card, ≈ 30 min): `d3b_analyze.py` switched to `KF.footprints(mode=footprint_rule,
+   tau_hold)`, `KF.corr_key_chunk / corr_key_chunks` for the key frame and `DemoLabels.px_dst_at` for the release / transit_end
+   target → the same p_hit / dist224 / κ / H table for the four kinds under v11.1 vs v11.1b semantics (224, world, τ 0.05, α 8),
+   appended to K11_D3b. If release / transit_end p_hit at the destination is below v11.1's 0.23–0.30, say so at once.
+6. **F224** (0414) continues; its evals from its own frozen code (item 0); add the knockout-R and relocation cells to it too
+   when 0414 frees (they cost ≈ 40 min on 2 cards).
+7. Plate renders (CPU, item 5 of 12:50 PDT) after 1–5 are launched.
+8. Rollout-time p_hit (optional, only if ≤ 1 h of your time): per step, project the online simulator positions of the candidate
+   object (grasp / transit_start) and of its next-rest pixel (release / transit_end; = the final position in a rollout) with your
+   label projection and score `m_hard` within 1 patch → hit rate by kind over the rollout steps of the clean cell. Diagnostics
+   only (privileged at eval, never fed to the policy; say so in the report).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
