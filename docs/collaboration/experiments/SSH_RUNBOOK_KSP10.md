@@ -453,6 +453,39 @@ worsen from epoch 2 to 13? → `results/K11_P0_comb_diag.md` (tables + a 5-line 
 5. **Free GPUs meanwhile:** the Phase 2 items 3–4 plumbing (eval-time `--ksp9-world-image`, relational relocation) and the
    CPU diagnosis of the L2 Combination traces; no new v11 training.
 
+**Fable 2026-10-19 10:05 PDT on `K11_D3_correspondence.md` — D3 did not test the mechanism; D3′ + label generation.**
+D3's ω was uniform for grasp / release (the footprint code gives footprints only to the transit kinds, and its 0.1 floor
+leaves 196 background patches dominant even there), so D3 measured whole-image-to-whole-image matching — the mass on the
+cheese box / stove is expected. Two items now, in parallel; both are tools / data work (yours), the method code follows
+from Fable / Opus (spec §2.9 revised).
+1. **D3′ (1 GPU, ≤ 2 h; same frames and dumps as D3).** Recompute with: (a) **footprints**: from the compiled prompt's
+   world patch features, D_i = |Ep_{i+1} − Ep_i| (14 × 14); for a transit run s..e: F_early = D_{s−1} + D_s, F_late = D_{e−1}
+   + D_e; grasp → F_early of the first run starting after the grasp step; release → F_late of the last run ending before
+   the release step; transit_start → F_early, transit_end → F_late; NO floor; F̂ = F / max; ω = softmax(α F̂) with α ∈ {4, 8}
+   and the hard mask ω ∝ 1[F̂ ≥ 0.25]; (b) **key-frame image** = the robot-invisible world render at the key step
+   (`obs/agentview_world_256` at the native step for grasp / release; the chunk's world image for transit kinds) vs the
+   raw one (D3's); (c) **resolution** 224 (14 × 14) and 448 (28 × 28; DINOv3 handles it — set the backbone's input size /
+   dynamic image size; footprint upsampled ×2 nearest); (d) τ ∈ {0.05, 0.02}; (e) **wrist view**: grasp / release wrist
+   key frames (raw) vs the rollout's current wrist frames at calls 2, 5, 8, 12 with uniform ω, 224 and 448. Report κ, H and
+   — now required — the **projection metric**: the manipulated object's sidecar position (the object nearest the EE at the
+   key step; for transit kinds the object that moves in the run) projected with the agentview camera matrix
+   (`robosuite.utils.camera_utils.get_camera_transform_matrix`, 256 px, then the BPP crop / flip to 224) → patch u*; report
+   P(argmax within 1 patch of u*), mean patch distance, and q_{u*}/κ, per (view, kind, α / mask, key view, res, τ); plus 8
+   figures (key frame with ω | current frame with q + argmax + u* marked). Reading rule: agentview argmax within 1 patch of u*
+   in ≥ 2/3 of the cases at some setting → `corr: frozen` is viable (report the setting); else the adapter + auxiliary loss
+   (`corr: learned_aux`) is the main line — in both cases the method code is being written now; D3′ only picks the switches.
+   → `results/K11_D3b_correspondence.md`.
+2. **Label generation for the auxiliary correspondence loss (CPU / EGL, start now; ≈ hours; needed by the v11.1 screen).**
+   For every TRAINING demo of the Chain low-data plan (311 tasks × 20) and the held-out prompt demos: a sidecar with, per
+   step, the 3D positions of every movable object (replay `states`, as `tools/ksp7/gen_k8_world_sidecar.py`), the EE
+   position, and the agentview projection of every object: pixel (u, v) in the canonical 256 render frame + a visibility
+   flag (inside the image). Camera matrix from robosuite for the task's agentview (constant per task; store it). Format:
+   one HDF5 per manifest / one npz per demo keyed by episode uid, `obj_names (n_obj)`, `obj_pos (T, n_obj, 3)`, `obj_px (T, n_obj,
+   2)`, `ee_pos (T, 3)`, `camera (4, 4) + intrinsics`. Document the exact file layout in `results/K11_labels.md` with a 5-demo
+   sanity figure (projected points drawn on the frames). Combination plan after Chain. Fable's data agent will read this
+   layout; do not change it once published.
+3. GPUs otherwise idle until the v11.1 code lands (ETA tonight PDT); Phase 2 items 3–4 plumbing can continue.
+
 **Reporting.** Post each gate / headline table the moment its cells finish; results files hold the full tables,
 commands, GPU sets and resolved configs. Start every status reply with: Chain 7 ep L2 result (when in), Phase 1d
 progress (D1 cells done / D2a numbers), weights state, then Phase 1e.

@@ -130,6 +130,38 @@ wrist 路同样读出（m 在腕部图像坐标系中，意义是"对准程度"�
 
 ---
 
+### 2.9 v11.1 — 显式对应：冻结特征 + 正确的足迹 + 对应监督（Fable 2026-10-19 10:00 PDT，PI 已批方向与辅助损失后备）
+**诊断。** (1) `K11_P1_screen(_zw).md`：显式对应从未形成，κ = 均匀下限（7 × 7 池化下 1/49）；原因 = 冻结 DINO 特征先过随机 W_in + 2 块随机 Transformer（各向异性，
+τ = 0.1 的 dual-softmax 近乎均匀），且唯一训练信号是扩散损失，反传到 196 × 196 的匹配矩阵太弱；显式槽于是是噪声，网络经 g 唯一的"绝对值"通路（MLP_r 的输入）把它关掉。
+(2) `K11_D3_correspondence.md`：冻结 DINOv3 的 dual-softmax 在 agentview 上也不定位物体——但该测试并未测到设计意图：**grasp / release 候选的足迹 ω 恒为均匀**（§2.1 的
+足迹只给 transit 类，且 floor 0.1 × max 后 196 块背景把物体淹没），所以测的是"整图对整图"，质量自然落在背景 / 显眼物体上；另外 224 px 下 16 px 的 patch 对
+LIBERO 里 10–30 px 的物体太粗，关键帧里夹爪又遮住物体。
+
+**修正后的显式通路（替换 §2.1 足迹、§2.3 匹配器 → §2.4 的输入）。**
+- **足迹（修正）**：过渡 run s..e 的逐步变化 D_i = |Ep_{i+1} − Ep_i|（i = s−1..e，世界层 14 × 14）。F_early = D_{s−1} + D_s（物体离开原位的区域），F_late = D_{e−1} + D_e
+  （物体到达的区域）。分配：grasp（原生步 g）→ g 之后开始的第一个过渡 run 的 F_early；release → 结束于 release 之前的最后一个 run 的 F_late；transit_start →
+  本 run 的 F_early；transit_end → F_late；其余均匀。**无 floor**；F̂ = F / max F；ω = softmax(α F̂)，α = `corr_alpha` = **8**（D3′ 在 {4, 8, 硬掩码 F̂ ≥ 0.25} 里定）。
+  腕部关键帧：ω 均匀（DINOBot 式整图最佳伙伴，物体在腕部视角里占主导）。
+- **关键帧图像**：agentview 关键帧用与世界层同口径的**无机器人视图**（`corr_key_view: world`；训练 `ds._world.read(uid, steps)`，评测 HDF5 世界键按原生步读；
+  1 Hz 候选用 `ksp9_world` 的该 chunk 图），夹爪不再遮物体；腕部关键帧只有原生帧。当前帧 = 原始观测（含机器人）。
+- **分辨率**：显式类（grasp / release / transit_start / transit_end，≤ 8 帧 × 2 视角）在 `corr_input` = **448**（28 × 28，8 px patch）下过冻结 Φ，不池化；14 × 14 的足迹最近邻上采样到
+  28 × 28。Perceiver 通路仍用 224 + 预算池化。
+- **特征**：冻结 Φ 的 patch token，L2 归一化，**不过 W_in / 匹配器 / PE / 类型项**；S = X_cur · X_keyᵀ / τ，τ = `corr_tau` 固定（D3′ 定，预设 0.05）；P = softmax_u ⊙ softmax_v；
+  q_u = Σ_v P_uv ω_v；κ = Σ_u q_u；m_soft、m_hard（argmax）、H = 熵(q/κ)、heat = q 池化到 7 × 7（49 维，按 κ 归一）。
+- **可训练的对应（替代"冻结"的后备，PI 已批）**：`corr: learned_aux` = 在冻结 token 上加一个残差适配器 A（1 块 Transformer 或 2 层 MLP，输出投影零初始化 → 初始 = 冻结对应），
+  由**辅助对应损失**训练：训练时用仿真物体位置（sidecar）投影到当前 agentview 的 patch u*（`tools/ksp11/labels`），L_corr = −log(q_{u*} / κ)，对每个显式候选 × 当前
+  行求平均，λ_corr = 1（`train.corr_weight`）；腕部视角不监督。推理不用标签，论文披露。`corr: frozen` = A 关闭（D3′ 决定是否够用）。
+- r_c = MLP_r([Fourier₈(m_soft) ; Fourier₈(m_hard) ; κ ; H ; heat₄₉ ; one-hot(kind)])——**g 不再是输入**；槽选择仍按 κ·g，random 汇总按 κ 加权。
+- Perceiver 通路不变，但匹配器各块残差分支的输出投影零初始化（`matcher_init: zero_residual`）。接入与 P7 不变（`gate_init: zero_weight`）。
+- 开关：`corr: frozen | learned_aux | learned`（learned = v11.0 路径，消融 / SynthICL 对照）、`corr_input`、`corr_key_view`、`corr_tau`、`corr_alpha`、`corr_omega: soft | hard`、
+  `matcher_init`、`train.corr_weight`。
+
+**文献位置。** DINOBot（Di Palo & Johns 2024）：DINO-ViT patch 描述子 + Best-Buddies 互最近邻在 224 px 腕部图上对齐当前帧与示范瓶颈帧，再回放——冻结对应给"何处"的直接
+先例；MatchingPolicy / MemCorr-DP：冻结匹配器显式对应抗布局偏移；"More Structure, Not More Capacity"：显式 2D 目标；Semantic Correspondence Unified Benchmarking
+（2505.18060）：冻结 DINOv2 余弦最近邻即可，分辨率越高越好（224 是最弱档）；SynthICL：子目标图辅助损失 = 训练时空间监督的先例；LoFTR / IMOP：对应需要直接监督。
+**论文叙事。** 贡献句不变。"何处"= 关键状态上、由世界变化足迹选定区域的稠密对应（冻结基础模型 + 轻量适配器，训练时用仿真位置监督，推理只看图像）→ 显式坐标 / 热力图
+进扩散头。对照：SynthICL 式、`corr: learned`（v11.0）、无足迹、`corr_key_view: raw`、无辅助损失。
+
 ## 3. 训练
 
 ### 3.1 数据与采样（BPP / L2 原样）
