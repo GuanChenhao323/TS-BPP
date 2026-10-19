@@ -75,7 +75,8 @@ def test_resolve_errors():
 def test_corr_learned_is_v11_0_and_the_corr_geometry():
     """corr: learned = v11.0 exactly (spec §2.9): the v11.1 keys that change the v11.0 computation are forced to their
     v11.0 values whatever the config says; the other corr keys are unused there."""
-    want = dict(corr_input=224, corr_key_view='raw', matcher_init='default', readout_gate_input='on')
+    want = dict(corr_input=224, corr_key_view='raw', matcher_init='default', readout_gate_input='on',
+                footprint_rule='v11_0', corr_dst_frame='event', corr_dst_target='current')      # + v11.1b
     assert C.LEARNED_FORCED == want
     for user in (dict(corr='learned'), dict(corr='learned', corr_input=448, corr_key_view='world',
                                             matcher_init='zero_residual', readout_gate_input='off')):
@@ -90,6 +91,48 @@ def test_corr_learned_is_v11_0_and_the_corr_geometry():
     assert (C.corr_pixels('dinov2_b14', 448), C.corr_pixels('dinov2_b14', 224)) == (392, 196)
     with pytest.raises(ValueError):
         C.corr_grid(336)
+
+
+def test_v11_1b_keys_defaults_validation_and_forcing():
+    """v11.1b (brief M2 + amendment): defaults, the allowed values, types / ranges (stored as int / float), the v11.1
+    values reachable, corr: learned forcing footprint_rule / corr_dst_frame / corr_dst_target (not kf_event_rule)."""
+    cfg = C.resolve({})
+    assert {k: cfg[k] for k in C.V11B_KEYS} == dict(
+        kf_event_rule='v11_1', kf_grip_open_frac=0.5, kf_grip_min_dwell=10, footprint_rule='v11_1b',
+        footprint_tau_hold=2.0, corr_dst_frame='run_start', corr_dst_target='next_rest', corr_rest_window=20,
+        corr_rest_eps=0.002)
+    assert set(C.V11B_KEYS) <= set(C.V11_SWITCHES) and set(C.V11B_KEYS) <= set(C.switches(cfg))
+    assert (C.SWITCH_VALUES11['kf_event_rule'], C.SWITCH_VALUES11['footprint_rule']) == (('v11_1', 'v11_0'),
+                                                                                        ('v11_1b', 'v11_1', 'v11_0'))
+    assert (C.SWITCH_VALUES11['corr_dst_frame'], C.SWITCH_VALUES11['corr_dst_target']) == (('run_start', 'event'),
+                                                                                           ('next_rest', 'current'))
+    old = C.resolve(dict(C.V11_1_VALUES))                                 # the v11.1 behaviour stays reachable
+    assert {k: old[k] for k in C.V11_1_VALUES} == C.V11_1_VALUES
+    assert C.event_config(cfg) == dict(rule='v11_1', open_frac=0.5, min_dwell=10)
+    assert C.event_config(old) == dict(rule='v11_0', open_frac=0.5, min_dwell=10)
+    for bad in (dict(kf_event_rule='v11_2'), dict(kf_grip_open_frac=1.5), dict(kf_grip_open_frac=-0.1),
+                dict(kf_grip_open_frac='half'), dict(kf_grip_open_frac=True), dict(kf_grip_open_frac=float('nan')),
+                dict(kf_grip_min_dwell=-1), dict(kf_grip_min_dwell=2.5), dict(kf_grip_min_dwell='10'),
+                dict(kf_grip_min_dwell=True), dict(footprint_rule='v11_2'), dict(footprint_tau_hold=0.0),
+                dict(footprint_tau_hold=-1.0), dict(footprint_tau_hold=float('inf')), dict(corr_dst_frame='grasp'),
+                dict(corr_dst_target='rest'), dict(corr_rest_window=0), dict(corr_rest_window=1.5),
+                dict(corr_rest_eps=0.0), dict(corr_rest_eps=None)):
+        with pytest.raises(ValueError):
+            C.resolve(bad)
+    c2 = C.resolve(dict(kf_grip_open_frac=1, kf_grip_min_dwell=0.0, footprint_tau_hold=3, corr_rest_window=5.0))
+    assert (c2['kf_grip_open_frac'], c2['kf_grip_min_dwell'], c2['footprint_tau_hold'], c2['corr_rest_window']) == \
+        (1.0, 0, 3.0, 5) and type(c2['kf_grip_min_dwell']) is int and type(c2['kf_grip_open_frac']) is float
+    assert C.resolve(c2) == c2                                            # the resolved dict resolves to itself
+    learned = C.resolve(dict(corr='learned', footprint_rule='v11_1b', corr_dst_frame='run_start',
+                             corr_dst_target='next_rest', kf_event_rule='v11_1'))
+    assert (learned['footprint_rule'], learned['corr_dst_frame'], learned['corr_dst_target']) == \
+        ('v11_0', 'event', 'current') and learned['kf_event_rule'] == 'v11_1'
+    for corr in ('frozen', 'learned_aux'):                                # not forced off the v11.0 path
+        k = C.resolve(dict(corr=corr, footprint_rule='v11_0', corr_dst_frame='event', corr_dst_target='current'))
+        assert (k['footprint_rule'], k['corr_dst_frame'], k['corr_dst_target']) == ('v11_0', 'event', 'current')
+    # a config without the v11.1b keys (a pre-v11.1b checkpoint) is named by missing_v11b
+    assert C.missing_v11b(None) == list(C.V11B_KEYS) and C.missing_v11b(dict(cfg)) == []
+    assert C.missing_v11b(dict(kf_event_rule='v11_0')) == [k for k in C.V11B_KEYS if k != 'kf_event_rule']
 
 
 def test_resolve_train_carries_the_corr_weight():

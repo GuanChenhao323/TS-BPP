@@ -10,8 +10,9 @@ warm_start.json. After the warm start every parameter except BPP's dummies / the
 set_stage(1) re-freezes the HSMM, the comparator, the world ViT copy and the DINO backbone.
 
 Data config (KSP11Dataset.data_config, set in run()): ksp9.data.DEFAULT_DATA9 updated with cfg.ksp9_data, plus
-'ksp11' = dict(kf_grip_delta, kf_random, kf_wrist, world_key, wrist_key, n_kf_max) from the resolved encoder config
-(cfg.model.obs_encoder.ksp11) - one source of truth for the event detection the encoder's candidate builder expects.
+'ksp11' = ksp11.data.ksp11_data_entry of the resolved encoder config (cfg.model.obs_encoder.ksp11: kf_grip_delta,
+kf_random, kf_wrist, world_key, wrist_key, n_kf_max, slow; v11.1b kf_event_rule, kf_grip_open_frac, kf_grip_min_dwell,
+corr_rest_window, corr_rest_eps) - one source of truth for the event detection the encoder's candidate builder expects.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from ksp9.data import DEFAULT_DATA9
 from ksp9.workspace import KSP9TrainPolicyWorkspace, ksp9_workspace_scope
 
 from . import config as C
-from . import keyframes as KF
+from .data import ksp11_data_entry
 from .warmstart import check_ksp11_keys, new_key_counts, split_warm_start_keys
 
 
@@ -79,9 +80,7 @@ def data_config(cfg) -> dict:
         data['aug'] = aug
     enc = OmegaConf.select(cfg, 'model.obs_encoder.ksp11', default=None)
     enc = C.resolve(OmegaConf.to_container(enc, resolve=True) if enc is not None else {})
-    data['ksp11'] = dict(kf_grip_delta=float(enc['kf_grip_delta']), kf_random=int(enc['kf_random']),
-                         kf_wrist=enc['kf_wrist'], world_key=enc['world_key'], wrist_key=enc['ego_key'],
-                         n_kf_max=int(KF.N_KF_MAX), slow=enc['slow'])
+    data['ksp11'] = ksp11_data_entry(enc)          # v11.1b: + the event rule and the next-rest label parameters
     return data
 
 

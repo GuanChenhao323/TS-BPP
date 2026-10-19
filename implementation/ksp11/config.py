@@ -13,12 +13,24 @@ corr_omega (+ corr_hard_thr), matcher_init, readout_gate_input; train key corr_w
 v11.0 exactly: LEARNED_FORCED overrides corr_input / corr_key_view / matcher_init / readout_gate_input with the v11.0
 values (corr_tau / corr_alpha / corr_omega are unused there: the learnable dual_softmax_tau / footprint_alpha0 / beta0
 of the v11.0 readout apply).
+
+v11.1b (Fable 2026-10-19 after D3', brief M2 + amendment; V11B_KEYS): kf_event_rule v11_1 (default) | v11_0 with
+kf_grip_open_frac / kf_grip_min_dwell (keyframes.gripper_events_v111: a release needs a re-open by open_frac of the
+grasp's opening, re-grip / bounce pairs closer than min_dwell native steps are dropped; v11_0 = the zig-zag hysteresis
+of v11.0 / v11.1); footprint_rule v11_1b (default) | v11_1 | v11_0 with footprint_tau_hold (grasp / release footprints
+from their own gripper hold instead of the nearest transit run); corr_dst_frame run_start (default) | event (the
+correspondence key frame of release / transit_end: the prompt frame from before the object arrives); corr_dst_target
+next_rest (default) | current with corr_rest_window / corr_rest_eps (their auxiliary target: the object's next-rest
+pixel, training only). The v11.1 behaviour = kf_event_rule v11_0, footprint_rule v11_1, corr_dst_frame event,
+corr_dst_target current. corr: learned forces footprint_rule v11_0, corr_dst_frame event, corr_dst_target current
+(LEARNED_FORCED); kf_event_rule is not forced (a v11.0-exact reproduction also pins kf_event_rule: v11_0).
 """
 
 from __future__ import annotations
 
 import math
-from typing import Dict, Optional
+import numbers
+from typing import Dict, List, Optional
 
 from ksp10 import config as C10
 
@@ -78,7 +90,24 @@ V11_SWITCHES: Dict = dict(
     matcher_init='zero_residual',  # §2.9: the output projections of self_q / self_k / cross / ffn of every MatcherBlock
                                    # start at 0 (the Perceiver path's matcher = identity at init) | 'default' (v11.0)
     readout_gate_input='off',      # §2.9: g is NOT an input of MLP_r ('on' = v11.0; forced under corr: learned)
+    # ---- v11.1b (Fable 2026-10-19 after D3'; module docstring). The v11.1 values: v11_0 / v11_1 / event / current
+    kf_event_rule='v11_1',         # gripper events: 'v11_1' = keyframes.gripper_events_v111 (re-open fraction + pair
+                                   # filter) | 'v11_0' = the zig-zag hysteresis (oracle_events, kf_grip_delta)
+    kf_grip_open_frac=0.5,         # v11_1: a release must re-open by this fraction of (plateau - grasp width), [0, 1]
+    kf_grip_min_dwell=10,          # v11_1: drop adjacent opposite events whose onsets are < 10 native steps apart (0 = off)
+    footprint_rule='v11_1b',       # grasp / release footprints from their own gripper hold ('v11_1' = the nearest transit
+                                   # run, keyframes.footprint_source | 'v11_0' = v11.0, forced under corr: learned)
+    footprint_tau_hold=2.0,        # v11_1b: decay (chunks) of the hold weights towards its start (grasp) / end (release)
+    corr_dst_frame='run_start',    # release / transit_end key frame = the prompt frame of the hold's grasp chunk / the
+                                   # run's start (before the object arrives) | 'event' = their own frame (v11.1)
+    corr_dst_target='next_rest',   # release / transit_end aux target = the object's next-rest pixel (training labels)
+                                   # | 'current' = its current pixel (v11.1)
+    corr_rest_window=20,           # next_rest: native steps without motion that make a rest (>= 1)
+    corr_rest_eps=0.002,           # next_rest: m per native step above which the object moves (> 0)
 )
+V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
+             'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
+V11_1_VALUES = dict(kf_event_rule='v11_0', footprint_rule='v11_1', corr_dst_frame='event', corr_dst_target='current')
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
                        spatial_backbone=('dinov3_b16', 'dinov2_b14'), matcher_rope=('on', 'off'),
@@ -86,7 +115,9 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        cand_gate=('on', 'off'), kf_cross_view=('off',),
                        corr=('frozen', 'learned_aux', 'learned'), corr_input=(224, 448), corr_key_view=('world', 'raw'),
                        corr_omega=('soft', 'hard'), matcher_init=('zero_residual', 'default'),
-                       readout_gate_input=('off', 'on'))
+                       readout_gate_input=('off', 'on'),
+                       kf_event_rule=('v11_1', 'v11_0'), footprint_rule=('v11_1b', 'v11_1', 'v11_0'),
+                       corr_dst_frame=('run_start', 'event'), corr_dst_target=('next_rest', 'current'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -95,7 +126,10 @@ PATCH_PX = dict(dinov3_b16=16, dinov2_b14=14)              # Phi patch side (px)
 CORR_GRID = {224: 14, 448: 28}                             # corr_input -> patch grid side of the explicit path
 # corr: learned = v11.0 exactly (spec §2.9 "learned = the v11.0 path"): these keys take the v11.0 values whatever the
 # config says (the v11.1 defaults are not errors there; a copy "ksp11_chain with corr: learned" needs one key)  # FABLE-REVIEW
-LEARNED_FORCED = dict(corr_input=224, corr_key_view='raw', matcher_init='default', readout_gate_input='on')
+# v11.1b (brief M2 + amendment): + footprint_rule v11_0, corr_dst_frame event, corr_dst_target current. kf_event_rule
+# is NOT forced (the brief lists only these three): a v11.0-exact run also pins kf_event_rule: v11_0   # FABLE-REVIEW
+LEARNED_FORCED = dict(corr_input=224, corr_key_view='raw', matcher_init='default', readout_gate_input='on',
+                      footprint_rule='v11_0', corr_dst_frame='event', corr_dst_target='current')
 
 DEFAULT_KSP11: Dict = dict(C10.DEFAULT_KSP10)
 DEFAULT_KSP11.update(L2_SWITCHES)
@@ -115,6 +149,38 @@ def ksp10_view(cfg: dict) -> dict:
     """The dict KSP10ObsEncoder.__init__ receives: every ksp10 key of the v11 config (the L2 block + the inherited
     Stage 0 / world branch / localiser keys)."""
     return {k: cfg[k] for k in C10.DEFAULT_KSP10}
+
+
+def _real(cfg: dict, key: str) -> float:
+    """A finite real number (int / float, not bool / str) -> float; ValueError otherwise."""
+    v = cfg[key]
+    if isinstance(v, (bool, str)) or not isinstance(v, numbers.Real) or not math.isfinite(float(v)):
+        raise ValueError(f'ksp11.{key} must be a finite number, got {v!r}')
+    return float(v)
+
+
+def _integer(cfg: dict, key: str, lo: int) -> int:
+    """An integer-valued number >= lo (10 or 10.0, not bool / str / 10.5) -> int; ValueError otherwise."""
+    v = cfg[key]
+    ok = not isinstance(v, (bool, str)) and isinstance(v, numbers.Real) and math.isfinite(float(v))
+    if not ok or int(v) != v or int(v) < int(lo):
+        raise ValueError(f'ksp11.{key} must be an integer >= {lo}, got {v!r}')
+    return int(v)
+
+
+def event_config(cfg: dict) -> dict:
+    """The gripper-event rule of a resolved encoder config (or of the dataset's 'ksp11' entry, the same key names):
+    dict(rule, open_frac, min_dwell) = the `events` argument of ksp11.eval.keyframe_block / attach_keyframes (the
+    hysteresis delta is kf_grip_delta, passed separately)."""
+    return dict(rule=str(cfg['kf_event_rule']), open_frac=float(cfg['kf_grip_open_frac']),
+                min_dwell=int(cfg['kf_grip_min_dwell']))
+
+
+def missing_v11b(user: Optional[dict]) -> List[str]:
+    """The v11.1b keys a user encoder config does not set (a checkpoint trained before v11.1b stores none of them:
+    resolve() then applies the v11.1b defaults, NOT the v11.1 behaviour V11_1_VALUES it was trained with)."""
+    u = dict(user or {})
+    return [k for k in V11B_KEYS if k not in u]
 
 
 def resolve(user: Optional[dict] = None) -> dict:
@@ -171,6 +237,17 @@ def resolve(user: Optional[dict] = None) -> dict:
     if not 0.0 < thr <= 1.0:                                 # F^ is max-normalised to [0, 1]   # FABLE-REVIEW
         raise ValueError(f'ksp11.corr_hard_thr must be in (0, 1] (a threshold on the max-normalised footprint), '
                          f'got {base["corr_hard_thr"]!r}')
+    # ---- v11.1b: validated as given (numbers: no bool / str), stored as float / int
+    frac = _real(base, 'kf_grip_open_frac')
+    if not 0.0 <= frac <= 1.0:
+        raise ValueError(f'ksp11.kf_grip_open_frac must be in [0, 1], got {base["kf_grip_open_frac"]!r}')
+    tau_hold, eps = _real(base, 'footprint_tau_hold'), _real(base, 'corr_rest_eps')
+    if not tau_hold > 0:
+        raise ValueError(f'ksp11.footprint_tau_hold must be > 0 (chunks), got {base["footprint_tau_hold"]!r}')
+    if not eps > 0:
+        raise ValueError(f'ksp11.corr_rest_eps must be > 0 (m per native step), got {base["corr_rest_eps"]!r}')
+    base.update(kf_grip_open_frac=frac, kf_grip_min_dwell=_integer(base, 'kf_grip_min_dwell', 0),
+                footprint_tau_hold=tau_hold, corr_rest_window=_integer(base, 'corr_rest_window', 1), corr_rest_eps=eps)
     base['corr_input'] = int(base['corr_input'])
     if base['corr'] == 'learned':
         base.update(LEARNED_FORCED)
@@ -262,8 +339,9 @@ def switches(cfg: dict) -> dict:
     return {k: cfg[k] for k in keys if k in cfg}
 
 
-__all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'SWITCH_VALUES11', 'SPATIAL_INPUT', 'SPATIAL_GRID', 'N_EXPLICIT_KINDS',
-           'PATCH_PX', 'CORR_GRID', 'LEARNED_FORCED', 'DEFAULT_KSP11', 'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view',
+__all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'SWITCH_VALUES11', 'SPATIAL_INPUT',
+           'SPATIAL_GRID', 'N_EXPLICIT_KINDS', 'PATCH_PX', 'CORR_GRID', 'LEARNED_FORCED', 'DEFAULT_KSP11',
+           'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view', 'event_config', 'missing_v11b',
            'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'corr_grid',
            'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable', 'cand_gate_enabled', 'zero_init_new_cond',
            'switches']
