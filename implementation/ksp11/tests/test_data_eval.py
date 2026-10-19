@@ -13,6 +13,7 @@ import pytest
 from ksp.data import timewarp as tw
 from ksp.eval import prompt_transforms as pt
 from ksp9 import augment as A9
+from ksp11 import config as C
 from ksp11 import data as D
 from ksp11 import eval as E
 from ksp11 import keyframes as KF
@@ -106,7 +107,8 @@ def test_width_events_pack_unpack_round_trip():
                            frame_shape=(3, H, W))
     assert reads == [([60, 150, 230], ('agentview_rgb', 'eye_in_hand_rgb'))]   # one read, both cameras
     assert set(blk) == {'steps', 'src_chunk', 'kind', 'valid', 'agentview', 'wrist', 'seed', 'n_events', 'src_map',
-                        'agentview_world', 'has_world'}                  # v11.1: world view always present
+                        'agentview_world', 'has_world', 'event_rule'}    # v11.1: world view; v11.1b: the event rule
+    assert np.array_equal(blk['event_rule'], KF.event_rule_record('v11_0', 0.01, 0.5, 10))     # events=None: v11_0
     assert not blk['has_world'].any() and not blk['agentview_world'].any()  # no reader: zeros / False
     assert blk['agentview_world'].shape == blk['agentview'].shape and blk['has_world'].dtype == bool
     assert blk['agentview'].shape == (KF.N_KF_MAX, 3, H, W) and blk['agentview'].dtype == np.float32
@@ -154,6 +156,56 @@ def test_block_truncation_no_events_and_command_fallback():
     with pytest.raises(ValueError, match='native frames'):
         E.keyframe_block(qpos_of(width_profile()), lambda s, k: {kk: np.zeros((1, 3, H, W)) for kk in k},
                          delta=0.01, seed=np.zeros(8, np.uint8))
+
+
+def slip_profile(T=300):
+    """width_profile with a 1.6 cm slip during the first hold (the width rises 0.01 -> 0.026 at 100 and stays until the
+    real opening at 150): v11_0 releases at the slip and misses the opening, v11_1 keeps EVENTS."""
+    w = width_profile(T)
+    w[101:103] = np.linspace(0.01, 0.026, 3)[1:]
+    w[103:151] = 0.026
+    w[151:161] = np.linspace(0.026, 0.08, 11)[1:]
+    return w
+
+
+SLIP_V110 = [(60, 'grasp'), (100, 'release'), (230, 'grasp')]
+
+
+def test_keyframe_block_events_pick_the_rule():
+    """v11.1b (brief M2 1(g)): the rule threads to the block: keyframe_block(events=dict(rule, open_frac, min_dwell)) ->
+    source_events(rule=...) -> keyframes.gripper_event_steps; the native frames follow the events; the block records
+    the rule; events None = the pre-v11.1b events; the default encoder config's rule is v11_1."""
+    q = qpos_of(slip_profile())
+
+    def read(steps, keys):
+        return {k: np.stack([coded(int(s), c) for s in steps]) for c, k in enumerate(keys)}
+    kw = dict(delta=0.01, seed=np.zeros(8, np.uint8), src_map=np.arange(15), frame_shape=(3, H, W))
+    assert E.source_events(q, 0.01) == SLIP_V110 == E.source_events(q, 0.01, rule='v11_0')
+    assert E.source_events(q, 0.01, rule='v11_1', open_frac=0.5, min_dwell=10) == EVENTS
+    b0 = E.keyframe_block(q, read, events=dict(rule='v11_0'), **kw)
+    b1 = E.keyframe_block(q, read, events=dict(rule='v11_1', open_frac=0.5, min_dwell=10), **kw)
+    assert KF.unpack_events(b0) == SLIP_V110 and KF.unpack_events(b1) == EVENTS
+    assert KF.unpack_events(E.keyframe_block(q, read, **kw)) == SLIP_V110                  # None = v11_0
+    assert np.array_equal(b1['agentview'][1], coded(150, 0)) and np.array_equal(b0['agentview'][1], coded(100, 0))
+    assert np.array_equal(b1['event_rule'], KF.event_rule_record('v11_1', 0.01, 0.5, 10))
+    assert E.kf_summary(b1)['event_rule'] == dict(rule='v11_1', delta=0.01, open_frac=0.5, min_dwell=10)
+    ev = C.event_config(C.resolve({}))                                    # the default encoder config
+    assert ev == dict(rule='v11_1', open_frac=0.5, min_dwell=10) == E.events_dict(ev)
+    assert KF.unpack_events(E.keyframe_block(q, read, events=ev, **kw)) == EVENTS
+    pinned = C.event_config(C.resolve(dict(kf_event_rule='v11_0')))       # the v11.1 behaviour, pinned
+    assert KF.unpack_events(E.keyframe_block(q, read, events=pinned, **kw)) == SLIP_V110
+    # open_frac / min_dwell reach the detector: open_frac 0 -> the slip is a release again
+    loose = E.keyframe_block(q, read, events=dict(rule='v11_1', open_frac=0.0, min_dwell=0), **kw)
+    assert KF.unpack_events(loose) == SLIP_V110
+    for bad in (dict(rule='v11_1', window=3), dict(rule='v12'), dict(rule='v11_1', open_frac=2.0),
+                dict(rule='v11_1', min_dwell=-1)):
+        with pytest.raises(ValueError):
+            E.keyframe_block(q, read, events=bad, **kw)
+    # the command fallback (no width) is the oracle's command rule under both rules
+    cmd = FakeAccessor().acts[:, -1]
+    assert E.source_events(None, command=cmd, rule='v11_1') == E.source_events(None, command=cmd)
+    with pytest.raises(ValueError, match='rule'):
+        E.source_events(None, command=cmd, rule='v12')
 
 
 def test_wrist_none_reads_only_agentview():
@@ -340,6 +392,77 @@ def test_labels_helpers_nearest_moving_and_px_at(tmp_path):
     assert d.pos_at(10).shape == (3, 3) and d.ee_at([1, 2]).shape == (2, 3)
     with pytest.raises(IndexError, match=f'{uid}.*T = 301'):
         d.px_at(301)
+
+
+REST_T = 200
+REST_NAMES = ('bowl', 'plate', 'stove', 'mug')
+
+
+def write_rest_labels(root, uid='task::demo_rest'):
+    """Synthetic trajectories for the v11.1b next-rest labels (T = 200, 20 Hz, 1 cm / step while moving):
+    0 bowl  rests 0..49, moves 50..99, rests 100..199 (invisible at frame 100, its rest frame)
+    1 plate moves 50..69, HOVERS 70..74 (5 steps), moves 75..104, rests from 105
+    2 stove never moves (it drifts 1 mm / step: below corr_rest_eps)
+    3 mug   moves 150..194, rests 195..199 (a rest that runs into the end of the demo)
+    obj_px = (10 + 40 o, frame): the row coordinate v names the frame."""
+    t = np.arange(REST_T, dtype=np.float64)
+    x = np.zeros((REST_T, 4))
+    x[:, 0] = np.clip(t - 50, 0, 50) * 0.01
+    x[:, 1] = np.where(t <= 70, np.clip(t - 50, 0, 20), np.where(t <= 75, 20, np.clip(t - 55, 20, 50))) * 0.01
+    x[:, 2] = t * 0.001
+    x[:, 3] = np.clip(t - 150, 0, 45) * 0.01
+    pos = np.zeros((REST_T, 4, 3), np.float32)
+    pos[..., 0] = x
+    px = np.stack([np.broadcast_to(10.0 + 40 * np.arange(4), (REST_T, 4)), np.broadcast_to(t[:, None], (REST_T, 4))],
+                  -1).astype(np.float32)
+    vis = np.ones((REST_T, 4), bool)
+    vis[100, 0] = False
+    p = Path(root) / (LB.flat_name(uid) + '.npz')
+    np.savez(p, obj_names=np.array(REST_NAMES), obj_pos=pos, obj_px=px, obj_vis=vis, ee_pos=np.zeros((REST_T, 3)))
+    return uid
+
+
+def test_labels_next_rest_step_and_px_dst_at(tmp_path):
+    """v11.1b destination target (tools/ksp11/labels.py DemoLabels.next_rest_step / px_dst_at): rest 0..49, moving
+    50..99, rest 100..199 -> step 10 -> 100, 70 -> 100, 150 -> 199; a 5-step hover inside the motion is no rest
+    (window 20); an object that never moves -> T - 1; a rest that runs into the demo's end counts."""
+    d = LB.LabelStore(tmp_path).load(write_rest_labels(tmp_path))
+    r = d.next_rest_step(10, window=20, eps=0.002)
+    assert r.dtype == np.int64 and r.shape == (4,) and r.tolist() == [100, 105, 199, 195]
+    assert d.next_rest_step(70)[0] == 100 and d.next_rest_step(150)[0] == 199          # defaults window 20, eps 2 mm
+    assert d.next_rest_step(72).tolist()[:2] == [100, 105]                            # inside the hover: still moving on
+    assert d.next_rest_step(10, window=3)[1] == 70                                    # a 3-step window: the hover is rest
+    assert d.next_rest_step(160).tolist() == [199, 199, 199, 195] and d.next_rest_step(199).tolist() == [199] * 4
+    assert d.next_rest_step(160, eps=0.02)[3] == 199                                  # eps above 1 cm / step: no motion
+    assert d.next_rest_step(10, eps=0.0005)[2] == 199                                 # drifting until the end: rest = end
+    px, vis = d.px_dst_at(10)
+    assert px.shape == (4, 2) and px.dtype == np.float32 and vis.dtype == bool
+    assert vis.tolist() == [False, True, True, True] and np.isnan(px[0]).all()        # bowl invisible at its rest frame
+    assert px[1:, 1].tolist() == [105.0, 199.0, 195.0] and px[1:, 0].tolist() == [50.0, 90.0, 130.0]
+    assert np.allclose(d.px_dst_at(150)[0][:, 1], [199, 199, 199, 195])
+    for bad in (dict(window=0), dict(eps=0.0)):
+        with pytest.raises(ValueError):
+            d.next_rest_step(10, **bad)
+    with pytest.raises(IndexError, match='T = 200'):
+        d.next_rest_step(200)
+
+
+def test_query_corr_labels_next_rest_rows(tmp_path):
+    """The _dst rows of query_corr_labels = px_dst_at at each row's stored current frame (window / eps passed)."""
+    uid = write_rest_labels(tmp_path)
+    store = LB.LabelStore(tmp_path)
+    trip = np.array([[9, 0, 0], [149, 0, 0]])                             # current frames 10 and 150 (offset 1)
+    px, vis, pxd, visd = D.query_corr_labels(trip, np.array([uid]), np.array([REST_T]), 1, store.load, None,
+                                             list(REST_NAMES))
+    assert px[:, 1, 1].tolist() == [10.0, 150.0]                          # the current pixels
+    assert np.isnan(pxd[0, 0]).all() and not visd[0, 0]                  # bowl: rest frame 100 (invisible)
+    assert pxd[0, 1:, 1].tolist() == [105.0, 199.0, 195.0] and pxd[1, :, 1].tolist() == [199.0, 199.0, 199.0, 195.0]
+    _, _, p3, _ = D.query_corr_labels(trip[:1], np.array([uid]), np.array([REST_T]), 1, store.load, None,
+                                      list(REST_NAMES), rest_window=3)
+    assert p3[0, 1, 1] == 70.0                                            # the hover is a 3-step rest
+    _, _, p4, _ = D.query_corr_labels(trip[:1], np.array([uid]), np.array([REST_T]), 1, store.load,
+                                      lambda u, f: np.asarray(f) + 100, list(REST_NAMES))
+    assert p4[0, 0, 1] == 199.0                                           # stored frame 110: the bowl rests already
 
 
 def test_labels_resolution_rules_aliases_and_loud_failures(tmp_path):
@@ -554,6 +677,43 @@ def test_attach_keyframes_transform_wrist_assignment_and_fallbacks():
         E.attach_keyframes(eval_prompt(15), SimpleNamespace(get=acc.get, lowdim=acc.lowdim), chunk_n=20, delta=0.01)
 
 
+def test_attach_keyframes_event_rule_registry(monkeypatch):
+    """tools/ksp/eval_run.py passes only kf_grip_delta: ksp11.eval.make_engine registers the evaluated policy's event
+    rule, attach_keyframes(events=None) uses it and the block records it; an explicit events argument wins; nothing
+    registered -> DEFAULT_KSP11's rule (loudly); a policy without a ksp11 config leaves the registry alone."""
+    from ksp10 import eval as k10e
+    slip = FakeAccessor()
+    slip.q = qpos_of(slip_profile())
+
+    def attach(**kw):
+        return E.attach_keyframes(eval_prompt(15), slip, chunk_n=20, delta=0.01, prompt_uid='x', **kw)[
+            'metadata'][E.KF_META]
+    monkeypatch.setattr(k10e, 'make_engine', lambda runner, policy, **kw: SimpleNamespace(
+        recorder=SimpleNamespace(calls=[]), run_batch=lambda *a, **k: []))
+    runner = SimpleNamespace(exec_action_horizon=8)
+    try:
+        E.set_eval_events(None)
+        assert E.eval_events() == C.event_config(C.DEFAULT_KSP11)
+        assert KF.unpack_events(attach()) == EVENTS                                     # DEFAULT: v11_1
+        old = SimpleNamespace(obs_encoder=SimpleNamespace(ksp11_cfg=C.resolve(dict(kf_event_rule='v11_0'))))
+        E.make_engine(runner, old)
+        b0 = attach()
+        assert KF.unpack_events(b0) == SLIP_V110
+        assert E.kf_summary(b0)['event_rule'] == dict(rule='v11_0', delta=0.01, open_frac=0.5, min_dwell=10)
+        assert KF.unpack_events(attach(events=dict(rule='v11_1', open_frac=0.5, min_dwell=10))) == EVENTS
+        E.make_engine(runner, 'policy')                                                 # no ksp11 config: unchanged
+        assert E.eval_events() == dict(rule='v11_0', open_frac=0.5, min_dwell=10)
+        new = SimpleNamespace(obs_encoder=SimpleNamespace(ksp11_cfg=C.resolve({})))
+        E.make_engine(runner, new)
+        b1 = attach()
+        assert KF.unpack_events(b1) == EVENTS
+        KF.check_event_rule(b1['event_rule'], 'v11_1', 0.01, 0.5, 10)
+        with pytest.raises(ValueError, match='expects v11_0'):                          # the encoder's refusal
+            KF.check_event_rule(b1['event_rule'], 'v11_0', 0.01)
+    finally:
+        E.set_eval_events(None)
+
+
 def test_source_accessor_wraps_prompt_source():
     acc = FakeAccessor()
 
@@ -724,6 +884,29 @@ def test_training_keyframes_under_augmentation_and_fallbacks():
     assert np.array_equal(cmd['agentview'][0], bpp_decode(s.prepared_replay_buffer['agentview_rgb'][[120 + 61]])[0])
 
 
+def test_training_keyframes_take_the_event_rule_of_the_encoder_config():
+    """v11.1b threading on the data side: encoder config -> ksp11_data_entry (= the workspace's data_config 'ksp11'
+    entry) -> ksp11_data_config (self.cfg11) -> training_keyframes -> keyframe_block(events=) on the source demo's
+    width (here with a slip); the block's event_rule is the encoder's (keyframes.check_event_rule passes)."""
+    slip = np.concatenate([np.full(120, 0.08), slip_profile(300)])        # segment 0 (no event) + segment 1
+    for user, want in ((dict(), EVENTS), (dict(kf_event_rule='v11_0'), SLIP_V110),
+                       (dict(kf_grip_open_frac=0.0, kf_grip_min_dwell=0), SLIP_V110)):
+        enc = C.resolve(user)
+        entry = D.ksp11_data_entry(enc)
+        assert {k: entry[k] for k in ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'corr_rest_window',
+                                      'corr_rest_eps')} == {k: enc[k] for k in ('kf_event_rule', 'kf_grip_open_frac',
+                                                                                'kf_grip_min_dwell', 'corr_rest_window',
+                                                                                'corr_rest_eps')}
+        assert D.ksp11_data_config(entry) == dict(entry, labels_root=None)
+        ds = fake_ds(**entry)
+        ds.prompt_dataset.sampler.prepared_replay_buffer['gripper_states'] = qpos_of(slip).astype(np.float32)
+        blk = D.training_keyframes(ds, train_prompt(15), 0, None)
+        assert KF.unpack_events(blk) == want, user
+        KF.check_event_rule(blk['event_rule'], enc['kf_event_rule'], enc['kf_grip_delta'], enc['kf_grip_open_frac'],
+                            enc['kf_grip_min_dwell'])
+    assert D.ksp11_data_defaults() == dict(D.ksp11_data_entry(C.resolve({})), labels_root=None)
+
+
 def test_training_keyframes_world_view_and_labels(tmp_path):
     """v11.1 training block: world frames of the prompt demo at its native event steps through the dataset's world
     image reader (same orientation / size / range as its agentview frames), labels at the stored frames of the events
@@ -763,15 +946,20 @@ def test_query_corr_labels_rule_order_and_failures(tmp_path):
     uids = np.array([f'task::demo_{k}' for k in range(5)])
     lengths = np.array([300, 120])
     trip = np.array([[10, 0, 0], [299, 1, 0], [118, 2, 1], [119, 2, 1]])
-    px, vis = D.query_corr_labels(trip, uids, lengths, 1, store.load, None, ['bowl', 'plate', 'cheese'], 'task::demo_0')
+    px, vis, pxd, visd = D.query_corr_labels(trip, uids, lengths, 1, store.load, None, ['bowl', 'plate', 'cheese'],
+                                             'task::demo_0')
     assert px.shape == (4, 3, 2) and px.dtype == np.float32 and vis.shape == (4, 3) and vis.dtype == bool
+    assert pxd.shape == px.shape and pxd.dtype == np.float32 and visd.shape == vis.shape and visd.dtype == bool
     # current frame = min(t + 1, length - 1): 11, 299 (clamped), 119, 119 (clamped); v = 5 + frame % 250
     assert px[:, 0, 1].tolist() == [5.0 + 11, 5.0 + 299 % 250, 5.0 + 119, 5.0 + 119]
     assert vis[:, 2].tolist() == [False, False, False, False] and np.isnan(px[:, 2]).all()   # odd frames: invisible
     assert vis[:, :2].all() and np.allclose(px[:, 1, 0], 50.0)
+    # v11.1b: these objects only drift 1 mm / step (< corr_rest_eps 2 mm): they never move -> the next rest is the
+    # last frame T - 1 = 300 (even: the last object visible there)
+    assert np.allclose(pxd[:, 0, 1], 5.0 + 300 % 250) and visd.all()
     # through a logical -> stored map (+1): even frames -> the last object visible
-    px2, vis2 = D.query_corr_labels(trip[:1], uids, lengths, 1, store.load, lambda u, f: np.asarray(f) + 1,
-                                    ['bowl', 'plate', 'cheese'])
+    px2, vis2, _, _ = D.query_corr_labels(trip[:1], uids, lengths, 1, store.load, lambda u, f: np.asarray(f) + 1,
+                                          ['bowl', 'plate', 'cheese'])
     assert px2[0, 0, 1] == 5.0 + 12 and vis2[0, 2]
     with pytest.raises(ValueError, match="object order of query demo 'task::demo_3'"):
         D.query_corr_labels(np.array([[10, 3, 0]]), uids, lengths, 0, store.load, None, ['bowl', 'plate', 'cheese'])
@@ -781,8 +969,8 @@ def test_query_corr_labels_rule_order_and_failures(tmp_path):
         D.query_corr_labels(np.array([[400, 0, 0]]), uids, np.array([500]), 0, store.load, None,
                             ['bowl', 'plate', 'cheese'])
     # padding to the batch maximum when the reference order is shorter (never happens after the order check)
-    e0, v0 = D.query_corr_labels(np.zeros((0, 3), np.int64), uids, lengths, 0, store.load, None, ['a', 'b'])
-    assert e0.shape == (0, 2, 2) and v0.shape == (0, 2)
+    e0, v0, ed, vd = D.query_corr_labels(np.zeros((0, 3), np.int64), uids, lengths, 0, store.load, None, ['a', 'b'])
+    assert e0.shape == (0, 2, 2) and v0.shape == (0, 2) and ed.shape == (0, 2, 2) and vd.shape == (0, 2)
 
 
 def test_stored_index_twin_and_query_rows():
@@ -799,7 +987,15 @@ def test_stored_index_twin_and_query_rows():
 def test_data_config_rules():
     d = D.ksp11_data_config(None)
     assert d == dict(kf_grip_delta=0.01, kf_random=2, kf_wrist='grasp_release', world_key='agentview_rgb',
-                     wrist_key='eye_in_hand_rgb', n_kf_max=KF.N_KF_MAX, slow='on', labels_root=None)
+                     wrist_key='eye_in_hand_rgb', n_kf_max=KF.N_KF_MAX, slow='on', labels_root=None,
+                     kf_event_rule='v11_1', kf_grip_open_frac=0.5, kf_grip_min_dwell=10, corr_rest_window=20,
+                     corr_rest_eps=0.002)                                # v11.1b
+    for bad in (dict(kf_event_rule='v12'), dict(kf_grip_open_frac=1.2), dict(kf_grip_min_dwell=-1),
+                dict(kf_grip_min_dwell=2.5), dict(corr_rest_window=0), dict(corr_rest_window=True),
+                dict(corr_rest_eps=0.0)):
+        with pytest.raises(ValueError):
+            D.ksp11_data_config(bad)
+    assert D.ksp11_data_config(dict(kf_grip_min_dwell=4.0, corr_rest_window=8.0))['kf_grip_min_dwell'] == 4
     assert D.ksp11_data_config(dict(labels_root='/data/labels'))['labels_root'] == '/data/labels'
     for bad in ('', 3):
         with pytest.raises(ValueError, match='labels_root'):

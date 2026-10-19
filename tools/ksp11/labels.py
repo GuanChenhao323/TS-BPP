@@ -4,7 +4,8 @@ pure numpy reader + helpers for the per-demo simulator sidecars the SSH executor
 
 TRAINING LABELS / DIAGNOSTICS ONLY: the policy never reads them at inference (ksp11.eval asserts it); at training they
 give the auxiliary correspondence loss its target patch (ksp11.data: block obj_idx / obj_pos_chunks / ee_pos_chunks,
-batch ksp11_corr_px / ksp11_corr_vis).
+batch ksp11_corr_px / ksp11_corr_vis; v11.1b ksp11_corr_px_dst / ksp11_corr_vis_dst = DemoLabels.px_dst_at, each
+object's pixel at its next rest, the destination target of release / transit_end candidates).
 
 File layout (one npz per demo; the file NAMING is the executor's, `results/K11_labels.md`). Fields (canonical name first,
 accepted aliases in ALIASES):
@@ -169,6 +170,59 @@ class DemoLabels:
     def nearest_at(self, step) -> int:
         s = int(self._steps(int(step)))
         return nearest_object(self.obj_pos[s], self.ee_pos[s])
+
+    def _rest_tables(self, window: int, eps: float) -> Tuple[np.ndarray, np.ndarray]:
+        """(moving (T, n_obj) bool, rest_ok (T, n_obj) bool) for next_rest_step, cached per (window, eps): moving[t] =
+        |obj_pos[t + 1] - obj_pos[t]| > eps (t <= T - 2; row T - 1 False: no later frame; NaN positions = not moving);
+        rest_ok[t] = moving[t .. min(t + window, T - 1) - 1] all False (a rest that runs into the demo's end counts)."""
+        win, e = int(window), float(eps)
+        if win < 1 or not e > 0:
+            raise ValueError(f'next_rest_step needs window >= 1 and eps > 0, got {window!r} / {eps!r}')
+        cache = self.__dict__.setdefault('_rest_cache', {})
+        key = (win, e)
+        if key not in cache:
+            P = self.obj_pos.astype(np.float64)
+            T, n = P.shape[:2]
+            moving = np.zeros((T, n), bool)
+            if T > 1:
+                with np.errstate(invalid='ignore'):
+                    moving[:-1] = np.linalg.norm(P[1:] - P[:-1], axis=-1) > e
+            cnt = np.concatenate([np.zeros((1, n), np.int64), np.cumsum(moving, 0)], 0)    # cnt[t] = moves in [0, t)
+            t = np.arange(T)
+            end = np.minimum(t + win, T - 1)
+            rest_ok = (cnt[end] - cnt[t]) == 0
+            cache[key] = (moving, rest_ok)
+        return cache[key]
+
+    def next_rest_step(self, step, *, window: int = 20, eps: float = 0.002) -> np.ndarray:
+        """(n_obj,) int64 stored frame at which each object next comes to rest from `step` on (v11.1b destination
+        target, Fable brief M2 part 3): t0 = the first t >= step with moving[t] (|obj_pos[t + 1] - obj_pos[t]| > eps m);
+        none -> T - 1 (the object does not move again: its destination is where it is); else the first t1 > t0 with
+        window steps of rest, moving[t1 .. t1 + window - 1] all False (clamped at the demo's end: a rest that runs into
+        the end counts) -> t1; none -> T - 1. A hover shorter than `window` inside a motion is no rest. NaN positions
+        count as not moving. Pure numpy, O(T) per object (tables cached per (window, eps))."""
+        s = int(self._steps(int(step)))
+        moving, rest_ok = self._rest_tables(window, eps)
+        T = self.T
+        out = np.full(self.n_obj, T - 1, np.int64)
+        for o in range(self.n_obj):
+            mv = np.flatnonzero(moving[s:, o])
+            if not len(mv):
+                continue
+            t0 = s + int(mv[0])
+            ok = np.flatnonzero(rest_ok[t0 + 1:, o])
+            if len(ok):
+                out[o] = t0 + 1 + int(ok[0])
+        return out
+
+    def px_dst_at(self, step, *, window: int = 20, eps: float = 0.002) -> Tuple[np.ndarray, np.ndarray]:
+        """(px (n_obj, 2) float32, vis (n_obj,) bool) of every object at ITS next-rest frame from `step`
+        (next_rest_step; px_at of that frame, so the visibility is the rest frame's): where a carried object will be put
+        down, where a resting one stays."""
+        r = self.next_rest_step(step, window=window, eps=eps)
+        px, vis = self.px_at(r)                                           # (n_obj, n_obj, 2) / (n_obj, n_obj)
+        o = np.arange(self.n_obj)
+        return px[o, o].astype(np.float32), vis[o, o].astype(bool)
 
     def __repr__(self):
         return f'DemoLabels({self.uid!r}, T={self.T}, n_obj={self.n_obj}, path={self.path!r})'

@@ -3,8 +3,12 @@ builder shared with the training dataset (ksp11.data imports it: train and eval 
 
 The ksp11_kf key-frame block (ksp11.keyframes.pack_events; contract with ksp11.policy, brief §6 / §7):
     events    gripper close / open onsets (grasp / release) of the SOURCE demo, detected on its full-rate gripper width
-              (obs `gripper_states` = (T, 2) finger qpos -> width q0 - q1, keyframes.gripper_event_steps = ksp.eval.
-              oracle_events with hysteresis kf_grip_delta); without a width the commanded gripper channel (spec §1.2)
+              (obs `gripper_states` = (T, 2) finger qpos -> width q0 - q1, keyframes.gripper_event_steps with the
+              encoder's kf_event_rule: v11_1 = keyframes.gripper_events_v111 (kf_grip_open_frac, kf_grip_min_dwell),
+              v11_0 = ksp.eval.oracle_events with hysteresis kf_grip_delta); without a width the commanded gripper
+              channel (spec §1.2). v11.1b: event_rule (4,) float64 = the rule used (keyframes.event_rule_record; the
+              encoder checks it); training passes the rule from the workspace data config, evaluation registers the
+              evaluated policy's rule in make_engine (attach_keyframes without events)
     frames    the native 20 Hz frames of agentview / wrist at the first N_KF_MAX event steps, read through the SAME image
               source and decode as the prompt's 1 Hz frames (eval: the rollout's prompt accessor, canonical_256 via
               --image-root; training: the prompt sampler's replay arrays) -> CHW float32 in [0, 1], 224 px.
@@ -41,6 +45,7 @@ import numpy as np
 from ksp.eval import oracle_events as OE
 from ksp9 import augment as A9
 
+from . import config as C
 from . import keyframes as KF
 
 try:                                    # agent A's slow-path trace summaries; eval imports cleanly without trace.py
@@ -104,17 +109,60 @@ def labels_module():
 
 
 # ------------------------------------------------------------------------------------------------ the block (pure)
-def source_events(qpos=None, delta: float = 0.01, *, command=None) -> List[Tuple[int, str]]:
+def source_events(qpos=None, delta: float = 0.01, *, rule: str = 'v11_0', open_frac: float = 0.5,
+                  min_dwell: int = 10, command=None) -> List[Tuple[int, str]]:
     """[(source step, 'grasp' | 'release')] of one source demo, in time order: the gripper width events
-    (keyframes.gripper_event_steps on keyframes.gripper_width(qpos); qpos (T, 2) finger positions, (T, 1) or (T,) a
-    width); without a width the commanded gripper channel (> 0 closed; oracle_events.gripper_events_from_command, spec
-    §1.2 fallback - LIBERO always has the width, both sides use the same rule)."""
+    (keyframes.gripper_event_steps(width, delta, rule=, open_frac=, min_dwell=) on keyframes.gripper_width(qpos); qpos
+    (T, 2) finger positions, (T, 1) or (T,) a width; rule 'v11_0' = this function's default, the v11.1b config default
+    is 'v11_1'); without a width the commanded gripper channel (> 0 closed; oracle_events.gripper_events_from_command,
+    spec §1.2 fallback - LIBERO always has the width, both sides use the same rule). The command fallback is the
+    oracle's command rule under both event rules (no re-open fraction on a binary channel, no pair filter).
+                                                                                                    # FABLE-REVIEW"""
     if qpos is not None:
-        return KF.gripper_event_steps(KF.gripper_width(np.asarray(qpos)), float(delta))
+        return KF.gripper_event_steps(KF.gripper_width(np.asarray(qpos)), float(delta), rule=rule,
+                                      open_frac=open_frac, min_dwell=min_dwell)
     if command is not None:
+        if rule not in KF.EVENT_RULES:
+            raise ValueError(f'gripper event rule must be one of {KF.EVENT_RULES}, got {rule!r}')
         evs = OE.gripper_events_from_command(np.asarray(command, np.float64).reshape(-1))
         return [(int(e['step']), KF.EVENT_KIND[e['kind']]) for e in evs]
     raise ValueError("ksp11 gripper events need the source demo's gripper width (gripper_states) or its command")
+
+
+EVENTS_V110 = dict(rule='v11_0', open_frac=0.5, min_dwell=10)     # keyframe_block(events=None): the pre-v11.1b events
+_EVAL_EVENTS: Dict[str, dict] = {}       # attach_keyframes(events=None) at evaluation: the rule of the policy under
+                                         # evaluation (make_engine -> set_eval_events); empty = DEFAULT_KSP11's rule
+
+
+def events_dict(events: Optional[dict]) -> dict:
+    """A validated keyframe_block `events` dict(rule, open_frac, min_dwell) (missing entries: EVENTS_V110's)."""
+    ev = dict(EVENTS_V110, **dict(events or {}))
+    unknown = sorted(set(ev) - set(EVENTS_V110))
+    if unknown:
+        raise ValueError(f'ksp11 gripper events: unknown keys {unknown} (rule, open_frac, min_dwell)')
+    KF.event_rule_record(ev['rule'], 0.01, ev['open_frac'], ev['min_dwell'])          # rule name
+    KF._event_args(0.01, ev['open_frac'], ev['min_dwell'], KF.OPEN_ONSET_WINDOW)        # ranges
+    return dict(rule=str(ev['rule']), open_frac=float(ev['open_frac']), min_dwell=int(ev['min_dwell']))
+
+
+def set_eval_events(events: Optional[dict]) -> None:
+    """The gripper-event rule attach_keyframes uses when its caller passes none (tools/ksp/eval_run.py passes only
+    kf_grip_delta): make_engine sets it from the policy's encoder config; None clears it.          # FABLE-REVIEW"""
+    _EVAL_EVENTS.clear()
+    if events is not None:
+        _EVAL_EVENTS['events'] = events_dict(events)
+
+
+def eval_events(events: Optional[dict] = None) -> dict:
+    """The rule of an evaluation block: `events` when given, else the one make_engine registered (the policy's), else
+    DEFAULT_KSP11's (loudly; the encoder refuses a block whose event_rule record is not its own rule)."""
+    if events is not None:
+        return events_dict(events)
+    if 'events' in _EVAL_EVENTS:
+        return dict(_EVAL_EVENTS['events'])
+    warn_once('ksp11_eval_default_events', 'ksp11 attach_keyframes: no gripper-event rule given and none registered '
+                                           '(ksp11.eval.make_engine registers the policy\'s): DEFAULT_KSP11\'s rule')
+    return events_dict(C.event_config(C.DEFAULT_KSP11))
 
 
 def block_seed(rng: Optional[np.random.Generator], prompt_uid) -> np.ndarray:
@@ -242,7 +290,7 @@ def keyframe_block(qpos, read_frames: Callable, *, delta: float, seed, src_map=N
                    n_max: int = KF.N_KF_MAX, world_key: str = WORLD_KEY, wrist_key: str = WRIST_KEY,
                    read_wrist: bool = True, frame_shape: Sequence[int] = (3, 224, 224), command=None,
                    read_world: Optional[Callable] = None, labels=None, label_index: Optional[Callable] = None,
-                   chunk_frames=None) -> dict:
+                   chunk_frames=None, events: Optional[dict] = None) -> dict:
     """The ksp11_kf block of one prompt (numpy, keyframes.pack_events): events of the source demo (source_events), the
     native frames of the first n_max of them via read_frames(steps (E,) int64, keys) -> {key: (E, 3, H, W) float32}
     (the caller's reader = the prompt frames' own source and decode), seed bytes, src_map, n_events = all detected.
@@ -250,8 +298,14 @@ def keyframe_block(qpos, read_frames: Callable, *, delta: float, seed, src_map=N
     kf_wrist 'none' (read_wrist False): the wrist slots stay zero, no wrist read (the encoder never reads them).
     v11.1: agentview_world / has_world from read_world(steps) (world_frames; None reader -> has_world False), always
     present; with labels (training only): label_fields at the event steps and at chunk_frames (None: the src_map rule
-    of default_chunk_frames).                                                                         # FABLE-REVIEW"""
-    events = source_events(qpos, delta, command=command)
+    of default_chunk_frames).                                                                         # FABLE-REVIEW
+    v11.1b: events = dict(rule, open_frac, min_dwell) of the gripper-event rule (ksp11.config.event_config of the
+    encoder config; training: the workspace data config, evaluation: attach_keyframes); None = EVENTS_V110 (the
+    pre-v11.1b events). Every block records it: event_rule (4,) float64 = keyframes.event_rule_record(rule, delta,
+    open_frac, min_dwell); the encoder refuses a block whose record is not its own rule."""
+    ev = events_dict(events)
+    events = source_events(qpos, delta, rule=ev['rule'], open_frac=ev['open_frac'], min_dwell=ev['min_dwell'],
+                           command=command)
     use = events[:int(n_max)]
     steps = np.asarray([s for s, _ in use], np.int64)
     if use:
@@ -270,8 +324,10 @@ def keyframe_block(qpos, read_frames: Callable, *, delta: float, seed, src_map=N
         n = None if src_map is None else len(np.asarray(src_map).reshape(-1))
         cf = chunk_frames if chunk_frames is not None else default_chunk_frames(n, src_map, chunk_n)
         lab = label_fields(labels, steps, cf, src_map, label_index)
-    return KF.pack_events(use, av, wr, seed=seed, src_map=src_map, chunk_n=int(chunk_n), n_max=int(n_max),
-                          n_detected=len(events), world=world, has_world=has_world, **lab)
+    blk = KF.pack_events(use, av, wr, seed=seed, src_map=src_map, chunk_n=int(chunk_n), n_max=int(n_max),
+                         n_detected=len(events), world=world, has_world=has_world, **lab)
+    blk['event_rule'] = KF.event_rule_record(ev['rule'], float(delta), ev['open_frac'], ev['min_dwell'])
+    return blk
 
 
 def kf_summary(blk: dict) -> dict:
@@ -297,6 +353,10 @@ def kf_summary(blk: dict) -> dict:
         out['obj_idx'] = [int(x) for x in np.asarray(b['obj_idx']).reshape(-1)[valid]]
     if b.get('n_obj') is not None:
         out['n_obj'] = int(np.asarray(b['n_obj']).reshape(-1)[0])
+    if b.get('event_rule') is not None:                                 # v11.1b: the rule the events were detected with
+        r = np.asarray(b['event_rule'], np.float64).reshape(-1)
+        out['event_rule'] = dict(rule=KF.EVENT_RULES[int(r[0])], delta=float(r[1]), open_frac=float(r[2]),
+                                 min_dwell=int(r[3]))
     return out
 
 
@@ -354,7 +414,7 @@ def _like(blk: dict, ref) -> dict:
 def attach_keyframes(prompt_dict: dict, accessor, *, chunk_n: int, delta: float, prompt_uid: Optional[str] = None,
                      transform_cp=None, n_max: int = KF.N_KF_MAX, world_key: str = WORLD_KEY,
                      wrist_key: str = WRIST_KEY, read_wrist: bool = True, width_key: str = WIDTH_KEY,
-                     read_world: Optional[Callable] = None) -> dict:
+                     read_world: Optional[Callable] = None, events: Optional[dict] = None) -> dict:
     """The eval prompt dict (as built for KSP10Policy.prompt: obs {key: ([1,] n, ...)}, action, metadata) + the
     ksp11_kf block of its source demo under metadata['ksp11_kf'] (a NEW dict; the input is not mutated).
     accessor: get(frames) -> {key: images decoded like the prompt's 1 Hz frames} (required), lowdim(key) (the source
@@ -365,7 +425,10 @@ def attach_keyframes(prompt_dict: dict, accessor, *, chunk_n: int, delta: float,
     prompt is torch.                                                                                 # FABLE-REVIEW
     read_world(steps) -> (E, 3, h, w) upright world-view frames of the source demo at its native steps, or None (no
     world view: has_world False, a loud warning once); None reader = no world view (world_image masked). The block never
-    carries simulator labels at evaluation (eval_run records them separately: label_record)."""
+    carries simulator labels at evaluation (eval_run records them separately: label_record).
+    v11.1b events: the gripper-event rule dict(rule, open_frac, min_dwell) = ksp11.config.event_config(encoder config);
+    None (tools/ksp/eval_run.py passes none) = the rule make_engine registered from the evaluated policy (eval_events),
+    so training and evaluation detect events with one rule; the block records it (event_rule)."""
     uid = prompt_uid if prompt_uid is not None else getattr(accessor, 'episode_uid', None)
     if uid is None:
         raise ValueError('attach_keyframes needs the prompt episode uid (seed of the random control candidates)')
@@ -392,7 +455,8 @@ def attach_keyframes(prompt_dict: dict, accessor, *, chunk_n: int, delta: float,
         return got
     blk = keyframe_block(qpos, read, delta=delta, seed=block_seed(None, uid), src_map=src, chunk_n=chunk_n,
                          n_max=n_max, world_key=world_key, wrist_key=wrist_key, read_wrist=read_wrist,
-                         frame_shape=shape[-3:], command=command, read_world=None if read_world is None else read_w)
+                         frame_shape=shape[-3:], command=command, read_world=None if read_world is None else read_w,
+                         events=eval_events(events))
     out = dict(prompt_dict)
     out['metadata'] = dict(prompt_dict.get('metadata') or {}, **{KF_META: _like(blk, ref)})
     return out
@@ -504,8 +568,14 @@ def peek_checkpoint(checkpoint) -> dict:
 
 def make_engine(runner, policy, **kwargs):
     """The ksp10 rollout engine (ksp9 recorder: world view per control step, v9 trace; + res['ksp10']) + res['ksp11'] =
-    summarize_trace11(t, rows, b) per trial (mirror of ksp10.eval.make_engine)."""
+    summarize_trace11(t, rows, b) per trial (mirror of ksp10.eval.make_engine).
+    v11.1b: registers the policy's gripper-event rule (its encoder's ksp11_cfg, ksp11.config.event_config) for the
+    ksp11_kf blocks eval_run builds afterwards (attach_keyframes without events): one rule for training and evaluation
+    without an eval_run change. A policy without a ksp11 encoder config leaves the registry alone.   # FABLE-REVIEW"""
     from ksp10 import eval as k10e
+    cfg = getattr(getattr(policy, 'obs_encoder', None), 'ksp11_cfg', None)
+    if isinstance(cfg, dict) and 'kf_event_rule' in cfg:
+        set_eval_events(C.event_config(cfg))
     engine = k10e.make_engine(runner, policy, **kwargs)
     inner = engine.run_batch
 
@@ -523,7 +593,8 @@ def make_engine(runner, policy, **kwargs):
 
 
 __all__ = ['KF_META', 'WIDTH_KEY', 'WORLD_KEY', 'WRIST_KEY', 'LABEL_FIELDS', 'CORR_PREFIX', 'warn_once',
-           'labels_module', 'source_events', 'block_seed', 'source_chunk_map', 'resize_bilinear', 'world_like_prompt',
+           'labels_module', 'source_events', 'EVENTS_V110', 'events_dict', 'set_eval_events', 'eval_events',
+           'block_seed', 'source_chunk_map', 'resize_bilinear', 'world_like_prompt',
            'world_frames', 'default_chunk_frames', 'label_fields', 'keyframe_block', 'kf_summary', 'SourceAccessor',
            'source_accessor', 'attach_keyframes', 'prompt_chunk_frames', 'label_record', 'assert_no_label_inputs',
            'choose_state_key', 'check_target', 'peek_checkpoint', 'make_engine', 'summarize_trace11',

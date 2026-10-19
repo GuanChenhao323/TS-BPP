@@ -5,8 +5,12 @@ prompt['metadata']['ksp11_kf'] = ksp11.keyframes.pack_events dict, built by ksp1
 as the evaluation side (ksp11.eval.attach_keyframes), so training and evaluation detect events and pack them identically:
     steps / src_chunk / kind / valid (8,)  gripper close / open onsets of the SOURCE demo (the prompt's own episode,
                                            un-augmented): replay key `gripper_states` (T, 2) finger qpos -> opening
-                                           width q0 - q1 -> oracle_events hysteresis kf_grip_delta; steps in the
-                                           source demo's (R1 logical) timeline; events beyond 8 dropped in time order
+                                           width q0 - q1 -> the encoder's kf_event_rule (v11_1: keyframes.
+                                           gripper_events_v111 with kf_grip_open_frac / kf_grip_min_dwell; v11_0: the
+                                           oracle_events hysteresis kf_grip_delta); steps in the source demo's (R1
+                                           logical) timeline; events beyond 8 dropped in time order
+    event_rule (4,) float64                v11.1b: the rule the events were detected with (keyframes.event_rule_record;
+                                           the encoder refuses a block whose rule is not its own)
     agentview / wrist (8, 3, H, W) float32 native frames at those steps, read through the prompt sampler's replay
                                            arrays (sample_prompting_data; canonical_256 after ksp9's image-root swap,
                                            the R1 logical -> stored frame map of the replay view) and decoded by the
@@ -35,14 +39,19 @@ Batch additions with labels_root (per QUERY row, the R1 rows of ksp9_query):
                                                row's LAST current frame (logical t + query_frame_offset, clamped to the
                                                segment: ksp9's rule for the query world images); NaN = missing / invisible
     ksp11_corr_vis (B, n_obj_max) bool         visible
+    ksp11_corr_px_dst (B, n_obj_max, 2) float32 / ksp11_corr_vis_dst (B, n_obj_max) bool   v11.1b: the same at each
+                                               object's NEXT REST from that frame (tools/ksp11/labels.py
+                                               DemoLabels.px_dst_at, corr_rest_window / corr_rest_eps): the destination
+                                               target of release / transit_end candidates (corr_dst_target next_rest)
     Object order = the task's obj_names order of the label files (the prompt demo's; every query demo of the batch must
     agree, else ValueError); n_obj_max = the batch maximum (padding NaN / False). The names never enter the batch: they
     are the dataset attribute ksp11_obj_names {task name: [names]}.
 The block's tensors have no batch dim; ksp9's __getitem__ adds it (add_batch_dim) like every prompt entry -> (1, 8, ...).
 No torch random number is drawn here, so the batch stream is exactly the ksp9 dataset's (the L2 regression compares the
 two on the same batches).
-Knobs: self.cfg9['ksp11'] (set by ksp11.workspace.data_config from the resolved encoder config: kf_grip_delta,
-kf_random, kf_wrist, world_key, wrist_key, n_kf_max, slow) + labels_root (from cfg.ksp9_data.ksp11_labels_root, i.e.
+Knobs: self.cfg9['ksp11'] (set by ksp11.workspace.data_config = ksp11_data_entry of the resolved encoder config:
+kf_grip_delta, kf_random, kf_wrist, world_key, wrist_key, n_kf_max, slow; v11.1b kf_event_rule, kf_grip_open_frac,
+kf_grip_min_dwell, corr_rest_window, corr_rest_eps) + labels_root (from cfg.ksp9_data.ksp11_labels_root, i.e.
 self.cfg9['ksp11_labels_root'], which tools/ksp11/train_ksp11.py --labels-root writes); slow off -> no block (the encoder
 never reads it) and no label keys. Set `data_config` (class attribute) through ksp11.workspace before construction,
 exactly as ksp9.
@@ -69,15 +78,24 @@ except ImportError as _exc:             # CPU tests: the pure helpers stay impor
 SRC_META = 'ksp9_src_chunk'
 LABELS_ROOT_KEY9 = 'ksp11_labels_root'   # cfg.ksp9_data key (the workspace copies cfg.ksp9_data into the data config)
 CORR_PX, CORR_VIS = 'ksp11_corr_px', 'ksp11_corr_vis'
+CORR_PX_DST, CORR_VIS_DST = 'ksp11_corr_px_dst', 'ksp11_corr_vis_dst'      # v11.1b: the objects' next-rest pixels
 
 
 # ------------------------------------------------------------------------------------------------ configuration
+def ksp11_data_entry(enc: dict) -> dict:
+    """The 'ksp11' entry of the data config of a RESOLVED encoder config (ksp11.config.resolve): what
+    ksp11.workspace.data_config writes - one source of truth for the event detection and the label rows the encoder
+    expects (v11.1b: kf_event_rule / kf_grip_open_frac / kf_grip_min_dwell, corr_rest_window / corr_rest_eps)."""
+    return dict(kf_grip_delta=float(enc['kf_grip_delta']), kf_random=int(enc['kf_random']), kf_wrist=enc['kf_wrist'],
+                world_key=enc['world_key'], wrist_key=enc['ego_key'], n_kf_max=int(KF.N_KF_MAX), slow=enc['slow'],
+                kf_event_rule=str(enc['kf_event_rule']), kf_grip_open_frac=float(enc['kf_grip_open_frac']),
+                kf_grip_min_dwell=int(enc['kf_grip_min_dwell']), corr_rest_window=int(enc['corr_rest_window']),
+                corr_rest_eps=float(enc['corr_rest_eps']))
+
+
 def ksp11_data_defaults() -> dict:
     """The 'ksp11' entry of the data config from DEFAULT_KSP11 (= ksp11.workspace.data_config of a default encoder)."""
-    cfg = C.DEFAULT_KSP11
-    return dict(kf_grip_delta=float(cfg['kf_grip_delta']), kf_random=int(cfg['kf_random']), kf_wrist=cfg['kf_wrist'],
-                world_key=cfg['world_key'], wrist_key=cfg['ego_key'], n_kf_max=int(KF.N_KF_MAX), slow=cfg['slow'],
-                labels_root=None)
+    return dict(ksp11_data_entry(C.DEFAULT_KSP11), labels_root=None)
 
 
 def ksp11_data_config(user: Optional[dict]) -> dict:
@@ -99,6 +117,17 @@ def ksp11_data_config(user: Optional[dict]) -> dict:
         raise ValueError('ksp11 data needs kf_grip_delta > 0 and n_kf_max >= 1')
     if out['world_key'] == out['wrist_key']:
         raise ValueError('ksp11 data: the wrist camera must differ from the world camera')
+    # v11.1b: the event rule (keyframes' own range checks) and the next-rest label parameters
+    if out['kf_event_rule'] not in KF.EVENT_RULES:
+        raise ValueError(f"ksp11 data kf_event_rule must be one of {KF.EVENT_RULES}, got {out['kf_event_rule']!r}")
+    _, out['kf_grip_open_frac'], out['kf_grip_min_dwell'], _ = KF._event_args(
+        out['kf_grip_delta'], out['kf_grip_open_frac'], out['kf_grip_min_dwell'], KF.OPEN_ONSET_WINDOW)
+    win, eps = out['corr_rest_window'], out['corr_rest_eps']
+    if isinstance(win, bool) or int(win) != win or int(win) < 1:
+        raise ValueError(f'ksp11 data corr_rest_window must be an integer >= 1, got {win!r}')
+    if isinstance(eps, bool) or not float(eps) > 0:
+        raise ValueError(f'ksp11 data corr_rest_eps must be > 0, got {eps!r}')
+    out['corr_rest_window'], out['corr_rest_eps'] = int(win), float(eps)
     root = out['labels_root']
     if root is not None and (not isinstance(root, str) or not root.strip()):
         raise ValueError(f'ksp11 data labels_root must be None or a directory path, got {root!r}')
@@ -257,7 +286,8 @@ def training_keyframes(ds, prompt: dict, prompt_index: int, rng: Optional[np.ran
                           chunk_n=chunk_n, n_max=int(c['n_kf_max']), world_key=c['world_key'],
                           wrist_key=c['wrist_key'], read_wrist=c['kf_wrist'] != 'none',
                           frame_shape=tuple(int(x) for x in ref.shape[-3:]), command=command, read_world=read_world,
-                          labels=labels, label_index=label_index, chunk_frames=None if frames is None else _np1(frames))
+                          labels=labels, label_index=label_index, chunk_frames=None if frames is None else _np1(frames),
+                          events=C.event_config(c))
 
 
 def query_rows(ds, query_index) -> np.ndarray:
@@ -268,13 +298,19 @@ def query_rows(ds, query_index) -> np.ndarray:
 
 
 def query_corr_labels(trip, episode_uids, lengths, offset: int, load: Callable, stored: Optional[Callable],
-                      names: Sequence[str], prompt_uid: Optional[str] = None) -> Tuple[np.ndarray, np.ndarray]:
-    """(ksp11_corr_px (B, n_obj_max, 2) float32, ksp11_corr_vis (B, n_obj_max) bool) of the query rows trip (B, 3) =
-    (t, episode, segment): the agentview pixels / visibility of every object at the row's LAST current frame = logical
-    min(t + offset, segment length - 1) (ksp9's rule for the query world images), mapped to the stored frame by
-    stored(uid, logical) (None = identity) -> labels.px_at (NaN where invisible / missing). load(uid) -> DemoLabels
-    (FileNotFoundError naming the uid). names: the prompt demo's (the task's) obj_names order; a query demo with another
-    order is a ValueError (no silent re-indexing). n_obj_max = the batch maximum (padding NaN / False).  # FABLE-REVIEW"""
+                      names: Sequence[str], prompt_uid: Optional[str] = None, *, rest_window: Optional[int] = None,
+                      rest_eps: Optional[float] = None) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(ksp11_corr_px (B, n_obj_max, 2) float32, ksp11_corr_vis (B, n_obj_max) bool, ksp11_corr_px_dst (B, n_obj_max, 2)
+    float32, ksp11_corr_vis_dst (B, n_obj_max) bool) of the query rows trip (B, 3) = (t, episode, segment): the
+    agentview pixels / visibility of every object at the row's LAST current frame = logical min(t + offset, segment
+    length - 1) (ksp9's rule for the query world images), mapped to the stored frame s by stored(uid, logical) (None =
+    identity) -> labels.px_at(s) (NaN where invisible / missing); v11.1b the _dst rows = labels.px_dst_at(s, window =
+    rest_window, eps = rest_eps) = each object's pixel at its NEXT REST from s (where a carried object will be put down;
+    defaults: DEFAULT_KSP11 corr_rest_window / corr_rest_eps). load(uid) -> DemoLabels (FileNotFoundError naming the
+    uid). names: the prompt demo's (the task's) obj_names order; a query demo with another order is a ValueError (no
+    silent re-indexing). n_obj_max = the batch maximum (padding NaN / False), the same for all four rows. # FABLE-REVIEW"""
+    window = int(C.DEFAULT_KSP11['corr_rest_window'] if rest_window is None else rest_window)
+    eps = float(C.DEFAULT_KSP11['corr_rest_eps'] if rest_eps is None else rest_eps)
     trip = np.asarray(trip, np.int64).reshape(-1, 3)
     names = [str(x) for x in names]
     lengths = np.asarray(lengths, np.int64).reshape(-1)
@@ -287,14 +323,15 @@ def query_corr_labels(trip, episode_uids, lengths, offset: int, load: Callable, 
                              f'that of the prompt demo {prompt_uid!r} {names} (same task; tools/ksp11/labels.py check)')
         cur = min(int(t) + int(offset), int(lengths[int(seg)]) - 1)
         s = cur if stored is None else int(np.asarray(stored(uid, [cur]), np.int64).reshape(-1)[0])
-        rows.append(lab.px_at(s))
-    n_max = max([len(names)] + [len(v) for _, v in rows])
+        rows.append(lab.px_at(s) + lab.px_dst_at(s, window=window, eps=eps))
+    n_max = max([len(names)] + [len(v) for _, v, _, _ in rows])
     px = np.full((len(rows), n_max, 2), np.nan, np.float32)
     vis = np.zeros((len(rows), n_max), bool)
-    for b, (p, v) in enumerate(rows):
-        px[b, :len(v)] = p
-        vis[b, :len(v)] = v
-    return px, vis
+    px_dst, vis_dst = px.copy(), vis.copy()
+    for b, (p, v, pd, vd) in enumerate(rows):
+        px[b, :len(v)], vis[b, :len(v)] = p, v
+        px_dst[b, :len(vd)], vis_dst[b, :len(vd)] = pd, vd
+    return px, vis, px_dst, vis_dst
 
 
 # ------------------------------------------------------------------------------------------------ dataset (server)
@@ -352,7 +389,8 @@ if _KSP9Dataset is not None:
                                             f'under {root} (e.g. {missing[:3]}); tools/ksp11/labels.py check')
                 self._ksp11_root = str(root)
                 print(f'KSP11Dataset: simulator labels from {root} ({len(uids)} episodes): block obj_idx / '
-                      f'obj_pos_chunks / ee_pos_chunks / n_obj, batch {CORR_PX} / {CORR_VIS}', flush=True)
+                      f'obj_pos_chunks / ee_pos_chunks / n_obj, batch {CORR_PX} / {CORR_VIS} / {CORR_PX_DST} / '
+                      f'{CORR_VIS_DST}', flush=True)
             elif root is not None:
                 _loud(f'KSP11Dataset: labels_root {root} ignored (slow off)')                    # FABLE-REVIEW
 
@@ -395,10 +433,13 @@ if _KSP9Dataset is not None:
             if item is None or item['names'] is None:
                 raise RuntimeError('KSP11Dataset: the prompt of this batch carried no labels (ksp9 _prompt not called?)')
             trip = query_rows(self, batch['metadata']['ksp_query_index'])
-            px, vis = query_corr_labels(trip, self._episode_uids, self.dataset.replay_buffer.task_lengths,
-                                        int(self.cfg9.get('query_frame_offset', 0)), self._ksp11_labels,
-                                        self.ksp11_stored_index, item['names'], prompt_uid=item['uid'])
+            px, vis, px_dst, vis_dst = query_corr_labels(
+                trip, self._episode_uids, self.dataset.replay_buffer.task_lengths,
+                int(self.cfg9.get('query_frame_offset', 0)), self._ksp11_labels, self.ksp11_stored_index,
+                item['names'], prompt_uid=item['uid'], rest_window=int(self.cfg11['corr_rest_window']),
+                rest_eps=float(self.cfg11['corr_rest_eps']))
             batch[CORR_PX], batch[CORR_VIS] = torch.as_tensor(px), torch.as_tensor(vis)
+            batch[CORR_PX_DST], batch[CORR_VIS_DST] = torch.as_tensor(px_dst), torch.as_tensor(vis_dst)
             self.ksp11_obj_names[str(batch['metadata']['task_name'])] = list(item['names'])
             return batch
 else:
@@ -408,7 +449,8 @@ else:
         raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
-__all__ = ['SRC_META', 'LABELS_ROOT_KEY9', 'CORR_PX', 'CORR_VIS', 'ksp11_data_defaults', 'ksp11_data_config',
+__all__ = ['SRC_META', 'LABELS_ROOT_KEY9', 'CORR_PX', 'CORR_VIS', 'CORR_PX_DST', 'CORR_VIS_DST', 'ksp11_data_entry',
+           'ksp11_data_defaults', 'ksp11_data_config',
            'ksp11_user_config', 'segment_bounds', 'source_lowdim', 'source_command', 'native_raw_frames',
            'decode_like_prompt', 'prompt_episode_uid', 'stored_index', 'training_keyframes', 'query_rows',
            'query_corr_labels', 'KSP11Dataset']

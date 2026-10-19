@@ -123,6 +123,34 @@ def test_corr_targets():
         SP.corr_targets(obj, px[0], vis[0])
 
 
+def test_corr_targets_dst_by_candidate_kind():
+    """v11.1b corr_dst_target next_rest: destination columns (release / transit_end) from the next-rest rows, the
+    others from the current rows; dst None / all False = corr_targets exactly (the v11.1 targets)."""
+    g = np.random.default_rng(4)
+    px = g.uniform(20.0, 236.0, size=(3, 2, 2))
+    vis = np.ones((3, 2), bool)
+    px_dst = g.uniform(20.0, 236.0, size=(3, 2, 2))
+    vis_dst = np.array([[True, True], [False, True], [True, True]])
+    obj = np.array([0, 0, 1, -1])                       # e.g. grasp, release (same object), transit_end, random
+    dst = np.array([False, True, True, False])
+    for ci in (448, 224):
+        cur, nxt = SP.corr_targets(obj, px, vis, ci), SP.corr_targets(obj, px_dst, vis_dst, ci)
+        t = SP.corr_targets_dst(obj, dst, px, vis, px_dst, vis_dst, ci)
+        assert t.dtype == np.int64 and t.shape == (3, 4)
+        assert np.array_equal(t[:, ~dst], cur[:, ~dst]) and np.array_equal(t[:, dst], nxt[:, dst])
+        assert t[1, 1] == -1 and t[1, 0] >= 0 and (t[:, 3] == -1).all()          # invisible at its rest; no object
+        assert not np.array_equal(t[:, 1], cur[:, 1])                           # the release follows the destination
+        assert np.array_equal(SP.corr_targets_dst(obj, None, px, vis, corr_input=ci), cur)
+        assert np.array_equal(SP.corr_targets_dst(obj, np.zeros(4, bool), px, vis, None, None, ci), cur)
+    kw = dict(crop_size=200, model=224)
+    assert np.array_equal(SP.corr_targets_dst(obj, dst, px, vis, px_dst, vis_dst, 448, **kw)[:, dst],
+                          SP.corr_targets(obj, px_dst, vis_dst, 448, **kw)[:, dst])
+    with pytest.raises(ValueError, match='next-rest rows'):
+        SP.corr_targets_dst(obj, dst, px, vis, None, None)
+    with pytest.raises(ValueError, match='dst mask'):
+        SP.corr_targets_dst(obj, dst[:3], px, vis, px_dst, vis_dst)
+
+
 def test_spatial_imports_without_torch_only_the_torch_classes_refuse():
     try:
         import torch  # noqa: F401

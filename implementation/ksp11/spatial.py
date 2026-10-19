@@ -21,7 +21,8 @@ prepare_corr            the explicit path's frames: the DETERMINISTIC eval trans
 grid_pool / patch_centres / sinusoidal_2d    2 x 2 average pooling 14 x 14 -> 7 x 7; patch centres in [0, 1]^2; the
                         fixed 2-D sine-cosine embedding (numpy twins in ksp11.keyframes).
 Pure geometry (numpy, importable WITHOUT torch: the label side uses it too): center_crop_box, corr_coords_of_pixel /
-pixel_of_corr_coords (exact inverse), patch_of_pixel / pixel_of_patch, corr_targets. Coordinates are continuous EDGE
+pixel_of_corr_coords (exact inverse), patch_of_pixel / pixel_of_patch, corr_targets (+ corr_targets_dst, v11.1b: the
+destination kinds' targets from the next-rest rows). Coordinates are continuous EDGE
 coordinates (pixel column j covers u in [j, j + 1), centre j + 0.5; origin top-left; u = column, v = row) in the
 upright 256 label frame (runbook: the sidecar's agentview projection, flipped like the dataset's agentview_rgb), the
 convention of robosuite's intrinsics (principal point W / 2) and of torch's align_corners=False resizes. The chain:
@@ -376,6 +377,27 @@ def corr_targets(obj_of_cand, px, vis, corr_input: int = 448, crop_ratio: float 
     return out
 
 
+def corr_targets_dst(obj_of_cand, dst, px, vis, px_dst=None, vis_dst=None, corr_input: int = 448,
+                     crop_ratio: float = CROP_RATIO, *, crop_size: Optional[int] = None, n_obj: Optional[int] = None,
+                     src: int = LABEL_FRAME, model: int = MODEL_FRAME) -> np.ndarray:
+    """v11.1b aux-loss targets by candidate kind (corr_dst_target next_rest): the columns with dst True (the destination
+    kinds keyframes.DST_KINDS = release / transit_end) from the rows' next-rest pixels (px_dst, vis_dst: the object
+    where it will be put down), the other columns from the current pixels (px, vis) - corr_targets twice, merged by the
+    column mask. dst None (corr_dst_target current) or all False -> corr_targets(obj, px, vis) exactly. (B, C) int64."""
+    kw = dict(crop_size=crop_size, n_obj=n_obj, src=src, model=model)
+    tgt = corr_targets(obj_of_cand, px, vis, corr_input, crop_ratio, **kw)
+    if dst is None:
+        return tgt
+    m = _as_np(dst, bool).reshape(-1)
+    if len(m) != tgt.shape[1]:
+        raise ValueError(f'dst mask of {len(m)} candidates for {tgt.shape[1]} targets')
+    if not m.any():
+        return tgt
+    if px_dst is None or vis_dst is None:
+        raise ValueError('destination candidates need the next-rest rows px_dst / vis_dst (corr_dst_target next_rest)')
+    return np.where(m[None], corr_targets(obj_of_cand, px_dst, vis_dst, corr_input, crop_ratio, **kw), tgt)
+
+
 def grid_pool(tokens: torch.Tensor, grid: int = KF.GRID_POOL) -> torch.Tensor:
     """(B, G^2, C) square grid -> (B, grid^2, C) by average pooling of the (G / grid) x (G / grid) blocks."""
     B, P, Cc = tokens.shape
@@ -401,4 +423,5 @@ def sinusoidal_2d(grid: int, dim: int, device=None) -> torch.Tensor:
 __all__ = ['TIMM_NAMES', 'TIMM_DINOV3_MIN', 'WEIGHTS_ENV', 'WEIGHT_FILES', 'resolve_weights', 'build_timm_model',
            'input_sizes', 'FrozenSpatialBackbone', 'prepare', 'prepare_corr', 'eval_crop_size', 'grid_pool',
            'patch_centres', 'sinusoidal_2d', 'LABEL_FRAME', 'MODEL_FRAME', 'CROP_RATIO', 'center_crop_box',
-           'corr_coords_of_pixel', 'pixel_of_corr_coords', 'patch_of_pixel', 'pixel_of_patch', 'corr_targets']
+           'corr_coords_of_pixel', 'pixel_of_corr_coords', 'patch_of_pixel', 'pixel_of_patch', 'corr_targets',
+           'corr_targets_dst']
