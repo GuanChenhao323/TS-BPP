@@ -59,7 +59,7 @@ encoder:
   kf_event_rule: v11_1
   kf_grip_open_frac: 0.5
   kf_grip_min_dwell: 10
-  footprint_rule: v11_1b
+  footprint_rule: v11_1c
   footprint_tau_hold: 2.0
   corr_dst_frame: run_start
   corr_dst_target: next_rest

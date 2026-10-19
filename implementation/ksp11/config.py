@@ -17,7 +17,7 @@ of the v11.0 readout apply).
 v11.1b (Fable 2026-10-19 after D3', brief M2 + amendment; V11B_KEYS): kf_event_rule v11_1 (default) | v11_0 with
 kf_grip_open_frac / kf_grip_min_dwell (keyframes.gripper_events_v111: a release needs a re-open by open_frac of the
 grasp's opening, re-grip / bounce pairs closer than min_dwell native steps are dropped; v11_0 = the zig-zag hysteresis
-of v11.0 / v11.1); footprint_rule v11_1b (default) | v11_1 | v11_0 with footprint_tau_hold (grasp / release footprints
+of v11.0 / v11.1); footprint_rule v11_1c (default) | v11_1b | v11_1 | v11_0 with footprint_tau_hold (grasp / release footprints
 from their own gripper hold instead of the nearest transit run); corr_dst_frame run_start (default) | event (the
 correspondence key frame of release / transit_end: the prompt frame from before the object arrives); corr_dst_target
 next_rest (default) | current with corr_rest_window / corr_rest_eps (their auxiliary target: the object's next-rest
@@ -95,7 +95,8 @@ V11_SWITCHES: Dict = dict(
                                    # filter) | 'v11_0' = the zig-zag hysteresis (oracle_events, kf_grip_delta)
     kf_grip_open_frac=0.5,         # v11_1: a release must re-open by this fraction of (plateau - grasp width), [0, 1]
     kf_grip_min_dwell=10,          # v11_1: drop adjacent opposite events whose onsets are < 10 native steps apart (0 = off)
-    footprint_rule='v11_1b',       # grasp / release footprints from their own gripper hold ('v11_1' = the nearest transit
+    footprint_rule='v11_1c',       # v11_1c: the run inside the event's hold (sharp F_early / F_late), else the hold's own
+                                   # change rows (v11_1b = always the hold rows; 'v11_1' = the nearest transit
                                    # run, keyframes.footprint_source | 'v11_0' = v11.0, forced under corr: learned)
     footprint_tau_hold=2.0,        # v11_1b: decay (chunks) of the hold weights towards its start (grasp) / end (release)
     corr_dst_frame='run_start',    # release / transit_end key frame = the prompt frame of the hold's grasp chunk / the
@@ -116,7 +117,7 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        corr=('frozen', 'learned_aux', 'learned'), corr_input=(224, 448), corr_key_view=('world', 'raw'),
                        corr_omega=('soft', 'hard'), matcher_init=('zero_residual', 'default'),
                        readout_gate_input=('off', 'on'),
-                       kf_event_rule=('v11_1', 'v11_0'), footprint_rule=('v11_1b', 'v11_1', 'v11_0'),
+                       kf_event_rule=('v11_1', 'v11_0'), footprint_rule=('v11_1c', 'v11_1b', 'v11_1', 'v11_0'),
                        corr_dst_frame=('run_start', 'event'), corr_dst_target=('next_rest', 'current'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches

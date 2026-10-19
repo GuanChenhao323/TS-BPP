@@ -497,7 +497,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         slow = self.ksp11_slow
         obs = prompt['obs']
         sel = KF.corr_order(cands)
-        key_ch = KF.corr_key_chunks(cands, sel, phase, self.corr_dst_frame)            # (C_e,) -1 = own frame
+        key_ch = KF.corr_key_chunks(cands, sel, phase, self.corr_dst_frame,
+                                    footprint_rule=self.footprint_rule)             # (C_e,) -1 = own frame
         world = self._world_frames(prompt, n, hw, dev) if self.corr_world else None
         nat_world = blk['agentview_world'] if self.corr_world else None
         imgs, used = [], []

@@ -316,7 +316,7 @@ def patch_change_norms(Wp) -> np.ndarray:
     return np.linalg.norm(X[1:] - X[:-1], axis=-1)
 
 
-FOOTPRINT_MODES = ('v11_1b', 'v11_1', 'v11_0')     # v11.1b footprint_rule (corr: learned forces v11_0)
+FOOTPRINT_MODES = ('v11_1c', 'v11_1b', 'v11_1', 'v11_0')   # footprint_rule: v11_1c (default, D3'') | v11_1b | v11_1 | v11_0
 TAU_HOLD = 2.0                          # v11.1b footprint_tau_hold (chunks): decay of the hold-based native footprints
 HOLD_LOOKBACK = 3                       # chunks: a release without an open hold starts its hold at max(c_r - 3, 0)
 DST_KINDS = ('release', 'transit_end')            # v11.1b: candidates whose correspondence is the DESTINATION
@@ -373,7 +373,7 @@ def _cand_index(c, cands: Sequence[dict]) -> int:
 
 
 def corr_key_chunk(c, cands: Sequence[dict], runs: Sequence[Tuple[int, int]], mode: str = 'run_start', *,
-                   holds: Optional[List[dict]] = None) -> Optional[int]:
+                   holds: Optional[List[dict]] = None, footprint_rule: str = 'v11_1c') -> Optional[int]:
     """v11.1b corr_dst_frame: the PROMPT chunk whose 1 Hz (world) frame is the correspondence key frame of candidate c
     (a dict of cands or its index), or None = the candidate's own frame as before (native: its event frame; others:
     their chunk's frame). mode 'event' -> None for every candidate (v11.1). mode 'run_start' (Fable's amendment): a
@@ -396,15 +396,21 @@ def corr_key_chunk(c, cands: Sequence[dict], runs: Sequence[Tuple[int, int]], mo
         holds = hold_pairs(cands, 1 + max(int(x['chunk']) for x in cands))
     for h in holds:
         if h['release'] == j:
+            if footprint_rule == 'v11_1c':            # the run inside the hold (the one the footprint uses): its start
+                t = run_in_hold('release', h, runs)   # (as transit_end does; D3''); none -> the hold's grasp chunk
+                if t is not None:
+                    return int(runs[int(t)][0])
             return int(h['c_g'])
     return None
 
 
-def corr_key_chunks(cands: Sequence[dict], sel, phase, mode: str = 'run_start') -> np.ndarray:
+def corr_key_chunks(cands: Sequence[dict], sel, phase, mode: str = 'run_start', *,
+                    footprint_rule: str = 'v11_1c') -> np.ndarray:
     """(len(sel),) int64 corr_key_chunk of the selected candidates (corr_order), -1 = None (own frame)."""
     runs = transit_runs(phase)
     holds = hold_pairs(cands, len(np.asarray(phase).reshape(-1)))
-    out = [corr_key_chunk(int(j), cands, runs, mode, holds=holds) for j in np.asarray(sel, np.int64).reshape(-1)]
+    out = [corr_key_chunk(int(j), cands, runs, mode, holds=holds, footprint_rule=footprint_rule)
+           for j in np.asarray(sel, np.int64).reshape(-1)]
     return np.asarray([-1 if x is None else int(x) for x in out], np.int64)
 
 
@@ -444,11 +450,31 @@ def footprint_source(c: dict, runs: Sequence[Tuple[int, int]]) -> Optional[Tuple
     return (before[-1] if before else 0), 'late'
 
 
+def run_in_hold(key: str, hold: dict, runs: Sequence[Tuple[int, int]]) -> Optional[int]:
+    """v11_1c (Fable 2026-10-19 on D3'' addendum 3): the transit run a gripper event's footprint comes from, constrained
+    to the event's own hold [c_g, c_r] (a carried object moves only while held): grasp -> the FIRST run whose start s lies
+    in [c_g, c_r - 1] (the carry leaving the origin), release -> the LAST run whose end e lies in [c_g + 1, c_r] (the carry
+    arriving). The open ends exclude a run that starts AT the release chunk or ends AT the grasp chunk (a knob turn whose
+    release coincides with the next sub-task's run start, D3' trial 4). None when no run starts / ends inside the hold (a
+    knob turn, a push: the hold's own change rows are used instead).
+    The sharp F_early / F_late rows of that run replace v11_1b's hold-smeared sum: D3'' showed the smeared release footprint
+    lost the destination (p_hit 0.28 -> 0.06) while transit_end's F_late at the run start found it (0.39 -> 0.67)."""
+    c_g, c_r = int(hold['c_g']), int(hold['c_r'])
+    if key == 'grasp':                                # the carry starts strictly before the release chunk
+        inside = [t for t, (s, _) in enumerate(runs) if c_g <= s <= c_r - 1]
+        return inside[0] if inside else None
+    inside = [t for t, (_, e) in enumerate(runs) if c_g + 1 <= e <= c_r]   # and ends strictly after the grasp chunk
+    return inside[-1] if inside else None
+
+
 def footprints(Wp_change, cands: Sequence[dict], phase, floor_rel: float = 0.1, n_patches: int = 196, *,
-               mode: str = 'v11_1b', tau_hold: float = TAU_HOLD) -> np.ndarray:
+               mode: str = 'v11_1c', tau_hold: float = TAU_HOLD) -> np.ndarray:
     """(C, P) float32 world-change footprints, sum-normalised (rows sum to 1). Wp_change (n - 1, P) = row i is
     |Ep_{i+1} - Ep_i| per patch (patch_change_norms), or None (no world patches: all uniform).
-    mode 'v11_1b' (the default; Fable's amendment 2026-10-19, D3' trials 4 / 5: HSMM runs and gripper events do not
+    mode 'v11_1c' (the default; Fable on D3'' addendum 3): as 'v11_1b' but a grasp / release whose hold contains a transit
+    run start / end (run_in_hold) takes that run's sharp F_early / F_late instead of the hold-smeared sum; the smeared sum
+    stays the fallback (knob turns, pushes: no run inside the hold).
+    mode 'v11_1b' (Fable's amendment 2026-10-19, D3' trials 4 / 5: HSMM runs and gripper events do not
     always pair up, so the run-nearest rule can hand an event ANOTHER sub-task's run): transit_start / transit_end as
     'v11_1' (F_early / F_late of their own run); grasp / release from their hold's own change rows (hold_pairs,
     _hold_change with tau_hold: early changes go to the grasp, late ones to the release); first / last / random,
@@ -458,14 +484,15 @@ def footprints(Wp_change, cands: Sequence[dict], phase, floor_rel: float = 0.1, 
     NO floor (floor_rel is ignored in both v11.1 modes); a candidate without a source run, or whose source footprint
     has no change -> uniform 1 / P.
     mode 'v11_0' (corr: learned = v11.0 exactly): the v11.0 rule (_footprints_v110).
-    The function's default mode follows the config default footprint_rule (v11_1b); the encoder always passes its
+    The function's default mode follows the config default footprint_rule (v11_1c); the encoder always passes its
     footprint_rule explicitly.                                                                       # FABLE-REVIEW"""
     if mode == 'v11_0':
         return _footprints_v110(Wp_change, cands, phase, floor_rel, n_patches)
-    if mode not in ('v11_1b', 'v11_1'):
+    if mode not in ('v11_1c', 'v11_1b', 'v11_1'):
         raise ValueError(f'footprint mode must be one of {FOOTPRINT_MODES}, got {mode!r}')
     tau = float(tau_hold)
-    if mode == 'v11_1b' and not (math.isfinite(tau) and tau > 0):
+    hold_based = mode in ('v11_1c', 'v11_1b')
+    if hold_based and not (math.isfinite(tau) and tau > 0):
         raise ValueError(f'footprint tau_hold must be a finite number > 0 (chunks), got {tau_hold!r}')
     P = int(n_patches) if Wp_change is None else int(np.asarray(Wp_change).shape[1])
     C = len(cands)
@@ -483,15 +510,19 @@ def footprints(Wp_change, cands: Sequence[dict], phase, floor_rel: float = 0.1, 
         return D[rows].sum(0) if rows else None
     parts = dict(early=[change(s - 1, s) for s, _ in runs], late=[change(e - 1, e) for _, e in runs])
     hold_of: Dict[int, Tuple[str, dict]] = {}
-    if mode == 'v11_1b':
+    if hold_based:
         for h in hold_pairs(cands, len(np.asarray(phase).reshape(-1))):
             for key in ('grasp', 'release'):
                 if h[key] is not None:
                     hold_of[int(h[key])] = (key, h)
     for j, c in enumerate(cands):
-        if mode == 'v11_1b' and c['is_native']:
+        if hold_based and c['is_native']:
             key, h = hold_of[j]
-            m = _hold_change(D, key, h['c_g'], h['c_r'], tau)
+            t = run_in_hold(key, h, runs) if mode == 'v11_1c' else None
+            if t is not None:                         # v11_1c: the sharp rows of the run inside the hold
+                m = parts['early' if key == 'grasp' else 'late'][t]
+            else:                                     # v11_1b, or v11_1c without a run inside the hold
+                m = _hold_change(D, key, h['c_g'], h['c_r'], tau)
         else:
             src = footprint_source(c, runs)
             m = None if src is None else parts[src[1]][src[0]]
@@ -901,7 +932,7 @@ __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 
            'type_index', 'EVENT_RULES', 'ONSET_FRACTION', 'OPEN_ONSET_WINDOW', 'gripper_events_v111_raw', 'pair_filter',
            'gripper_events_v111', 'gripper_event_steps', 'event_rule_stats', 'event_rule_record', 'check_event_rule',
            'gripper_width', 'transit_runs', 'candidates', 'kinds_array',
-           'count_kinds', 'patch_change_norms', 'FOOTPRINT_MODES', 'TAU_HOLD', 'HOLD_LOOKBACK', 'DST_KINDS',
+           'count_kinds', 'patch_change_norms', 'FOOTPRINT_MODES', 'run_in_hold', 'TAU_HOLD', 'HOLD_LOOKBACK', 'DST_KINDS',
            'ORIGIN_KINDS', 'CORR_DST_FRAMES', 'hold_pairs', 'corr_key_chunk', 'corr_key_chunks', 'footprint_source',
            'footprints', 'footprint_hat', 'upsample_footprint', 'pool_footprints', 'budget', 'tokens_after_budget',
            'patch_centres', 'sinusoidal_2d_np', 'frac', 'select_explicit_np', 'CORR_KINDS', 'HEAT_GRID',

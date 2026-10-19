@@ -475,7 +475,7 @@ def test_footprints_v11_1b_knob_case_native_kinds_from_their_hold():
     v11_1 hands the knob release the bowl run's F_late (uniform here: no change at its rows)."""
     phase, c = knob_layout()
     D = _sparse_change(KNOB_N, ((2, 10, 1.0), (2, 11, 1.0), (9, 50, 1.0), (9, 51, 1.0), (12, 80, 1.0), (12, 81, 1.0)))
-    F = KF.footprints(D, c, phase)                                       # the default = v11_1b
+    F = KF.footprints(D, c, phase, mode='v11_1b')
     assert np.array_equal(F, KF.footprints(D, c, phase, mode='v11_1b', tau_hold=2.0))
     peak = {k: set(np.flatnonzero(np.isclose(F[idx(c, *k)], F[idx(c, *k)].max())).tolist())
             for k in (('grasp', 2), ('release', 3), ('grasp', 9), ('release', 13))}
@@ -494,11 +494,12 @@ def test_footprints_v11_1b_knob_case_native_kinds_from_their_hold():
     assert np.allclose(F1[idx(c, 'release', 3)], 1.0 / 196)            # v11_1: the bowl run's (empty) F_late
     # tau_hold: a longer memory shares more of the bowl's arrival with its grasp; a lift 3 chunks after a grasp still
     # dominates when nothing else changed earlier
-    assert KF.footprints(D, c, phase, tau_hold=10.0)[idx(c, 'grasp', 9)][80] > g9[80]
+    assert KF.footprints(D, c, phase, mode='v11_1b', tau_hold=10.0)[idx(c, 'grasp', 9)][80] > g9[80]
     lift = _sparse_change(KNOB_N, ((12, 99, 1.0),))
-    assert KF.footprints(lift, c, phase)[idx(c, 'grasp', 9)][99] == pytest.approx(1.0)
+    assert KF.footprints(lift, c, phase, mode='v11_1b')[idx(c, 'grasp', 9)][99] == pytest.approx(1.0)
     # no change inside the hold -> uniform; no world patches -> uniform
-    assert np.allclose(KF.footprints(_sparse_change(KNOB_N, ((6, 3, 1.0),)), c, phase)[idx(c, 'grasp', 2)], 1.0 / 196)
+    assert np.allclose(KF.footprints(_sparse_change(KNOB_N, ((6, 3, 1.0),)), c, phase, mode='v11_1b')[idx(c, 'grasp', 2)],
+                       1.0 / 196)
     assert np.allclose(KF.footprints(None, c, phase), 1.0 / 196)
     with pytest.raises(ValueError, match='tau_hold'):
         KF.footprints(D, c, phase, tau_hold=0.0)
@@ -511,7 +512,8 @@ def test_footprints_v11_1b_unpaired_and_unclosed_holds():
     flat = np.zeros(n, np.int64)
     c = KF.candidates(n, 20, flat, flat, np.zeros(n), [(105, 'release'), (165, 'grasp')], None, None, 0)
     D = _sparse_change(n, ((1, 5, 1.0), (3, 6, 1.0), (9, 7, 1.0), (10, 8, 1.0)))
-    F = KF.footprints(D, c, flat)
+    F = KF.footprints(D, c, flat, mode='v11_1b')
+    assert np.array_equal(F, KF.footprints(D, c, flat))                  # flat phase: no run -> v11_1c = v11_1b
     r = F[idx(c, 'release', 5)]                                          # hold (2, 5): rows 2..5 -> D_3 only
     assert r[6] == pytest.approx(1.0) and r[5] == 0.0
     g = F[idx(c, 'grasp', 8)]                                            # unclosed: (8, 11) -> rows 7..10
@@ -736,3 +738,47 @@ def test_v111_end_of_trace_release():
     w3 = w.copy()
     w3[90:96] = 0.08                                             # a full re-open at the end: the normal rule, once
     assert [k for _, k in KF.gripper_event_steps(w3, 0.01, rule='v11_1')] == ['grasp', 'release']
+
+
+def test_footprints_v11_1c_run_inside_hold_sharp_rows_else_hold_rows():
+    """Fable on D3'' addendum 3 (release at the destination 0.28 -> 0.06 under the smeared hold sum, transit_end's F_late
+    0.39 -> 0.67): v11_1c = a grasp / release whose hold contains a run start / end (strictly before the release chunk /
+    strictly after the grasp chunk) takes that run's sharp F_early / F_late; otherwise the hold rows (v11_1b). Knob layout:
+    the knob hold [2, 3] contains no run (run (3, 7) starts AT its release chunk: excluded) -> hold rows; the bowl hold
+    [9, 13] contains run (9, 13) -> F_early = D_8 + D_9, F_late = D_12 + D_13 (no bleed of the arrival into the grasp)."""
+    phase, c = knob_layout()
+    runs = KF.transit_runs(phase)
+    holds = KF.hold_pairs(c, KNOB_N)
+    assert KF.run_in_hold('grasp', holds[0], runs) is None and KF.run_in_hold('release', holds[0], runs) is None
+    assert KF.run_in_hold('grasp', holds[1], runs) == 1 and KF.run_in_hold('release', holds[1], runs) == 1
+    D = _sparse_change(KNOB_N, ((2, 10, 1.0), (2, 11, 1.0), (9, 50, 1.0), (9, 51, 1.0), (12, 80, 1.0), (12, 81, 1.0),
+                                (11, 70, 1.0)))                       # + a mid-carry change at row 11 (the path)
+    F = KF.footprints(D, c, phase)                                       # the default = v11_1c
+    assert np.array_equal(F, KF.footprints(D, c, phase, mode='v11_1c'))
+    Fb = KF.footprints(D, c, phase, mode='v11_1b')
+    for k in (('grasp', 2), ('release', 3)):                             # knob: identical to v11_1b
+        assert np.array_equal(F[idx(c, *k)], Fb[idx(c, *k)])
+    g9, r13 = F[idx(c, 'grasp', 9)], F[idx(c, 'release', 13)]
+    assert set(np.flatnonzero(g9).tolist()) == {50, 51} and np.isclose(g9.sum(), 1.0)       # F_early: rows 8, 9 only
+    assert set(np.flatnonzero(r13).tolist()) == {80, 81} and np.isclose(r13.sum(), 1.0)     # F_late: rows 12, 13 only
+    assert Fb[idx(c, 'release', 13)][70] > 0.0 and Fb[idx(c, 'grasp', 9)][70] > 0.0       # v11_1b smears the path in
+    # transit kinds and first / last / random identical in every mode
+    F1 = KF.footprints(D, c, phase, mode='v11_1')
+    for j, x in enumerate(c):
+        if not x['is_native']:
+            assert np.array_equal(F[j], F1[j]) and np.array_equal(Fb[j], F1[j]), x
+    # a run that ends after the release (the HSMM merged the carry with what follows): no run inside -> hold rows
+    ph2 = np.asarray(phase).copy()
+    ph2[13:16] = 1                                                       # run (9, 15) now ends past the release chunk 13
+    assert KF.run_in_hold('release', KF.hold_pairs(c, KNOB_N)[1], KF.transit_runs(ph2)) is None
+    F2 = KF.footprints(D, c, ph2)
+    assert np.array_equal(F2[idx(c, 'release', 13)], KF.footprints(D, c, ph2, mode='v11_1b')[idx(c, 'release', 13)])
+    # the key chunk follows the footprint's run: release(13) -> the run start 9 under v11_1c (= its c_g here), the knob
+    # release(3) -> its hold's c_g = 2 in both rules
+    assert KF.corr_key_chunk(idx(c, 'release', 13), c, runs, 'run_start', footprint_rule='v11_1c') == 9
+    assert KF.corr_key_chunk(idx(c, 'release', 3), c, runs, 'run_start', footprint_rule='v11_1c') == 2
+    c3 = KF.candidates(KNOB_N, 20, phase, np.zeros(KNOB_N, np.int64), np.zeros(KNOB_N),
+                       [(45, 'grasp'), (65, 'release'), (165, 'grasp'), (285, 'release')], None, None, 0)
+    # a release whose hold [8, 14] holds run (9, 13): key chunk = the run start 9 (v11_1c) vs the grasp chunk 8 (v11_1b)
+    assert KF.corr_key_chunk(idx(c3, 'release', 14), c3, runs, 'run_start', footprint_rule='v11_1c') == 9
+    assert KF.corr_key_chunk(idx(c3, 'release', 14), c3, runs, 'run_start', footprint_rule='v11_1b') == 8

@@ -98,12 +98,12 @@ def test_v11_1b_keys_defaults_validation_and_forcing():
     values reachable, corr: learned forcing footprint_rule / corr_dst_frame / corr_dst_target (not kf_event_rule)."""
     cfg = C.resolve({})
     assert {k: cfg[k] for k in C.V11B_KEYS} == dict(
-        kf_event_rule='v11_1', kf_grip_open_frac=0.5, kf_grip_min_dwell=10, footprint_rule='v11_1b',
+        kf_event_rule='v11_1', kf_grip_open_frac=0.5, kf_grip_min_dwell=10, footprint_rule='v11_1c',
         footprint_tau_hold=2.0, corr_dst_frame='run_start', corr_dst_target='next_rest', corr_rest_window=20,
         corr_rest_eps=0.002)
     assert set(C.V11B_KEYS) <= set(C.V11_SWITCHES) and set(C.V11B_KEYS) <= set(C.switches(cfg))
     assert (C.SWITCH_VALUES11['kf_event_rule'], C.SWITCH_VALUES11['footprint_rule']) == (('v11_1', 'v11_0'),
-                                                                                        ('v11_1b', 'v11_1', 'v11_0'))
+                                                                                        ('v11_1c', 'v11_1b', 'v11_1', 'v11_0'))
     assert (C.SWITCH_VALUES11['corr_dst_frame'], C.SWITCH_VALUES11['corr_dst_target']) == (('run_start', 'event'),
                                                                                            ('next_rest', 'current'))
     old = C.resolve(dict(C.V11_1_VALUES))                                 # the v11.1 behaviour stays reachable
