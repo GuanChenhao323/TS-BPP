@@ -492,6 +492,42 @@ from Fable / Opus (spec §2.9 revised).
 commands, GPU sets and resolved configs. Start every status reply with: Chain 7 ep L2 result (when in), Phase 1d
 progress (D1 cells done / D2a numbers), weights state, then Phase 1e.
 
+### Phase 1f — KSP v11.1 (explicit correspondence rebuilt; Fable 2026-10-19 11:40 PDT, PI-approved). Supersedes Phase 1e's Phase 1–3
+**Trigger**: this section's merge commit on `cvpr27-v10` (message starts with `runbook Phase 1f`). Read: `design/v11_spec.md`
+§2.9, worklog sections `## D (v11.1)` and `## M (v11.1)` (contracts, FABLE-REVIEW lists, what needs a GPU), the two spec-question
+lists. Code: `implementation/ksp11/` (new defaults: `corr: frozen`, `corr_input 448`, `corr_key_view world`, `corr_tau 0.05`,
+`corr_alpha 8`, `matcher_init zero_residual`, `readout_gate_input off`, `gate_init zero_weight`), `tools/ksp11/labels.py`
+(reader + `check` CLI for your `gen_k11_labels.py` output — it understands `index.json` + `ep/<sha1>.npz`), new config
+`ksp11_chain_aux.yaml` (= `ksp11_chain` with `corr: learned_aux`; prepared with `--labels-root $LABELS`). None of the v11.1
+torch code has run; expect engineering bugs (same change policy; method files are Fable's). **Checkpoints of the earlier
+v11 runs can only be evaluated with `corr: learned` in their encoder config** (the strict load says so).
+**Phase 0′ (1 GPU, ≤ 3 h).** (1) CPU + server tests (`KSP11_SPATIAL_WEIGHTS` = DINOv3; the 448 real-backbone test), ksp10 /
+ksp9 tests unchanged. (2) `k11_regression --check l2` on a fresh `ksp11_chain` (new defaults) vs the ksp10 twin — P7 must hold
+exactly (zero U-Net columns), the slow dims are non-zero. (3) 5-step smoke at ws1: peak memory at 448 (two Φ passes per
+prompt + two per step), step time vs the L2 twin (report the ratio; > 1.8× = engineering flag), `warm_start.json`, the train
+log keys `ksp11_kappa_<kind>` (now expected ABOVE the floor 1/784 for the explicit kinds), `ksp11_H_<kind>`, `ksp11_g_<kind>`,
+`corr_key_view_used` counts in the compiled info, `l_corr` = absent (no labels). (4) Eval plumbing (2 inits, `--log-attention`):
+trial json `ksp11_summary` with kappa / H / m_hard by kind, `ksp11_kf.has_world` true. (5) When the label generation finishes:
+`tools/ksp11/labels.py check --root $LABELS --from-run <a prepared Chain run> --roles train --strict` must pass; publish
+`results/K11_labels.md` (layout + the sanity figure) if not yet; then a second 5-step smoke of `ksp11_chain_aux` with
+`--labels-root $LABELS`: `corr_valid_frac` > 0.5, `l_corr` finite and falling over the 5 steps, memory. Report
+`results/K11_P0b_phase0.md`.
+**Screens (ws8 × 100, 2 ep, held-out Chain 500 / cell; reference row = V11 tanh ws8: clean 55.2 / P2 17.2 / pause 55.6 /
+D2b 56.0 / 59.6; also report vs V11zw 52.6).**
+- **Screen F** (first free 8-GPU set, right after Phase 0′ items 1–4): `ksp11_chain` (corr frozen). Evals clean, P2, pause_long,
+  D2b farthest / nearest → `k11_gate_b.py run --name V111F` and `table` with the V11 / V11zw rows; slow-path statistics
+  by kind: κ (vs floor), H, g event vs random, the m_hard spread; `results/K11_P1f_screen_F.md` as soon as clean is in.
+- **Screen A** (the next free 8-GPU set, after Phase 0′ item 5): `ksp11_chain_aux` with `--labels-root $LABELS`. Same evals →
+  `--name V111A`; plus the `l_corr` curve and `corr_valid_frac` from the train log → `results/K11_P1f_screen_A.md`.
+- Reading (Fable decides; not a stop rule): a screen is "alive" if clean ≥ 57.2 (ws8 ref + 2) AND κ of the event kinds ≥ 3× the
+  random kinds' κ; the better of F / A goes to ws6 × 7 ep (`ksp11_chain` / `ksp11_chain_aux`, `--init-checkpoint $S0_CHAIN`,
+  labels for A) without waiting for Fable if it is alive by that rule; if neither is alive, stop and report (Fable).
+**D3′** stays as specified (its τ / α / ω / key-view findings may change the defaults by a Fable commit before a screen
+launches; never change the defaults yourself). If D3′ lands after a screen started, the screen continues.
+**Free GPUs**: the Combination relational cells for BPP@256 / M0_tempo / L2 13 ep at d ∈ {0.03, 0.05, 0.08} (Phase 2 item 4,
+the mode you implemented) → `results/K11_P2_relational_baselines.md`; the plate-view evals of L2 7 ep (Phase 2 item 3) with
+your `--ksp9-world-image masked_plate` → `results/K11_P2_plate_L2.md`. Both are paper tables regardless of v11.1.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
