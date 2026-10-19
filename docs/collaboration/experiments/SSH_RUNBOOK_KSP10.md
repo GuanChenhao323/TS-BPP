@@ -478,8 +478,10 @@ from Fable / Opus (spec §2.9 revised).
 2. **Label generation for the auxiliary correspondence loss (CPU / EGL, start now; ≈ hours; needed by the v11.1 screen).**
    For every TRAINING demo of the Chain low-data plan (311 tasks × 20) and the held-out prompt demos: a sidecar with, per
    step, the 3D positions of every movable object (replay `states`, as `tools/ksp7/gen_k8_world_sidecar.py`), the EE
-   position, and the agentview projection of every object: pixel (u, v) in the canonical 256 render frame + a visibility
-   flag (inside the image). Camera matrix from robosuite for the task's agentview (constant per task; store it). Format:
+   position, and the agentview projection of every object: pixel (u, v) in the canonical 256 render frame **in the
+   upright orientation the model sees** (apply the same vertical flip the dataset applies to `agentview_rgb`; u = column,
+   v = row, float, origin top-left) + a visibility flag (inside the image). Store ALSO the 2D projection in the wrist
+   camera when the per-step wrist camera matrix is available from the replayed sim (`robot0_eye_in_hand`), else omit. Camera matrix from robosuite for the task's agentview (constant per task; store it). Format:
    one HDF5 per manifest / one npz per demo keyed by episode uid, `obj_names (n_obj)`, `obj_pos (T, n_obj, 3)`, `obj_px (T, n_obj,
    2)`, `ee_pos (T, 3)`, `camera (4, 4) + intrinsics`. Document the exact file layout in `results/K11_labels.md` with a 5-demo
    sanity figure (projected points drawn on the frames). Combination plan after Chain. Fable's data agent will read this
