@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-19 10:30 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
+最后更新：2026-10-19 12:15 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
 
 - v11 规格：`design/v11_spec.md`；实现 brief：`experiments/KSP11_IMPLEMENTATION_BRIEF.md`；代码 `implementation/ksp11/` + `tools/ksp11/`（Opus A/B/C/C2，`worklog/2026-10-18_opus_ksp11.md`）；手册：`experiments/SSH_RUNBOOK_KSP10.md` Phase 1e + ksp11 命令附录
 - v10 规格：`design/v10_spec.md`（L2 = 快通路的唯一权威）+ `design/v9_spec.md` §15.6–§15.13（Stage 0、定位器）；实现 brief：`experiments/KSP10_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP10.md`（含 Opus 的命令附录）；代码 `implementation/ksp10/`（Opus，`worklog/2026-10-17_opus_ksp10.md` 22 条 FABLE-REVIEW）
@@ -57,7 +57,13 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-19 10:30 PDT）
+## 7. 状态与待决（2026-10-19 12:15 PDT）
+- **（12:15 PDT）v11.1 代码已合入并触发（`cvpr27-v10` @ ee5cd11 → 748943d）；D3′ 通过设计（`K11_D3b_correspondence.md` + 附录）**：世界视图关键帧 + F_early/F_late 足迹 + τ 0.05 + α 8 下，
+  冻结 DINOv3 在 agentview 上定位 grasp 物体 p_hit 0.37–0.43（1 patch 内；机会 0.05；足迹 ≈ 3× 均匀），release 0.23–0.30；**448 比 224 差**（p_hit 0.31 vs 0.44，且步时 2.41×）→ `corr_input` 默认 224。
+  执行者：Screen F224（冻结，ws8 2 ep）在 0414；训练集标签（物体 3D 位置 + 像素投影，5.9 k 条）已生成，待 `check`。
+- **（12:05 PDT）v11.1b（spec §2.9b，Opus M2 在写）**：执行者发现 2/6 示范的第一个 `release` 在抓取后 1–2 chunk（再抓 / 打滑）→ 事件规则 v11_1（open 阈值相对闭合前平台 + 成对去抖）；
+  同时修 release / transit_end 的语义：关键帧改为足迹 run **起始**的世界帧（目的地到达前的样子），辅助目标改为物体**下一次静止**的像素 → 搬运时显式槽给"目的地在哪"而不是"夹爪里的物体在哪"；
+  κ 随子任务完成自然推进。F448 停（非优先）；Screen A（learned_aux）等 v11.1b 落地后在 1010 开；D3″ 离线验证并行。
 - **v11.0 两轮筛选（8 卡，2 ep）都失败，原因已定位，不是调参问题**：(1) tanh 零门 + U-Net 新列随机初始化 = 梯度死锁，慢通路从未学习（`K11_P1_screen.md`，clean 55.2 = 8 卡下的 L2）；
   (2) 改为 U-Net 新列零初始化（ControlNet 式）后慢通路有梯度，但 κ 停在均匀下限 1/49——显式对应从未形成（随机 W_in + 随机匹配器把 DINO 的相似度结构抹平，且只有
   扩散损失、没有对应监督），显式槽是噪声，网络经 g 唯一的"绝对值"通路（MLP_r 输入）把它关掉（`K11_P1_screen_zw.md`，clean 52.6，−2.6 vs 55.2）。(3) D3：冻结 DINOv3 直接
