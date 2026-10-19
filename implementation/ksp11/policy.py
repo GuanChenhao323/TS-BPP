@@ -118,6 +118,17 @@ def _rank() -> int:
     return int(os.environ.get('RANK', '0'))
 
 
+def _outer_load_strict(default=True):
+    """The `strict` argument of the outermost torch Module.load_state_dict call on the stack (EXEC-FIX), or default."""
+    import sys
+    code, f, found = torch.nn.Module.load_state_dict.__code__, sys._getframe(1), None
+    while f is not None:
+        if f.f_code is code:
+            found = f.f_locals.get('strict', found)
+        f = f.f_back
+    return default if found is None else bool(found)
+
+
 class KSP11ObsEncoder(KSP10ObsEncoder):
     """Drop-in replacement of BPP's PairPromptObsEncoder (same constructor + a `ksp11` dict)."""
 
@@ -180,6 +191,10 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         """A strict load of a v11.0 checkpoint (explicit readout ksp11_slow.readout.*) into a v11.1 encoder (the default
         corr: frozen builds ksp11_slow.corr.*), or the reverse, fails anyway; this adds the remedy to the error."""
         slow = self.ksp11_slow
+        # EXEC-FIX: torch's load_state_dict always passes strict=True to the pre-hooks (the strict check comes after,
+        # and any error_msgs entry raises even on strict=False); read the caller's strict from the outermost
+        # Module.load_state_dict frame instead (unknown -> strict, the previous behaviour).
+        strict = _outer_load_strict(default=strict)
         if not strict or slow is None:                   # a hint on strict loads only            # FABLE-REVIEW
             return
         has_v110 = any(k.startswith(prefix + 'ksp11_slow.readout.') for k in state_dict)

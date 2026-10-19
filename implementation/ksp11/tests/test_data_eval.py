@@ -920,7 +920,7 @@ def test_world_like_prompt_matches_torch_and_the_ksp9_reader_flip():
     ours = E.world_like_prompt(x, (3, 224, 224))
     ref = F.interpolate(torch.as_tensor(x).float() / 255.0, size=(224, 224), mode='bilinear',
                         align_corners=False).numpy()
-    assert np.abs(ours - ref).max() < 1e-5
+    assert np.abs(ours - ref).max() < 1e-4          # EXEC-FIX: torch computes the source index in float32 (ulp ~1.5e-5 at 255)
     pytest.importorskip('behavior_prompting')
     from ksp9.data import mask_to_image_orientation
     raw = stored_renders(T=4)
