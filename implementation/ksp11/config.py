@@ -45,7 +45,11 @@ V11_SWITCHES: Dict = dict(
     explicit_max=5,                # §2.4 grasp / release / transit_start / transit_end + one random summary
     perceiver_queries=4,           # §2.5 K_s
     perceiver_layers=2,            # §2.5
-    gate_init='zero',              # §2.5 a_1 = a_2 = 0 (tanh gates) | 'one' = constants 1 + candidate gate fixed 1
+    gate_init='zero_weight',       # §2.5 (Fable 2026-10-19, K11_P1_screen): gates fixed at 1 and the new U-Net cond
+                                   # columns (slow Z / explicit R) zero-initialised = ControlNet zero WEIGHTS: step 0 = L2
+                                   # and the slow pathway gets a gradient from step 1 | 'zero' = tanh gates a_1 = a_2 = 0
+                                   # (deadlocks: W_new and the slow pathway get no gradient) | 'one' = constants 1 +
+                                   # candidate gate fixed 1 (no zero-init of W_new)
     cand_gate='on',                # §2.2 candidate gate g_c = sigmoid(MLP_g(.) + b_g) | 'off' (g = 1)
     cand_gate_bias0=-2.0,          # §2.2 b_g initial value (KEMO negative bias)
     dual_softmax_tau=0.1,          # §2.4 tau initial value (log tau learnable)
@@ -55,7 +59,7 @@ V11_SWITCHES: Dict = dict(
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
                        spatial_backbone=('dinov3_b16', 'dinov2_b14'), matcher_rope=('on', 'off'),
-                       footprint_prior=('on', 'off'), explicit_readout=('on', 'off'), gate_init=('zero', 'one'),
+                       footprint_prior=('on', 'off'), explicit_readout=('on', 'off'), gate_init=('zero_weight', 'zero', 'one'),
                        cand_gate=('on', 'off'), kf_cross_view=('off',))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
@@ -155,8 +159,13 @@ def gates_learnable(cfg: dict) -> bool:
 
 
 def cand_gate_enabled(cfg: dict) -> bool:
-    """gate_init 'one' fixes the candidate gate at 1 as well (brief §4)."""
-    return cfg['cand_gate'] == 'on' and cfg['gate_init'] == 'zero'
+    """gate_init 'one' fixes the candidate gate at 1 as well (brief §4); 'zero' / 'zero_weight' keep it."""
+    return cfg['cand_gate'] == 'on' and cfg['gate_init'] in ('zero', 'zero_weight')
+
+
+def zero_init_new_cond(cfg: dict) -> bool:
+    """gate_init 'zero_weight' (Fable 2026-10-19): the U-Net cond Linear columns of the slow / explicit dims start at 0."""
+    return slow_enabled(cfg) and cfg['gate_init'] == 'zero_weight'
 
 
 def switches(cfg: dict) -> dict:

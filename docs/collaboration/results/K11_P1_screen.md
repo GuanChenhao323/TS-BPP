@@ -1,4 +1,4 @@
-# K11 Phase 1 — full-module 2-ep screen: clean 55.2 (neutral band), the slow pathway has NOT switched on (|γ| ≤ 0.004, candidate gate frozen at sigmoid(−2))
+# K11 Phase 1 — full-module 2-ep screen (tanh gates; superseded by the zero-weight fix, K11_P1_fix_zero_weight.md): clean 55.2 (neutral band), the slow pathway has NOT switched on (|γ| ≤ 0.004, candidate gate frozen at sigmoid(−2))
 
 SSH executor, 2026-10-19 (UTC). Runbook Phase 1e Phase 1. Gate row: `tools/ksp11/k11_gate_b.py run --name V11`
 (`$AUD/k11_P1/gate/k11_gate_b_V11.{json,md}`).
@@ -18,7 +18,7 @@ Evals: held-out Chain, `--seed 2 --n-inits 50` (500 episodes per cell), 1010 g4�
 ## Result
 | row | clean [95 % CI] | P2 (8 cm) | pause_long | D2b farthest | D2b nearest | first sub-task | success \| first |
 |---|---|---|---|---|---|---|---|
-| **V11** (2 ep, ws8) | **55.2** [51.2, 59.2] | 17.2 [14.2, 20.2] | 55.6 [51.4, 59.6] | 56.0 [52.2, 60.0] | (running) | 92.2 | 0.59 |
+| **V11** (2 ep, ws8) | **55.2** [51.2, 59.2] | 17.2 [14.2, 20.2] | 55.6 [51.4, 59.6] | 56.0 [52.2, 60.0] | 59.6 [55.6, 63.4] | 92.2 | 0.59 |
 | L2 (2 ep, ws6) | 61.2 | 20.6 | 61.0 | | | | |
 | M0_tempo (2 ep) | 60.0 | 18.6 | | | | | |
 | BPP R1@256 (2 ep) | 57.6 | 17.6 | | | | | |

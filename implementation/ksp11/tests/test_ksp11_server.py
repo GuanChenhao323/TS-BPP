@@ -315,7 +315,7 @@ def make_kf(slow, grid, d_feat=32, kinds_list=KINDS10, seed=0):
 
 @pytest.mark.parametrize('grid', [14, 7])
 def test_slow_pathway_shapes_c10_zero_gates_and_budget_branch(grid):
-    slow, cfg = _slow()
+    slow, cfg = _slow(dict(gate_init='zero'))       # legacy tanh gates
     kf = make_kf(slow, grid)
     assert kf['views'][0]['C'] == 10 and kf['views'][1]['C'] == 4 and kf['views'][0]['N_p'] == grid * grid
     assert torch.allclose(kf['g'], torch.sigmoid(torch.tensor(-2.0)).expand(10))       # b_g = -2, zero-init last layer
@@ -382,7 +382,7 @@ def test_select_explicit_matches_the_numpy_twin():
 
 # ------------------------------------------------------------------------------------------------ encoder (eval)
 def test_cond_is_l2_then_zeros_at_init_and_trace_keys():
-    v11 = _eval(build(KSP11ObsEncoder, {}))
+    v11 = _eval(build(KSP11ObsEncoder, dict(gate_init='zero')))           # legacy tanh gates
     l2 = _eval(build(KSP10ObsEncoder, l2_view()))
     l2.load_state_dict(shared_state(v11), strict=True)
     assert tuple(v11.output_shape()) == (1, 36 * D) and tuple(l2.output_shape()) == (1, 22 * D)
@@ -518,9 +518,9 @@ def test_slow_off_is_exactly_l2():
 
 # ------------------------------------------------------------------------------------------------ training
 def test_l2_regression_at_fresh_init_cond_loss_and_rng_isolation():
-    """P7 / spec §3.5: slow on, a_1 = a_2 = 0: cond = [L2 cond ; zeros], loss = L2's (U-Net cond columns copied), and
-    the global RNG stream after the step is L2's (the slow path draws from its own stream)."""
-    v11 = build(KSP11ObsEncoder, {}, p_drop=0.1)
+    """P7 / spec §3.5 (legacy gate_init zero): slow on, a_1 = a_2 = 0: cond = [L2 cond ; zeros], loss = L2's (U-Net cond
+    columns copied), and the global RNG stream after the step is L2's (the slow path draws from its own stream)."""
+    v11 = build(KSP11ObsEncoder, dict(gate_init='zero'), p_drop=0.1)
     l2 = build(KSP10ObsEncoder, l2_view(), p_drop=0.1)
     l2.load_state_dict(shared_state(v11), strict=True)
     p11, p2 = _policy(v11), _policy(l2)
@@ -546,6 +546,73 @@ def test_l2_regression_at_fresh_init_cond_loss_and_rng_isolation():
     assert int(torch.count_nonzero(conds['v11'][:, 22 * D:])) == 0
 
 
+def test_zero_weight_p7_through_zero_unet_columns():
+    """Fable 2026-10-19 fix: gates fixed at 1, the new U-Net cond columns zero-initialised. Step 0: the cond's L2 dims equal
+    L2's, its slow / explicit dims are non-zero, every U-Net cond Linear's new columns are exactly 0, and the loss and the
+    global RNG stream equal L2's."""
+    v11 = build(KSP11ObsEncoder, {}, p_drop=0.1)
+    l2 = build(KSP10ObsEncoder, l2_view(), p_drop=0.1)
+    l2.load_state_dict(shared_state(v11), strict=True)
+    p11, p2 = _policy(v11), _policy(l2)
+    assert p11.ksp11_zeroed_cond_layers > 0
+    copy_l2_unet(p2, p11)                                   # L2 columns copied, the new columns stay 0
+    extra = v11.cond_layout()['slow'] + v11.cond_layout()['explicit']
+    cl = [m for n, m in p11.model.named_modules() if n.endswith('cond_encoder.1')]
+    assert len(cl) == p11.ksp11_zeroed_cond_layers
+    assert all(float(m.weight[:, m.in_features - extra:].abs().max()) == 0.0 for m in cl)
+    conds = {}
+    for name, p in (('l2', p2), ('v11', p11)):
+        orig = p.diffusion_loss
+        p.diffusion_loss = (lambda o, nm: (lambda cond, native: (conds.__setitem__(nm, cond.detach().clone()),
+                                                                 o(cond, native))[1]))(orig, name)
+        p.train()
+    batch = _batch()
+    torch.manual_seed(7)
+    la = p2.compute_loss(batch)
+    ra = torch.rand(4)
+    torch.manual_seed(7)
+    lb = p11.compute_loss(batch)
+    rb = torch.rand(4)
+    assert torch.allclose(la, lb, rtol=1e-5, atol=0), (float(la), float(lb))
+    assert torch.equal(ra, rb)
+    assert conds['v11'].shape == (B, 36 * D) and torch.equal(conds['v11'][:, :22 * D], conds['l2'])
+    assert int(torch.count_nonzero(conds['v11'][:, 22 * D:26 * D])) > 0          # Z enters (gamma_1 = 1)
+
+
+@pytest.mark.parametrize('gate', ['zero_weight', 'zero'])
+def test_slow_pathway_gradient_after_one_update(gate):
+    """The deadlock of K11_P1_screen and its fix. Step 0: the slow pathway gets no gradient in both modes (zero_weight:
+    W_new = 0 blocks the path back; zero: tanh(a) = 0). zero_weight: W_new itself gets a gradient, and after one update of
+    W_new a second backward reaches the slow pathway (matcher tokenizer, Perceiver, candidate gate). zero: W_new gets no
+    gradient (its input is 0), so after the same update the slow pathway still gets none."""
+    enc = build(KSP11ObsEncoder, dict(gate_init=gate), p_drop=0.0)
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    extra = enc.cond_layout()['slow'] + enc.cond_layout()['explicit']
+    cl = [m for n, m in pol.model.named_modules() if n.endswith('cond_encoder.1')]
+    s = enc.ksp11_slow
+    probe = dict(queries=s.perceiver.queries, W_in=s.tokenizer.W_in.weight, gate_last=s.gate.mlp[-1].weight)   # the gate MLP last layer is zero-initialised: it is the first gate layer to get a gradient
+    batch = _batch(src_in_block=False)
+    torch.manual_seed(3)
+    pol.compute_loss(batch).backward()
+    w_new_grad = [float(m.weight.grad[:, m.in_features - extra:].abs().max()) for m in cl]
+    assert all(p.grad is None or float(p.grad.abs().max()) == 0.0 for p in probe.values())
+    with torch.no_grad():                                   # one plain SGD update of the U-Net cond Linear weights
+        for m in cl:
+            m.weight -= 1.0 * m.weight.grad
+    pol.zero_grad(set_to_none=True)
+    torch.manual_seed(3)
+    pol.compute_loss(batch).backward()
+    second = {k: (0.0 if p.grad is None else float(p.grad.abs().max())) for k, p in probe.items()}
+    if gate == 'zero_weight':
+        assert all(x > 0 for x in w_new_grad), w_new_grad
+        assert all(x > 0 for x in second.values()), second
+    else:
+        assert all(x == 0.0 for x in w_new_grad), w_new_grad
+        assert all(x == 0.0 for x in second.values()), second
+
+
 @pytest.mark.skipif(not torch.cuda.is_available(), reason='CUDA bf16 check')
 def test_l2_regression_bf16_cuda():
     v11 = build(KSP11ObsEncoder, {}, p_drop=0.1)
@@ -565,8 +632,9 @@ def test_l2_regression_bf16_cuda():
     assert abs(la - lb) / max(abs(la), 1e-12) <= 2e-2
 
 
-def test_forward_train_reaches_every_parameter_and_logs_the_diagnostics():
-    enc = build(KSP11ObsEncoder, {}, p_drop=0.1)
+@pytest.mark.parametrize('gate', ['zero_weight', 'zero'])
+def test_forward_train_reaches_every_parameter_and_logs_the_diagnostics(gate):
+    enc = build(KSP11ObsEncoder, dict(gate_init=gate), p_drop=0.1)
     pol = _policy(enc, dict(total_train_steps=100))
     pol.train()
     pol.ksp_step.fill_(50)
@@ -579,10 +647,18 @@ def test_forward_train_reaches_every_parameter_and_logs_the_diagnostics():
     assert not names, names[:10]                            # DDP: every trainable parameter is reached
     assert not any(p.requires_grad for p in enc.ksp11_spatial.parameters())
     assert not any(p.requires_grad for p in enc.ksp9_world_vit.parameters())
-    assert float(enc.ksp11_slow.a_1.grad.abs()) > 0 and float(enc.ksp11_slow.a_2.grad.abs()) > 0
+    s = enc.ksp11_slow
+    if gate == 'zero':
+        assert float(s.a_1.grad.abs()) > 0 and float(s.a_2.grad.abs()) > 0
+    else:                       # Fable 2026-10-19: no deadlock - W_new (zero at init) gets a gradient at step 0
+        extra = enc.cond_layout()['slow'] + enc.cond_layout()['explicit']
+        cl = [m for n, m in pol.model.named_modules() if n.endswith('cond_encoder.1')]
+        assert cl and all(float(m.weight[:, m.in_features - extra:].abs().max()) == 0.0 for m in cl)
+        assert all(float(m.weight.grad[:, m.in_features - extra:].abs().max()) > 0 for m in cl)
     rec = [r for r in recs if 'l_diff' in r][-1]
     assert abs(rec['loss'] - rec['l_diff']) < 1e-9                       # L_diff only
-    assert rec['ksp11_gamma_1'] == 0.0 and rec['ksp11_a_2'] == 0.0 and rec['ksp11_n_transit'] >= 0
+    g0 = 0.0 if gate == 'zero' else 1.0
+    assert rec['ksp11_gamma_1'] == g0 and rec['ksp11_a_2'] == g0 and rec['ksp11_n_transit'] >= 0
     assert 'ksp11_g_first' in rec and 'ksp11_kappa_grasp' in rec and 'ksp11_attn_grasp' in rec
     assert 'ksp11_budget' in rec and rec['ksp11_C'] >= 4
 
@@ -598,8 +674,10 @@ def test_optimizer_groups_cover_every_parameter_once():
     assert {id(p) for p in enc.ksp11_spatial.parameters()} <= set(ids)                      # frozen Phi included
     no_decay = {id(p) for g in groups if g['weight_decay'] == 0.0 for p in g['params']}
     s = enc.ksp11_slow
-    for p in (s.a_1, s.a_2, s.readout.log_tau, s.readout.alpha, s.readout.beta, s.perceiver.queries,
-              s.tokenizer.E_type.weight, s.tokenizer.E_view.weight, s.gate.mlp[-1].bias):
+    gates = (s.a_1, s.a_2) if s.gated else ()                 # zero_weight: a_1 / a_2 are constant buffers
+    assert s.gated or ('ksp11_slow.a_1' not in dict(enc.named_parameters()))
+    for p in gates + (s.readout.log_tau, s.readout.alpha, s.readout.beta, s.perceiver.queries,
+                      s.tokenizer.E_type.weight, s.tokenizer.E_view.weight, s.gate.mlp[-1].bias):
         assert id(p) in no_decay
     assert id(s.tokenizer.W_in.weight) not in no_decay
     from behavior_prompting.train_network.utils.training_utils import validate_optimizer_parameters
@@ -630,8 +708,8 @@ def test_ablation_variants_build_and_read(name):
     if name == 'gate_one':
         assert not s.gated and s.gate is None and float(extra.abs().max()) > 0
         assert 'ksp11_slow.a_1' not in dict(enc.named_parameters())
-    else:
-        assert float(extra.abs().max()) == 0.0
+    else:                        # zero_weight (default): Z / R non-zero; P7 holds through the zero U-Net cond columns
+        assert not s.gated and float(extra[:, :4 * D].abs().max()) > 0
     if name in ('no_explicit', 'synthicl'):
         assert s.readout is None and float(R.abs().max()) == 0.0 and float(s.a_2) == 0.0
     if name in ('no_footprint', 'synthicl'):
@@ -664,7 +742,11 @@ def test_warm_start_from_an_l2_like_checkpoint(tmp_path):
     assert rep['new_keys']['ksp11_slow'] > 0 and rep['new_keys']['ksp11_spatial'] > 0 and not rep['unexpected']
     assert rep['reshaped_reinitialised'] and all(k.startswith('model.') for k in rep['reshaped_reinitialised'])
     assert rep['cond_layout'] == enc.cond_layout() and rep['spatial_backbone']['weights_loaded']
-    assert not any(p.requires_grad for p in enc.ksp11_spatial.parameters()) and enc.ksp11_slow.a_1.requires_grad
+    assert not any(p.requires_grad for p in enc.ksp11_spatial.parameters())
+    assert any(p.requires_grad for p in enc.ksp11_slow.parameters())
+    extra = enc.cond_layout()['slow'] + enc.cond_layout()['explicit']
+    cl = [m for n, m in p11.model.named_modules() if n.endswith('cond_encoder.1')]
+    assert cl and all(float(m.weight[:, m.in_features - extra:].abs().max()) == 0.0 for m in cl)   # zero_weight
     sd2 = p2.state_dict()
     for k, v in p11.state_dict().items():
         if k.startswith('obs_encoder.') and not k.startswith('obs_encoder.ksp11_') and k in sd2 and hasattr(v, 'shape'):

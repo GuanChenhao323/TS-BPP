@@ -326,8 +326,9 @@ def capture_cond(policy, store: dict, name: str) -> None:
     policy.diffusion_loss = diffusion_loss
 
 
-def compare_conds(c_l2, c_v11, l2w: int, extra: int, tol: float) -> dict:
-    """L2 cond (B, l2) vs v11 cond (B, l2 + extra): the first l2 dims (max-abs relative), the rest exactly 0."""
+def compare_conds(c_l2, c_v11, l2w: int, extra: int, tol: float, tail_zero: bool = True) -> dict:
+    """L2 cond (B, l2) vs v11 cond (B, l2 + extra): the first l2 dims (max-abs relative), the rest exactly 0 (gate_init
+    zero) or only finite (zero_weight: Z / R are non-zero and enter through zero U-Net columns, checked separately)."""
     import torch
     shape_ok = (c_l2.dim() == 2 and c_v11.dim() == 2 and c_l2.shape[0] == c_v11.shape[0]
                 and int(c_l2.shape[1]) == l2w and int(c_v11.shape[1]) == l2w + extra)
@@ -338,8 +339,9 @@ def compare_conds(c_l2, c_v11, l2w: int, extra: int, tol: float) -> dict:
     rc = rel(c_l2, c_v11[:, :l2w])
     exact = bool(torch.equal(tail, torch.zeros_like(tail)))
     mx = float(tail.float().abs().max()) if tail.numel() else 0.0
+    tail_ok = exact if tail_zero else bool(torch.isfinite(tail).all())
     return dict(out, cond_rel_maxabs=rc, slow_explicit_maxabs=mx, slow_explicit_exact_zero=exact,
-                ok=bool(rc <= tol and exact))
+                ok=bool(rc <= tol and tail_ok))
 
 
 def time_loss(policy, make_batch, dev, mode: str) -> list:
@@ -400,8 +402,9 @@ def check_l2(args, run: Path, l2_run: Path, out: Path) -> dict:
     enc10 = C10.resolve(container(l2cfg, 'model.obs_encoder.ksp10'))
     view = C11.ksp10_view(enc11)
     rec.update(switches=C11.switches(enc11), ksp10_switches=C10.switches(enc10))
-    if not C11.slow_enabled(enc11) or not C11.gates_learnable(enc11):
-        problems.append(f"P7 holds for slow: on with gate_init: zero (ksp11_chain); the run has slow "
+    zero_weight = C11.zero_init_new_cond(enc11)
+    if not C11.slow_enabled(enc11) or not (C11.gates_learnable(enc11) or zero_weight):
+        problems.append(f"P7 holds for slow: on with gate_init: zero_weight / zero (ksp11_chain); the run has slow "
                         f"{enc11['slow']!r}, gate_init {enc11['gate_init']!r}")
     # FABLE-REVIEW: the twin must have the same fast path, policy / U-Net config, shape_meta and data protocol
     twin = dict(fast_path=sorted(k for k in set(view) | set(enc10) if view.get(k) != enc10.get(k)),
@@ -468,7 +471,15 @@ def check_l2(args, run: Path, l2_run: Path, out: Path) -> dict:
     rec.update(gates_at_start=[g1, g2], spatial_backbone=dict(name=sp.name, weights_file=sp.weights_file,
                                                               weights_loaded=bool(sp.weights_loaded)),
                n_ksp11_parameters=len(enc.ksp11_parameter_names()))
-    if g1 != 0.0 or g2 != 0.0:
+    if zero_weight:                                    # Fable 2026-10-19: P7 through zero U-Net cond columns
+        new_cols = {k: float(v[:, v.shape[1] - extra:].abs().max()) for k, v in p11.state_dict().items()
+                    if k.startswith('model.') and k.endswith(COND_LINEAR_SUFFIX)}
+        rec.update(new_cond_columns_maxabs=max(new_cols.values()) if new_cols else None,
+                   n_zeroed_cond_layers=int(getattr(p11, 'ksp11_zeroed_cond_layers', 0)))
+        if not new_cols or any(x != 0.0 for x in new_cols.values()):
+            problems.append(f'zero_weight: the new U-Net cond columns are not exactly 0 at the start: '
+                            f'{ {k: x for k, x in new_cols.items() if x != 0.0} }')
+    elif g1 != 0.0 or g2 != 0.0:
         problems.append(f'tanh(a_1), tanh(a_2) = {g1}, {g2} at the start (P7 needs 0, 0)')
     if not sp.weights_loaded:
         problems.append(f'the frozen spatial backbone has no weights (resolved spatial_weights = '
@@ -512,7 +523,7 @@ def check_l2(args, run: Path, l2_run: Path, out: Path) -> dict:
                     p2.compute_loss(fresh2())
                     torch.manual_seed(LOSS_SEED)
                     p11.compute_loss(fresh11())
-                ev = compare_conds(conds['l2'], conds['v11'], l2w, extra, tol)
+                ev = compare_conds(conds['l2'], conds['v11'], l2w, extra, tol, tail_zero=not zero_weight)
                 _empty(dev)
                 # (2) loss, train mode, identical torch RNG (+ the train-mode cond and the RNG stream after the step)
                 p2.train()
@@ -529,7 +540,7 @@ def check_l2(args, run: Path, l2_run: Path, out: Path) -> dict:
                     _empty(dev)
                 diag = dict(getattr(enc, '_slow_diag', None) or {})          # the v11 train step's diagnostics
                 diag.update({f'ksp11_t_{k}': v for k, v in (getattr(enc, '_t_slow', None) or {}).items()})
-                tr = compare_conds(conds['l2'], conds['v11'], l2w, extra, tol)
+                tr = compare_conds(conds['l2'], conds['v11'], l2w, extra, tol, tail_zero=not zero_weight)
                 rl = abs(la - lb) / max(abs(la), 1e-12)
                 rng_equal = len(ra) == len(rb) and all(bool(torch.equal(x, y)) for x, y in zip(ra, rb))
                 # pass = eval cond + loss (spec §3.5) AND the train-mode cond + RNG stream (P7 RNG isolation)
