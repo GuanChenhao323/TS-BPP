@@ -724,10 +724,92 @@ def test_training_keyframes_under_augmentation_and_fallbacks():
     assert np.array_equal(cmd['agentview'][0], bpp_decode(s.prepared_replay_buffer['agentview_rgb'][[120 + 61]])[0])
 
 
+def test_training_keyframes_world_view_and_labels(tmp_path):
+    """v11.1 training block: world frames of the prompt demo at its native event steps through the dataset's world
+    image reader (same orientation / size / range as its agentview frames), labels at the stored frames of the events
+    and of ksp9 _prompt's chunk frames."""
+    renders = stored_renders(size=16)
+    reader = FakeWorldReader(renders)                                  # prompt item 0 -> episode task::demo_1
+    write_labels(tmp_path, 'task::demo_1')
+    lab = LB.LabelStore(tmp_path).load('task::demo_1')
+    ds = fake_ds(labels_root=str(tmp_path))
+    T = 300
+    a = np.zeros((T, 10))
+    a[:, 3:9] = [1, 0, 0, 0, 1, 0]
+    cp = pt.warp_prompt(a, tw.WarpSpec(boundaries=[0, T], speeds=[1.0], pauses=[(50, 60)], offset=0), 'pause', 20)
+    src, frames = A9.chunk_source_chunks(cp), np.asarray(cp.frames)
+    blk = D.training_keyframes(ds, train_prompt(cp.n_chunks, src), 0, None, frames, world_reader=reader, labels=lab,
+                               stored=reader.stored_index)
+    assert reader.calls == [('task::demo_1', [60, 150, 230])] and blk['has_world'][:3].all()
+    assert np.allclose(blk['agentview_world'][:3], bpp_decode_resized(renders[[60, 150, 230]], H), atol=1e-6)
+    assert blk['agentview_world'].shape == blk['agentview'].shape
+    assert blk['obj_idx'][:3].tolist() == [0, 1, 2] and int(blk['n_obj'][0]) == 3
+    assert blk['obj_pos_chunks'].shape == (cp.n_chunks, 3, 3)
+    assert np.allclose(blk['ee_pos_chunks'][:, 2], (frames + 1) / 1000.0)  # the pause chunks repeat their frame
+    assert frames[3:6].tolist() == [50, 50, 50] and src[3] * 20 == 40     # shown frame != first step of its source chunk
+    assert np.allclose(blk['ee_pos_chunks'][3], blk['ee_pos_chunks'][5])
+    with pytest.raises(ValueError, match='chunk frames'):
+        D.training_keyframes(ds, train_prompt(cp.n_chunks, src), 0, None, frames[:-1], labels=lab)
+    # no reader, no labels: the v11.0 block + has_world False, no label fields
+    b0 = D.training_keyframes(ds, train_prompt(15), 0, None)
+    assert not b0['has_world'].any() and not set(E.LABEL_FIELDS) & set(b0)
+
+
+def test_query_corr_labels_rule_order_and_failures(tmp_path):
+    for k in (0, 1, 2):
+        write_labels(tmp_path, f'task::demo_{k}')
+    write_labels(tmp_path, 'task::demo_3', names=('plate', 'bowl', 'cheese'))
+    store = LB.LabelStore(tmp_path)
+    uids = np.array([f'task::demo_{k}' for k in range(5)])
+    lengths = np.array([300, 120])
+    trip = np.array([[10, 0, 0], [299, 1, 0], [118, 2, 1], [119, 2, 1]])
+    px, vis = D.query_corr_labels(trip, uids, lengths, 1, store.load, None, ['bowl', 'plate', 'cheese'], 'task::demo_0')
+    assert px.shape == (4, 3, 2) and px.dtype == np.float32 and vis.shape == (4, 3) and vis.dtype == bool
+    # current frame = min(t + 1, length - 1): 11, 299 (clamped), 119, 119 (clamped); v = 5 + frame % 250
+    assert px[:, 0, 1].tolist() == [5.0 + 11, 5.0 + 299 % 250, 5.0 + 119, 5.0 + 119]
+    assert vis[:, 2].tolist() == [False, False, False, False] and np.isnan(px[:, 2]).all()   # odd frames: invisible
+    assert vis[:, :2].all() and np.allclose(px[:, 1, 0], 50.0)
+    # through a logical -> stored map (+1): even frames -> the last object visible
+    px2, vis2 = D.query_corr_labels(trip[:1], uids, lengths, 1, store.load, lambda u, f: np.asarray(f) + 1,
+                                    ['bowl', 'plate', 'cheese'])
+    assert px2[0, 0, 1] == 5.0 + 12 and vis2[0, 2]
+    with pytest.raises(ValueError, match="object order of query demo 'task::demo_3'"):
+        D.query_corr_labels(np.array([[10, 3, 0]]), uids, lengths, 0, store.load, None, ['bowl', 'plate', 'cheese'])
+    with pytest.raises(FileNotFoundError, match="'task::demo_4'"):
+        D.query_corr_labels(np.array([[10, 4, 0]]), uids, lengths, 0, store.load, None, ['bowl', 'plate', 'cheese'])
+    with pytest.raises(IndexError, match='T = 301'):                    # labels shorter than the replay segment
+        D.query_corr_labels(np.array([[400, 0, 0]]), uids, np.array([500]), 0, store.load, None,
+                            ['bowl', 'plate', 'cheese'])
+    # padding to the batch maximum when the reference order is shorter (never happens after the order check)
+    e0, v0 = D.query_corr_labels(np.zeros((0, 3), np.int64), uids, lengths, 0, store.load, None, ['a', 'b'])
+    assert e0.shape == (0, 2, 2) and v0.shape == (0, 2)
+
+
+def test_stored_index_twin_and_query_rows():
+    rec = SimpleNamespace(obs_source_index=np.array([0, 2, 4, 6]))
+    rb = SimpleNamespace(get_causal_indices=lambda uid: rec if uid == 'a' else (_ for _ in ()).throw(ValueError()))
+    assert D.stored_index(rb, 'a', [0, 1, 3, 9]).tolist() == [0, 2, 6, 6]       # clipped like MaskReader.stored_index
+    assert D.stored_index(rb, 'b', [5, 1]).tolist() == [5, 1]                    # no causal record -> identity
+    assert D.stored_index(SimpleNamespace(), 'a', [3]).tolist() == [3]
+    ds = SimpleNamespace(_query_indices={4: (10, 2, 1, 99), 9: (30, 0, 0, 7)})
+    assert D.query_rows(ds, np.array([9, 4])).tolist() == [[30, 0, 0], [10, 2, 1]]
+    assert D.query_rows(ds, []).shape == (0, 3)
+
+
 def test_data_config_rules():
     d = D.ksp11_data_config(None)
     assert d == dict(kf_grip_delta=0.01, kf_random=2, kf_wrist='grasp_release', world_key='agentview_rgb',
-                     wrist_key='eye_in_hand_rgb', n_kf_max=KF.N_KF_MAX, slow='on')
+                     wrist_key='eye_in_hand_rgb', n_kf_max=KF.N_KF_MAX, slow='on', labels_root=None)
+    assert D.ksp11_data_config(dict(labels_root='/data/labels'))['labels_root'] == '/data/labels'
+    for bad in ('', 3):
+        with pytest.raises(ValueError, match='labels_root'):
+            D.ksp11_data_config(dict(labels_root=bad))
+    # cfg.ksp9_data.ksp11_labels_root (the launcher's --labels-root) -> the 'ksp11' entry's labels_root
+    cfg9 = dict(ksp11=dict(kf_random=0), ksp11_labels_root='/data/labels')
+    assert D.ksp11_user_config(cfg9) == dict(kf_random=0, labels_root='/data/labels')
+    assert D.ksp11_user_config(dict(ksp11=None)) == {} and D.ksp11_user_config({}) == {}
+    with pytest.raises(ValueError, match='given twice'):
+        D.ksp11_user_config(dict(ksp11=dict(labels_root='/a'), ksp11_labels_root='/b'))
     # exactly the entry ksp11.workspace.data_config writes (values from the resolved encoder config)
     a = D.ksp11_data_config(dict(kf_grip_delta=0.02, kf_random=0, kf_wrist='none', world_key='agentview_rgb',
                                  wrist_key='eye_in_hand_rgb', n_kf_max=8, slow='off'))
@@ -823,6 +905,7 @@ def test_ksp11_dataset_adds_the_block_after_the_parent():
     ds.cfg11, ds.prompt_dataset = fake.cfg11, fake.prompt_dataset
     ds._prompt_indices, ds._task_to_episode, ds._episode_uids = (fake._prompt_indices, fake._task_to_episode,
                                                                  fake._episode_uids)
+    ds.ksp11_world_reader, ds.ksp11_stored_index, ds._ksp11_store, ds._ksp11_item = None, None, None, None
     calls = []
 
     def parent(self, prompt_index, rng):
@@ -842,3 +925,50 @@ def test_ksp11_dataset_adds_the_block_after_the_parent():
     blk = prompt['metadata'][E.KF_META]
     assert calls == [0, 0] and rec == dict(kind='none') and all(torch.is_tensor(v) for v in blk.values())
     assert blk['agentview'].shape == (8, 3, H, W) and blk['valid'].sum() == 3 and E.KF_META not in off['metadata']
+    assert blk['has_world'].dtype == torch.bool and not bool(blk['has_world'].any())     # no world reader
+    assert not set(E.LABEL_FIELDS) & set(blk) and ds._ksp11_item == dict(uid='task::demo_1', names=None)
+
+
+def test_ksp11_dataset_world_frames_labels_and_query_corr(tmp_path):
+    """Server: _prompt with a world reader + labels, __getitem__ adds ksp11_corr_* of the query rows (fake parent)."""
+    torch = pytest.importorskip('torch')
+    pytest.importorskip('behavior_prompting')
+    from ksp9.data import KSP9CrossEpisodeBatchedByTaskDataset as K9
+    for k in (0, 1):
+        write_labels(tmp_path, f'task::demo_{k}')
+    ds = object.__new__(D.KSP11Dataset)
+    fake = fake_ds(labels_root=str(tmp_path))
+    ds.cfg11, ds.prompt_dataset, ds.cfg9 = fake.cfg11, fake.prompt_dataset, dict(query_frame_offset=1)
+    ds._prompt_indices, ds._task_to_episode, ds._episode_uids = (fake._prompt_indices, fake._task_to_episode,
+                                                                 fake._episode_uids)
+    reader = FakeWorldReader(stored_renders(size=H))
+    ds.ksp11_world_reader, ds.ksp11_stored_index = reader, reader.stored_index
+    ds._ksp11_store, ds._ksp11_item, ds.ksp11_obj_names = E.labels_module().LabelStore(tmp_path), None, {}
+    ds._query_indices = {7: (20, 0, 0), 8: (119, 0, 0)}
+    ds.dataset = SimpleNamespace(replay_buffer=SimpleNamespace(task_lengths=np.array([120, 300])))
+
+    def parent_prompt(self, prompt_index, rng):
+        p = train_prompt(15, np.arange(15))
+        p['obs'] = {k: torch.as_tensor(v) for k, v in p['obs'].items()}
+        p['metadata'] = {D.SRC_META: torch.arange(15)}
+        return p, np.arange(15) * 20, dict(kind='none')
+
+    def parent_item(self, idx):
+        prompt, _, _ = self._prompt(0, None)
+        return dict(obs=dict(prompt=prompt), metadata=dict(ksp_query_index=torch.tensor([7, 8]), task_name='task'))
+    orig = K9._prompt, K9.__getitem__
+    K9._prompt, K9.__getitem__ = parent_prompt, parent_item
+    try:
+        batch = ds[0]
+    finally:
+        K9._prompt, K9.__getitem__ = orig
+    blk = batch['obs']['prompt']['metadata'][E.KF_META]
+    assert blk['has_world'][:3].all() and reader.calls == [('task::demo_1', [60, 150, 230])]
+    assert blk['obj_idx'][:3].tolist() == [0, 1, 2] and int(blk['n_obj'][0]) == 3
+    assert torch.allclose(blk['ee_pos_chunks'][:, 2], torch.as_tensor(np.arange(15) * 20 + 1, dtype=torch.float32)
+                          / 1000.0)
+    px, vis = batch[D.CORR_PX], batch[D.CORR_VIS]
+    assert px.shape == (2, 3, 2) and px.dtype == torch.float32 and vis.dtype == torch.bool
+    # rows (t 20, ep 0) -> logical 21 -> stored 22; (t 119) -> min(120, 119) = 119 -> stored 120
+    assert torch.allclose(px[:, 0, 1], torch.tensor([5.0 + 22, 5.0 + 120])) and vis[:, 2].tolist() == [True, True]
+    assert ds.ksp11_obj_names == {'task': ['bowl', 'plate', 'cheese']}
