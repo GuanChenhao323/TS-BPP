@@ -939,6 +939,7 @@ def test_ksp11_dataset_adds_the_block_after_the_parent():
     ds._prompt_indices, ds._task_to_episode, ds._episode_uids = (fake._prompt_indices, fake._task_to_episode,
                                                                  fake._episode_uids)
     ds.ksp11_world_reader, ds.ksp11_stored_index, ds._ksp11_store, ds._ksp11_item = None, None, None, None
+    ds._ksp11_root = None
     calls = []
 
     def parent(self, prompt_index, rng):
@@ -976,7 +977,7 @@ def test_ksp11_dataset_world_frames_labels_and_query_corr(tmp_path):
                                                                  fake._episode_uids)
     reader = FakeWorldReader(stored_renders(size=H))
     ds.ksp11_world_reader, ds.ksp11_stored_index = reader, reader.stored_index
-    ds._ksp11_store, ds._ksp11_item, ds.ksp11_obj_names = E.labels_module().LabelStore(tmp_path), None, {}
+    ds._ksp11_root, ds._ksp11_store, ds._ksp11_item, ds.ksp11_obj_names = str(tmp_path), None, None, {}
     ds._query_indices = {7: (20, 0, 0), 8: (119, 0, 0)}
     ds.dataset = SimpleNamespace(replay_buffer=SimpleNamespace(task_lengths=np.array([120, 300])))
 
@@ -1005,3 +1006,6 @@ def test_ksp11_dataset_world_frames_labels_and_query_corr(tmp_path):
     # rows (t 20, ep 0) -> logical 21 -> stored 22; (t 119) -> min(120, 119) = 119 -> stored 120
     assert torch.allclose(px[:, 0, 1], torch.tensor([5.0 + 22, 5.0 + 120])) and vis[:, 2].tolist() == [True, True]
     assert ds.ksp11_obj_names == {'task': ['bowl', 'plate', 'cheese']}
+    # the label store was created lazily and is not part of the pickled state (re-created per process)
+    state = ds.__getstate__()
+    assert ds._ksp11_store is not None and state['_ksp11_store'] is None and state['_ksp11_root'] == str(tmp_path)

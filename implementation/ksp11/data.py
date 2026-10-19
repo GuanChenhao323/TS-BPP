@@ -333,7 +333,8 @@ if _KSP9Dataset is not None:
                 import functools
                 self.ksp11_stored_index = functools.partial(stored_index, self.dataset.replay_buffer)
             self.ksp11_obj_names: Dict[str, List[str]] = {}     # task name -> the task's obj_names order (labels)
-            self._ksp11_store = None
+            self._ksp11_root = None                             # labels on <=> a root (slow on)
+            self._ksp11_store = None                            # created lazily per process (_ksp11_labels)
             self._ksp11_item = None
             root = self.cfg11['labels_root']
             if root is not None and self.cfg11['slow'] == 'on':
@@ -348,13 +349,24 @@ if _KSP9Dataset is not None:
                 if missing:                                     # FABLE-REVIEW: every episode, before the first batch
                     raise FileNotFoundError(f'ksp11 labels: {len(missing)} of {len(uids)} episodes have no label file '
                                             f'under {root} (e.g. {missing[:3]}); tools/ksp11/labels.py check')
-                self._ksp11_store = store
+                self._ksp11_root = str(root)
                 print(f'KSP11Dataset: simulator labels from {root} ({len(uids)} episodes): block obj_idx / '
                       f'obj_pos_chunks / ee_pos_chunks / n_obj, batch {CORR_PX} / {CORR_VIS}', flush=True)
             elif root is not None:
                 _loud(f'KSP11Dataset: labels_root {root} ignored (slow off)')
 
+        def __getstate__(self):
+            """Pickled without the label store (tools/ksp11/labels.py is loaded by path, so a fresh process may not
+            import its class by name): each process re-creates it from _ksp11_root on first use."""
+            base = getattr(super(), '__getstate__', None)
+            state = base() if base is not None else self.__dict__
+            state = dict(state if state is not None else self.__dict__)
+            state['_ksp11_store'] = None
+            return state
+
         def _ksp11_labels(self, uid: str):
+            if self._ksp11_store is None:
+                self._ksp11_store = labels_module().LabelStore(self._ksp11_root)
             return self._ksp11_store.load(str(uid))
 
         def _prompt(self, prompt_index: int, rng: Optional[np.random.Generator]):
@@ -363,7 +375,7 @@ if _KSP9Dataset is not None:
             if self.cfg11['slow'] == 'on':
                 import torch
                 uid = prompt_episode_uid(self, int(prompt_index))
-                labels = None if self._ksp11_store is None else self._ksp11_labels(uid)
+                labels = None if self._ksp11_root is None else self._ksp11_labels(uid)
                 blk = training_keyframes(self, prompt, int(prompt_index), rng, frames,
                                          world_reader=self.ksp11_world_reader, labels=labels,
                                          stored=self.ksp11_stored_index)
@@ -375,7 +387,7 @@ if _KSP9Dataset is not None:
             """ksp9's batch + (labels) ksp11_corr_px / ksp11_corr_vis of its query rows (module docstring)."""
             self._ksp11_item = None
             batch = super().__getitem__(idx)
-            if self._ksp11_store is None:
+            if self._ksp11_root is None:
                 return batch
             import torch
             item = self._ksp11_item
