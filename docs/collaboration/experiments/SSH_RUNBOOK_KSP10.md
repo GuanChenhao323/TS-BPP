@@ -648,6 +648,19 @@ encoder warns when the keys are missing). Steps, in order:
    label projection and score `m_hard` within 1 patch → hit rate by kind over the rollout steps of the clean cell. Diagnostics
    only (privileged at eval, never fed to the policy; say so in the report).
 
+**Fable 2026-10-19 13:05 PDT (clock-checked) — two no-regret items to queue behind Phase 1g, both CPU / idle-GPU:**
+(a) **Combination labels now** (`gen_k11_labels.py` for the Combination train episodes of a prepared Combination run +
+the 10 held-out Combination tasks × 50, same layout, `check --strict`), so the 13-ep Combination main run of whichever
+screen wins is not blocked later; (b) **Screen B is coming** (v11.2, spec §2.10, agent M3 writing: `readout_offset: on` =
+Fourier features of (matched location − end-effector pixel) in the readout, EE pixel from the labels in training and from
+proprio `ee_pos` × a constant agentview camera matrix at eval; `train.obs_dropout 0.3` = zero the current agentview token
+for 30 % of training rows so the head must route "where" through R; config `ksp11_chain_aux_v112`). Launch it as a 2-ep
+ws8 screen (`--name V111B`, same evals as A incl. relocation 3 / 5 cm + knockout R) on the first 8-GPU set that frees
+after Screen A is running — regardless of A's reading (B answers "does the head use R" either way). The camera-constancy
+number from Phase 1g item 2 is needed before B: if `cam_agentview` is constant across chain_train / chain_heldout, write
+it with the `labels.py camera` subcommand M3 adds; if it is NOT constant, say so and do not launch B (I will change the
+EE-pixel source).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
