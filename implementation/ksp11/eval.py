@@ -66,7 +66,7 @@ WRIST_KEY = 'eye_in_hand_rgb'           # = ksp11 config ego_key (ksp10) default
 STATE_KEYS = ('ema_model', 'model')
 LABEL_FIELDS = ('obj_idx', 'obj_pos_chunks', 'ee_pos_chunks', 'n_obj')      # block fields from simulator labels
 CORR_PREFIX = 'ksp11_corr'              # training batch keys ksp11_corr_px / ksp11_corr_vis (ksp11.data)
-EE_PREFIX = 'ksp11_ee_'                 # v11.2 training batch keys ksp11_ee_px / ksp11_ee_vis (ksp11.data)
+EE_PREFIX = 'ksp11_ee_'                 # v11.2 training batch keys ksp11_ee_px / ksp11_ee_vis (ksp11.data)  # FABLE-REVIEW
 LABELS_FILE = Path(__file__).resolve().parents[2] / 'tools' / 'ksp11' / 'labels.py'
 LABELS_MODULE = 'ksp11_labels'          # sys.modules name of tools/ksp11/labels.py (tools/ksp11 is not a package)
 _WARNED: set = set()

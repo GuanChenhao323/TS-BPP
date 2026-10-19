@@ -753,7 +753,7 @@ def camera_main(args) -> int:
     _print_camera(rep)
     out = Path(args.out).expanduser().resolve()
     root = Path(args.root).expanduser().resolve()
-    if root == out.parent or root in out.parents:     # `check` would count the file as an invalid label file
+    if root == out.parent or root in out.parents:     # `check` would count it as an invalid label file  # FABLE-REVIEW
         print(f'refusing to write {out} inside the label root {root} (labels.py check walks every *.npz there)')
         return 1
     if not rep['n_camera']:
