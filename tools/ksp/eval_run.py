@@ -222,6 +222,23 @@ def apply_belief_settings(policy, mode, params) -> dict:
     return eff
 
 
+WORLD_IMAGE_OVERRIDES = ("invisible", "masked_plate")
+
+
+def apply_world_image_override(encoder, view):
+    """--ksp9-world-image (EXEC-FIX, runbook Phase 1e Phase 2 item 3): evaluate a ksp9 / ksp10 / ksp11 checkpoint with
+    another world view than the one it was trained with. The view is read from the encoder's ksp9_cfg['world_image'] at
+    run time (prompt side: agentview_plate_256 for masked_plate, as for a plate-trained checkpoint; current side: the
+    online per-env plate with --ksp9-plate-dilate-px). view None -> no change. -> (checkpoint view, effective view)."""
+    before = encoder.ksp9_cfg.get("world_image", "masked")
+    if view is None:
+        return before, before
+    if view not in WORLD_IMAGE_OVERRIDES:
+        raise ValueError(f"--ksp9-world-image must be one of {WORLD_IMAGE_OVERRIDES}, got {view!r}")
+    encoder.ksp9_cfg["world_image"] = view
+    return before, view
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--policy-kind", choices=POLICY_KINDS, required=True)
@@ -316,6 +333,10 @@ def main(argv=None):
                     help="ksp9 §16.2.3: Gaussian noise (std, task-coordinate units) added to p_t, clipped to [0, K-1]")
     ap.add_argument("--ksp9-object-sidecar", default=None, help="object-state sidecar dir (gen_k8_world_sidecar.py)")
     ap.add_argument("--ksp9-plate-dilate-px", type=int, default=7, help="ksp9 world_image masked_plate: mask dilation")
+    ap.add_argument("--ksp9-world-image", choices=WORLD_IMAGE_OVERRIDES, default=None,
+                    help="ksp9 / ksp10 / ksp11: evaluate with this world view instead of the checkpoint's "
+                         "ksp9_cfg['world_image'] (masked_plate = the non-privileged view: prompt key agentview_plate_256 "
+                         "+ online per-env plate); recorded in run.json ksp9.world_image_override (default: no override)")
     ap.add_argument("--ksp9-eval-beta", type=float, default=None,
                     help="ksp9 diagnostic (§15.15): fix beta at evaluation (0 = attention bias off)")
     ap.add_argument("--ksp9-hsmm-from", default=None,
@@ -346,6 +367,9 @@ def main(argv=None):
     args.ksp11 = args.policy_kind_requested == "ksp11"
     if args.ksp11:
         args.policy_kind = "ksp9"
+
+    if args.ksp9_world_image is not None and args.policy_kind != "ksp9":
+        ap.error("--ksp9-world-image needs --policy-kind ksp9 / ksp10 / ksp11")
 
     err = ksp7_argument_errors(args)
     if err:
@@ -535,6 +559,7 @@ def main(argv=None):
             enc9.pt_noise_sigma = float(args.ksp9_pt_noise)
             enc9.pt_noise_seed = int(args.seed)
             enc9.plate_dilate_px = int(args.ksp9_plate_dilate_px)
+            world_image_ckpt, _ = apply_world_image_override(enc9, args.ksp9_world_image)   # EXEC-FIX (Phase 2 item 3)
             obj_side = None
             if args.ksp9_pt_source == "oracle":
                 if not args.ksp9_object_sidecar:
@@ -565,6 +590,7 @@ def main(argv=None):
             run["ksp9"] = dict(cfg=dict(enc9.ksp9_cfg), degenerate=bool(enc9.degenerate), ema=enc9.use_ema,
                                mask_key=args.ksp9_mask_key, mask_flip=args.ksp9_mask_flip, mask_size=args.ksp9_mask_size,
                                world_key=args.ksp9_world_key, world_image=enc9.ksp9_cfg.get("world_image", "masked"),
+                               world_image_checkpoint=world_image_ckpt, world_image_override=args.ksp9_world_image,
                                beta=enc9.ksp9_beta.value() if hasattr(enc9, "ksp9_beta") else None,
                                world_vit_hash=getattr(enc9, "world_vit_hash", None),
                                world_vit_source=getattr(enc9, "world_vit_source", None),
