@@ -186,6 +186,19 @@ LIBERO 里 10–30 px 的物体太粗，关键帧里夹爪又遮住物体。
   `corr_rest_window`、`corr_rest_eps`；`corr: learned` 强制 `event` / `current`。验证：D3″（离线：run_start 关键帧 + 目的地像素的
   p_hit，对比 v11.1）与 Screen A（learned_aux，224，ws8 2 ep）。
 
+### 2.10 v11.2（预案，Fable 2026-10-19 13:00 PDT；是否启用看 Screen A 的 knockout / relocation 读数）——让策略头**必须**用显式"何处"
+**问题。** 训练时 prompt 示范与当前示范的布局只差 1–4 cm，显式槽 R 给的"物体 / 目的地在当前帧哪里"与 BPP 观测编码器从当前图看到的东西**冗余**：
+扩散头没有理由经 R 取信息（F224 早读：g 从 0.119 漂向 0.110，与 V11zw 的 g → 0 同源；冻结对应只有 ≈ 40 % 正确又加重了这点）。即使 Screen A 把对应练准，
+头也可能继续忽略 R——测试时物体挪位，观测编码器的特征是分布外的，R 是分布内的（只是坐标），但头没学过走 R 这条路。两项结构性修正：
+- **(a) 相对偏移读出**：显式槽输入加 Fourier₈(m − ee_px)（当前帧里匹配位置与末端执行器像素的差；ee_px 由固定 agentview 相机标定投影本体感知得到，
+  训练用标签 `ee_px`，评测用同一常数相机矩阵——不是逐 episode 的特权信息）。偏移是图像平面的伺服量：物体挪 Δ，偏移改 −Δ，头可学到跨任务共享的近线性
+  伺服律，外推到训练没见过的布局；只给 m 的话头只能记 m → 动作的查表。
+- **(b) 当前视图特征 dropout（modality dropout）**：训练时以概率 `obs_dropout` = 0.3 把 BPP 观测编码器的 agentview 特征置零（腕部 + 本体感知保留，
+  prompt 通路保留），迫使头在这些样本上经 R（+ prompt）定位；测试时不丢。VIMA / 多模态策略的常规做法，不改评测协议。同时天然给出 knockout 基线。
+- 开关：`readout_offset: on|off`、`train.obs_dropout: 0.0`；默认 off / 0（= v11.1b），Screen B = A + 两者。预期：clean 不降（dropout 0.3 对 7 ep 的代价待看），
+  relocation 3 / 5 cm 明显高于 V11 tanh ws8 参照，knockout R 时 clean 明显下降（= 头在用）。
+- 不做的：把观测编码器整个换成以 m 为中心的 foveated patch 特征（物体中心策略）——改动太大、clean 风险高，留作后备。
+
 ## 3. 训练
 
 ### 3.1 数据与采样（BPP / L2 原样）
