@@ -12,6 +12,13 @@ cond_layout; [L2 cond ; zeros] at init and the L2 loss (P7 regression, U-Net con
 slow off == L2; forward_train with every trainable parameter reached and the train-log diagnostics; optimizer groups;
 the ablation variants; budget on / off; augmented prompts (src_map); warm start from an L2-like checkpoint; prompt
 caching; trace keys + summarize_trace11 on a real trace; every shipped ksp11 config builds and reads.
+v11.1 (spec §2.9; the stand-in has dynamic_img_size like spatial.build_timm_model): Phi at 448 on the same instance (+ the
+real DINOv3 with KSP11_SPATIAL_WEIGHTS); prepare_corr = the deterministic eval transform and the label geometry against the
+real torchvision ops; Correspondence vs the numpy twins, frozen no-grad, the identity adapter, exact-match recovery, an
+aux-loss step through the adapter; zero_residual = identity; the slow pathway per corr mode; world-view key frames,
+footprints and the cache; corr: learned = the v11.0 path; the checkpoint hint; the aux loss from agent D's label rows,
+its log and its targets; P7 with the adapter; the gradient order under zero_weight + zero_residual; agentview_world
+normalisation; the corr ablation variants.
 """
 
 import os
