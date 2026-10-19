@@ -415,6 +415,44 @@ table_center` 46 → 28; both have two identical bowls) with the tasks that impr
 input (p_t) behave differently on the two-bowl tasks (non-monotone / stuck p_t, higher static fraction), and does that
 worsen from epoch 2 to 13? → `results/K11_P0_comb_diag.md` (tables + a 5-line reading, no diagnosis beyond the numbers).
 
+**Fable decision 2026-10-19 08:45 PDT on `K11_P1_screen_zw.md` (zero-weight screen: clean 52.6, g → 0).**
+1. **STOP the 7-ep zero-weight main run now** (keep every checkpoint, log and eval). Diagnosis: the explicit correspondence
+   never formed — κ sits at the uniform floor (1 / 49 = 0.020 under the 7 × 7 budget pooling; 0.040 ≈ 2× floor at init in
+   the tanh run, 0.020 exactly after zero-weight training), i.e. the dual-softmax matrix is uniform before and after
+   training; the slow slots are therefore noise, and the network silenced them through the only absolute-level path the
+   gate has (g is an input feature of MLP_r; the attention bias is shift-invariant, so g → 0 for every kind costs nothing
+   there). The run is an L2-at-ws8 with noise added; continuing it answers nothing. The stop rule's "gates > 0.2" clause is
+   void under zero_weight — ignore it from now on; the clean threshold for ws8 screens is the ws8 tanh run (55.2).
+2. **Protocol.** ws8 × 100 stays for 2-ep screens (reference row = the ws8 tanh run: clean 55.2 / P2 17.2 / pause 55.6 /
+   D2b 56.0 / 59.6). Every 7-ep / 13-ep main run and everything compared to the full-schedule bars runs at **ws6 × 100**.
+3. **D3 — frozen-correspondence diagnostic (1 GPU ≤ 2 h + CPU plots; decides the v11.1 design; it is also the first
+   batch of the paper's "where" visualisations, keep the PNGs).** Question: does a dual softmax on the FROZEN DINOv3
+   patch features (no W_in, no matcher, no PE / type terms) already localise the manipulated object, when the key-frame
+   side is weighted by the world footprint ω? Data: 3 held-out Chain tasks (`put_the_bowl_on_the_plate…`,
+   `put_the_wine_bottle_on_the_rack…`, `turn_on_the_stove…`) × 2 prompt demos each (held-out manifests, role test).
+   Key frames: the prompt's grasp and release native frames (the `ksp11_kf` block built by `ksp11.eval.attach_keyframes`)
+   and the transit_start / transit_end 1 Hz frames of the first transition; ω = softmax(α·F̂) with α = 2 from the world
+   layer (`comp['kf']['F']` of the compiled prompt), plus the uniform ω as control. Current frames: (a) frames of a
+   DIFFERENT demo of the same task at its steps 0, grasp − 20, grasp (the replay buffer; the object sits 1–4 cm away);
+   (b) if the V11zw / V11 eval trials stored agentview frames (or via a 4-trial `--n-inits 2` rollout with the recorder
+   dumping `agentview_rgb` at control steps 0, 40, 80, 120), the rollout's current frames — including the D2c 0.05 cells if
+   they exist (objects moved 5 cm). Compute, for τ ∈ {0.1, 0.05, 0.02} and both ω: P = softmax_u · softmax_v on
+   L2-normalised frozen features (14 × 14 both sides, no pooling), the ω-weighted current marginal q_u = Σ_v P_uv ω_v,
+   κ = Σ_u q_u (floor 1 / 196 = 0.0051), the argmax patch of q and its entropy. Report per (task, kind, τ, ω): κ, and
+   whether the argmax lies on the manipulated object (first by eye: save `key frame with ω overlay | current frame with
+   q heat-map + argmax` PNGs to `$AUD/k11_D3/`; second, if ≤ 1 h extra, by projecting the object sidecar position with
+   the agentview camera matrix — robosuite `get_camera_transform_matrix` — and reporting the patch distance). Repeat the
+   same on the zero-weight checkpoint's MATCHER outputs (Qp / keys final, the learned path) for the same frames: κ and the
+   heat-maps, to show the collapse. Results `results/K11_D3_correspondence.md` (table + 6 example figures inline).
+   Fable's reading rule: frozen κ ≥ 0.25 at some τ with the argmax on the object in ≥ 2/3 of the cases → v11.1 =
+   frozen correspondence (see item 4); otherwise an auxiliary correspondence loss with training-time object labels.
+4. **v11.1 (Fable / Opus, after D3; expected within hours — do not implement the method change yourself):** the explicit
+   readout runs the dual softmax on the frozen DINOv3 features with a fixed τ from D3 and full 14 × 14 resolution for the
+   explicit kinds; g leaves MLP_r's inputs (it keeps the attention bias and the slot selection); the matcher stays only in
+   front of the Perceiver. Then a 2-ep ws8 screen vs 55.2, then ws6 7 ep.
+5. **Free GPUs meanwhile:** the Phase 2 items 3–4 plumbing (eval-time `--ksp9-world-image`, relational relocation) and the
+   CPU diagnosis of the L2 Combination traces; no new v11 training.
+
 **Reporting.** Post each gate / headline table the moment its cells finish; results files hold the full tables,
 commands, GPU sets and resolved configs. Start every status reply with: Chain 7 ep L2 result (when in), Phase 1d
 progress (D1 cells done / D2a numbers), weights state, then Phase 1e.
