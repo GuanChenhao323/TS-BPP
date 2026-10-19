@@ -48,16 +48,17 @@ cap 400 GB, reserve 16 GB; used 386 GB). After the user-approved clean-up (≈ 1
   attention transit_start / transit_end 0.18 / 0.18; profiled t_phi 0.118 s, t_matcher 0.248 s (first step) / 0.021 s,
   t_readout 0.041 / 0.008 s.
 - Step time on the same card (log interval of 30 steps): v11 56.25 s vs L2 twin 49.06 s → **1.15×** (regression
-  compute_loss ratio 1.40×); both < the 1.6× engineering flag. Peak memory: not read out (A100 jump host down, below);
-  to be added.
+  compute_loss ratio 1.40×); both < the 1.6× engineering flag. Peak memory: the train log has no memory field; measured on the running ws8 main
+  run (0414): 52.0–52.8 GB per A100-80GB (nvidia-smi). Per-kind `ksp11_g_* / ksp11_kappa_*` rows present (first, grasp,
+  release, random, transit_start, transit_end).
 
 ## 4. Eval plumbing (one held-out Chain task, 2 inits, `--policy-kind ksp11 --log-attention`, smoke checkpoint, 0414 g7)
 - clean `rc=0`, `pause_long` `rc=0` (success 0 / 2 each, as expected after 5 steps).
 - `run.json` carries `ksp11` (spatial_backbone dinov2_b14, weights_loaded true); trial json carries `ksp11_summary` and
   `ksp11_kf` (event source chunks [11, 15]); npz carries `ksp11_t / kind / chunk / g / budget / n_transit / n_events /
   gates / kappa / m / kappa_w / m_w / attn_kind / valid / valid_w`.
-- Open: the "src_map is not the identity under pause_long" check was not read out (the printed field was `src_chunks`);
-  to be added.
+- `ksp11_kf` record: clean `src_map_identity` **true** (n_chunks 17 / 16), pause_long `src_map_identity` **false** (n_chunks
+  31 / 28), same events (grasp / release at native steps 227 / 304 and 212 / 286), `src_map_other_source` 0 ✓.
 
 ## Launches (Phase 1 and Phase 2 together, runbook)
 User decision (2026-10-18 PDT): **world size 8 × batch 100 instead of ws6 × 100**, for speed. The formal protocol does not
@@ -75,4 +76,11 @@ Resolved configs checked: `num_epochs 7`, batch 100, `spatial_backbone dinov2_b1
 The A100 jump host (117.148.167.221) went down 2026-10-19 between 02:30 and 03:30 UTC (hardware; repair expected the next morning). The three
 Volcano machines are only reachable through it; the platform's public SSH ports accept TCP but close before the SSH banner.
 Since then the user ran the commands in the Volcano WebIDE terminals. Consequence: the two runs have **no health watchdog**
-until the jump host is back; peak memory and the src_map check are pending.
+until the jump host was back (≈ 05:20 UTC); peak memory and the src_map check were read out afterwards (above).
+
+## Phase 1 crash and relaunch
+The first ws8 Phase 1 run on 1010 died at epoch 0, step 333 / 3266 (2026-10-19 04:31 UTC): rank 1's DataLoader worker was
+killed by **SIGSEGV** (`RuntimeError: DataLoader worker (pid …) is killed by signal: Segmentation fault`, raised in the EMA step),
+rank 1 then hung in NCCL and the watchdog aborted the job after 480 s (`train rc=1`, 04:39 UTC). Not memory (/dev/shm 1.3 TB,
+2 % used); the identical ws8 main run on 0414 was unaffected. Treated as transient: relaunched unchanged 05:29 UTC
+(log of the crash kept in `k7/k11/crash1/`). A second worker segfault would be investigated as an engineering issue.
