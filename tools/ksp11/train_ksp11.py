@@ -161,6 +161,50 @@ def pin_spatial_weights(encoder: dict, cli=None, env: Optional[str] = None) -> d
                      f'or ${WEIGHTS_ENV} (timm vit_base_patch16_dinov3.lvd1689m / vit_base_patch14_dinov2.lvd142m)')
 
 
+LABELS_ROOT_KEY9 = 'ksp11_labels_root'      # = ksp11.data.LABELS_ROOT_KEY9 (cfg.ksp9_data key; that module imports torch)
+
+
+def _labels_module():
+    """tools/ksp11/labels.py by path (implementation/ksp11 shadows tools/ksp11 as the package name `ksp11`)."""
+    import importlib.util
+    name = 'ksp11_labels'
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / 'labels.py')
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def labels_plumbing(cli, run: dict, train_episode_uids) -> dict:
+    """v11.1 --labels-root (agent D): the simulator label root of the auxiliary correspondence loss -> dict(path
+    (absolute), source, n_episodes) for cfg.ksp9_data.ksp11_labels_root, {} without labels. The root is the flag, else
+    the yaml's data.ksp11_labels_root (both and different: error). Every training episode must resolve to a label file
+    (tools/ksp11/labels.py rules; a FileNotFoundError names the missing uids) - a missing file would otherwise stop the
+    run at its first batch of that task. encoder corr: learned_aux (spec §2.9) without labels is an error.
+                                                                                                    # FABLE-REVIEW"""
+    yaml_root = (run.get('data') or {}).get(LABELS_ROOT_KEY9)
+    if cli is not None and yaml_root is not None and Path(str(yaml_root)).resolve() != Path(str(cli)).resolve():
+        raise ValueError(f'--labels-root {cli} and data.{LABELS_ROOT_KEY9} {yaml_root} differ')
+    root = cli if cli is not None else yaml_root
+    if root is None:
+        if (run.get('encoder') or {}).get('corr') == 'learned_aux':
+            raise ValueError(f"{run.get('name')}: corr: learned_aux needs the simulator labels (--labels-root ROOT; "
+                             'tools/ksp11/labels.py check --root ROOT)')
+        return {}
+    root = Path(str(root)).expanduser().resolve()
+    if not root.is_dir():
+        raise FileNotFoundError(f'--labels-root {root} is not a directory')
+    uids = [str(u) for u in train_episode_uids]
+    missing = _labels_module().LabelStore(root).missing(uids)
+    if missing:
+        raise FileNotFoundError(f'--labels-root {root}: {len(missing)} of {len(uids)} training episodes have no label '
+                                f'file (e.g. {missing[:5]}); tools/ksp11/labels.py check --root {root}')
+    return dict(path=str(root), source='--labels-root' if cli is not None else f'data.{LABELS_ROOT_KEY9}',
+                n_episodes=len(uids))
+
+
 def prepare(args):
     _paths_for_import(REPO)
     from omegaconf import OmegaConf, open_dict
@@ -176,6 +220,7 @@ def prepare(args):
     if weights:
         encoder['spatial_weights'] = weights['path']
     selected = selection_from_snapshot(args.plan, args.sidecar, args.suite)
+    labels = labels_plumbing(getattr(args, 'labels_root', None), run, selected['train_episode_uids'])
     official = load_official_protocol(args.bpp_root, args.suite)
     cfg = copy.deepcopy(official.cfg)
     OmegaConf.set_readonly(cfg, False)
@@ -223,7 +268,10 @@ def prepare(args):
         cfg.model.ksp11_train = train
         # workspace keys shared with ksp9 (ksp11.workspace subclasses the ksp9 workspace: same data / init / EMA rules;
         # the ksp11_kf sub-config of the dataset is derived from cfg.model.obs_encoder.ksp11 there)
-        cfg.ksp9_data = dict(run['data'])
+        data9 = dict(run['data'])
+        if labels:                              # v11.1: KSP11Dataset reads cfg9['ksp11_labels_root'] (ksp11.data)
+            data9[LABELS_ROOT_KEY9] = labels['path']
+        cfg.ksp9_data = data9
         cfg.ksp9_init = dict(checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None)
         cfg.ksp9_save_epoch_ema = True
         cfg.training_state = dict(from_state=None, stop_after_epoch=args.stop_after_epoch, save_every=1,
@@ -269,7 +317,7 @@ def prepare(args):
         config_sha256=sha(args.out / 'resolved_config.yaml'), command=sys.argv, epochs=int(cfg.training.num_epochs),
         lr=float(cfg.optimizer.lr), seed=args.seed, encoder=encoder, train=train, data=run['data'],
         init_checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None,
-        spatial_weights=weights or None, task_count=len(selected['task_uids']),
+        spatial_weights=weights or None, labels=labels or None, task_count=len(selected['task_uids']),
         notes=['From the Stage 0 run (ksp11_bpp_regression: from scratch); R1 low-data protocol, official '
                'epochs/optimizer/seed', 'Checkpoint selection: per-epoch EMA, offline by unseen_test_mean_score',
                'Frozen spatial backbone weights pinned (path + sha256) when slow: on']))
@@ -298,6 +346,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--stop-after-epoch', type=int, help='REAL schedule, stop (and save) after this epoch (G-b smoke: 2)')
     parser.add_argument('--spatial-weights', type=Path,
                         help=f'slow: on - frozen backbone weights file / directory (default: the config, else ${WEIGHTS_ENV})')
+    parser.add_argument('--labels-root', type=Path, default=None,
+                        help='v11.1 corr: learned_aux - simulator label root (tools/ksp11/labels.py layout; every training '
+                             f'episode must have a file) -> cfg.ksp9_data.{LABELS_ROOT_KEY9} (ksp11_kf obj_* fields + '
+                             'batch ksp11_corr_px / ksp11_corr_vis)')
     return parser
 
 

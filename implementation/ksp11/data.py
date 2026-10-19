@@ -338,7 +338,12 @@ if _KSP9Dataset is not None:
             root = self.cfg11['labels_root']
             if root is not None and self.cfg11['slow'] == 'on':
                 store = labels_module().LabelStore(root)         # FileNotFoundError: not a directory
-                uids = [str(u) for u in self._episode_uids]
+                uids = np.asarray(self._episode_uids)
+                meta = getattr(self.dataset.replay_buffer, 'meta', None) or {}
+                roles = np.asarray(meta.get('episode_roles', []))
+                if len(roles) == len(uids) and getattr(self.dataset, 'role', None) is not None:
+                    uids = uids[roles == self.dataset.role]     # the batches' episodes (the replay is role-filtered)
+                uids = [str(u) for u in uids]
                 missing = store.missing(uids)
                 if missing:                                     # FABLE-REVIEW: every episode, before the first batch
                     raise FileNotFoundError(f'ksp11 labels: {len(missing)} of {len(uids)} episodes have no label file '

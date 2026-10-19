@@ -822,6 +822,39 @@ def test_data_config_rules():
             D.ksp11_data_config(bad)
 
 
+def test_launcher_labels_root_plumbing(tmp_path):
+    """tools/ksp11/train_ksp11.py --labels-root -> cfg.ksp9_data.ksp11_labels_root (the key ksp11_user_config reads)."""
+    import importlib.util
+    repo = Path(__file__).resolve().parents[3]
+    spec = importlib.util.spec_from_file_location('ksp11_launcher_labels_test', repo / 'tools' / 'ksp11' / 'train_ksp11.py')
+    L = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(L)
+    assert L.LABELS_ROOT_KEY9 == D.LABELS_ROOT_KEY9
+    root = tmp_path / 'lab'
+    for k in (0, 1):
+        write_labels(root, f'task::demo_{k}')
+    run = dict(name='ksp11_chain', encoder={}, data=dict(masks=True))
+    assert L.labels_plumbing(None, run, ['task::demo_0']) == {}                   # no labels: nothing
+    got = L.labels_plumbing(root, run, ['task::demo_0', 'task::demo_1'])
+    assert got == dict(path=str(root.resolve()), source='--labels-root', n_episodes=2)
+    with pytest.raises(FileNotFoundError, match="1 of 3 training episodes.*task::demo_7"):
+        L.labels_plumbing(root, run, ['task::demo_0', 'task::demo_1', 'task::demo_7'])
+    with pytest.raises(FileNotFoundError, match='not a directory'):
+        L.labels_plumbing(tmp_path / 'none', run, [])
+    with pytest.raises(ValueError, match='learned_aux'):                          # the aux loss needs its targets
+        L.labels_plumbing(None, dict(name='aux', encoder=dict(corr='learned_aux'), data={}), [])
+    in_yaml = dict(run, data=dict(masks=True, ksp11_labels_root=str(root)))
+    assert L.labels_plumbing(None, in_yaml, ['task::demo_0'])['source'] == 'data.ksp11_labels_root'
+    assert L.labels_plumbing(root, in_yaml, ['task::demo_0'])['path'] == str(root.resolve())
+    with pytest.raises(ValueError, match='differ'):
+        L.labels_plumbing(tmp_path, in_yaml, [])
+    args = L.build_parser().parse_args(['--out', str(tmp_path / 'run'), '--labels-root', str(root)])
+    assert args.labels_root == root and L.build_parser().parse_args(['--out', 'x']).labels_root is None
+    src = (repo / 'tools' / 'ksp11' / 'train_ksp11.py').read_text()               # prepare's wiring
+    assert "data9[LABELS_ROOT_KEY9] = labels['path']" in src and 'cfg.ksp9_data = data9' in src
+    assert "labels_plumbing(getattr(args, 'labels_root', None), run, selected['train_episode_uids'])" in src
+
+
 # ------------------------------------------------------------------------------------------------ eval plumbing
 def test_choose_state_key_and_target():
     assert E.choose_state_key('auto', ['ema_model']) == ('ema_model', 'auto: ema_model present')
