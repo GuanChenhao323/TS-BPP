@@ -113,6 +113,9 @@ def _safe_rel(rel: str) -> Optional[Path]:
 
 
 # ------------------------------------------------------------------------------------------------ one demo
+SETTLE_STEPS = 10      # next_rest_step: frames after the reset whose object motion is ignored (settling, K11_P0c_events 2b)
+
+
 class DemoLabels:
     """The labels of one demo (see the module docstring). Arrays are float32 / bool; names a list of str."""
 
@@ -194,9 +197,11 @@ class DemoLabels:
             cache[key] = (moving, rest_ok)
         return cache[key]
 
-    def next_rest_step(self, step, *, window: int = 20, eps: float = 0.002) -> np.ndarray:
+    def next_rest_step(self, step, *, window: int = 20, eps: float = 0.002, settle: int = SETTLE_STEPS) -> np.ndarray:
         """(n_obj,) int64 stored frame at which each object next comes to rest from `step` on (v11.1b destination
-        target, Fable brief M2 part 3): t0 = the first t >= step with moving[t] (|obj_pos[t + 1] - obj_pos[t]| > eps m);
+        target, Fable brief M2 part 3): t0 = the first t >= max(step, settle) with moving[t] (|obj_pos[t + 1] -
+        obj_pos[t]| > eps m; the first `settle` frames of a demo are ignored as motion: objects settling after the reset,
+        K11_P0c_events item 2b, 5.5 % of demos — nothing is grasped that early);
         none -> T - 1 (the object does not move again: its destination is where it is); else the first t1 > t0 with
         window steps of rest, moving[t1 .. t1 + window - 1] all False (clamped at the demo's end: a rest that runs into
         the end counts) -> t1; none -> T - 1. A hover shorter than `window` inside a motion is no rest. NaN positions
@@ -206,21 +211,23 @@ class DemoLabels:
         moving, rest_ok = self._rest_tables(window, eps)
         T = self.T
         out = np.full(self.n_obj, T - 1, np.int64)
+        s0 = max(s, int(settle))
         for o in range(self.n_obj):
-            mv = np.flatnonzero(moving[s:, o])
+            mv = np.flatnonzero(moving[s0:, o])
             if not len(mv):
                 continue
-            t0 = s + int(mv[0])
+            t0 = s0 + int(mv[0])
             ok = np.flatnonzero(rest_ok[t0 + 1:, o])
             if len(ok):
                 out[o] = t0 + 1 + int(ok[0])
         return out
 
-    def px_dst_at(self, step, *, window: int = 20, eps: float = 0.002) -> Tuple[np.ndarray, np.ndarray]:
+    def px_dst_at(self, step, *, window: int = 20, eps: float = 0.002, settle: int = SETTLE_STEPS
+                  ) -> Tuple[np.ndarray, np.ndarray]:
         """(px (n_obj, 2) float32, vis (n_obj,) bool) of every object at ITS next-rest frame from `step`
         (next_rest_step; px_at of that frame, so the visibility is the rest frame's): where a carried object will be put
         down, where a resting one stays."""
-        r = self.next_rest_step(step, window=window, eps=eps)
+        r = self.next_rest_step(step, window=window, eps=eps, settle=settle)
         px, vis = self.px_at(r)                                           # (n_obj, n_obj, 2) / (n_obj, n_obj)
         o = np.arange(self.n_obj)
         return px[o, o].astype(np.float32), vis[o, o].astype(bool)

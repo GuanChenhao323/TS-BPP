@@ -440,6 +440,13 @@ def test_labels_next_rest_step_and_px_dst_at(tmp_path):
     assert vis.tolist() == [False, True, True, True] and np.isnan(px[0]).all()        # bowl invisible at its rest frame
     assert px[1:, 1].tolist() == [105.0, 199.0, 195.0] and px[1:, 0].tolist() == [50.0, 90.0, 130.0]
     assert np.allclose(d.px_dst_at(150)[0][:, 1], [199, 199, 199, 195])
+    # settling after the reset (Fable on K11_P0c_events 2b): an object that moves during the first SETTLE_STEPS frames
+    # (physics settling) must not make "its next rest" the origin for the rows before its real carry
+    pos2 = d.obj_pos.copy()
+    pos2[:8, 0, 0] = np.linspace(0.05, 0.0, 8)                       # the bowl drops into place over frames 0..7
+    d2 = LB.DemoLabels(d.uid, d.path, d.names, pos2, d.obj_px, d.obj_vis, d.ee_pos)
+    assert d2.next_rest_step(0)[0] == 100 and d2.next_rest_step(0, settle=0)[0] == 7
+    assert d2.next_rest_step(0, settle=LB.SETTLE_STEPS).tolist() == d.next_rest_step(0).tolist()
     for bad in (dict(window=0), dict(eps=0.0)):
         with pytest.raises(ValueError):
             d.next_rest_step(10, **bad)

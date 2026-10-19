@@ -711,3 +711,28 @@ def test_over_segmented_stage0_many_transit_runs_are_tolerated():
     D = np.abs(np.random.default_rng(5).normal(size=(n - 1, 196)))
     F = KF.footprints(D, c, phase)
     assert np.allclose(F.sum(1), 1.0, atol=1e-5)
+
+
+def test_v111_end_of_trace_release():
+    """Fable on K11_P0c_events (14 / 6 220 demos end while the gripper is still opening after the commanded release,
+    before open_frac of the way): a trace that ends closed with the width >= delta above the grasp width gets a release
+    (onset back-tracked, detected_at = the last frame); one that ends within delta of the grasp width gets none; v11_0 is
+    untouched by this rule (it detects the same opening by its own delta threshold)."""
+    w = np.full(120, 0.08)
+    w[30:40] = np.linspace(0.08, 0.003, 10)                     # close 30..39, hold at 0.003
+    w[40:90] = 0.003
+    w[90:96] = np.linspace(0.003, 0.040, 6)                     # the demo ends at 95 while opening (0.040 < 50 % of 0.077)
+    w = w[:96]
+    raw = KF.gripper_events_v111_raw(w, 0.01, 0.5)
+    assert [e['kind'] for e in raw] == ['grasp', 'release'] and raw[1]['detected_at'] == 95 and raw[1]['end_of_trace']
+    assert 89 <= raw[1]['step'] <= 91                            # the onset = the start of the opening
+    assert KF.gripper_event_steps(w, 0.01, rule='v11_1') == [(raw[0]['step'], 'grasp'), (raw[1]['step'], 'release')]
+    w2 = w.copy()
+    w2[90:96] = 0.009                                            # a 6 mm bump at the end: no release
+    assert [k for _, k in KF.gripper_event_steps(w2, 0.01, rule='v11_1')] == ['grasp']
+    w4 = w.copy()
+    w4[88:96] = 0.030                                            # a 2.7 cm slip that plateaued 8 steps ago: no release
+    assert [k for _, k in KF.gripper_event_steps(w4, 0.01, rule='v11_1')] == ['grasp']
+    w3 = w.copy()
+    w3[90:96] = 0.08                                             # a full re-open at the end: the normal rule, once
+    assert [k for _, k in KF.gripper_event_steps(w3, 0.01, rule='v11_1')] == ['grasp', 'release']

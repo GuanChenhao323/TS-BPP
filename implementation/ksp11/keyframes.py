@@ -117,6 +117,19 @@ def gripper_events_v111_raw(width, delta: float = 0.01, open_frac: float = 0.5, 
             onset = next(s for s in range(t, a - 1, -1) if w[s] <= base + tol)
             out.append(dict(step=int(onset), kind='release', detected_at=int(t)))
             closed, hi = False, x
+    # End-of-trace release (Fable 2026-10-19 on K11_P0c_events: 14 / 6 220 chain_train demos end while the gripper is
+    # still opening after the commanded release, before open_frac of the way): still closed at the last frame and the
+    # width already >= delta above its minimum over the last onset_window steps AND still rising over the last 3 steps ->
+    # a release with the usual onset back-tracking (detected_at = the last frame). A trace that ends in a hold, or on
+    # a slip that plateaued, gives no event.
+    t = len(w) - 1
+    if closed and t > 0:
+        a = max(t_close, t - win)
+        base = w[a:t + 1].min()
+        rising = w[t] - w[max(a, t - 3)] >= tol                   # still opening over the last 3 steps (a slip that
+        if w[t] >= base + d and rising:                           # plateaued earlier is not a release)
+            onset = next(s for s in range(t, a - 1, -1) if w[s] <= base + tol)
+            out.append(dict(step=int(onset), kind='release', detected_at=int(t), end_of_trace=True))
     return out
 
 

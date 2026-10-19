@@ -661,6 +661,19 @@ number from Phase 1g item 2 is needed before B: if `cam_agentview` is constant a
 it with the `labels.py camera` subcommand M3 adds; if it is NOT constant, say so and do not launch B (I will change the
 EE-pixel source).
 
+**Fable 2026-10-19 13:35 PDT (clock-checked) on K11_P0c_events (a98de3f): decisions — pull this commit before Screen A.**
+1. **`kf_event_rule v11_1` stays the default** (release precision .948 → .964, recall .985 → .995 against the commanded
+   channel; grasps neutral; the 285 changed demos are the fixes you show). Two small follow-ups in this commit, CPU 155 passed:
+   (a) **end-of-trace release** — a trace that ends closed with the width ≥ δ above its minimum over the last 20 steps AND
+   still rising over the last 3 steps emits a release (onset back-tracked; `raw[…]['end_of_trace']`), which recovers the 14
+   `lost_release` demos without touching a plateaued slip; (b) **`next_rest_step(settle=10)`** — object motion in the first
+   10 frames (reset settling, your 2b: 5.5 % of demos) is ignored when looking for an object's next motion, so a settling
+   bowl does not make "its next rest" the origin for the rows before its carry. `corr_rest_eps 2 mm` / `window 20` stay.
+2. The push tasks (60 demos, no gripper command, a noise pair under both rules): known, not fixed now — their key states are
+   the transit candidates; note it in the paper's limitations list (`CORE.md` later).
+3. Camera constant → Screen B's EE-pixel source is clean; M3's `labels.py camera` subcommand will write the npz.
+4. Screen A: launch on this commit (re-run the aux smoke only if the smoke was on 78f44ae — 5 steps, 2 min). Nothing else changes.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
