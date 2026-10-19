@@ -614,7 +614,10 @@ def check_bpp(args, run: Path, out: Path) -> dict:
     enc = model.obs_encoder
     layout = {k: int(v) for k, v in model.cond_layout().items()}
     rec['cond_layout'] = layout
-    keyrep = bpp_key_report(native.state_dict().keys(), model.state_dict().keys())
+    # EXEC-FIX: the normalizer buffers exist on the ksp11 model only after set_normalizer (below); the R1 checkpoint loaded
+    # into native carries them, so they were reported as lacking. They are data statistics, verified by the strict load.
+    _nn = lambda ks: [k for k in ks if not k.startswith('normalizer.')]
+    keyrep = bpp_key_report(_nn(native.state_dict().keys()), _nn(model.state_dict().keys()))
     problems.extend(keyrep.pop('problems'))
     if enc.slow or enc.ksp11_slow is not None or enc.ksp11_spatial is not None or enc.ksp11_parameter_names():
         problems.append('slow off but the ksp11 encoder built slow-pathway modules')
