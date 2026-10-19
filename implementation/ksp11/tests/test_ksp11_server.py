@@ -1428,7 +1428,10 @@ def test_corr_dst_frame_run_start_takes_the_prompt_frame_before_the_arrival():
     for i, j in enumerate(sel):
         c = cands[int(j)]
         if c['kind'] == 'release':
-            assert want[i] == 1                                  # its hold's grasp chunk (EVENTS: step 25 -> chunk 1)
+            # v11_1c (default since f663287): the start of the transit run that ENDS inside its hold [c_g + 1, c_r]
+            # (c_g = 1: EVENTS step 25 -> chunk 1); no such run -> the hold's grasp chunk (the v11_1b rule)
+            inside = [a for a, b in runs if 1 + 1 <= b <= int(c['chunk'])]          # EXEC-FIX: stale v11_1b expectation
+            assert want[i] == (inside[-1] if inside else 1)
             assert not torch.allclose(imgA[i], blk['agentview_world'][1])        # not the release's own world frame
         elif c['kind'] == 'transit_end':
             assert want[i] == runs[int(c['transit'])][0]
