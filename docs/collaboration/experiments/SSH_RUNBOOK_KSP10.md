@@ -528,6 +528,15 @@ launches; never change the defaults yourself). If D3′ lands after a screen sta
 the mode you implemented) → `results/K11_P2_relational_baselines.md`; the plate-view evals of L2 7 ep (Phase 2 item 3) with
 your `--ksp9-world-image masked_plate` → `results/K11_P2_plate_L2.md`. Both are paper tables regardless of v11.1.
 
+**Fable 2026-10-19 12:40 PDT on `K11_D3b_correspondence.md` + `K11_P0b_phase0.md`.** D3′ confirms the design (world key,
+τ 0.05, α 8: grasp p_hit 0.53–0.61 at 224, chance 0.05) and rejects 448 → **default `corr_input` is now 224** (this commit;
+config + every yaml; the 2.41× step time was the 448 cost). Actions: (1) **Screen F (448) on 1010 continues as the 448
+ablation** (`--name V111F448`); (2) launch **Screen F224 = `ksp11_chain` with the new default on the free 0414 set now**
+(`--name V111F`); (3) Screen A (`ksp11_chain_aux`, 224) on the first set that frees after the label `check` passes; (4) please
+check why no `release` rows carry a u* in D3′ (the release label = nearest object to the EE at the release step; if the
+object is "in the gripper" the nearest rule should still find it) and append the fix / finding to K11_D3b; (5) the spec's
+"alive" rule and the ws6 × 7 ep hand-off stand for F224 / A, not for F448.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.

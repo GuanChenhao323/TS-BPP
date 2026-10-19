@@ -40,7 +40,7 @@ def test_defaults_are_the_brief_values():
     assert cfg['kf_grip_delta'] == 0.01 and cfg['kf_cross_view'] == 'off' and cfg['allow_l2_override'] is False
     assert C.n_slow_tokens(cfg) == 4 + 2 * 5 and C.n_slow_tokens(C.resolve(dict(slow='off'))) == 0
     # v11.1 (spec §2.9)
-    assert (cfg['corr'], cfg['corr_input'], cfg['corr_key_view'], cfg['corr_omega']) == ('frozen', 448, 'world', 'soft')
+    assert (cfg['corr'], cfg['corr_input'], cfg['corr_key_view'], cfg['corr_omega']) == ('frozen', 224, 'world', 'soft')
     assert (cfg['corr_tau'], cfg['corr_alpha'], cfg['corr_hard_thr']) == (0.05, 8.0, 0.25)
     assert (cfg['matcher_init'], cfg['readout_gate_input']) == ('zero_residual', 'off')
     assert C.corr_enabled(cfg) and not C.corr_aux(cfg) and C.corr_aux(C.resolve(dict(corr='learned_aux')))

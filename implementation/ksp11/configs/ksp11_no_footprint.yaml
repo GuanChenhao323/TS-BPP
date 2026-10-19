@@ -42,7 +42,7 @@ encoder:
   # corr_key_view raw, matcher_init default, readout_gate_input on). train.corr_weight (learned_aux) stays at the
   # ksp11.config default 1.0 (the train block equals ksp10_L2_B_pooled's)                              # FABLE-REVIEW
   corr: frozen
-  corr_input: 448
+  corr_input: 224              # D3' 2026-10-19: 448 worse (p_hit 0.31 vs 0.44) and 2.4x step time; 448 = ablation
   corr_key_view: world
   corr_tau: 0.05
   corr_alpha: 8.0

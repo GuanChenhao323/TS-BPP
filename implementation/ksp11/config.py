@@ -67,7 +67,7 @@ V11_SWITCHES: Dict = dict(
                                    # 'learned_aux' = + a residual adapter A on those tokens (identity at init) trained by the
                                    # auxiliary correspondence loss (train.corr_weight) | 'learned' = v11.0 exactly (the
                                    # learnable dual softmax on the matcher outputs; forces LEARNED_FORCED below)
-    corr_input=448,                # Phi input side of the explicit path: 448 -> 28 x 28 patches (8 px on the 224 frame) |
+    corr_input=224,                # Phi input side of the explicit path: 224 -> 14 x 14 (D3' 2026-10-19: 448 is worse, p_hit 0.31 vs 0.44, and 2.4x step time) | 448 -> 28 x 28 |
                                    # 224 -> 14 x 14 (DINOv2: 392 / 196 px, the same grids)
     corr_key_view='world',         # agentview key frames: the robot-free world view (ksp11_kf agentview_world for native
                                    # events, the prompt's ksp9_world for 1 Hz candidates; raw when absent) | 'raw'
