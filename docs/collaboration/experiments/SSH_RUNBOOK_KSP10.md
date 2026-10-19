@@ -606,7 +606,7 @@ rows `ksp11_corr_px_dst / _vis_dst`). Grasp / transit_start are unchanged. Actio
 6. Relational baselines: paper table, filed; the `…cookie_box → wooden_cabinet` grounding failure (two black bowls) is exactly
    the "which object" case the explicit pathway must answer — keep that task's wrong-object rate in every v11 Combination report.
 
-### Phase 1g — KSP v11.1b (TRIGGER for the SSH executor; Fable 2026-10-19 14:00 PDT; code = this merge of `cvpr27-v11-m2`)
+### Phase 1g — KSP v11.1b (TRIGGER for the SSH executor; Fable 2026-10-19 12:50 PDT (clock-checked); code = this merge of `cvpr27-v11-m2`)
 What changed (spec §2.9b, worklog section "M2 (v11.1b)"; CPU 154 passed / 6 skipped; **the torch paths have not run anywhere
 yet** — your `pytest ksp11/tests` on the server is the first real run of the new policy / server tests, EXEC-FIX policy as usual):
 `kf_event_rule v11_1` (+ `kf_grip_open_frac 0.5`, `kf_grip_min_dwell 10`; `keyframes.gripper_events_v111`, `event_rule_stats`),

@@ -174,7 +174,7 @@ LIBERO 里 10–30 px 的物体太粗，关键帧里夹爪又遮住物体。
   w ≥ lo + max(δ, `kf_grip_open_frac`·(w_open − lo))，`kf_grip_open_frac` = 0.5（张开至少回到平台一半；3 cm 物体打滑 1–2 cm 不算）；
   再按 onset 做**成对去抖**：相邻异类事件 onset 间隔 < `kf_grip_min_dwell`（10 步 = 0.5 s）的一对（re-grip = (release, grasp)，
   失败 / 弹跳抓取 = (grasp, release)）整对删除，反复扫描。`v11_0` = 原规则（可复现旧数值）。默认值待执行者给出 D3′ 6 条示范的宽度轨迹后确认。
-- **足迹改按持有区间（`footprint_rule: v11_1b`，修订 13:00 PDT）**：执行者的宽度轨迹证明 D3′ trial 4/5 的早 release 是真的（"turn on the stove" 抓旋钮—拧—松手，无搬运），
+- **足迹改按持有区间（`footprint_rule: v11_1b`，修订 12:35 PDT）**：执行者的宽度轨迹证明 D3′ trial 4/5 的早 release 是真的（"turn on the stove" 抓旋钮—拧—松手，无搬运），
   但它暴露了 HSMM 过渡 run 与夹爪事件**不总是一一对应**：旋钮的 grasp/release（chunk 2/3）按"最近的 run"规则被配给了碗的 run。改为：把原生事件按时间配成"抓—放"持有区间
   [c_g, c_r]（`hold_pairs`；未闭合的抓取到 prompt 末尾，无抓取的放开回看 3 chunk），grasp 足迹 = Σ_{i=c_g−1..c_r} e^{−max(i−c_g,0)/τ_h} D_i，release 足迹 =
   Σ_{i=c_g..c_r} e^{−max(c_r−1−i,0)/τ_h} D_i，τ_h = `footprint_tau_hold` = 2 chunk（区间内早的变化归 grasp、晚的归 release；只有一处变化时权重不起作用）；
@@ -190,7 +190,7 @@ LIBERO 里 10–30 px 的物体太粗，关键帧里夹爪又遮住物体。
   `corr_dst_target: next_rest | current`、`corr_rest_window`、`corr_rest_eps`；`corr: learned` 强制 `v11_0` / `event` / `current`。实现：Opus M2，分支 `cvpr27-v11-m2`（CPU 154 passed）。验证：D3″（离线：run_start 关键帧 + 目的地像素的
   p_hit，对比 v11.1）与 Screen A（learned_aux，224，ws8 2 ep）。
 
-### 2.10 v11.2（预案，Fable 2026-10-19 13:00 PDT；是否启用看 Screen A 的 knockout / relocation 读数）——让策略头**必须**用显式"何处"
+### 2.10 v11.2（预案，Fable 2026-10-19 12:30 PDT；是否启用看 Screen A 的 knockout / relocation 读数）——让策略头**必须**用显式"何处"
 **问题。** 训练时 prompt 示范与当前示范的布局只差 1–4 cm，显式槽 R 给的"物体 / 目的地在当前帧哪里"与 BPP 观测编码器从当前图看到的东西**冗余**：
 扩散头没有理由经 R 取信息（F224 早读：g 从 0.119 漂向 0.110，与 V11zw 的 g → 0 同源；冻结对应只有 ≈ 40 % 正确又加重了这点）。即使 Screen A 把对应练准，
 头也可能继续忽略 R——测试时物体挪位，观测编码器的特征是分布外的，R 是分布内的（只是坐标），但头没学过走 R 这条路。两项结构性修正：
