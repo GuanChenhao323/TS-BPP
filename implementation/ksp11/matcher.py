@@ -39,7 +39,11 @@ SlowPathway         owns the modules above and the gates gamma_1 = tanh(a_1), ga
                     constants 1 with the candidate gate, P7 via the zero-initialised U-Net cond columns. corr: learned =
                     the v11.0 DualSoftmaxReadout path unchanged; corr frozen / learned_aux = Correspondence; matcher_init
                     zero_residual zero-initialises every MatcherBlock's residual output projections (the Perceiver path's
-                    matcher = identity at init).
+                    matcher = identity at init). v11.3 z_source (brief M4): 'current' = Z from the current tokens Qp (as
+                    before); 'prompt' = Z from the prompt's key-frame tokens K' of both views (one Z per prompt, expanded to
+                    the batch: blind to the current frame); 'off' = Z = 0. In both the matcher still runs (its key mass
+                    feeds the trace) and its outputs stay graph-attached by 0 x (DDP); 'off' also attaches the Perceiver by
+                    0 x (sum of its parameters), the trick _corr_touch already uses. No module / parameter / RNG draw added.
 Reference reading (structure only, no code copied): LoFTR `LoFTREncoderLayer` / dual-softmax coarse matching
 (zju3dv/LoFTR src/loftr/loftr_module/transformer.py, src/loftr/utils/coarse_matching.py); open-flamingo
 `PerceiverResampler` (open_flamingo/src/helpers.py); BLIP-2 Q-Former (salesforce/LAVIS lavis/models/blip2_models).
@@ -662,6 +666,10 @@ class SlowPathway(nn.Module):
                      if (self.explicit and not self.v110) else None)
         self.perceiver = PerceiverReadout(int(cfg['perceiver_queries']), int(cfg['perceiver_layers']), self.d_model,
                                           dm, heads=perceiver_heads, dropout=dropout)
+        # v11.3 (brief M4): a plain attribute (no module / parameter / buffer: the state dict is the v11.2 one)
+        self.z_source = C.z_source(cfg)
+        if self.z_source not in ('current', 'prompt', 'off'):
+            raise ValueError(f'z_source must be current | prompt | off, got {self.z_source!r}')
         if C.gates_learnable(cfg):
             self.a_1 = nn.Parameter(torch.zeros(()))                    # spec §2.5: tanh(0) = 0 -> step 0 = L2
             if self.explicit:
@@ -726,6 +734,32 @@ class SlowPathway(nn.Module):
             return ref.new_zeros(())
         return sum(p.sum() for p in params).to(ref.dtype) * 0.0
 
+    @staticmethod
+    def _touch(module: nn.Module, ref: torch.Tensor) -> torch.Tensor:
+        """0 x (sum of the trainable parameters of `module`) (the _corr_touch trick): an unused module stays in the graph
+        with zero gradients (DDP without find_unused_parameters, BPP's Accelerator default)."""
+        params = [p for p in module.parameters() if p.requires_grad]
+        if not params:
+            return ref.new_zeros(())
+        return sum(p.sum() for p in params).to(ref.dtype) * 0.0
+
+    def _z_blind(self, ctx: List[torch.Tensor], kctx: List[torch.Tensor]) -> torch.Tensor:
+        """v11.3 z_source prompt | off -> Z (B, K_s, D) that never reads the current frame. ctx = the current matcher
+        outputs Qp per view (only graph-attached here: 0 x their sum keeps the current-side matcher parameters and the
+        candidate gate, whose log g is the cross-attention logit bias, in the graph), kctx = the key-frame tokens K'
+        (1, C_v N_p, D_m) per view with key frames (prompt: agentview + wrist concatenated along the token axis -> ONE
+        Perceiver pass, expanded to the B rows: the Perceiver is batch-independent here, so the gradient equals B identical
+        passes'; train-time dropout draws one mask for all rows).                                      # FABLE-REVIEW"""
+        ref = ctx[0]
+        B, K_s = int(ref.shape[0]), int(self.perceiver.queries.shape[0])
+        attach = sum(c.float().sum() for c in ctx).to(ref.dtype) * 0.0
+        if self.z_source == 'prompt' and kctx:
+            Z = self.perceiver(torch.cat([k.to(kctx[0].dtype) for k in kctx], 1))       # (1, K_s, D)
+            return Z.expand(B, -1, -1) + attach.to(Z.dtype)
+        # off (or a prompt without any key frame: nothing to read) -> exact zeros, the Perceiver attached by 0 x (its
+        # parameters stay in the optimiser: AdamW weight decay shrinks them, they are never read)       # FABLE-REVIEW
+        return ref.new_zeros(B, K_s, self.d_model) + attach + self._touch(self.perceiver, ref)
+
     def _corr_slots(self, kf: dict, v: int, key: str, cur_corr, B: int, ref: torch.Tensor, timed, ee=None):
         """v11.1 explicit slots of view v: Correspondence on the frozen tokens at corr_input (cur_corr[key]) against the
         view's explicit key frames (kf['corr']['views'][v]); slots by select_explicit (kappa g per kind, the random
@@ -763,6 +797,7 @@ class SlowPathway(nn.Module):
         g1, g2 = self.gammas()
         views = []
         ctx = []
+        kctx = []                                               # v11.3 z_source prompt: the key-frame tokens K' per view
         need = want_weights or (self.explicit and self.v110)    # v11.0: a_hat needs the last block's attention mass
         for v, key in ((0, 'A'), (1, 'W')):
             X = cur.get(key)
@@ -776,6 +811,10 @@ class SlowPathway(nn.Module):
                 Qp, mass = self.matcher(Q, pv['keys'], p_q=pq, p_k=pv['p_tok'], logit_bias=pv['bias_tok'],
                                         last_weights=need and pv['C'] > 0)
             ctx.append(Qp)
+            # the views of current (those with current tokens), each with its key frames             # FABLE-REVIEW
+            if self.z_source == 'prompt' and pv['keys'] is not None and pv['C'] > 0:
+                kf_tok = pv['keys']['final']                    # (C_v, N_p, D_m) after the last block (prompt-only)
+                kctx.append(kf_tok.reshape(1, -1, kf_tok.shape[-1]))
             info = dict(C=pv['C'], N_p=pv['N_p'], mass=mass, kappa=None, m=None, valid=None, chosen=None)
             B = int(Qp.shape[0])
             if self.corr is not None:                           # v11.1 explicit path (corr frozen / learned_aux)
@@ -797,7 +836,10 @@ class SlowPathway(nn.Module):
                 slots = Qp.new_zeros(B, self.n_slots, self.d_model)
             views.append(dict(info, slots=slots))
         with timed('readout'):
-            Z = self.perceiver(torch.cat([c.to(ctx[0].dtype) for c in ctx], 1))
+            if self.z_source == 'current':                      # v11.0 - v11.2, unchanged
+                Z = self.perceiver(torch.cat([c.to(ctx[0].dtype) for c in ctx], 1))
+            else:                                               # v11.3 prompt | off: Z blind to the current frame
+                Z = self._z_blind(ctx, kctx)
         B = int(Z.shape[0])
         R = torch.cat([(views[v]['slots'] if views[v] is not None else Z.new_zeros(B, self.n_slots, self.d_model)
                         ).to(Z.dtype) for v in (0, 1)], 1)

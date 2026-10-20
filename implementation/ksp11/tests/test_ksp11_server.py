@@ -30,6 +30,11 @@ ksp11_ee_* rows (training: e from the labels, the camera check logged, the rows 
 exactly the agentview tokens of both tokenizer outputs while p_t / the localisation / the corr current features stay,
 eval mode and p = 0 change nothing (no hook at p = 0), the draw leaves the base RNG stream alone, a deep copy (EMA) keeps
 its own hook.
+v11.3 (brief M4): z_source prompt -> Z (B, K_s, D) identical for two current batches / every row with one prompt, moved by
+other key frames, = the Perceiver over the key-frame tokens of both views; off -> Z exactly 0; R equal to current's in both;
+backward with every slow parameter in the graph (the current-side matcher / gate / Perceiver by 0 x: DDP) and the expected
+zero / non-zero gradients; the encoder: same state dict as current, L2 and R slots bit-identical, compiled info z_source,
+a training step reaching every parameter with the train-log keys of current; corr: learned forces current.
 """
 
 import os
@@ -1967,3 +1972,127 @@ def test_obs_dropout_is_training_only_absent_at_p0_and_follows_a_deep_copy():
     for bad in (1.5, -0.1, float('nan')):
         with pytest.raises(ValueError):
             enc.set_obs_dropout(bad)
+
+
+# ------------------------------------------------------------------------------------------------ v11.3
+@pytest.mark.parametrize('corr', ['frozen', 'learned_aux'])
+def test_z_source_prompt_is_blind_to_the_current_frame_and_off_is_zero(corr):
+    """SlowPathway (eval, zero_weight gates = 1): prompt -> Z (B, K_s, D) equal for two different current batches with
+    the same prompt and for every row, = the Perceiver over the key-frame tokens K' of both views (token axis), moved by
+    other key frames; off -> Z exactly 0; R equal to current's on the same inputs in both (R never reads Z)."""
+    slow, _ = _slow(dict(corr=corr))
+    assert slow.z_source == 'current' and not slow.gated
+    kf = make_corr(slow, make_kf(slow, 14))
+    g = torch.Generator().manual_seed(9)
+
+    def cur_in():
+        return (dict(A=torch.randn(B, 196, 32, generator=g), W=torch.randn(B, 196, 32, generator=g)),
+                dict(A=torch.randn(B, 784, 32, generator=g), W=torch.randn(B, 784, 32, generator=g)))
+    (c1, k1), (c2, k2) = cur_in(), cur_in()
+    p_t = torch.tensor([0.0, 0.7, 1.9])
+
+    def run(z, kf_=kf, c=c1, k=k1):
+        slow.z_source = z
+        with torch.no_grad():
+            return slow(kf_, c, p_t, cur_corr=k)
+    cur1, cur2 = run('current'), run('current', c=c2, k=k2)
+    assert not torch.allclose(cur1['Z'], cur2['Z'])                       # current: Z reads the current frame
+    pr1, pr2 = run('prompt'), run('prompt', c=c2, k=k2)
+    assert pr1['Z'].shape == (B, 4, 48) and torch.equal(pr1['Z'], pr2['Z']) and float(pr1['Z'].abs().max()) > 0
+    assert torch.equal(pr1['Z'], pr1['Z'][:1].expand(B, -1, -1))         # one Z per prompt, every row
+    with torch.no_grad():
+        want = slow.perceiver(torch.cat([kf['views'][v]['keys']['final'].reshape(1, -1, slow.d_m) for v in (0, 1)], 1))
+    assert torch.allclose(pr1['Z'][0], want[0], atol=1e-6)
+    kf2 = make_corr(slow, make_kf(slow, 14, seed=1))                     # other key frames -> another Z
+    assert not torch.allclose(run('prompt', kf_=kf2)['Z'], pr1['Z'])
+    off = run('off')
+    assert off['Z'].shape == (B, 4, 48) and int(torch.count_nonzero(off['Z'])) == 0
+    for res in (pr1, pr2, off):
+        assert res['R'].shape == (B, 10, 48)
+    assert torch.equal(pr1['R'], cur1['R']) and torch.equal(off['R'], cur1['R']) and torch.equal(pr2['R'], cur2['R'])
+    assert float(cur1['R'].abs().max()) > 0
+    slow.z_source = 'current'
+
+
+@pytest.mark.parametrize('z', ['prompt', 'off'])
+def test_z_source_backward_keeps_every_slow_parameter_in_the_graph(z):
+    """Training-mode backward through Z and R (learned_aux): every trainable slow parameter has a gradient (DDP without
+    find_unused_parameters); the current-side matcher (self_q, cross) and the candidate gate get exactly 0 (they only
+    reach Z through 0 x Qp); prompt: the Perceiver and the key-side tokenizer get a real gradient; off: the Perceiver /
+    tokenizer exactly 0, the explicit readout a real one."""
+    slow, _ = _slow(dict(z_source=z, corr='learned_aux'))
+    slow.train()
+    assert slow.z_source == z
+    kf = make_corr(slow, make_kf(slow, 14))
+    g = torch.Generator().manual_seed(4)
+    cur = dict(A=torch.randn(B, 196, 32, generator=g), W=torch.randn(B, 196, 32, generator=g))
+    cur_corr = dict(A=torch.randn(B, 784, 32, generator=g), W=torch.randn(B, 784, 32, generator=g))
+    res = slow(kf, cur, torch.tensor([0.0, 0.7, 1.9]), cur_corr=cur_corr)
+    loss = (res['Z'] * torch.randn(res['Z'].shape, generator=g)).sum() + \
+        (res['R'] * torch.randn(res['R'].shape, generator=g)).sum()
+    assert torch.isfinite(loss)
+    loss.backward()
+    names = [n for n, p in slow.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    gmax = lambda p: float(p.grad.abs().max())                            # noqa: E731
+    for blk in slow.matcher.blocks:
+        assert gmax(blk.self_q.out_proj.weight) == 0.0 and gmax(blk.cross.out_proj.weight) == 0.0
+    assert all(gmax(p) == 0.0 for p in slow.gate.parameters())
+    assert gmax(slow.corr.mlp_r.fc1.weight) > 0
+    if z == 'prompt':
+        assert gmax(slow.perceiver.queries) > 0 and gmax(slow.tokenizer.W_in.weight) > 0
+    else:
+        assert all(gmax(p) == 0.0 for p in slow.perceiver.parameters())
+        assert all(gmax(p) == 0.0 for p in slow.tokenizer.parameters())
+        assert int(torch.count_nonzero(res['Z'])) == 0
+
+
+@pytest.mark.parametrize('z', ['prompt', 'off'])
+def test_z_source_encoder_layout_trace_and_training_step(z):
+    """KSP11ObsEncoder: the state dict of current (names, values: no new parameter, no RNG draw); eval: L2 and R slots
+    bit-identical to current, Z exactly 0 (off) / one Z for every row that does not move with the current frame
+    (prompt); compiled info z_source; a training step: finite loss, every trainable parameter reached, the train-log keys
+    of current. corr: learned forces current."""
+    ev, ref = _eval(build(KSP11ObsEncoder, dict(z_source=z))), _eval(build(KSP11ObsEncoder, {}))
+    assert ev.ksp11_slow.z_source == z and ref.ksp11_slow.z_source == 'current'
+    sd, sr = ev.state_dict(), ref.state_dict()
+    assert list(sd) == list(sr) and all(torch.equal(sd[k], sr[k]) for k in sd)
+    assert ev.cond_layout() == ref.cond_layout() and tuple(ev.output_shape()) == tuple(ref.output_shape())
+    lay = ev.cond_layout()
+    l2, sz = lay['l2'], lay['slow']
+    prompt, obs = inputs()
+    obs2 = {k: torch.rand(v.shape, generator=torch.Generator().manual_seed(21)) for k, v in obs.items()}
+    with torch.no_grad():
+        ev.prompt(prompt)
+        a, _ = ev(dict(obs))
+        a2, _ = ev(dict(obs2))
+        ref.prompt(prompt)
+        b, _ = ref(dict(obs))
+    assert ev.compiled_info['ksp11']['z_source'] == z and ref.compiled_info['ksp11']['z_source'] == 'current'
+    assert torch.equal(a[:, :l2], b[:, :l2]) and torch.equal(a[:, l2 + sz:], b[:, l2 + sz:])     # L2 and R unchanged
+    assert float(b[:, l2:l2 + sz].abs().max()) > 0
+    Za, Za2 = a[:, l2:l2 + sz], a2[:, l2:l2 + sz]
+    if z == 'off':
+        assert int(torch.count_nonzero(Za)) == 0 and int(torch.count_nonzero(Za2)) == 0
+    else:
+        assert float(Za.abs().max()) > 0 and torch.equal(Za, Za[:1].expand_as(Za)) and torch.equal(Za2, Za)
+        assert not torch.equal(a2[:, :l2], a[:, :l2])                    # the current frame did change
+    keys_z = None
+    for zz in (z, 'current'):
+        enc = build(KSP11ObsEncoder, dict(z_source=zz), p_drop=0.1)
+        pol = _policy(enc, dict(total_train_steps=100))
+        pol.train()
+        pol.ksp_step.fill_(50)
+        recs = []
+        pol._log = recs.append
+        loss = pol.compute_loss(_batch(src_in_block=False))
+        loss.backward()
+        assert torch.isfinite(loss)
+        names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+        assert not names, names[:10]                                     # DDP: every trainable parameter is reached
+        keys = {k for k in [r for r in recs if 'l_diff' in r][-1] if not str(k).startswith('ksp11_t_')}
+        if zz == z:
+            keys_z = keys
+    assert keys_z == keys and not [k for k in keys_z if 'z_source' in str(k)]   # the train log gets nothing new
+    lr = build(KSP11ObsEncoder, dict(corr='learned', z_source=z))
+    assert lr.ksp11_slow.z_source == 'current' and lr.ksp11_cfg['z_source'] == 'current'
