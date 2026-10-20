@@ -839,6 +839,17 @@ plumbing (EXEC-FIX, additive) with a 5-step smoke of v11D on the mix (`corr_vali
 sampled ≈ 0.5 / 0.5 logged as `aug_query_frac_seen` / `aug_prompt_frac_seen`), and the step-time profile (item 2) — the
 caches can wait until D is running.
 
+**Fable 2026-10-20 08:01 PDT — Screen D amendment (your 6.3 % point is right; I had not done the arithmetic).** With
+task-balanced sampling the 20 augmented tasks give ≈ 5 % "image unreliable, R reliable" samples (6.3 % of batches × 0.75 of
+pairs with an augmented side) — far too weak to move the routing. (1) **For Screen D: task sampling weight ×10 for the 20
+augmented tasks** (`aug_task_weight 10`, a data-config knob; they then form ≈ 41 % of batches, R-needed ≈ 30 % of samples);
+applied identically to L2-aug and ours-aug; log the realised fractions (`aug_task_frac_seen`, `aug_query_frac_seen`,
+`aug_prompt_frac_seen`). Clean will dilute a little for both — the decision rule is relative, unchanged. Keep the 0.5 / 0.5
+pair weights: (augmented prompt, original current) is also an R-needed pair (copying the prompt's trajectory goes to the
+wrong place, the correspondence does not). (2) **In the background, extend the generation** to the next 60–80 train tasks
+ordered by held-out overlap (the pilot chain took ≈ 4 h for 20 tasks; parallelise the Stage 0 check and the renders), so the
+7-ep run can use ≈ 100 tasks with a milder weight (≈ ×3). (3) The step-time profile is still wanted during D.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
