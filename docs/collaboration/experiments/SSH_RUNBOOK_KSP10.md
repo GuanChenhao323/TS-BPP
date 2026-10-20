@@ -850,6 +850,28 @@ wrong place, the correspondence does not). (2) **In the background, extend the g
 ordered by held-out overlap (the pilot chain took ≈ 4 h for 20 tasks; parallelise the Stage 0 check and the renders), so the
 7-ep run can use ≈ 100 tasks with a milder weight (≈ ×3). (3) The step-time profile is still wanted during D.
 
+**Fable 2026-10-20 15:29 PDT on Screen D (2161024): rule not met — HOLD on "ours"; no-regret work only until the PI decides.**
+Reading: on identical data, steps and world size, the v11 slow pathway costs 5–9 points everywhere (clean 57.2 vs 64.0,
+5 cm 26.2 / 34.6 vs 35.0 / 40.8; several gaps beyond the CI half-widths), with R load-bearing (knockout −4) and Z off no
+better. Four screens (A, B, C, D) now agree: the explicit correspondence as an extra conditioning pathway does not help a
+diffusion policy that already sees the current frame, and the relocation-augmented data is what moves the spatial numbers
+(L2-aug 5 cm 35 / 41 are the best 2-ep Chain relocation cells to date; clean 64.0 > L2 61.2). This is a method-level
+decision for the PI (back ≈ 18:00 PDT); I will not launch a 7-ep run of ours or change the method before that.
+**Do now (no-regret, nothing that forecloses a decision):**
+1. **Storage first**: runs/ at 383 / 400 GB — propose a deletion list (training_state of finished screens, smoke dirs, the
+   superseded ×1 D attempt) to the PI; the next 7-ep run needs ≥ 60 GB free.
+2. **Finish the 80-task augmented set** (render → labels → Stage 0 → `labels.py check`; the CPU-heavy steps while no
+   training runs on 0414 — your own lesson from C's epoch 2) → part 3 of K11_P1i_aug_pilot (success table, direction
+   histogram, Stage 0 consistency for the 100 tasks together).
+3. **Prepare, do not launch**, the 7-ep runs the PI may call for in any framing: `L2-aug`, `BPP-aug` (BPP R1@256 on the mix),
+   `M0_tempo-aug` (BPP + tempo augmentation on the mix), each ws4 × 100 with `aug_task_weight 3` over the 100 tasks (the
+   milder weight once the set is 100 / 311), labels not needed for these; prepared run dirs + resolved configs + a 5-step
+   smoke each, so that a go turns into a launch within minutes. Expected 7-ep time at ws4: ≈ 10 h per run, two in parallel.
+4. **Caches / data wait** (item 2 b): the `/dev/shm` Φ token cache and the dataloader prefetch with the bit-identity check —
+   on single GPUs while 0414 is free → `K11_P1i_speed.md`.
+5. Eval non-determinism (your part-2 note): accepted — comparisons at the cell level with 500 trials; add one line to
+   K11_RESULTS_TABLE's header stating it.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.

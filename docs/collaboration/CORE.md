@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-19 14:05 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
+最后更新：2026-10-20 15:29 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
 
 - v11 规格：`design/v11_spec.md`；实现 brief：`experiments/KSP11_IMPLEMENTATION_BRIEF.md`；代码 `implementation/ksp11/` + `tools/ksp11/`（Opus A/B/C/C2，`worklog/2026-10-18_opus_ksp11.md`）；手册：`experiments/SSH_RUNBOOK_KSP10.md` Phase 1e + ksp11 命令附录
 - v10 规格：`design/v10_spec.md`（L2 = 快通路的唯一权威）+ `design/v9_spec.md` §15.6–§15.13（Stage 0、定位器）；实现 brief：`experiments/KSP10_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP10.md`（含 Opus 的命令附录）；代码 `implementation/ksp10/`（Opus，`worklog/2026-10-17_opus_ksp10.md` 22 条 FABLE-REVIEW）
@@ -57,7 +57,19 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-19 14:05 PDT）
+## 7. 状态与待决（2026-10-20 15:29 PDT）
+- **四轮 2 ep 筛选（A/B/C/D）给出一致结论：显式对应作为扩散头的额外条件通路，不帮忙。** A（监督对应，v11.1c）clean 55.0 = ws8 快通路；knockout R −0.6（R 不承重）、
+  knockout Z −16（头走 Perceiver Z——它读当前帧 patch，是隐式对应）。B（偏移读出 + agentview dropout 0.3）49.4，R 列权重 ×1.5 但头仍走 Z。C（Z 关）50.0，R 终于承重
+  （knockout −4.8）但 relocation 最差（5 cm 22.8）；dropout 0.3 是 B/C 掉 5 分的原因。**根因（PI 认可）**：训练分布里 prompt 与当前示范布局只差 1–4 cm，图已给出"在哪"，
+  R 冗余；relocation 只存在于评测。→ MimicGen 式挪位示范生成器（执行者，`gen_aug_demos.py`：按夹爪事件切段、相对物体/地标平移、闭环回放、成功才留；
+  20 训练任务 400 源 → 2475 条，渲染/标签/Stage 0 零失败；held-out 不碰），采样权重 ×10 使 R-needed 样本 ≈ 30 %。
+  **D（同一混合数据、同步数、ws4）：L2-aug clean 64.0 / 5 cm 35.0（独立）40.8（关系）；ours-aug 57.2 / 26.2 / 34.6；ours-aug-Zoff 53.2 / 27.8 / 33.8。**
+  慢通路在同等条件下各格低 5–9 分（多格超出 CI 半宽）；R 承重（knockout −4）但承的东西不帮忙。增广本身对快通路很有效（clean 61.2 → 64.0；5 cm 35/41 是迄今最好的 2 ep relocation）。
+- **待 PI 决定（方法层面）**：(P3) 接受证据——"何处"由数据（关键状态驱动的挪位增广）而非额外通路给出，主线 = 世界坐标 prompt 编码（v10 L2）+ 挪位增广，基线（BPP、M0_tempo）
+  也用同样数据重训，论文贡献改写为"关键状态给'何时'（世界坐标）与'何处'（关键状态切段的挪位生成）"；(P1) 最后一个"更深"的想法——对应不进条件向量而是**改 prompt**：
+  用匹配到的位移把 prompt 的子段轨迹/低维量平移到当前布局（测试时 MimicGen），对应由构造承重；风险是 BPP 的 prompt token 以图像为主、低维量影响可能小；(P2) 热力图当图像通道
+  喂观测编码器（v11.4，未派）——D 已显示承重的 R 也拖累，概率低。执行者现在只做无悔项：存储清理、80 任务增广收尾（共 100 任务）、准备（不启动）L2-aug / BPP-aug / M0-aug 的 7 ep、缓存提速。
+- 评测不可复现（同设置同 seed 的 trial 轨迹不同）：比较一律在 cell 级（500 trial，bootstrap CI）。
 - **（14:05 PDT）D3″ → v11.1c；v11.2 开关合入（`cvpr27-v10` @ 2f4991d，CPU 168 passed）**：D3″ 离线验证目的地语义——transit_end 用 run 起点关键帧 + 目的地目标 p_hit 0.39 → **0.67**，
   但 release 0.28 → 0.06：差别在足迹（transit_end 用 run 的两行到达变化，v11_1b 的 release 用持有区间指数加权和，把搬运路径稀释进去）。v11.1c：事件若其持有区间内含过渡 run
   的起/终点，取该 run 的尖锐 F_early / F_late（与 transit 类同），区间内无 run（旋钮、推）才退回持有加权和。待 D3‴ 确认后重启 Screen A；Screen B（v11.2：偏移读出 + agentview
