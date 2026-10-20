@@ -711,6 +711,70 @@ H_random 0.83 → 0.49, corr_valid 0.67) is the first sign the supervised corres
 every 500 steps in the A report; g staying at 0.119 this early is expected (the zero columns have to grow first). The
 test EXEC-FIX (c937a98) is right. Screen B as in Phase 1h item 4.
 
+### Phase 1i — after Screens A / B (Fable 2026-10-19 22:00 PDT, decided with the PI): relocation-augmented training data, R as the only "where", step time
+**Reading of A / B (K11_P1f_screen_A/B, K11_RESULTS_TABLE)**: the explicit slots R are never load-bearing (knockout R −0.6 / −2.6)
+although the supervised correspondence is sharp; the Perceiver Z is (−15), because Z = the current frame's patch tokens
+cross-attended to the key frames = a learned implicit correspondence that carries "where" too (v11.2's dropout only cut
+BPP's agentview token, so the head routed through Z). Root cause (PI agrees): **the training distribution never needs
+"where" from the prompt** — prompt and current demos of a task differ by 1–4 cm, the current image gives the object's
+position, R is redundant; relocation (3–8 cm) exists only as an eval condition, never as a training demo. Structural fixes
+alone cannot make R matter under relocation; the data must contain layouts where the image is unreliable and R is not.
+**Decisions**: no 7-ep run of A or B; **1010 is not ours any more — use only 0414 and the A100**; three work items below.
+Please also post the **online p_hit by kind** of Screen A's evals (`--ksp11-labels chain_heldout`; it is still missing from
+K11_P1f_screen_A.md).
+
+**Item 1 — tonight on 0414: Screen C = v11.3** (`z_source: off`: the Perceiver Z removed, R is the slow pathway's only
+"where"; + readout_offset on + obs_dropout 0.3 = `ksp11_chain_aux_v113.yaml`; agent M4 is writing the switch, merged here
+≈ 22:40 PDT as the next TRIGGER). Same launch as B (2 ep ws8, labels, camera), evals clean / reloc 3 / 5 cm / knockout R /
+pause_long first (the rest after). Question it answers: with Z gone, does R carry anything (knockout R drop) — if not, the
+coordinate-in-FiLM injection is too weak and v11.4 (heat maps as image channels into the obs encoder) follows.
+
+**Item 2 — step time (with item 1 running; PI: BPP is 0.5 s/it, we are at 1.59, L2 ≈ 1.1; 50 of 80 GB used — spend memory
+to avoid recomputation).** (a) First a full per-step profile at ws8 of `ksp11_chain_aux_v113`: dataloader wait, BPP
+obs encoder + U-Net, world branch (prompt chunks vs current 2 frames), Φ prompt key frames vs current, matcher, correspondence,
+readout, backward; one table. (b) Then, largest first, caches that do NOT change numbers (hard rule: loss bit-identical,
+or ≤ 1e-5 rel in fp32, cache vs no cache on 3 batches — a check like k11_regression): the world branch's PROMPT features per
+(demo uid, chunk) (ksp9 already has `world_cache` / `CachedWorld` — use it for training prompts); the frozen Φ tokens of the
+key frames per (uid, step, view) for both the Perceiver path (raw 224, budget-pooled) and the correspondence path (world
+view 224), fp16 in `/dev/shm` (≈ 30–40 GB for chain_train), the compiled prompt side resident on the GPU; with `z_source
+off` skip the matcher blocks entirely; check bf16 + fused / flash attention for the frozen encoders and the matcher;
+dataloader workers / prefetch for the 256 decodes. Target ≤ 0.7 s/it at ws8, stretch 0.5. Report each step's s/it and the
+consistency check in `results/K11_P1i_speed.md`. Nothing in the method changes.
+
+**Item 3 — relocation-augmented demos (CPU, from tomorrow morning, your replay loop; MimicGen-style, Mandlekar et al. 2023
+— read `docs/literature` notes if any, else the paper's §3: object-centric subtask segments transformed to new object poses,
+replayed closed-loop, kept only on success).** Pilot scope (PI): **20 TRAIN tasks** (choose tasks sharing objects / scenes
+with the held-out Chain tasks — bowls, plates, stove, drawer, cabinet; list them in the report), every demo of each, **the
+10 held-out tasks are never touched**. Spec:
+1. Segment each source demo into subtasks by our gripper events (`keyframes.gripper_event_steps`, rule v11_1): subtask k =
+   from the previous release (or t = 0) to release k; its object = the grasped object (labels `obj_idx` at the grasp);
+   its destination landmark = the object named in the task's place clause (as in your relational relocation code) or none.
+2. New episode: reset the env, move the subtask-1 object by Δ (|Δ| ∈ (3, 5, 8) cm, random planar direction, collision-free,
+   seeded; 2 draws per distance per demo); **two modes** as in the eval: independent (object only) and relational (object +
+   landmark by the same Δ). Also keep the source demo itself (Δ = 0) in the pool.
+3. Transform the EE trajectory: the approach + grasp segment (start → grasp) is expressed relative to the object's initial
+   pose in the source demo → add Δ (translation only in the pilot); the carry + place segment is relative to the landmark →
+   add Δ_landmark (= Δ relational, 0 independent); between segments interpolate the EE target over the first ≈ 10 steps of
+   the next segment (MimicGen's transition). Gripper actions copied verbatim with their timing.
+4. Replay closed-loop: per step action = OSC_POSE delta toward the transformed target pose from the CURRENT EE pose (clipped
+   to the action range; the controller the demos were recorded with), gripper from the source. Keep the episode only if the
+   task's BDDL goal is satisfied at the end (the env's success flag) and every subtask's grasp happened (gripper width check
+   as in the labels). Report the success rate per task / distance / mode.
+5. Store successful episodes in the canonical_256 format (same keys: agentview_rgb_256, eye_in_hand_rgb_256, states, actions,
+   gripper_states, ee_pos / ee_ori / joint_states, and **agentview_world_256 rendered the same way as the originals** —
+   the world layer needs it), in a sibling root `data/canonical_256_aug/<task>/…` with the demo uid suffixed `_augNN`, plus
+   the plate render later; then run the label generator and the Stage 0 segmentation (`ksp9_stage0` inference with the
+   frozen Chain Stage 0, as for the originals) on them, and `labels.py check`.
+6. Mixing: the augmented episodes join their task's demo pool as additional demos (prompt / query pairing unchanged —
+   (original prompt, augmented current) is exactly the "image unreliable, R reliable" sample); a dataset flag
+   `aug_roots: [path]` (data config) — the executor adds the plumbing in `tools/ksp11/train_ksp11.py --aug-root` and the ksp9
+   dataset loader (additive, EXEC-FIX policy; say what you changed).
+7. Screen D (as soon as the pilot data exist): two 2-ep ws8 runs on 0414, **ours (v11.3 or v11.4, whichever item 1 says) and
+   the fast path L2 (`ksp10_L2_B_pooled`) on the SAME mixed data**; evals clean, relocation 3 / 5 cm (both modes), knockout R.
+   Alive = knockout R drops ≥ 5 AND relocation 5 cm ≥ L2-aug + 5. Report `results/K11_P1i_aug_pilot.md` with the generation
+   stats first (success rates per task / distance), then the screen.
+Order: item 1 launch → item 2 profile → item 3 generator (CPU) while item 1 trains → item 2 caches when 0414 is free.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
