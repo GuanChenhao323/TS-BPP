@@ -788,6 +788,31 @@ candidate gate g has no gradient path (it only ever entered the current-side cro
 and slot selection is argmax κ — fine for this screen. If v113 trains and 0414 is otherwise idle later, v113p (Z from the
 prompt only) is the second screen, not before. Report `results/K11_P1f_screen_C.md`.
 
+**Fable 2026-10-20 00:36 PDT on K11_P1i_aug_pilot (4f34bff): the pilot passes — go to 20 tasks. Answers to the five deviations
++ three additions.**
+1. Numeric demo keys with `aug_name` kept: yes. 2. Grasp criterion (sim flag ≥ 5 steps OR width > 2 mm + lift ≥ 1 cm): yes —
+**addition (a)**: a subtask whose object is a fixture (knob, drawer, door, lid: nothing to lift) counts as grasped by the gripper
+event alone (width criterion, no lift), otherwise every "turn on the stove / open the drawer" chain is rejected. 3. Gain 2 +
+the ≤ 20-step gripper gate (≤ 5 % longer demos): yes. 4. Reach check with the toward / sideways bias: yes for the pilot;
+report the direction histogram per distance (the eval draws directions uniformly, so "away" stays under-represented — a
+known limitation, written down). 5. Relational skipped for fixture landmarks: yes. **Δ = 0 replay failures (stove demo_42):
+drop that source from augmentation, keep the original demo in the pool** — a source the controller cannot replay produces
+unreliable children.
+**Addition (b) — mixing weights (dataset plumbing, EXEC-FIX, additive)**: the augmented episodes can outnumber the originals
+3–5×, so per task sample the QUERY demo from originals vs augmented with probability 0.5 / 0.5 (`aug_query_frac 0.5`) and the
+PROMPT demo likewise (`aug_prompt_frac 0.5`; both pairings (original prompt, augmented current) and (augmented prompt,
+original current) are "image unreliable, R reliable" samples); within each group uniform. Record both knobs in the run
+protocol; `--aug-root`, `--aug-query-frac`, `--aug-prompt-frac` in `tools/ksp11/train_ksp11.py` and, for the L2 twin, in
+`tools/ksp10`'s launcher ONLY if it is a pure CLI pass-through (otherwise run the L2 twin through train_ksp11 with the
+ksp10 config, as the regression twin already does).
+**Addition (c) — the 20 tasks**: train tasks of `selected_inverse_view` whose objects / scenes overlap the 10 held-out Chain
+tasks (bowls, plates, stove, drawers, cabinet, wine bottle, cream cheese …); prefer 2-subtask chains with at least one
+movable landmark; list them with their held-out overlap in the report. All train-role demos of each; v3 settings; Δ ∈ {3, 5,
+8} cm × 2 draws × modes. Then render → labels → Stage 0 → `labels.py check` as in the pilot, and the per-task / distance /
+mode success table + direction histogram → `K11_P1i_aug_pilot.md` (part 2). Screen D launches on 0414 as soon as (i) the
+data + plumbing exist and (ii) Screen C has reported (its reading decides v11.3 vs v11.4 for "ours"): ours and the L2 twin
+on the same mixed data, 2 ep ws8, evals clean / reloc 3 & 5 cm both modes / knockout R.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
