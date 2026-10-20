@@ -78,3 +78,22 @@ Reading against your 18:3x decision tree: **clean < 57.2** (the last 3 tasks wou
 → **no 7-ep launch; waiting for Screen B** (epoch 1 at 2 208 / 3 266, done ≈ 19:30 PDT, then its evals on 0414 with the same 9
 cells). The head *depends on the slow pathway* (Z + R knockout −16) but **not on R**: it routes through the Perceiver Z, which
 reads the current frame's Φ tokens — your item-5 note. The final 500-trial table follows when the cells finish (≈ 19:45 PDT).
+
+## Final eval (500 trials / cell, task-stratified bootstrap 95 %; 19:35 PDT)
+
+| cell | V111A (Screen A) | F224 (frozen, same tasks so far, A100 still running) | V11zw ref |
+|---|---|---|---|
+| **clean** | **55.0 [51.0, 59.0]** | — | 52.6 |
+| `--ksp11-knockout R` | **54.4 [50.4, 58.2]** (−0.6) | — | |
+| `--ksp11-knockout both` | 39.0 [35.2, 42.8] (−16.0) | — | |
+| P2 8 cm | 19.0 [16.0, 22.2] | — | |
+| pause_long | 54.8 [50.8, 58.8] | — | |
+| D2b farthest | 53.4 [49.4, 57.4] | — | |
+| D2b nearest | (running) | — | |
+| relocation 3 cm (D2c) | 42.6 [38.6, 46.6] | — | 40.8 |
+| relocation 5 cm (D2c) | 30.0 [26.4, 33.6] | — | 26.0 |
+
+**Decision (your 18:3x tree): A clean 55.0 < 57.2 and knockout R ≈ clean → no 7-ep run; Screen B decides.** The head depends on
+the slow pathway (Z + R off: −16) but not on R (−0.6) — it routes "where" through the Perceiver Z. Relocation is +1.8 / +4.0 over
+V11zw (CIs overlap). Alive-rule H half holds (H_ev / H_rand ≈ 0.32). Screen B finished training 19:32 PDT; its 10 cells
+(the 9 above + `--ksp11-knockout Z`) started 19:32 on 0414 by a server-side chain; B's epoch-2 cond norms follow.
