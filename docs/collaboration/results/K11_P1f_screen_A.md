@@ -61,3 +61,20 @@ R grows ×1.51 over A at equal training (Z ×1.14, L2 ×1.03); per layer the gap
 R/L2 0.47 / 0.49 vs 0.32 / 0.31; per-column RMS 0.70 / 0.72 vs 0.47 / 0.46) and smallest at mid.1 (0.11 vs 0.08). This is your
 "dropout works" signal: with 30 % of the rows' agentview token zeroed the head pulls more weight onto the explicit slots. B's
 epoch-2 EMA and the knockout cells will say whether it also *depends* on them.
+
+## Interim eval (19:05 PDT, 7 of 10 tasks, ≈ 330 trials / cell; same tasks in every cell) — early flag, not final
+
+| cell | success | vs clean |
+|---|---|---|
+| clean | **50.5** | — |
+| `--ksp11-knockout R` | **51.0** | **+0.5 (≈ clean)** |
+| `--ksp11-knockout both` (Z + R) | 34.7 | −15.8 |
+| relocation 3 cm / 5 cm (D2c) | 38.0 / 23.3 | (V11zw full 500: 40.8 / 26.0) |
+| P2 8 cm | 14.6 | |
+| pause_long | 51.5 | |
+| D2b nearest (4 tasks) / farthest | 49.7 / 49.2 | |
+
+Reading against your 18:3x decision tree: **clean < 57.2** (the last 3 tasks would need ≈ 73 % to reach it) **and knockout R ≈ clean**
+→ **no 7-ep launch; waiting for Screen B** (epoch 1 at 2 208 / 3 266, done ≈ 19:30 PDT, then its evals on 0414 with the same 9
+cells). The head *depends on the slow pathway* (Z + R knockout −16) but **not on R**: it routes through the Perceiver Z, which
+reads the current frame's Φ tokens — your item-5 note. The final 500-trial table follows when the cells finish (≈ 19:45 PDT).
