@@ -47,3 +47,17 @@ not "held at zero by weight decay". So the flat g (0.118–0.120) is the candida
 not the U-Net ignoring the slow tokens: the head reads both Z and R; whether it *depends* on R is the knockout cell's job.
 Screen B: same table as soon as its epoch-1 EMA exists (B restarted at 16:50 PDT after the storage-cap crash; epoch 0 ends
 ≈ 18:40 PDT).
+
+### Screen B (v11.2: obs_dropout 0.3 + readout_offset) vs A at the same point — **B's R columns are 1.5× A's**
+
+`runs/k112_screen_B/checkpoints/epoch_0001_ema.ckpt` (B restarted 16:50 PDT after the storage-cap crash; epoch 0 done 18:19 PDT).
+
+| epoch-1 EMA | ‖L2‖_F | ‖Z‖_F | ‖R‖_F | Z / L2 | **R / L2** |
+|---|---|---|---|---|---|
+| A (v11_1c aux) | 75.48 | 9.19 | 19.66 | 0.122 | **0.260** |
+| B (v11.2) | 77.38 | 10.51 | 29.71 | 0.136 | **0.384** |
+
+R grows ×1.51 over A at equal training (Z ×1.14, L2 ×1.03); per layer the gap is largest in the down path (down.2.0 / 2.1
+R/L2 0.47 / 0.49 vs 0.32 / 0.31; per-column RMS 0.70 / 0.72 vs 0.47 / 0.46) and smallest at mid.1 (0.11 vs 0.08). This is your
+"dropout works" signal: with 30 % of the rows' agentview token zeroed the head pulls more weight onto the explicit slots. B's
+epoch-2 EMA and the knockout cells will say whether it also *depends* on them.
