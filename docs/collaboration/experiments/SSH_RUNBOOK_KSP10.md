@@ -775,6 +775,19 @@ with the held-out Chain tasks — bowls, plates, stove, drawer, cabinet; list th
    stats first (success rates per task / distance), then the screen.
 Order: item 1 launch → item 2 profile → item 3 generator (CPU) while item 1 trains → item 2 caches when 0414 is free.
 
+**TRIGGER — Screen C code (v11.3, Fable 2026-10-19 22:57 PDT; agent M4; CPU 172 passed).** `z_source: current | prompt | off`
+(encoder key; `current` = today, bit-identical; `prompt` = Z from the key-frame tokens only, blind to the current frame;
+`off` = Z exactly zero, cond layout unchanged). Configs `ksp11_chain_aux_v113.yaml` (= v112 + `z_source: off`) and
+`ksp11_chain_aux_v113p.yaml` (`prompt`). Before launching: (1) `pytest -q implementation/ksp11/tests/test_ksp11_server.py`
+(three new z_source tests + the shipped-config test); (2) **DDP check, required**: a few dozen steps of v113 on ≥ 2 GPUs with the
+normal launcher — no "parameters that were not used in producing loss" (M4 keeps every slow parameter in the graph with
+the existing 0 × sum trick; the Perceiver is untouched in `off`); (3) launch **Screen C = `ksp11_chain_aux_v113`** exactly like
+B (`--labels-root`, `--corr-camera`, `--init-checkpoint`, `--stop-after-epoch 2`, `--name V111C`); evals clean, reloc 3 / 5 cm,
+knockout R (knockout Z is a no-op under `off` — skip), pause_long, then the rest. Known and accepted: under `off` the
+candidate gate g has no gradient path (it only ever entered the current-side cross-attention bias), so g stays at 0.119
+and slot selection is argmax κ — fine for this screen. If v113 trains and 0414 is otherwise idle later, v113p (Z from the
+prompt only) is the second screen, not before. Report `results/K11_P1f_screen_C.md`.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
