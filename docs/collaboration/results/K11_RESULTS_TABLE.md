@@ -1,0 +1,58 @@
+# K11 results table (living document — the executor updates it as each cell lands)
+
+Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-19 20:00 PDT.
+
+## 1. Chain (held-out 10 tasks) — screens and baselines
+
+| model | train | clean | knockout R | knockout Z | knockout both | P2 8 cm | pause_long | D2b farthest | D2b nearest | reloc 3 cm | reloc 5 cm | report |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **BPP R1@256** | 2 ep, ws6 | 57.6 | n/a | n/a | n/a | 17.6 | 46.0 | … | … | … | … | K10_P1_ladder (+ k111_P1f/BPP256_ep2) |
+| M0_tempo | 2 ep, ws6 | 60.0 | n/a | n/a | n/a | 18.6 | 58.6 | — | — | — | — | K10_P1_ladder |
+| L2 (v10) | 2 ep, ws6 | 61.2 | n/a | n/a | n/a | 20.6 | 61.0 | — | — | — | — | K10_P1_ladder |
+| V11 (v11.0, tanh gates) | 2 ep, ws8 | 55.2 | — | — | — | 17.2 | 55.6 | 56.0 | 59.6 | — | — | K11_P1_screen |
+| V11zw (v11.0, zero-weight) | 2 ep, ws8 | 52.6 | — | — | — | 18.8 | 50.8 | 54.6 | — | 40.8 | 26.0 | K11_P1_screen_zw, K11_P1f_screen_F |
+| **V111F = F224** (v11.1, corr frozen) | 2 ep, ws8 | … | … | — | — | … | … | … | … | … | … | K11_P1f_screen_F (A100, slow) |
+| **V111A = Screen A** (v11.1c, aux corr loss) | 2 ep, ws8 | **55.0** | **54.4** | — | 39.0 | 19.0 | 54.8 | 53.4 | … | 42.6 | 30.0 | K11_P1f_screen_A |
+| **V111B = Screen B** (v11.2, offset + obs_dropout 0.3) | 2 ep, ws8 | … | … | … | … | … | … | … | … | … | … | K11_P1f_screen_B |
+| BPP R1@256 | 7 ep | 81.8 | n/a | n/a | n/a | — | — | 82.2 | 83.2 | 69.0 | 44.0 | K10_P1d_spatial / d2b / d2c |
+| M0_tempo | 7 ep | 79.4 | n/a | n/a | n/a | — | — | 77.2 | 79.8 | 63.4 | 41.6 | K10_P1d |
+| L2 (v10) | 7 ep | 81.6 | n/a | n/a | n/a | 22.2 | — | 81.6 | 79.8 | 63.6 | 36.4 | K10_P1d |
+
+Relocation 8 cm (7 ep, D2c): BPP 11.2, M0 11.2, L2 9.0. Alive rule for the v11 screens: clean ≥ 57.2 AND H_event ≤ 0.7 · H_random
+(the 57.2 = the V11 ws8 reference 55.2 + 2 ≈ BPP 2 ep 57.6).
+
+### Slow-path diagnostics of the v11.1 screens
+
+| model | H_event / H_random (train, end) | g (all kinds, end) | cond cols R / L2 (ep1 → ep2 EMA) | cond cols Z / L2 (ep1 → ep2) |
+|---|---|---|---|---|
+| V111F (frozen) | 0.54–0.65 (step 1 240) | 0.110–0.120 | — | — |
+| V111A | ≈ 0.32 | 0.118–0.120 | 0.260 → 0.255 | 0.122 → 0.144 |
+| V111B | … | … | **0.384 → 0.389** | 0.136 → 0.166 |
+
+## 2. Chain — non-privileged world view (L2 7 ep)
+
+| condition | clean | P2 8 cm |
+|---|---|---|
+| privileged view (reference) | 81.6 | 22.2 |
+| plate view, prompt side fell back to mask + fill (v1, invalid) | 81.2 | 22.0 |
+| **plate view, prompt = rendered `agentview_plate_256` (v2)** | **79.0** | **21.8** |
+
+## 3. Combination (held-out 10 tasks), 13 ep — relational relocation (target + landmark move together)
+
+| model | clean | rel 3 cm | rel 5 cm | rel 8 cm | first sub-task 3 / 5 / 8 | wrong object 3 / 5 / 8 |
+|---|---|---|---|---|---|---|
+| BPP R1@256 | 61.4 | 59.4 | 51.6 | 47.0 | 84.4 / 77.6 / 70.2 | 10.6 / 10.4 / 11.2 |
+| M0_tempo | 73.0 | 67.4 | 60.0 | 49.6 | 82.2 / 78.8 / 70.8 | 11.8 / 11.8 / 12.4 |
+| L2 (v10) | 66.4 | 62.4 | 54.8 | 46.0 | 78.6 / 74.2 / 66.0 | 13.0 / 15.6 / 17.2 |
+
+`…cookie_box → wooden_cabinet` (two black bowls) is ≈ 0 for every model in every cell (wrong object 60–100 %) — K11_P2_relational_baselines.
+
+## 4. Correspondence probes (D3′ / D3″ / D3‴, frozen DINOv3, 224, world key, τ 0.05, α 8; p_hit within 1 patch, pooled 4 kinds)
+
+| semantics | clean | reloc05 |
+|---|---|---|
+| v11.1 (event key frame, current pixel) | 0.35 | 0.37 |
+| v11.1b (hold-smeared footprint, destination) | 0.37 | 0.35 |
+| **v11.1c (run footprint inside the hold, destination)** — current default | **0.40** | **0.39** |
+| 448 px (v11.1 rule) | 0.30 | 0.25 |
