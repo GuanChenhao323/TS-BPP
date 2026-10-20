@@ -121,7 +121,6 @@ def source_info(env, ls, KF, demo, stages):
     # object of each hold: what the simulator reports grasped a few steps after the grasp onset
     subtasks, prev_r = [], -1
     places = [s.split() for s in (stages or []) if s.lower().startswith('place')]
-    grasps = [s.split()[1] for s in (stages or []) if s.lower().startswith('grasp') and len(s.split()) >= 2]
     for k, (g, r) in enumerate(pairs):
         obj = None
         for t in range(g + 2, min(r, g + 25)):
@@ -131,8 +130,15 @@ def source_info(env, ls, KF, demo, stages):
                 obj = held[0]
                 break
         obj_src = 'sim_grasp_flag'
-        if obj is None and k < len(grasps) and grasps[k] in movable:     # fallback: the BDDL's k-th Grasp step
-            obj, obj_src = grasps[k], 'bddl_grasp_step'
+        if obj is None:          # fallback: the movable object nearest to the fingers shortly after the grasp (<= 8 cm);
+            t = min(g + 5, r, len(states) - 1)          # none -> a fixture subtask (knob / handle). (The BDDL's k-th Grasp
+            env.env.regenerate_obs_from_state(states[t])   # step misaligns as soon as a fixture subtask comes first.)
+            d = {n: float(np.linalg.norm(ls.object_pose(env.inner, n)[0] - E_pos[t])) for n in movable}
+            near = min(d, key=d.get) if d else None
+            if near is not None and d[near] <= 0.08:
+                obj, obj_src = near, 'nearest_to_ee'
+            else:
+                obj_src = 'fixture'
         target = next((p[2] for p in places if len(p) >= 3 and p[1] == obj), None)
         land = None
         if target is not None:
@@ -193,6 +199,13 @@ def choose_delta(env, ls, P, rng, dist, group, init_state, margin=0.10, feasible
     return None, None
 
 
+def _fresh_obs(inner):
+    for e in (inner, getattr(inner, 'env', None)):
+        if e is not None and hasattr(e, '_get_observations'):
+            return e._get_observations(force_update=True)
+    raise RuntimeError('no _get_observations on the env wrapper')
+
+
 def rollout(env, ls, src, demo, start_state, off, tail, record, gain=1.0, gate_tol=0.0, gate_max=20):
     E_pos, E_quat, subs = src['E_pos'], src['E_quat'], src['subtasks']
     actions_src = np.asarray(demo['actions'])
@@ -232,21 +245,25 @@ def rollout(env, ls, src, demo, start_state, off, tail, record, gain=1.0, gate_t
         a[3:6] = np.clip(_axisangle(_quat_mul(tgt_q, _quat_inv(cur_q))) / ROT_MAX, -1, 1)
         a[6] = grip_src[max(si - 1, 0)] if hold else grip_src[si]
         track.append(float(np.linalg.norm(tgt_p - cur_p)))
-        if record:
-            aa = _axisangle(cur_q)
-            buf['agentview_rgb'].append(np.asarray(obs['agentview_image'], np.uint8))
-            buf['eye_in_hand_rgb'].append(np.asarray(obs['robot0_eye_in_hand_image'], np.uint8))
-            buf['ee_pos'].append(cur_p)
-            buf['ee_ori'].append(aa)
-            buf['ee_states'].append(np.concatenate([cur_p, aa]))
-            g = np.asarray(obs['robot0_gripper_qpos'], float)
-            buf['gripper_states'].append(g)
-            buf['joint_states'].append(np.asarray(obs['robot0_joint_pos'], float))
+        if record:                     # canonical time layout: states[t] = sim state BEFORE action t, obs[t] = AFTER it
             buf['states'].append(env.inner.sim.get_state().flatten().copy())
             buf['actions'].append(a.copy())
             buf['abs_actions'].append(np.concatenate([tgt_p, _axisangle(tgt_q), a[6:7]]))
-            buf['robot_states'].append(np.concatenate([g, cur_p, cur_q]))
         obs, rew, done, info = env.inner.step(a)
+        if record:                     # (as the source files: obs/joint_states[:-1] == states[1:, 1:8], exactly: step()'s
+            obs = _fresh_obs(env.inner)   # observables are sampled before the last substep -> re-read at the new state)
+            op = np.asarray(obs['robot0_eef_pos'], float)
+            oq = np.asarray(obs['robot0_eef_quat'], float)
+            aa = _axisangle(oq)
+            buf['agentview_rgb'].append(np.asarray(obs['agentview_image'], np.uint8))
+            buf['eye_in_hand_rgb'].append(np.asarray(obs['robot0_eye_in_hand_image'], np.uint8))
+            buf['ee_pos'].append(op)
+            buf['ee_ori'].append(aa)
+            buf['ee_states'].append(np.concatenate([op, aa]))
+            g = np.asarray(obs['robot0_gripper_qpos'], float)
+            buf['gripper_states'].append(g)
+            buf['joint_states'].append(np.asarray(obs['robot0_joint_pos'], float))
+            buf['robot_states'].append(np.concatenate([g, op, oq]))
         if hold:
             waited += 1
             n_wait += 1
@@ -257,19 +274,23 @@ def rollout(env, ls, src, demo, start_state, off, tail, record, gain=1.0, gate_t
         jq = np.asarray(obs['robot0_joint_pos'], float)
         at_limit += int(np.min(np.minimum(jq - jrange[:, 0], jrange[:, 1] - jq)) < 0.01)
         for s in subs:
-            if s['grasp'] < si <= s['release'] and s['obj']:
-                if ls.is_grasped(env.inner, s['obj']):
-                    grasped[s['k']] += 1
+            if s['grasp'] < si <= s['release']:
                 q = np.asarray(obs['robot0_gripper_qpos'], float)
                 carry_w[s['k']].append(float(q[0] - q[1]))
-                lift[s['k']] = max(lift[s['k']], float(ls.object_pose(env.inner, s['obj'])[0][2] - z0[s['k']]))
+                if s['obj']:
+                    if ls.is_grasped(env.inner, s['obj']):
+                        grasped[s['k']] += 1
+                    lift[s['k']] = max(lift[s['k']], float(ls.object_pose(env.inner, s['obj'])[0][2] - z0[s['k']]))
         success = bool(env.inner._check_success())
         if record:
             buf['rewards'].append(float(success))
     knocked = [n for n in movable if n not in involved and np.linalg.norm(ls.object_pose(env.inner, n)[0] - p0[n]) > 0.03]
     # a subtask's grasp happened: the simulator's grasp flag for >= 5 carry steps, OR (spec: gripper width check as in
     # the labels) the fingers stayed blocked open by the object (median carry width > 2 mm) and the object was lifted >= 1 cm
-    held = {k: bool(grasped[k] >= 5 or (carry_w[k] and float(np.median(carry_w[k])) > 0.002 and lift[k] >= 0.01))
+    # a fixture subtask (knob / drawer / door / lid: nothing to lift; Fable 2026-10-20 addition a): the width criterion alone
+    fixture = {s['k']: s['obj'] is None for s in subs}
+    held = {k: bool(grasped[k] >= 5 or (carry_w[k] and float(np.median(carry_w[k])) > 0.002
+                                        and (fixture[k] or lift[k] >= 0.01)))
             for k in grasped}
     all_grasped = all(held.values())
     reason = 'ok' if (success and all_grasped) else (
@@ -309,18 +330,29 @@ def job(spec):
     tmp.mkdir(parents=True, exist_ok=True)
     meta_common = dict(task=spec['task'], src_demo=spec['demo_key'],
                        subtasks=[{k: v for k, v in s.items()} for s in src['subtasks']])
-    if not src['subtasks'] or src['subtasks'][0]['obj'] is None:
-        return dict(spec=spec['demo_key'], task=spec['task'], error='no grasped subtask-1 object', subtasks=src['subtasks'],
-                    seconds=round(time.time() - t0, 1)), []
+    movable_subs = [st for st in src['subtasks'] if st['obj'] is not None]
+    if not movable_subs:
+        return dict(spec=spec['demo_key'], task=spec['task'], error='no subtask with a movable object',
+                    subtasks=src['subtasks'], seconds=round(time.time() - t0, 1)), []
     # Delta = 0 closed-loop replay (controller fidelity)
     kw = dict(gain=spec['gain'], gate_tol=spec['gate_tol'])
     r0, _ = rollout(env, ls, src, demo, demo['states'][0], np.zeros((T, 3)), spec['tail'], False, **kw)
     res.append(dict(meta_common, mode='replay0', distance=0.0, draw=0, delta=[0, 0, 0], **r0))
-    st1 = src['subtasks'][0]
+    st1 = movable_subs[0]                   # the relocated object: the first subtask that moves a movable object
     n = 0
+    if not r0['success'] and not spec.get('replay0_only'):   # Fable 2026-10-20: a source the controller cannot replay
+        env.env.close()                                      # produces unreliable children -> not augmented
+        return dict(spec=spec['demo_key'], task=spec['task'], results=res, source_dropped='replay0_failed',
+                    seconds=round(time.time() - t0, 1)), []
     env.set_state(demo['states'][0])
     base = np.asarray(env.inner.sim.data.body_xpos[env.inner.sim.model.body_name2id('robot0_base')], float)
     src_reach = float(np.max(np.linalg.norm(src['E_pos'][:, :2] - base[:2], axis=1)))
+    radial = ls.object_pose(env.inner, st1['obj'])[0][:2] - base[:2]
+    radial = radial / max(np.linalg.norm(radial), 1e-9)
+
+    def dir_class(d):                  # Delta direction w.r.t. the robot base -> object ray: toward / away / sideways
+        c = float(np.dot(d[:2] / max(np.linalg.norm(d[:2]), 1e-9), radial))
+        return 'away' if c > 0.7071 else ('toward' if c < -0.7071 else 'sideways')
     if spec.get('replay0_only'):
         env.env.close()
         return dict(spec=spec['demo_key'], task=spec['task'], results=res, seconds=round(time.time() - t0, 1)), []
@@ -350,7 +382,7 @@ def job(spec):
                 key = f"demo_{100000 + 100 * int(spec['demo_key'][5:]) + n}"
                 name = f"{spec['demo_key']}_aug{n:02d}"
                 rec = dict(meta_common, mode=mode, distance=dist, draw=draw, delta=delta.tolist(), demo_key=key,
-                           aug_name=name, **r)
+                           aug_name=name, direction=dir_class(delta), relocated=group, **r)
                 res.append(rec)
                 if spec.get('keep_failed') and not r['success']:      # debug: frames of failed episodes
                     (tmp / 'failed').mkdir(exist_ok=True)

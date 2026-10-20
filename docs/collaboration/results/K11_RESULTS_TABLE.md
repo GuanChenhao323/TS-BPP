@@ -1,7 +1,7 @@
 # K11 results table (living document — the executor updates it as each cell lands)
 
 Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
-95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-19 21:55 PDT (Screen A and B complete; F224 still running on the A100).
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-20 05:30 PDT (Screen C complete; F224 still running on the A100).
 
 ## 1. Chain (held-out 10 tasks) — screens and baselines
 
@@ -15,6 +15,7 @@ Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `
 | **V111F = F224** (v11.1, corr frozen) | 2 ep, ws8 | … | … | — | — | … | … | … | … | … | … | K11_P1f_screen_F (A100, slow) |
 | **V111A = Screen A** (v11.1c, aux corr loss) | 2 ep, ws8 | **55.0** | **54.4** | — | 39.0 | 19.0 | 54.8 | 53.4 | 59.6 | 42.6 | 30.0 | K11_P1f_screen_A |
 | **V111B = Screen B** (v11.2, offset + obs_dropout 0.3) | 2 ep, ws8 | **49.4** | 46.8 | 34.4 | 32.4 | 18.0 | 48.0 | 48.6 | 51.2 | 37.0 | 25.8 | K11_P1f_screen_B |
+| **V111C = Screen C** (v11.3, v112 + z_source off) | 2 ep, ws8 | **50.0** | 45.2 | — (Z off) | 45.0 | 15.6 | 46.6 | 48.0 | 47.0 | 37.2 | 22.8 | K11_P1f_screen_C |
 | BPP R1@256 | 7 ep | 81.8 | n/a | n/a | n/a | — | — | 82.2 | 83.2 | 69.0 | 44.0 | K10_P1d_spatial / d2b / d2c |
 | M0_tempo | 7 ep | 79.4 | n/a | n/a | n/a | — | — | 77.2 | 79.8 | 63.4 | 41.6 | K10_P1d |
 | L2 (v10) | 7 ep | 81.6 | n/a | n/a | n/a | 22.2 | — | 81.6 | 79.8 | 63.6 | 36.4 | K10_P1d |
@@ -28,7 +29,8 @@ Relocation 8 cm (7 ep, D2c): BPP 11.2, M0 11.2, L2 9.0. Alive rule for the v11 s
 |---|---|---|---|---|
 | V111F (frozen) | 0.54–0.65 (step 1 240) | 0.110–0.120 | — | — |
 | V111A | ≈ 0.32 | 0.118–0.120 | 0.260 → 0.255 | 0.122 → 0.144 |
-| V111B | … | … | **0.384 → 0.389** | 0.136 → 0.166 |
+| V111B | 0.31 | 0.118 | **0.384 → 0.389** | 0.136 → 0.166 |
+| V111C | 0.31 | 0.119 | — | — (Z off) |
 
 ## 2. Chain — non-privileged world view (L2 7 ep)
 

@@ -813,6 +813,32 @@ mode success table + direction histogram → `K11_P1i_aug_pilot.md` (part 2). Sc
 data + plumbing exist and (ii) Screen C has reported (its reading decides v11.3 vs v11.4 for "ours"): ours and the L2 twin
 on the same mixed data, 2 ep ws8, evals clean / reloc 3 & 5 cm both modes / knockout R.
 
+**Fable 2026-10-20 05:23 PDT on Screen C (a230d13), decided with the PI: Screen D protocol (TRIGGER once the augmented data exist).**
+Reading of C: the structural fix worked (knockout R −4.8: R is load-bearing with Z off) but relocation did not move (5 cm 22.8),
+which confirms the data diagnosis — with 1–4 cm training layouts, a forced R only learns that it equals the image inside
+1–4 cm. The −5 clean of B and C comes from obs_dropout 0.3 (A 55.0 without it; B / C 49.4 / 50.0 with it, Z on or off), so
+dropout is dropped now that the augmented data provide the incentive. v11.3 is not the base. Thank you for the paired
+renders — keep `render_trial.py`; it is the figure tool for the paper's failure analysis.
+**Screen D** (0414; all on the SAME mixed data = originals + the 20-task augmented set with `aug_query_frac 0.5`,
+`aug_prompt_frac 0.5`; 2 ep; init v92c Chain Stage 0; labels + camera as before):
+- **L2-aug**: the fast path (`ksp10_L2_B_pooled` via the twin route) — the fair reference; mandatory.
+- **ours-aug**: `ksp11_chain_aux_v11D` (this commit: = v112 with obs_dropout 0.0; Z on, readout_offset on, v11.1c, learned_aux).
+- (only if 0414 is otherwise idle afterwards) **ours-aug-Zoff**: v11D + `z_source: off` (an override; no new yaml) — a mechanism
+  reading, not needed for the decision.
+Run L2-aug and ours-aug **in parallel, 4 GPUs each (ws4 × 100, same for both; LR = base × 4 by the protocol)** so the pair is
+under identical conditions; evals with your `--n-envs 25` once you have checked that per-trial outcomes do not depend on
+the env count (seed-paired on 2 tasks). Cells: clean; relocation 3 / 5 cm independent AND relational (D2c + the relational
+mode); **relocation 8 cm independent (never in the training mix: the extrapolation cell)**; knockout R (ours only); pause_long.
+**Decision rule (fixed now)**: ours-aug ≥ L2-aug + 5 on relocation 5 cm (either mode) AND clean ≥ L2-aug − 2 → ws6 × 7 ep of
+ours-aug (+ L2-aug 7 ep as the reference) at once; ours-aug ≈ L2-aug (within ±3 everywhere) → the gain is the data, not the
+architecture — report it plainly, no 7 ep. Report `results/K11_P1i_screen_D.md`, table rows in K11_RESULTS_TABLE (a new
+section "Chain, relocation-augmented training").
+Before D: finish the 20-task generation (part 2 of K11_P1i_aug_pilot: tasks list with held-out overlap, success table,
+direction histogram, Stage 0 consistency, `labels.py check`), the `--aug-root / --aug-query-frac / --aug-prompt-frac`
+plumbing (EXEC-FIX, additive) with a 5-step smoke of v11D on the mix (`corr_valid_frac`, the aug fraction actually
+sampled ≈ 0.5 / 0.5 logged as `aug_query_frac_seen` / `aug_prompt_frac_seen`), and the step-time profile (item 2) — the
+caches can wait until D is running.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
