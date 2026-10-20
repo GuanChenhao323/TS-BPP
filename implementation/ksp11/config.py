@@ -33,6 +33,13 @@ with the CONSTANT agentview camera corr_camera) with corr_camera None | <.npz wi
 (required by readout_offset on; the file is opened at encoder construction); train obs_dropout 0.0 in [0, 1) (training
 only: the agentview feature tokens of BPP's current-observation encoder are zeroed for each current row with this
 probability; ksp11.policy.KSP11ObsEncoder.set_obs_dropout). corr: learned forces readout_offset off (LEARNED_FORCED).
+
+v11.3 (brief M4, after Screens A / B: zeroing R costs nothing, zeroing Z costs 15-16, because Z = PerceiverReadout over
+the CURRENT frame's matcher outputs Qp is itself a learned current-frame correspondence; V113_KEYS): z_source current
+(default = v11.2 exactly) | prompt (Z = the Perceiver over the PROMPT side only: the matcher's key-frame tokens of both
+views, one Z per prompt broadcast to the batch; blind to the current frame) | off (Z = 0; the cond layout, the Perceiver
+module and n_slow_tokens unchanged, so checkpoints keep their shapes). corr: learned (v11.0: R itself reads Qp) forces
+z_source current (LEARNED_FORCED_V113).
 """
 
 from __future__ import annotations
@@ -122,11 +129,15 @@ V11_SWITCHES: Dict = dict(
     corr_camera=None,              # None | path of an .npz holding cam_agentview (4, 4) (+ image_size, default 256): the
                                    # CONSTANT agentview calibration that projects the proprioceptive ee_pos (tools/ksp11/
                                    # labels.py camera writes it); required by readout_offset on, opened at construction
+    # ---- v11.3 (brief M4; module docstring). current = v11.2 exactly
+    z_source='current',            # Perceiver Z from: 'current' = the current frame's matcher outputs Qp (v11.0 - v11.2) |
+                                   # 'prompt' = the prompt's key-frame tokens only (blind to the current frame) | 'off' = 0
 )
 V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
              'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
 V11_1_VALUES = dict(kf_event_rule='v11_0', footprint_rule='v11_1', corr_dst_frame='event', corr_dst_target='current')
 V112_KEYS = ('readout_offset', 'corr_camera')               # v11.2 encoder keys (+ the train key obs_dropout)
+V113_KEYS = ('z_source',)                                  # v11.3 encoder key
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
                        spatial_backbone=('dinov3_b16', 'dinov2_b14'), matcher_rope=('on', 'off'),
@@ -137,7 +148,7 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        readout_gate_input=('off', 'on'),
                        kf_event_rule=('v11_1', 'v11_0'), footprint_rule=('v11_1c', 'v11_1b', 'v11_1', 'v11_0'),
                        corr_dst_frame=('run_start', 'event'), corr_dst_target=('next_rest', 'current'),
-                       readout_offset=('off', 'on'))
+                       readout_offset=('off', 'on'), z_source=('current', 'prompt', 'off'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -151,6 +162,9 @@ CORR_GRID = {224: 14, 448: 28}                             # corr_input -> patch
 # v11.2 (brief M3 Part C): + readout_offset off (the v11.0 DualSoftmaxReadout has no offset input)
 LEARNED_FORCED = dict(corr_input=224, corr_key_view='raw', matcher_init='default', readout_gate_input='on',
                       footprint_rule='v11_0', corr_dst_frame='event', corr_dst_target='current', readout_offset='off')
+# v11.3 (brief M4): + z_source current (the v11.0 DualSoftmaxReadout reads Qp itself). A dict of its own, applied right
+# after LEARNED_FORCED, so LEARNED_FORCED stays the v11.2 constant its test pins                       # FABLE-REVIEW
+LEARNED_FORCED_V113 = dict(z_source='current')
 
 DEFAULT_KSP11: Dict = dict(C10.DEFAULT_KSP10)
 DEFAULT_KSP11.update(L2_SWITCHES)
@@ -280,6 +294,15 @@ def resolve(user: Optional[dict] = None) -> dict:
         raise ValueError(f'ksp11.corr_camera must be None or the path of an .npz with cam_agentview, got {cam!r}')
     if base['corr'] == 'learned':
         base.update(LEARNED_FORCED)
+        base.update(LEARNED_FORCED_V113)
+    # ---- v11.3: z_source prompt / off only act on the slow pathway; off without the explicit readout would leave the
+    # slow pathway with no output at all (= L2 with zero cond columns: use slow off)                   # FABLE-REVIEW
+    if base['z_source'] != 'current':
+        if base['slow'] != 'on':
+            raise ValueError(f"ksp11.z_source {base['z_source']!r} needs the slow pathway (slow on)")
+        if base['z_source'] == 'off' and base['explicit_readout'] != 'on':
+            raise ValueError('ksp11.z_source off with explicit_readout off leaves the slow pathway without any output '
+                             '(Z = 0 and R = 0): use slow off')
     if base['readout_offset'] == 'on':                       # after the forcing: corr: learned has no offset input
         if base['corr_camera'] is None:
             raise ValueError('ksp11.readout_offset on needs corr_camera (an .npz holding cam_agentview (4, 4): '
@@ -343,6 +366,12 @@ def offset_enabled(cfg: dict) -> bool:
     return corr_enabled(cfg) and cfg['readout_offset'] == 'on'
 
 
+def z_source(cfg: dict) -> str:
+    """v11.3 Perceiver Z source of a resolved config: 'current' (v11.0 - v11.2) | 'prompt' | 'off'; a dict without the
+    key (a pre-v11.3 config) -> 'current'."""
+    return str(cfg.get('z_source', 'current'))
+
+
 def corr_grid(corr_input: int) -> int:
     """Patch grid side of the explicit path: 224 -> 14, 448 -> 28."""
     if int(corr_input) not in CORR_GRID:
@@ -387,9 +416,10 @@ def switches(cfg: dict) -> dict:
     return {k: cfg[k] for k in keys if k in cfg}
 
 
-__all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'V112_KEYS', 'SWITCH_VALUES11', 'SPATIAL_INPUT',
-           'SPATIAL_GRID', 'N_EXPLICIT_KINDS', 'PATCH_PX', 'CORR_GRID', 'LEARNED_FORCED', 'DEFAULT_KSP11',
+__all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'V112_KEYS', 'V113_KEYS', 'SWITCH_VALUES11',
+           'SPATIAL_INPUT', 'SPATIAL_GRID', 'N_EXPLICIT_KINDS', 'PATCH_PX', 'CORR_GRID', 'LEARNED_FORCED',
+           'LEARNED_FORCED_V113', 'DEFAULT_KSP11',
            'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view', 'event_config', 'missing_v11b',
            'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'offset_enabled',
-           'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable', 'cand_gate_enabled',
+           'z_source', 'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable', 'cand_gate_enabled',
            'zero_init_new_cond', 'switches']

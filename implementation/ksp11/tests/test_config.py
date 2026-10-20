@@ -175,6 +175,34 @@ def test_v11_2_keys_defaults_validation_and_forcing():
             C.resolve_train(dict(obs_dropout=bad))
 
 
+def test_v11_3_z_source_defaults_validation_and_forcing():
+    """v11.3 (brief M4): z_source current (= v11.2) by default; prompt / off need the slow pathway; off also needs the
+    explicit readout (else the slow pathway has no output); corr: learned forces current; the cond layout
+    (n_slow_tokens) never changes; a config without the key (pre-v11.3) is 'current'."""
+    cfg = C.resolve({})
+    assert C.V113_KEYS == ('z_source',) and cfg['z_source'] == 'current' and C.z_source(cfg) == 'current'
+    assert set(C.V113_KEYS) <= set(C.V11_SWITCHES) and set(C.V113_KEYS) <= set(C.switches(cfg))
+    assert C.SWITCH_VALUES11['z_source'] == ('current', 'prompt', 'off')
+    assert C.LEARNED_FORCED_V113 == dict(z_source='current') and 'z_source' not in C.LEARNED_FORCED
+    assert C.z_source({}) == 'current' and C.z_source({k: v for k, v in cfg.items() if k != 'z_source'}) == 'current'
+    for z in ('prompt', 'off'):
+        for extra in ({}, dict(corr='learned_aux'), dict(corr='learned_aux', readout_offset='on', corr_camera='/x.npz')):
+            c = C.resolve(dict(extra, z_source=z))
+            assert c['z_source'] == z and C.z_source(c) == z and C.resolve(c) == c
+            assert C.n_slow_tokens(c) == C.n_slow_tokens(cfg) == 4 + 2 * 5
+        lr = C.resolve(dict(corr='learned', z_source=z))                      # v11.0: R reads Qp itself
+        assert lr['z_source'] == 'current' and C.resolve(lr) == lr
+        with pytest.raises(ValueError, match='slow'):
+            C.resolve(dict(z_source=z, slow='off'))
+    assert C.resolve(dict(z_source='prompt', explicit_readout='off'))['z_source'] == 'prompt'
+    with pytest.raises(ValueError, match='explicit_readout'):
+        C.resolve(dict(z_source='off', explicit_readout='off'))
+    assert C.resolve(dict(z_source='current', slow='off'))['z_source'] == 'current'          # L2 regression pin
+    for bad in ('none', 'Off', True, None, 0):
+        with pytest.raises(ValueError, match='z_source'):
+            C.resolve(dict(z_source=bad))
+
+
 def test_resolve_train_carries_the_corr_weight():
     t = C.resolve_train({})
     assert t['corr_weight'] == 1.0 and {k: v for k, v in t.items() if k not in C.TRAIN11_KEYS} == C10.resolve_train({})

@@ -61,6 +61,8 @@ KSP11ObsEncoder(ksp10.policy.KSP10ObsEncoder)
     v11.2: train obs_dropout > 0 -> encoder.set_obs_dropout(p) at construction; readout_offset on -> compute_loss /
     predict_action hand the encoder the raw ee_pos of the last obs step (+ the ksp11_ee_* label rows while training);
     every ksp11_ee_* batch key is stripped before BPP's code, as the ksp11_corr_* ones.
+    v11.3 (brief M4): encoder z_source current | prompt | off acts inside SlowPathway (matcher.py) only; the compiled
+    info carries info['z_source'] (compiled_info['ksp11'] / the eval trace), the train log nothing new.
 Spec: docs/collaboration/design/v11_spec.md; brief: docs/collaboration/experiments/KSP11_IMPLEMENTATION_BRIEF.md.
 Choices made by Opus are marked FABLE-REVIEW.
 """
@@ -558,7 +560,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                     n_events=int(blk['n_events']), n_events_used=int(sum(1 for c in cands if c['is_native'])),
                     tokens=int((Cn + len(wsel)) * grid * grid), kinds=[c['kind'] for c in cands],
                     chunks=chunks.tolist(), p=[round(float(x), 4) for x in p_c],
-                    native_steps=[None if c['step'] is None else int(c['step']) for c in cands])
+                    native_steps=[None if c['step'] is None else int(c['step']) for c in cands],
+                    z_source=slow.z_source)                   # v11.3 (brief M4): compiled info only, not the train log
         corr = None
         if self.corr_on:                                  # v11.1 explicit path (spec §2.9)
             corr = self._compile_corr(prompt, blk, cands, kinds, Fp_full, wsel, phase, rows, frames, hw, n, dev)
