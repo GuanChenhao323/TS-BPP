@@ -1,7 +1,7 @@
 # K11 results table (living document — the executor updates it as each cell lands)
 
 Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
-95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-19 20:00 PDT.
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-19 20:05 PDT (B interim, first 3 tasks: clean 45.3, knockout R 45.3, knockout Z 28.7, knockout both 27.3 — see K11_P1f_screen_B).
 
 ## 1. Chain (held-out 10 tasks) — screens and baselines
 
