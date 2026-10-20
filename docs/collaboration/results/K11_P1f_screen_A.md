@@ -28,3 +28,22 @@ launched them at 17:00 had died — ~75 min lost on 1010, sorry). Cells as they 
 
 ## Eval cells (held-out Chain 10 × 50, seed 2; `--ksp11-labels chain_heldout` for the online p_hit): pending
 clean, P2 8 cm, pause_long, D2b nearest / farthest, relocation 3 / 5 cm (D2c), `--ksp11-knockout R`, `--ksp11-knockout both`.
+
+## Cond-column norms (your 18:3x PDT diagnostic): **the U-Net uses the slow dims — Z and R columns grew from 0, not pinned near 0**
+
+`k7/k11/cond_norms.py` on the EMA weights (`state_dicts['ema_model']`) of `epoch_0001_ema.ckpt` / `epoch_0002_ema.ckpt`; the 12
+`model.*.cond_encoder.1` Linears, input 27 776 = dsed 128 + L2 16 896 (22 D) + Z 3 072 (4 D) + R 7 680 (10 D), D = 768; the Z / R
+columns were exactly 0 at the start (gate_init zero_weight, `new_cond_columns_maxabs 0.0` in Phase 0′).
+
+| checkpoint | ‖L2‖_F (all 12) | ‖Z‖_F | ‖R‖_F | Z / L2 | R / L2 |
+|---|---|---|---|---|---|
+| epoch 1 EMA | 75.48 | 9.19 | 19.66 | 0.122 | 0.260 |
+| epoch 2 EMA | 105.49 | 15.21 | 26.95 | 0.144 | 0.255 |
+
+Per layer (epoch 2): R / L2 0.085 (mid.1) … 0.339 (down.0.1); Z / L2 0.110 (down.2.x, up.0.x) … 0.242 (down.0.0). Per column
+(RMS, since the blocks differ in width): an R column is 13–50 % of an average L2 column, a Z column 16–57 % (epoch 1 → 2: Z
+grows faster, R keeps pace with L2). Both blocks grow in absolute size from epoch 1 to 2 (Z ×1.65, R ×1.37, L2 ×1.40) — "growing",
+not "held at zero by weight decay". So the flat g (0.118–0.120) is the candidate gate inside the slow pathway staying shut,
+not the U-Net ignoring the slow tokens: the head reads both Z and R; whether it *depends* on R is the knockout cell's job.
+Screen B: same table as soon as its epoch-1 EMA exists (B restarted at 16:50 PDT after the storage-cap crash; epoch 0 ends
+≈ 18:40 PDT).
