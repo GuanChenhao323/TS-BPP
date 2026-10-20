@@ -170,3 +170,25 @@ KSP_BPP_ROOT=$BPP $PY -m pytest -q $CODE/implementation/ksp/tests -k datagen
 * weighted vs uniform prompt shares in the shared-prompt batching, plus the subclass guard;
 * `action_feasible` alignment checked against the actual `action` values, including padding, in R0, R1 and the shared-prompt batches;
 * `normalizer_episodes="natural"` equals the natural-only normalizer.
+
+## 8. Relocation-augmented episodes (K11, EXEC-FIX aug plumbing, Fable 2026-10-20 b)
+
+`tools/ksp11/train_ksp11.py --aug-root ROOT [--aug-256-root R256] [--aug-labels-root L] [--aug-query-frac 0.5]
+[--aug-prompt-frac 0.5] [--aug-epoch-rows natural] [--aug-normalizer natural]` adds the episodes of
+`ROOT/<rel>.manifest.json` (`tools/ksp11/gen_aug_demos.py`) for every selected train task through the generated-data
+keys of §2 (run-local derived manifests with `ksp_generated: true`, sha256-pinned) plus four dataset keys, all `None` by
+default (unchanged code path):
+
+| key | effect |
+|---|---|
+| `aug_query_frac` | per task with both pools, each query row comes from the aug pool with this probability (`tsbpp.aug_pool.choose_query_rows`, torch RNG, uniform over the pool's eligible frames, unshuffled inner loader) |
+| `aug_prompt_frac` | prompt pool weighting originals vs aug (`aug_choice_weights` -> `_choose_prompt`); cannot be combined with `prompt_only_prompt_prob` weighting on the same task |
+| `aug_epoch_rows` | `natural`: the balanced epoch plan counts natural query rows only (same steps per epoch as without aug); `all`: native |
+| `normalizer_episodes` | the launcher sets `natural` by default (normalizer of the run without aug) |
+
+R1 time indices of the aug episodes come from a run-local `k11_relocation_aug_time_v1` bundle (`tsbpp.aug_time_contract`,
+via `extra_causal_sidecars`; the natural reviewed sidecar is unchanged and still covers every original). The layout is
+detected per aug file at preparation: `gen_aug_demos` records obs BEFORE the action (`obs_before_action`: obs t with
+action t, L steps), the natural files obs AFTER it (post-action indices). Subclasses of
+`CrossEpisodeBatchedByTaskDataset` that override `__getitem__` must draw query rows with `_choose_queries` and set
+`supports_aug_query_choice = True` (ksp9 / ksp11 do); otherwise construction with aug rows raises.

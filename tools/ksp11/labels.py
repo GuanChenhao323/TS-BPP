@@ -513,6 +513,43 @@ class LabelStore:
         return demo
 
 
+class MultiRootLabelStore:
+    """LabelStore over several roots (originals + relocation-aug labels, tools/ksp11/train_ksp11.py --aug-labels-root):
+    every uid must resolve in exactly ONE root (in two: FileNotFoundError, never a guess). Same path / has / missing /
+    load API; picklable. EXEC-FIX aug plumbing (Fable 2026-10-20 b)"""
+
+    def __init__(self, roots, cache: int = DEFAULT_CACHE):
+        self.stores = [LabelStore(r, cache) for r in roots]
+        if len(self.stores) < 1:
+            raise ValueError('MultiRootLabelStore needs at least one root')
+
+    def _owner(self, uid: str) -> 'LabelStore':
+        owners = [s for s in self.stores if s.has(uid)]
+        if len(owners) > 1:
+            raise FileNotFoundError(f'ksp11 labels: episode uid {uid!r} has a label file under several roots '
+                                    f'{[str(s.root) for s in owners]}')
+        if not owners:
+            raise FileNotFoundError(f'ksp11 labels: no label file for episode uid {uid!r} under any of '
+                                    f'{[str(s.root) for s in self.stores]}')
+        return owners[0]
+
+    def path(self, uid: str) -> Path:
+        return self._owner(str(uid)).path(str(uid))
+
+    def has(self, uid: str) -> bool:
+        try:
+            self._owner(str(uid))
+            return True
+        except FileNotFoundError:
+            return False
+
+    def missing(self, uids: Iterable[str]) -> List[str]:
+        return [str(u) for u in uids if not self.has(str(u))]
+
+    def load(self, uid: str) -> DemoLabels:
+        return self._owner(str(uid)).load(str(uid))
+
+
 def load_demo(root, uid: str) -> DemoLabels:
     """The labels of episode `uid` under `root` (FileNotFoundError naming the uid and the tried paths)."""
     return LabelStore(root, cache=1).load(uid)
@@ -828,7 +865,8 @@ def main(argv=None) -> int:
 
 
 __all__ = ['IMAGE_SIZE', 'DEFAULT_CACHE', 'ALIASES', 'REQUIRED', 'nearest_object', 'moving_object', 'flat_name',
-           'DemoLabels', 'parse_npz', 'read_file', 'LabelStore', 'load_demo', 'demo_stats', 'check', 'CAMERA_FIELD',
+           'DemoLabels', 'parse_npz', 'read_file', 'LabelStore', 'MultiRootLabelStore', 'load_demo', 'demo_stats',
+           'check', 'CAMERA_FIELD',
            'CAMERA_TOL', 'read_camera', 'write_camera', 'camera_report', 'camera_main', 'main']
 
 if __name__ == '__main__':

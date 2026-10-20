@@ -11,10 +11,37 @@ from typing import Optional
 import numpy as np
 
 
-def map_path(path: str, root_map: Optional[dict]) -> str:
-    """canonical file path -> the same relative path under root_map['to'] (identity when root_map is None)."""
+def image_root_maps(cfg9: dict):
+    """The data config's image root map(s): cfg9['image_root_map'] unchanged (dict or None), or - with
+    cfg9['aug_image_root_map'] (tools/ksp11/train_ksp11.py --aug-root) - the list [image_root_map, aug_image_root_map].
+    EXEC-FIX aug plumbing (Fable 2026-10-20 b)"""
+    aug = cfg9.get('aug_image_root_map')
+    if not aug:
+        return cfg9.get('image_root_map')
+    if not cfg9.get('image_root_map'):
+        raise ValueError('aug_image_root_map needs image_root_map (the 256 root of the originals)')
+    return [dict(cfg9['image_root_map']), dict(aug)]
+
+
+def root_map_for(path: str, root_maps):
+    """The map of a list whose 'to' (already mapped) or else 'from' root contains `path`; ValueError when none does.
+    EXEC-FIX aug plumbing (Fable 2026-10-20 b)"""
+    from pathlib import Path
+    p = Path(path).resolve()
+    for key in ('to', 'from'):
+        for m in root_maps:
+            if p.is_relative_to(Path(m[key]).resolve()):
+                return m
+    raise ValueError(f'{p} is under none of the image roots {[m["from"] for m in root_maps]}')
+
+
+def map_path(path: str, root_map) -> str:
+    """canonical file path -> the same relative path under root_map['to'] (identity when root_map is None). A list of
+    maps (originals + relocation-aug, image_root_maps) applies the one whose root contains the file (root_map_for)."""
     if not root_map:
         return str(path)
+    if isinstance(root_map, (list, tuple)):   # EXEC-FIX aug plumbing (Fable 2026-10-20 b)
+        root_map = root_map_for(path, root_map)
     from pathlib import Path
     src, dst = Path(root_map['from']).resolve(), Path(root_map['to'])
     p = Path(path).resolve()
@@ -132,4 +159,4 @@ def swap_array(replay, holders, key: str, new):
     return old
 
 
-__all__ = ['map_path', 'swap_rgb_source', 'IndexCodedFrames', 'decode_index_image', 'swap_array']
+__all__ = ['image_root_maps', 'root_map_for', 'map_path', 'swap_rgb_source', 'IndexCodedFrames', 'decode_index_image', 'swap_array']

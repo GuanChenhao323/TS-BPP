@@ -22,6 +22,9 @@ from behavior_prompting.train_network.dataset.libero_replay_image_dataset import
 
 from tsbpp.hdf5_replay import Hdf5ReplayView, episode_refs_from_manifests
 from tsbpp.causal_replay import CausalReplayContract, TIME_PROTOCOLS, _verified_bytes
+# EXEC-FIX aug plumbing (Fable 2026-10-20 b): relocation-augmented episodes as a second pool (pure numpy helpers)
+from tsbpp.aug_pool import AUG_EPOCH_ROWS, validate_aug_frac
+from tsbpp.aug_time_contract import AUG_TIME_EVIDENCE_TYPE, AugTimeContract
 
 
 PROMPT_ONLY_META = "is_task_prompt_only"
@@ -85,6 +88,9 @@ def build_causal_contract(causal_sidecar_manifest, causal_sidecar_sha256, extra_
     for entry in _pinned_list(extra_causal_sidecars, "extra_causal_sidecars"):
         path, digest = _pinned_file(entry, "manifest")
         evidence = json.loads(_verified_bytes(path, digest)).get("evidence_type")
+        if evidence == AUG_TIME_EVIDENCE_TYPE:   # EXEC-FIX aug plumbing (Fable 2026-10-20 b)
+            contracts.append(AugTimeContract(path, expected_sha256=digest))
+            continue
         cls = GeneratedPostActionContract if evidence == GENERATED_TIME_EVIDENCE_TYPE else CausalReplayContract
         contracts.append(cls(path, expected_sha256=digest))
     return MultiCausalReplayContract(contracts)
@@ -359,10 +365,25 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
                  generated_manifest_paths=None, generated_train_episode_uids=None,
                  extra_causal_sidecars=None, prompt_only_prompt_prob=None,
                  feasibility_sidecar_manifest=None, feasibility_sidecar_sha256=None,
-                 normalizer_episodes="all", **native_args):
+                 normalizer_episodes="all", aug_query_frac=None, aug_prompt_frac=None, aug_epoch_rows=None,
+                 **native_args):
         if time_protocol not in TIME_PROTOCOLS:
             raise ValueError("time_protocol must be r0_native or r1_post_action")
         prompt_only_prompt_prob = validate_prompt_only_prompt_prob(prompt_only_prompt_prob)
+        # EXEC-FIX aug plumbing (Fable 2026-10-20 b): with any aug_* key set, the generated episodes ARE the
+        # relocation-aug pool (every generated manifest must be an aug manifest); all None = the unchanged code path.
+        aug_query_frac = validate_aug_frac(aug_query_frac, "aug_query_frac")
+        aug_prompt_frac = validate_aug_frac(aug_prompt_frac, "aug_prompt_frac")
+        aug_active = aug_query_frac is not None or aug_prompt_frac is not None or aug_epoch_rows is not None
+        if aug_active:
+            if aug_epoch_rows not in AUG_EPOCH_ROWS:
+                raise ValueError(f"aug_epoch_rows must be one of {AUG_EPOCH_ROWS} when aug sampling is configured")
+            if generated_manifest_paths is None:
+                raise ValueError("aug_* sampling keys require the aug manifests in generated_manifest_paths")
+            for entry in _pinned_list(generated_manifest_paths, "generated_manifest_paths"):
+                path, digest = _pinned_file(entry, "path")
+                if not isinstance(json.loads(_verified_bytes(path, digest)).get("aug"), dict):
+                    raise ValueError(f"aug_* sampling: {path} is not a relocation-aug manifest (no 'aug' record)")
         if normalizer_episodes not in NORMALIZER_EPISODES:
             raise ValueError("normalizer_episodes must be 'all' or 'natural'")
         if (feasibility_sidecar_manifest is None) != (feasibility_sidecar_sha256 is None):
@@ -454,7 +475,12 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
                                  feasibility_sidecar_manifest=feasibility_sidecar_manifest,
                                  feasibility_sidecar_sha256=feasibility_sidecar_sha256,
                                  normalizer_episodes=normalizer_episodes, **native_args)
+        if aug_active:   # EXEC-FIX aug plumbing (Fable 2026-10-20 b): only then, so the natural constructor is unchanged
+            self._constructor.update(aug_query_frac=aug_query_frac, aug_prompt_frac=aug_prompt_frac,
+                                     aug_epoch_rows=aug_epoch_rows)
         self._generated_uids = generated_uids
+        self.aug_query_frac, self.aug_prompt_frac = aug_query_frac, aug_prompt_frac
+        self.aug_epoch_rows = aug_epoch_rows
         self.prompt_only_prompt_prob = prompt_only_prompt_prob
         self.normalizer_episodes = normalizer_episodes
         # Each role already has its own logical buffer. Parent val_ratio=0 selects
@@ -465,6 +491,14 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
         prompt_only = self.replay_buffer.meta.get(PROMPT_ONLY_META)
         self._is_task_prompt_only = None if prompt_only is None else np.asarray(prompt_only, dtype=np.bool_)
         filter_prompt_only_queries(self.sampler, self._is_task_prompt_only)
+        # EXEC-FIX aug plumbing (Fable 2026-10-20 b): per replay task segment, True = relocation-aug episode (None
+        # without aug keys). Read by CrossEpisodeBatchedByTaskDataset; the strict per-row pairs below stay uniform.
+        self._is_task_aug = None
+        if aug_active:
+            episode_uids = np.asarray(self.replay_buffer.meta["episode_uids"])
+            segments = episode_uids[np.asarray(self.sampler.task_to_episode_idxs, dtype=np.int64)]
+            self._is_task_aug = np.fromiter((str(u) in generated_uids for u in segments), dtype=np.bool_,
+                                            count=len(segments))
         if self.strict_distinct_episode:
             self.sampler.prompt_indices = _distinct_episode_prompt_indices(
                 self.sampler, role=self.role, seed=self.sampler_kwargs["seed"],

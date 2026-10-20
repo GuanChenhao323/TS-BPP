@@ -8,6 +8,9 @@ preprocessing, task quotas, or the native balanced epoch-length calculation.
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+import json
+import os
+
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, Subset
@@ -16,6 +19,7 @@ from behavior_prompting.common.pytorch_util import add_batch_dim
 from behavior_prompting.train_network.dataset.batched_dataset import BatchedByTaskDataset
 from behavior_prompting.train_network.dataset.libero_replay_image_dataset import LiberoReplayImageDataset
 
+from .aug_pool import aug_choice_weights, choose_query_rows, epoch_task_order
 from .canonical_libero_dataset import (PROMPT_ONLY_META, CanonicalLiberoDataset, EmptyCanonicalValidationDataset,
                                        prompt_choice_weights)
 
@@ -100,9 +104,17 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
     uniform ``torch.randint`` (same torch RNG). Subclasses that override
     ``__getitem__`` must draw through ``_choose_prompt`` and set
     ``supports_weighted_prompt_choice = True`` to be used with weighting.
+
+    Relocation-augmented episodes (opt-in, tsbpp.aug_pool; EXEC-FIX aug plumbing, Fable 2026-10-20 b): with
+    ``aug_query_frac`` / ``aug_prompt_frac`` set on the datasets, per task with both pools the prompt is drawn with
+    ``torch.multinomial`` over originals vs aug (``_choose_prompt``) and the query rows through
+    ``_choose_queries`` (per row aug with probability aug_query_frac, uniform within the pool); with
+    ``aug_epoch_rows='natural'`` the epoch length counts the natural query rows only. Subclasses overriding
+    ``__getitem__`` must draw the rows through ``_choose_queries`` and set ``supports_aug_query_choice = True``.
     """
 
     supports_weighted_prompt_choice = False
+    supports_aug_query_choice = False
 
     def __init__(self, dataset, dataloader_config, shape_meta, balanced, prompt_dataset=None):
         if (not isinstance(dataset, BatchPairedCanonicalDataset) or dataset.only_prompt
@@ -133,6 +145,21 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
         if getattr(prompt_dataset, "prompt_only_prompt_prob", None) != prompt_prob:
             raise ValueError("Query and prompt views disagree on prompt_only_prompt_prob")
         self._prompt_weights = {}
+        # EXEC-FIX aug plumbing (Fable 2026-10-20 b): None / {} without aug keys -> every aug branch below is skipped
+        is_aug = getattr(dataset, "_is_task_aug", None)
+        self._is_aug = None if is_aug is None else np.asarray(is_aug, dtype=np.bool_).copy()
+        self._aug_query_frac = getattr(dataset, "aug_query_frac", None)
+        aug_prompt_frac = getattr(dataset, "aug_prompt_frac", None)
+        aug_epoch_rows = getattr(dataset, "aug_epoch_rows", None)
+        prompt_keys = (getattr(prompt_dataset, "aug_query_frac", None), getattr(prompt_dataset, "aug_prompt_frac", None),
+                       getattr(prompt_dataset, "aug_epoch_rows", None))
+        prompt_is_aug = getattr(prompt_dataset, "_is_task_aug", None)
+        if (prompt_keys != (self._aug_query_frac, aug_prompt_frac, aug_epoch_rows)
+                or (self._is_aug is None) != (prompt_is_aug is None)
+                or (self._is_aug is not None and not np.array_equal(self._is_aug, prompt_is_aug))):
+            raise ValueError("Query and prompt views disagree on the aug pool / aug_* keys")
+        self._query_aug = {}
+        natural_rows = {}
         minimum = self.dataloader_config["batch_size"] if self.dataloader_config.get("drop_last", False) else 1
         for task_name, query_subset in self.datasets.items():
             query_indices = np.asarray(query_subset.indices, dtype=np.int64)
@@ -179,6 +206,30 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
                     self._is_prompt_only[self._prompt_indices[prompt_indices]], prompt_prob)
                 if weights is not None:
                     self._prompt_weights[task_name] = torch.from_numpy(weights)
+            if self._is_aug is not None:   # EXEC-FIX aug plumbing (Fable 2026-10-20 b)
+                query_aug = self._is_aug[query_tasks]
+                natural_rows[task_name] = int((~query_aug).sum())
+                if self._aug_query_frac is not None and query_aug.any() and not query_aug.all():
+                    self._query_aug[task_name] = query_aug
+                weights = aug_choice_weights(self._is_aug[self._prompt_indices[prompt_indices]], aug_prompt_frac)
+                if weights is not None:
+                    if task_name in self._prompt_weights:
+                        raise NotImplementedError(f"Task {task_uid!r}: prompt-only and aug prompt weighting together")
+                    self._prompt_weights[task_name] = torch.from_numpy(weights)
+        if self._is_aug is not None and aug_epoch_rows == "natural":
+            # the native epoch plan (BatchedByTaskDataset.__init__) from the NATURAL query rows: the same number of
+            # batches per epoch as the run without aug episodes (cosine schedule / epochs unchanged)
+            if set(natural_rows) != set(self.datasets) or min(natural_rows.values()) < 1:
+                raise ValueError("aug_epoch_rows='natural' needs natural query rows in every task")
+            self.dataset_index_to_task_name = epoch_task_order(
+                natural_rows, self.dataloader_config["batch_size"], self.balanced)
+            self.length = len(self.dataset_index_to_task_name)
+        if (self._query_aug and type(self).__getitem__ is not CrossEpisodeBatchedByTaskDataset.__getitem__
+                and not type(self).supports_aug_query_choice):
+            raise ValueError(
+                f"{type(self).__name__} overrides __getitem__ without aug query support; draw the query rows "
+                "with self._choose_queries(task_name, keep) and set supports_aug_query_choice = True"
+            )
         if (self._prompt_weights and type(self).__getitem__ is not CrossEpisodeBatchedByTaskDataset.__getitem__
                 and not type(self).supports_weighted_prompt_choice):
             raise ValueError(
@@ -196,6 +247,36 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
         if weights is None:
             return torch.randint(0, len(self._plans[task_name][2]), (1,)).item()
         return torch.multinomial(weights, 1).item()
+
+    def _choose_queries(self, task_name, keep):
+        """(dataset indices, inner DataLoader config) of one batch's query rows; keep = bool mask over the task's plan
+        query rows (the prompt episode's rows excluded). Unchanged native draw (the eligible rows, the shuffling
+        config) unless the task has both pools under aug_query_frac; then tsbpp.aug_pool.choose_query_rows with the
+        torch RNG and an unshuffled loader over exactly those rows. EXEC-FIX aug plumbing (Fable 2026-10-20 b)"""
+        eligible = self._plans[task_name][0][keep]
+        flags = self._query_aug.get(task_name)
+        if flags is None:
+            return eligible, self.dataloader_config
+        rows = choose_query_rows(eligible, flags[keep], self._aug_query_frac, self.dataloader_config["batch_size"],
+                                 rand=lambda n: torch.rand(n).numpy(), randperm=lambda n: torch.randperm(n).numpy())
+        if rows is None:
+            return eligible, self.dataloader_config
+        return rows, dict(self.dataloader_config, shuffle=False)
+
+    def _log_aug_sample(self, task_name, prompt_dataset_index, rows):
+        """Diagnostics only (runbook 8efa942: aug_query_frac_seen / aug_prompt_frac_seen): with $TSBPP_AUG_SAMPLING_LOG set
+        (a directory), one json line per batch -> <dir>/aug_sampling.<pid>.jsonl. No RNG use, no effect on the batch.
+        EXEC-FIX aug plumbing (Fable 2026-10-20 b)"""
+        log_dir = os.environ.get("TSBPP_AUG_SAMPLING_LOG")
+        if not log_dir or self._is_aug is None:
+            return
+        rows = np.asarray(rows, dtype=np.int64)
+        q_aug = self._is_aug[self._query_indices[rows, 2].astype(np.int64)]
+        p_aug = bool(self._is_aug[int(self._prompt_indices[int(prompt_dataset_index)])])
+        rec = dict(task=str(task_name), both=bool(task_name in self._query_aug), n=int(len(rows)),
+                   n_aug=int(q_aug.sum()), prompt_aug=p_aug, prompt_weighted=bool(task_name in self._prompt_weights))
+        with open(os.path.join(log_dir, f"aug_sampling.{os.getpid()}.jsonl"), "a") as fh:
+            fh.write(json.dumps(rec) + chr(10))
 
     def _check_snapshot(self):
         dataset, prompts = self.dataset, self.prompt_dataset
@@ -219,14 +300,16 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
         prompt_uid = self._episode_uids[prompt_episode]
         # Compare UIDs once per episode, not long strings for every frame.
         same_uid = self._episode_uids == prompt_uid
-        eligible_queries = query_indices[~same_uid[query_episodes]]
+        eligible_queries, loader_config = self._choose_queries(task_name, ~same_uid[query_episodes])
+        self._log_aug_sample(task_name, prompt_indices[choice], eligible_queries[:self.dataloader_config["batch_size"]]
+                             if loader_config.get("shuffle") is False else eligible_queries)
         prompt = self.prompt_dataset[int(prompt_indices[choice])]["obs"]["prompt"]
         query_subset = Subset(self.dataset, eligible_queries.tolist())
         # Parent configuration fixes this inner DataLoader to num_workers=0;
         # authorization is scoped to exactly the guarded query read.
         token = _query_batch_read.set(True)
         try:
-            batch = next(iter(DataLoader(query_subset, **self.dataloader_config)))
+            batch = next(iter(DataLoader(query_subset, **loader_config)))
         finally:
             _query_batch_read.reset(token)
         if "prompt" in batch["obs"]:

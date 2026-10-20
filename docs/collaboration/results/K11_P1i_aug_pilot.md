@@ -140,3 +140,190 @@ For the 20-task run the generator writes to `data/canonical_aug` → `data/canon
 
 **Proposed next step (waiting for Fable):** 20 train tasks × all train demos, v3 settings (gain 2, gate 1 cm, reach
 check). One open question: should demos whose Δ = 0 replay fails (e.g. stove demo_42) be dropped from augmentation?
+
+## Part 2 — 20 train tasks, all train demos (Fable c0e068e), 2026-10-20
+
+### Generator settings
+
+v3 (gain 2, gripper gate 1 cm, reach check 1 cm) plus three things from c0e068e and this run:
+
+- **Fixture subtasks (addition a):** a knob or handle subtask counts as grasped by the gripper width alone, with no lift
+  check.
+- **Δ = 0 failures:** a source demo whose Δ = 0 replay fails is not augmented. The demo itself stays in the pool.
+- **Direction class:** each episode records whether its Δ points toward / away from / sideways to the robot base. The
+  axis is the base → object ray.
+- **Grasped-object fallback:** when the sim grasp flag never fires, the object is now the movable object nearest the
+  fingers 5 steps after the grasp (≤ 8 cm); with none that close, it is a fixture subtask.
+  - The old BDDL k-th `Grasp` fallback misassigned objects as soon as a fixture subtask came first. In "turn on the
+    stove → …" it labelled the knob turn "grasp the bowl".
+- **Time layout = the source files' post-action layout (important for training):**
+  - `states[t]` is the state before action t; `obs[t]` is the observation after it.
+  - The observables are re-read after `env.step` (robosuite samples them before the last substep).
+  - Result: `obs/joint_states[:-1] == states[1:, 1:8]` exactly, as in the canonical files.
+  - The pilot files (v1–v3) were pre-action; they are superseded.
+  - Found by the plumbing work; fixed before this run, and the run restarted.
+
+Output:
+- Raw: `data/canonical_aug`. 256 px: `data/canonical_256_aug`. Labels: `audit/k11_labels/chain_aug`.
+- Run time 01:12 → 05:40 PDT: generation 44 min; rgb + world render 1 h 57 min; labels 1 h 5 min; Stage 0 42 min.
+
+### Task choice (addition c)
+
+- 20 two-subtask Chain train tasks of `selected_inverse_view`.
+- Every task shares 1–2 subtasks verbatim with the held-out 10. Overlap = the number of held-out tasks sharing a subtask.
+- Order of preference:
+  1. A movable landmark (plate, bowl, cream cheese) in some subtask: 16 tasks.
+  2. Then 4 "turn on the stove → …" tasks, so the fixture-subtask rule is exercised (held-out has 1 such task + 2 drawer
+     tasks).
+- Not chosen:
+  - **Drawer tasks.** The Δ = 0 replay fails 3/3 on both drawers: the handle is pulled with an open gripper, and the
+    closed-loop controller does not reproduce the hook. They would all be dropped.
+  - **Push tasks.** There is no gripper event, so they cannot be segmented.
+
+### Replay success per task (all train demos = 20 sources per task; 2 draws × 3 distances × modes)
+
+| task (held-out overlap) | Δ=0 ok | ind 3 / 5 / 8 | rel 3 / 5 / 8 | kept |
+|---|---|---|---|---|
+| bowl → front of stove, wine → bowl (1) | 12/20 | 20/24, 21/24, 9/24 | skip (fixture landmark) | 50 |
+| bowl → plate, cheese → stove (3) | 18 | 33/36, 32/36, 27/36 | 33/36, 32/36, **8/36** | 165 |
+| bowl → plate, cheese → cabinet top (3) | 19 | 35/38, 31/38, 26/38 | 30/38, 29/38, **10/38** | 161 |
+| bowl → plate, wine → bowl (3) | 16 | 30/32, 29/32, 29/32 | 25/32, 16/32, 12/32 | 141 |
+| bowl → plate, wine → cabinet top (3) | 15 | 29/30, 26/30, 26/30 | 27/30, 26/30, 13/30 | 147 |
+| bowl → stove, cheese → bowl (3) | 18 | 32/36, 23/36, 21/36 | skip | 76 |
+| bowl → stove, cheese → plate (4) | 17 | 31/34, 31/34, 21/34 | skip | 83 |
+| bowl → stove, wine → bowl (3) | 15 | 29/30, 23/30, 20/30 | skip | 72 |
+| bowl → cabinet top, cheese → bowl (3) | 13 | 22/26, 24/26, 19/26 | skip | 65 |
+| cheese → front of stove, bowl → plate (2) | 19 | 33/38, 26/38, 25/38 | skip | 84 |
+| cheese → plate, bowl → front of stove (2) | 19 | 29/38, 23/38, 24/38 | 30/38, 18/38, 24/38 | 148 |
+| cheese → plate, bowl → stove (4) | 17 | 28/34, 19/34, 16/34 | 23/34, 16/34, 22/34 | 124 |
+| cheese → plate, bowl → cabinet top (3) | 19 | 29/38, 23/38, 22/38 | 29/38, 17/38, 25/38 | 145 |
+| cheese → plate, wine → bowl (3) | 19 | 32/38, 23/38, 19/38 | 30/38, 24/38, 28/38 | 156 |
+| cheese → stove, bowl → plate (3) | 16 | 28/32, 29/32, 27/32 | skip | 84 |
+| wine → front of stove, bowl → plate (3) | 17 | 27/34, 24/34, 20/34 | skip | 71 |
+| turn on stove, bowl → plate (3) | 20 | 36/40, 29/40, 19/40 | 38/40, 34/40, 19/40 | 175 |
+| turn on stove, cheese → bowl (2) | 20 | 36/40, 29/40, 23/40 | 38/40, 36/40, 31/40 | 193 |
+| turn on stove, cheese → plate (3) | 20 | 36/40, 36/40, 25/40 | 36/40, 28/40, 25/40 | 186 |
+| turn on stove, wine → bowl (2) | 17 | 31/34, 19/34, 13/34 | 32/34, 31/34, 23/34 | 149 |
+| **total** | **346/400** | **88 % / 75 % / 62 %** | **85 % / 70 % / 55 %** | **2475** |
+
+Notes:
+- The "Δ=0 ok" sources are the ones augmented; the other 54 were dropped and stay in the pool as originals.
+- "skip" = the relocated subtask's landmark is a fixture, so relational would equal independent.
+
+**Cells below 30 %: two, both relational 8 cm with bowl + plate moved together.**
+
+| task | rate | failures | direction of the failed draws |
+|---|---|---|---|
+| bowl → plate, cheese → stove | 8/36 | 16 grasp_miss of subtask 2 (cream cheese) + 2 at a joint limit; 6 grasp_miss of the bowl; 3 with no collision-free direction | 21 / 28 toward the robot |
+| bowl → plate, cheese → cabinet top | 10/38 | 11 grasp_miss of subtask 2 + 9 at a joint limit; 4 grasp_miss of the bowl | 16 / 28 toward |
+
+- This is the same mechanism as in the pilot: bowl + plate pulled 8 cm toward the robot end up next to the cream cheese,
+  and the fingers miss it (抓偏 / clearance). Tracking stays normal outside the reach-limited cases.
+
+**All failures (1 003):**
+
+| reason | count |
+|---|---|
+| place_miss | 432 |
+| grasp_miss | 370 |
+| reach_limit (joint at its limit) | 79 |
+| knocked another object | 18 |
+| no collision-free direction | 16 |
+
+### Direction histogram (kept episodes; the axis is the base → relocated-object ray, ±45°)
+
+| Δ | sideways | toward | away |
+|---|---|---|---|
+| 3 cm | 635 (65 %) | 224 (23 %) | 118 (12 %) |
+| 5 cm | 612 (74 %) | 143 (17 %) | 72 (9 %) |
+| 8 cm | 516 (77 %) | 108 (16 %) | 47 (7 %) |
+
+- "Away" is under-represented and gets rarer with distance. This comes from the reach check plus the reach limit.
+- The eval draws directions uniformly, so this is a known limitation (written down as asked).
+
+### Chain checks
+
+- **Rendering:** 2 475 demos, 792 009 frames, rgb + robot masks + `agentview_world_256`. 0 failures, 0 job errors, 0 leaks.
+- **Labels:** `gen_k11_labels` 2 475 / 2 475. `labels.py check --strict`: missing 0, invalid 0, T-mismatch 0, obj-order
+  conflicts 0, unreferenced 0.
+- **Stage 0 (frozen v92c Chain, world view):** same K_hard as the source in **85 %**; source-edge recall ±1 chunk **93 %**.
+
+| | 3 cm | 5 cm | 8 cm |
+|---|---|---|---|
+| independent | 0.89 | 0.87 | 0.85 |
+| relational | 0.81 | 0.81 | 0.84 |
+
+- Lowest task: turn on stove → bowl on plate, 0.50 same K. Likely the fixture subtask (knob turn) is segmented
+  less consistently (not checked per demo).
+
+## Screen D pre-flight (runbook 8efa942)
+
+### Plumbing (EXEC-FIX, additive; this commit)
+
+- Flags: `--aug-root`, `--aug-query-frac`, `--aug-prompt-frac`, `--aug-labels-root`, plus optional `--aug-256-root`.
+- **Off by default.** Without `--aug-root` the resolved config is byte-identical (test).
+- **Query sampling:** per task with both pools, each query row is augmented with probability `aug_query_frac`,
+  uniform within its pool (`tsbpp/aug_pool.py`).
+- **Prompt sampling:** `aug_prompt_frac` weights the existing `_choose_prompt` multinomial.
+- **Epoch length:** steps per epoch follow the natural rows, so the step count and schedule are unchanged.
+- **Normalizer:** fit on the originals.
+- **Images and labels:** RGB / world maps and labels are routed per file (`aug_image_root_map`, `MultiRootLabelStore`).
+- **Validation:** every aug episode must be train-role, have `aug_of` equal to a selected train demo, and resolve in
+  exactly one labels root. Held-out tasks are refused.
+- **Recorded:** all knobs, manifest sha256s and per-task counts go to `preparation.json` /
+  `training_state.protocol.aug`.
+- **Sampling log:** `$TSBPP_AUG_SAMPLING_LOG` writes one line per batch, giving `aug_query_frac_seen` /
+  `aug_prompt_frac_seen`.
+- **L2 twin:** `tools/ksp10/train_ksp10.py` is not a pure pass-through, so the twin runs as `train_ksp11.py --config
+  ksp11_L2_regression` (slow off = L2, as in the Phase 0 regression) with the same flags.
+- Tests:
+  - New `ksp11/tests/test_aug_plumbing.py` + ksp11 data / config + ksp9 eval plumbing: 74 passed.
+  - `implementation/tests` (511): the same 4 failures + 3 errors with and without the patch (pre-existing).
+
+Three choices for Fable to confirm or flip:
+1. Epoch rows natural.
+2. Normalizer on originals only.
+3. An aug episode may be paired with its own source demo; only the same episode uid is excluded, as for originals.
+
+### Prepare + 5-step smoke of v11D on the mix (ws2)
+
+- **Prepare:** 311 tasks, 20 with aug; 6 220 orig + 2 475 aug train episodes.
+  - v11D: `obs_dropout 0.0`, `z_source current`, `readout_offset on`.
+  - L2 twin: prepares too, `readout_offset off`, slow off.
+- **DDP:** no "parameters that were not used". Only the `.nfs` cleanup tracebacks.
+- **Correspondence:** step 1 `corr_valid_frac` 0.75, `corr_n_valid` 600.
+- **Sampling:** the smoke drew 44 batches, 3 of them from the 20 aug tasks.
+  - **`aug_query_frac_seen` = 0.50** (150 / 300 rows).
+  - `aug_prompt_frac_seen` = 0 / 3. All 3 prompts were drawn in weighted mode; 0 / 3 at p = 0.5 has probability 1/8.
+  - The full-run log (every batch, every rank) will give the real estimate; I report it in the Screen D report.
+
+### Eval env count (`--n-envs 25`) — the eval is not deterministic run to run
+
+Setup: Screen C checkpoint, clean, 2 tasks × 25 inits, seed 2.
+
+| pair | same success | identical EEF trajectory | success rates |
+|---|---|---|---|
+| n-envs 10 vs a second n-envs 10 run | 42 / 50 | **0 / 50** | 56 % / 64 % |
+| n-envs 10 vs 25 | 42 / 50 | 0 / 50 | 56 % / 64 % |
+| second 10 vs 25 | 44 / 50 | 0 / 50 | 64 % / 64 % |
+
+- Per-trial outcomes are **not** reproducible even with identical settings, so "seed-paired" trials are not paired at
+  the trajectory level.
+- n-envs 25 differs from 10 no more than 10 differs from itself, so 25 is used for Screen D.
+- Comparisons stay at the cell level (500 trials, bootstrap CI).
+- The paired renders are unaffected: they replay the logged actions of one trial exactly.
+
+### Step-time breakdown (item 2 a), s/it at ws8 from the training logs (rank 0, mean per epoch)
+
+| run | total | data wait | forward | Φ (Perceiver, 224) | Φ (corr, world 224) | matcher + corr + readout | backward |
+|---|---|---|---|---|---|---|---|
+| A | 1.28 / 1.35 | 0.37 / 0.35 | 0.69 | 0.155 | 0.105 | 0.046 | 0.46 / 0.45 |
+| B | 1.25 / 1.28 | 0.35 / 0.34 | 0.68 | 0.152 | 0.104 | 0.046 | 0.43 / 0.41 |
+| C | 1.36 / **2.09** | 0.45 / **1.07** | 0.70 / 0.74 | 0.154 | 0.107 | 0.045 | 0.51 / 1.15 |
+
+- C's epoch 2 overlapped the 20-task rendering (CPU contention). Lesson: no heavy CPU jobs on 0414 during training.
+- The rest of the forward is ≈ 0.38 s: BPP obs encoder + U-Net + world branch, not split in the log.
+- Largest number-preserving targets:
+  1. **Data wait 0.35 s:** workers / prefetch.
+  2. **The two frozen Φ passes 0.26 s:** the `/dev/shm` token cache.
+- The caches come while D runs; `K11_P1i_speed.md` will follow with the bit-identity checks.

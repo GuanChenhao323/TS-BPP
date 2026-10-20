@@ -81,6 +81,9 @@ except ImportError as _exc:             # CPU tests: the pure helpers stay impor
 
 SRC_META = 'ksp9_src_chunk'
 LABELS_ROOT_KEY9 = 'ksp11_labels_root'   # cfg.ksp9_data key (the workspace copies cfg.ksp9_data into the data config)
+# EXEC-FIX aug plumbing (Fable 2026-10-20 b): the label root of the relocation-aug episodes (train_ksp11.py
+# --aug-labels-root); with it the store is labels.MultiRootLabelStore([labels root, aug labels root])
+AUG_LABELS_ROOT_KEY9 = 'ksp11_aug_labels_root'
 CORR_PX, CORR_VIS = 'ksp11_corr_px', 'ksp11_corr_vis'
 CORR_PX_DST, CORR_VIS_DST = 'ksp11_corr_px_dst', 'ksp11_corr_vis_dst'      # v11.1b: the objects' next-rest pixels
 EE_PX, EE_VIS = 'ksp11_ee_px', 'ksp11_ee_vis'          # v11.2: the end effector's pixel (readout_offset, training)
@@ -403,8 +406,12 @@ if _KSP9Dataset is not None:
             self._ksp11_store = None                            # created lazily per process (_ksp11_labels)
             self._ksp11_item = None
             root = self.cfg11['labels_root']
+            aug_root = self.cfg9.get(AUG_LABELS_ROOT_KEY9)      # EXEC-FIX aug plumbing (Fable 2026-10-20 b)
+            if aug_root is not None and root is None:
+                raise ValueError(f'ksp9_data.{AUG_LABELS_ROOT_KEY9} without a labels root')
+            self._ksp11_aug_root = None if aug_root is None else str(aug_root)
             if root is not None and self.cfg11['slow'] == 'on':
-                store = labels_module().LabelStore(root)         # FileNotFoundError: not a directory
+                store = self._ksp11_new_store(root)              # FileNotFoundError: not a directory
                 uids = np.asarray(self._episode_uids)
                 meta = getattr(self.dataset.replay_buffer, 'meta', None) or {}
                 roles = np.asarray(meta.get('episode_roles', []))
@@ -431,9 +438,15 @@ if _KSP9Dataset is not None:
             state['_ksp11_store'] = None
             return state
 
+        def _ksp11_new_store(self, root):
+            """LabelStore(root), or with an aug labels root the two-root store (each uid in exactly one root)."""
+            if getattr(self, '_ksp11_aug_root', None) is None:
+                return labels_module().LabelStore(root)
+            return labels_module().MultiRootLabelStore([root, self._ksp11_aug_root])
+
         def _ksp11_labels(self, uid: str):
             if self._ksp11_store is None:
-                self._ksp11_store = labels_module().LabelStore(self._ksp11_root)
+                self._ksp11_store = self._ksp11_new_store(self._ksp11_root)
             return self._ksp11_store.load(str(uid))
 
         def _prompt(self, prompt_index: int, rng: Optional[np.random.Generator]):
@@ -483,7 +496,8 @@ else:
         raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
-__all__ = ['SRC_META', 'LABELS_ROOT_KEY9', 'CORR_PX', 'CORR_VIS', 'CORR_PX_DST', 'CORR_VIS_DST', 'EE_PX', 'EE_VIS',
+__all__ = ['SRC_META', 'LABELS_ROOT_KEY9', 'AUG_LABELS_ROOT_KEY9', 'CORR_PX', 'CORR_VIS', 'CORR_PX_DST', 'CORR_VIS_DST',
+           'EE_PX', 'EE_VIS',
            'ksp11_data_entry', 'ksp11_data_defaults', 'ksp11_data_config',
            'ksp11_user_config', 'segment_bounds', 'source_lowdim', 'source_command', 'native_raw_frames',
            'decode_like_prompt', 'prompt_episode_uid', 'stored_index', 'training_keyframes', 'query_rows',

@@ -34,7 +34,7 @@ from tsbpp.cross_episode_batching import CrossEpisodeBatchedByTaskDataset
 from ksp.data.ksp_batching import _TaggedSubset, segment_raw_actions
 
 from . import augment as A
-from .imagesrc import map_path, swap_rgb_source  # noqa: F401  (re-exported)
+from .imagesrc import image_root_maps, map_path, root_map_for, swap_rgb_source  # noqa: F401  (re-exported)
 
 AUG_CODES = dict(none=0, pause=1, speed=2, retry=3, mixed=4)
 
@@ -158,18 +158,25 @@ class WorldCacheReader(MaskReader):
     def __init__(self, replay, cache_root: str, max_open: int = 16, root_map: Optional[dict] = None):
         super().__init__(replay, 'W', max_open, root_map)
         self.cache_root = str(cache_root)
-        self.root_256 = (root_map or {}).get('to')
+        # EXEC-FIX aug plumbing (Fable 2026-10-20 b): with a list of maps (originals + relocation-aug) the cache covers
+        # the FIRST map's files only; an aug file mirrors an original's relative path, so it must never hit that cache
+        self.primary_map = root_map[0] if isinstance(root_map, (list, tuple)) else root_map
+        self.root_256 = (self.primary_map or {}).get('to')
         self._ok: Dict[str, object] = {}
 
     def cache_file(self, uid: str):
         from .world_cache import cache_path
         ep = self.replay.episodes[self.uid_to_pos[uid]]
+        if isinstance(self.root_map, (list, tuple)) and root_map_for(ep.path, self.root_map) is not self.primary_map:
+            return None, ep                   # EXEC-FIX aug plumbing (Fable 2026-10-20 b): aug file -> no cache
         src = map_path(ep.path, self.root_map)
         return cache_path(src, self.root_256 or str(Path(src).parent), self.cache_root), ep
 
     def has(self, uid: str) -> bool:
         from .world_cache import read_signature
         path, _ = self.cache_file(uid)
+        if path is None:                      # EXEC-FIX aug plumbing (Fable 2026-10-20 b)
+            return False
         key = str(path)
         if key not in self._ok:
             sig = read_signature(path) if path.exists() else None
@@ -230,6 +237,7 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
 
     data_config: Optional[dict] = None
     supports_weighted_prompt_choice = True
+    supports_aug_query_choice = True          # EXEC-FIX aug plumbing (Fable 2026-10-20 b): rows via _choose_queries
     _live_ref = None
 
     def __init__(self, *args, **kwargs):
@@ -241,19 +249,21 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         cfg['aug'] = aug
         self.cfg9 = cfg
         self.rgb_swap = None
-        if cfg.get('image_root_map'):
+        # EXEC-FIX aug plumbing (Fable 2026-10-20 b): image_root_map alone (the unchanged dict) or, with
+        # aug_image_root_map, [originals map, relocation-aug map] (ksp9.imagesrc.map_path picks per file)
+        root_map = image_root_maps(cfg)
+        if root_map:
             # the query and prompt views share ONE replay buffer (R1 adapter invariant)
             holders = [self.dataset.sampler, self.prompt_dataset.sampler]
-            self.rgb_swap = swap_rgb_source(self.dataset.replay_buffer, holders, cfg['image_root_map'], cfg['rgb_suffix'])
+            self.rgb_swap = swap_rgb_source(self.dataset.replay_buffer, holders, root_map, cfg['rgb_suffix'])
         self._masks = (MaskReader(self.dataset.replay_buffer, cfg['mask_key'], cfg['max_open_files'],
-                                  cfg.get('image_root_map')) if cfg['masks'] else None)
+                                  root_map) if cfg['masks'] else None)
         self._world = None
         if cfg['masks'] and cfg.get('world_image', 'masked') in ('invisible', 'masked_plate'):
             # §16.1.2: masked_plate reads the precomputed non-privileged view (tools/ksp9/make_plate_world.py)
             key = cfg['world_hdf5_key'] if cfg['world_image'] == 'invisible' else cfg.get('plate_hdf5_key',
                                                                                           'agentview_plate_256')
-            reader = WorldImageReader(self.dataset.replay_buffer, key, cfg['max_open_files'],
-                                      cfg.get('image_root_map'))
+            reader = WorldImageReader(self.dataset.replay_buffer, key, cfg['max_open_files'], root_map)
             if reader.available():
                 self._world = reader
             else:
@@ -271,8 +281,7 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         if self._world is not None and cfg.get('world_source', 'cache') == 'cache':
             root = cfg.get('world_cache_root')
             if root and (Path(root) / 'manifest.json').exists():
-                self._wcache = WorldCacheReader(self.dataset.replay_buffer, root, cfg['max_open_files'],
-                                                cfg.get('image_root_map'))
+                self._wcache = WorldCacheReader(self.dataset.replay_buffer, root, cfg['max_open_files'], root_map)
             else:
                 msg = (f'KSP9 world_source=cache but no world-feature cache manifest under {root!r}: the world '
                        'branch runs ONLINE (tools/ksp9/cache_world_features.py builds it)')
@@ -398,7 +407,9 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         prompt_episode = prompt_episodes[choice]
         prompt_uid = self._episode_uids[prompt_episode]
         same_uid = self._episode_uids == prompt_uid
-        eligible = query_indices[~same_uid[query_episodes]]
+        # EXEC-FIX aug plumbing (Fable 2026-10-20 b): the native eligible rows + loader config without aug keys
+        eligible, loader_config = self._choose_queries(task_name, ~same_uid[query_episodes])
+        self._log_aug_sample(task_name, prompt_indices[choice], eligible if loader_config.get('shuffle') is False else [])
         # draw only when augmenting: with p_aug = 0, no partner and no masks the torch RNG stream (and therefore the
         # batch stream) is exactly R1's (bpp_r1_regression)
         rng = self._rng() if float(self.cfg9['aug']['p_aug']) > 0 else None
@@ -410,7 +421,7 @@ class KSP9CrossEpisodeBatchedByTaskDataset(CrossEpisodeBatchedByTaskDataset):
         prompt_dataset_index = int(prompt_indices[choice])
         token = r1._query_batch_read.set(True)
         try:
-            batch = next(iter(DataLoader(_TaggedSubset(self.dataset, eligible.tolist()), **self.dataloader_config)))
+            batch = next(iter(DataLoader(_TaggedSubset(self.dataset, eligible.tolist()), **loader_config)))
         finally:
             r1._query_batch_read.reset(token)
         if 'prompt' in batch['obs']:
