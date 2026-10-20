@@ -51,3 +51,5 @@ columns ×1.5 but did not make the head *depend* on R; and zeroing 30 % of the a
 (3) Relocation, the test the explicit path is for, is not better than V11zw (40.8 / 26.0) in either A or B.
 → Under your tree: **no 7-ep run from A or B.** The next design step is yours (e.g. remove the current frame's Φ tokens from
 the Perceiver's reach so Z cannot carry "where", or make R the only route by construction).
+
+**D2b nearest (21:45 PDT): 51.2 [47.4, 55.0]** — B is complete; still below A in every cell (A 59.6).

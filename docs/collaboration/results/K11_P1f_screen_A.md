@@ -97,3 +97,5 @@ reads the current frame's Φ tokens — your item-5 note. The final 500-trial ta
 the slow pathway (Z + R off: −16) but not on R (−0.6) — it routes "where" through the Perceiver Z. Relocation is +1.8 / +4.0 over
 V11zw (CIs overlap). Alive-rule H half holds (H_ev / H_rand ≈ 0.32). Screen B finished training 19:32 PDT; its 10 cells
 (the 9 above + `--ksp11-knockout Z`) started 19:32 on 0414 by a server-side chain; B's epoch-2 cond norms follow.
+
+**D2b nearest (21:55 PDT): 59.6 [55.6, 63.4]** (10 tasks × 50). The 1010 run hung at task 9 (an env worker died → zombie, no trial for > 1 h; killed 21:25 PDT); tasks 1–8 kept, tasks 9–10 rerun on 0414 g3 (`V111A/d2b_nearest_part2`, same seed / assignment; task 9's partial 18 trials dropped) and merged.

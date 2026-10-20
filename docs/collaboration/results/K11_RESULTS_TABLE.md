@@ -1,7 +1,7 @@
 # K11 results table (living document — the executor updates it as each cell lands)
 
 Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
-95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-19 21:05 PDT (Screen B final 9 / 10 cells; A and B D2b nearest and F224 still running).
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-19 21:55 PDT (Screen A and B complete; F224 still running on the A100).
 
 ## 1. Chain (held-out 10 tasks) — screens and baselines
 
@@ -13,8 +13,8 @@ Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `
 | V11 (v11.0, tanh gates) | 2 ep, ws8 | 55.2 | — | — | — | 17.2 | 55.6 | 56.0 | 59.6 | — | — | K11_P1_screen |
 | V11zw (v11.0, zero-weight) | 2 ep, ws8 | 52.6 | — | — | — | 18.8 | 50.8 | 54.6 | — | 40.8 | 26.0 | K11_P1_screen_zw, K11_P1f_screen_F |
 | **V111F = F224** (v11.1, corr frozen) | 2 ep, ws8 | … | … | — | — | … | … | … | … | … | … | K11_P1f_screen_F (A100, slow) |
-| **V111A = Screen A** (v11.1c, aux corr loss) | 2 ep, ws8 | **55.0** | **54.4** | — | 39.0 | 19.0 | 54.8 | 53.4 | … | 42.6 | 30.0 | K11_P1f_screen_A |
-| **V111B = Screen B** (v11.2, offset + obs_dropout 0.3) | 2 ep, ws8 | **49.4** | 46.8 | 34.4 | 32.4 | 18.0 | 48.0 | 48.6 | … | 37.0 | 25.8 | K11_P1f_screen_B |
+| **V111A = Screen A** (v11.1c, aux corr loss) | 2 ep, ws8 | **55.0** | **54.4** | — | 39.0 | 19.0 | 54.8 | 53.4 | 59.6 | 42.6 | 30.0 | K11_P1f_screen_A |
+| **V111B = Screen B** (v11.2, offset + obs_dropout 0.3) | 2 ep, ws8 | **49.4** | 46.8 | 34.4 | 32.4 | 18.0 | 48.0 | 48.6 | 51.2 | 37.0 | 25.8 | K11_P1f_screen_B |
 | BPP R1@256 | 7 ep | 81.8 | n/a | n/a | n/a | — | — | 82.2 | 83.2 | 69.0 | 44.0 | K10_P1d_spatial / d2b / d2c |
 | M0_tempo | 7 ep | 79.4 | n/a | n/a | n/a | — | — | 77.2 | 79.8 | 63.4 | 41.6 | K10_P1d |
 | L2 (v10) | 7 ep | 81.6 | n/a | n/a | n/a | 22.2 | — | 81.6 | 79.8 | 63.6 | 36.4 | K10_P1d |
