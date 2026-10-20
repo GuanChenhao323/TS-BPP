@@ -39,6 +39,11 @@ COPIES = {
     'ksp11_chain_aux': {'encoder.corr'},
     # v11.2 Screen B (brief M3) = ksp11_chain_aux + both v11.2 switches
     'ksp11_chain_aux_v112': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera', 'train.obs_dropout'},
+    # v11.3 (brief M4) = ksp11_chain_aux_v112 + z_source off / prompt
+    'ksp11_chain_aux_v113': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera', 'train.obs_dropout',
+                             'encoder.z_source'},
+    'ksp11_chain_aux_v113p': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera', 'train.obs_dropout',
+                              'encoder.z_source'},
 }
 EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
 MISSING = object()
@@ -154,6 +159,25 @@ def test_ablation_switch_values():
     assert load('ksp11_combination')['suite'] == 'combination'
     for n in COPIES:                               # every copy keeps the fixed L2 block (no override)
         assert {k: e[n][k] for k in C.L2_SWITCHES} == C.L2_SWITCHES and not e[n]['allow_l2_override']
+
+
+def test_v11_3_pins_and_the_two_z_source_screens():
+    """v11.3 (brief M4): every ksp11_chain-family yaml pins z_source (current = v11.2 exactly, except the two v11.3
+    screens); ksp11_chain_aux_v113 / _v113p = ksp11_chain_aux_v112 with only z_source off / prompt; bpp_regression
+    (= ksp10's encoder block) pins nothing and resolves to current."""
+    for n in {MAIN, *COPIES}:
+        z = load(n)['encoder']['z_source']
+        assert z == {'ksp11_chain_aux_v113': 'off', 'ksp11_chain_aux_v113p': 'prompt'}.get(n, 'current'), (n, z)
+    v112 = load('ksp11_chain_aux_v112')
+    for n, z in (('ksp11_chain_aux_v113', 'off'), ('ksp11_chain_aux_v113p', 'prompt')):
+        cfg = load(n)
+        assert raw_diff(v112, cfg) == {'encoder.z_source'}
+        enc = C.resolve(cfg['encoder'])
+        assert C.z_source(enc) == z and C.offset_enabled(enc) and C.corr_aux(enc)
+        assert C.n_slow_tokens(enc) == C.n_slow_tokens(C.resolve(v112['encoder']))      # same checkpoint shapes
+        assert C.resolve_train(cfg['train'])['obs_dropout'] == 0.3
+    b11 = load('ksp11_bpp_regression')
+    assert 'z_source' not in b11['encoder'] and C.resolve(b11['encoder'])['z_source'] == 'current'
 
 
 def test_bpp_regression_is_the_ksp10_one_through_the_ksp11_class():

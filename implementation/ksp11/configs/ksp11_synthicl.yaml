@@ -71,6 +71,9 @@ encoder:
   # (tools/ksp11/labels.py camera; required by readout_offset on); corr: learned forces readout_offset off
   readout_offset: "off"
   corr_camera: null
+  # v11.3 (brief M4; ksp11.config V113_KEYS): the Perceiver Z reads the current frame (current = v11.0 - v11.2) |
+  # the prompt key frames only (prompt) | nothing (off: Z = 0); corr: learned forces current
+  z_source: current
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed
