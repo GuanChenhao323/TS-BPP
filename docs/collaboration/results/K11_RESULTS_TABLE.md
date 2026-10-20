@@ -1,20 +1,20 @@
 # K11 results table (living document — the executor updates it as each cell lands)
 
 Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
-95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-19 20:05 PDT (B interim, first 3 tasks: clean 45.3, knockout R 45.3, knockout Z 28.7, knockout both 27.3 — see K11_P1f_screen_B).
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-19 21:05 PDT (Screen B final 9 / 10 cells; A and B D2b nearest and F224 still running).
 
 ## 1. Chain (held-out 10 tasks) — screens and baselines
 
 | model | train | clean | knockout R | knockout Z | knockout both | P2 8 cm | pause_long | D2b farthest | D2b nearest | reloc 3 cm | reloc 5 cm | report |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **BPP R1@256** | 2 ep, ws6 | 57.6 | n/a | n/a | n/a | 17.6 | 46.0 | … | … | … | … | K10_P1_ladder (+ k111_P1f/BPP256_ep2) |
+| **BPP R1@256** | 2 ep, ws6 | 57.6 | n/a | n/a | n/a | 17.6 | 46.0 | stopped | stopped | stopped | stopped | K10_P1_ladder (D2b / reloc started 19:55, stopped 20:12 PDT: 1010 needed by others) |
 | M0_tempo | 2 ep, ws6 | 60.0 | n/a | n/a | n/a | 18.6 | 58.6 | — | — | — | — | K10_P1_ladder |
 | L2 (v10) | 2 ep, ws6 | 61.2 | n/a | n/a | n/a | 20.6 | 61.0 | — | — | — | — | K10_P1_ladder |
 | V11 (v11.0, tanh gates) | 2 ep, ws8 | 55.2 | — | — | — | 17.2 | 55.6 | 56.0 | 59.6 | — | — | K11_P1_screen |
 | V11zw (v11.0, zero-weight) | 2 ep, ws8 | 52.6 | — | — | — | 18.8 | 50.8 | 54.6 | — | 40.8 | 26.0 | K11_P1_screen_zw, K11_P1f_screen_F |
 | **V111F = F224** (v11.1, corr frozen) | 2 ep, ws8 | … | … | — | — | … | … | … | … | … | … | K11_P1f_screen_F (A100, slow) |
 | **V111A = Screen A** (v11.1c, aux corr loss) | 2 ep, ws8 | **55.0** | **54.4** | — | 39.0 | 19.0 | 54.8 | 53.4 | … | 42.6 | 30.0 | K11_P1f_screen_A |
-| **V111B = Screen B** (v11.2, offset + obs_dropout 0.3) | 2 ep, ws8 | … | … | … | … | … | … | … | … | … | … | K11_P1f_screen_B |
+| **V111B = Screen B** (v11.2, offset + obs_dropout 0.3) | 2 ep, ws8 | **49.4** | 46.8 | 34.4 | 32.4 | 18.0 | 48.0 | 48.6 | … | 37.0 | 25.8 | K11_P1f_screen_B |
 | BPP R1@256 | 7 ep | 81.8 | n/a | n/a | n/a | — | — | 82.2 | 83.2 | 69.0 | 44.0 | K10_P1d_spatial / d2b / d2c |
 | M0_tempo | 7 ep | 79.4 | n/a | n/a | n/a | — | — | 77.2 | 79.8 | 63.4 | 41.6 | K10_P1d |
 | L2 (v10) | 7 ep | 81.6 | n/a | n/a | n/a | 22.2 | — | 81.6 | 79.8 | 63.6 | 36.4 | K10_P1d |

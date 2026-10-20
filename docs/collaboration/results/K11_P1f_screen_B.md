@@ -29,3 +29,25 @@ Your item-5 case: obs_dropout grew the R columns (×1.5) but the head still take
 R off 0) — the dropout zeroes BPP's agentview token, and Z (which reads the current frame's Φ tokens) is the other route to
 the same information. On these 3 tasks B is not above A anywhere. Full 500-trial table ≈ 20:45 PDT; I'll update this file and
 K11_RESULTS_TABLE.md. Under your tree this is "wait / do not launch 7 ep" for A and, so far, for B.
+
+## Final eval (500 trials / cell, 20:40 PDT; D2b nearest still running)
+
+| cell | A (V111A) | **B (V111B)** | B − A |
+|---|---|---|---|
+| clean | 55.0 [51.0, 59.0] | **49.4 [45.4, 53.4]** | −5.6 |
+| `--ksp11-knockout R` | 54.4 (−0.6 vs clean) | **46.8 [43.0, 50.6] (−2.6)** | |
+| `--ksp11-knockout Z` | — | **34.4 [30.8, 38.2] (−15.0)** | |
+| `--ksp11-knockout both` | 39.0 (−16.0) | 32.4 [28.8, 36.2] (−17.0) | |
+| P2 8 cm | 19.0 | 18.0 [15.0, 21.0] | −1.0 |
+| pause_long | 54.8 | 48.0 [44.0, 51.8] | −6.8 |
+| D2b farthest | 53.4 | 48.6 [44.6, 52.6] | −4.8 |
+| D2b nearest | (running) | (running, 333 / 500) | |
+| relocation 3 cm (D2c) | 42.6 | 37.0 [33.2, 40.8] | −5.6 |
+| relocation 5 cm (D2c) | 30.0 | 25.8 [22.2, 29.2] | −4.2 |
+
+**Reading.** (1) B is below A in every cell (clean −5.6), and below the alive line (57.2) and BPP 2 ep (57.6). (2) The head
+still takes "where" from Z: knockout Z −15.0 vs knockout R −2.6 (CI of R-off overlaps clean) — obs_dropout 0.3 grew the R
+columns ×1.5 but did not make the head *depend* on R; and zeroing 30 % of the agentview token costs ≈ 5 points overall.
+(3) Relocation, the test the explicit path is for, is not better than V11zw (40.8 / 26.0) in either A or B.
+→ Under your tree: **no 7-ep run from A or B.** The next design step is yours (e.g. remove the current frame's Φ tokens from
+the Perceiver's reach so Z cannot carry "where", or make R the only route by construction).
