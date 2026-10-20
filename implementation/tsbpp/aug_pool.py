@@ -79,4 +79,39 @@ def epoch_task_order(row_counts, batch_size, balanced):
     return out
 
 
-__all__ = ["AUG_EPOCH_ROWS", "validate_aug_frac", "aug_choice_weights", "choose_query_rows", "epoch_task_order"]
+def validate_aug_task_weight(value):
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, Real) or not value >= 1:
+        raise ValueError("aug_task_weight must be None or a number >= 1")
+    return float(value)
+
+
+def weighted_task_order(base_order, aug_tasks, weight):
+    """Fable 2026-10-20 08:01 (Screen D amendment): the tasks with an aug pool are drawn `weight` times as often, at an
+    UNCHANGED epoch length. base_order {batch index: task} (epoch_task_order); each task's batch count n_t becomes
+    round(L * w_t n_t / sum_u w_u n_u) by largest remainder (sum = L exactly), w = weight for aug tasks, 1 otherwise.
+    Returns a new {batch index: task} in the same sorted-task layout (the outer DataLoader shuffles the indices)."""
+    if weight is None or float(weight) == 1.0:
+        return dict(base_order)
+    counts = {}
+    for task in base_order.values():
+        counts[task] = counts.get(task, 0) + 1
+    total = len(base_order)
+    raw = {t: c * (float(weight) if t in aug_tasks else 1.0) for t, c in counts.items()}
+    norm = sum(raw.values())
+    exact = {t: total * v / norm for t, v in raw.items()}
+    alloc = {t: int(math.floor(x)) for t, x in exact.items()}
+    rest = total - sum(alloc.values())
+    for t in sorted(exact, key=lambda u: (-(exact[u] - alloc[u]), u))[:rest]:
+        alloc[t] += 1
+    out, index = {}, 0
+    for task in sorted(alloc):
+        for _ in range(alloc[task]):
+            out[index] = task
+            index += 1
+    return out
+
+
+__all__ = ["AUG_EPOCH_ROWS", "validate_aug_frac", "validate_aug_task_weight", "aug_choice_weights", "choose_query_rows",
+           "epoch_task_order", "weighted_task_order"]

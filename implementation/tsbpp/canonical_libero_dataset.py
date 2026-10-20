@@ -23,7 +23,7 @@ from behavior_prompting.train_network.dataset.libero_replay_image_dataset import
 from tsbpp.hdf5_replay import Hdf5ReplayView, episode_refs_from_manifests
 from tsbpp.causal_replay import CausalReplayContract, TIME_PROTOCOLS, _verified_bytes
 # EXEC-FIX aug plumbing (Fable 2026-10-20 b): relocation-augmented episodes as a second pool (pure numpy helpers)
-from tsbpp.aug_pool import AUG_EPOCH_ROWS, validate_aug_frac
+from tsbpp.aug_pool import AUG_EPOCH_ROWS, validate_aug_frac, validate_aug_task_weight
 from tsbpp.aug_time_contract import AUG_TIME_EVIDENCE_TYPE, AugTimeContract
 
 
@@ -366,7 +366,7 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
                  extra_causal_sidecars=None, prompt_only_prompt_prob=None,
                  feasibility_sidecar_manifest=None, feasibility_sidecar_sha256=None,
                  normalizer_episodes="all", aug_query_frac=None, aug_prompt_frac=None, aug_epoch_rows=None,
-                 **native_args):
+                 aug_task_weight=None, **native_args):
         if time_protocol not in TIME_PROTOCOLS:
             raise ValueError("time_protocol must be r0_native or r1_post_action")
         prompt_only_prompt_prob = validate_prompt_only_prompt_prob(prompt_only_prompt_prob)
@@ -374,6 +374,9 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
         # relocation-aug pool (every generated manifest must be an aug manifest); all None = the unchanged code path.
         aug_query_frac = validate_aug_frac(aug_query_frac, "aug_query_frac")
         aug_prompt_frac = validate_aug_frac(aug_prompt_frac, "aug_prompt_frac")
+        aug_task_weight = validate_aug_task_weight(aug_task_weight)   # Screen D amendment (Fable 2026-10-20 08:01)
+        if aug_task_weight is not None and aug_epoch_rows != "natural":
+            raise ValueError("aug_task_weight needs aug_epoch_rows='natural' (fixed epoch length)")
         aug_active = aug_query_frac is not None or aug_prompt_frac is not None or aug_epoch_rows is not None
         if aug_active:
             if aug_epoch_rows not in AUG_EPOCH_ROWS:
@@ -478,9 +481,12 @@ class CanonicalLiberoDataset(LiberoReplayImageDataset):
         if aug_active:   # EXEC-FIX aug plumbing (Fable 2026-10-20 b): only then, so the natural constructor is unchanged
             self._constructor.update(aug_query_frac=aug_query_frac, aug_prompt_frac=aug_prompt_frac,
                                      aug_epoch_rows=aug_epoch_rows)
+            if aug_task_weight is not None:
+                self._constructor.update(aug_task_weight=aug_task_weight)
         self._generated_uids = generated_uids
         self.aug_query_frac, self.aug_prompt_frac = aug_query_frac, aug_prompt_frac
         self.aug_epoch_rows = aug_epoch_rows
+        self.aug_task_weight = aug_task_weight
         self.prompt_only_prompt_prob = prompt_only_prompt_prob
         self.normalizer_episodes = normalizer_episodes
         # Each role already has its own logical buffer. Parent val_ratio=0 selects

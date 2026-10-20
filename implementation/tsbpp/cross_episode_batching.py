@@ -19,7 +19,7 @@ from behavior_prompting.common.pytorch_util import add_batch_dim
 from behavior_prompting.train_network.dataset.batched_dataset import BatchedByTaskDataset
 from behavior_prompting.train_network.dataset.libero_replay_image_dataset import LiberoReplayImageDataset
 
-from .aug_pool import aug_choice_weights, choose_query_rows, epoch_task_order
+from .aug_pool import aug_choice_weights, choose_query_rows, epoch_task_order, weighted_task_order
 from .canonical_libero_dataset import (PROMPT_ONLY_META, CanonicalLiberoDataset, EmptyCanonicalValidationDataset,
                                        prompt_choice_weights)
 
@@ -153,6 +153,8 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
         aug_epoch_rows = getattr(dataset, "aug_epoch_rows", None)
         prompt_keys = (getattr(prompt_dataset, "aug_query_frac", None), getattr(prompt_dataset, "aug_prompt_frac", None),
                        getattr(prompt_dataset, "aug_epoch_rows", None))
+        if getattr(prompt_dataset, "aug_task_weight", None) != getattr(dataset, "aug_task_weight", None):
+            raise ValueError("Query and prompt views disagree on aug_task_weight")
         prompt_is_aug = getattr(prompt_dataset, "_is_task_aug", None)
         if (prompt_keys != (self._aug_query_frac, aug_prompt_frac, aug_epoch_rows)
                 or (self._is_aug is None) != (prompt_is_aug is None)
@@ -223,6 +225,13 @@ class CrossEpisodeBatchedByTaskDataset(BatchedByTaskDataset):
                 raise ValueError("aug_epoch_rows='natural' needs natural query rows in every task")
             self.dataset_index_to_task_name = epoch_task_order(
                 natural_rows, self.dataloader_config["batch_size"], self.balanced)
+            # Screen D amendment (Fable 2026-10-20 08:01): aug tasks drawn aug_task_weight x as often, same epoch length
+            weight = getattr(dataset, "aug_task_weight", None)
+            if weight is not None:
+                aug_tasks = {t for t, rows in natural_rows.items() if t in self._query_aug}
+                if not aug_tasks:
+                    raise ValueError("aug_task_weight is set but no task has both pools")
+                self.dataset_index_to_task_name = weighted_task_order(self.dataset_index_to_task_name, aug_tasks, weight)
             self.length = len(self.dataset_index_to_task_name)
         if (self._query_aug and type(self).__getitem__ is not CrossEpisodeBatchedByTaskDataset.__getitem__
                 and not type(self).supports_aug_query_choice):

@@ -293,7 +293,7 @@ def aug_plumbing(args, run: dict, selected: dict, labels: dict, detect=aug_time_
     this re-checks it); other unselected ones (another suite) are listed as ignored."""
     root = getattr(args, 'aug_root', None)
     extra = {k: getattr(args, k, None) for k in ('aug_256_root', 'aug_labels_root', 'aug_query_frac', 'aug_prompt_frac',
-                                                   'aug_epoch_rows', 'aug_normalizer')}
+                                                   'aug_epoch_rows', 'aug_normalizer', 'aug_task_weight')}
     if root is None:
         given = sorted(k for k, v in extra.items() if v is not None)
         if given:
@@ -398,6 +398,7 @@ def aug_plumbing(args, run: dict, selected: dict, labels: dict, detect=aug_time_
     return dict(aug_root=str(root), aug_256_root=None if root256 is None else str(root256),
                 aug_labels_root=None if labels_root is None else str(labels_root), aug_query_frac=qf,
                 aug_prompt_frac=pf, aug_epoch_rows=extra['aug_epoch_rows'] or 'natural',
+                aug_task_weight=extra['aug_task_weight'],
                 normalizer_episodes=extra['aug_normalizer'] or 'natural', canonical_root=str(canon_root),
                 files=files, counts=counts, tasks_without_aug=without, ignored_manifests=ignored,
                 n_aug_episodes=len(all_uids),
@@ -458,7 +459,7 @@ def write_aug_files(aug: dict, out: Path) -> dict:
 def aug_protocol(aug: dict, written: dict) -> dict:
     """The aug record of training_state.protocol / preparation.json (knobs, roots, manifests + sha256, counts)."""
     out = {k: aug[k] for k in ('aug_root', 'aug_256_root', 'aug_labels_root', 'aug_query_frac', 'aug_prompt_frac',
-                               'aug_epoch_rows', 'normalizer_episodes', 'canonical_root', 'counts',
+                               'aug_epoch_rows', 'aug_task_weight', 'normalizer_episodes', 'canonical_root', 'counts',
                                'tasks_without_aug', 'ignored_manifests', 'n_aug_episodes', 'pairing', 'sidecar')}
     out.update(manifests=written['manifests'], time_bundle=written['time_bundle'])
     return out
@@ -480,6 +481,8 @@ def apply_aug(cfg, aug: dict, written: dict) -> None:
         data.aug_query_frac = aug['aug_query_frac']
         data.aug_prompt_frac = aug['aug_prompt_frac']
         data.aug_epoch_rows = aug['aug_epoch_rows']
+        if aug['aug_task_weight'] is not None:      # Screen D amendment (Fable 2026-10-20 08:01)
+            data.aug_task_weight = aug['aug_task_weight']
         data.normalizer_episodes = aug['normalizer_episodes']
         if aug['aug_256_root'] is not None:
             cfg.ksp9_data[AUG_IMAGE_MAP_KEY9] = {'from': aug['aug_root'], 'to': aug['aug_256_root']}
@@ -667,6 +670,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--aug-epoch-rows', choices=('natural', 'all'), default=None,
                         help='epoch length from the natural query rows (default natural: same steps as without aug) or '
                              'from all rows')
+    parser.add_argument('--aug-task-weight', type=float, default=None,
+                        help='tasks with an aug pool are drawn this many times as often (epoch length unchanged; '
+                             'Fable 2026-10-20 Screen D amendment: 10)')
     parser.add_argument('--aug-normalizer', choices=('natural', 'all'), default=None,
                         help='fit the normalizer on the natural train episodes (default natural: the normalizer of the '
                              'run without aug) or on all of them')

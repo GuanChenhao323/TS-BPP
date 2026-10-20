@@ -1,7 +1,7 @@
 # K11 results table (living document — the executor updates it as each cell lands)
 
 Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
-95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-20 05:30 PDT (Screen C complete; F224 still running on the A100).
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-20 15:40 PDT (Screen D complete: relocation-augmented training).
 
 ## 1. Chain (held-out 10 tasks) — screens and baselines
 
@@ -31,6 +31,19 @@ Relocation 8 cm (7 ep, D2c): BPP 11.2, M0 11.2, L2 9.0. Alive rule for the v11 s
 | V111A | ≈ 0.32 | 0.118–0.120 | 0.260 → 0.255 | 0.122 → 0.144 |
 | V111B | 0.31 | 0.118 | **0.384 → 0.389** | 0.136 → 0.166 |
 | V111C | 0.31 | 0.119 | — | — (Z off) |
+
+## 1b. Chain, relocation-augmented training (Screen D, K11_P1i_screen_D)
+
+Originals + 20-task relocation-aug set (2 475 episodes), aug task weight ×10 (aug tasks 40 % of batches), aug query /
+prompt frac 0.5 / 0.5; 2 ep, ws4 × 100; evals `--n-envs 25`.
+
+| model | clean | reloc 3 cm ind / rel | reloc 5 cm ind / rel | reloc 8 cm ind | knockout R | pause_long |
+|---|---|---|---|---|---|---|
+| **L2-aug** (`ksp11_L2_regression`) | **64.0** | 50.4 / 52.2 | **35.0 / 40.8** | 13.6 | n/a | 62.6 |
+| **ours-aug** (`ksp11_chain_aux_v11D`) | 57.2 | 43.6 / 47.6 | 26.2 / 34.6 | 11.0 | 53.2 | 56.0 |
+| ours-aug-Zoff (v11D + z_source off) | 53.2 | 40.4 / 45.0 | 27.8 / 33.8 | 10.0 | 54.0 | 54.6 |
+
+Decision rule (8efa942): ours-aug ≥ L2-aug + 5 on 5 cm AND clean ≥ L2-aug − 2 → **not met** (5 cm −8.8 / −6.2, clean −6.8).
 
 ## 2. Chain — non-privileged world view (L2 7 ep)
 
