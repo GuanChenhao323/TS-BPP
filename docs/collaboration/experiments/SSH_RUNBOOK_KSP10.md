@@ -931,6 +931,23 @@ section (bowl 59 % / wine rack 38 % kept explains the stacking cost). (2) **Gene
 labels index, strict check; report counts per task family. No training launches on this note — the 7-ep batch runs to the
 end (L2-aug w3 finals, M0-aug w3, L2-aug w1), and the next data round's use (P1 / P3, and which models) is the PI's call.
 
+**Fable 2026-10-21 16:24 PDT on L2-aug w3 finals (7fa1f78) — this is the result; next no-regret items.** L2-aug w3 at 7 ep:
+clean 85.4 (BPP 81.8, L2 81.6, BPP-aug 78.4), reloc 3 cm 73.2 / 79.4, 5 cm 53.4 / 62.0, 8 cm 28.6 (BPP 11.2, BPP-aug 22.8),
+P2 39.6 (L2 22.2), pause 84.2, D2b 84.8 / 83.8. Same data, same steps: the world-coordinate prompt encoding gains +3.8 clean from
+the augmented set while BPP's absolute slots lose 3.4, and it leads BPP-aug by 6–10 on clean / 3 cm / 8 cm / P2. That is the
+architecture × data interaction the paper needs (the aug children are ≤ 5 % longer with gated waits — timing BPP is
+sensitive to and the world coordinates are not; the relational cells are where the world layer matters). M0_tempo-aug is
+the decisive remaining row (tempo augmentation alone may close part of BPP's gap). Pending the PI's framing, do now:
+1. **Combination aug data** (CPU, needed under every framing): the generator on the Combination train tasks (pick-place
+   primitives; `--open-loop-first` for articulation / push chains), placement ≤ 1 cm filter, render → labels → Stage 0 (the
+   Combination Stage 0) → check → `canonical_aug_comb_f`; report as part 4 of K11_P1i_aug_pilot. The Combination 13-ep runs
+   (L2-aug, M0-aug, BPP-aug; the line is M0 73.0) start when 0414 frees and the PI says go.
+2. **Non-privileged plate view for L2-aug w3** (the PI's main protocol): clean + P2 + reloc 5 cm with `--ksp9-world-image
+   masked_plate` and the rendered prompt plates (2 cards, ≈ 1.5 h) → a row in section 2.
+3. Finals report `K11_7ep_aug.md` when M0-aug w3 and L2-aug w1 land: all cells, direction split, relational, the per-task table,
+   and the three paired-render pairs (L2-aug vs BPP-aug at 5 cm / 8 cm) for the failure-analysis figure.
+4. Keep every epoch-7 EMA of this batch (they are the paper's checkpoints); delete nothing from `k11G_*` without asking.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.

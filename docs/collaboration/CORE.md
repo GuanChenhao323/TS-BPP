@@ -1,6 +1,6 @@
 # CORE — 项目最重要内容（单一权威文档，有变动直接改这里）
 
-最后更新：2026-10-20 15:29 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
+最后更新：2026-10-21 16:24 PDT（Fable）｜当前方法：**v11 关键状态双锚点**（快通路 = v10 L2 原样；慢通路 = 事件候选关键帧 → 冻结 DINOv3 patch → 匹配器 → dual-softmax 显式对应 + Perceiver，零初始化门；规格 `design/v11_spec.md`）｜分支 **`cvpr27-v10`**（执行者）= `cvpr27-v11`（方法代码）合并后；v9.6 冻结在 `cvpr27-dev`
 
 - v11 规格：`design/v11_spec.md`；实现 brief：`experiments/KSP11_IMPLEMENTATION_BRIEF.md`；代码 `implementation/ksp11/` + `tools/ksp11/`（Opus A/B/C/C2，`worklog/2026-10-18_opus_ksp11.md`）；手册：`experiments/SSH_RUNBOOK_KSP10.md` Phase 1e + ksp11 命令附录
 - v10 规格：`design/v10_spec.md`（L2 = 快通路的唯一权威）+ `design/v9_spec.md` §15.6–§15.13（Stage 0、定位器）；实现 brief：`experiments/KSP10_IMPLEMENTATION_BRIEF.md`；手册：`experiments/SSH_RUNBOOK_KSP10.md`（含 Opus 的命令附录）；代码 `implementation/ksp10/`（Opus，`worklog/2026-10-17_opus_ksp10.md` 22 条 FABLE-REVIEW）
@@ -57,7 +57,14 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-20 15:29 PDT）
+## 7. 状态与待决（2026-10-21 16:24 PDT）
+- **（10-21 16:24）7 ep 增广结果——这是论文要的结果。** 同一混合数据（100 任务挪位增广，权重 3）、同步数：**L2-aug（世界坐标快通路 + 关键状态挪位增广）clean 85.4**
+  （BPP 81.8 / L2 81.6 / BPP-aug 78.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），**5 cm 53.4 / 62.0，8 cm 28.6**（BPP 11.2，BPP-aug 22.8），P2 39.6（L2 22.2），pause 84.2，D2b 84.8 / 83.8。
+  增广让世界坐标编码 clean +3.8、让 BPP 的绝对槽 −3.4；L2-aug 领先 BPP-aug 6–10（clean / 3 cm / 8 cm / P2）。= 结构 × 数据的交互：增广子示范略长、带门控等待，BPP 的时钟坐标吃亏，
+  世界坐标不吃；关系型 relocation 是世界层起作用的格。待 M0_tempo-aug w3（节奏增广能否替 BPP 补回）与 L2-aug w1（权重敏感性）；BPP-aug 的 clean 代价已拆解（非抓放原语后的
+  子目标切换 +12、堆叠放置精度 +8）→ 下一轮数据：放置 ≤ 1 cm 过滤（11 375 → 6 973）+ 开抽屉 / 推盘子任务用 `--open-loop-first` 生成（1/16 → 11/16），正在做。
+- **框架建议（P3，待 PI 定）**：主线 = v10 世界坐标 prompt 编码 + 关键状态切段的挪位示范生成；显式对应通路（v11.x）作为分析工具与消融（四轮筛选 + Screen D：作为额外条件通路不帮忙，
+  且在同等数据下拖累 5–9 分；定位正确但执行不用——留作论文的分析段）。下一步：Combination 增广数据（CPU，进行中）→ Combination 13 ep 三条；plate 口径的 L2-aug 评测；终表 + 方向拆分 + 配对回放图。
 - **四轮 2 ep 筛选（A/B/C/D）给出一致结论：显式对应作为扩散头的额外条件通路，不帮忙。** A（监督对应，v11.1c）clean 55.0 = ws8 快通路；knockout R −0.6（R 不承重）、
   knockout Z −16（头走 Perceiver Z——它读当前帧 patch，是隐式对应）。B（偏移读出 + agentview dropout 0.3）49.4，R 列权重 ×1.5 但头仍走 Z。C（Z 关）50.0，R 终于承重
   （knockout −4.8）但 relocation 最差（5 cm 22.8）；dropout 0.3 是 B/C 掉 5 分的原因。**根因（PI 认可）**：训练分布里 prompt 与当前示范布局只差 1–4 cm，图已给出"在哪"，
