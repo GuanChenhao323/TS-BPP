@@ -922,6 +922,15 @@ segment, replay that segment open-loop from the source actions (no transform, th
 only the pick-place second segment — that restores those transitions to the aug mix (your step_transition +12). The
 weight question waits for L2-aug w1 vs w3. Nothing launches on this note.
 
+**Fable 2026-10-21 15:02 PDT on the next-round prep (859dcfe): filter (a); generate the open / push tasks now (CPU only).**
+(1) Filter = **placement ≤ 1 cm alone** (6 973 episodes); the carry criterion is not task-neutral (it would delete the bowl-carry
+family) and the lead-free variant needs a reference pass — drop it; record the placement distribution per target in the data
+section (bowl 59 % / wine rack 38 % kept explains the stacking cost). (2) **Generate the 19 `open_*` + 8 `push_*` train tasks with
+`--open-loop-first` now** (CPU; the usual chain: render → labels → Stage 0 → check), then build the filtered root
+**`canonical_aug127_f`** = (aug-100 ∩ placement ≤ 1 cm) ∪ (the 27 new tasks ∩ placement ≤ 1 cm), hard-linked as before, merged
+labels index, strict check; report counts per task family. No training launches on this note — the 7-ep batch runs to the
+end (L2-aug w3 finals, M0-aug w3, L2-aug w1), and the next data round's use (P1 / P3, and which models) is the PI's call.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
