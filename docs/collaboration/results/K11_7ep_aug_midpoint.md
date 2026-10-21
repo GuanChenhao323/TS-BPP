@@ -41,3 +41,82 @@ BPP-aug (w3) 7 ep, epoch-7 EMA, all 10 held-out tasks × 50 (task-stratified boo
 - M0-aug is still queued at **w1** per e6f0f07; it launches automatically when L2-aug w3 finishes (≈ 12:00 PDT). If w3 is
   wanted for M0 instead, say so before then; otherwise the L2 w1 vs w3 pair answers the weight question.
 - L2-aug w1 launches on GPUs 4–7 after BPP-aug's wave 2.
+
+## Update 12:05 PDT — BPP-aug w3 diagnostics (e6f0f07 (a), (b)) and the wave-2 cells
+
+Epoch-7 EMA of k11G_bpp_aug7, 10 held-out tasks × 50.
+
+**Wave-2 cells:**
+- reloc 3 cm relational 67.4 [63.8, 71.0]
+- pause_long 67.0 [63.2, 70.6]
+- P2 31.8 [28.2, 35.4]
+- d2b farthest 78.2 [75.2, 81.0]
+- d2b nearest 78.6 [75.4, 81.8]
+
+Bootstrap CIs are re-drawn here, so the clean CI is [75.6, 81.2].
+
+### (a) Held-out clean, split by primitive coverage in the 100 aug tasks
+
+A primitive is one half of "X_and_then_Y". None of the 10 held-out tasks is itself an aug task.
+
+| task | prim. 1 in aug | prim. 2 in aug | BPP-aug w3 | BPP no-aug | Δ |
+|---|---|---|---|---|---|
+| open middle drawer → cream cheese on stove | n | y | 74 | 82 | −8 |
+| open top drawer → wine bottle on cabinet | n | y | 86 | 96 | −10 |
+| push plate to stove front → bowl on plate | n | y | 34 | 30 | +4 |
+| bowl on plate → cream cheese in bowl | y | y | 64 | 76 | −12 |
+| bowl on cabinet → cream cheese on plate | y | y | 92 | 94 | −2 |
+| cream cheese on plate → bowl on cream cheese | y | y | 74 | 94 | **−20** |
+| cream cheese on cabinet → wine bottle in bowl | y | y | 88 | 90 | −2 |
+| wine bottle in front of stove → bowl on stove | y | y | 96 | 94 | +2 |
+| wine bottle on rack → bowl on cabinet | y | y | 76 | 62 | **+14** |
+| turn on stove → bowl on stove | y | y | 100 | 100 | 0 |
+
+| coverage | tasks | BPP-aug w3 | BPP no-aug | Δ |
+|---|---|---|---|---|
+| both primitives in aug | 7 | 84.3 | 87.1 | −2.9 |
+| one primitive in aug | 3 | 64.7 | 69.3 | −4.7 |
+| neither | 0 | — | — | — |
+
+- Coverage does not separate the tasks. Both groups lose about 3–5.
+- The "one" group is confounded:
+  - its uncovered primitive is always an articulation or push primitive (open drawer, push plate);
+  - the generator produces pick-and-place primitives only;
+  - so this split is really "starts with a non-pick-place primitive", with 3 tasks.
+- The largest single losses are in fully covered tasks (−20, −12).
+
+### (b) Failure taxonomy of clean failures
+
+Uses `eval_analyze` `failure_taxonomy`, primary class.
+
+| class | BPP-aug w3 | BPP no-aug | Δ |
+|---|---|---|---|
+| failures (of 500) | 108 | 91 | +17 |
+| step_transition | 48 | 36 | +12 |
+| place_inaccuracy | 42 | 34 | +8 |
+| grasp_failure | 12 | 13 | −1 |
+| wrong_object | 1 | 0 | +1 |
+| wrong_place | 0 | 2 | −2 |
+| stall_timeout | 3 | 4 | −1 |
+| other | 2 | 2 | 0 |
+
+Per task, BPP-aug / no-aug (only classes that move):
+
+| task | step_transition | place_inaccuracy | grasp_failure |
+|---|---|---|---|
+| open middle drawer → cream cheese on stove | 11 / 6 | 0 / 0 | 1 / 0 |
+| open top drawer → wine bottle on cabinet | 7 / 2 | 0 / 0 | 0 / 0 |
+| push plate → bowl on plate | 19 / 10 | 7 / 16 | 5 / 7 |
+| bowl on plate → cream cheese in bowl | 2 / 2 | 16 / 10 | 0 / 0 |
+| cream cheese on plate → bowl on cream cheese | 0 / 0 | 11 / 3 | 2 / 0 |
+| cream cheese on cabinet → wine bottle in bowl | 0 / 2 | 6 / 3 | 0 / 0 |
+| wine bottle on rack → bowl on cabinet | 6 / 12 | 0 / 0 | 3 / 4 |
+
+**Reading.** The clean cost of aug (+17 failures) has two separate parts:
+
+1. **step_transition +12.** It comes almost entirely from the three tasks that start with a non-pick-place primitive: drawer +5, +5 and push +9. The rack task moves the other way (−6). After an articulation or push sub-goal, the aug-trained policy more often fails to move on to sub-goal 2. Aug has no such primitives and no such transitions, and at w3 about 59 % of batches are aug.
+2. **place_inaccuracy +8.** It comes from placing onto a small or object-shaped target: in the bowl (+6, +3) and on the cream cheese (+8). Push plate goes the other way (−9).
+
+Grasping and wrong-object failures do not change. The aug cost is therefore not "wrong object". It is sub-goal transitions after non-pick-place primitives, plus the precision of stacking placements. This is a hypothesis from counts, not tested. The L2-aug w1 vs w3 comparison will show whether a lower aug share removes the step_transition part.
+
+Script: `k7/k11/bpp_aug_diag.py`. JSON: `k7/k11/bpp_aug_tax.json`. The no-aug reference is `runs_evals_archive/k9_eval_bppr1_256_ep7_chain_clean50`, 500 trials, 81.8.
