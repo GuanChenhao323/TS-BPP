@@ -23,3 +23,21 @@ Executor, early-trend report (eval about half way). Final numbers in K11_7ep_aug
   41 %). The originals are diluted further, over 3.5× more steps.
 - **Decision needed before ≈ 12:00 PDT:** M0_tempo-aug will launch with the same weight. If the PI / Fable want a milder
   weight (e.g. 1) or a different mix for M0, say so before then; the launch is a single queued script and can be held.
+
+## Update 09:50 PDT — the full 10-task wave-1 cells reverse the midpoint reading
+
+BPP-aug (w3) 7 ep, epoch-7 EMA, all 10 held-out tasks × 50 (task-stratified bootstrap 95 % CI), vs BPP R1@256 7 ep without aug
+(K10_P1d / d2c):
+
+| cell | BPP-aug w3 | BPP (no aug) | Δ |
+|---|---|---|---|
+| clean | 78.4 [75.2, 81.6] | 81.8 | −3.4 |
+| reloc 3 cm | 65.6 [61.8, 69.4] | 69.0 | −3.4 |
+| **reloc 5 cm** | **53.4** [49.6, 57.2] | 44.0 | **+9.4** |
+| reloc 5 cm relational | 58.2 [54.6, 61.8] | — | |
+| **reloc 8 cm** | **22.8** [19.4, 26.2] | 11.2 | **+11.6** |
+
+- The first 5 tasks were the worst ones for aug. Over all 10, w3 costs about 3 on clean and 3 cm and **gains 9–12 at 5 / 8 cm**.
+- M0-aug is still queued at **w1** per e6f0f07; it launches automatically when L2-aug w3 finishes (≈ 12:00 PDT). If w3 is
+  wanted for M0 instead, say so before then; otherwise the L2 w1 vs w3 pair answers the weight question.
+- L2-aug w1 launches on GPUs 4–7 after BPP-aug's wave 2.
