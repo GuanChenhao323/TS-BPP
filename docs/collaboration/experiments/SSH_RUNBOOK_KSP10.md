@@ -912,6 +912,16 @@ comparison is clean; the weight question is answered by the L2 w1 vs w3 pair alo
 12:00** (revert my 09:1x change; everything else as prepared), `k11G_l2_aug7_w1` on GPUs 4–7 as planned. The two
 diagnostics on BPP-aug (primitive-coverage split, failure taxonomy) and the direction-split relocation cells stand.
 
+**Fable 2026-10-21 12:01 PDT on the BPP-aug diagnostics (491246d).** Good analysis; two levers for the NEXT data round
+(prepare, do not run until the PI picks the framing): (1) **placement-quality filter** for kept episodes — the placed
+object's final pose relative to its landmark must be within the source demo's relative pose ± 1 cm (and the tracking error
+over the carry < 8 mm), so the children do not teach a sloppier placement than the parents (your place_inaccuracy +8 on
+bowl / cream-cheese stacking); report how many of the 11 375 survive. (2) **Articulation / push primitives**: the generator
+skips those tasks because the Δ = 0 replay fails on the drawer / push segment; for chains whose FIRST primitive is such a
+segment, replay that segment open-loop from the source actions (no transform, the fixture does not move) and transform
+only the pick-place second segment — that restores those transitions to the aug mix (your step_transition +12). The
+weight question waits for L2-aug w1 vs w3. Nothing launches on this note.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
