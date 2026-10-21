@@ -1,7 +1,7 @@
 # K11 results table (living document — the executor updates it as each cell lands)
 
 Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
-95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-20 22:30 PDT (100-task aug set; 7-ep aug baselines prepared, not launched).
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-21 16:20 PDT (7-ep relocation-augmented baselines: BPP-aug w3 and L2-aug w3 complete; M0-aug w3 and L2-aug w1 training).
 
 
 **Evals are not deterministic run to run** (same settings twice: 0 / 50 identical trajectories, 42 / 50 same outcome;
@@ -48,6 +48,23 @@ prompt frac 0.5 / 0.5; 2 ep, ws4 × 100; evals `--n-envs 25`.
 | ours-aug-Zoff (v11D + z_source off) | 53.2 | 40.4 / 45.0 | 27.8 / 33.8 | 10.0 | 54.0 | 54.6 |
 
 Decision rule (8efa942): ours-aug ≥ L2-aug + 5 on 5 cm AND clean ≥ L2-aug − 2 → **not met** (5 cm −8.8 / −6.2, clean −6.8).
+
+## 1c. Chain, 7 ep, relocation-augmented
+
+Originals + the 100-task relocation-aug set (11 375 episodes); aug task weight ×3 (w3) or ×1 (w1); aug query / prompt frac
+0.5 / 0.5; 7 ep, ws4; epoch-7 EMA; evals `--n-envs 25`, `/dev/shm` BPP. No-aug 7-ep references are in section 1 (BPP 81.8 /
+L2 81.6 clean; reloc 8 cm BPP 11.2, L2 9.0; L2 P2 22.2). Hung cells (env worker in NFS D state) were killed and their
+missing tasks rerun with the same args (per-task union). Final report with the direction split: K11_7ep_aug (pending).
+
+| model | clean | reloc 3 cm ind / rel | reloc 5 cm ind / rel | reloc 8 cm ind | P2 8 cm | pause_long | D2b farthest | D2b nearest | report |
+|---|---|---|---|---|---|---|---|---|---|
+| BPP-aug w3 | 78.4 | 65.6 / 67.4 | 53.4 / 58.2 | 22.8 | 31.8 | 67.0 | 78.2 | 78.6 | K11_7ep_aug_midpoint |
+| **L2-aug w3** | **85.4** | **73.2 / 79.4** | **53.4 / 62.0** | **28.6** | **39.6** | 84.2 | 84.8 | 83.8 | (this table) |
+| M0-aug w3 | … | … | … | … | … | … | … | … | training (epoch 4 of 7) |
+| L2-aug w1 | … | … | … | … | … | … | … | … | training (epoch 3 of 7) |
+
+L2-aug w3 vs L2 7 ep (no aug): clean +3.8, reloc 3 cm +9.6, 5 cm +17.0, 8 cm +19.6, P2 +17.4, D2b farthest +3.2, nearest +4.0.
+BPP-aug w3 vs BPP 7 ep: clean −3.4, 3 cm −3.4, 5 cm +9.4, 8 cm +11.6, D2b −4.0 / −4.6.
 
 ## 2. Chain — non-privileged world view (L2 7 ep)
 
