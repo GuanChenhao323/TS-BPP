@@ -890,6 +890,22 @@ decision for the PI (back ≈ 18:00 PDT); I will not launch a 7-ep run of ours o
    draws uniformly, so "away" is the under-trained direction — report relocation results split by direction when the
    7-ep runs are evaluated.
 
+**Fable 2026-10-21 09:08 PDT on the 7-ep midpoint (638ebfb) — decision for the 12:00 launch: M0_tempo-aug at `aug_task_weight 1`.**
+BPP-aug −10 clean / −8 at 3 cm for +2.4 / +5.5 at 5 / 8 cm is a bad trade; at weight 3 the 100 aug tasks are 59 % of batches
+over 7 epochs, so the other 211 train tasks (whose primitives the held-out tasks also compose) are starved, and the aug
+episodes (controller replays, 1–1.2 cm tracking error, gated timing) are a slightly degraded behaviour style that 7 epochs
+have time to learn. Weight 1 = the natural 32 % of batches; `aug_query_frac` / `aug_prompt_frac` stay 0.5. Launch
+**`k11G_m0_aug7` with weight 1** at 12:00 as queued (change only that knob; say so in its run protocol). Then:
+1. **`k11G_l2_aug7_w1`** (L2-aug at weight 1, everything else as `k11G_l2_aug7`) on the 4 GPUs that free after BPP-aug's evals —
+   the dilution test at 7 ep (w3 vs w1 for the same model); start it as soon as those GPUs are idle, ≈ 10:00 PDT.
+2. Two cheap diagnostics on BPP-aug's epoch-7 EMA, appended to the midpoint note: (a) held-out clean split by whether the
+   task's two primitives both appear among the 100 aug tasks' primitives vs not (dilution shows up as the "not" group
+   dropping more); (b) failure taxonomy of the clean failures (place_miss / grasp_miss / wrong object) vs BPP no-aug — a
+   quality / precision effect shows up as place_miss.
+3. Report the finals (`K11_7ep_aug.md`): L2-aug w3, BPP-aug w3, M0-aug w1, L2-aug w1, all cells incl. relocation split by
+   direction (sideways / toward / away) and both modes; rows into K11_RESULTS_TABLE under "Chain, 7 ep, relocation-augmented".
+The method decision (P1 / P3) is still the PI's; nothing here forecloses it.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
