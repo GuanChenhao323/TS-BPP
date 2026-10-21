@@ -330,3 +330,64 @@ def test_choose_queries_torch_rng():
         assert cfg['shuffle'] is False and len(rows) == 10 and rows.min() >= 5
         aug_share.append(flags[rows].mean())
     assert abs(float(np.mean(aug_share)) - 0.5) < 0.02
+
+
+# ------------------------------------------------------------------------------------------------ ksp9 launcher
+def _launcher9():
+    spec = importlib.util.spec_from_file_location('ksp9_launcher_aug_test', REPO / 'tools' / 'ksp9' / 'train_ksp9.py')
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+    except ImportError as exc:
+        pytest.skip(str(exc))
+    return mod
+
+
+def test_ksp9_launcher_shares_the_aug_plumbing(tmp_path):
+    """tools/ksp9/train_ksp9.py (BPP R1@256 / M0_tempo on the aug mix): the same tools/ksp/aug_data.py helpers as
+    train_ksp11, the --aug-* flags without --aug-labels-root, the same plan / resolved-config keys / protocol record,
+    and nothing without --aug-root."""
+    L9, L11 = _launcher9(), _launcher()
+    assert Path(L9._aug.__file__).resolve() == Path(L11._aug.__file__).resolve() == REPO / 'tools' / 'ksp' / 'aug_data.py'
+    args = L9.build_parser().parse_args(['--out', str(tmp_path / 'run')])
+    assert all(getattr(args, k) is None for k in L9._aug.AUG_ARGS if k != 'aug_labels_root')
+    assert not hasattr(args, 'aug_labels_root')
+    with pytest.raises(SystemExit):
+        L9.build_parser().parse_args(['--out', 'x', '--aug-labels-root', 'y'])
+    lay = _layout(tmp_path)
+    assert L9.aug_plumbing(args, lay.run, lay.selected, {}) == {}
+    with pytest.raises(ValueError, match='need --aug-root'):
+        L9.aug_plumbing(L9.build_parser().parse_args(['--out', 'x', '--aug-task-weight', '10']), lay.run, lay.selected,
+                        {})
+    src = (REPO / 'tools' / 'ksp9' / 'train_ksp9.py').read_text()          # prepare's wiring: every aug step gated
+    assert "aug = aug_plumbing(args, run, selected, {})" in src
+    assert "aug_written = write_aug_files(aug, args.out) if aug else {}" in src
+    assert "apply_aug(cfg, aug, aug_written)" in src
+    assert "**({'aug': aug_protocol(aug, aug_written)} if aug else {})" in src
+    a9 = L9.build_parser().parse_args(['--out', 'x', '--aug-root', str(lay.aug), '--aug-task-weight', '10'])
+    plan9 = L9.aug_plumbing(a9, lay.run, lay.selected, {}, detect=_detect)
+    plan11 = L11.aug_plumbing(_args(aug_root=lay.aug, aug_task_weight=10.0), lay.run, lay.selected, {}, detect=_detect)
+    assert plan9 == plan11 and plan9['aug_task_weight'] == 10.0 and plan9['aug_labels_root'] is None
+    omegaconf = pytest.importorskip('omegaconf')
+
+    def cfg0():
+        return omegaconf.OmegaConf.create(dict(task=dict(dataset=dict(manifest_paths=['m'], role='train')),
+                                               ksp9_data=dict(image_root_map=dict(lay.run['data']['image_root_map'])),
+                                               training_state=dict(protocol=dict(selection_sha256='x'))))
+    c9, before = cfg0(), omegaconf.OmegaConf.to_yaml(cfg0())
+    L9.apply_aug(c9, {}, {})                                                    # no --aug-root: byte-identical
+    assert omegaconf.OmegaConf.to_yaml(c9) == before
+    (tmp_path / 'r9').mkdir()
+    (tmp_path / 'r11').mkdir()
+    w9, w11 = L9.write_aug_files(plan9, tmp_path / 'r9'), L11.write_aug_files(plan11, tmp_path / 'r11')
+    c11 = cfg0()
+    L9.apply_aug(c9, plan9, w9)
+    L11.apply_aug(c11, plan11, w11)
+    y9 = omegaconf.OmegaConf.to_yaml(c9).replace(str(tmp_path / 'r9'), 'RUN')
+    y11 = omegaconf.OmegaConf.to_yaml(c11).replace(str(tmp_path / 'r11'), 'RUN')
+    strip = lambda y: [l for l in y.splitlines() if 'sha256' not in l]       # noqa: E731 (bundle created_utc differs)
+    assert strip(y9) == strip(y11)
+    d = c9.task.dataset
+    assert d.aug_query_frac == d.aug_prompt_frac == 0.5 and d.aug_task_weight == 10.0 and d.aug_epoch_rows == 'natural'
+    assert 'ksp11_aug_labels_root' not in c9.ksp9_data and c9.ksp9_data.aug_image_root_map['to'] == str(
+        lay.a256.resolve())

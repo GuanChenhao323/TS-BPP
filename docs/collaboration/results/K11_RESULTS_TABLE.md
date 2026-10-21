@@ -1,7 +1,11 @@
 # K11 results table (living document — the executor updates it as each cell lands)
 
 Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
-95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-20 15:40 PDT (Screen D complete: relocation-augmented training).
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-20 22:30 PDT (100-task aug set; 7-ep aug baselines prepared, not launched).
+
+
+**Evals are not deterministic run to run** (same settings twice: 0 / 50 identical trajectories, 42 / 50 same outcome;
+K11_P1i_aug_pilot part 2): compare models at the cell level (500 trials, task-stratified bootstrap CI), not per trial.
 
 ## 1. Chain (held-out 10 tasks) — screens and baselines
 

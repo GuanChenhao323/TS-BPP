@@ -10,6 +10,10 @@ Usage (preparation, CPU):
   python tools/ksp9/train_ksp9.py --config ksp9_stage0 --suite chain --out RUN_DIR \
       --bpp-root $BPP_ROOT --plan PLAN.json --sidecar SIDECAR.json --data-root $DATA256 [--world-size 6]
   python tools/ksp9/train_ksp9.py --config ksp9_chain --suite chain --out RUN_DIR ... --init-checkpoint STAGE0.ckpt
+  ... [--aug-root CANONICAL_AUG [--aug-256-root R] [--aug-query-frac 0.5] [--aug-prompt-frac 0.5]
+       [--aug-task-weight W] [--aug-epoch-rows natural] [--aug-normalizer natural]]
+      relocation-aug episodes (runbook addition b; tools/ksp/aug_data.py, the same plumbing as tools/ksp11/train_ksp11.py;
+      no simulator labels here)
 Worker (one per rank, launched with accelerate like R1):
   python tools/ksp9/train_ksp9.py --worker --out RUN_DIR
 """
@@ -39,6 +43,20 @@ def _load_train_ksp():
 
 _tk = _load_train_ksp()
 _paths_for_import, sha, utc, worker, write_json = _tk._paths_for_import, _tk.sha, _tk.utc, _tk.worker, _tk.write_json
+
+
+# EXEC-FIX aug plumbing (Fable 2026-10-20 b): the relocation-aug helpers shared with tools/ksp11/train_ksp11.py
+def _load_aug_data():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('ksp_aug_data_k9', REPO / 'tools' / 'ksp' / 'aug_data.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_aug = _load_aug_data()
+aug_plumbing, write_aug_files, aug_protocol, apply_aug = (_aug.aug_plumbing, _aug.write_aug_files, _aug.aug_protocol,
+                                                          _aug.apply_aug)
 
 KSP9_WORKSPACE = 'ksp9.workspace.KSP9TrainPolicyWorkspace'
 KSP9_POLICY = 'ksp9.policy.KSP9Policy'
@@ -97,6 +115,7 @@ def prepare(args):
     if args.out.exists():
         raise ValueError('Require a new run directory')
     selected = selection_from_snapshot(args.plan, args.sidecar, args.suite)
+    aug = aug_plumbing(args, run, selected, {})   # EXEC-FIX aug plumbing (Fable 2026-10-20 b): {} = no-op; no labels
     official = load_official_protocol(args.bpp_root, args.suite)
     cfg = copy.deepcopy(official.cfg)
     OmegaConf.set_readonly(cfg, False)
@@ -171,6 +190,8 @@ def prepare(args):
             cfg.training_state.protocol['init_checkpoint_sha256'] = sha(args.init_checkpoint)
 
     args.out.mkdir(parents=True, exist_ok=False)
+    aug_written = write_aug_files(aug, args.out) if aug else {}   # EXEC-FIX aug plumbing (Fable 2026-10-20 b)
+    apply_aug(cfg, aug, aug_written)
     OmegaConf.save(cfg, args.out / 'resolved_config.yaml')
     write_json(args.out / 'selection.json', selected)
     import yaml
@@ -188,12 +209,16 @@ def prepare(args):
         init_checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None,
         task_count=len(selected['task_uids']),
         notes=['From scratch (CLIP-init ViTs as BPP) or from the Stage 0 run; R1 low-data protocol, official '
-               'epochs/optimizer/seed', 'Checkpoint selection: per-epoch EMA, offline by unseen_test_mean_score']))
+               'epochs/optimizer/seed', 'Checkpoint selection: per-epoch EMA, offline by unseen_test_mean_score'],
+        **({'aug': aug_protocol(aug, aug_written)} if aug else {})))
     print(json.dumps(dict(status='prepared_not_started', out=str(args.out), source_root=str(frozen),
-                          config=run['name'], epochs=int(cfg.training.num_epochs)), indent=2))
+                          config=run['name'], epochs=int(cfg.training.num_epochs),
+                          **({'aug': dict(counts=aug['counts'], n_aug_episodes=aug['n_aug_episodes'],
+                                          aug_query_frac=aug['aug_query_frac'], aug_prompt_frac=aug['aug_prompt_frac'],
+                                          aug_task_weight=aug['aug_task_weight'])} if aug else {})), indent=2))
 
 
-if __name__ == '__main__':
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--worker', action='store_true')
@@ -211,10 +236,20 @@ if __name__ == '__main__':
     parser.add_argument('--allow-no-init', action='store_true', help='plumbing smoke: Stage 1 without Stage 0')
     parser.add_argument('--smoke-steps', type=int, help='cap optimizer steps per epoch (COMPRESSED schedule; plumbing only)')
     parser.add_argument('--stop-after-epoch', type=int, help='REAL schedule, stop (and save) after this epoch (G-b smoke: 2)')
-    args = parser.parse_args()
+    _aug.add_aug_arguments(parser, labels=False)   # EXEC-FIX aug plumbing (Fable 2026-10-20 b): all default None
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.worker:
         worker(args)
     else:
         if not all((args.bpp_root, args.plan, args.sidecar, args.suite)):
             parser.error('Preparation requires --bpp-root --plan --sidecar --suite')
         prepare(args)
+
+
+if __name__ == '__main__':
+    main()

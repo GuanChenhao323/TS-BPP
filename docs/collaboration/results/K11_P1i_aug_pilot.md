@@ -327,3 +327,110 @@ Setup: Screen C checkpoint, clean, 2 tasks × 25 inits, seed 2.
   1. **Data wait 0.35 s:** workers / prefetch.
   2. **The two frozen Φ passes 0.26 s:** the `/dev/shm` token cache.
 - The caches come while D runs; `K11_P1i_speed.md` will follow with the bit-identity checks.
+
+
+## Part 3 — 80 more tasks → the 100-task set; 7-ep aug baselines prepared (Fable bc810d4 items 2–3)
+
+2026-10-20 / 21 night, executor.
+
+### Generation (80 tasks, generated on 1010 in the user's window)
+
+- Tasks: the next 80 Chain train tasks of `selected_inverse_view` ordered by held-out overlap.
+  - Overlap histogram: 3 tasks shared ×16, 2 shared ×39, 1 shared ×25 (list: `aug_tasks_more.txt` on the NAS).
+  - Drawer and push tasks are excluded (Δ = 0 replay fails / no gripper event).
+- Settings: v3 + fixture rule + post-action layout, 20 train demos each.
+- **1 600 sources, 1 410 replay-0 ok, 8 900 episodes kept.**
+
+| | 3 cm | 5 cm | 8 cm |
+|---|---|---|---|
+| independent | 88 % | 80 % | 69 % |
+| relational | 84 % | 71 % | 59 % |
+
+**Cells < 30 %: 7.**
+- 2 are relational 8 cm with bowl + plate moved together (5/32 each; grasp miss of subtask 2, as in parts 1–2).
+- 2 are relational 5 cm and 8 cm of "cream cheese on the plate → wine bottle …" (2/38, 0/38; grasp miss of the wine
+  bottle, knocks of the bowl).
+- 2 are relational cells of "wine bottle on the rack" tasks with only 2 attempts each (almost always skipped: fixture landmark).
+- 1 is independent 8 cm of "turn on the stove → wine bottle on the cream cheese" (8/34; place / grasp miss).
+
+**Failures (2 662):**
+
+| reason | count |
+|---|---|
+| place_miss | 1 346 |
+| grasp_miss | 1 019 |
+| knock | 121 |
+| reach_limit | 127 |
+| no collision-free direction | 49 |
+
+**Directions of kept episodes (sideways / toward / away):**
+
+| Δ | sideways | toward | away |
+|---|---|---|---|
+| 3 cm | 60 % | 25 % | 14 % |
+| 5 cm | 70 % | 20 % | 10 % |
+| 8 cm | 73 % | 19 % | 8 % |
+
+### Render / labels / checks
+
+- **Render:** 8 900 episodes, 3 018 615 frames, rgb + world. 0 failures, 0 robot-pixel leaks.
+- **Labels** (`audit/k11_labels/chain_aug_more`): 8 900 / 8 900. `labels.py check --strict`: missing 0, invalid 0, T-mismatch 0.
+- **Stage 0 consistency** (frozen v92c, run in 8 parallel parts, 23 min): **same K_hard 86.7 %, source-edge recall ±1 chunk
+  93.6 %** (20-task set: 85 % / 93 %).
+
+| | 3 cm | 5 cm | 8 cm |
+|---|---|---|---|
+| independent | 0.89 | 0.86 | 0.84 |
+| relational | 0.88 | 0.87 | 0.87 |
+
+**Engineering finding — NAS small-file latency.**
+- With 32 workers the labels step ran at ≈ 15 episodes / min, with most workers in D state and CPU 98 % idle.
+- Cause: every episode builds a LIBERO env, which reads ≈ 600 small asset files from the NAS.
+- With **BPP copied to `/dev/shm` (0.5 GB)** and the same code, it ran at 436 → 216 episodes / min (×14–29).
+- Remaining D-state time is the reads of the per-demo states from the 281 GB aug HDF5s on the NAS.
+- The same pattern is the likely cause of the eval workers that hung in D state (Screen A on 1010; Screen C reloc 3 cm /
+  D2b farthest).
+- **Proposal:** point eval and data jobs at a `/dev/shm` BPP copy. A small eval cell would first check that the numbers
+  stay the same.
+
+### The 100-task aug root
+
+`data/canonical_aug100`, `data/canonical_256_aug100`, `audit/k11_labels/chain_aug100`:
+- Built by **hard links** to the 20-task and 80-task sets; no file moved or changed.
+- Manifests are copied with `canonical_path` rewritten; the labels `index.json` is merged.
+- 100 HDF5 files, **11 375 augmented episodes**. The strict labels check on the merged root passes: missing 0, invalid 0,
+  unreferenced 0.
+
+### 7-ep aug baselines — prepared, NOT launched (waiting for the PI)
+
+Common settings:
+- `--aug-root canonical_aug100 --aug-256-root canonical_256_aug100 --aug-task-weight 3`, query / prompt frac 0.5 / 0.5.
+- ws4 × 100, 7 epochs (official), lr 5e-5 × 4 (native scaling).
+
+| run dir (runs/) | launcher / config | init |
+|---|---|---|
+| `k11G_l2_aug7` | `train_ksp11.py` / `ksp11_L2_regression` (L2 twin) | v92c Chain Stage 0 |
+| `k11G_bpp_aug7` | `train_ksp9.py` / `bpp_r1_256` | from scratch (the yaml refuses `--init-checkpoint`) |
+| `k11G_m0_aug7` | `train_ksp9.py` / `m0_tempo` | from scratch |
+
+**Plumbing:** `train_ksp9.py` now takes the same aug flags, using the shared `tools/ksp/aug_data.py`; it is a no-op
+without `--aug-root`. Tests: 77 passed on the server.
+
+**5-step ws2 smoke of each** (dirs deleted afterwards): no unused parameters, no errors, EMA saved.
+
+| run | `aug_task_frac_seen` | query frac | prompt frac |
+|---|---|---|---|
+| L2-aug | 0.48 | 0.51 | 0.29 |
+| BPP-aug | 0.70 | 0.50 | 0.52 |
+| M0_tempo-aug | 0.70 | 0.50 | 0.50 |
+
+- 44 batches each; the expected task fraction is 300 / 511 = 0.59, with a standard error of ≈ 0.07.
+
+**Launch command** (one line each, two runs in parallel on 4 + 4 GPUs):
+`CUDA_VISIBLE_DEVICES=… TSBPP_AUG_SAMPLING_LOG=RUN/aug_sampling accelerate launch --num_processes 4 tools/<ksp11|ksp9>/train_<…>.py --worker --out RUN`.
+
+**Storage (blocking for a launch):**
+- runs/ ≈ 358 GB after the approved deletion of the Screen D resume states. A 7-ep run needs ≥ 60 GB free (guard: used +
+  16 GB ≤ 400 GB).
+- The PI approved only tier 1 of the deletion list. Tiers 2–3 (`latest.ckpt` of finished screens ≈ 26 GB; Stage-0
+  `training_state` ≈ 8 GB) are pending.
