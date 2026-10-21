@@ -906,6 +906,12 @@ have time to learn. Weight 1 = the natural 32 % of batches; `aug_query_frac` / `
    direction (sideways / toward / away) and both modes; rows into K11_RESULTS_TABLE under "Chain, 7 ep, relocation-augmented".
 The method decision (P1 / P3) is still the PI's; nothing here forecloses it.
 
+**Fable 2026-10-21 09:50 PDT on the full-10-task update (4786b0e): M0_tempo-aug back to `aug_task_weight 3`.** −3.4 clean /
+−3.4 at 3 cm for +9.4 / +11.6 at 5 / 8 cm is a trade worth having, and the three baselines must share one weight so the model
+comparison is clean; the weight question is answered by the L2 w1 vs w3 pair alone. So: **launch `k11G_m0_aug7` at w3 at
+12:00** (revert my 09:1x change; everything else as prepared), `k11G_l2_aug7_w1` on GPUs 4–7 as planned. The two
+diagnostics on BPP-aug (primitive-coverage split, failure taxonomy) and the direction-split relocation cells stand.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
