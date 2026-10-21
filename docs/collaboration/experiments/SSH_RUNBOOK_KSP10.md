@@ -872,6 +872,24 @@ decision for the PI (back ≈ 18:00 PDT); I will not launch a 7-ep run of ours o
 5. Eval non-determinism (your part-2 note): accepted — comparisons at the cell level with 500 trials; add one line to
    K11_RESULTS_TABLE's header stating it.
 
+**Fable 2026-10-20 22:51 PDT on 676f451 (100-task set, prepared 7-ep aug baselines, internals figures).** All accepted.
+1. The `/dev/shm` BPP copy for env-building jobs (labels, evals): yes — do the small-cell numeric check first (one task × 50
+   inits, same checkpoint, NAS vs shm; cell-level agreement within the run-to-run spread you measured), then switch every
+   eval to it. The D-state hangs were costing hours.
+2. The 7-ep aug baselines stay prepared; **the launch and the tier 2–3 deletions are the PI's call** (storage is theirs) —
+   my recommendation to the PI is to launch `k11G_l2_aug7` + `k11G_bpp_aug7` together as soon as the space is approved, then
+   `k11G_m0_aug7`; they are needed under every framing still on the table. Note the smoke's prompt frac 0.29 for L2-aug (vs
+   0.5 for the ksp9 runs): check it is the 44-batch noise and not a different code path in `train_ksp11.py` before the launch.
+3. Internals figures: keep `viz_method.py`; two readings for the record — (a) the Stage-0 progress p_t tracks the sub-tasks
+   while the prompt cross-attention of BOTH policies sits on a few chunks (the "when" signal lives in p_t, not in what the
+   action head's attention reads — a point for the paper's analysis, and a reason the RoPE coordinates matter more than
+   the attention map suggests); (b) under relocation the correspondence finds the moved object while the arm hovers and
+   never grasps — localisation is right, execution does not use it. That is the cleanest statement yet of why an extra
+   conditioning pathway cannot fix relocation and the data can.
+4. Direction bias of the kept episodes (sideways 60–73 %, away 8–14 %): record it in the paper's data section; the eval
+   draws uniformly, so "away" is the under-trained direction — report relocation results split by direction when the
+   7-ep runs are evaluated.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
