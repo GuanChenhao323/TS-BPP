@@ -1,0 +1,516 @@
+{
+ "direction": {
+  "k11G_l2_aug7/reloc_0.03": {
+   "toward": {
+    "n": 117,
+    "success": 78.6
+   },
+   "all": {
+    "n": 500,
+    "success": 73.2
+   },
+   "sideways": {
+    "n": 263,
+    "success": 71.5
+   },
+   "away": {
+    "n": 120,
+    "success": 71.7
+   }
+  },
+  "k11G_l2_aug7/reloc_0.05": {
+   "toward": {
+    "n": 108,
+    "success": 57.4
+   },
+   "all": {
+    "n": 500,
+    "success": 53.4
+   },
+   "sideways": {
+    "n": 289,
+    "success": 53.3
+   },
+   "away": {
+    "n": 103,
+    "success": 49.5
+   }
+  },
+  "k11G_l2_aug7/reloc_0.08": {
+   "toward": {
+    "n": 92,
+    "success": 38.0
+   },
+   "all": {
+    "n": 500,
+    "success": 28.6
+   },
+   "sideways": {
+    "n": 300,
+    "success": 27.7
+   },
+   "away": {
+    "n": 108,
+    "success": 23.1
+   }
+  },
+  "k11G_l2_aug7/reloc_0.03_rel": {
+   "toward": {
+    "n": 121,
+    "success": 86.8
+   },
+   "all": {
+    "n": 500,
+    "success": 79.4
+   },
+   "sideways": {
+    "n": 263,
+    "success": 75.3
+   },
+   "away": {
+    "n": 116,
+    "success": 81.0
+   }
+  },
+  "k11G_l2_aug7/reloc_0.05_rel": {
+   "toward": {
+    "n": 112,
+    "success": 64.3
+   },
+   "all": {
+    "n": 500,
+    "success": 62.0
+   },
+   "sideways": {
+    "n": 291,
+    "success": 61.9
+   },
+   "away": {
+    "n": 97,
+    "success": 59.8
+   }
+  },
+  "k11G_bpp_aug7/reloc_0.03": {
+   "toward": {
+    "n": 117,
+    "success": 65.0
+   },
+   "all": {
+    "n": 500,
+    "success": 65.6
+   },
+   "sideways": {
+    "n": 263,
+    "success": 63.9
+   },
+   "away": {
+    "n": 120,
+    "success": 70.0
+   }
+  },
+  "k11G_bpp_aug7/reloc_0.05": {
+   "toward": {
+    "n": 108,
+    "success": 59.3
+   },
+   "all": {
+    "n": 500,
+    "success": 53.4
+   },
+   "sideways": {
+    "n": 289,
+    "success": 52.2
+   },
+   "away": {
+    "n": 103,
+    "success": 50.5
+   }
+  },
+  "k11G_bpp_aug7/reloc_0.08": {
+   "toward": {
+    "n": 92,
+    "success": 27.2
+   },
+   "all": {
+    "n": 500,
+    "success": 22.8
+   },
+   "sideways": {
+    "n": 300,
+    "success": 21.7
+   },
+   "away": {
+    "n": 108,
+    "success": 22.2
+   }
+  },
+  "k11G_bpp_aug7/reloc_0.03_rel": {
+   "toward": {
+    "n": 121,
+    "success": 70.2
+   },
+   "all": {
+    "n": 500,
+    "success": 67.4
+   },
+   "sideways": {
+    "n": 263,
+    "success": 63.1
+   },
+   "away": {
+    "n": 116,
+    "success": 74.1
+   }
+  },
+  "k11G_bpp_aug7/reloc_0.05_rel": {
+   "toward": {
+    "n": 112,
+    "success": 63.4
+   },
+   "all": {
+    "n": 500,
+    "success": 58.2
+   },
+   "sideways": {
+    "n": 291,
+    "success": 57.4
+   },
+   "away": {
+    "n": 97,
+    "success": 54.6
+   }
+  },
+  "k11G_m0_aug7/reloc_0.03": {
+   "toward": {
+    "n": 117,
+    "success": 70.9
+   },
+   "all": {
+    "n": 500,
+    "success": 65.6
+   },
+   "sideways": {
+    "n": 263,
+    "success": 62.0
+   },
+   "away": {
+    "n": 120,
+    "success": 68.3
+   }
+  },
+  "k11G_m0_aug7/reloc_0.05": {
+   "toward": {
+    "n": 108,
+    "success": 62.0
+   },
+   "all": {
+    "n": 500,
+    "success": 50.4
+   },
+   "sideways": {
+    "n": 289,
+    "success": 48.1
+   },
+   "away": {
+    "n": 103,
+    "success": 44.7
+   }
+  },
+  "k11G_m0_aug7/reloc_0.08": {
+   "toward": {
+    "n": 92,
+    "success": 27.2
+   },
+   "all": {
+    "n": 500,
+    "success": 20.4
+   },
+   "sideways": {
+    "n": 300,
+    "success": 19.7
+   },
+   "away": {
+    "n": 108,
+    "success": 16.7
+   }
+  },
+  "k11G_m0_aug7/reloc_0.03_rel": {
+   "toward": {
+    "n": 121,
+    "success": 71.9
+   },
+   "all": {
+    "n": 500,
+    "success": 66.0
+   },
+   "sideways": {
+    "n": 263,
+    "success": 61.6
+   },
+   "away": {
+    "n": 116,
+    "success": 69.8
+   }
+  },
+  "k11G_m0_aug7/reloc_0.05_rel": {
+   "toward": {
+    "n": 112,
+    "success": 68.8
+   },
+   "all": {
+    "n": 500,
+    "success": 61.4
+   },
+   "sideways": {
+    "n": 291,
+    "success": 57.0
+   },
+   "away": {
+    "n": 97,
+    "success": 66.0
+   }
+  },
+  "k11G_l2_aug7_w1/reloc_0.03": {
+   "toward": {
+    "n": 117,
+    "success": 70.9
+   },
+   "all": {
+    "n": 500,
+    "success": 68.2
+   },
+   "sideways": {
+    "n": 263,
+    "success": 65.0
+   },
+   "away": {
+    "n": 120,
+    "success": 72.5
+   }
+  },
+  "k11G_l2_aug7_w1/reloc_0.05": {
+   "toward": {
+    "n": 108,
+    "success": 56.5
+   },
+   "all": {
+    "n": 500,
+    "success": 49.4
+   },
+   "sideways": {
+    "n": 289,
+    "success": 48.1
+   },
+   "away": {
+    "n": 103,
+    "success": 45.6
+   }
+  },
+  "k11G_l2_aug7_w1/reloc_0.08": {
+   "toward": {
+    "n": 92,
+    "success": 25.0
+   },
+   "all": {
+    "n": 500,
+    "success": 20.6
+   },
+   "sideways": {
+    "n": 300,
+    "success": 22.0
+   },
+   "away": {
+    "n": 108,
+    "success": 13.0
+   }
+  },
+  "k11G_l2_aug7_w1/reloc_0.03_rel": {
+   "toward": {
+    "n": 121,
+    "success": 76.9
+   },
+   "all": {
+    "n": 500,
+    "success": 72.8
+   },
+   "sideways": {
+    "n": 263,
+    "success": 68.4
+   },
+   "away": {
+    "n": 116,
+    "success": 78.4
+   }
+  },
+  "k11G_l2_aug7_w1/reloc_0.05_rel": {
+   "toward": {
+    "n": 112,
+    "success": 62.5
+   },
+   "all": {
+    "n": 500,
+    "success": 58.8
+   },
+   "sideways": {
+    "n": 291,
+    "success": 55.0
+   },
+   "away": {
+    "n": 97,
+    "success": 66.0
+   }
+  }
+ },
+ "per_task": {
+  "clean": {
+   "L2-aug w3": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 96.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 82.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 48.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 86.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 100.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 94.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 84.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 98.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 66.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 100.0
+   },
+   "BPP-aug w3": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 74.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 86.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 34.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 64.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 92.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 74.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 88.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 96.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 76.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 100.0
+   },
+   "M0-aug w3": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 86.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 88.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 16.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 68.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 86.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 76.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 88.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 90.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 66.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 100.0
+   },
+   "L2-aug w1": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 82.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 96.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 40.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 62.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 94.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 86.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 86.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 84.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 74.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 100.0
+   }
+  },
+  "reloc_0.05": {
+   "L2-aug w3": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 46.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 64.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 26.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 32.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 54.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 46.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 56.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 72.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 42.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 96.0
+   },
+   "BPP-aug w3": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 36.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 54.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 20.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 30.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 62.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 46.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 66.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 86.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 38.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 96.0
+   },
+   "M0-aug w3": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 46.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 64.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 10.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 38.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 40.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 38.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 52.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 76.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 48.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 92.0
+   },
+   "L2-aug w1": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 50.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 66.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 16.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 36.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 58.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 38.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 46.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 62.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 32.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 90.0
+   }
+  },
+  "reloc_0.08": {
+   "L2-aug w3": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 22.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 56.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 10.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 6.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 24.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 22.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 12.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 42.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 20.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 72.0
+   },
+   "BPP-aug w3": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 16.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 34.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 2.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 2.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 18.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 16.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 20.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 34.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 18.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 68.0
+   },
+   "M0-aug w3": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 16.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 30.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 2.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 8.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 20.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 18.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 14.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 28.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 10.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 58.0
+   },
+   "L2-aug w1": {
+    "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 20.0,
+    "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 48.0,
+    "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 2.0,
+    "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 12.0,
+    "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 20.0,
+    "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 10.0,
+    "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 14.0,
+    "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 18.0,
+    "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 8.0,
+    "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 54.0
+   }
+  }
+ }
+}
