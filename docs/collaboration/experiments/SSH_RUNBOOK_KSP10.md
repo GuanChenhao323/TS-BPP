@@ -948,6 +948,33 @@ the decisive remaining row (tempo augmentation alone may close part of BPP's gap
    and the three paired-render pairs (L2-aug vs BPP-aug at 5 cm / 8 cm) for the failure-analysis figure.
 4. Keep every epoch-7 EMA of this batch (they are the paper's checkpoints); delete nothing from `k11G_*` without asking.
 
+### Phase 2′ — P3 adopted (PI "听fable的", 00998bf; Fable 2026-10-21 17:15 PDT): the main line and the launch plan
+**Main line = v10 world-coordinate prompt encoding (`ksp11_L2_regression` / the L2 twin) trained on the key-state-segmented
+relocation-augmented mix.** Baselines BPP R1@256 and M0_tempo on the same mix. The v11 explicit correspondence stays as the
+analysis section + one ablation row. Headline data set for Chain = the 100-task w3 set already used (L2-aug / BPP-aug done,
+M0-aug tonight); the filtered round (`canonical_aug127_f`) is an upgrade attempt, not a replacement, unless it wins (rule
+below). Launch plan, in order, 0414 only (4 + 4 unless stated):
+1. **Tonight, when M0-aug w3 and L2-aug w1 finish**: finals report `K11_7ep_aug.md` (all cells, direction split, relational,
+   per-task, paired renders L2-aug vs BPP-aug vs M0-aug at 5 / 8 cm).
+2. **Then (≈ 22:00 PDT): Combination 13 ep, L2-aug + M0-aug in parallel** on `canonical_aug_comb_f` (placement ≤ 1 cm filter,
+   `--open-loop-first` chains included), w3, aug query / prompt 0.5 / 0.5, ws4 × 100, the Combination Stage 0 init for L2;
+   BPP-aug Combination right after. Evals: clean, relational relocation 3 / 5 / 8 cm (the paper's Combination spatial axis),
+   P2, pause_long; the `…cookie_box → wooden_cabinet` wrong-object rate as its own line. The line to beat is M0 73.0.
+3. **Chain upgrade attempt, after item 2 has its two runs going**: whenever 4 GPUs are idle, `L2-aug` 7 ep on `canonical_aug127_f`
+   (w3). Rule: if it beats L2-aug w3 by ≥ 2 on clean and ≥ 0 on relocation 5 / 8 cm → it becomes the headline AND BPP-aug /
+   M0-aug are rerun on the same filtered set (consistency over everything); otherwise the 100-task table stands and the
+   filtered run is reported as a data-quality ablation.
+4. **Paper evaluation matrix** on the final Chain checkpoints (L2-aug, BPP-aug, M0-aug; CPU-heavy, `/dev/shm` BPP, no training
+   on 0414 at the same time): clean; tempo (pause_long, speed_0.5, mixed, retry); P2 recovery (success, RSR, time); relocation
+   3 / 5 / 8 cm both modes with the direction split; D2b nearest / farthest; **non-privileged plate view for the main model**
+   (clean, P2, reloc 5 cm) — the PI's main protocol — plus the privileged rows for reference.
+5. **Ablation rows (Chain 7 ep, same mix)** when GPUs allow, by priority: (a) `ksp11_chain_aux_v11D`-aug 7 ep (the explicit
+   correspondence added: the analysis-section row — expected ≤ L2-aug); (b) L2 without tempo augmentation on the mix
+   (`p_aug 0`); (c) aug task weight w1 (have, from this batch). World-coordinates-off = BPP-aug (have); aug-off = L2 (have).
+6. Keep: every epoch-7 / epoch-13 EMA of `k11G_*` and the Combination runs; the trial jsons / npz of the matrix (figures need
+   them). Storage: ask the PI before deleting anything else.
+Timeline: finals tonight → Combination main runs 10-22 / 23 → matrix + plate 10-24 / 25 → ablations 10-26 / 27 → writing from 10-27.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
