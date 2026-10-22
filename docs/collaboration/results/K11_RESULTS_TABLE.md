@@ -1,7 +1,7 @@
 # K11 results table (living document — the executor updates it as each cell lands)
 
 Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
-95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-21 16:20 PDT (7-ep relocation-augmented baselines: BPP-aug w3 and L2-aug w3 complete; M0-aug w3 and L2-aug w1 training).
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-21 20:40 PDT (L2-aug w3 plate view; earlier: 16:20 PDT (7-ep relocation-augmented baselines: BPP-aug w3 and L2-aug w3 complete; M0-aug w3 and L2-aug w1 training).
 
 
 **Evals are not deterministic run to run** (same settings twice: 0 / 50 identical trajectories, 42 / 50 same outcome;
@@ -66,13 +66,15 @@ missing tasks rerun with the same args (per-task union). Final report with the d
 L2-aug w3 vs L2 7 ep (no aug): clean +3.8, reloc 3 cm +9.6, 5 cm +17.0, 8 cm +19.6, P2 +17.4, D2b farthest +3.2, nearest +4.0.
 BPP-aug w3 vs BPP 7 ep: clean −3.4, 3 cm −3.4, 5 cm +9.4, 8 cm +11.6, D2b −4.0 / −4.6.
 
-## 2. Chain — non-privileged world view (L2 7 ep)
+## 2. Chain — non-privileged world view (L2 7 ep; L2-aug w3 added 2026-10-21 18:12 PDT)
 
 | condition | clean | P2 8 cm |
 |---|---|---|
 | privileged view (reference) | 81.6 | 22.2 |
 | plate view, prompt side fell back to mask + fill (v1, invalid) | 81.2 | 22.0 |
 | **plate view, prompt = rendered `agentview_plate_256` (v2)** | **79.0** | **21.8** |
+| **L2-aug w3 (7 ep, 100-task aug), plate view v2** | **84.6** [81.8, 87.4] | **35.6** [32.0, 39.2] — reloc 5 cm 53.0 [49.2, 56.8] |
+| L2-aug w3, privileged view (reference, section 1c) | 85.4 | 39.6 — reloc 5 cm 53.4 |
 
 ## 3. Combination (held-out 10 tasks), 13 ep — relational relocation (target + landmark move together)
 

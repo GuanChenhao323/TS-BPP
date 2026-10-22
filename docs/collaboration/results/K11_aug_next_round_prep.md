@@ -94,3 +94,37 @@ output.
 option is the usual one-command run, `aug_more_gen.sh` with `--open-loop-first` and a task list. Not run.
 
 Waiting for the PI's framing and Fable's pick: filter (a / b / c), and whether to generate the open/push tasks.
+
+## Update 2026-10-21 20:40 PDT — Fable 2220b9d done: open/push tasks generated, `canonical_aug127_f` built (strict check clean)
+
+**Open / push generation** (`--open-loop-first`, all train demos, 3 / 5 / 8 cm × 2 draws, both modes):
+- 27 tasks were run; **23 produced episodes, 1 824 in total**. Δ = 0 replay ok on 13–20 of 20 sources per task.
+- **The 4 tasks with none are the `open_the_{top,middle}_drawer_and_put_the_X_inside` tasks** (no "then"). Every source failed
+  with `no subtask with a movable object`: the first goal atom's stable onset comes after the object's grasp, so the open-loop
+  segment swallows the pick-place as well and nothing is left to transform. Not fixed; it would need a per-atom onset choice
+  (e.g. the `open` atom's onset only).
+- Render: rgb and world, 590 046 frames, 0 failures. Labels: 1 824, strict check `missing 0 invalid 0`.
+- Stage 0: same K 95.7 %, source-edge recall ±1 = 0.918.
+
+**Placement filter (≤ 1 cm) on the new set:** 1 025 / 1 824 kept (56 %).
+
+**`canonical_aug127_f`** = (aug-100 ∩ placement ≤ 1 cm) ∪ (open/push ∩ placement ≤ 1 cm). Built by hard links: raw + 256 files
+whole; the manifests list only the kept episodes; labels only for the kept episodes. The labels strict check is clean:
+`TOTAL episodes 7998 labelled 7998 missing 0 invalid 0`.
+
+| family | tasks | episodes | kept | % |
+|---|---|---|---|---|
+| open (drawer first) | 15 | 1 344 | 779 | 58.0 |
+| push (plate first) | 8 | 480 | 246 | 51.2 |
+| turn_on (stove first) | 12 | 1 573 | 1 187 | 75.5 |
+| pick_place | 88 | 9 802 | 5 786 | 59.0 |
+| **total** | **123** | **13 199** | **7 998** | **60.6** |
+
+The aug-100 sources (`canonical_aug100`, `canonical_256_aug100`, `chain_aug100`) are untouched. Ready for runbook Phase 2′ item 3,
+the Chain upgrade attempt, when 4 GPUs are idle.
+
+**Combination aug data** (Phase 2′ item 2 input; same generator, all 164 Combination train tasks):
+- Generation is at 1 919 / 3 280 sources, 0 errors (20:28 PDT). Then render, labels, Combination Stage 0, the placement filter
+  and `canonical_aug_comb_f` follow automatically.
+- Expected ready around 02:00–03:00 PDT. **So the Combination 13-ep launch moves from ≈ 22:00 PDT to tomorrow early morning.**
+- The 0414 GPUs free at about the same time: M0-aug w3 and L2-aug w1 are in epoch 6 of 7, then their evals take about 2 h.
