@@ -1,7 +1,7 @@
 # K11 results table (living document — the executor updates it as each cell lands)
 
 Held-out success rate in %, 500 trials per cell (10 tasks × 50 inits, seed 2, `r1_post_action`), task-stratified bootstrap
-95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-22 01:35 PDT (M0-aug w3 + L2-aug w1 cells; earlier: 2026-10-21 20:40 PDT (L2-aug w3 plate view; earlier: 16:20 PDT (7-ep relocation-augmented baselines: BPP-aug w3 and L2-aug w3 complete; M0-aug w3 and L2-aug w1 training).
+95 % CI in the per-run reports. "—" = not run, "…" = running. Last update: 2026-10-22 04:15 PDT (7-ep aug finals; earlier: 2026-10-22 01:35 PDT (M0-aug w3 + L2-aug w1 cells; earlier: 2026-10-21 20:40 PDT (L2-aug w3 plate view; earlier: 16:20 PDT (7-ep relocation-augmented baselines: BPP-aug w3 and L2-aug w3 complete; M0-aug w3 and L2-aug w1 training).
 
 
 **Evals are not deterministic run to run** (same settings twice: 0 / 50 identical trajectories, 42 / 50 same outcome;
@@ -58,11 +58,13 @@ missing tasks rerun with the same args (per-task union). Final report with the d
 
 | model | clean | reloc 3 cm ind / rel | reloc 5 cm ind / rel | reloc 8 cm ind | P2 8 cm | pause_long | D2b farthest | D2b nearest | report |
 |---|---|---|---|---|---|---|---|---|---|
-| BPP-aug w3 | 78.4 | 65.6 / 67.4 | 53.4 / 58.2 | 22.8 | 31.8 | 67.0 | 78.2 | 78.6 | K11_7ep_aug_midpoint |
+| BPP-aug w3 | 78.4 | 65.6 / 67.4 | 53.4 / 58.2 | 22.8 | 31.8 | 67.0 | 78.2 | 78.6 | K11_7ep_aug |
 | **L2-aug w3** | **85.4** | **73.2 / 79.4** | **53.4 / 62.0** | **28.6** | **39.6** | 84.2 | 84.8 | 83.8 | (this table) |
-| M0-aug w3 | 76.4 | 65.6 / 66.0 | 50.4 / 61.4 | 20.4 | 30.6 | 79.8 | … | … | D2b running (hung tasks 9–10 of farthest rerun) |
-| L2-aug w1 | 80.4 | 68.2 / 72.8 | 49.4 / 58.8 | 20.6 | 33.4 | 81.8 | … | … | D2b running |
+| M0-aug w3 | 76.4 | 65.6 / 66.0 | 50.4 / 61.4 | 20.4 | 30.6 | 79.8 | 78.6 | 76.6 | K11_7ep_aug |
+| L2-aug w1 | 80.4 | 68.2 / 72.8 | 49.4 / 58.8 | 20.6 | 33.4 | 81.8 | 80.8 | 80.8 | K11_7ep_aug |
 
+Tempo matrix (privileged, 500 each; speed_0.5 / mixed / retry): **L2-aug w3 84.8 / 83.6 / 87.6**, BPP-aug w3 77.4 / 74.0 / 78.2,
+M0-aug w3 77.8 / (running) / 76.6. Direction split and per-task tables: K11_7ep_aug §3–4.
 M0-aug w3 vs M0_tempo 7 ep (no aug, section 1): clean −3.0, 3 cm +2.2, 5 cm +8.8, 8 cm +9.2 — the same pattern as BPP-aug (tempo
 augmentation does not let BPP use the relocation data the way the world-coordinate encoding does). L2-aug w1 vs w3: −3.2 to
 −8.0 on every cell (clean −5.0, 8 cm −8.0) → the aug weight matters, w3 is the setting. CIs (task-stratified bootstrap, 500):
