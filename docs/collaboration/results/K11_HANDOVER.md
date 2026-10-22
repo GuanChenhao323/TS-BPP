@@ -218,4 +218,5 @@ v11 在 L2 基础上加了慢通路（B 关键状态候选 + 门控、D 显式�
 | `results/K11_v11_internals_viz.md`、`results/figs/k11_heat/` | v11 内部可视化与 matcher 热力图 |
 | `results/data/K11_7ep_aug_cells.json`、`K11_7ep_aug_split.json` | 7 ep 批次每格成功率 / CI、方向与逐任务原始数据 |
 | `results/K11_user_decision_P3.md` | PI / 用户对主线（P3）的决定 |
+| `executor_scripts/k11_handover/` | 本批所有执行脚本的快照（数据生成器、数据链、过滤、评测 / 补跑 / 汇总、Combination 启动队列、补丁、L2 Combination 配置） |
 | 本文件 `results/K11_HANDOVER.md` | 交接入口 |
