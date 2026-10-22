@@ -975,6 +975,15 @@ below). Launch plan, in order, 0414 only (4 + 4 unless stated):
    them). Storage: ask the PI before deleting anything else.
 Timeline: finals tonight → Combination main runs 10-22 / 23 → matrix + plate 10-24 / 25 → ablations 10-26 / 27 → writing from 10-27.
 
+**Fable 2026-10-21 20:31 PDT on edf870b (plate view, aug127_f, Combination ETA).** (1) Plate view for L2-aug w3 — clean 84.6,
+P2 35.6, reloc 5 cm 53.0 vs 85.4 / 39.6 / 53.4 privileged: the non-privileged protocol costs ≤ 1 on clean / relocation and 4 on P2;
+**the plate numbers are the paper's primary rows for the main model**, privileged in the appendix. (2) `canonical_aug127_f`
+(7 998) accepted; the 4 `open … and put X inside` tasks without a "then" are skipped (note it). (3) Order for tonight, since the
+Combination data lands ≈ 03:00 and 0414 frees ≈ 00:30: finals report first; in the idle window run **evaluation-matrix cells on
+the Chain checkpoints** (tempo: speed_0.5, mixed, retry; P2 recovery curve; D2b) for L2-aug w3, BPP-aug w3, M0-aug w3 — CPU-bound,
+no training at the same time; **at ≈ 03:00 the Combination pair (L2-aug + M0-aug, 4 + 4) takes all of 0414**; the Chain upgrade
+attempt (L2-aug on aug127_f) waits for the first 4 GPUs that free after that (≈ 10-22 evening), BPP-aug Combination after it.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
