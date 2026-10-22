@@ -42,7 +42,7 @@ No-aug 7-ep references are from `K11_RESULTS_TABLE` §1 (K10_P1d). "—" = not r
 | P2 8 cm | **39.6** [35.8, 43.2] | 31.8 | 30.6 | 33.4 | 22.2 | — | — |
 | pause_long | **84.2** | 67.0 | 79.8 | 81.8 | — | — | — |
 | speed_0.5 | **84.8** [82.2, 87.4] | 77.4 | 77.8 | — | — | — | — |
-| mixed | **83.6** [81.0, 86.2] | 74.0 | (running) | — | — | — | — |
+| mixed | **83.6** [81.0, 86.2] | 74.0 | 77.4 [74.6, 80.2] | — | — | — | — |
 | retry | **87.6** [85.0, 90.2] | 78.2 | 76.6 | — | — | — | — |
 | D2b farthest | **84.8** | 78.2 | 78.6 | 80.8 | 81.6 | 82.2 | 77.2 |
 | D2b nearest | **83.8** | 78.6 | 76.6 | 80.8 | 79.8 | 83.2 | 79.8 |
@@ -166,7 +166,7 @@ cream-cheese-on-cabinet (−4) and wine-rack (−10) tasks.
 
 ## 5. Not done / open
 
-- **M0-aug `mixed`** is still running (350 / 500 at 03:00 PDT). It will be added to `K11_RESULTS_TABLE` when it lands.
+- M0-aug `mixed` landed 04:32 PDT: 77.4 [74.6, 80.2] (tasks 9–10 rerun after an NFS hang).
 - **The three paired-render pairs** (L2-aug vs BPP-aug vs M0-aug at 5 / 8 cm) for the failure-analysis figure are not made yet.
   `k7/k11/tools/render_trial.py` renders any trial exactly from its json / npz.
 - The P2 recovery curve (RSR / time to recovery) is not computed. The P2 trials (with per-step logs) are in

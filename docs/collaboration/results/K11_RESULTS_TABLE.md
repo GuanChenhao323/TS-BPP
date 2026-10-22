@@ -64,7 +64,7 @@ missing tasks rerun with the same args (per-task union). Final report with the d
 | L2-aug w1 | 80.4 | 68.2 / 72.8 | 49.4 / 58.8 | 20.6 | 33.4 | 81.8 | 80.8 | 80.8 | K11_7ep_aug |
 
 Tempo matrix (privileged, 500 each; speed_0.5 / mixed / retry): **L2-aug w3 84.8 / 83.6 / 87.6**, BPP-aug w3 77.4 / 74.0 / 78.2,
-M0-aug w3 77.8 / (running) / 76.6. Direction split and per-task tables: K11_7ep_aug §3–4.
+M0-aug w3 77.8 / 77.4 / 76.6. Direction split and per-task tables: K11_7ep_aug §3–4.
 M0-aug w3 vs M0_tempo 7 ep (no aug, section 1): clean −3.0, 3 cm +2.2, 5 cm +8.8, 8 cm +9.2 — the same pattern as BPP-aug (tempo
 augmentation does not let BPP use the relocation data the way the world-coordinate encoding does). L2-aug w1 vs w3: −3.2 to
 −8.0 on every cell (clean −5.0, 8 cm −8.0) → the aug weight matters, w3 is the setting. CIs (task-stratified bootstrap, 500):
