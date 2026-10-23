@@ -175,7 +175,7 @@ v11 在 L2 基础上加了慢通路（B 关键状态候选 + 门控、D 显式�
 
 | 任务 | 状态 | 日志 |
 |---|---|---|
-| Combination 增广数据链 | 世界视角渲染中 → 标签 → 严格检查 → Stage 0 → 过滤 → `canonical_aug_comb_f` | `K/aug_comb_chain.log`（结束标记 `COMB_CHAIN_DONE`） |
+| Combination 增广数据链 | 渲染全部完成（rgb + 世界视角，409 万帧，0 失败；世界视角加开 32 个 worker，`K/comb_world_extra.sh`）；标签在 NAS 上太慢（约 13 条/分钟，进程卡在 NFS 写），10-23 04:37 UTC 改为在 `/dev/shm` 上断点续做（约 315 条/分钟），再拷回 NAS → 严格检查 → Stage 0 → 过滤 → `canonical_aug_comb_f`（`K/comb_rest.sh` 接替 `aug_comb_chain.sh` 的后半段） | `K/comb_rest.log`、`K/aug_comb_chain.log`（结束标记 `COMB_CHAIN_DONE`） |
 | Combination 13 ep 主训练（L2-aug w3 GPU 0–3，M0-aug w3 GPU 4–7） | 排队：等数据完成、没有评测在跑、`runs/` ≤ 300 GB 后**自动启动一次**；配置已试准备通过 | `K/comb13_queue.log`，训练日志 `K/k11H_*_comb13.log`、`$RUNS/k11H_*_comb13/train.out` |
 
 启动后需要：给两个训练配健康监控；训完（13 ep，约 1 天）后按 Fable 的评测清单评：clean、关系型挪 3 / 5 / 8 cm、P2、pause_long，
@@ -197,6 +197,7 @@ v11 在 L2 基础上加了慢通路（B 关键状态候选 + 门控、D 显式�
 - **评测卡死（NFS D 状态）**：NAS 负载高时（如大规模渲染），评测的某个环境进程会卡在 NFS `openat`，cell 不再前进。
   每 20 分钟检查 D 状态进程和各 cell 的 trial 数；卡住就按 PID 杀掉该 cell（别用 `pkill -f`，会匹配到自己的 ssh 命令），
   用 `K/rerun_tasks.sh RUN KIND CELL GPU START COUNT [参数]` 补跑缺的任务（按任务并集合并，已完成的任务保留）。
+- **大批量小文件写 NAS 很慢**：生成标签（每条一个 npz + 不断重写的 15 MB index.json）直接写 NAS 时只有约 13 条/分钟，写到 `/dev/shm` 再整体拷回快约 24 倍（见 `K/comb_rest.sh`）。渲染、标签这类任务优先在内存盘上做。
 - **存储保护**：见 §6；Combination 13 ep 每个约 35–40 GB。
 - **评测不可逐次复现**：同设置同 seed 轨迹也不同，只在 500 次 cell 级用 bootstrap CI 比较。
 - **Windows 编辑文件**：本地写的脚本要去掉 CRLF（`\r`）再传服务器。
