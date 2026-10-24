@@ -4,6 +4,35 @@
 > 隧道的原理和从零重建步骤见同目录 `VOLC_SERVER_ACCESS.md`；本文件只讲"现在怎么连、怎么用"。
 > 本文件不含任何密码或私钥。私钥只存在于各台机器的 `~/.ssh/` 下。
 
+## Verified update — 2026-10-24 (cvpr-v12)
+
+This dated verification supersedes conflicting historical path and connection notes below.
+
+- Local Mac → `guanchenhao@117.148.167.221` (A100): public-key login succeeded.
+- A100 → `root@localhost:22023` with `~/.ssh/id_a100_volc`: login succeeded; hostname `di-20260414171222-n5wzl` (0414).
+- A100 → `115.190.60.96:51687`: connection timed out. A100 → `10.208.165.29:2222` directly also timed out; neither reached authentication.
+- A100 → 0414 → `root@10.208.165.29:2222`: public-key login succeeded; hostname `di-20261009220153-8pvmx` (1010). The public endpoint above has not been verified to identify the same instance. The historical 1010 reverse-tunnel port 22022 was not retested.
+
+From A100, use the verified inner connection (the private key remains on A100):
+
+```bash
+ssh -o BatchMode=yes -o ConnectTimeout=15 \
+  -o 'ProxyCommand=ssh -o BatchMode=yes -o ConnectTimeout=12 -i ~/.ssh/id_a100_volc -p 22023 root@localhost -W %h:%p' \
+  -i ~/.ssh/id_a100_volc -p 2222 root@10.208.165.29
+```
+
+**Shared code storage:** 0414 and 1010 both mount the same NFS export at `/mnt/data`.
+On both hosts, `/home/guanchenhao/BPP_cvpr` resolves to `/mnt/data/gch/home_guanchenhao/BPP_cvpr`.
+The README has the same inode (`10696049545214600`), size (5408 bytes), modification time and SHA256
+(`7a004ca70771b1623c0126b153332faacc42e2b5a201065c0012fbd14ee1821e`) on both hosts.
+Thus the historical statement that 1010 lacks the `/home/guanchenhao` alias is outdated; its `/data/guanchenhao` alias was not rechecked here.
+
+Upload a code revision once to a new checkout on this shared NAS; both machines can read it without a second copy.
+For cvpr-v12, a proposed path is `/mnt/data/gch/home_guanchenhao/BPP_cvpr_v12` (not deployed by this verification).
+Keep a shared checkout unchanged while jobs use it; create separate worktrees for concurrent code changes.
+Each independent experiment needs its own run/output directory, even across machines, because those directories are shared too.
+Processes, GPU allocation, container-local dependencies and `/dev/shm` caches remain host-specific and must be checked on each host.
+
 ---
 
 ## 1. 机器一览
