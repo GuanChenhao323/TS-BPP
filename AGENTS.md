@@ -58,12 +58,12 @@ scp /tmp/cvpr-v12.bundle \
   guanchenhao@117.148.167.221:/data/guanchenhao/ts_bpp/tmp/cvpr-v12.bundle
 ```
 
-在 A100-server 上转发到 0414 的 NAS：
+在 A100-server 上用 SSH 标准输入转发到 0414 的 NAS（本次该节点的 scp 通道返回 `Connection closed`）：
 
 ```bash
-scp -i ~/.ssh/id_a100_volc -P 22023 \
-  /data/guanchenhao/ts_bpp/tmp/cvpr-v12.bundle \
-  root@localhost:/mnt/data/gch/data_guanchenhao/ts_bpp/tmp/cvpr-v12.bundle
+ssh -o BatchMode=yes -i ~/.ssh/id_a100_volc -p 22023 root@localhost \
+  'cat > /mnt/data/gch/data_guanchenhao/ts_bpp/tmp/cvpr-v12.bundle' \
+  < /data/guanchenhao/ts_bpp/tmp/cvpr-v12.bundle
 ```
 
 在 0414 上导入分支并建立新 worktree：
