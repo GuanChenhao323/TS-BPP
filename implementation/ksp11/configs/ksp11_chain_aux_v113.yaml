@@ -79,6 +79,12 @@ encoder:
   # v11.3 (brief M4; ksp11.config V113_KEYS): the Perceiver Z reads the current frame (current = v11.0 - v11.2) |
   # the prompt key frames only (prompt) | nothing (off: Z = 0); corr: learned forces current
   z_source: "off"
+  # v12 (brief M6; ksp11.config V12_KEYS): gate_mode v11 = the argmax slot rule (v12 = soft selection softmax(kappa g /
+  # gate_tau_sel) + the auxiliary gate target, train gate_weight), servo_residual off (on = the zero-initialised linear
+  # servo term on the action block; needs readout_offset on); corr: learned forces both off
+  gate_mode: v11
+  gate_tau_sel: 0.1
+  servo_residual: "off"
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed
@@ -98,6 +104,7 @@ train:
   stage1_event_losses: "off"
   obs_dropout: 0.3                 # v11.2 (spec §2.10 (b)): per-row probability of zeroing the current agentview feature
                                    # tokens of BPP's observation encoder while training (0 = nothing installed)
+  gate_weight: 0.1                 # v12 (brief M6): weight of the auxiliary gate loss L_gate (gate_mode v12 only)
 data:
   image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
   aug: {p_aug: 0.5}

@@ -46,6 +46,11 @@ COPIES = {
                               'encoder.z_source'},
     # Screen D "ours" (Fable 2026-10-20) = ksp11_chain_aux_v112 with obs_dropout 0.0 (the augmented data forces R)
     'ksp11_chain_aux_v11D': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera'},
+    # v12 (brief M6) = ksp11_chain_aux_v11D + gate_mode v12, matcher_init default, servo_residual on (+ z_source off)
+    'ksp11_chain_aux_v12': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera', 'encoder.gate_mode',
+                            'encoder.matcher_init', 'encoder.servo_residual'},
+    'ksp11_chain_aux_v12_zoff': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera', 'encoder.gate_mode',
+                                 'encoder.matcher_init', 'encoder.servo_residual', 'encoder.z_source'},
 }
 EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
 MISSING = object()
@@ -169,7 +174,8 @@ def test_v11_3_pins_and_the_two_z_source_screens():
     (= ksp10's encoder block) pins nothing and resolves to current."""
     for n in {MAIN, *COPIES}:
         z = load(n)['encoder']['z_source']
-        assert z == {'ksp11_chain_aux_v113': 'off', 'ksp11_chain_aux_v113p': 'prompt'}.get(n, 'current'), (n, z)
+        assert z == {'ksp11_chain_aux_v113': 'off', 'ksp11_chain_aux_v113p': 'prompt',
+                     'ksp11_chain_aux_v12_zoff': 'off'}.get(n, 'current'), (n, z)
     v112 = load('ksp11_chain_aux_v112')
     for n, z in (('ksp11_chain_aux_v113', 'off'), ('ksp11_chain_aux_v113p', 'prompt')):
         cfg = load(n)
@@ -180,6 +186,33 @@ def test_v11_3_pins_and_the_two_z_source_screens():
         assert C.resolve_train(cfg['train'])['obs_dropout'] == 0.3
     b11 = load('ksp11_bpp_regression')
     assert 'z_source' not in b11['encoder'] and C.resolve(b11['encoder'])['z_source'] == 'current'
+
+
+def test_v12_pins_and_the_two_v12_screens():
+    """v12 (brief M6): every ksp11_chain-family yaml pins gate_mode / gate_tau_sel / servo_residual and train
+    gate_weight at the defaults (v11 / 0.1 / off / 0.1), except the two v12 screens; ksp11_chain_aux_v12 =
+    ksp11_chain_aux_v11D + gate_mode v12, matcher_init default, servo_residual on; _zoff = that + z_source off;
+    bpp_regression pins nothing and resolves to the defaults."""
+    v12 = ('ksp11_chain_aux_v12', 'ksp11_chain_aux_v12_zoff')
+    for n in {MAIN, *COPIES}:
+        enc, train = load(n)['encoder'], load(n)['train']
+        want = ('v12', 'on') if n in v12 else ('v11', 'off')
+        assert (enc['gate_mode'], enc['servo_residual']) == want, n
+        assert enc['gate_tau_sel'] == 0.1 and train['gate_weight'] == 0.1, n
+    v11d = load('ksp11_chain_aux_v11D')
+    a, b = load(v12[0]), load(v12[1])
+    assert raw_diff(v11d, a) == {'encoder.gate_mode', 'encoder.matcher_init', 'encoder.servo_residual'}
+    assert raw_diff(a, b) == {'encoder.z_source'} and b['encoder']['z_source'] == 'off'
+    for cfg in (a, b):
+        enc = C.resolve(cfg['encoder'])
+        assert C.gate_mode(enc) == 'v12' and C.servo_enabled(enc) and enc['matcher_init'] == 'default'
+        assert C.offset_enabled(enc) and C.corr_aux(enc) and enc['z_source'] in ('current', 'off')
+        assert C.n_slow_tokens(enc) == C.n_slow_tokens(C.resolve(v11d['encoder']))       # same cond layout
+        t = C.resolve_train(cfg['train'])
+        assert t['gate_weight'] == 0.1 and t['obs_dropout'] == 0.0
+    b11 = C.resolve(load('ksp11_bpp_regression')['encoder'])
+    assert not set(C.V12_KEYS) & set(load('ksp11_bpp_regression')['encoder'])
+    assert (b11['gate_mode'], b11['servo_residual']) == ('v11', 'off')
 
 
 def test_bpp_regression_is_the_ksp10_one_through_the_ksp11_class():
