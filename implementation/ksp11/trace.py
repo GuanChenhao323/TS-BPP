@@ -7,7 +7,9 @@ ksp11_m (B, C, 2), ksp11_valid (B, 5), [ksp11_kappa_w (B, C_W), ksp11_m_w (B, C_
 v11.1 (corr frozen / learned_aux): kappa / m (= m_soft) / m_hard (B, C, 2) / H (B, C) (+ _w) come from the explicit
 correspondence and are NaN for the candidates outside it (first / last; wrist frames of other kinds): every statistic
 below skips NaN entries (a kind without any finite entry -> None). v11.2 readout_offset: ksp11_e (B, 2) / ksp11_e_valid
-(B,) = the end effector in the corr coordinates the offsets were taken from (stacked per call as e / e_valid).
+(B,) = the end effector in the corr coordinates the offsets were taken from (stacked per call as e / e_valid). v12
+servo_residual: ksp11_servo_shift (B, action_dim) the applied shift W phi (normalised action units; 0 under the 'servo'
+knockout) and ksp11_servo_phi (B, 22) (stacked as servo_shift / servo_phi; summary servo_shift_rms / servo_shift_mean).
 summarize_trace11(t, rows, b) -> npz-ready arrays of env b (written as ksp11_<key>); trace_summary11(arr, ...) -> the
 JSON `ksp11_summary` of one trial (gates, per-kind mean g / kappa / attention mass incl. random, m statistics, budget
 frequency, candidate / transit-run counts, inserted-chunk statistics when prompt_inserted_chunks is known: a candidate is
@@ -48,7 +50,8 @@ def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[st
     for key, dt in (('kappa', np.float32), ('m', np.float32), ('kappa_w', np.float32), ('m_w', np.float32),
                     ('m_hard', np.float32), ('H', np.float32), ('m_hard_w', np.float32), ('H_w', np.float32),
                     ('attn_kind', np.float32), ('valid', bool), ('valid_w', bool),
-                    ('e', np.float32), ('e_valid', bool)):          # v11.2 readout_offset: the end effector (B, 2)
+                    ('e', np.float32), ('e_valid', bool),           # v11.2 readout_offset: the end effector (B, 2)
+                    ('servo_shift', np.float32), ('servo_phi', np.float32)):    # v12 servo: (B, A) / (B, 22)
         k = 'ksp11_' + key
         if all(r.get(k) is not None for r in rows):
             out[key] = np.stack([np.asarray(_row(r[k], b), dt) for r in rows])
@@ -109,6 +112,10 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
     if 'attn_kind' in arr:
         at = np.asarray(arr['attn_kind'], np.float64)                      # (calls, 7)
         out['attn_mass_by_kind'] = {name: round(float(at[:, j].mean()), 5) for j, name in enumerate(KIND_NAMES)}
+    if 'servo_shift' in arr:                                               # v12 servo_residual (normalised actions)
+        sh = np.asarray(arr['servo_shift'], np.float64)                    # (calls, A)
+        out['servo_shift_rms'] = round(float(np.sqrt(np.mean(sh ** 2))), 6) if sh.size else None
+        out['servo_shift_mean'] = [round(float(x), 6) for x in sh.mean(0)] if sh.size else None
     if inserted is not None:
         ins = np.asarray(inserted, bool).reshape(-1)
         ch = np.asarray(arr['chunk'], np.int64)
@@ -123,14 +130,19 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
     return out
 
 
+V12_LOG_KEYS = ('l_gate', 'g_active_mean', 'g_inactive_mean', 'gate_active_frac', 'servo_W_norm', 'servo_shift_rms',
+                'servo_phi_valid_frac')                  # v12 (brief M6) train-log columns without the ksp11_ prefix
+
+
 def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:
-    """ksp11_* columns of a train log (ksp11_train_log.rank0.jsonl rows) -> {column: values} (figure 1 over training)."""
+    """ksp11_* columns (+ the v12 V12_LOG_KEYS) of a train log (ksp11_train_log.rank0.jsonl rows) -> {column: values}
+    (figure 1 over training)."""
     cols: Dict[str, list] = {}
     for r in records:
         for k, v in r.items():
-            if str(k).startswith('ksp11_') and isinstance(v, (int, float)) and v is not None:
+            if (str(k).startswith('ksp11_') or k in V12_LOG_KEYS) and isinstance(v, (int, float)) and v is not None:
                 cols.setdefault(k, []).append(float(v))
     return cols
 
 
-__all__ = ['KIND_NAMES', 'summarize_trace11', 'trace_summary11', 'train_log_rows']
+__all__ = ['KIND_NAMES', 'V12_LOG_KEYS', 'summarize_trace11', 'trace_summary11', 'train_log_rows']

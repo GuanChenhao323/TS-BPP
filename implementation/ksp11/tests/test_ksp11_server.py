@@ -30,6 +30,13 @@ ksp11_ee_* rows (training: e from the labels, the camera check logged, the rows 
 exactly the agentview tokens of both tokenizer outputs while p_t / the localisation / the corr current features stay,
 eval mode and p = 0 change nothing (no hook at p = 0), the draw leaves the base RNG stream alone, a deep copy (EMA) keeps
 its own hook.
+v12 (brief M6): gate_mode v11 / servo_residual off = the v11.3 encoder / policy (state dict, output, no hook, no log
+key); select_explicit_soft / gate_loss / servo_features vs their numpy twins (tau -> 0: the argmax scaled by g); the v12
+gate init from a private stream; the gradient reaches the candidate gate through the slots under v12 only (z off); a v12
+training step (L = L_diff + gate_weight L_gate, P7: L_diff = v11's); servo: the state dict = the old set + W (loads a v11
+state dict, the warm-start rule, optimiser / EMA / deep copy), step 0 = off bit for bit and W moves after one step, the
+hook's epsilon / sample identity (x0 moves by exactly the shift; repeated rows), the 'servo' knockout and the trace; the
+ksp11_chain_aux_v12 switches through one training step.
 v11.3 (brief M4): z_source prompt -> Z (B, K_s, D) identical for two current batches / every row with one prompt, moved by
 other key frames, = the Perceiver over the key-frame tokens of both views; off -> Z exactly 0; R equal to current's in both;
 backward with every slow parameter in the graph (the current-side matcher / gate / Perceiver by 0 x: DDP) and the expected
@@ -2096,3 +2103,348 @@ def test_z_source_encoder_layout_trace_and_training_step(z):
     assert keys_z == keys and not [k for k in keys_z if 'z_source' in str(k)]   # the train log gets nothing new
     lr = build(KSP11ObsEncoder, dict(corr='learned', z_source=z))
     assert lr.ksp11_slow.z_source == 'current' and lr.ksp11_cfg['z_source'] == 'current'
+
+
+# ------------------------------------------------------------------------------------------------ v12 (brief M6)
+from ksp11.matcher import (SERVO_PHI_DIM, apply_servo_shift, gate_loss, select_explicit_soft,  # noqa: E402
+                           selection_weights, servo_features)
+
+SERVO_KEYS = {'obs_encoder.ksp11_slow.servo.W.weight', 'obs_encoder.ksp11_slow.servo.W.bias'}
+
+
+def test_v12_switches_off_are_the_v11_3_encoder_and_policy():
+    """gate_mode v11 / servo_residual off (pinned or by default): the same state dict (names, values), the same output,
+    no servo module / hook, no new train-log key."""
+    ref = _eval(build(KSP11ObsEncoder, {}))
+    pin = _eval(build(KSP11ObsEncoder, dict(gate_mode='v11', gate_tau_sel=0.1, servo_residual='off')))
+    assert ref.gate_mode == pin.gate_mode == 'v11' and not ref.servo_on and ref.ksp11_slow.servo is None
+    assert float(ref.ksp11_slow.gate.mlp[-1].weight.abs().max()) == 0.0               # v11: the zero last layer
+    sr, sp = ref.state_dict(), pin.state_dict()
+    assert list(sr) == list(sp) and all(torch.equal(sr[k], sp[k]) for k in sr)
+    assert not [k for k in sr if '.servo.' in k]
+    prompt, obs = inputs()
+    with torch.no_grad():
+        ref.prompt(prompt)
+        a, _ = ref(dict(obs))
+        pin.prompt(prompt)
+        b, _ = pin(dict(obs))
+    assert torch.equal(a, b) and 'ksp11_servo_shift' not in ref.trace
+    assert ref._servo_shift is None and ref._gate_out is None
+    pol = _policy(build(KSP11ObsEncoder, {}), dict(total_train_steps=100))
+    assert not pol.servo_hook_installed
+    pol.train()
+    pol.ksp_step.fill_(50)
+    recs = []
+    pol._log = recs.append
+    pol.compute_loss(_batch())
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert not {'l_gate', 'g_active_mean', 'servo_W_norm', 'servo_shift_rms'} & set(rec)
+
+
+def test_v12_select_explicit_soft_matches_the_numpy_twin_and_tends_to_the_argmax():
+    g = torch.Generator().manual_seed(5)
+    kinds = torch.as_tensor([KF.type_index(k) for k in KINDS10])
+    kappa, gg, r = torch.rand(B, 10, generator=g), torch.rand(10, generator=g), torch.randn(B, 10, 6, generator=g)
+    for tau in (0.1, 1e-4):
+        s, v, c, W = select_explicit_soft(kinds, kappa, gg, r, tau)
+        rs, rv, rc, rW = KF.select_explicit_soft_np(kinds.numpy(), kappa.numpy(), gg.numpy(), r.numpy(), tau)
+        assert np.allclose(s.numpy(), rs, atol=1e-5) and np.allclose(W.numpy(), rW, atol=1e-5)
+        assert np.array_equal(v.numpy(), rv) and np.array_equal(c.numpy(), rc)
+        assert W.shape == (B, 4, 10) and s.dtype == r.dtype
+    s11, v11, c11 = select_explicit(kinds, kappa, gg, r)
+    s, v, c, W = select_explicit_soft(kinds, kappa, gg, r, 1e-4)
+    assert torch.equal(c, c11) and torch.equal(v, v11) and torch.allclose(s[:, -1], s11[:, -1])
+    for j in range(4):
+        assert torch.allclose(s[:, j], gg[c11[:, j]][:, None] * s11[:, j], atol=1e-5)    # tau -> 0: g_best r_best
+    oh = selection_weights(c11, 10)
+    assert torch.allclose(W, oh, atol=1e-5) and np.array_equal(oh.numpy(), KF.selection_weights_np(c11.numpy(), 10))
+
+
+def test_v12_gate_init_is_small_normal_from_a_private_stream():
+    """gate_mode v12: the last gate layer ~ N(0, 0.01^2) (b_g stays -2: g differs across candidates from step 1), drawn
+    from a private generator: every other parameter and the global RNG stream equal v11's at the same seed."""
+    outs = {}
+    for mode in ('v11', 'v12'):
+        c = C11.resolve(dict(SMALL, gate_mode=mode))
+        torch.manual_seed(0)
+        slow = SlowPathway(c, 32, 48, perceiver_heads=4, dropout=0.0)
+        outs[mode] = (slow, torch.rand(4))
+    (s11, r11), (s12, r12) = outs['v11'], outs['v12']
+    assert torch.equal(r11, r12)
+    w = s12.gate.mlp[-1].weight
+    assert float(s11.gate.mlp[-1].weight.abs().max()) == 0.0 and 0.004 < float(w.std()) < 0.02
+    assert torch.allclose(s12.gate.mlp[-1].bias, torch.tensor([-2.0]))
+    a, b = s11.state_dict(), s12.state_dict()
+    assert list(a) == list(b) and all(torch.equal(a[k], b[k]) for k in a if k != 'gate.mlp.2.weight')
+    kf = make_kf(s12, 14)
+    assert float(kf['g'].std()) > 0                                                # g differs across candidates
+
+
+@pytest.mark.parametrize('mode', ['v11', 'v12'])
+def test_v12_gradient_reaches_the_candidate_gate_through_the_slots(mode):
+    """readout_gate_input off, z_source off (no Perceiver path to g): a loss on R reaches the candidate gate under v12
+    (soft selection, slot = sum w g r) and not under v11 (argmax, slot = r)."""
+    slow, _ = _slow(dict(gate_mode=mode, z_source='off'))
+    kf = make_corr(slow, make_kf(slow, 14))
+    cur = dict(A=torch.randn(B, 196, 32), W=torch.randn(B, 196, 32))
+    cur_corr = dict(A=torch.randn(B, 784, 32), W=torch.randn(B, 784, 32))
+    res = slow(kf, cur, torch.tensor([0.0, 0.7, 1.9]), cur_corr=cur_corr)
+    w = torch.randn(res['R'].shape, generator=torch.Generator().manual_seed(4))
+    (res['R'] * w).sum().backward()
+    grads = [p.grad for p in slow.gate.parameters()]
+    if mode == 'v12':
+        assert any(gr is not None and float(gr.abs().max()) > 0 for gr in grads)
+        assert res['views'][0]['sel_w'].shape == (B, 4, res['views'][0]['corr_C'])
+    else:
+        assert all(gr is None or float(gr.abs().max()) == 0.0 for gr in grads)
+
+
+def test_v12_gate_loss_matches_the_numpy_twin_on_a_toy_prompt():
+    """Candidates at world coordinates 2, 5, 9 (+ a random control at 4.8, outside the loss); p_t 4.6 -> only 5 is
+    active, 8.2 -> only 9; the gradient pushes the active gate up and the inactive ones down."""
+    kinds = torch.as_tensor([KF.type_index(k) for k in ('grasp', 'transit_start', 'release', 'random')])
+    p_c = np.array([2.0, 5.0, 9.0, 4.8])
+    p_t = torch.tensor([4.6, 8.2])
+    g = torch.tensor([0.1, 0.7, 0.2, 0.9], requires_grad=True)
+    out = gate_loss(g, kinds, p_c, p_t)
+    l_np, _, _ = KF.gate_loss_np(g.detach().numpy(), kinds.numpy(), p_c, p_t.numpy())
+    assert abs(float(out['l_gate']) - l_np) < 1e-5
+    assert out['y'].tolist() == [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    gate_loss(g, kinds, p_c, p_t[:1])['l_gate'].backward()                         # one row: p_t 4.6
+    assert float(g.grad[3]) == 0.0 and float(g.grad[0]) > 0 and float(g.grad[2]) > 0 and float(g.grad[1]) < 0
+    none = gate_loss(g[3:], kinds[3:], p_c[3:], p_t)
+    assert float(none['l_gate']) == 0.0 and none['l_gate'].requires_grad
+
+
+def test_v12_training_step_adds_the_gate_loss_keeps_p7_and_reaches_every_parameter():
+    """gate_mode v12 (+ matcher_init default): loss = L_diff + gate_weight L_gate, logged l_gate / gate_weight /
+    g_active_mean / g_inactive_mean; L_diff equals v11's at the same seed (P7: the U-Net cond columns are zero); every
+    trainable parameter is reached and the gate's last layer gets a gradient from step 0; nothing stays stashed."""
+    ld = {}
+    for mode in ('v11', 'v12'):
+        cfg = dict(gate_mode='v12', matcher_init='default') if mode == 'v12' else {}
+        enc = build(KSP11ObsEncoder, cfg, p_drop=0.1)
+        pol = _policy(enc, dict(total_train_steps=100, gate_weight=0.5))
+        pol.train()
+        pol.ksp_step.fill_(50)
+        recs = []
+        pol._log = recs.append
+        torch.manual_seed(3)
+        loss = pol.compute_loss(_batch(src_in_block=False))
+        rec = [r for r in recs if 'l_diff' in r][-1]
+        ld[mode] = rec['l_diff']
+        if mode == 'v11':
+            assert 'l_gate' not in rec
+            continue
+        assert rec['gate_weight'] == 0.5 and rec['l_gate'] > 0 and 'g_inactive_mean' in rec
+        assert abs(float(loss) - (rec['l_diff'] + 0.5 * rec['l_gate'])) < 1e-4
+        assert abs(rec['loss'] - float(loss)) < 1e-4
+        for k in ('g_active_mean', 'g_inactive_mean'):
+            assert rec[k] is None or 0.0 < rec[k] < 1.0
+        loss.backward()
+        names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+        assert not names, names[:10]
+        assert float(enc.ksp11_slow.gate.mlp[-1].weight.grad.abs().max()) > 0
+        assert enc._gate_out is None and not enc._gate_loss_on
+    assert abs(ld['v11'] - ld['v12']) <= 1e-6 * max(1.0, abs(ld['v11']))
+
+
+def _servo_pair(tmp_path, seed=0, **extra):
+    path, _ = camera_npz(tmp_path)
+    base = dict(readout_offset='on', corr_camera=str(path), **extra)
+    return (build(KSP11ObsEncoder, base, seed=seed), build(KSP11ObsEncoder, dict(base, servo_residual='on'), seed=seed))
+
+
+def test_servo_features_match_the_numpy_twin_and_never_carry_nan():
+    g = torch.Generator().manual_seed(12)
+    sel = torch.softmax(torch.randn(3, 4, 5, generator=g), -1)
+    sel[:, 1] = 0.0                                                                  # release absent
+    kappa, m = torch.rand(3, 5, generator=g), torch.rand(3, 5, 2, generator=g)
+    e = torch.rand(3, 2, generator=g)
+    e[2] = float('nan')
+    ev, p_t = torch.tensor([True, False, True]), torch.tensor([0.3, 1.7, 2.0])
+    out = servo_features(sel, kappa, m, e, ev, p_t)
+    ref = KF.servo_features_np(sel.numpy(), kappa.numpy(), m.numpy(), e.numpy(), ev.numpy(), p_t.numpy())
+    assert out.shape == (3, SERVO_PHI_DIM) == (3, 22) and np.allclose(out.numpy(), ref, atol=1e-5)
+    assert float(out[1:].abs()[:, :20].max()) == 0.0 and out[:, 21].tolist() == [1.0, 0.0, 0.0]
+    leaf = m.clone().requires_grad_(True)
+    servo_features(sel, kappa, leaf, e, None, p_t).sum().backward()
+    assert torch.isfinite(leaf.grad).all() and float(leaf.grad[2].abs().max()) == 0.0
+    assert float(leaf.grad[0].abs().max()) > 0
+    z = servo_features(torch.zeros(3, 4, 0), torch.zeros(3, 0), torch.zeros(3, 0, 2), e, ev, None)
+    assert z.shape == (3, 22) and float(z[:, :21].abs().max()) == 0.0
+
+
+def test_servo_state_dict_is_the_old_set_plus_w_optimiser_ema_and_deep_copy(tmp_path):
+    """servo_residual on adds exactly obs_encoder.ksp11_slow.servo.W.{weight, bias} (zeros, 10 x 22) to the policy
+    state dict, every other key / value as off at the same seed (no random draw); a saved off (v11) state dict loads
+    with exactly these two missing (the Stage 0 warm-start rule accepts them); BPP's optimiser (+ its validation) and the
+    EMA's parameter list reach W; a deep copy (EMA / eval copies) carries its own hook."""
+    import copy
+    from behavior_prompting.train_network.utils.training_utils import validate_optimizer_parameters
+    from ksp11.warmstart import check_ksp11_keys
+    off, on = _servo_pair(tmp_path)
+    p_off, p_on = _policy(off, norm=False), _policy(on, norm=False)
+    assert on.servo_on and not off.servo_on and p_on.servo_hook_installed and not p_off.servo_hook_installed
+    so, sn = p_off.state_dict(), p_on.state_dict()
+    assert set(sn) == set(so) | SERVO_KEYS and not set(so) & SERVO_KEYS
+    assert [k for k in sn if k in so] == list(so) and all(torch.equal(so[k], sn[k]) for k in so)
+    W = on.ksp11_slow.servo.W
+    assert tuple(W.weight.shape) == (10, 22) and float(W.weight.abs().max()) == 0 and float(W.bias.abs().max()) == 0
+    keys = p_on.load_state_dict(so, strict=False)
+    assert set(keys.missing_keys) == SERVO_KEYS and not keys.unexpected_keys
+    check_ksp11_keys(keys.missing_keys, [], [], 'fixed')
+    opt = p_on.get_optimizer(lr=1e-4, weight_decay=1e-6, betas=[0.95, 0.999])
+    ids = {id(p) for gr in opt.param_groups for p in gr['params']}
+    assert {id(W.weight), id(W.bias)} <= ids and {id(W.weight), id(W.bias)} <= {id(p) for p in p_on.parameters()}
+    validate_optimizer_parameters(opt, p_on)
+    cp = copy.deepcopy(p_on)
+    hooks = [h for h in cp.model._forward_hooks.values() if getattr(h, '__func__', None) is KSP11Policy._servo_hook]
+    assert len(hooks) == 1 and hooks[0].__self__ is cp and cp.obs_encoder.ksp11_slow.servo is not None
+    with pytest.raises(ValueError, match='prediction_type'):
+        KSP11Policy(shape_meta(), DDPMScheduler(num_train_timesteps=8, prediction_type='v_prediction'),
+                    _servo_pair(tmp_path)[1], ksp11_train=dict(total_train_steps=10, log_path=os.devnull),
+                    num_inference_steps=2, diffusion_step_embed_dim=16, down_dims=(16, 32), n_groups=4)
+
+
+def test_servo_step0_loss_equals_off_and_w_moves_after_one_step(tmp_path):
+    """W = 0: the training loss of servo on equals off bit for bit (same seed); W and b get a gradient at step 0 (direct
+    path), every trainable parameter is reached, one optimiser step makes W != 0 and the next step logs servo_W_norm /
+    servo_shift_rms > 0."""
+    off, on = _servo_pair(tmp_path)
+    out = []
+    for enc in (off, on):
+        pol = _policy(enc, dict(total_train_steps=100))
+        pol.train()
+        pol.ksp_step.fill_(50)
+        recs = []
+        pol._log = recs.append
+        torch.manual_seed(3)
+        out.append((pol, recs, pol.compute_loss(_batch())))
+    assert torch.equal(out[0][2], out[1][2])
+    pol, recs, loss = out[1]
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert rec['servo_W_norm'] == 0.0 and rec['servo_shift_rms'] == 0.0 and 0.0 < rec['servo_phi_valid_frac'] <= 1.0
+    W = on.ksp11_slow.servo.W
+    opt = pol.get_optimizer(lr=1e-2, weight_decay=0.0, betas=[0.9, 0.999])
+    opt.zero_grad()
+    loss.backward()
+    assert float(W.weight.grad.abs().max()) > 0 and float(W.bias.grad.abs().max()) > 0
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    opt.step()
+    assert float(W.weight.abs().max()) > 0
+    recs.clear()
+    pol.ksp_step.fill_(50)
+    pol._ksp_step_host = None
+    torch.manual_seed(3)
+    assert torch.isfinite(pol.compute_loss(_batch()))
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert rec['servo_W_norm'] > 0 and rec['servo_shift_rms'] > 0
+    assert on._servo_shift is None and on._servo_phi is None                       # cleared after the call
+
+
+@pytest.mark.parametrize('pred', ['epsilon', 'sample'])
+def test_servo_hook_shifts_the_implied_x0_by_exactly_the_shift(tmp_path, pred):
+    """The U-Net hook: epsilon -> output - sqrt(abar_t) / sqrt(1 - abar_t) s, so the scheduler's x0 moves by exactly s
+    (scalar t of the denoising loop and a per-row t of training); sample -> output + s; the rows repeated by
+    train_diffusion_n_samples take their row's shift; a call without a shift is an error."""
+    on = _servo_pair(tmp_path)[1]
+    sched = DDPMScheduler(num_train_timesteps=8, clip_sample=False, prediction_type=pred)
+    pol = KSP11Policy(shape_meta(), sched, on, ksp11_train=dict(total_train_steps=10, log_path=os.devnull),
+                      num_inference_steps=2, diffusion_step_embed_dim=16, down_dims=(16, 32), n_groups=4)
+    g = torch.Generator().manual_seed(7)
+    x = torch.randn(B, 16, 10, generator=g)
+    cond = torch.randn(B, int(np.prod(on.output_shape())), generator=g)
+    s = 0.1 * torch.randn(B, 10, generator=g)
+    with torch.no_grad():
+        with pytest.raises(RuntimeError, match='servo shift'):
+            pol.model(x, 1, local_cond=None, global_cond=cond)
+        on._servo_shift = s
+        for t in (0, 3, 7):
+            raw = pol.model.forward(x, t, local_cond=None, global_cond=cond)           # hooks bypassed
+            sh = pol.model(x, t, local_cond=None, global_cond=cond)
+            x0r = sched.step(raw, t, x).pred_original_sample
+            x0s = sched.step(sh, t, x).pred_original_sample
+            assert torch.allclose(x0s - x0r, s[:, None, :].expand_as(x0r), atol=1e-4), t
+        tt = torch.tensor([0, 3, 7])
+        raw = pol.model.forward(x, tt, local_cond=None, global_cond=cond)
+        sh = pol.model(x, tt, local_cond=None, global_cond=cond)
+        if pred == 'epsilon':
+            coef = torch.as_tensor(KF.servo_coef_np(sched.alphas_cumprod.numpy(), tt.numpy()), dtype=torch.float32)
+            assert torch.allclose(raw - sh, coef[:, None, None] * s[:, None, :], atol=1e-5)
+        else:
+            assert torch.allclose(sh - raw, s[:, None, :].expand_as(raw), atol=1e-6)
+        x2, c2 = torch.repeat_interleave(x, 2, 0), torch.repeat_interleave(cond, 2, 0)
+        t2 = torch.repeat_interleave(tt, 2, 0)
+        d2 = pol.model(x2, t2, local_cond=None, global_cond=c2) - pol.model.forward(x2, t2, local_cond=None,
+                                                                                    global_cond=c2)
+        want = apply_servo_shift(torch.zeros(2 * B, 16, 10), t2, torch.repeat_interleave(s, 2, 0),
+                                 sched.alphas_cumprod, pred)
+        assert torch.allclose(d2, want, atol=1e-5)
+    on._servo_shift = None
+
+
+def test_servo_knockout_zeroes_the_shift_and_the_trace_carries_shift_and_phi(tmp_path):
+    """predict_action: trace ksp11_servo_shift (B, 10) = W phi + b of ksp11_servo_phi (B, 22); the 'servo' knockout
+    zeroes the shift (phi unchanged) and changes the actions (same sampling noise); the stash is cleared after the call;
+    the knockout on a servo-off encoder and an unknown knockout are errors."""
+    off, on = _servo_pair(tmp_path)
+    pol = _policy(on)
+    W = on.ksp11_slow.servo.W
+    with torch.no_grad():
+        W.weight.copy_(0.1 * torch.randn(W.weight.shape, generator=torch.Generator().manual_seed(8)))
+        W.bias.fill_(0.05)
+    pol.eval()
+    on.current_world_img = worlds(B, 1).float() / 255.0
+    prompt, obs = inputs()
+    acts, trs = {}, {}
+    for ko in ('none', 'servo'):
+        on.ksp11_knockout = ko
+        with torch.inference_mode():
+            pol.prompt(prompt)
+            torch.manual_seed(0)
+            acts[ko] = pol.predict_action(dict(obs))['action']
+        trs[ko] = dict(on.trace)
+    on.ksp11_knockout = 'none'
+    sh, phi = trs['none']['ksp11_servo_shift'], trs['none']['ksp11_servo_phi']
+    assert sh.shape == (B, 10) and phi.shape == (B, 22) and np.abs(sh).max() > 0
+    want = phi @ W.weight.detach().numpy().T + W.bias.detach().numpy()
+    assert np.allclose(sh, want, atol=1e-5) and phi[:, 21].all()                    # e valid (camera projection)
+    assert np.all(trs['servo']['ksp11_servo_shift'] == 0) and np.allclose(trs['servo']['ksp11_servo_phi'], phi)
+    assert not torch.allclose(acts['none'], acts['servo'])
+    assert on._servo_shift is None and on._servo_phi is None
+    arr = TR.summarize_trace11([0], [trs['none']], 0)
+    assert arr['servo_shift'].shape == (1, 10) and TR.trace_summary11(arr)['servo_shift_rms'] > 0
+    ev = _eval(off)
+    ev.set_ee_pos(obs['ee_pos'])
+    for ko, match in (('servo', 'servo_residual'), ('bogus', 'ksp11_knockout')):
+        ev.ksp11_knockout = ko
+        with torch.no_grad(), pytest.raises(ValueError, match=match):
+            ev.prompt(prompt)
+            ev(dict(obs))
+    ev.ksp11_knockout = 'none'
+
+
+def test_v12_screen_config_training_step_reaches_every_parameter(tmp_path):
+    """ksp11_chain_aux_v12's switches (learned_aux, readout_offset, gate_mode v12, matcher_init default, servo on) on the
+    small test encoder, with the corr label rows: finite loss = L_diff + corr_weight L_corr + gate_weight L_gate, every
+    trainable parameter reached, the v12 train-log keys present."""
+    path, _ = camera_npz(tmp_path)
+    enc = build(KSP11ObsEncoder, dict(corr='learned_aux', readout_offset='on', corr_camera=str(path), gate_mode='v12',
+                                      matcher_init='default', servo_residual='on'), p_drop=0.1)
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    recs = []
+    pol._log = recs.append
+    torch.manual_seed(3)
+    loss = pol.compute_loss(_batch(labels=True))
+    assert torch.isfinite(loss)
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert {'l_gate', 'g_active_mean', 'g_inactive_mean', 'servo_W_norm', 'servo_shift_rms', 'l_corr'} <= set(rec)
+    want = rec['l_diff'] + rec['corr_weight'] * rec['l_corr'] + rec['gate_weight'] * rec['l_gate']
+    assert abs(float(loss) - want) < 1e-4
+    loss.backward()
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]

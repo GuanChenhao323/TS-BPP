@@ -47,7 +47,7 @@ def test_defaults_are_the_brief_values():
     assert not C.corr_enabled(C.resolve(dict(corr='learned'))) and not C.corr_enabled(C.resolve(dict(slow='off')))
     assert not C.corr_enabled(C.resolve(dict(explicit_readout='off')))
     assert {k: v for k, v in C.DEFAULT_TRAIN11.items() if k not in C.TRAIN11_KEYS} == C10.DEFAULT_TRAIN10
-    assert C.DEFAULT_TRAIN11['corr_weight'] == 1.0 and C.TRAIN11_KEYS == ('corr_weight', 'obs_dropout')   # + v11.2
+    assert C.DEFAULT_TRAIN11['corr_weight'] == 1.0 and C.TRAIN11_KEYS == ('corr_weight', 'obs_dropout', 'gate_weight')   # + v11.2, v12
     assert C.cand_gate_enabled(cfg) and not C.cand_gate_enabled(C.resolve(dict(gate_init='one')))
     assert C.cand_gate_enabled(C.resolve(dict(gate_init='zero')))
     assert C.zero_init_new_cond(cfg) and not C.gates_learnable(cfg)          # Fable 2026-10-19: zero weights
@@ -165,7 +165,8 @@ def test_v11_2_keys_defaults_validation_and_forcing():
                                                                                 if k not in C.V112_KEYS}))
     # train key obs_dropout
     t = C.resolve_train({})
-    assert t['obs_dropout'] == 0.0 and C.split_train(t)[1] == dict(corr_weight=1.0, obs_dropout=0.0)
+    assert t['obs_dropout'] == 0.0 and C.split_train(t)[1] == dict(corr_weight=1.0, obs_dropout=0.0,
+                                                                                   gate_weight=0.1)
     t10, t11 = C.split_train(C.resolve_train(dict(obs_dropout=0.3)))
     assert t11['obs_dropout'] == 0.3 and 'obs_dropout' not in t10 and t10 == C10.resolve_train(t10)
     assert C.resolve_train(dict(obs_dropout=0))['obs_dropout'] == 0.0 and type(C.resolve_train(dict(obs_dropout=0))[
@@ -207,7 +208,7 @@ def test_resolve_train_carries_the_corr_weight():
     t = C.resolve_train({})
     assert t['corr_weight'] == 1.0 and {k: v for k, v in t.items() if k not in C.TRAIN11_KEYS} == C10.resolve_train({})
     t10, t11 = C.split_train(C.resolve_train(dict(corr_weight=0.5, log_every=7)))
-    assert t11 == dict(corr_weight=0.5, obs_dropout=0.0) and 'corr_weight' not in t10 and t10['log_every'] == 7
+    assert t11 == dict(corr_weight=0.5, obs_dropout=0.0, gate_weight=0.1) and 'corr_weight' not in t10 and t10['log_every'] == 7
     assert t10 == C10.resolve_train(t10)                              # KSP10Policy accepts the split dict
     for bad in (dict(corr_weight=-1.0), dict(corr_weight=float('inf')), dict(nope=1)):
         with pytest.raises(ValueError):
@@ -236,3 +237,48 @@ def test_l2_block_refuses_changes_unless_overridden():
 def test_switches_checklist():
     s = C.switches(C.resolve({}))
     assert set(C.V11_SWITCHES) <= set(s) and set(C.L2_SWITCHES) <= set(s) and 'world_image' in s
+
+
+def test_v12_defaults_validation_and_forcing():
+    """v12 (brief M6): gate_mode v11 / gate_tau_sel 0.1 / servo_residual off by default (= v11.3); gate_mode v12 needs the
+    v11.1 explicit path and a learnable candidate gate; servo_residual on needs readout_offset on; corr: learned forces
+    both off (LEARNED_FORCED_V12, LEARNED_FORCED / _V113 unchanged); gate_tau_sel a finite number > 0; the train key
+    gate_weight 0.1, a finite number >= 0; a pre-v12 dict reads as v11 / off."""
+    cfg = C.resolve({})
+    assert C.V12_KEYS == ('gate_mode', 'gate_tau_sel', 'servo_residual') and set(C.V12_KEYS) <= set(C.V11_SWITCHES)
+    assert (cfg['gate_mode'], cfg['gate_tau_sel'], cfg['servo_residual']) == ('v11', 0.1, 'off')
+    assert C.gate_mode(cfg) == 'v11' and not C.servo_enabled(cfg) and set(C.V12_KEYS) <= set(C.switches(cfg))
+    assert C.gate_mode({}) == 'v11' and not C.servo_enabled(dict(slow='on'))
+    assert C.SWITCH_VALUES11['gate_mode'] == ('v11', 'v12') and C.SWITCH_VALUES11['servo_residual'] == ('off', 'on')
+    assert C.LEARNED_FORCED_V12 == dict(gate_mode='v11', servo_residual='off')
+    assert 'gate_mode' not in C.LEARNED_FORCED and 'gate_mode' not in C.LEARNED_FORCED_V113
+    off = dict(corr='learned_aux', readout_offset='on', corr_camera='/x.npz')
+    for extra in ({}, dict(corr='learned_aux'), off):
+        c = C.resolve(dict(extra, gate_mode='v12'))
+        assert C.gate_mode(c) == 'v12' and C.resolve(c) == c and C.n_slow_tokens(c) == C.n_slow_tokens(cfg)
+    c = C.resolve(dict(off, gate_mode='v12', servo_residual='on', gate_tau_sel=0.05, matcher_init='default'))
+    assert C.servo_enabled(c) and c['gate_tau_sel'] == 0.05 and C.resolve(c) == c
+    assert C.servo_enabled(C.resolve(dict(off, servo_residual='on')))                    # the servo without B
+    lr = C.resolve(dict(off, corr='learned', gate_mode='v12', servo_residual='on'))      # forced off (and no offset)
+    assert (lr['gate_mode'], lr['servo_residual'], lr['readout_offset']) == ('v11', 'off', 'off') and C.resolve(lr) == lr
+    for bad in (dict(slow='off'), dict(explicit_readout='off'), dict(cand_gate='off'), dict(gate_init='one')):
+        with pytest.raises(ValueError, match='gate_mode v12'):
+            C.resolve(dict(bad, gate_mode='v12'))
+    for bad in ({}, dict(corr='learned_aux')):
+        with pytest.raises(ValueError, match='servo_residual on needs readout_offset'):
+            C.resolve(dict(bad, servo_residual='on'))
+    for k, bad in (('gate_mode', 'v13'), ('gate_mode', True), ('servo_residual', True), ('servo_residual', 'yes')):
+        with pytest.raises(ValueError, match=k):
+            C.resolve({k: bad})
+    for bad in (0.0, -0.1, float('nan'), float('inf'), True, '0.1', None):
+        with pytest.raises(ValueError, match='gate_tau_sel'):
+            C.resolve(dict(gate_tau_sel=bad))
+    assert type(C.resolve(dict(gate_tau_sel=1))['gate_tau_sel']) is float
+    t = C.resolve_train({})
+    assert t['gate_weight'] == 0.1 and C.DEFAULT_TRAIN11['gate_weight'] == 0.1
+    assert C.resolve_train(dict(gate_weight=0))['gate_weight'] == 0.0
+    t10, t11 = C.split_train(C.resolve_train(dict(gate_weight=0.3)))
+    assert t11['gate_weight'] == 0.3 and 'gate_weight' not in t10 and t10 == C10.resolve_train(t10)
+    for bad in (-0.1, float('nan'), float('inf'), True, '0.1', None):
+        with pytest.raises(ValueError, match='gate_weight'):
+            C.resolve_train(dict(gate_weight=bad))

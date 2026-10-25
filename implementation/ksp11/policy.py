@@ -63,6 +63,21 @@ KSP11ObsEncoder(ksp10.policy.KSP10ObsEncoder)
     every ksp11_ee_* batch key is stripped before BPP's code, as the ksp11_corr_* ones.
     v11.3 (brief M4): encoder z_source current | prompt | off acts inside SlowPathway (matcher.py) only; the compiled
     info carries info['z_source'] (compiled_info['ksp11'] / the eval trace), the train log nothing new.
+v12 (brief M6, docs/collaboration/design/v12_BD_analysis.md §3; both off = v11.3 exactly, no new key / module / draw):
+    gate_mode v12 (Part B): SlowPathway selects the explicit slots softly (matcher.select_explicit_soft); with
+        KSP11Policy.compute_loss's request (_gate_loss_on) read() adds the auxiliary gate target L_gate =
+        matcher.gate_loss(g, kinds, p_c, p_t = loc['p_t_used']) -> _gate_out (KSP11Policy adds train gate_weight L_gate,
+        logs l_gate / g_active_mean / g_inactive_mean); p_t None -> no L_gate.
+    servo_residual on (Part D): read() builds phi (B, 22) = matcher.servo_features of the agentview explicit path (the
+        selection weights of the slots, m_soft, kappa) and the end effector e of readout_offset, and the shift s = W phi
+        (ksp11_slow.servo; ksp11_knockout 'servo' zeroes it) -> stashed as _servo_phi / _servo_shift for the U-Net
+        forward hook that KSP11Policy installs (KSP11Policy._servo_hook: matcher.apply_servo_shift, epsilon -> the
+        implied x0 moves by exactly s). The route keeps every existing state-dict key: W lives at
+        obs_encoder.ksp11_slow.servo.W.{weight, bias} (+ 2 keys; the Stage 0 warm start allows ksp11_slow.* as missing),
+        the U-Net stays self.model (no wrapper, no key remapping); BPP's get_optimizer reaches W through the encoder's
+        ksp11_* optimiser groups, the EMA (diffusers EMAModel over policy.parameters()) through the policy's
+        parameters, a deep copy carries its own hook (a bound method of the copied policy). Trace ksp11_servo_shift
+        (B, action_dim) / ksp11_servo_phi (B, 22); train log servo_W_norm, servo_shift_rms.
 Spec: docs/collaboration/design/v11_spec.md; brief: docs/collaboration/experiments/KSP11_IMPLEMENTATION_BRIEF.md.
 Choices made by Opus are marked FABLE-REVIEW.
 """
@@ -85,7 +100,7 @@ from ksp10.policy import KSP10ObsEncoder, KSP10Policy
 from . import config as C
 from . import keyframes as KF
 from . import spatial as SP
-from .matcher import Correspondence, SlowPathway
+from .matcher import Correspondence, SlowPathway, apply_servo_shift, gate_loss, servo_features
 
 KSP11_PREFIX = 'ksp11_'
 KF_META = 'ksp11_kf'                     # prompt metadata key of the key-frame block (keyframes.pack_events)
@@ -100,6 +115,9 @@ EE_KEY = 'ee_pos'                        # v11.2: the proprioceptive end-effecto
 NO_DECAY_NAMES = ('a_1', 'a_2', 'log_tau', 'alpha', 'beta', 'queries')
 KIND_NAMES = KF.KINDS[:-1]               # without 'query'
 SLOW_SEED_SALT = 0x5EED11                # FABLE-REVIEW: slow-path RNG stream = initial_seed + salt + 7919 rank
+# eval-only knockouts (encoder attribute ksp11_knockout; tools/ksp/eval_run.py --ksp11-knockout): v12 'servo' zeroes the
+# servo shift (servo_residual on only)
+KNOCKOUTS = ('none', 'Z', 'R', 'both', 'servo')
 
 
 def _warn_once(owner, tag: str, msg: str) -> None:
@@ -274,6 +292,14 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             self.corr_camera_P, self.corr_camera_size = SP.load_camera(cfg['corr_camera'])
             _info_once(self, 'camera', f"ksp11 readout_offset on: corr_camera {cfg['corr_camera']} (image_size "
                                        f'{self.corr_camera_size}, P row 0 {np.round(self.corr_camera_P[0], 3).tolist()})')
+        # v12 (brief M6): Part B gate target / Part D servo stash (plain attributes: off = the v11.3 state dict)
+        self.gate_mode = C.gate_mode(cfg)
+        self.servo_on = C.servo_enabled(cfg)
+        self._gate_loss_on = False                # set by KSP11Policy.compute_loss (gate_mode v12)
+        self._gate_out = None                     # L_gate of the last read (+ its diagnostics)
+        self._servo_phi = None                    # (B, 22) of the last read (servo on); cleared by KSP11Policy
+        self._servo_shift = None                  # (B, action_dim) W phi (zeros under the 'servo' knockout)
+        self._servo_diag: Dict[str, float] = {}
         # v11.2 Part B (spec §2.10 (b)): agentview-feature dropout; KSP11Policy calls set_obs_dropout(train obs_dropout)
         self._obs_dropout_p = 0.0
         self._obs_drop_layout = None
@@ -291,7 +317,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             self.ksp11_spatial = SP.FrozenSpatialBackbone(cfg['spatial_backbone'], cfg['spatial_weights'],
                                                           int(cfg['spatial_input']))
             H = int(self.prompt_with_obs_decoder.layers[0].self_attn.num_heads)
-            self.ksp11_slow = SlowPathway(cfg, self.ksp11_spatial.dim, D, perceiver_heads=H, dropout=self.p_drop)
+            self.ksp11_slow = SlowPathway(cfg, self.ksp11_spatial.dim, D, perceiver_heads=H, dropout=self.p_drop,
+                                          action_dim=int(self.action_dim))           # v12 servo head (on only)
             if self.corr_on and self.corr_px != self.ksp11_spatial.input_size and not self.ksp11_spatial.dynamic:
                 raise ValueError(f'ksp11 corr_input {self.corr_input}: the frozen backbone cannot run at '
                                  f'{self.corr_px} px (no timm dynamic_img_size)')
@@ -829,8 +856,16 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         res['ee'] = ee
         if self.corr_aux and self._corr_rows is not None:
             self._corr_aux(kf, res)
-        Z, R = res['Z'], res['R']
         ko = getattr(self, 'ksp11_knockout', 'none')    # EXEC-FIX (Fable 90a2a23 item 4b): eval-only slot knockout
+        if ko not in KNOCKOUTS:                          # v12: an unknown value is an error (was ignored)  # FABLE-REVIEW
+            raise ValueError(f'ksp11_knockout must be one of {KNOCKOUTS}, got {ko!r}')
+        if ko == 'servo' and not self.servo_on:
+            raise ValueError("ksp11_knockout 'servo' needs a servo_residual on checkpoint")
+        if self.gate_mode == 'v12' and self._gate_loss_on:          # v12 Part B: the auxiliary gate target
+            self._gate_target(kf, p_t, log_now)
+        if self.servo_on:                                           # v12 Part D: phi and the shift W phi
+            res['servo'] = self._servo(res, p_t, zero=ko == 'servo', log_now=log_now)
+        Z, R = res['Z'], res['R']
         if ko in ('Z', 'both'):
             Z = torch.zeros_like(Z)
         if ko in ('R', 'both'):
@@ -842,6 +877,53 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             if self.training:
                 self._slow_diag = self._slow_diag_from(kf, tr)
         return out, meta, loc
+
+    # ------------------------------------------------------------------------------------------- v12 (brief M6)
+    def _gate_target(self, kf: dict, p_t, log_now: bool) -> None:
+        """Part B: L_gate = mean over the explicit candidates x the current rows of BCE(g_c, y_bc), y_bc = |p_c - p_t(b)|
+        <= 1 in the world coordinates (p_c = the candidates' k + rho, the key side's RoPE coordinate; p_t = loc['p_t_used'],
+        the same coordinates - the brief's "chunk units" read as these, see the worklog) -> _gate_out (l_gate; on log steps
+        g_active_mean / g_inactive_mean). No p_t (no world layer) -> no L_gate (_gate_out stays None).  # FABLE-REVIEW"""
+        if p_t is None:
+            _warn_once(self, 'gate_no_pt', 'ksp11 gate_mode v12: no p_t (no world-layer localisation): no gate loss')
+            return
+        gl = gate_loss(kf['g'], kf['kinds'], kf['p'], p_t)
+        out = dict(l_gate=gl['l_gate'])
+        if log_now:
+            y, g = gl['y'].detach(), gl['g_ex'].detach()[None].expand_as(gl['y'])
+            act, ina = y > 0, y <= 0
+            out.update(g_active_mean=float(g[act].mean()) if bool(act.any()) else None,
+                       g_inactive_mean=float(g[ina].mean()) if bool(ina.any()) else None,
+                       gate_active_frac=float(y.mean()) if y.numel() else None)
+        self._gate_out = out
+
+    def _servo(self, res: dict, p_t, *, zero: bool, log_now: bool) -> dict:
+        """Part D: phi (B, 22) from the agentview explicit path (the slots' selection weights - soft under gate_mode v12,
+        one-hot argmax under v11 -, m_soft, kappa) and the end effector e (readout_offset; an invalid e / an absent kind ->
+        zeros), s = W phi (ksp11_slow.servo; the 'servo' knockout -> zeros) -> stashed for KSP11Policy's U-Net hook. The
+        agentview view only (e exists there only); the wrist slots never enter phi.                    # FABLE-REVIEW"""
+        vA = res['views'][0]
+        B = int(res['Z'].shape[0])
+        dev = res['Z'].device
+        e, e_valid = res['ee'] if res.get('ee') is not None else (None, None)
+        if vA is not None and vA.get('sel_w') is not None:
+            sel_w, kappa, m = vA['sel_w'], vA['kappa'], vA['m']
+        else:                                     # no agentview explicit candidate: every kind invalid
+            sel_w = torch.zeros(B, 4, 0, device=dev)
+            kappa, m = torch.zeros(B, 0, device=dev), torch.zeros(B, 0, 2, device=dev)
+        phi = servo_features(sel_w, kappa, m, e, e_valid, p_t)
+        s = self.ksp11_slow.servo(phi)
+        if zero:
+            s = torch.zeros_like(s)
+        self._servo_phi, self._servo_shift = phi, s
+        if log_now and self.training:
+            with torch.no_grad():
+                W = self.ksp11_slow.servo.W
+                self._servo_diag = dict(servo_W_norm=float(torch.sqrt(W.weight.float().pow(2).sum()
+                                                                      + W.bias.float().pow(2).sum())),
+                                        servo_shift_rms=float(s.detach().float().pow(2).mean().sqrt()),
+                                        servo_phi_valid_frac=float(phi[:, 4:4 * 5:5].detach().mean()))
+        return dict(phi=phi, shift=s)
 
     def _corr_current(self, receding: dict, kf: dict) -> dict:
         """The current frames (last history frame, raw: with the robot) at corr_input for the views that have explicit
@@ -895,6 +977,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         if res.get('ee') is not None:  # v11.2 readout_offset: the end effector the offsets were taken from  # FABLE-REVIEW
             tr['ksp11_e'] = res['ee'][0].detach().float().cpu().numpy()
             tr['ksp11_e_valid'] = res['ee'][1].detach().cpu().numpy().astype(bool)
+        if res.get('servo') is not None:  # v12 Part D: the applied shift (normalised action units) and phi
+            tr['ksp11_servo_shift'] = res['servo']['shift'].detach().float().cpu().numpy()
+            tr['ksp11_servo_phi'] = res['servo']['phi'].detach().float().cpu().numpy()
         n_view = (len(kf['kinds']), len(kf['wrist_idx']))
         for i, (v, suffix) in enumerate(((vA, ''), (vW, '_w'))):
             if v is None:
@@ -962,11 +1047,13 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         self._slow_diag = {}
         self._corr_out = None
         self._obs_drop_diag, self._ee_diag = {}, {}          # v11.2 (empty with both switches off)
+        self._gate_out, self._servo_diag = None, {}          # v12 (stay empty with both switches off)
         cond, diag = super().forward_train(nobs, **kw)
         diag.update(self._slow_diag)
         diag.update({f'ksp11_t_{k}': v for k, v in self._t_slow.items()})
         diag.update(self._obs_drop_diag)
         diag.update(self._ee_diag)
+        diag.update(self._servo_diag)
         return cond, diag
 
     def _trace(self, loc: dict, meta: dict, comp: dict) -> dict:
@@ -1054,6 +1141,34 @@ class KSP11Policy(KSP10Policy):
         p = float(train11.get('obs_dropout', 0.0))
         if p > 0.0:
             enc.set_obs_dropout(p)
+        # v12 Part D (brief M6): the servo shift on the U-Net's output through a forward hook (BPP's compute_loss /
+        # conditional_sample call self.model(...) themselves). A hook, not a wrapper module: self.model stays BPP's U-Net,
+        # so every model.* key keeps its name (Stage 0 warm start, L2 checkpoints) and W lives in the encoder
+        # (ksp11_slow.servo), where BPP's get_optimizer and the EMA (policy.parameters()) already reach it  # FABLE-REVIEW
+        if enc.servo_on:
+            pt = self.noise_scheduler.config.prediction_type
+            if pt not in ('epsilon', 'sample'):
+                raise ValueError(f'ksp11 servo_residual on: prediction_type {pt!r} is not supported (epsilon | sample)')
+            self.model.register_forward_hook(self._servo_hook)
+
+    @property
+    def servo_hook_installed(self) -> bool:
+        return any(getattr(h, '__func__', None) is KSP11Policy._servo_hook for h in self.model._forward_hooks.values())
+
+    def _servo_hook(self, module, args, output):
+        """v12 Part D: U-Net forward hook -> matcher.apply_servo_shift(output, t = args[1], the encoder's _servo_shift).
+        Every caller passes the timestep positionally (BPP conditional_sample: model(trajectory, t, ...); ksp9
+        diffusion_loss: self.model(noisy, timesteps, ...)). A call without a shift from the encoder's read of the same
+        policy call is an error (never a silent unshifted action).                                  # FABLE-REVIEW"""
+        enc = self.obs_encoder
+        s = enc._servo_shift
+        if s is None:
+            raise RuntimeError('ksp11 servo_residual on: the U-Net was called without a servo shift (no encoder read in '
+                               'this KSP11Policy.compute_loss / predict_action call)')
+        if len(args) < 2:
+            raise RuntimeError('ksp11 servo_residual: the U-Net call must pass the timestep positionally')
+        return apply_servo_shift(output, args[1], s, self.noise_scheduler.alphas_cumprod,
+                                 self.noise_scheduler.config.prediction_type)
 
     def cond_layout(self) -> dict:
         return self.obs_encoder.cond_layout()
@@ -1152,13 +1267,17 @@ class KSP11Policy(KSP10Policy):
         enc = self.obs_encoder
         kw = dict(fixed_action_prefix=fixed_action_prefix, need_weights=need_weights,
                   average_attn_weights=average_attn_weights)
-        if not getattr(enc, 'readout_offset', False):
+        servo = bool(getattr(enc, 'servo_on', False))
+        if not getattr(enc, 'readout_offset', False) and not servo:
             return super().predict_action(obs_dict, **kw)
-        enc._ee_raw = ee_raw_of(obs_dict)
+        if getattr(enc, 'readout_offset', False):
+            enc._ee_raw = ee_raw_of(obs_dict)
+        enc._servo_phi = enc._servo_shift = None          # v12: the shift of THIS call's read only
         try:
             return super().predict_action(obs_dict, **kw)
         finally:
             enc._ee_raw = None
+            enc._servo_phi = enc._servo_shift = None
 
     def _step_log(self, record: Dict) -> None:
         """KSP10Policy logs loss = L_diff; with the auxiliary correspondence loss of this step (corr: learned_aux +
@@ -1172,6 +1291,13 @@ class KSP11Policy(KSP10Policy):
                           corr_n_valid=int(out['n_valid']), corr_n_valid_dst=int(out.get('n_valid_dst', 0)),
                           corr_weight=w)
             record['loss'] = record['loss'] + w * l_corr
+        gout = getattr(self.obs_encoder, '_gate_out', None)          # v12 Part B: the auxiliary gate target
+        if gout is not None:
+            w = float(self.ksp11_train_cfg.get('gate_weight', C.DEFAULT_TRAIN11['gate_weight']))
+            l_gate = gout['l_gate'].detach()
+            record = dict(record, l_gate=l_gate, gate_weight=w,
+                          **{k: v for k, v in gout.items() if k != 'l_gate'})
+            record['loss'] = record['loss'] + w * l_gate
         super()._step_log(record)
 
     def compute_loss(self, batch):
@@ -1197,15 +1323,25 @@ class KSP11Policy(KSP10Policy):
             batch = {k: v for k, v in batch.items() if not str(k).startswith(EE_ROW_PREFIX)}
         enc._corr_rows, enc._corr_out = rows, None
         enc._ee_rows, enc._ee_raw = ee_rows, ee_raw
+        # v12: the gate target requested for this call (gate_mode v12; eval-mode validation losses too, as L_corr), the
+        # servo shift of this call's read only                                                          # FABLE-REVIEW
+        enc._gate_loss_on, enc._gate_out = bool(enc.slow and getattr(enc, 'gate_mode', 'v11') == 'v12'), None
+        enc._servo_phi = enc._servo_shift = None
         try:
             loss = super().compute_loss(batch)
         finally:
             enc._corr_rows = None
             enc._ee_rows = enc._ee_raw = None
+            enc._gate_loss_on = False
+            enc._servo_phi = enc._servo_shift = None
         out, enc._corr_out = enc._corr_out, None
         if out is not None:                           # spec §2.9: L = L_diff + lambda_corr L_corr (eval too)  # FABLE-REVIEW
             loss = loss + float(self.ksp11_train_cfg.get('corr_weight', C.DEFAULT_TRAIN11['corr_weight'])) * out['l_corr']
+        gout, enc._gate_out = enc._gate_out, None
+        if gout is not None:                          # v12 Part B: L += gate_weight L_gate
+            loss = loss + float(self.ksp11_train_cfg.get('gate_weight', C.DEFAULT_TRAIN11['gate_weight'])) * gout['l_gate']
         return loss
 
 
-__all__ = ['KSP11ObsEncoder', 'KSP11Policy', 'KF_META', 'KSP11_PREFIX', 'EE_PX', 'EE_VIS', 'EE_KEY', 'ee_raw_of']
+__all__ = ['KSP11ObsEncoder', 'KSP11Policy', 'KF_META', 'KSP11_PREFIX', 'EE_PX', 'EE_VIS', 'EE_KEY', 'ee_raw_of',
+           'KNOCKOUTS']
