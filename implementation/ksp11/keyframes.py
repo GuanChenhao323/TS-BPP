@@ -688,7 +688,9 @@ def select_explicit_np(kinds, kappa, g, r, eps: float = 1e-8):
 # The explicit path's candidates (spec §2.9): the four explicit kinds (one slot each) + the random controls (the random
 # summary slot, kappa-weighted). first / last never reach a slot, so they get no correspondence.     # FABLE-REVIEW
 # ------------------------------------------------------------------------------------------------ v12 (brief M6)
-GATE_TARGET_RADIUS = 1.0               # v12 Part B: y = 1 iff |p_c - p_t| <= 1 (world coordinates)    # FABLE-REVIEW
+GATE_TARGET_RADIUS = 0.5               # v12 Part B (Fable 2026-10-25): y = 1 iff |p_c - p_t| <= 0.5 in world coordinates (k + rho):
+                                       # the grasp of a carry (p ~ k) is active in its first half, the release (p ~ k + 1) in its
+                                       # second half; radius 1 would mark the neighbouring sub-task's key states active too
 SERVO_PER_KIND = 5                     # v12 Part D phi per explicit kind: [dx, dy, |d|, kappa, valid]
 SERVO_PHI_DIM = len(EXPLICIT_KINDS) * SERVO_PER_KIND + 2          # + frac(p_t) + e_valid = 22
 

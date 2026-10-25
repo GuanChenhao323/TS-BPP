@@ -881,7 +881,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
     # ------------------------------------------------------------------------------------------- v12 (brief M6)
     def _gate_target(self, kf: dict, p_t, log_now: bool) -> None:
         """Part B: L_gate = mean over the explicit candidates x the current rows of BCE(g_c, y_bc), y_bc = |p_c - p_t(b)|
-        <= 1 in the world coordinates (p_c = the candidates' k + rho, the key side's RoPE coordinate; p_t = loc['p_t_used'],
+        <= GATE_TARGET_RADIUS (0.5) in the world coordinates (p_c = the candidates' k + rho, the key side's RoPE coordinate; p_t = loc['p_t_used'],
         the same coordinates - the brief's "chunk units" read as these, see the worklog) -> _gate_out (l_gate; on log steps
         g_active_mean / g_inactive_mean). No p_t (no world layer) -> no L_gate (_gate_out stays None).  # FABLE-REVIEW"""
         if p_t is None:

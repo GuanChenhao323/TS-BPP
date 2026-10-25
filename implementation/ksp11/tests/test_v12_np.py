@@ -67,15 +67,17 @@ def test_soft_selection_at_tau_0_1_is_peaked_and_differentiable_in_g():
 
 def test_gate_target_on_a_toy_prompt():
     """Candidates at world coordinates 2, 5, 9 (+ a random control at 4.8: not an explicit kind, outside the loss);
-    p_t 4.6 -> only the candidate at 5 is active; a second row at 8.2 -> only 9."""
+    p_t 4.6 -> only the candidate at 5 is active (radius 0.5); a second row at 8.7 -> only 9."""
     kinds = np.array([G, TS, R_, RND])
     p_c = np.array([2.0, 5.0, 9.0, 4.8])
-    y, ex = KF.gate_targets_np(kinds, p_c, [4.6, 8.2])
+    y, ex = KF.gate_targets_np(kinds, p_c, [4.6, 8.7])
     assert ex.tolist() == [True, True, True, False]
     assert y[0, :3].tolist() == [0.0, 1.0, 0.0] and y[1, :3].tolist() == [0.0, 0.0, 1.0]
-    assert KF.gate_targets_np(kinds, p_c, [4.0])[0][0, :3].tolist() == [0.0, 1.0, 0.0]       # |5 - 4| = 1: inclusive
+    assert KF.gate_targets_np(kinds, p_c, [4.5])[0][0, :3].tolist() == [0.0, 1.0, 0.0]       # |5 - 4.5| = 0.5: inclusive
+    assert KF.gate_targets_np(kinds, p_c, [4.0])[0][0, :3].tolist() == [0.0, 0.0, 0.0]       # radius 0.5: 5 is not active at 4.0
+    assert KF.gate_targets_np(kinds, p_c, [4.0], radius=1.0)[0][0, :3].tolist() == [0.0, 1.0, 0.0]
     g = np.array([0.1, 0.7, 0.2, 0.9])
-    l, act, ina = KF.gate_loss_np(g, kinds, p_c, [4.6, 8.2])
+    l, act, ina = KF.gate_loss_np(g, kinds, p_c, [4.6, 8.7])
     yy = y[:, :3]
     gg = np.broadcast_to(g[:3], yy.shape)
     want = -(yy * np.log(gg) + (1 - yy) * np.log(1 - gg)).mean()

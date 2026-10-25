@@ -1014,6 +1014,31 @@ pair: `ksp11_chain_aux_v12` vs the L2 twin on `canonical_aug100_35` w3, 2 ep ws4
 OR 10 cm AND clean ≥ L2-aug35 − 2 → 7 ep of v12 on the full aug set + the same for L2; otherwise v12 is reported as the
 analysis-section row and the main line stays L2-aug. Combination 13 ep proceeds in parallel as planned.
 
+### Phase 1j — v12 code (TRIGGER; Fable 2026-10-25 00:49 PDT; agent M6 + my radius change; CPU 193 passed / 9 skipped; the torch
+paths and 14 new server test cases have NOT run anywhere)
+Switches (default off = bit-identical v11.3): `gate_mode: v11 | v12` (+ `gate_tau_sel 0.1`, train `gate_weight 0.1`),
+`servo_residual: off | on`. Configs `ksp11_chain_aux_v12.yaml` (= v11D + gate_mode v12 + matcher_init default + servo on) and
+`ksp11_chain_aux_v12_zoff.yaml`. Implementation notes you need: the servo shift W lives at `obs_encoder.ksp11_slow.servo.W.*`
+(exactly 2 new state-dict keys; every `model.*` key unchanged) and is applied by a forward hook on the U-Net
+(`matcher.apply_servo_shift`: epsilon → output − √ᾱ/√(1−ᾱ)·s, so the implied x0 moves by exactly s); the gate target is
+|p_c − p_t| ≤ 0.5 in world coordinates (k + ρ; my change from M6's 1.0: the grasp of a carry is active in its first half, the
+release in its second). Train-log keys: `l_gate`, `g_active_mean`, `g_inactive_mean`, `gate_active_frac`, `servo_W_norm`,
+`servo_shift_rms`, `servo_phi_valid_frac`. Steps:
+1. Pull; `pytest -q implementation/ksp11/tests/test_ksp11_server.py` (first `-k "v12 or servo or every_shipped or knockout or
+   optimizer or warm_start"`, then the file). EXEC-FIX policy for engineering bugs; anything in `matcher.apply_servo_shift`,
+   `gate_loss`, `select_explicit_soft` or `servo_phi` is method code → report, do not change.
+2. Add `servo` to `--ksp11-knockout` choices in `tools/ksp/eval_run.py` (the encoder / policy side is done).
+3. DDP smoke (≥ 2 GPUs, 30 steps) of `ksp11_chain_aux_v12` and `_zoff`: no unused-parameter error; `warm_start.json` lists exactly
+   the 2 servo keys as missing; `validate_optimizer_parameters` passes; after ~200 steps `servo_W_norm` > 0 and
+   `servo_shift_rms` > 0 (the hook fires under DDP), `gate_active_frac` in a sane range (0.2–0.6), `g_active_mean` >
+   `g_inactive_mean` developing.
+4. **Screen E** on `canonical_aug100_35` (w3; 3 / 5 cm only): `ksp11_chain_aux_v12` vs the L2 twin, 4 + 4, 2 ep ws4; evals
+   clean / reloc 5, 8, 10 cm (ind + rel) / knockout R, knockout servo (v12 only) / pause_long → `results/K11_P1j_screen_E.md`,
+   with the train curves of `l_gate`, `g_active/inactive`, `servo_W_norm`, `servo_shift_rms`, `l_diff`. Decision rule as in
+   e886628. If 0414 is still occupied by the other user, run the DDP smoke on whatever 2 cards free first and say so.
+Known risks (M6): the servo gradient is SNR-weighted (t = 0 carries ~half) — watch `l_diff` for noise; DDIM `clip_sample`
+trims shifts near ±1 at inference only; L_gate is the only gradient on g until the R columns grow.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
