@@ -1,0 +1,102 @@
+## k111_screen_A  matcher_init=None gate_init=None corr=None z_source=None readout_gate_input=None
+  gate last layer: |W| = 2.410e-02 (init 0), b = -2.0036 (init -2.0000) -> sigmoid(b) = 0.1188
+  a_1 = +1.0000
+  a_2 = +1.0000
+  matcher.blocks.0.cross.out_proj.weight: |W| = 8.446e-01
+  matcher.blocks.0.ffn.fc1.weight: |W| = 2.262e+01
+  matcher.blocks.0.ffn.fc2.weight: |W| = 1.206e+00
+  matcher.blocks.0.self_k.out_proj.weight: |W| = 5.879e-01
+  matcher.blocks.0.self_q.out_proj.weight: |W| = 7.002e-01
+  matcher.blocks.1.cross.out_proj.weight: |W| = 7.831e-01
+  matcher.blocks.1.ffn.fc1.weight: |W| = 2.264e+01
+  matcher.blocks.1.ffn.fc2.weight: |W| = 1.199e+00
+  matcher.blocks.1.self_k.out_proj.weight: |W| = 4.359e-01
+  matcher.blocks.1.self_q.out_proj.weight: |W| = 7.027e-01
+  cond cols mid0, mean column norm of the last 20 x 768 blocks (left -> right = ... -> last):
+    3.65e-01 2.77e-01 3.23e-01 2.75e-01 2.97e-01 3.06e-01 1.20e-01 1.20e-01 1.20e-01 1.20e-01 7.14e-02 7.28e-02 9.39e-02 9.04e-02 6.91e-02 6.75e-02 6.63e-02 0.00e+00 0.00e+00 0.00e+00   (in_features 27776)
+
+## k112_screen_B  matcher_init=None gate_init=None corr=None z_source=None readout_gate_input=None
+  gate last layer: |W| = 1.050e-02 (init 0), b = -2.0032 (init -2.0000) -> sigmoid(b) = 0.1189
+  a_1 = +1.0000
+  a_2 = +1.0000
+  matcher.blocks.0.cross.out_proj.weight: |W| = 1.176e+00
+  matcher.blocks.0.ffn.fc1.weight: |W| = 2.263e+01
+  matcher.blocks.0.ffn.fc2.weight: |W| = 1.728e+00
+  matcher.blocks.0.self_k.out_proj.weight: |W| = 5.576e-01
+  matcher.blocks.0.self_q.out_proj.weight: |W| = 1.145e+00
+  matcher.blocks.1.cross.out_proj.weight: |W| = 1.118e+00
+  matcher.blocks.1.ffn.fc1.weight: |W| = 2.266e+01
+  matcher.blocks.1.ffn.fc2.weight: |W| = 1.815e+00
+  matcher.blocks.1.self_k.out_proj.weight: |W| = 3.726e-01
+  matcher.blocks.1.self_q.out_proj.weight: |W| = 1.124e+00
+  cond cols mid0, mean column norm of the last 20 x 768 blocks (left -> right = ... -> last):
+    4.01e-01 2.91e-01 3.70e-01 3.06e-01 3.27e-01 3.27e-01 1.54e-01 1.53e-01 1.53e-01 1.54e-01 1.58e-01 1.52e-01 1.98e-01 1.99e-01 1.85e-01 8.93e-02 8.87e-02 0.00e+00 0.00e+00 0.00e+00   (in_features 27776)
+
+## k113_screen_C  matcher_init=None gate_init=None corr=None z_source=None readout_gate_input=None
+  gate last layer: |W| = 0.000e+00 (init 0), b = -2.0000 (init -2.0000) -> sigmoid(b) = 0.1192
+  a_1 = +1.0000
+  a_2 = +1.0000
+  matcher.blocks.0.cross.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.0.ffn.fc1.weight: |W| = 2.263e+01
+  matcher.blocks.0.ffn.fc2.weight: |W| = 0.000e+00
+  matcher.blocks.0.self_k.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.0.self_q.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.1.cross.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.1.ffn.fc1.weight: |W| = 2.265e+01
+  matcher.blocks.1.ffn.fc2.weight: |W| = 0.000e+00
+  matcher.blocks.1.self_k.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.1.self_q.out_proj.weight: |W| = 0.000e+00
+  cond cols mid0, mean column norm of the last 20 x 768 blocks (left -> right = ... -> last):
+    3.65e-01 2.80e-01 3.48e-01 2.93e-01 3.02e-01 3.03e-01 0.00e+00 0.00e+00 0.00e+00 0.00e+00 1.43e-01 1.35e-01 1.75e-01 1.72e-01 1.65e-01 7.83e-02 8.03e-02 0.00e+00 0.00e+00 0.00e+00   (in_features 27776)
+
+## k111_screen_F224  matcher_init=None gate_init=None corr=None z_source=None readout_gate_input=None
+  gate last layer: |W| = 3.035e-01 (init 0), b = -2.0627 (init -2.0000) -> sigmoid(b) = 0.1128
+  a_1 = +1.0000
+  a_2 = +1.0000
+  matcher.blocks.0.cross.out_proj.weight: |W| = 2.357e+00
+  matcher.blocks.0.ffn.fc1.weight: |W| = 2.280e+01
+  matcher.blocks.0.ffn.fc2.weight: |W| = 3.354e+00
+  matcher.blocks.0.self_k.out_proj.weight: |W| = 1.840e+00
+  matcher.blocks.0.self_q.out_proj.weight: |W| = 2.011e+00
+  matcher.blocks.1.cross.out_proj.weight: |W| = 1.918e+00
+  matcher.blocks.1.ffn.fc1.weight: |W| = 2.274e+01
+  matcher.blocks.1.ffn.fc2.weight: |W| = 3.024e+00
+  matcher.blocks.1.self_k.out_proj.weight: |W| = 1.161e+00
+  matcher.blocks.1.self_q.out_proj.weight: |W| = 1.419e+00
+  cond cols mid0, mean column norm of the last 20 x 768 blocks (left -> right = ... -> last):
+    4.99e-01 3.24e-01 4.31e-01 3.41e-01 3.46e-01 3.60e-01 2.06e-01 2.06e-01 2.06e-01 2.06e-01 1.48e-01 1.60e-01 1.79e-01 1.96e-01 1.98e-01 1.68e-01 1.70e-01 0.00e+00 0.00e+00 0.00e+00   (in_features 27776)
+
+## k11E_ours_aug  matcher_init=None gate_init=None corr=None z_source=None readout_gate_input=None
+  gate last layer: |W| = 5.934e-03 (init 0), b = -2.0006 (init -2.0000) -> sigmoid(b) = 0.1191
+  a_1 = +1.0000
+  a_2 = +1.0000
+  matcher.blocks.0.cross.out_proj.weight: |W| = 5.779e-01
+  matcher.blocks.0.ffn.fc1.weight: |W| = 2.262e+01
+  matcher.blocks.0.ffn.fc2.weight: |W| = 1.483e+00
+  matcher.blocks.0.self_k.out_proj.weight: |W| = 3.825e-01
+  matcher.blocks.0.self_q.out_proj.weight: |W| = 8.026e-01
+  matcher.blocks.1.cross.out_proj.weight: |W| = 5.595e-01
+  matcher.blocks.1.ffn.fc1.weight: |W| = 2.265e+01
+  matcher.blocks.1.ffn.fc2.weight: |W| = 1.742e+00
+  matcher.blocks.1.self_k.out_proj.weight: |W| = 2.536e-01
+  matcher.blocks.1.self_q.out_proj.weight: |W| = 8.428e-01
+  cond cols mid0, mean column norm of the last 20 x 768 blocks (left -> right = ... -> last):
+    4.51e-01 2.82e-01 3.76e-01 3.03e-01 3.16e-01 3.22e-01 1.29e-01 1.28e-01 1.29e-01 1.29e-01 2.04e-01 2.52e-01 2.39e-01 3.27e-01 2.13e-01 1.11e-01 1.27e-01 0.00e+00 0.00e+00 0.00e+00   (in_features 27776)
+
+## k11E_ours_aug_zoff  matcher_init=None gate_init=None corr=None z_source=None readout_gate_input=None
+  gate last layer: |W| = 0.000e+00 (init 0), b = -2.0000 (init -2.0000) -> sigmoid(b) = 0.1192
+  a_1 = +1.0000
+  a_2 = +1.0000
+  matcher.blocks.0.cross.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.0.ffn.fc1.weight: |W| = 2.263e+01
+  matcher.blocks.0.ffn.fc2.weight: |W| = 0.000e+00
+  matcher.blocks.0.self_k.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.0.self_q.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.1.cross.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.1.ffn.fc1.weight: |W| = 2.265e+01
+  matcher.blocks.1.ffn.fc2.weight: |W| = 0.000e+00
+  matcher.blocks.1.self_k.out_proj.weight: |W| = 0.000e+00
+  matcher.blocks.1.self_q.out_proj.weight: |W| = 0.000e+00
+  cond cols mid0, mean column norm of the last 20 x 768 blocks (left -> right = ... -> last):
+    4.31e-01 2.73e-01 3.51e-01 3.00e-01 3.11e-01 3.17e-01 0.00e+00 0.00e+00 0.00e+00 0.00e+00 2.24e-01 2.62e-01 2.59e-01 3.36e-01 2.37e-01 1.25e-01 1.38e-01 0.00e+00 0.00e+00 0.00e+00   (in_features 27776)
+
