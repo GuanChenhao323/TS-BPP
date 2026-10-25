@@ -23,6 +23,7 @@
 |---|---|
 | 训练机 | 火山引擎 **0414**（8 × GPU）：`ssh guanchenhao@117.148.167.221`，再 `ssh -i ~/.ssh/id_a100_volc -p 22023 root@localhost` |
 | 不可用 | **1010 不是我们的机器**（2026-10-19 起），不要用；A100 是跳板机 |
+| A100 上的旧数据 | 2026-10-25 按用户要求迁到火山云：A100 独有的 35 GB（旧 conda 环境、旧评测 runs、audit、home 目录等，不含 SSH 密钥）在 `/data/guanchenhao/a100_migrated/{g1_guanchenhao, g2_ts_bpp, g3_home}/`（保留原相对路径）；A100 上已有备份的内容逐文件核对后删除（释放 515 GB）；未完全一致的 `ts_bpp/runs/k10p1b`、`ts_bpp/tmp` 保留在 A100。脚本：A100 `/data/guanchenhao/tmp/{migrate_to_volc.sh, verify_delete_a100.py}`，日志同目录 |
 | 环境 | `source /data/guanchenhao/ts_bpp/k7/env.sh`（设置 `$PY` `$RUNS` `$AUD` `$DATA` `$BPP_ROOT`） |
 | 根目录 | `/data/guanchenhao/ts_bpp`（= `/mnt/data/gch/data_guanchenhao/ts_bpp`，NAS / NFS） |
 | 训练 / 评测代码 | `/home/guanchenhao/BPP_cvpr_k111E`（= 本仓库 `cvpr27-v10` @ 8efa942 + 增广管线补丁 v3 + ksp9 补丁；补丁文件在 `k7/k11/aug_plumbing_v3.patch`、`aug_plumbing_ksp9.patch`） |
