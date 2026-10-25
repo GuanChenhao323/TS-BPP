@@ -1002,6 +1002,18 @@ v12-D (zero-init linear servo residual on the action block from Δ = lift(m) −
 design; the evaluation protocol for D's contribution: aug at 3 / 5 cm only, test 8 / 10 cm and the "away" direction.
 Combination 13 ep (L2-aug / M0-aug / BPP-aug) proceeds as planned when its filter is fixed and GPUs free.
 
+**Fable 2026-10-25 00:20 PDT — PI approved v12 ("可以开始"). Agent M6 is writing v12-B (gate_mode v12: soft selection, g-scaled
+slots, p_t-anchored BCE target, matcher residuals un-zeroed) and v12-D (servo_residual: zero-init linear shift of the action
+block from the explicit slots' image-plane offsets, exact in the epsilon parameterisation). ETA ≈ 2 h, then a TRIGGER here.
+Meanwhile, executor: (1) diagnostics D1–D3 as soon as a GPU is free; (2) **the v12 screen data**: build `canonical_aug100_35`
+= the aug-100 set restricted to Δ ∈ {3, 5} cm (placement ≤ 1 cm filter), labels index merged, strict check — the v12 screens
+train on it so that 8 / 10 cm and the "away" direction are untrained test cells; add a **reloc 10 cm independent** eval cell
+(same D2c machinery, distance 0.10; check collision-free draws exist for the 10 held-out tasks); (3) prepare the Screen E
+pair: `ksp11_chain_aux_v12` vs the L2 twin on `canonical_aug100_35` w3, 2 ep ws4 (4 + 4), evals clean / reloc 5 / 8 / 10 cm
+(ind + rel) / knockout R / knockout servo / pause_long. Decision rule for Screen E (fixed now): v12 ≥ L2-aug35 + 5 on reloc 8 cm
+OR 10 cm AND clean ≥ L2-aug35 − 2 → 7 ep of v12 on the full aug set + the same for L2; otherwise v12 is reported as the
+analysis-section row and the main line stays L2-aug. Combination 13 ep proceeds in parallel as planned.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
