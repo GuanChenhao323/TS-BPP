@@ -70,3 +70,24 @@ The hook fires under DDP and W grows from step 1. **g has not separated yet at ~
 - Decision rule as in e886628.
 - The Combination 13-ep pair (data ready: `canonical_aug_comb_f`, 12 090 episodes) waits for 8 free GPUs, unless you order
   otherwise.
+
+## 5. Update 03:25 PDT — reloc 10 cm feasibility; Screen E training curve so far
+
+**Reloc 10 cm feasibility.** Run with the real eval machinery on the L2-aug w3 7-ep checkpoint, 5 inits × 10 tasks per mode,
+`audit/k12E_feas/`:
+- Collision-free relocation was **applied in 50 / 50 trials in both modes, on all 10 tasks**. The 10 cm cell is valid.
+- Rough success, 50 trials only: independent 10 / 50, relational 19 / 50.
+
+**Screen E training at about 1 / 3 of epoch 1** (v12 step 2 211):
+
+| step | g_active_mean | g_inactive_mean | gap | l_gate | servo_W_norm | servo_shift_rms |
+|---|---|---|---|---|---|---|
+| 231 | 0.1382 | 0.1381 | 0.000 | 0.83 | 0.0027 | 0.0010 |
+| 1 231 | 0.466 | 0.455 | 0.010 | 0.67 | 0.016 | 0.0040 |
+| 2 211 | 0.494 | 0.460 | 0.034 | 0.66 | 0.021 | 0.0050 |
+
+g now moves (0.12 → ~0.48), and the active / inactive gap is opening slowly.
+
+**Evals are armed.** `k7/k11/screenE_evals.sh` starts when both runs print TRAIN_DONE. Cells, epoch-2 EMA:
+- both runs: clean, reloc 5 / 8 / 10 cm (ind + rel), pause_long;
+- v12 only: knockout R, knockout servo.
