@@ -5,6 +5,8 @@ As ksp10.warmstart, plus the v11 modules: new keys under `obs_encoder.ksp11_slow
 checkpoint has none of them) may be missing; the U-Net (`model.*`) tensors whose shape changed because the global cond
 grew (22 x D -> (22 + K_s + 2 explicit_max) x D) keep their fresh init. The DINO weights must NOT come from the Stage 0
 checkpoint: a missing-key list that contains them is the expected outcome and the loaded model keeps the file's weights.
+v12 (brief M6): the servo head of servo_residual on lives at obs_encoder.ksp11_slow.servo.W.* - covered by the
+ksp11_slow prefix (zero-initialised, never in a Stage 0 checkpoint); every U-Net key keeps its name (no wrapper).
 """
 
 from __future__ import annotations

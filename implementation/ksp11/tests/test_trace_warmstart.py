@@ -85,3 +85,13 @@ def test_warm_start_key_rules():
     st, rs = W.split_warm_start_keys({'model.a': np.zeros((2, 3)), 'b': np.zeros(4)},
                                      {'model.a': np.zeros((2, 5)), 'b': np.zeros(4)})
     assert rs == ['model.a'] and set(st) == {'b'}
+
+
+def test_warm_start_accepts_the_v12_servo_keys():
+    """v12 servo_residual on (brief M6): W lives at obs_encoder.ksp11_slow.servo.W.* - new keys the Stage 0 warm start
+    accepts as missing (counted under ksp11_slow); a servo outside the slow pathway (e.g. a renamed U-Net) would not be."""
+    servo = ['obs_encoder.ksp11_slow.servo.W.weight', 'obs_encoder.ksp11_slow.servo.W.bias']
+    W.check_ksp11_keys(servo, [], [], 'fixed')
+    assert W.new_key_counts(servo)['ksp11_slow'] == 2
+    with pytest.raises(ValueError, match='lacks'):
+        W.check_ksp11_keys(['model.servo.W.weight'], [], [], 'fixed')

@@ -34,7 +34,8 @@ Budget: every frame of a prompt is pooled 14 x 14 -> 7 x 7 when the total key-fr
 exceeds patch_budget (all-or-nothing per prompt).
 Also: the numpy twins of the 2-D sinusoidal PE, the patch centres, the explicit-slot selection rule, and the fixed-size
 ksp11_kf event block shared by the training dataset and the evaluation accessor; v11.2 (readout_offset) the numpy twins
-of the readout's Fourier features and of the end-effector offset block (fourier2d_np, offset_features_np).
+of the readout's Fourier features and of the end-effector offset block (fourier2d_np, offset_features_np); v12 (brief
+M6) the soft slot selection, the gate target / loss, the servo features phi and the epsilon coefficient.
 """
 
 from __future__ import annotations
@@ -686,6 +687,122 @@ def select_explicit_np(kinds, kappa, g, r, eps: float = 1e-8):
 # ------------------------------------------------------------------------------------------------ v11.1 correspondence
 # The explicit path's candidates (spec §2.9): the four explicit kinds (one slot each) + the random controls (the random
 # summary slot, kappa-weighted). first / last never reach a slot, so they get no correspondence.     # FABLE-REVIEW
+# ------------------------------------------------------------------------------------------------ v12 (brief M6)
+GATE_TARGET_RADIUS = 1.0               # v12 Part B: y = 1 iff |p_c - p_t| <= 1 (world coordinates)    # FABLE-REVIEW
+SERVO_PER_KIND = 5                     # v12 Part D phi per explicit kind: [dx, dy, |d|, kappa, valid]
+SERVO_PHI_DIM = len(EXPLICIT_KINDS) * SERVO_PER_KIND + 2          # + frac(p_t) + e_valid = 22
+
+
+def _softmax_np(x, axis=-1):
+    z = x - np.max(x, axis=axis, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(axis=axis, keepdims=True)
+
+
+def select_explicit_soft_np(kinds, kappa, g, r, tau: float, eps: float = 1e-8):
+    """Numpy twin of matcher.select_explicit_soft (v12 Part B): per explicit kind the weights w = softmax over the kind's
+    candidates of kappa g / tau and the slot sum_c w_c g_c r_c (the g factor puts g on R's graph); chosen = the argmax
+    (as select_explicit_np); the random summary slot unchanged. -> (slots (B, 5, D), valid (B, 5), chosen (B, 4),
+    weights (B, 4, C): w on the kind's candidates, 0 elsewhere and for an absent kind). tau -> 0: slot -> g_best r_best
+    (= the v11 slot scaled by its g) and weights -> one-hot(chosen) (exact ties excepted)."""
+    kinds = np.asarray(kinds, np.int64).reshape(-1)
+    kappa = np.asarray(kappa, np.float64)
+    g = np.asarray(g, np.float64).reshape(-1)
+    r = np.asarray(r, np.float64)
+    slots, valid, chosen = select_explicit_np(kinds, kappa, g, r, eps)
+    B, C = kappa.shape
+    W = np.zeros((B, len(EXPLICIT_KINDS), C))
+    score = kappa * g[None]
+    for j, name in enumerate(EXPLICIT_KINDS):
+        idx = np.flatnonzero(kinds == type_index(name))
+        if not len(idx):
+            continue
+        w = _softmax_np(score[:, idx] / float(tau), axis=1)                    # (B, n_k)
+        W[:, j, idx] = w
+        slots[:, j] = ((w * g[idx][None])[..., None] * r[:, idx]).sum(1)
+    return slots, valid, chosen, W
+
+
+def selection_weights_np(chosen, C: int) -> np.ndarray:
+    """One-hot selection weights (B, 4, C) of the v11 argmax rule (chosen (B, 4), -1 = absent kind -> a zero row)."""
+    ch = np.asarray(chosen, np.int64)
+    B = ch.shape[0]
+    W = np.zeros((B, ch.shape[1], int(C)))
+    b, k = np.nonzero(ch >= 0)
+    W[b, k, ch[b, k]] = 1.0
+    return W
+
+
+def gate_targets_np(kinds, p_c, p_t, radius: float = GATE_TARGET_RADIUS):
+    """v12 Part B gate target (no labels): kinds (C,), p_c (C,) the candidates' world coordinates (k + rho, the RoPE
+    coordinate), p_t (B,) the world layer's progress of the current rows (loc['p_t_used'], same coordinates) ->
+    (y (B, C) float, 1 iff |p_c - p_t| <= radius, explicit (C,) bool = the candidates of EXPLICIT_KINDS, the only ones
+    the loss averages over).                                                                        # FABLE-REVIEW"""
+    kinds = np.asarray(kinds, np.int64).reshape(-1)
+    pc = np.asarray(p_c, np.float64).reshape(-1)
+    pt = np.asarray(p_t, np.float64).reshape(-1)
+    y = (np.abs(pc[None, :] - pt[:, None]) <= float(radius)).astype(np.float64)
+    explicit = np.isin(kinds, [type_index(k) for k in EXPLICIT_KINDS])
+    return y, explicit
+
+
+def gate_loss_np(g, kinds, p_c, p_t, radius: float = GATE_TARGET_RADIUS, eps: float = 1e-12):
+    """Numpy twin of the encoder's L_gate: mean over the explicit candidates x the current rows of BCE(g_c, y_bc) (g per
+    prompt (C,), broadcast over the rows) -> (l_gate, g_active_mean (mean g over the y = 1 entries, None if none),
+    g_inactive_mean); (0.0, None, None) without any explicit candidate."""
+    y, ex = gate_targets_np(kinds, p_c, p_t, radius)
+    if not ex.any():
+        return 0.0, None, None
+    gg = np.broadcast_to(np.asarray(g, np.float64).reshape(-1)[ex][None], y[:, ex].shape)
+    yy = y[:, ex]
+    gc = np.clip(gg, eps, 1.0 - eps)
+    bce = -(yy * np.log(gc) + (1.0 - yy) * np.log(1.0 - gc))
+    act = float(gg[yy > 0].mean()) if (yy > 0).any() else None
+    ina = float(gg[yy == 0].mean()) if (yy == 0).any() else None
+    return float(bce.mean()), act, ina
+
+
+def servo_features_np(sel_w, kappa, m_soft, e=None, e_valid=None, p_t=None) -> np.ndarray:
+    """Numpy twin of matcher.servo_features (v12 Part D): sel_w (B, 4, C_e) selection weights of the agentview explicit
+    candidates (soft under gate_mode v12, one-hot argmax under v11), kappa (B, C_e), m_soft (B, C_e, 2), e (B, 2) the end
+    effector in the same corr coordinates (None: no e), e_valid (B,) or None (= finite e), p_t (B,) or None ->
+    phi (B, 22) = per kind k [m_k - e (2); |m_k - e|; kappa_k; valid_k] with m_k = sum_c w_kc m_c, kappa_k = sum_c w_kc
+    kappa_c, valid_k = (the kind has a candidate) & e valid (an invalid kind: all 5 zeros), then [frac(p_t); e_valid]."""
+    W = np.asarray(sel_w, np.float64)
+    B = W.shape[0]
+    K = W.shape[1]
+    phi = np.zeros((B, SERVO_PHI_DIM))
+    if e is None:
+        ok = np.zeros(B, bool)
+        e = np.zeros((B, 2))
+    else:
+        e = np.asarray(e, np.float64).reshape(B, 2)
+        ok = np.isfinite(e).all(-1) & (np.ones(B, bool) if e_valid is None else np.asarray(e_valid, bool).reshape(B))
+        e = np.where(ok[:, None], e, 0.0)
+    if W.shape[-1]:
+        kap = np.asarray(kappa, np.float64)
+        m = np.asarray(m_soft, np.float64)
+        mk = np.einsum('bkc,bcd->bkd', W, m)                                   # (B, 4, 2)
+        kk = np.einsum('bkc,bc->bk', W, kap)                                   # (B, 4)
+        present = W.sum(-1) > 0
+        v = present & ok[:, None]
+        d = (mk - e[:, None]) * v[..., None]
+        blk = np.concatenate([d, np.linalg.norm(d, axis=-1, keepdims=True), (kk * v)[..., None],
+                              v[..., None].astype(np.float64)], -1)            # (B, 4, 5)
+        phi[:, :K * SERVO_PER_KIND] = blk.reshape(B, -1)
+    if p_t is not None:
+        phi[:, -2] = frac(np.asarray(p_t, np.float64).reshape(B))
+    phi[:, -1] = ok.astype(np.float64)
+    return phi
+
+
+def servo_coef_np(alphas_cumprod, t) -> np.ndarray:
+    """v12 Part D epsilon coefficient sqrt(abar_t) / sqrt(1 - abar_t): with eps' = eps - coef(t) s the implied
+    x0 = (x_t - sqrt(1 - abar) eps') / sqrt(abar) moves by exactly +s."""
+    a = np.asarray(alphas_cumprod, np.float64)[np.asarray(t, np.int64)]
+    return np.sqrt(a) / np.sqrt(1.0 - a)
+
+
 CORR_KINDS = EXPLICIT_KINDS + ('random',)
 HEAT_GRID = 7                           # heat49: q pooled to 7 x 7
 CORR_LOSS_EPS = 1e-6                    # -log(q_u* / kappa + 1e-6)
@@ -979,4 +1096,6 @@ __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 
            'patch_centres', 'sinusoidal_2d_np', 'frac', 'select_explicit_np', 'CORR_KINDS', 'HEAT_GRID',
            'CORR_LOSS_EPS', 'TRANSIT_MIN_DISP', 'corr_order', 'omega_np', 'dual_softmax_q_np', 'corr_stats_np',
            'aux_loss_np', 'FOURIER_FREQS', 'OFFSET_FEATURES', 'fourier2d_np', 'offset_features_np', 'transit_object',
-           'candidate_objects', 'seed_from_uid', 'rng_from_seed', 'pack_events', 'unpack_events']
+           'candidate_objects', 'seed_from_uid', 'rng_from_seed', 'pack_events', 'unpack_events',
+           'GATE_TARGET_RADIUS', 'SERVO_PER_KIND', 'SERVO_PHI_DIM', 'select_explicit_soft_np', 'selection_weights_np',
+           'gate_targets_np', 'gate_loss_np', 'servo_features_np', 'servo_coef_np']
