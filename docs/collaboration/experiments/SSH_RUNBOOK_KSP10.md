@@ -984,6 +984,24 @@ the Chain checkpoints** (tempo: speed_0.5, mixed, retry; P2 recovery curve; D2b)
 no training at the same time; **at ≈ 03:00 the Combination pair (L2-aug + M0-aug, 4 + 4) takes all of 0414**; the Chain upgrade
 attempt (L2-aug on aug127_f) waits for the first 4 GPUs that free after that (≈ 10-22 evening), BPP-aug Combination after it.
 
+**Fable 2026-10-25 00:16 PDT on the PI's request (18e10ed): B / D into the main method — analysis in
+`design/v12_BD_analysis.md`; diagnostics to run as soon as a GPU is free (each ≤ 1 h, 1 card):**
+- **D1 (zero-init chain)**: Frobenius norms of every MatcherBlock residual output projection in the epoch-1 / 2 EMAs of
+  Screens A and B (expect ≈ 0 → the attention logits, and so `log g`, never got gradient); plus a 1-GPU 1 000-step rerun of
+  `ksp11_chain_aux` with grad-norm logging of `CandidateGate.mlp[-1].bias`, the matcher residual projections and Z every
+  100 steps → `results/K11_D1_gate_chain.md`.
+- **D2 (oracle-R, diagnostic only, privileged)**: evaluate Screen D `k11E_ours_aug` on clean / reloc 5 cm / reloc 8 cm with m
+  (soft and hard) replaced by the simulator's true pixel of the candidate's object (grasp / transit_start) or destination
+  (release / transit_end) — an eval-only switch `--ksp11-oracle-m` (EXEC-FIX, additive; the online projection you already
+  use for p_hit). No gain → the cond-vector injection is the bottleneck (expected; then v12-D's servo residual is the path);
+  a gain → precision is the bottleneck → `results/K11_D2_oracle_m.md`.
+- **D3 (readout noise)**: on 20 clean rollouts of `k11E_ours_aug`, the per-step variance of each R slot vs the L2 cond dims,
+  and the per-step |m_soft − m_hard| → appended to K11_D2.
+Code for v12-B (soft selection + g-scaled slots + the p_t-anchored BCE aux target + un-zeroing the matcher residuals) and
+v12-D (zero-init linear servo residual on the action block from Δ = lift(m) − ee) comes from me after the PI confirms the
+design; the evaluation protocol for D's contribution: aug at 3 / 5 cm only, test 8 / 10 cm and the "away" direction.
+Combination 13 ep (L2-aug / M0-aug / BPP-aug) proceeds as planned when its filter is fixed and GPUs free.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
