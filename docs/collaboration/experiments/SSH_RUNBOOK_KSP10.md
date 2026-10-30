@@ -1065,6 +1065,67 @@ the 0.06 m gripper threshold would call "open": a wide object — if > 10 %, say
 and the skipped-step reasons. Reading: mlp_pix R²_xy ≥ 0.5 and closed-phase cosine ≥ 0.6 → the servo premise holds; below → the
 screen still runs but we expect little from the servo.
 
+### Phase 1k — v13 code (TRIGGER; Fable 2026-10-30 03:03 PDT; agents M7 (v13) + M9 (paper figures); code = this merge of `cvpr27-v11` @ 3c6acd7; CPU 250 passed / 11 skipped;
+the torch paths and the new server test cases have NOT run anywhere; the feasibility study of 02:25 stays queued first if it has not run)
+What v13 is (design/v13_servo_design.md §3; worklog "M7 (v13)"): the slow path keeps only what Screens A–E showed to work —
+localisation (learned_aux, v11_1c footprints, R slots as Screen A) — and replaces the two parts that never became load-bearing:
+- **B → `kf_select: next`** (encoder key; default `argmax` = v11/v12): no learned gate. For each explicit kind the ACTIVE candidate is
+  the one with the smallest world coordinate p_c ≥ p_t − 0.25 (p_c = k + ρ of the candidate's chunk, p_t = the world layer's current
+  progress); ties → largest κ; none ahead → the last of its kind. WHEN selects WHICH. g is only logged.
+- **D → `servo_version: v13`** (default `v12` = Screen E's linear head): phase = raw gripper width (q0 − q1 of the last obs step)
+  < `servo_grip_thr` 0.06 m → closed. Active key state: open → the `next` grasp (fallback transit_start); closed → the `next` release
+  (fallback transit_end). φ (6) = [softened Δ/|Δ| (2), |Δ|, κ, valid, grip_closed] with Δ = m_soft(active) − e in the normalised corr
+  coordinates (e = labels `ksp11_ee_px` at train, the constant camera projection of ee_pos at eval; e no longer needs `readout_offset`).
+  s = MLP 6 → 32 (GELU) → 7, last layer zero-init (P7), module `obs_encoder.ksp11_slow.servo13.{fc1,fc2}` (4 new state-dict keys;
+  every `model.*` key unchanged; v12's `servo.W` absent under v13). **L_servo = mean_b ‖s_b − mean_h(normalised action chunk)_b‖²**,
+  train key `servo_weight` 1.0 — the direct regression gradient that v12's W never had.
+- **`servo_apply: input`** (new; default `output` = Screen E's hook): the shift enters as a forward PRE-hook, x_t ← x_t − √ᾱ_t · s, so
+  the U-Net denoises the residual a − s exactly (training: ε target unchanged because the residual's noise is the same ε; sampling:
+  DDIM on the residual, s added back once at the end). This removes the √ᾱ/√(1−ᾱ) amplification of the output-side ε shift (23.9× at
+  t = 0) that would have let a 0.1 servo error dominate the early denoising steps. Tests cover both identities; `clip_sample` note below.
+- **C → the lean slow path**: `matcher off` (new key; the matcher blocks are skipped and their parameters attached by the 0× trick for DDP),
+  `z_source off`, `readout_offset off`, `obs_dropout 0`, `gate_mode v11`, `explicit_readout on`. Configs: `ksp11_chain_aux_v13.yaml`,
+  `ksp11_chain_aux_v13_R0.yaml` (= v13 with `explicit_readout off`: the servo alone — not in this screen).
+Train-log keys: `l_servo`, `l_servo_zero` (predict-0 baseline), `l_servo_const` (best-constant baseline), `servo13_W_norm`,
+`servo_shift_rms`, `servo_gain` (‖s‖/‖target‖ on valid rows), `servo_closed_frac`, `servo_closed_cmd_agree` (phase vs the demo's
+gripper command), `servo_eps_rms`, `servo_phi_valid_frac`. Trace keys (for the figures): `ksp11_servo_phi` (B, 6), `ksp11_servo_shift`,
+`ksp11_servo_active` (B,) candidate index (−1 invalid), `ksp11_servo_closed` (B,).
+Steps (0414; the Combination 13-ep pair, if running, finishes first — the screen takes the first 8 free GPUs):
+1. Pull `cvpr27-v10`; server tests `pytest -q implementation/ksp11/tests/test_ksp11_server.py -k "v13 or servo or next or matcher or
+   every_shipped or knockout or warm_start or optimizer"`, then the whole file, then `pytest -q implementation/ksp11/tests/test_figs.py`
+   (22 passed with h5py). EXEC-FIX policy for engineering bugs (import paths, dtype, device); anything in `select_next_np`,
+   `servo_features_v13`, `ServoHead13`, `servo_loss`, the pre-hook or `apply_servo_shift` is method code → report, do not change.
+2. Re-apply the EXEC-FIX that adds `servo` to `--ksp11-knockout` in `tools/ksp/eval_run.py` if it was lost (the encoder/policy side zeroes
+   the shift at eval under knockout servo; under `servo_apply input` the pre-hook is what gets zeroed — check the test).
+3. DDP smoke (2 GPUs, 30 steps) of `ksp11_chain_aux_v13` AND `ksp11_chain_aux_v13_R0`: no unused-parameter error; `warm_start.json`
+   lists exactly the 4 `servo13` keys as missing; `validate_optimizer_parameters` passes; `servo_closed_frac` ≈ the fraction of
+   closed-gripper rows (sanity: 0.3–0.6 on Chain) and `servo_closed_cmd_agree` ≥ 0.9 (if < 0.8 the raw-width threshold is wrong —
+   report the width histogram, do not retune); after ~200 steps `l_servo` < `l_servo_zero` and `servo13_W_norm` > 0.
+4. **Screen F13** on `canonical_aug100_35` (w3, aug_query_frac / aug_prompt_frac 0.5 as Screen E): `ksp11_chain_aux_v13` vs the L2 twin
+   `ksp11_L2_regression`, 4 + 4 GPUs, ws4, 2 ep of the 7-ep schedule, seed 0, v92c Chain Stage 0 warm start; preparation = Screen E's
+   lines (K11_P1j_screen_E.md / K11_REPRODUCE.md §3.4 + §3.5) with `--config ksp11_chain_aux_v13`, `--labels-root $AUD/k11_labels/chain_train
+   --corr-camera $AUD/k11_labels/cam_agentview_chain.npz`, the `canonical_aug100_35` aug roots, `--aug-task-weight 3`. At eval e is the constant-camera
+   projection of the proprioceptive ee_pos by construction (labels count in training mode only) — no privileged input; eval flags as Screen E. Evals (500 trials
+   per cell as always): clean / reloc 5, 8, 10 cm (independent AND relational) / direction split at 8 cm / P2 8 cm / pause_long /
+   knockout servo (v13) / knockout R (v13). Report `results/K11_P1k_screen_F13.md` with the train curves of `l_servo` vs `l_servo_zero`
+   vs `l_servo_const`, `servo13_W_norm`, `servo_shift_rms`, `servo_gain`, `servo_closed_frac` / `servo_closed_cmd_agree`,
+   `servo_eps_rms`, `l_diff` (v13 vs L2), and the per-task table.
+5. Decision rule (unchanged from 01:40): v13 ≥ L2 + 5 on reloc 8 cm OR 10 cm (either mode) AND clean ≥ L2 − 2 AND knockout servo ≥ 5
+   below v13 at 8 cm → 7 ep of v13 on the full aug set (`canonical_aug_comb_f` / the 7-ep mix of K11_7ep_aug, same as L2-aug w3);
+   otherwise v13 is the analysis-section row and the paper's main model stays L2-aug. Single seed (PI 10-30).
+6. Figures (M9, `tools/ksp11/figs/paper_figs.py`; worklog "M9", CLI lines there): run `reloc`, `direction`, `tempo` now on the 7-ep
+   JSONs → `$AUD/paper_figs/`; `progress` on one L2-aug vs BPP-aug trial pair (same task / init, reloc 5 cm); `aug` on one 8 cm child;
+   `corr` after F13 on a v13 trial (needs the heat file of that cell). Report `pdffonts` (no Type 3) and the printed counts in
+   `results/K11_paper_figs.md`; attach the pngs under `results/figs/paper/`.
+Known risks (M7): (a) the servo target includes the end padding of BPP's action window (repeated last action) — same as the diffusion
+target, fine; (b) a trivial constant can explain part of L_servo (that is what `l_servo_const` is for — the servo is "learning something"
+only if `l_servo` falls clearly below it); (c) `clip_sample` (BPP: True) clamps the scheduler's predicted x0 = residual + s, i.e. the
+ACTION, to [−1, 1] (equivalently the residual to [−1 − s, 1 − s]) — the final sample is always a clamped action; training never clamps;
+the identity "residual chain + s" holds exactly except on steps where the clamp bites (report `servo_shift_rms` at eval); (d) the gripper
+threshold 0.06 m on the raw width — the feasibility study's `in_hold_open_frac` says whether a wide object breaks the phase rule;
+(e) the sampler starts at x_T ~ N(0, I) = the residual chain's z_T = x_T − 0.124·s (ᾱ_45 = 0.0155): the same first-step mismatch
+as BPP's own chain, nothing worse.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
