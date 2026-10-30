@@ -1,0 +1,632 @@
+{
+ "cells": {
+  "k13F_v13/clean": {
+   "mean": 0.446,
+   "lo": 0.406,
+   "hi": 0.486,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 223,
+   "trials": 500
+  },
+  "k13F_v13/reloc_0.05": {
+   "mean": 0.222,
+   "lo": 0.188,
+   "hi": 0.256,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 111,
+   "trials": 500
+  },
+  "k13F_v13/reloc_0.08": {
+   "mean": 0.118,
+   "lo": 0.094,
+   "hi": 0.142,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 59,
+   "trials": 500
+  },
+  "k13F_v13/reloc_0.10": {
+   "mean": 0.058,
+   "lo": 0.04,
+   "hi": 0.076,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 29,
+   "trials": 500
+  },
+  "k13F_v13/reloc_0.05_rel": {
+   "mean": 0.28,
+   "lo": 0.244,
+   "hi": 0.316,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 140,
+   "trials": 500
+  },
+  "k13F_v13/reloc_0.08_rel": {
+   "mean": 0.172,
+   "lo": 0.142,
+   "hi": 0.202,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 86,
+   "trials": 500
+  },
+  "k13F_v13/reloc_0.10_rel": {
+   "mean": 0.1,
+   "lo": 0.076,
+   "hi": 0.124,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 50,
+   "trials": 500
+  },
+  "k13F_v13/P2": {
+   "mean": 0.174,
+   "lo": 0.144,
+   "hi": 0.206,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 87,
+   "trials": 500
+  },
+  "k13F_v13/pause_long": {
+   "mean": 0.436,
+   "lo": 0.396,
+   "hi": 0.476,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 218,
+   "trials": 500
+  },
+  "k13F_v13/knockout_servo": {
+   "mean": 0.0,
+   "lo": 0.0,
+   "hi": 0.0,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 0,
+   "trials": 500
+  },
+  "k13F_v13/knockout_R": {
+   "mean": 0.204,
+   "lo": 0.174,
+   "hi": 0.236,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 102,
+   "trials": 500
+  },
+  "k13F_v13/knockout_servo_reloc_0.08": {
+   "mean": 0.0,
+   "lo": 0.0,
+   "hi": 0.0,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 0,
+   "trials": 500
+  },
+  "k13F_l2/clean": {
+   "mean": 0.616,
+   "lo": 0.576,
+   "hi": 0.656,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 308,
+   "trials": 500
+  },
+  "k13F_l2/reloc_0.05": {
+   "mean": 0.35,
+   "lo": 0.31,
+   "hi": 0.39,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 175,
+   "trials": 500
+  },
+  "k13F_l2/reloc_0.08": {
+   "mean": 0.12,
+   "lo": 0.094,
+   "hi": 0.146,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 60,
+   "trials": 500
+  },
+  "k13F_l2/reloc_0.10": {
+   "mean": 0.052,
+   "lo": 0.034,
+   "hi": 0.07,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 26,
+   "trials": 500
+  },
+  "k13F_l2/reloc_0.05_rel": {
+   "mean": 0.414,
+   "lo": 0.374,
+   "hi": 0.454,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 207,
+   "trials": 500
+  },
+  "k13F_l2/reloc_0.08_rel": {
+   "mean": 0.208,
+   "lo": 0.176,
+   "hi": 0.24,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 104,
+   "trials": 500
+  },
+  "k13F_l2/reloc_0.10_rel": {
+   "mean": 0.136,
+   "lo": 0.108,
+   "hi": 0.164,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 68,
+   "trials": 500
+  },
+  "k13F_l2/P2": {
+   "mean": 0.212,
+   "lo": 0.18,
+   "hi": 0.244,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 106,
+   "trials": 500
+  },
+  "k13F_l2/pause_long": {
+   "mean": 0.602,
+   "lo": 0.564,
+   "hi": 0.64,
+   "n": 500,
+   "n_boot": 10000,
+   "stratified": true,
+   "successes": 301,
+   "trials": 500
+  }
+ },
+ "direction": {
+  "k13F_v13/reloc_0.05": {
+   "toward": {
+    "n": 108,
+    "success": 26.9
+   },
+   "all": {
+    "n": 500,
+    "success": 22.2
+   },
+   "sideways": {
+    "n": 289,
+    "success": 22.5
+   },
+   "away": {
+    "n": 103,
+    "success": 16.5
+   }
+  },
+  "k13F_v13/reloc_0.08": {
+   "toward": {
+    "n": 92,
+    "success": 21.7
+   },
+   "all": {
+    "n": 500,
+    "success": 11.8
+   },
+   "sideways": {
+    "n": 300,
+    "success": 12.7
+   },
+   "away": {
+    "n": 108,
+    "success": 0.9
+   }
+  },
+  "k13F_v13/reloc_0.10": {
+   "toward": {
+    "n": 91,
+    "success": 11.0
+   },
+   "all": {
+    "n": 500,
+    "success": 5.8
+   },
+   "sideways": {
+    "n": 274,
+    "success": 6.6
+   },
+   "away": {
+    "n": 135,
+    "success": 0.7
+   }
+  },
+  "k13F_v13/reloc_0.05_rel": {
+   "toward": {
+    "n": 112,
+    "success": 29.5
+   },
+   "all": {
+    "n": 500,
+    "success": 28.0
+   },
+   "sideways": {
+    "n": 291,
+    "success": 28.5
+   },
+   "away": {
+    "n": 97,
+    "success": 24.7
+   }
+  },
+  "k13F_v13/reloc_0.08_rel": {
+   "toward": {
+    "n": 96,
+    "success": 19.8
+   },
+   "all": {
+    "n": 500,
+    "success": 17.2
+   },
+   "sideways": {
+    "n": 303,
+    "success": 19.1
+   },
+   "away": {
+    "n": 101,
+    "success": 8.9
+   }
+  },
+  "k13F_v13/reloc_0.10_rel": {
+   "toward": {
+    "n": 89,
+    "success": 10.1
+   },
+   "all": {
+    "n": 500,
+    "success": 10.0
+   },
+   "sideways": {
+    "n": 270,
+    "success": 13.0
+   },
+   "away": {
+    "n": 141,
+    "success": 4.3
+   }
+  },
+  "k13F_l2/reloc_0.05": {
+   "toward": {
+    "n": 108,
+    "success": 43.5
+   },
+   "all": {
+    "n": 500,
+    "success": 35.0
+   },
+   "sideways": {
+    "n": 289,
+    "success": 34.9
+   },
+   "away": {
+    "n": 103,
+    "success": 26.2
+   }
+  },
+  "k13F_l2/reloc_0.08": {
+   "toward": {
+    "n": 92,
+    "success": 22.8
+   },
+   "all": {
+    "n": 500,
+    "success": 12.0
+   },
+   "sideways": {
+    "n": 300,
+    "success": 11.7
+   },
+   "away": {
+    "n": 108,
+    "success": 3.7
+   }
+  },
+  "k13F_l2/reloc_0.10": {
+   "toward": {
+    "n": 91,
+    "success": 12.1
+   },
+   "all": {
+    "n": 500,
+    "success": 5.2
+   },
+   "sideways": {
+    "n": 274,
+    "success": 5.1
+   },
+   "away": {
+    "n": 135,
+    "success": 0.7
+   }
+  },
+  "k13F_l2/reloc_0.05_rel": {
+   "toward": {
+    "n": 112,
+    "success": 48.2
+   },
+   "all": {
+    "n": 500,
+    "success": 41.4
+   },
+   "sideways": {
+    "n": 291,
+    "success": 38.1
+   },
+   "away": {
+    "n": 97,
+    "success": 43.3
+   }
+  },
+  "k13F_l2/reloc_0.08_rel": {
+   "toward": {
+    "n": 96,
+    "success": 30.2
+   },
+   "all": {
+    "n": 500,
+    "success": 20.8
+   },
+   "sideways": {
+    "n": 303,
+    "success": 20.1
+   },
+   "away": {
+    "n": 101,
+    "success": 13.9
+   }
+  },
+  "k13F_l2/reloc_0.10_rel": {
+   "toward": {
+    "n": 89,
+    "success": 18.0
+   },
+   "all": {
+    "n": 500,
+    "success": 13.6
+   },
+   "sideways": {
+    "n": 270,
+    "success": 14.4
+   },
+   "away": {
+    "n": 141,
+    "success": 9.2
+   }
+  }
+ },
+ "per_task": {
+  "k13F_v13/clean": {
+   "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 50.0,
+   "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 44.0,
+   "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 18.0,
+   "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 22.0,
+   "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 50.0,
+   "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 54.0,
+   "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 44.0,
+   "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 58.0,
+   "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 36.0,
+   "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 70.0
+  },
+  "k13F_v13/reloc_0.05": {
+   "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 10.0,
+   "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 26.0,
+   "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 8.0,
+   "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 8.0,
+   "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 20.0,
+   "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 30.0,
+   "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 18.0,
+   "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 30.0,
+   "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 12.0,
+   "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 60.0
+  },
+  "k13F_v13/reloc_0.08": {
+   "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 0.0,
+   "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 34.0,
+   "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 2.0,
+   "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 0.0,
+   "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 2.0,
+   "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 8.0,
+   "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 0.0,
+   "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 22.0,
+   "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 2.0,
+   "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 48.0
+  },
+  "k13F_l2/clean": {
+   "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 74.0,
+   "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 66.0,
+   "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 16.0,
+   "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 48.0,
+   "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 72.0,
+   "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 54.0,
+   "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 66.0,
+   "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 68.0,
+   "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 58.0,
+   "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 94.0
+  },
+  "k13F_l2/reloc_0.05": {
+   "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 30.0,
+   "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 56.0,
+   "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 4.0,
+   "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 18.0,
+   "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 38.0,
+   "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 34.0,
+   "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 22.0,
+   "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 46.0,
+   "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 32.0,
+   "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 70.0
+  },
+  "k13F_l2/reloc_0.08": {
+   "open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove": 8.0,
+   "open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet": 32.0,
+   "push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate": 0.0,
+   "put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl": 6.0,
+   "put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate": 10.0,
+   "put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese": 4.0,
+   "put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl": 0.0,
+   "put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove": 10.0,
+   "put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet": 4.0,
+   "turn_on_the_stove_and_then_put_the_bowl_on_the_stove": 46.0
+  }
+ },
+ "train": {
+  "k13F_v13": {
+   "0-1000": {
+    "l_diff": 0.2239,
+    "l_servo": 2.608,
+    "l_servo_zero": 3.0696,
+    "l_servo_const": 1.0206,
+    "servo13_W_norm": 0.1646,
+    "servo_shift_rms": 0.0594,
+    "servo_gain": 0.1071,
+    "servo_closed_frac": 0.4706,
+    "servo_closed_cmd_agree": 0.9199,
+    "servo_eps_rms": null
+   },
+   "1000-3000": {
+    "l_diff": 0.041,
+    "l_servo": 0.7308,
+    "l_servo_zero": 3.0623,
+    "l_servo_const": 1.0229,
+    "servo13_W_norm": 1.0596,
+    "servo_shift_rms": 0.4532,
+    "servo_gain": 0.8221,
+    "servo_closed_frac": 0.4943,
+    "servo_closed_cmd_agree": 0.9168,
+    "servo_eps_rms": null
+   },
+   "3000-6531": {
+    "l_diff": 0.0275,
+    "l_servo": 0.5464,
+    "l_servo_zero": 3.0516,
+    "l_servo_const": 1.0184,
+    "servo13_W_norm": 1.459,
+    "servo_shift_rms": 0.5005,
+    "servo_gain": 0.9107,
+    "servo_closed_frac": 0.4914,
+    "servo_closed_cmd_agree": 0.9182,
+    "servo_eps_rms": null
+   },
+   "6531-9800": {
+    "l_diff": 0.0244,
+    "l_servo": 0.4947,
+    "l_servo_zero": 3.0628,
+    "l_servo_const": 1.0318,
+    "servo13_W_norm": 1.8508,
+    "servo_shift_rms": 0.504,
+    "servo_gain": 0.9145,
+    "servo_closed_frac": 0.4832,
+    "servo_closed_cmd_agree": 0.9183,
+    "servo_eps_rms": null
+   },
+   "9800-13062": {
+    "l_diff": 0.0229,
+    "l_servo": 0.425,
+    "l_servo_zero": 3.0542,
+    "l_servo_const": 1.0146,
+    "servo13_W_norm": 2.1061,
+    "servo_shift_rms": 0.5091,
+    "servo_gain": 0.9238,
+    "servo_closed_frac": 0.4782,
+    "servo_closed_cmd_agree": 0.9206,
+    "servo_eps_rms": null
+   }
+  },
+  "k13F_l2": {
+   "0-1000": {
+    "l_diff": 0.2249,
+    "l_servo": null,
+    "l_servo_zero": null,
+    "l_servo_const": null,
+    "servo13_W_norm": null,
+    "servo_shift_rms": null,
+    "servo_gain": null,
+    "servo_closed_frac": null,
+    "servo_closed_cmd_agree": null,
+    "servo_eps_rms": null
+   },
+   "1000-3000": {
+    "l_diff": 0.0372,
+    "l_servo": null,
+    "l_servo_zero": null,
+    "l_servo_const": null,
+    "servo13_W_norm": null,
+    "servo_shift_rms": null,
+    "servo_gain": null,
+    "servo_closed_frac": null,
+    "servo_closed_cmd_agree": null,
+    "servo_eps_rms": null
+   },
+   "3000-6531": {
+    "l_diff": 0.0242,
+    "l_servo": null,
+    "l_servo_zero": null,
+    "l_servo_const": null,
+    "servo13_W_norm": null,
+    "servo_shift_rms": null,
+    "servo_gain": null,
+    "servo_closed_frac": null,
+    "servo_closed_cmd_agree": null,
+    "servo_eps_rms": null
+   },
+   "6531-9800": {
+    "l_diff": 0.0217,
+    "l_servo": null,
+    "l_servo_zero": null,
+    "l_servo_const": null,
+    "servo13_W_norm": null,
+    "servo_shift_rms": null,
+    "servo_gain": null,
+    "servo_closed_frac": null,
+    "servo_closed_cmd_agree": null,
+    "servo_eps_rms": null
+   },
+   "9800-13062": {
+    "l_diff": 0.02,
+    "l_servo": null,
+    "l_servo_zero": null,
+    "l_servo_const": null,
+    "servo13_W_norm": null,
+    "servo_shift_rms": null,
+    "servo_gain": null,
+    "servo_closed_frac": null,
+    "servo_closed_cmd_agree": null,
+    "servo_eps_rms": null
+   }
+  }
+ }
+}

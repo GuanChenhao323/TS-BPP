@@ -101,3 +101,12 @@ BPP-aug w3 vs BPP 7 ep: clean −3.4, 3 cm −3.4, 5 cm +9.4, 8 cm +11.6, D2b �
 | v11.1b (hold-smeared footprint, destination) | 0.37 | 0.35 |
 | **v11.1c (run footprint inside the hold, destination)** — current default | **0.40** | **0.39** |
 | 448 px (v11.1 rule) | 0.30 | 0.25 |
+
+## 5. Chain 2-ep Screen F13 (2026-10-30; canonical_aug100_35, w3, ws4, seed 0; v13 as launched = servo_lr_scale 1.0) — K11_P1k_screen_F13
+
+| model | clean | ind 5 / 8 / 10 cm | rel 5 / 8 / 10 cm | P2 | pause_long | knockout servo / servo@8 cm / R |
+|---|---|---|---|---|---|---|
+| v13 (`k13F_v13`) | 44.6 | 22.2 / 11.8 / 5.8 | 28.0 / 17.2 / 10.0 | 17.4 | 43.6 | 0.0 / 0.0 / 20.4 |
+| L2 twin (`k13F_l2`) | 61.6 | 35.0 / 12.0 / 5.2 | 41.4 / 20.8 / 13.6 | 21.2 | 60.2 | — |
+
+Decision rule not met (8 / 10 cm ≤ L2 + 0.6, clean −17.0). knockout servo = 0 is structural under servo_apply input (the U-Net outputs the residual).
