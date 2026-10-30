@@ -1,7 +1,8 @@
 # v13 screen (Fable 2026-10-30 docs/collaboration/design/v13_servo_design.md §3, brief M7) = ksp11_chain with corr:
 # learned_aux, kf_select: next, servo_residual: on, servo_version: v13, servo_apply: input, z_source: off, matcher: off,
 # corr_camera: labels/cam_agentview.npz (= ksp11_chain_aux + those seven; readout_offset off, gate_mode v11, obs_dropout
-# 0.0 and train servo_weight 1.0 stay at the pinned defaults).
+# 0.0 and train servo_weight 1.0 stay at the pinned defaults; train servo_lr_scale: 20.0 = the servo head's own LR, Fable
+# 2026-10-30 after the Phase 1k DDP smoke: at the shared 5e-5 the zero-init head cannot reach the chunk-mean scale in 2 ep).
 # WHEN selects WHICH (Part B, kf_select next): per kind the explicit slot is the candidate next along the world layer's
 # progress p_t (deterministic; g leaves the selection and stays a logged diagnostic). WHERE enters the action (Part D,
 # servo v13): the gripper phase picks the active key state (open -> the next grasp, closed -> the next release); phi =
@@ -125,6 +126,7 @@ train:
                                    # tokens of BPP's observation encoder while training (0 = nothing installed)
   gate_weight: 0.1                 # v12 (brief M6): weight of the auxiliary gate loss L_gate (gate_mode v12 only)
   servo_weight: 1.0                # v13 (brief M7): weight of the servo head's regression loss L_servo (servo_version v13 only)
+  servo_lr_scale: 20.0  # Fable 2026-10-30 (Phase 1k smoke): the servo head's own LR x 20 (Adam moves <= lr per step; zero-init head)
 data:
   image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
   aug: {p_aug: 0.5}

@@ -240,8 +240,13 @@ DEFAULT_TRAIN11['gate_weight'] = 0.1
 # + v13 (brief M7 Part D) servo_weight: the weight of the servo head's regression loss L_servo (encoder servo_residual on
 # with servo_version v13 only; 0 = no L_servo in the loss, still logged)
 DEFAULT_TRAIN11['servo_weight'] = 1.0
-TRAIN11_KEYS = ('corr_weight', 'obs_dropout', 'gate_weight', 'servo_weight')   # the v11 train keys (KSP10Policy never
-                                                                                # sees them)
+# + servo_lr_scale (Fable 2026-10-30, after the Phase 1k DDP smoke: the zero-init head moved 0.010 in 250 steps - under Adam
+# a parameter moves <= lr per step, so at BPP's 5e-5 the head cannot reach the O(1) chunk-mean target within a 2-ep screen;
+# the ksp9 beta_lr_scale precedent): the LR multiplier of the v13 servo head's parameters (ksp11_slow.servo13.*) in BPP's
+# optimizer (KSP11Policy.get_optimizer: their own param groups at lr x servo_lr_scale, the decay rule unchanged). 1 = today.
+DEFAULT_TRAIN11['servo_lr_scale'] = 1.0
+TRAIN11_KEYS = ('corr_weight', 'obs_dropout', 'gate_weight', 'servo_weight',   # the v11 train keys (KSP10Policy never
+                'servo_lr_scale')                                               # sees them)
 
 SECOND_BATCH = dict(kf_candidates=('strided', 'learned top-k candidates (spec §4.4 "strided", second batch)'),
                     kf_cross_view=('on', 'cross-view correspondence (spec §2.3 "left as an ablation")'))
@@ -463,6 +468,11 @@ def resolve_train(user: Optional[dict] = None) -> dict:
     if not ok or float(sw) < 0.0:
         raise ValueError(f'ksp11_train.servo_weight must be a finite number >= 0, got {sw!r}')
     out['servo_weight'] = float(sw)
+    ls = extra.get('servo_lr_scale', DEFAULT_TRAIN11['servo_lr_scale'])
+    ok = not isinstance(ls, (bool, str)) and isinstance(ls, numbers.Real) and math.isfinite(float(ls))
+    if not ok or float(ls) <= 0.0:
+        raise ValueError(f'ksp11_train.servo_lr_scale must be a finite number > 0, got {ls!r}')
+    out['servo_lr_scale'] = float(ls)
     return out
 
 

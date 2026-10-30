@@ -1306,6 +1306,41 @@ class KSP11Policy(KSP10Policy):
     def servo_hook_installed(self) -> bool:
         return any(getattr(h, '__func__', None) is KSP11Policy._servo_hook for h in self.model._forward_hooks.values())
 
+    def get_optimizer(self, lr, weight_decay, **kwargs):
+        """BPP's optimizer (through ksp9's betas fix) with, under servo_version v13 and train servo_lr_scale != 1, the servo
+        head's parameters (obs_encoder.ksp11_slow.servo13.*) moved out of the encoder's groups into their own groups at lr x
+        servo_lr_scale (one per weight_decay value they had: the decay rule is unchanged). Fable 2026-10-30 (Phase 1k DDP
+        smoke: under Adam a parameter moves <= lr per step, so the zero-init head reached 0.010 in 250 steps at 5e-5 and
+        could not reach the O(1) chunk-mean target within a 2-ep screen; the ksp9 beta_lr_scale precedent). Done on the
+        fresh optimizer before any state exists and before BPP's workspace builds the LR scheduler (LambdaLR scales every
+        group's initial_lr, so warm-up / cosine apply to the servo groups too). servo_lr_scale 1 = BPP's optimizer exactly;
+        with the v13 servo off the key is ignored.                                                        # FABLE-REVIEW"""
+        opt = super().get_optimizer(lr=lr, weight_decay=weight_decay, **kwargs)
+        enc = self.obs_encoder
+        scale = float(self.ksp11_train_cfg.get('servo_lr_scale', C.DEFAULT_TRAIN11['servo_lr_scale']))
+        head = getattr(getattr(enc, 'ksp11_slow', None), 'servo13', None)
+        if scale == 1.0 or not getattr(enc, 'servo13_on', False) or head is None:
+            return opt
+        if any(opt.state):
+            raise RuntimeError('ksp11 servo_lr_scale: the optimizer already carries state')
+        mine = {id(p): p for p in head.parameters()}
+        moved = {}
+        for g in opt.param_groups:
+            keep = [p for p in g['params'] if id(p) not in mine]
+            taken = [p for p in g['params'] if id(p) in mine]
+            if taken:
+                g['params'] = keep
+                moved.setdefault(float(g['weight_decay']), []).extend(taken)
+        if {id(p) for ps in moved.values() for p in ps} != set(mine):
+            raise RuntimeError('ksp11 servo_lr_scale: the servo head is not (fully) in the optimizer')
+        opt.param_groups[:] = [g for g in opt.param_groups if g['params']]
+        for wd, ps in sorted(moved.items()):
+            opt.add_param_group(dict(params=ps, lr=lr * scale, weight_decay=wd))
+        self.ksp11_servo_lr = lr * scale
+        _info_once(self, 'servo_lr', f'ksp11 servo_lr_scale {scale:g}: {len(mine)} servo13 tensors at lr {lr * scale:g} '
+                                     f'(base {lr:g}) in {len(moved)} group(s)')
+        return opt
+
     @property
     def servo_pre_hook_installed(self) -> bool:
         """v13 servo_apply input: the U-Net carries this policy's forward pre-hook (a deep copy carries its own)."""

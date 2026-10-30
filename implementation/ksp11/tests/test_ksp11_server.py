@@ -2130,6 +2130,14 @@ from ksp11.matcher import (SERVO_PHI_DIM, apply_servo_shift, gate_loss, select_e
 SERVO_KEYS = {'obs_encoder.ksp11_slow.servo.W.weight', 'obs_encoder.ksp11_slow.servo.W.bias'}
 
 
+def _sd_eq(a, b) -> bool:
+    """torch.equal that tolerates the non-tensor entries BPP's policy state dict carries (executor, Phase 1k bring-up:
+    `_extra_training_split_info = None` in servo off and on alike): both None -> equal."""
+    if a is None or b is None:
+        return a is None and b is None
+    return torch.equal(a, b)
+
+
 def test_v12_switches_off_are_the_v11_3_encoder_and_policy():
     """gate_mode v11 / servo_residual off (pinned or by default): the same state dict (names, values), the same output,
     no servo module / hook, no new train-log key."""
@@ -2316,7 +2324,7 @@ def test_servo_state_dict_is_the_old_set_plus_w_optimiser_ema_and_deep_copy(tmp_
     assert on.servo_on and not off.servo_on and p_on.servo_hook_installed and not p_off.servo_hook_installed
     so, sn = p_off.state_dict(), p_on.state_dict()
     assert set(sn) == set(so) | SERVO_KEYS and not set(so) & SERVO_KEYS
-    assert [k for k in sn if k in so] == list(so) and all(torch.equal(so[k], sn[k]) for k in so)
+    assert [k for k in sn if k in so] == list(so) and all(_sd_eq(so[k], sn[k]) for k in so)
     W = on.ksp11_slow.servo.W
     assert tuple(W.weight.shape) == (10, 22) and float(W.weight.abs().max()) == 0 and float(W.bias.abs().max()) == 0
     keys = p_on.load_state_dict(so, strict=False)
@@ -2493,13 +2501,16 @@ def _v13cfg(tmp_path, **extra):
     return dict(V13, corr_camera=str(camera_npz(tmp_path)[0]), **extra)
 
 
-def _pair13(tmp_path, train=None, p_drop=0.0, **extra):
+def _pair13(tmp_path, train=None, p_drop=0.0, norm=True, **extra):
     """[(policy, encoder)] for servo_residual off and on (every other v13 switch equal), each policy built right after its
-    encoder from the same seed: the U-Nets are identical as long as the servo head draws nothing from the global stream."""
+    encoder from the same seed: the U-Nets are identical as long as the servo head draws nothing from the global stream.
+    norm=False = no normalizer set (BPP's optimizer check counts the fitted normalizer's frozen params as model
+    parameters it never optimises: executor, Phase 1k bring-up - the state-dict / optimizer tests build without one, as
+    the v12 test does)."""
     out = []
     for servo in ('off', 'on'):
         enc = build(KSP11ObsEncoder, dict(_v13cfg(tmp_path, **extra), servo_residual=servo), p_drop=p_drop)
-        out.append((_policy(enc, dict(train or dict(total_train_steps=100))), enc))
+        out.append((_policy(enc, dict(train or dict(total_train_steps=100)), norm=norm), enc))
     return out
 
 
@@ -2611,14 +2622,14 @@ def test_v13_state_dict_is_the_old_set_plus_servo13_optimiser_ema_and_deep_copy(
     assert torch.equal(torch.get_rng_state(), state)                                   # no global draw
     torch.manual_seed(5)
     assert torch.equal(ServoHead13(6, 10).fc1.weight, h1.fc1.weight)                   # deterministic in the seed
-    (p_off, off), (p_on, on) = _pair13(tmp_path)
+    (p_off, off), (p_on, on) = _pair13(tmp_path, norm=False)          # no normalizer: BPP's optimizer check (see _pair13)
     assert on.servo13_on and on.need_e and not off.servo13_on and not off.need_e
     s = on.ksp11_slow
     assert s.servo is None and isinstance(s.servo13, ServoHead13) and off.ksp11_slow.servo13 is None
     assert p_on.servo_hook_installed and not p_off.servo_hook_installed
     so, sn = p_off.state_dict(), p_on.state_dict()
     assert set(sn) == set(so) | SERVO13_KEYS and not set(so) & SERVO13_KEYS and not set(sn) & SERVO_KEYS
-    assert [k for k in sn if k in so] == list(so) and all(torch.equal(so[k], sn[k]) for k in so)
+    assert [k for k in sn if k in so] == list(so) and all(_sd_eq(so[k], sn[k]) for k in so)
     h = s.servo13
     assert tuple(h.fc1.weight.shape) == (32, 6) and tuple(h.fc2.weight.shape) == (10, 32)
     assert float(h.fc2.weight.abs().max()) == 0.0 and float(h.fc2.bias.abs().max()) == 0.0
@@ -2637,6 +2648,49 @@ def test_v13_state_dict_is_the_old_set_plus_servo13_optimiser_ema_and_deep_copy(
     cp = copy.deepcopy(p_on)
     hooks = [x for x in cp.model._forward_hooks.values() if getattr(x, '__func__', None) is KSP11Policy._servo_hook]
     assert len(hooks) == 1 and hooks[0].__self__ is cp and cp.obs_encoder.ksp11_slow.servo13 is not None
+
+
+def test_v13_servo_lr_scale_gives_the_head_its_own_groups(tmp_path):
+    """train servo_lr_scale (Fable 2026-10-30, Phase 1k smoke): 20 -> BPP's optimizer with the four servo13 tensors moved into
+    their own groups at lr x 20 (fc weights decayed, biases not; nothing else in those groups), every other parameter at
+    the base lr in its old group (same count, same decay), BPP's validation passes, a LambdaLR warm-up scales the servo
+    groups with the rest; 1 (the default) and the servo off -> BPP's optimizer untouched (no servo-only group)."""
+    from behavior_prompting.train_network.utils.training_utils import validate_optimizer_parameters
+    base, wd = 1e-4, 1e-6
+    (p_off, _), (p_on, on) = _pair13(tmp_path, dict(total_train_steps=100, servo_lr_scale=20.0), norm=False)
+    head = on.ksp11_slow.servo13
+    mine = {id(p) for p in head.parameters()}
+    opt = p_on.get_optimizer(lr=base, weight_decay=wd, betas=[0.95, 0.999])
+    validate_optimizer_parameters(opt, p_on)
+    servo_groups = [g for g in opt.param_groups if any(id(p) in mine for p in g['params'])]
+    assert len(servo_groups) == 2 and all(g['lr'] == pytest.approx(base * 20.0) for g in servo_groups)
+    assert all(id(p) in mine for g in servo_groups for p in g['params'])              # servo tensors only
+    assert {id(p) for g in servo_groups for p in g['params']} == mine
+    by_wd = {float(g['weight_decay']): {id(p) for p in g['params']} for g in servo_groups}
+    assert by_wd[wd] == {id(head.fc1.weight), id(head.fc2.weight)} and by_wd[0.0] == {id(head.fc1.bias), id(head.fc2.bias)}
+    assert all(g['lr'] == base for g in opt.param_groups if g not in servo_groups) and all(g['params'] for g in opt.param_groups)
+    assert p_on.ksp11_servo_lr == pytest.approx(base * 20.0)
+    # the other parameters keep their groups: the same (lr, weight_decay, size) multiset as the untouched optimizer
+    ref = p_off.get_optimizer(lr=base, weight_decay=wd, betas=[0.95, 0.999])
+
+    def sig(o, skip):            # (lr, weight_decay, #non-servo params) of every group holding a non-servo parameter
+        rows = [(g['lr'], float(g['weight_decay']), len([p for p in g['params'] if id(p) not in skip])) for g in o.param_groups]
+        return sorted(r for r in rows if r[2])
+    assert sig(opt, mine) == sig(ref, set())
+    # the scheduler scales every group: after the warm-up's first step each lr is (1 / warmup) x its initial lr
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda step: min(1.0, (step + 1) / 10.0))
+    sched.step()
+    for g in opt.param_groups:
+        assert g['lr'] == pytest.approx(0.2 * g['initial_lr'])
+    assert sorted({round(g['initial_lr'] / base) for g in opt.param_groups}) == [1, 20]
+    # scale 1 (the default) / servo off: BPP's optimizer as is - no servo-only group, no attribute
+    (_, _), (q_on, qon) = _pair13(tmp_path, dict(total_train_steps=100), norm=False)
+    o1 = q_on.get_optimizer(lr=base, weight_decay=wd, betas=[0.95, 0.999])
+    qmine = {id(p) for p in qon.ksp11_slow.servo13.parameters()}
+    assert all(not all(id(p) in qmine for p in g['params']) for g in o1.param_groups) and not hasattr(q_on, 'ksp11_servo_lr')
+    assert len(o1.param_groups) == len(ref.param_groups) and all(g['lr'] == base for g in o1.param_groups)
+    validate_optimizer_parameters(o1, q_on)
+    assert len(p_off.get_optimizer(lr=base, weight_decay=wd, betas=[0.95, 0.999]).param_groups) == len(ref.param_groups)
 
 
 @pytest.mark.parametrize('w', [0.0, 1.0])
@@ -3045,7 +3099,7 @@ def test_v13_servo_apply_input_pre_hook_feeds_the_residual_and_leaves_the_output
     ref = _policy(build(KSP11ObsEncoder, _v13cfg(tmp_path)), dict(total_train_steps=100))       # servo_apply output
     assert ref.servo_hook_installed and not ref.servo_pre_hook_installed
     sr, si = ref.state_dict(), pol.state_dict()
-    assert list(sr) == list(si) and all(torch.equal(sr[k], si[k]) for k in sr)
+    assert list(sr) == list(si) and all(_sd_eq(sr[k], si[k]) for k in sr)
     cp = copy.deepcopy(pol)
     hooks = [h for h in cp.model._forward_pre_hooks.values() if getattr(h, '__func__', None) is KSP11Policy._servo_pre_hook]
     assert len(hooks) == 1 and hooks[0].__self__ is cp and cp.servo_pre_hook_installed and not cp.servo_hook_installed

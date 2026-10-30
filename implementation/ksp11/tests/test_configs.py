@@ -55,10 +55,11 @@ COPIES = {
     # Fable 2026-10-30), z_source off, matcher off, corr_camera (readout_offset off, gate_mode v11, obs_dropout 0.0,
     # servo_weight 1.0 = the pinned defaults); _R0 = that + explicit_readout off
     'ksp11_chain_aux_v13': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
-                            'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera'},
+                            'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
+                            'train.servo_lr_scale'},
     'ksp11_chain_aux_v13_R0': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
                                'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
-                               'encoder.explicit_readout'},
+                               'encoder.explicit_readout', 'train.servo_lr_scale'},
 }
 EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
 MISSING = object()
@@ -237,10 +238,11 @@ def test_v13_pins_and_the_two_v13_screens():
         want = ('next', 'off', 'v13', 'input') if n in v13 else ('argmax', 'on', 'v12', 'output')
         assert (enc['kf_select'], enc['matcher'], enc['servo_version'], enc['servo_apply']) == want, n
         assert enc['servo_grip_thr'] == 0.06 and train['servo_weight'] == 1.0, n
+        assert train['servo_lr_scale'] == (20.0 if n in v13 else 1.0), n      # Fable 2026-10-30: the head's LR x 20 on the screens
         assert C.servo_apply(C.resolve(enc)) == want[3], n
     aux, a, r0 = load('ksp11_chain_aux'), load(v13[0]), load(v13[1])
     assert raw_diff(aux, a) == {'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version', 'encoder.z_source',
-                                'encoder.matcher', 'encoder.corr_camera', 'encoder.servo_apply'}
+                                'encoder.matcher', 'encoder.corr_camera', 'encoder.servo_apply', 'train.servo_lr_scale'}
     assert raw_diff(a, r0) == {'encoder.explicit_readout'} and r0['encoder']['explicit_readout'] == 'off'
     assert a['encoder']['corr_camera'] == load('ksp11_chain_aux_v112')['encoder']['corr_camera'] == \
         'labels/cam_agentview.npz'
@@ -252,9 +254,10 @@ def test_v13_pins_and_the_two_v13_screens():
         assert (enc['gate_mode'], enc['z_source'], enc['readout_offset']) == ('v11', 'off', 'off')
         assert C.n_slow_tokens(enc) == C.n_slow_tokens(C.resolve(aux['encoder']))        # the same cond layout
         t = C.resolve_train(cfg['train'])
-        assert (t['servo_weight'], t['obs_dropout'], t['corr_weight']) == (1.0, 0.0, 1.0)
+        assert (t['servo_weight'], t['obs_dropout'], t['corr_weight'], t['servo_lr_scale']) == (1.0, 0.0, 1.0, 20.0)
     assert not set(C.V13_KEYS) & set(load('ksp11_bpp_regression')['encoder'])
     assert 'servo_weight' not in load('ksp11_bpp_regression')['train']
+    assert 'servo_lr_scale' not in load('ksp11_bpp_regression')['train']
     b11 = C.resolve(load('ksp11_bpp_regression')['encoder'])
     assert (b11['kf_select'], b11['matcher'], b11['servo_version'], b11['servo_apply']) == ('argmax', 'on', 'v12', 'output')
 
