@@ -51,12 +51,14 @@ COPIES = {
                             'encoder.matcher_init', 'encoder.servo_residual'},
     'ksp11_chain_aux_v12_zoff': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera', 'encoder.gate_mode',
                                  'encoder.matcher_init', 'encoder.servo_residual', 'encoder.z_source'},
-    # v13 (brief M7) = ksp11_chain_aux + kf_select next, the v13 servo, z_source off, matcher off, corr_camera (readout_offset
-    # off, gate_mode v11, obs_dropout 0.0, servo_weight 1.0 = the pinned defaults); _R0 = that + explicit_readout off
+    # v13 (brief M7) = ksp11_chain_aux + kf_select next, the v13 servo applied as residual diffusion (servo_apply input,
+    # Fable 2026-10-30), z_source off, matcher off, corr_camera (readout_offset off, gate_mode v11, obs_dropout 0.0,
+    # servo_weight 1.0 = the pinned defaults); _R0 = that + explicit_readout off
     'ksp11_chain_aux_v13': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
-                            'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera'},
+                            'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera'},
     'ksp11_chain_aux_v13_R0': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
-                               'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera', 'encoder.explicit_readout'},
+                               'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
+                               'encoder.explicit_readout'},
 }
 EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
 MISSING = object()
@@ -224,19 +226,21 @@ def test_v12_pins_and_the_two_v12_screens():
 
 
 def test_v13_pins_and_the_two_v13_screens():
-    """v13 (brief M7): every ksp11_chain-family yaml pins kf_select / matcher / servo_version / servo_grip_thr and train
-    servo_weight at the defaults (argmax / on / v12 / 0.06 / 1.0), except the two v13 screens; ksp11_chain_aux_v13 =
-    ksp11_chain_aux + kf_select next, servo_residual on, servo_version v13, z_source off, matcher off, corr_camera (the
-    same placeholder as v112: readout_offset stays off); _R0 = that + explicit_readout off; bpp_regression pins nothing."""
+    """v13 (brief M7): every ksp11_chain-family yaml pins kf_select / matcher / servo_version / servo_grip_thr /
+    servo_apply and train servo_weight at the defaults (argmax / on / v12 / 0.06 / output / 1.0), except the two v13
+    screens; ksp11_chain_aux_v13 = ksp11_chain_aux + kf_select next, servo_residual on, servo_version v13, servo_apply
+    input (Fable 2026-10-30: residual diffusion), z_source off, matcher off, corr_camera (the same placeholder as v112:
+    readout_offset stays off); _R0 = that + explicit_readout off; bpp_regression pins nothing."""
     v13 = ('ksp11_chain_aux_v13', 'ksp11_chain_aux_v13_R0')
     for n in {MAIN, *COPIES}:
         enc, train = load(n)['encoder'], load(n)['train']
-        want = ('next', 'off', 'v13') if n in v13 else ('argmax', 'on', 'v12')
-        assert (enc['kf_select'], enc['matcher'], enc['servo_version']) == want, n
+        want = ('next', 'off', 'v13', 'input') if n in v13 else ('argmax', 'on', 'v12', 'output')
+        assert (enc['kf_select'], enc['matcher'], enc['servo_version'], enc['servo_apply']) == want, n
         assert enc['servo_grip_thr'] == 0.06 and train['servo_weight'] == 1.0, n
+        assert C.servo_apply(C.resolve(enc)) == want[3], n
     aux, a, r0 = load('ksp11_chain_aux'), load(v13[0]), load(v13[1])
     assert raw_diff(aux, a) == {'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version', 'encoder.z_source',
-                                'encoder.matcher', 'encoder.corr_camera'}
+                                'encoder.matcher', 'encoder.corr_camera', 'encoder.servo_apply'}
     assert raw_diff(a, r0) == {'encoder.explicit_readout'} and r0['encoder']['explicit_readout'] == 'off'
     assert a['encoder']['corr_camera'] == load('ksp11_chain_aux_v112')['encoder']['corr_camera'] == \
         'labels/cam_agentview.npz'
@@ -244,6 +248,7 @@ def test_v13_pins_and_the_two_v13_screens():
         enc = C.resolve(cfg['encoder'])
         assert C.servo13_enabled(enc) and C.ee_needed(enc) and not C.offset_enabled(enc) and C.corr_aux(enc)
         assert C.corr_enabled(enc) and C.kf_select(enc) == 'next' and not C.matcher_enabled(enc)
+        assert C.servo_apply(enc) == 'input' and 'servo_apply: input' in header(cfg['name'])
         assert (enc['gate_mode'], enc['z_source'], enc['readout_offset']) == ('v11', 'off', 'off')
         assert C.n_slow_tokens(enc) == C.n_slow_tokens(C.resolve(aux['encoder']))        # the same cond layout
         t = C.resolve_train(cfg['train'])
@@ -251,7 +256,7 @@ def test_v13_pins_and_the_two_v13_screens():
     assert not set(C.V13_KEYS) & set(load('ksp11_bpp_regression')['encoder'])
     assert 'servo_weight' not in load('ksp11_bpp_regression')['train']
     b11 = C.resolve(load('ksp11_bpp_regression')['encoder'])
-    assert (b11['kf_select'], b11['matcher'], b11['servo_version']) == ('argmax', 'on', 'v12')
+    assert (b11['kf_select'], b11['matcher'], b11['servo_version'], b11['servo_apply']) == ('argmax', 'on', 'v12', 'output')
 
 
 def test_bpp_regression_is_the_ksp10_one_through_the_ksp11_class():

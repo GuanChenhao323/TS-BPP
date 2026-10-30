@@ -297,18 +297,28 @@ def test_v13_defaults_validation_and_forcing():
     off; kf_select next needs the explicit path and gate_mode v11; corr: learned forces argmax / matcher on; every new
     value is validated."""
     cfg = C.resolve({})
-    assert C.V13_KEYS == ('kf_select', 'matcher', 'servo_version', 'servo_grip_thr')
+    assert C.V13_KEYS == ('kf_select', 'matcher', 'servo_version', 'servo_grip_thr', 'servo_apply')
     assert set(C.V13_KEYS) <= set(C.V11_SWITCHES) and set(C.V13_KEYS) <= set(C.switches(cfg))
     assert {k: cfg[k] for k in C.V13_KEYS} == dict(kf_select='argmax', matcher='on', servo_version='v12',
-                                                    servo_grip_thr=0.06)
-    assert (C.SWITCH_VALUES11['kf_select'], C.SWITCH_VALUES11['matcher'], C.SWITCH_VALUES11['servo_version']) == \
-        (('argmax', 'next'), ('on', 'off'), ('v12', 'v13'))
+                                                    servo_grip_thr=0.06, servo_apply='output')
+    assert (C.SWITCH_VALUES11['kf_select'], C.SWITCH_VALUES11['matcher'], C.SWITCH_VALUES11['servo_version'],
+            C.SWITCH_VALUES11['servo_apply']) == (('argmax', 'next'), ('on', 'off'), ('v12', 'v13'), ('output', 'input'))
     old = {k: v for k, v in cfg.items() if k not in C.V13_KEYS}                      # a pre-v13 dict
     assert (C.kf_select(old), C.matcher_enabled(old), C.servo_version(old)) == ('argmax', True, 'v12')
+    assert C.servo_apply(old) == C.servo_apply(cfg) == 'output'                       # the M6 hook
     assert not C.servo13_enabled(old) and not C.ee_needed(old) and C.corr_enabled(old) == C.corr_enabled(cfg)
     assert C.LEARNED_FORCED_V13 == dict(kf_select='argmax', matcher='on') and 'kf_select' not in C.LEARNED_FORCED_V12
     # pinned defaults resolve to exactly the default dict (every switch off = v12)
-    assert C.resolve(dict(kf_select='argmax', matcher='on', servo_version='v12', servo_grip_thr=0.06)) == cfg
+    assert C.resolve(dict(kf_select='argmax', matcher='on', servo_version='v12', servo_grip_thr=0.06,
+                          servo_apply='output')) == cfg
+    # servo_apply input (Fable 2026-10-30): where the shift enters the diffusion head only - the same derived switches,
+    # for either servo version, and ignored with the servo off (the scheduler's prediction_type is KSP11Policy's check)
+    for extra in (dict(V13), dict(readout_offset='on', corr_camera='/x.npz', servo_residual='on'), {}):
+        a, b = C.resolve(dict(extra, servo_apply='input')), C.resolve(extra)
+        assert C.servo_apply(a) == 'input' and {k: v for k, v in a.items() if k != 'servo_apply'} == \
+            {k: v for k, v in b.items() if k != 'servo_apply'}
+        assert (C.servo_enabled(a), C.servo13_enabled(a), C.ee_needed(a), C.n_slow_tokens(a)) == \
+            (C.servo_enabled(b), C.servo13_enabled(b), C.ee_needed(b), C.n_slow_tokens(b))
     # the v13 screen: e needed without readout_offset, the explicit path built, the cond layout unchanged
     c = C.resolve(V13)
     assert C.servo13_enabled(c) and C.ee_needed(c) and not C.offset_enabled(c) and C.corr_enabled(c) and C.corr_aux(c)
@@ -351,7 +361,8 @@ def test_v13_defaults_validation_and_forcing():
     assert (lr['kf_select'], lr['matcher'], lr['z_source'], lr['servo_residual']) == ('argmax', 'on', 'current', 'off')
     assert C.resolve(lr) == lr and not C.corr_enabled(lr)
     for k, bad in (('kf_select', 'nearest'), ('kf_select', True), ('matcher', 'no'), ('matcher', False),
-                   ('servo_version', 'v14'), ('servo_version', 13)):
+                   ('servo_version', 'v14'), ('servo_version', 13), ('servo_apply', 'both'), ('servo_apply', True),
+                   ('servo_apply', None)):
         with pytest.raises(ValueError, match=k):
             C.resolve({k: bad})
     for bad in (0.0, -0.01, float('nan'), float('inf'), True, '0.06', None):

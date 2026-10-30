@@ -87,6 +87,10 @@ encoder:
   matcher: "on"
   servo_version: v12
   servo_grip_thr: 0.06
+  # servo_apply (Fable 2026-10-30, after M7's risk 1; acts with servo_residual on): output = the M6 hook on the U-Net's
+  # epsilon output (output - sqrt(abar_t / (1 - abar_t)) s: the implied x0 moves by s) | input = residual diffusion (a
+  # U-Net forward pre-hook feeds x_t - sqrt(abar_t) s, the output untouched: the U-Net denoises a - s; epsilon only)
+  servo_apply: output
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed

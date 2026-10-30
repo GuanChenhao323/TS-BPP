@@ -1,15 +1,17 @@
 # v13 screen (Fable 2026-10-30 docs/collaboration/design/v13_servo_design.md §3, brief M7) = ksp11_chain with corr:
-# learned_aux, kf_select: next, servo_residual: on, servo_version: v13, z_source: off, matcher: off, corr_camera:
-# labels/cam_agentview.npz (= ksp11_chain_aux + those six; readout_offset off, gate_mode v11, obs_dropout 0.0 and train
-# servo_weight 1.0 stay at the pinned defaults).
+# learned_aux, kf_select: next, servo_residual: on, servo_version: v13, servo_apply: input, z_source: off, matcher: off,
+# corr_camera: labels/cam_agentview.npz (= ksp11_chain_aux + those seven; readout_offset off, gate_mode v11, obs_dropout
+# 0.0 and train servo_weight 1.0 stay at the pinned defaults).
 # WHEN selects WHICH (Part B, kf_select next): per kind the explicit slot is the candidate next along the world layer's
 # progress p_t (deterministic; g leaves the selection and stays a logged diagnostic). WHERE enters the action (Part D,
 # servo v13): the gripper phase picks the active key state (open -> the next grasp, closed -> the next release); phi =
 # its unit offset and distance to the end effector, kappa, valid, grip_closed; a zero-last-layer MLP gives a constant
-# shift of the normalised action block (the M6 hook) trained directly by L_servo = |s - mean_t a|^2 and by the diffusion
-# loss through the hook. Leaner slow path (Part C): no Perceiver Z, no matcher, no offset readout; R into the cond as
-# Screen A. corr_camera is a RELATIVE placeholder: pass --corr-camera $AUD/k11_labels/cam_agentview_chain.npz at
-# preparation (the v13 servo needs the end effector e although readout_offset is off).
+# shift s of the normalised action block, applied as residual diffusion (servo_apply input, Fable 2026-10-30: the U-Net
+# sees x_t - sqrt(abar_t) s, i.e. it denoises a - s, and every scheduler step stays on that residual chain, which ends
+# at z_0 + s), trained directly by L_servo = |s - mean_t a|^2 and by the diffusion loss through the U-Net's input.
+# Leaner slow path (Part C): no Perceiver Z, no matcher, no offset readout; R into the cond as Screen A. corr_camera is
+# a RELATIVE placeholder: pass --corr-camera $AUD/k11_labels/cam_agentview_chain.npz at preparation (the v13 servo
+# needs the end effector e although readout_offset is off).
 name: ksp11_chain_aux_v13
 suite: chain
 stage: 1
@@ -98,6 +100,10 @@ encoder:
   matcher: "off"
   servo_version: v13
   servo_grip_thr: 0.06
+  # servo_apply (Fable 2026-10-30, after M7's risk 1; acts with servo_residual on): output = the M6 hook on the U-Net's
+  # epsilon output (output - sqrt(abar_t / (1 - abar_t)) s: the implied x0 moves by s) | input = residual diffusion (a
+  # U-Net forward pre-hook feeds x_t - sqrt(abar_t) s, the output untouched: the U-Net denoises a - s; epsilon only)
+  servo_apply: input
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed

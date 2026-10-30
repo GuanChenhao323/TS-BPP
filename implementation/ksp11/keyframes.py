@@ -923,6 +923,17 @@ def grip_width_last_np(gripper_states) -> np.ndarray:
     return a[:, 0] - a[:, 1]
 
 
+def servo_input_shift_np(x, t, s, alphas_cumprod) -> np.ndarray:
+    """Numpy twin of matcher.servo_input_shift (servo_apply input): x (B, T, A) the U-Net input x_t, t (B,) or one
+    timestep, s (B, A) -> x - sqrt(abar_t) s (constant over the horizon): the forward-diffused residual a - s of the same
+    noise when x_t = sqrt(abar_t) a + sqrt(1 - abar_t) eps."""
+    x = np.asarray(x, np.float64)
+    s = np.asarray(s, np.float64)
+    a = np.asarray(alphas_cumprod, np.float64)[np.asarray(t, np.int64)]
+    sq = np.broadcast_to(np.sqrt(a), (x.shape[0],))
+    return x - sq[:, None, None] * s[:, None, :]
+
+
 def servo_target_np(nactions) -> np.ndarray:
     """v13 L_servo target: BPP's normalised action block nactions (B, T, A) = normalizer['action'].normalize(
     batch['action']) (the trajectory the diffusion head models: horizon steps from the current one, end padding included,

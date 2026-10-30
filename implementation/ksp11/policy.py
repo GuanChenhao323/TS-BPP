@@ -92,6 +92,11 @@ v13 (brief M7, docs/collaboration/design/v13_servo_design.md §3; every switch a
         servo_closed_frac, servo_closed_cmd_agree, servo_eps_rms (the hook's output-space correction). Trace
         ksp11_servo_phi (B, 6), ksp11_servo_shift (B, A), ksp11_servo_active (B,) (prompt candidate index, -1 none),
         ksp11_servo_closed (B,). State dict: + obs_encoder.ksp11_slow.servo13.{fc1, fc2}.{weight, bias} (no servo.W.*).
+    servo_apply input (Fable 2026-10-30, after M7's risk 1; servo_residual on, epsilon prediction only): residual
+        diffusion - instead of the output hook, KSP11Policy installs a U-Net forward PRE-hook (_servo_pre_hook, with
+        kwargs) feeding x_t - sqrt(abar_t) s and leaving the output untouched (apply_servo_shift is not used); s = 0 /
+        the 'servo' knockout = servo off exactly; the train log carries servo_eps_rms None (an output-space quantity).
+        No new state-dict key; a deep copy carries its own pre-hook.
 Spec: docs/collaboration/design/v11_spec.md; brief: docs/collaboration/experiments/KSP11_IMPLEMENTATION_BRIEF.md.
 Choices made by Opus are marked FABLE-REVIEW.
 """
@@ -115,7 +120,7 @@ from . import config as C
 from . import keyframes as KF
 from . import spatial as SP
 from .matcher import (Correspondence, SlowPathway, apply_servo_shift, gate_loss, servo_active, servo_features,
-                      servo_features_v13)
+                      servo_features_v13, servo_input_shift)
 
 KSP11_PREFIX = 'ksp11_'
 KF_META = 'ksp11_kf'                     # prompt metadata key of the key-frame block (keyframes.pack_events)
@@ -335,6 +340,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         self.servo_version = C.servo_version(cfg)
         self.servo13_on = C.servo13_enabled(cfg)
         self.servo_grip_thr = float(cfg.get('servo_grip_thr', KF.SERVO_GRIP_THR))
+        self.servo_apply = C.servo_apply(cfg)      # output (the M6 hook) | input (residual diffusion: KSP11Policy's pre-hook)
         self._grip_raw = None                     # set by KSP11Policy.compute_loss / predict_action: the RAW width (B,)
         self._grip_cmd = None                     # set by KSP11Policy.compute_loss: the raw gripper command (B,) (diag)
         self._servo_target = None                 # set by KSP11Policy.compute_loss: the L_servo target (B, A)
@@ -1283,13 +1289,59 @@ class KSP11Policy(KSP10Policy):
         # (ksp11_slow.servo), where BPP's get_optimizer and the EMA (policy.parameters()) already reach it  # FABLE-REVIEW
         if enc.servo_on:
             pt = self.noise_scheduler.config.prediction_type
-            if pt not in ('epsilon', 'sample'):
-                raise ValueError(f'ksp11 servo_residual on: prediction_type {pt!r} is not supported (epsilon | sample)')
-            self.model.register_forward_hook(self._servo_hook)
+            if getattr(enc, 'servo_apply', 'output') == 'input':
+                # v13 servo_apply input (Fable 2026-10-30): residual diffusion - a forward PRE-hook moves the U-Net's input
+                # to x_t - sqrt(abar_t) s, the output stays the U-Net's (apply_servo_shift is not used). Exact for epsilon
+                # prediction only: under 'sample' the residual form would also need + s on the output    # FABLE-REVIEW
+                if pt != 'epsilon':
+                    raise ValueError(f'ksp11 servo_apply input: prediction_type {pt!r} is not supported (epsilon only: '
+                                     "the U-Net's epsilon of the residual is then the full chain's)")
+                self.model.register_forward_pre_hook(self._servo_pre_hook, with_kwargs=True)
+            else:
+                if pt not in ('epsilon', 'sample'):
+                    raise ValueError(f'ksp11 servo_residual on: prediction_type {pt!r} is not supported (epsilon | sample)')
+                self.model.register_forward_hook(self._servo_hook)
 
     @property
     def servo_hook_installed(self) -> bool:
         return any(getattr(h, '__func__', None) is KSP11Policy._servo_hook for h in self.model._forward_hooks.values())
+
+    @property
+    def servo_pre_hook_installed(self) -> bool:
+        """v13 servo_apply input: the U-Net carries this policy's forward pre-hook (a deep copy carries its own)."""
+        return any(getattr(h, '__func__', None) is KSP11Policy._servo_pre_hook
+                   for h in self.model._forward_pre_hooks.values())
+
+    def _servo_pre_hook(self, module, args, kwargs):
+        """v13 servo_apply input: U-Net forward PRE-hook (registered with_kwargs) -> the sample x_t replaced by
+        matcher.servo_input_shift(x_t, t, the encoder's _servo_shift) = x_t - sqrt(abar_t) s (the noisy residual a - s);
+        the timestep, the conds and the U-Net's output are untouched. The sample / timestep are read positionally (BPP
+        conditional_sample: model(trajectory, t, ...); ksp9 diffusion_loss: self.model(noisy, timesteps, ...)) or as
+        ConditionalUnet1D.forward's keywords sample= / timestep=. A call without a shift from the encoder's read of the
+        same policy call is an error (never a silently unshifted input). s is not detached: L_diff reaches the servo head
+        through the U-Net's input (as it does through the output hook). Training: BPP's loss is then the epsilon loss of
+        the residual a - s with the same noise (input_pertub included) and the same target. Sampling: the scheduler steps
+        x_t with the residual's epsilon, so x_{t-1} = z_{t-1} + sqrt(abar_{t-1}) s exactly for DDIM (any eta, the same
+        noise; clip_sample clamps the action, i.e. the residual to [-1 - s, 1 - s]) and DDPM under leading spacing (BPP),
+        ending at z_0 + s; the sampler's x_first ~ N(0, I) is the residual chain's start z_first = x_first -
+        sqrt(abar_first) s (abar_45 = 0.0155 for BPP's T 50 / 16 steps: -0.124 s), the same first-step mismatch (0.124 a)
+        as BPP's own chain.                                                                            # FABLE-REVIEW"""
+        s = self.obs_encoder._servo_shift
+        if s is None:
+            raise RuntimeError('ksp11 servo_apply input: the U-Net was called without a servo shift (no encoder read in '
+                               'this KSP11Policy.compute_loss / predict_action call)')
+        args, kwargs = tuple(args), dict(kwargs)
+        x = args[0] if len(args) >= 1 else kwargs.get('sample')
+        t = args[1] if len(args) >= 2 else kwargs.get('timestep')
+        if x is None or t is None:
+            raise RuntimeError('ksp11 servo_apply input: the U-Net call must pass the sample and the timestep '
+                               '(positionally or as sample= / timestep=)')
+        x = servo_input_shift(x, t, s, self.noise_scheduler.alphas_cumprod)
+        if len(args) >= 1:
+            args = (x,) + args[1:]
+        else:
+            kwargs['sample'] = x
+        return args, kwargs
 
     def _servo_hook(self, module, args, output):
         """v12 Part D: U-Net forward hook -> matcher.apply_servo_shift(output, t = args[1], the encoder's _servo_shift).
@@ -1452,9 +1504,13 @@ class KSP11Policy(KSP10Policy):
                           l_servo_const=sout['l_servo_const'], servo_gain=sout['servo_gain'], servo_weight=w)
             if w > 0.0:
                 record['loss'] = record['loss'] + w * l_servo
-        eps = getattr(self.obs_encoder, '_servo_eps', None)          # v13: the hook's output-space shift (diag)
-        if eps is not None:
-            record = dict(record, servo_eps_rms=eps)
+        enc = self.obs_encoder
+        if getattr(enc, 'servo13_on', False) and getattr(enc, 'servo_apply', 'output') == 'input':
+            record = dict(record, servo_eps_rms=None)   # the output-space correction exists under servo_apply output only
+        else:
+            eps = getattr(enc, '_servo_eps', None)      # v13: the output hook's output-space shift (diag)
+            if eps is not None:
+                record = dict(record, servo_eps_rms=eps)
         super()._step_log(record)
 
     def _servo13_target(self, batch) -> torch.Tensor:

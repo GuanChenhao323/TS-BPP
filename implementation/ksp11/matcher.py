@@ -62,6 +62,8 @@ v13 (brief M7; docs/collaboration/design/v13_servo_design.md §3; every switch a
                     when the v13 servo reads it (R stays 0: a_2 = 0). matcher off (Part C): prompt_view skips the key-side
                     tokenizer and Matcher.encode_keys, forward skips the matcher (Qp := the tokenizer query Q) and keeps the
                     matcher / tokenizer / gate parameters in the graph by 0 x (_matcher_off_touch; needs z_source off).
+                    servo_apply input (Fable 2026-10-30): servo_input_shift = the U-Net input x_t - sqrt(abar_t) s for the
+                    policy's forward PRE-hook (residual diffusion; apply_servo_shift is not used in that mode).
 Reference reading (structure only, no code copied): LoFTR `LoFTREncoderLayer` / dual-softmax coarse matching
 (zju3dv/LoFTR src/loftr/loftr_module/transformer.py, src/loftr/utils/coarse_matching.py); open-flamingo
 `PerceiverResampler` (open_flamingo/src/helpers.py); BLIP-2 Q-Former (salesforce/LAVIS lavis/models/blip2_models).
@@ -537,6 +539,35 @@ def apply_servo_shift(output: torch.Tensor, t, shift: torch.Tensor, alphas_cumpr
     if prediction_type == 'sample':
         return output.float() + s[:, None, :]
     raise ValueError(f'servo_residual: unsupported prediction_type {prediction_type!r} (epsilon | sample)')
+
+
+def servo_input_shift(sample: torch.Tensor, t, shift: torch.Tensor, alphas_cumprod) -> torch.Tensor:
+    """v13 servo_apply input (Fable 2026-10-30, after M7's risk 1; numpy twin keyframes.servo_input_shift_np): the U-Net's
+    input x_t (B, T, A) -> x_t - sqrt(abar_t) s, s (B_s, A) constant over the horizon (B = r B_s: rows repeated as the
+    cond, repeat_interleave). With x_t = sqrt(abar_t) a + sqrt(1 - abar_t) eps this is sqrt(abar_t) (a - s) + sqrt(1 -
+    abar_t) eps: the forward-diffused RESIDUAL of the same noise. The U-Net's epsilon output is used unchanged, so the
+    scheduler's x0 = (x_t - sqrt(1 - abar_t) eps^) / sqrt(abar_t) is the residual's + s and a DDIM / DDPM step gives
+    x_{t-1} = z_{t-1} + sqrt(abar_{t-1}) s (z = the same step on the residual): the chain stays on the residual one and
+    ends at z_0 + s (abar = 1 at the end: DDIM set_alpha_to_one, DDPM). t: (B,) or one timestep for every row (the
+    denoising loop). Computed in float32 (float64 kept), returned in the input's dtype; s = 0 returns the input's values
+    exactly (P7). s keeps its graph: L_diff reaches the servo head through the U-Net's input.        # FABLE-REVIEW"""
+    B = int(sample.shape[0])
+    dt = torch.promote_types(sample.dtype, torch.float32)
+    s = shift.to(device=sample.device, dtype=dt)
+    if int(s.shape[0]) != B:
+        if int(s.shape[0]) == 0 or B % int(s.shape[0]):
+            raise ValueError(f'servo: a shift of {int(s.shape[0])} rows for a U-Net batch of {B}')
+        s = torch.repeat_interleave(s, B // int(s.shape[0]), dim=0)
+    if int(s.shape[-1]) != int(sample.shape[-1]):
+        raise ValueError(f'servo: shift dim {int(s.shape[-1])} != action dim {int(sample.shape[-1])}')
+    ac = torch.as_tensor(alphas_cumprod).to(device=sample.device, dtype=torch.float64)
+    tt = torch.as_tensor(t, device=sample.device).long().reshape(-1)
+    sq = ac[tt].sqrt().to(dt)
+    if sq.numel() == 1:
+        sq = sq.expand(B)
+    if sq.numel() != B:
+        raise ValueError(f'servo: {sq.numel()} timesteps for {B} rows')
+    return (sample.to(dt) - sq[:, None, None] * s[:, None, :]).to(sample.dtype)
 
 
 # ------------------------------------------------------------------------------------------------ v13 (brief M7)
@@ -1265,4 +1296,4 @@ __all__ = ['N_KINDS', 'OFFSET_DIM', 'fourier2d', 'offset_features', 'max_normali
            'servo_coef', 'apply_servo_shift', 'SERVO_PHI_DIM', 'GATE_INIT_STD', 'DualSoftmaxReadout', 'omega_from_footprint', 'dual_softmax_q', 'corr_stats',
            'CorrAdapter', 'Correspondence', 'PerceiverReadout', 'SlowPathway',
            'next_choice', 'select_explicit_next', 'servo_active', 'servo_features_v13', 'ServoHead13', 'SERVO13_PHI_DIM',
-           'SERVO13_HIDDEN']
+           'SERVO13_HIDDEN', 'servo_input_shift']

@@ -1,8 +1,8 @@
 # v13 ablation R0 (brief M7) = ksp11_chain with corr: learned_aux, kf_select: next, servo_residual: on, servo_version:
-# v13, z_source: off, matcher: off, corr_camera: labels/cam_agentview.npz, explicit_readout: off (= ksp11_chain_aux_v13
-# with explicit_readout: off): the servo alone. The correspondence is still built and trained (the aux loss; the servo
-# reads it), the R slots stay exactly 0 in the cond (a_2 = 0), so the slow pathway acts only through the servo's shift.
-# corr_camera: pass --corr-camera as for ksp11_chain_aux_v13.
+# v13, servo_apply: input, z_source: off, matcher: off, corr_camera: labels/cam_agentview.npz, explicit_readout: off (=
+# ksp11_chain_aux_v13 with explicit_readout: off): the servo alone. The correspondence is still built and trained (the
+# aux loss; the servo reads it), the R slots stay exactly 0 in the cond (a_2 = 0), so the slow pathway acts only through
+# the servo's shift (residual diffusion, servo_apply input). corr_camera: pass --corr-camera as for ksp11_chain_aux_v13.
 name: ksp11_chain_aux_v13_R0
 suite: chain
 stage: 1
@@ -91,6 +91,10 @@ encoder:
   matcher: "off"
   servo_version: v13
   servo_grip_thr: 0.06
+  # servo_apply (Fable 2026-10-30, after M7's risk 1; acts with servo_residual on): output = the M6 hook on the U-Net's
+  # epsilon output (output - sqrt(abar_t / (1 - abar_t)) s: the implied x0 moves by s) | input = residual diffusion (a
+  # U-Net forward pre-hook feeds x_t - sqrt(abar_t) s, the output untouched: the U-Net denoises a - s; epsilon only)
+  servo_apply: input
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed
