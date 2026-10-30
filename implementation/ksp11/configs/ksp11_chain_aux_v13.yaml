@@ -1,0 +1,132 @@
+# v13 screen (Fable 2026-10-30 docs/collaboration/design/v13_servo_design.md §3, brief M7) = ksp11_chain with corr:
+# learned_aux, kf_select: next, servo_residual: on, servo_version: v13, z_source: off, matcher: off, corr_camera:
+# labels/cam_agentview.npz (= ksp11_chain_aux + those six; readout_offset off, gate_mode v11, obs_dropout 0.0 and train
+# servo_weight 1.0 stay at the pinned defaults).
+# WHEN selects WHICH (Part B, kf_select next): per kind the explicit slot is the candidate next along the world layer's
+# progress p_t (deterministic; g leaves the selection and stays a logged diagnostic). WHERE enters the action (Part D,
+# servo v13): the gripper phase picks the active key state (open -> the next grasp, closed -> the next release); phi =
+# its unit offset and distance to the end effector, kappa, valid, grip_closed; a zero-last-layer MLP gives a constant
+# shift of the normalised action block (the M6 hook) trained directly by L_servo = |s - mean_t a|^2 and by the diffusion
+# loss through the hook. Leaner slow path (Part C): no Perceiver Z, no matcher, no offset readout; R into the cond as
+# Screen A. corr_camera is a RELATIVE placeholder: pass --corr-camera $AUD/k11_labels/cam_agentview_chain.npz at
+# preparation (the v13 servo needs the end effector e although readout_offset is off).
+name: ksp11_chain_aux_v13
+suite: chain
+stage: 1
+encoder:
+  # L2 block (spec §1.1, P7) = the v10 switches of ksp10_L2_B_pooled.yaml
+  mem_split: pooled
+  events: "off"
+  u_pe: "off"
+  dup_norm: "on"
+  rope: task
+  prompt_pe: none
+  query_world_token: "on"
+  query_coord_token: "on"
+  prompt_self_layers: 0
+  bias: "off"
+  pt_jitter: 0.0
+  dup_pos_tol_m: 0.001
+  # v11 slow pathway: the spec §5 switches at the V11_SWITCHES values (+ spatial_input). The other v11 numbers
+  # (matcher_heads, matcher_d_rope, patch_pool_grid, footprint_alpha0 / beta0, explicit_max, perceiver_layers,
+  # cand_gate_bias0, kf_grip_delta, kf_cross_view) are NOT pinned here: ksp11.config is their only source  # FABLE-REVIEW
+  slow: "on"
+  kf_candidates: events
+  kf_random: 2
+  kf_wrist: grasp_release
+  spatial_backbone: dinov3_b16
+  spatial_input: 224
+  spatial_weights: ""              # '' = $KSP11_SPATIAL_WEIGHTS; train_ksp11.py pins the absolute file (+ sha256) at preparation  # FABLE-REVIEW
+  patch_budget: 2048
+  matcher_layers: 2
+  matcher_dim: 384
+  matcher_rope: "on"
+  footprint_prior: "on"
+  explicit_readout: "on"
+  perceiver_queries: 4
+  gate_init: zero_weight      # Fable 2026-10-19 (was zero: deadlock)
+  cand_gate: "on"
+  dual_softmax_tau: 0.1
+  # v11.1 explicit correspondence (spec §2.9): fixed dual softmax on frozen Phi tokens at 448 px, world-view key
+  # frames, F_early / F_late footprints; corr: learned = the v11.0 path (ksp11.config.LEARNED_FORCED: corr_input 224,
+  # corr_key_view raw, matcher_init default, readout_gate_input on). train.corr_weight (learned_aux) stays at the
+  # ksp11.config default 1.0 (the train block equals ksp10_L2_B_pooled's)                              # FABLE-REVIEW
+  corr: learned_aux
+  corr_input: 224              # D3' 2026-10-19: 448 worse (p_hit 0.31 vs 0.44) and 2.4x step time; 448 = ablation
+  corr_key_view: world
+  corr_tau: 0.05
+  corr_alpha: 8.0
+  corr_omega: soft
+  corr_hard_thr: 0.25
+  matcher_init: zero_residual
+  readout_gate_input: "off"
+  # v11.1b (Fable 2026-10-19 after D3'; ksp11.config V11B_KEYS): robust gripper events (re-open by 0.5 of the opening,
+  # re-grip / bounce pairs < 10 steps dropped), grasp / release footprints from their own gripper hold, release /
+  # transit_end key frame = the prompt frame before the object arrives, their aux target = the object's next-rest
+  # pixel. The v11.1 behaviour: kf_event_rule v11_0, footprint_rule v11_1, corr_dst_frame event, corr_dst_target current;
+  # corr: learned forces footprint_rule v11_0 / corr_dst_frame event / corr_dst_target current (LEARNED_FORCED)
+  kf_event_rule: v11_1
+  kf_grip_open_frac: 0.5
+  kf_grip_min_dwell: 10
+  footprint_rule: v11_1c
+  footprint_tau_hold: 2.0
+  corr_dst_frame: run_start
+  corr_dst_target: next_rest
+  corr_rest_window: 20
+  corr_rest_eps: 0.002
+  # v11.2 (spec §2.10, brief M3; ksp11.config V112_KEYS): both OFF = v11.1b. readout_offset on = the explicit readout also
+  # reads the end-effector-relative offset m - e (e = the label rows ksp11_ee_px while training, else the CONSTANT
+  # agentview camera corr_camera projecting the proprioceptive ee_pos); corr_camera = an .npz with cam_agentview (4, 4)
+  # (tools/ksp11/labels.py camera; required by readout_offset on); corr: learned forces readout_offset off
+  readout_offset: "off"
+  corr_camera: labels/cam_agentview.npz      # placeholder: train_ksp11.py --corr-camera pins the real file
+  # v11.3 (brief M4; ksp11.config V113_KEYS): the Perceiver Z reads the current frame (current = v11.0 - v11.2) |
+  # the prompt key frames only (prompt) | nothing (off: Z = 0); corr: learned forces current
+  z_source: "off"
+  # v12 (brief M6; ksp11.config V12_KEYS): gate_mode v11 = the argmax slot rule (v12 = soft selection softmax(kappa g /
+  # gate_tau_sel) + the auxiliary gate target, train gate_weight), servo_residual off (on = the zero-initialised linear
+  # servo term on the action block; needs readout_offset on); corr: learned forces both off
+  gate_mode: v11
+  gate_tau_sel: 0.1
+  servo_residual: "on"
+  # v13 (brief M7; ksp11.config V13_KEYS): kf_select argmax = the kappa g slot rule (next = progress-indexed: per kind the
+  # candidate next along p_t; needs gate_mode v11), matcher on (off = the matcher blocks never run; needs z_source off),
+  # servo_version v12 (v13 = the phase-gated servo head + its regression loss, train servo_weight; with servo_residual on),
+  # servo_grip_thr = the RAW gripper width (m) below which the v13 servo counts the gripper as closed; corr: learned
+  # forces kf_select argmax / matcher on
+  kf_select: next
+  matcher: "off"
+  servo_version: v13
+  servo_grip_thr: 0.06
+  # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
+  prompt_proprio: absolute
+  world_proj: fixed
+  world_vit: frozen_copy
+  patch_space: full                # online, validated 16-d task-weighted localiser (P1h); cache line closed (§15.16.2)
+  localizer_proj_dim: 16
+  hsmm_trainable_stage1: "off"
+  extractor: plateau
+  localizer: geometric
+  localizer_phase: static_only
+  localizer_metric: task_weighted
+  world_augment: "off"
+  distance: continuous
+  world_image: invisible
+train:
+  stage: 1                         # spec §3.4: L_diff only; HSMM / world ViT copy / DINO backbone frozen
+  stage1_event_losses: "off"
+  obs_dropout: 0.0                 # v11.2 (spec §2.10 (b)): per-row probability of zeroing the current agentview feature
+                                   # tokens of BPP's observation encoder while training (0 = nothing installed)
+  gate_weight: 0.1                 # v12 (brief M6): weight of the auxiliary gate loss L_gate (gate_mode v12 only)
+  servo_weight: 1.0                # v13 (brief M7): weight of the servo head's regression loss L_servo (servo_version v13 only)
+data:
+  image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
+  aug: {p_aug: 0.5}
+  partner: false
+  partner_diag_prob: 0.05          # no-grad localisation diagnostics on 5 % of batches (as v9.6 / L2)
+  masks: true
+  query_masks: true
+  world_image: invisible
+  world_source: online
+training: {}                       # official epochs (Chain: 7) / LR / batch / EMA / bf16 / cosine 5 % warm-up (as R1)
+init: stage0                       # --init-checkpoint = the v92c Chain Stage 0 (as ksp10_L2_B_pooled)

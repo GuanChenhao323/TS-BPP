@@ -86,6 +86,15 @@ encoder:
   gate_mode: v12
   gate_tau_sel: 0.1
   servo_residual: "on"
+  # v13 (brief M7; ksp11.config V13_KEYS): kf_select argmax = the kappa g slot rule (next = progress-indexed: per kind the
+  # candidate next along p_t; needs gate_mode v11), matcher on (off = the matcher blocks never run; needs z_source off),
+  # servo_version v12 (v13 = the phase-gated servo head + its regression loss, train servo_weight; with servo_residual on),
+  # servo_grip_thr = the RAW gripper width (m) below which the v13 servo counts the gripper as closed; corr: learned
+  # forces kf_select argmax / matcher on
+  kf_select: argmax
+  matcher: "on"
+  servo_version: v12
+  servo_grip_thr: 0.06
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed
@@ -106,6 +115,7 @@ train:
   obs_dropout: 0.0                 # v11.2 (spec §2.10 (b)): per-row probability of zeroing the current agentview feature
                                    # tokens of BPP's observation encoder while training (0 = nothing installed)
   gate_weight: 0.1                 # v12 (brief M6): weight of the auxiliary gate loss L_gate (gate_mode v12 only)
+  servo_weight: 1.0                # v13 (brief M7): weight of the servo head's regression loss L_servo (servo_version v13 only)
 data:
   image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
   aug: {p_aug: 0.5}
