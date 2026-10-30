@@ -95,3 +95,11 @@ def test_warm_start_accepts_the_v12_servo_keys():
     assert W.new_key_counts(servo)['ksp11_slow'] == 2
     with pytest.raises(ValueError, match='lacks'):
         W.check_ksp11_keys(['model.servo.W.weight'], [], [], 'fixed')
+
+
+def test_warm_start_accepts_the_v13_servo13_keys():
+    """v13 servo_version v13 (brief M7): the servo head lives at obs_encoder.ksp11_slow.servo13.{fc1, fc2}.* - new keys
+    the Stage 0 warm start accepts as missing (counted under ksp11_slow)."""
+    keys = [f'obs_encoder.ksp11_slow.servo13.{n}.{p}' for n in ('fc1', 'fc2') for p in ('weight', 'bias')]
+    W.check_ksp11_keys(keys, [], [], 'fixed')
+    assert W.new_key_counts(keys)['ksp11_slow'] == 4

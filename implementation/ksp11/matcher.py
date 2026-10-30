@@ -52,6 +52,16 @@ v12 (brief M6; docs/collaboration/design/v12_BD_analysis.md §3; both off = v11.
                     action_dim, zero weight and bias, built without a random draw) as SlowPathway.servo; the encoder
                     builds phi = servo_features(...) from the agentview explicit path and the end effector, the policy's
                     U-Net forward hook applies apply_servo_shift (epsilon: - coef(t) W phi, the implied x0 moves by W phi).
+v13 (brief M7; docs/collaboration/design/v13_servo_design.md §3; every switch at its default = v12 exactly). kf_select
+                    next (Part B): the explicit slots of both views by select_explicit_next (per kind the candidate next
+                    along p_t: next_choice; one-hot, g not used). servo_version v13 (Part D): ServoHead13 (phi 6 -> 32 ->
+                    action_dim, zero last layer, first layer from a private generator) as SlowPathway.servo13 instead of
+                    ServoHead; _corr_slots hands the encoder the agentview's next-selection candidates (chosen_next), the
+                    encoder picks the active one by the gripper phase (servo_active) and builds phi = servo_features_v13;
+                    the hook / apply_servo_shift are unchanged. The explicit path is also built with explicit_readout off
+                    when the v13 servo reads it (R stays 0: a_2 = 0). matcher off (Part C): prompt_view skips the key-side
+                    tokenizer and Matcher.encode_keys, forward skips the matcher (Qp := the tokenizer query Q) and keeps the
+                    matcher / tokenizer / gate parameters in the graph by 0 x (_matcher_off_touch; needs z_source off).
 Reference reading (structure only, no code copied): LoFTR `LoFTREncoderLayer` / dual-softmax coarse matching
 (zju3dv/LoFTR src/loftr/loftr_module/transformer.py, src/loftr/utils/coarse_matching.py); open-flamingo
 `PerceiverResampler` (open_flamingo/src/helpers.py); BLIP-2 Q-Former (salesforce/LAVIS lavis/models/blip2_models).
@@ -92,6 +102,9 @@ OFFSET_DIM = KF.OFFSET_FEATURES                  # v11.2 readout_offset: 32 + 32
 SERVO_PHI_DIM = KF.SERVO_PHI_DIM                 # v12 Part D: 4 kinds x [dx, dy, |d|, kappa, valid] + frac(p_t) + e_valid
 GATE_INIT_STD = 0.01                             # v12 Part B: std of the last gate layer's weight (brief M6)
 GATE_SEED_SALT = 0x6A7E12                        # v12: private generator seed = torch.initial_seed() + salt  # FABLE-REVIEW
+SERVO13_PHI_DIM = KF.SERVO13_PHI_DIM             # v13 Part D: [u_x, u_y, |d|, kappa, valid, grip_closed]
+SERVO13_HIDDEN = KF.SERVO13_HIDDEN               # v13: the servo head's hidden width
+SERVO13_SEED_SALT = 0x5E4D13                     # v13: private generator of the servo head's first layer  # FABLE-REVIEW
 
 
 def fourier2d(m: torch.Tensor, freqs=FOURIER_FREQS) -> torch.Tensor:
@@ -526,6 +539,150 @@ def apply_servo_shift(output: torch.Tensor, t, shift: torch.Tensor, alphas_cumpr
     raise ValueError(f'servo_residual: unsupported prediction_type {prediction_type!r} (epsilon | sample)')
 
 
+# ------------------------------------------------------------------------------------------------ v13 (brief M7)
+def next_choice(kinds: torch.Tensor, kappa: torch.Tensor, p_c, p_t, tol: float = KF.NEXT_TOL) -> torch.Tensor:
+    """v13 Part B kf_select next (numpy twin keyframes.select_next_np): per row and explicit kind the candidate NEXT along
+    the world layer's progress - among the kind's candidates with p_c >= p_t - tol the smallest p_c (ties: the largest
+    kappa), none ahead -> the largest p_c (the last of its kind; ties by kappa), no p_t (None or a non-finite row) -> the
+    largest kappa. kinds (C,), kappa (B, C), p_c (C,) numpy / tensor (k + rho, the key side's RoPE coordinate), p_t (B,)
+    tensor or None (loc['p_t_used'], the same coordinates) -> chosen (B, 4) long (-1 = kind absent). No gradient, no
+    g; the coordinates compared in float64 (the twin's precision).                                  # FABLE-REVIEW"""
+    B, Cn = int(kappa.shape[0]), int(kappa.shape[1])
+    dev = kappa.device
+    pc = (p_c.to(device=dev, dtype=torch.float64) if torch.is_tensor(p_c)
+          else torch.as_tensor(np.asarray(p_c, np.float64), device=dev)).reshape(-1)
+    if int(pc.numel()) != Cn or int(kinds.numel()) != Cn:
+        raise ValueError(f'kf_select next: {int(kinds.numel())} kinds / {int(pc.numel())} p_c for kappa {tuple(kappa.shape)}')
+    if p_t is None:
+        pt = torch.full((B,), float('nan'), dtype=torch.float64, device=dev)
+    else:
+        pt = torch.as_tensor(p_t, device=dev).to(torch.float64).reshape(-1)
+        if int(pt.numel()) != B:
+            raise ValueError(f'kf_select next: {int(pt.numel())} p_t for {B} rows')
+    has = torch.isfinite(pt)
+    kap = kappa.detach().to(torch.float64)
+    inf = torch.tensor(float('inf'), dtype=torch.float64, device=dev)
+    out = []
+    for k in EXPLICIT_IDX:
+        idx = torch.nonzero(kinds == k).reshape(-1)
+        if idx.numel() == 0:
+            out.append(torch.full((B,), -1, dtype=torch.long, device=dev))
+            continue
+        pk = pc[idx]                                                       # (n,)
+        ahead = pk[None, :] >= (pt[:, None] - float(tol))                  # (B, n); a NaN p_t -> False
+        pmin = torch.where(ahead, pk[None, :].expand_as(ahead), inf).amin(1)
+        tie_ahead = ahead & (pk[None, :] == pmin[:, None])
+        tie_last = (pk == pk.max())[None, :].expand_as(ahead)
+        tie = torch.where((has & ahead.any(1))[:, None], tie_ahead,
+                          torch.where(has[:, None], tie_last, torch.ones_like(ahead)))
+        out.append(idx[torch.where(tie, kap[:, idx], -inf).argmax(1)])
+    return torch.stack(out, 1)
+
+
+def select_explicit_next(kinds: torch.Tensor, kappa: torch.Tensor, p_c, p_t, r: torch.Tensor):
+    """v13 Part B (kf_select next; numpy twin keyframes.select_explicit_next_np): the explicit slot of each kind = r of its
+    next_choice candidate (one-hot: the gradient reaches that candidate's readout as under the argmax rule; g is not
+    used), valid as select_explicit, the random summary slot unchanged. kinds (C,), kappa (B, C), p_c (C,), p_t (B,) or
+    None, r (B, C, D) -> (slots (B, 5, D), valid (B, 5), chosen (B, 4), sel_w (B, 4, C) one-hot float32)."""
+    B, Cn, D = r.shape
+    rows = torch.arange(B, device=r.device)
+    chosen = next_choice(kinds, kappa, p_c, p_t)
+    slots, valid = [], []
+    for j, k in enumerate(EXPLICIT_IDX):
+        if not bool((kinds == k).any()):
+            slots.append(r.new_zeros(B, D))
+            valid.append(torch.zeros(B, dtype=torch.bool, device=r.device))
+            continue
+        slots.append(r[rows, chosen[:, j]])
+        valid.append(torch.ones(B, dtype=torch.bool, device=r.device))
+    idx = torch.nonzero(kinds == RANDOM_IDX).reshape(-1)                         # unchanged (select_explicit)
+    if idx.numel():
+        w = kappa[:, idx].to(r.dtype)
+        slots.append((w[..., None] * r[:, idx]).sum(1) / (w.sum(1, keepdim=True) + EPS))
+        valid.append(torch.ones(B, dtype=torch.bool, device=r.device))
+    else:
+        slots.append(r.new_zeros(B, D))
+        valid.append(torch.zeros(B, dtype=torch.bool, device=r.device))
+    return torch.stack(slots, 1), torch.stack(valid, 1), chosen, selection_weights(chosen, Cn)
+
+
+def servo_active(chosen: torch.Tensor, closed: torch.Tensor) -> torch.Tensor:
+    """v13 Part D (numpy twin keyframes.servo_active_np): chosen (B, 4) next-selection candidates per explicit kind,
+    closed (B,) bool -> (B,) long, the candidate the servo acts on: open -> the next grasp, else the next transit_start;
+    closed -> the next release, else the next transit_end; -1 = none."""
+    col = {k: i for i, k in enumerate(KF.EXPLICIT_KINDS)}
+
+    def first(a, b):
+        return torch.where(chosen[:, col[a]] >= 0, chosen[:, col[a]], chosen[:, col[b]])
+    cl = torch.as_tensor(closed, device=chosen.device).bool().reshape(-1)
+    return torch.where(cl, first(*KF.SERVO_CLOSED_KINDS), first(*KF.SERVO_OPEN_KINDS))
+
+
+def servo_features_v13(active: torch.Tensor, kappa: torch.Tensor, m_soft: torch.Tensor, e: Optional[torch.Tensor] = None,
+                       e_valid: Optional[torch.Tensor] = None, closed: Optional[torch.Tensor] = None) -> torch.Tensor:
+    """v13 Part D phi (B, 6) float32 (numpy twin keyframes.servo_features_v13_np): active (B,) the servo's candidate
+    (index into the agentview explicit candidates, -1 none), kappa (B, C_e), m_soft (B, C_e, 2), e (B, 2) / e_valid (B,)
+    the end effector in the corr coordinates, closed (B,) -> [u (2), |d| (1), kappa_a (1), valid (1), grip_closed (1)],
+    d = m_soft[b, a] - e[b], u = d / sqrt(|d|^2 + SERVO_UNIT_EPS^2) (bounded gradient at d = 0), |d| = sqrt(|d|^2 +
+    1e-12) (v12's safe norm). valid = a >= 0 and e valid; an invalid row: the first 5 entries 0 (grip_closed kept); an
+    invalid e is zeroed before the difference (no NaN into the gradient). Not detached: under learned_aux L_servo and
+    the diffusion loss reach the adapter through m_soft / kappa of the active candidate.            # FABLE-REVIEW"""
+    B = int(active.shape[0])
+    dev = active.device
+    with torch.autocast(device_type=dev.type, enabled=False):
+        if e is None:
+            ok = torch.zeros(B, dtype=torch.bool, device=dev)
+            e0 = torch.zeros(B, 2, device=dev)
+        else:
+            e = torch.as_tensor(e, device=dev).float().reshape(B, 2)
+            ok = torch.isfinite(e).all(-1)
+            if e_valid is not None:
+                ok = ok & torch.as_tensor(e_valid, device=dev).bool().reshape(B)
+            e0 = torch.where(ok[:, None], e, torch.zeros_like(e))
+        cl = (torch.zeros(B, device=dev) if closed is None
+              else torch.as_tensor(closed, device=dev).float().reshape(B))
+        v = ((active >= 0) & ok).float()
+        if int(m_soft.shape[1]) > 0:
+            rows, a0 = torch.arange(B, device=dev), active.clamp_min(0)
+            d = (m_soft.float()[rows, a0] - e0) * v[:, None]
+            n2 = (d * d).sum(-1, keepdim=True)
+            u = d / torch.sqrt(n2 + KF.SERVO_UNIT_EPS ** 2)
+            n = torch.sqrt(n2 + 1e-12) * v[:, None]
+            head = torch.cat([u, n, (kappa.float()[rows, a0] * v)[:, None], v[:, None]], -1)
+        else:
+            head = torch.zeros(B, 5, device=dev)
+        return torch.cat([head, cl[:, None]], -1)
+
+
+class ServoHead13(nn.Module):
+    """v13 Part D: s = fc2(GELU(fc1 phi)) (phi 6 -> 32 -> action_dim) under ksp11_slow.servo13 (state-dict keys fc1.weight,
+    fc1.bias, fc2.weight, fc2.bias; v12's servo.W.* do not exist under v13). fc2 (weight and bias) is zero at init (P7: s
+    = 0 exactly at step 0, so the step-0 diffusion loss equals servo off); fc1 takes nn.Linear's default init (kaiming
+    uniform a = sqrt(5): U(+-1 / sqrt(fan_in)) for the weight and the bias) drawn from a PRIVATE generator (seed =
+    torch.initial_seed() + SERVO13_SEED_SALT; both built by skip_init): the global RNG stream - every module built after
+    it, the U-Net included - is unchanged. A non-zero fc1 is needed: with both layers zero no gradient ever moves either.
+    In the encoder's optimiser groups both weights are decayed matrices, the biases undecayed.          # FABLE-REVIEW"""
+
+    def __init__(self, phi_dim: int, action_dim: int, hidden: int = SERVO13_HIDDEN):
+        super().__init__()
+        self.phi_dim, self.action_dim, self.hidden = int(phi_dim), int(action_dim), int(hidden)
+        self.fc1 = torch.nn.utils.skip_init(nn.Linear, self.phi_dim, self.hidden)
+        self.fc2 = torch.nn.utils.skip_init(nn.Linear, self.hidden, self.action_dim)
+        gen = torch.Generator().manual_seed((int(torch.initial_seed()) + SERVO13_SEED_SALT) % (2 ** 63))
+        bound = 1.0 / math.sqrt(self.phi_dim)
+        with torch.no_grad():
+            self.fc1.weight.copy_((torch.rand(tuple(self.fc1.weight.shape), generator=gen) * 2.0 - 1.0) * bound)
+            self.fc1.bias.copy_((torch.rand(tuple(self.fc1.bias.shape), generator=gen) * 2.0 - 1.0) * bound)
+            self.fc2.weight.zero_()
+            self.fc2.bias.zero_()
+
+    def forward(self, phi: torch.Tensor) -> torch.Tensor:
+        """phi (B, phi_dim) -> s (B, action_dim) float32 (autocast off, as ServoHead)."""
+        with torch.autocast(device_type=phi.device.type, enabled=False):
+            h = F.gelu(F.linear(phi.float(), self.fc1.weight.float(), self.fc1.bias.float()))
+            return F.linear(h, self.fc2.weight.float(), self.fc2.bias.float())
+
+
 class DualSoftmaxReadout(nn.Module):
     def __init__(self, d_out: int, *, tau0: float = 0.1, alpha0: float = 2.0, beta0: float = 0.0,
                  footprint: bool = True, n_kinds: int = N_KINDS):
@@ -836,6 +993,15 @@ class SlowPathway(nn.Module):
             w = self.gate.mlp[-1].weight
             with torch.no_grad():
                 w.copy_(torch.randn(tuple(w.shape), generator=gen) * GATE_INIT_STD)
+        # v13 (brief M7): plain attributes (no module / parameter / buffer; every default = the v12 behaviour)
+        self.kf_select = C.kf_select(cfg)
+        self.matcher_on = C.matcher_enabled(cfg)
+        self.servo_version = C.servo_version(cfg)
+        self.servo13_on = C.servo13_enabled(cfg)
+        if self.kf_select not in ('argmax', 'next'):
+            raise ValueError(f'kf_select must be argmax | next, got {self.kf_select!r}')
+        if not self.matcher_on and C.z_source(cfg) != 'off':
+            raise ValueError('matcher off needs z_source off (the Perceiver Z reads the matcher outputs)')
         rope = (TaskCoordRoPE(dm // H, int(cfg['matcher_d_rope']), float(cfg['rope_period_min']),
                               float(cfg['rope_period_max'])) if cfg['matcher_rope'] == 'on' else None)
         self.matcher = Matcher(int(cfg['matcher_layers']), dm, H, rope, dropout)
@@ -845,13 +1011,15 @@ class SlowPathway(nn.Module):
                                            alpha0=float(cfg['footprint_alpha0']), beta0=float(cfg['footprint_beta0']),
                                            footprint=self.footprint) if (self.explicit and self.v110) else None)
         # v11.1: built where the v11.0 readout was (corr: learned keeps v11.0's construction order and RNG draws)
+        # v13: also with explicit_readout off when the v13 servo reads it (the servo-alone ablation: the slots are
+        # computed and multiplied by a_2 = 0, so R stays exactly 0 and the readout stays in the graph)    # FABLE-REVIEW
         self.corr = (Correspondence(d_feat, self.d_model, mode=self.corr_mode, tau=float(cfg['corr_tau']),
                                     # footprint_prior off: alpha 0 (and no footprint passed): uniform omega  # FABLE-REVIEW
                                     alpha=float(cfg['corr_alpha']) if self.footprint else 0.0, omega=cfg['corr_omega'],
                                     hard_thr=float(cfg['corr_hard_thr']),
                                     gate_input=cfg['readout_gate_input'] == 'on', heads=H,
                                     offset=cfg.get('readout_offset', 'off') == 'on')         # v11.2 (spec §2.10 (a))
-                     if (self.explicit and not self.v110) else None)
+                     if ((self.explicit or self.servo13_on) and not self.v110) else None)
         self.perceiver = PerceiverReadout(int(cfg['perceiver_queries']), int(cfg['perceiver_layers']), self.d_model,
                                           dm, heads=perceiver_heads, dropout=dropout)
         # v11.3 (brief M4): a plain attribute (no module / parameter / buffer: the state dict is the v11.2 one)
@@ -870,11 +1038,17 @@ class SlowPathway(nn.Module):
             self.register_buffer('a_2', torch.ones(()) if self.explicit else torch.zeros(()))
             self.gated = False
         # v12 Part D (brief M6): the servo head, built last and without a random draw (servo off: no module at all)
+        # v13 (brief M7): servo_version v13 builds ServoHead13 at ksp11_slow.servo13 INSTEAD (its first layer drawn from a
+        # private generator: the global RNG stream stays the servo-off one); servo stays None there
         self.servo = None
+        self.servo13 = None
         if C.servo_enabled(cfg):
             if action_dim is None:
                 raise ValueError('servo_residual on needs the action dim (SlowPathway(..., action_dim=))')
-            self.servo = ServoHead(SERVO_PHI_DIM, int(action_dim))
+            if self.servo13_on:
+                self.servo13 = ServoHead13(SERVO13_PHI_DIM, int(action_dim))
+            else:
+                self.servo = ServoHead(SERVO_PHI_DIM, int(action_dim))
 
     # ------------------------------------------------------------------------------------------- gates
     def gammas(self):
@@ -895,7 +1069,9 @@ class SlowPathway(nn.Module):
         F_hat, kinds, C, N_p)."""
         Cv, Np = int(X.shape[0]), int(X.shape[1])
         out = dict(C=Cv, N_p=Np, kinds=kinds, F_hat=F_hat, view=int(view))
-        if Cv == 0:
+        # v13 matcher off: the key-side tokens / matcher states would only feed the matcher (and z_source prompt, which
+        # resolve() refuses there): not computed                                                       # FABLE-REVIEW
+        if Cv == 0 or not self.matcher_on:
             out.update(keys=None, p_tok=None, bias_tok=None)
             return out
         tok = self.tokenizer(X, kinds, view, F_hat, grid)
@@ -954,11 +1130,22 @@ class SlowPathway(nn.Module):
         # parameters stay in the optimiser: AdamW weight decay shrinks them, they are never read)       # FABLE-REVIEW
         return ref.new_zeros(B, K_s, self.d_model) + attach + self._touch(self.perceiver, ref)
 
-    def _corr_slots(self, kf: dict, v: int, key: str, cur_corr, B: int, ref: torch.Tensor, timed, ee=None):
+    @staticmethod
+    def _cand_p(kf: dict, cv: dict) -> np.ndarray:
+        """v13: the world coordinates p_c (k + rho) of a corr view's candidates: kf['p'] (C,) at cv['cand']."""
+        p = kf.get('p')
+        if p is None:
+            raise ValueError("ksp11 kf_select next / servo_version v13: the compiled prompt side has no candidate world "
+                             "coordinates kf['p'] (KSP11ObsEncoder._compile_keyframes sets them)")
+        return np.asarray(p, np.float64).reshape(-1)[np.asarray(cv['cand'], np.int64)]
+
+    def _corr_slots(self, kf: dict, v: int, key: str, cur_corr, B: int, ref: torch.Tensor, timed, ee=None, p_t=None):
         """v11.1 explicit slots of view v: Correspondence on the frozen tokens at corr_input (cur_corr[key]) against the
         view's explicit key frames (kf['corr']['views'][v]); slots by select_explicit (kappa g per kind, the random
         summary kappa-weighted). v11.2 ee = (e (B, 2), e_valid (B,)) of the end effector (agentview only; None = no
-        offset input / zeros under readout_offset). -> (slots (B, explicit_max, D), trace pieces)."""
+        offset input / zeros under readout_offset). v13 p_t (B,) or None: kf_select next selects by select_explicit_next
+        (both views); the v13 servo gets the next-selection candidates of the agentview (chosen_next, also under
+        kf_select argmax). -> (slots (B, explicit_max, D), trace pieces)."""
         corr = kf.get('corr') or {}
         cv = (corr.get('views') or [None, None])[v]
         Xc = None if cur_corr is None else cur_corr.get(key)
@@ -968,19 +1155,38 @@ class SlowPathway(nn.Module):
                                corr_pos=None if cv is None else cv['pos'])
         g_v = kf['g'][cv['cand_t']]
         e, e_valid = (None, None) if ee is None else ee
+        need_next = self.kf_select == 'next' or (self.servo13 is not None and v == 0)
+        p_c = self._cand_p(kf, cv) if need_next else None
+        chosen_next = None
         with timed('corr'):
             out = self.corr(Xc, cv['keys'], g_v, e, e_valid)
-            if self.gate_mode == 'v12':                 # v12 Part B: soft selection, slot = sum w g r (both views)  # FABLE-REVIEW
+            if self.kf_select == 'next':                # v13 Part B: progress-indexed, one-hot, no g (both views)  # FABLE-REVIEW
+                slots, valid, chosen, sel_w = select_explicit_next(cv['kinds'], out['kappa'], p_c, p_t, out['r'])
+                chosen_next = chosen
+            elif self.gate_mode == 'v12':               # v12 Part B: soft selection, slot = sum w g r (both views)  # FABLE-REVIEW
                 slots, valid, chosen, sel_w = select_explicit_soft(cv['kinds'], out['kappa'], g_v, out['r'],
                                                                    self.tau_sel)
             else:                                       # v11: the argmax rule (sel_w only for the servo's phi)
                 slots, valid, chosen = select_explicit(cv['kinds'], out['kappa'], g_v, out['r'])
                 sel_w = selection_weights(chosen, int(cv['C'])) if self.servo is not None else None
+            if need_next and chosen_next is None:       # v13 servo under kf_select argmax: its own next pointer
+                chosen_next = next_choice(cv['kinds'], out['kappa'], p_c, p_t)
             # every correspondence parameter stays in the graph even when no slot selects a candidate (DDP)
             slots = slots + out['r'].sum() * 0.0
         return slots, dict(kappa=out['kappa'], m=out['m_soft'], m_hard=out['m_hard'], H=out['H'], q=out['q'],
                            heat=out['heat'], valid=valid, chosen=chosen, corr_pos=cv['pos'], corr_C=int(cv['C']),
-                           sel_w=sel_w)
+                           sel_w=sel_w, chosen_next=chosen_next, cand=cv['cand'])
+
+    def _matcher_off_touch(self, ref: torch.Tensor) -> torch.Tensor:
+        """v13 Part C matcher off: 0 x (sum of the trainable parameters of the matcher, the tokenizer and the candidate
+        gate) - the modules whose only path into the loss was the matcher (its blocks; the key-side tokenizer terms that
+        feed its keys, MLP_fp among them; the gate, whose log g biases its cross-attention): they stay in the graph with
+        exactly zero gradients (DDP without find_unused_parameters; the _corr_touch / z_source off trick). Adding 0 to
+        parameters that have a real path elsewhere changes nothing.                                    # FABLE-REVIEW"""
+        t = self._touch(self.matcher, ref) + self._touch(self.tokenizer, ref)
+        if self.gate is not None:
+            t = t + self._touch(self.gate, ref)
+        return t
 
     # ------------------------------------------------------------------------------------------- current side
     def forward(self, kf: dict, cur: Dict[str, Optional[torch.Tensor]], p_t, *, want_weights: bool = False,
@@ -1008,8 +1214,11 @@ class SlowPathway(nn.Module):
             pq = None if p_t is None else torch.as_tensor(p_t, dtype=torch.float32, device=X.device).reshape(-1)
             with timed('matcher'):
                 Q = self.tokenizer.query(X, v)
-                Qp, mass = self.matcher(Q, pv['keys'], p_q=pq, p_k=pv['p_tok'], logit_bias=pv['bias_tok'],
-                                        last_weights=need and pv['C'] > 0)
+                if self.matcher_on:
+                    Qp, mass = self.matcher(Q, pv['keys'], p_q=pq, p_k=pv['p_tok'], logit_bias=pv['bias_tok'],
+                                            last_weights=need and pv['C'] > 0)
+                else:       # v13 Part C: no matcher block runs; the tokenizer query Q stands in for Qp (the ref of the
+                    Qp, mass = Q, None   # explicit path, the 0 x attachment of Z under z_source off)      # FABLE-REVIEW
             ctx.append(Qp)
             # the views of current (those with current tokens), each with its key frames             # FABLE-REVIEW
             if self.z_source == 'prompt' and pv['keys'] is not None and pv['C'] > 0:
@@ -1018,7 +1227,8 @@ class SlowPathway(nn.Module):
             info = dict(C=pv['C'], N_p=pv['N_p'], mass=mass, kappa=None, m=None, valid=None, chosen=None)
             B = int(Qp.shape[0])
             if self.corr is not None:                           # v11.1 explicit path (corr frozen / learned_aux)
-                slots, cinfo = self._corr_slots(kf, v, key, cur_corr, B, Qp, timed, ee=ee if v == 0 else None)
+                slots, cinfo = self._corr_slots(kf, v, key, cur_corr, B, Qp, timed, ee=ee if v == 0 else None,
+                                                p_t=pq)
                 info.update(cinfo)
             elif self.explicit and pv['C'] > 0:                 # v11.0 (corr: learned), unchanged
                 g_v = kf['g'] if v == 0 else kf['g'][kf['wrist_idx']]
@@ -1040,6 +1250,8 @@ class SlowPathway(nn.Module):
                 Z = self.perceiver(torch.cat([c.to(ctx[0].dtype) for c in ctx], 1))
             else:                                               # v11.3 prompt | off: Z blind to the current frame
                 Z = self._z_blind(ctx, kctx)
+        if not self.matcher_on:                                 # v13 Part C: DDP (z_source off: Z stays exactly 0)
+            Z = Z + self._matcher_off_touch(Z)
         B = int(Z.shape[0])
         R = torch.cat([(views[v]['slots'] if views[v] is not None else Z.new_zeros(B, self.n_slots, self.d_model)
                         ).to(Z.dtype) for v in (0, 1)], 1)
@@ -1051,4 +1263,6 @@ __all__ = ['N_KINDS', 'OFFSET_DIM', 'fourier2d', 'offset_features', 'max_normali
            'MatcherBlock', 'Matcher', 'residual_outputs', 'zero_residual_',
            'select_explicit', 'select_explicit_soft', 'selection_weights', 'gate_loss', 'servo_features', 'ServoHead',
            'servo_coef', 'apply_servo_shift', 'SERVO_PHI_DIM', 'GATE_INIT_STD', 'DualSoftmaxReadout', 'omega_from_footprint', 'dual_softmax_q', 'corr_stats',
-           'CorrAdapter', 'Correspondence', 'PerceiverReadout', 'SlowPathway']
+           'CorrAdapter', 'Correspondence', 'PerceiverReadout', 'SlowPathway',
+           'next_choice', 'select_explicit_next', 'servo_active', 'servo_features_v13', 'ServoHead13', 'SERVO13_PHI_DIM',
+           'SERVO13_HIDDEN']

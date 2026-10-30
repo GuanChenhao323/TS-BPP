@@ -7,6 +7,7 @@ grew (22 x D -> (22 + K_s + 2 explicit_max) x D) keep their fresh init. The DINO
 checkpoint: a missing-key list that contains them is the expected outcome and the loaded model keeps the file's weights.
 v12 (brief M6): the servo head of servo_residual on lives at obs_encoder.ksp11_slow.servo.W.* - covered by the
 ksp11_slow prefix (zero-initialised, never in a Stage 0 checkpoint); every U-Net key keeps its name (no wrapper).
+v13 (brief M7): the servo head of servo_version v13 lives at obs_encoder.ksp11_slow.servo13.{fc1, fc2}.* - the same prefix.
 """
 
 from __future__ import annotations
