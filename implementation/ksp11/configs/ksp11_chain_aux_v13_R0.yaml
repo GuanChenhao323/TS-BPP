@@ -3,6 +3,7 @@
 # ksp11_chain_aux_v13 with explicit_readout: off): the servo alone. The correspondence is still built and trained (the
 # aux loss; the servo reads it), the R slots stay exactly 0 in the cond (a_2 = 0), so the slow pathway acts only through
 # the servo's shift (residual diffusion, servo_apply input). corr_camera: pass --corr-camera as for ksp11_chain_aux_v13.
+# train servo_lr_scale: 20.0 as ksp11_chain_aux_v13 (Fable 2026-10-30: the servo head's own LR).
 name: ksp11_chain_aux_v13_R0
 suite: chain
 stage: 1
@@ -116,6 +117,7 @@ train:
                                    # tokens of BPP's observation encoder while training (0 = nothing installed)
   gate_weight: 0.1                 # v12 (brief M6): weight of the auxiliary gate loss L_gate (gate_mode v12 only)
   servo_weight: 1.0                # v13 (brief M7): weight of the servo head's regression loss L_servo (servo_version v13 only)
+  servo_lr_scale: 20.0  # Fable 2026-10-30 (Phase 1k smoke): the servo head's own LR x 20 (Adam moves <= lr per step; zero-init head)
 data:
   image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
   aug: {p_aug: 0.5}

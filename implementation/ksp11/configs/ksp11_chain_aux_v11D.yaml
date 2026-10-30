@@ -117,6 +117,7 @@ train:
                                    # tokens of BPP's observation encoder while training (0 = nothing installed)
   gate_weight: 0.1                 # v12 (brief M6): weight of the auxiliary gate loss L_gate (gate_mode v12 only)
   servo_weight: 1.0                # v13 (brief M7): weight of the servo head's regression loss L_servo (servo_version v13 only)
+  servo_lr_scale: 1.0  # Fable 2026-10-30: LR multiplier of the v13 servo head (1.0 = BPP's optimizer; 20 on the v13 screens)
 data:
   image_root_map: {from: /data/guanchenhao/ts_bpp/data/canonical, to: /data/guanchenhao/ts_bpp/data/canonical_256}
   aug: {p_aug: 0.5}

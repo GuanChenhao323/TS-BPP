@@ -48,7 +48,7 @@ def test_defaults_are_the_brief_values():
     assert not C.corr_enabled(C.resolve(dict(explicit_readout='off')))
     assert {k: v for k, v in C.DEFAULT_TRAIN11.items() if k not in C.TRAIN11_KEYS} == C10.DEFAULT_TRAIN10
     assert C.DEFAULT_TRAIN11['corr_weight'] == 1.0 and C.TRAIN11_KEYS == ('corr_weight', 'obs_dropout', 'gate_weight',
-                                                                         'servo_weight')   # + v11.2, v12, v13
+                                                                         'servo_weight', 'servo_lr_scale')   # + v11.2, v12, v13
     assert C.cand_gate_enabled(cfg) and not C.cand_gate_enabled(C.resolve(dict(gate_init='one')))
     assert C.cand_gate_enabled(C.resolve(dict(gate_init='zero')))
     assert C.zero_init_new_cond(cfg) and not C.gates_learnable(cfg)          # Fable 2026-10-19: zero weights
@@ -167,7 +167,8 @@ def test_v11_2_keys_defaults_validation_and_forcing():
     # train key obs_dropout
     t = C.resolve_train({})
     assert t['obs_dropout'] == 0.0 and C.split_train(t)[1] == dict(corr_weight=1.0, obs_dropout=0.0,
-                                                                                   gate_weight=0.1, servo_weight=1.0)
+                                                                                   gate_weight=0.1, servo_weight=1.0,
+                                                                                   servo_lr_scale=1.0)
     t10, t11 = C.split_train(C.resolve_train(dict(obs_dropout=0.3)))
     assert t11['obs_dropout'] == 0.3 and 'obs_dropout' not in t10 and t10 == C10.resolve_train(t10)
     assert C.resolve_train(dict(obs_dropout=0))['obs_dropout'] == 0.0 and type(C.resolve_train(dict(obs_dropout=0))[
@@ -209,8 +210,8 @@ def test_resolve_train_carries_the_corr_weight():
     t = C.resolve_train({})
     assert t['corr_weight'] == 1.0 and {k: v for k, v in t.items() if k not in C.TRAIN11_KEYS} == C10.resolve_train({})
     t10, t11 = C.split_train(C.resolve_train(dict(corr_weight=0.5, log_every=7)))
-    assert t11 == dict(corr_weight=0.5, obs_dropout=0.0, gate_weight=0.1, servo_weight=1.0) and 'corr_weight' not in t10 \
-        and t10['log_every'] == 7
+    assert t11 == dict(corr_weight=0.5, obs_dropout=0.0, gate_weight=0.1, servo_weight=1.0, servo_lr_scale=1.0) \
+        and 'corr_weight' not in t10 and t10['log_every'] == 7
     assert t10 == C10.resolve_train(t10)                              # KSP10Policy accepts the split dict
     for bad in (dict(corr_weight=-1.0), dict(corr_weight=float('inf')), dict(nope=1)):
         with pytest.raises(ValueError):
@@ -378,3 +379,11 @@ def test_v13_defaults_validation_and_forcing():
     for bad in (-0.1, float('nan'), float('inf'), True, '1.0', None):
         with pytest.raises(ValueError, match='servo_weight'):
             C.resolve_train(dict(servo_weight=bad))
+    # train servo_lr_scale (Fable 2026-10-30): 1.0 by default (= BPP's optimizer), a finite number > 0; split with the v11 keys
+    assert t['servo_lr_scale'] == 1.0 and C.DEFAULT_TRAIN11['servo_lr_scale'] == 1.0 and 'servo_lr_scale' in C.TRAIN11_KEYS
+    t10, t11 = C.split_train(C.resolve_train(dict(servo_lr_scale=20)))
+    assert t11['servo_lr_scale'] == 20.0 and type(t11['servo_lr_scale']) is float and 'servo_lr_scale' not in t10
+    assert t10 == C10.resolve_train(t10)
+    for bad in (0, 0.0, -1.0, float('nan'), float('inf'), True, '20', None):
+        with pytest.raises(ValueError, match='servo_lr_scale'):
+            C.resolve_train(dict(servo_lr_scale=bad))
