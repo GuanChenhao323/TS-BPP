@@ -35,7 +35,9 @@ exceeds patch_budget (all-or-nothing per prompt).
 Also: the numpy twins of the 2-D sinusoidal PE, the patch centres, the explicit-slot selection rule, and the fixed-size
 ksp11_kf event block shared by the training dataset and the evaluation accessor; v11.2 (readout_offset) the numpy twins
 of the readout's Fourier features and of the end-effector offset block (fourier2d_np, offset_features_np); v12 (brief
-M6) the soft slot selection, the gate target / loss, the servo features phi and the epsilon coefficient.
+M6) the soft slot selection, the gate target / loss, the servo features phi and the epsilon coefficient; v13 (brief M7)
+the progress-indexed selection (select_next_np, select_explicit_next_np), the servo's active key state / phi
+(servo_active_np, servo_features_v13_np), the raw gripper width and the L_servo target / loss.
 """
 
 from __future__ import annotations
@@ -803,6 +805,157 @@ def servo_coef_np(alphas_cumprod, t) -> np.ndarray:
     x0 = (x_t - sqrt(1 - abar) eps') / sqrt(abar) moves by exactly +s."""
     a = np.asarray(alphas_cumprod, np.float64)[np.asarray(t, np.int64)]
     return np.sqrt(a) / np.sqrt(1.0 - a)
+
+
+# ------------------------------------------------------------------------------------------------ v13 (brief M7)
+NEXT_TOL = 0.25                        # kf_select next: a candidate is still "ahead" while p_c >= p_t - 0.25 (world
+                                       # coordinates k + rho: the key state the robot is at / just passed stays selected)
+SERVO13_PHI_DIM = 6                    # v13 Part D phi = [u_x, u_y, |d|, kappa, valid, grip_closed]
+SERVO13_HIDDEN = 32                    # the v13 servo head's hidden width (brief M7)
+SERVO_UNIT_EPS = 1e-2                  # u = d / sqrt(|d|^2 + eps^2) in the normalised corr coordinates (1/7 of a 14-grid
+                                       # patch): |u| -> 1 away from the target, -> 0 on it, and |du/dd| <= 1 / eps (the
+                                       # literal d / |d| has an unbounded gradient into m_soft at d = 0)    # FABLE-REVIEW
+SERVO_GRIP_THR = 0.06                  # = the encoder key servo_grip_thr's default (m of RAW gripper width)
+SERVO_OPEN_KINDS = ('grasp', 'transit_start')       # gripper open -> the next grasp, else the next transit_start
+SERVO_CLOSED_KINDS = ('release', 'transit_end')     # gripper closed -> the next release, else the next transit_end
+
+
+def select_next_np(kinds, p_c, p_t, kappa, tol: float = NEXT_TOL) -> np.ndarray:
+    """v13 Part B kf_select next (numpy twin of matcher.next_choice): per row b and explicit kind, among the kind's
+    candidates with p_c >= p_t[b] - tol the one with the smallest p_c (several with that p_c, e.g. the same chunk -> the
+    largest kappa); none ahead -> the one with the largest p_c (the last of its kind; ties again by kappa); p_t None or a
+    non-finite p_t[b] (no world layer) -> the largest kappa. Exact ties in kappa -> the first candidate. kinds (C,),
+    p_c (C,) the candidates' world coordinates (k + rho), p_t (B,) or None, kappa (B, C) -> chosen (B, 4) int64 (-1 =
+    the kind is absent). g plays no part."""
+    kinds = np.asarray(kinds, np.int64).reshape(-1)
+    pc = np.asarray(p_c, np.float64).reshape(-1)
+    kap = np.asarray(kappa, np.float64)
+    B = kap.shape[0]
+    if len(pc) != len(kinds) or kap.shape[1] != len(kinds):
+        raise ValueError(f'select_next: {len(kinds)} kinds, {len(pc)} p_c, kappa {kap.shape}')
+    pt = np.full(B, np.nan) if p_t is None else np.asarray(p_t, np.float64).reshape(B)
+    has = np.isfinite(pt)
+    chosen = np.full((B, len(EXPLICIT_KINDS)), -1, np.int64)
+    for j, name in enumerate(EXPLICIT_KINDS):
+        idx = np.flatnonzero(kinds == type_index(name))
+        if not len(idx):
+            continue
+        pk = pc[idx]
+        for b in range(B):
+            if has[b]:
+                ahead = pk >= pt[b] - float(tol)
+                tie = (ahead & (pk == pk[ahead].min())) if ahead.any() else (pk == pk.max())
+            else:
+                tie = np.ones(len(idx), bool)
+            chosen[b, j] = idx[int(np.argmax(np.where(tie, kap[b, idx], -np.inf)))]
+    return chosen
+
+
+def select_explicit_next_np(kinds, kappa, p_c, p_t, r, eps: float = 1e-8, tol: float = NEXT_TOL):
+    """Numpy twin of matcher.select_explicit_next (kf_select next): the explicit slot of each kind = r of its
+    select_next_np candidate (one-hot), valid as select_explicit_np, the random summary slot unchanged -> (slots (B, 5,
+    D), valid (B, 5), chosen (B, 4), weights (B, 4, C) one-hot)."""
+    kinds = np.asarray(kinds, np.int64).reshape(-1)
+    kappa = np.asarray(kappa, np.float64)
+    r = np.asarray(r, np.float64)
+    B, C = kappa.shape
+    chosen = select_next_np(kinds, p_c, p_t, kappa, tol)
+    slots, valid, _ = select_explicit_np(kinds, kappa, np.ones(C), r, eps)      # valid / the random slot (no g there)
+    for j in range(len(EXPLICIT_KINDS)):
+        ok = chosen[:, j] >= 0
+        slots[ok, j] = r[np.flatnonzero(ok), chosen[ok, j]]
+    return slots, valid, chosen, selection_weights_np(chosen, C)
+
+
+def servo_active_np(chosen, closed) -> np.ndarray:
+    """v13 Part D (numpy twin of matcher.servo_active): the candidate the servo acts on per row (index into the view's
+    candidates, -1 = none) from the next-selection chosen (B, 4) and the phase closed (B,): open -> the next grasp, else
+    the next transit_start; closed -> the next release, else the next transit_end."""
+    ch = np.asarray(chosen, np.int64)
+    cl = np.asarray(closed, bool).reshape(-1)
+    col = {k: i for i, k in enumerate(EXPLICIT_KINDS)}
+
+    def first(a, b):
+        return np.where(ch[:, col[a]] >= 0, ch[:, col[a]], ch[:, col[b]])
+    return np.where(cl, first(*SERVO_CLOSED_KINDS), first(*SERVO_OPEN_KINDS))
+
+
+def servo_features_v13_np(active, kappa, m_soft, e=None, e_valid=None, closed=None) -> np.ndarray:
+    """Numpy twin of matcher.servo_features_v13: active (B,) candidate index (-1 none), kappa (B, C_e), m_soft (B, C_e, 2),
+    e (B, 2) / e_valid (B,) the end effector in the same corr coordinates (None: no e), closed (B,) or None (open) ->
+    phi (B, 6) = [d / sqrt(|d|^2 + SERVO_UNIT_EPS^2) (2), sqrt(|d|^2 + 1e-12) (1), kappa_a (1), valid (1),
+    grip_closed (1)], d = m_soft[b, a] - e[b]; valid = a >= 0 and e finite / valid; an invalid row has its first 5 entries
+    0 (grip_closed kept)."""
+    act = np.asarray(active, np.int64).reshape(-1)
+    B = len(act)
+    kap = np.asarray(kappa, np.float64).reshape(B, -1)
+    m = np.asarray(m_soft, np.float64).reshape(B, -1, 2)
+    cl = np.zeros(B) if closed is None else np.asarray(closed, bool).reshape(B).astype(np.float64)
+    if e is None:
+        ok = np.zeros(B, bool)
+        e = np.zeros((B, 2))
+    else:
+        e = np.asarray(e, np.float64).reshape(B, 2)
+        ok = np.isfinite(e).all(-1) & (np.ones(B, bool) if e_valid is None else np.asarray(e_valid, bool).reshape(B))
+        e = np.where(ok[:, None], e, 0.0)
+    v = (act >= 0) & ok
+    phi = np.zeros((B, SERVO13_PHI_DIM))
+    if m.shape[1]:
+        rows, a0 = np.arange(B), np.maximum(act, 0)
+        d = (m[rows, a0] - e) * v[:, None]
+        n2 = (d * d).sum(-1)
+        phi[:, :2] = d / np.sqrt(n2 + SERVO_UNIT_EPS ** 2)[:, None]
+        phi[:, 2] = np.sqrt(n2 + 1e-12) * v
+        phi[:, 3] = kap[rows, a0] * v
+        phi[:, 4] = v
+    phi[:, 5] = cl
+    return phi
+
+
+def grip_width_last_np(gripper_states) -> np.ndarray:
+    """RAW gripper_states (B, T, 2) / (B, 2) = Panda finger qpos [x, -y] (robot0_gripper_qpos) -> the opening width
+    q0 - q1 of the last obs step (B,) float64 (= gripper_width of that step)."""
+    a = np.asarray(gripper_states, np.float64)
+    if a.ndim == 3:
+        a = a[:, -1]
+    if a.ndim != 2 or a.shape[-1] != 2:
+        raise ValueError(f'gripper_states must be (B, T, 2) or (B, 2), got {np.asarray(gripper_states).shape}')
+    return a[:, 0] - a[:, 1]
+
+
+def servo_input_shift_np(x, t, s, alphas_cumprod) -> np.ndarray:
+    """Numpy twin of matcher.servo_input_shift (servo_apply input): x (B, T, A) the U-Net input x_t, t (B,) or one
+    timestep, s (B, A) -> x - sqrt(abar_t) s (constant over the horizon): the forward-diffused residual a - s of the same
+    noise when x_t = sqrt(abar_t) a + sqrt(1 - abar_t) eps."""
+    x = np.asarray(x, np.float64)
+    s = np.asarray(s, np.float64)
+    a = np.asarray(alphas_cumprod, np.float64)[np.asarray(t, np.int64)]
+    sq = np.broadcast_to(np.sqrt(a), (x.shape[0],))
+    return x - sq[:, None, None] * s[:, None, :]
+
+
+def servo_target_np(nactions) -> np.ndarray:
+    """v13 L_servo target: BPP's normalised action block nactions (B, T, A) = normalizer['action'].normalize(
+    batch['action']) (the trajectory the diffusion head models: horizon steps from the current one, end padding included,
+    no observation steps) -> its mean over the horizon (B, A)."""
+    return np.asarray(nactions, np.float64).mean(1)
+
+
+def servo_loss_np(s, target, valid=None) -> Tuple[float, float, float, Optional[float]]:
+    """v13 L_servo (numpy twin of the encoder's): s (B, A) the servo head's output, target (B, A), valid (B,) the phi
+    valid flags (None = every row) -> (l_servo = mean_b |s_b - t_b|^2 (every action dim, the gripper's included),
+    l_servo_zero = mean_b |t_b|^2 (predicting 0), l_servo_const = mean_b |t_b - mean_b' t_b'|^2 (the best CONSTANT
+    prediction on this batch: what the last layer's bias alone reaches, so only l_servo < l_servo_const says that phi
+    is used), servo_gain = mean over the valid rows with |t_b| > 0 of |s_b| / |t_b|, None without any such row)."""
+    s = np.asarray(s, np.float64)
+    t = np.asarray(target, np.float64)
+    l = float(((s - t) ** 2).sum(-1).mean())
+    l0 = float((t ** 2).sum(-1).mean())
+    lc = float(((t - t.mean(0, keepdims=True)) ** 2).sum(-1).mean())
+    tn = np.linalg.norm(t, axis=-1)
+    ok = (tn > 0) & (np.ones(len(t), bool) if valid is None else np.asarray(valid, bool).reshape(-1))
+    gain = float((np.linalg.norm(s, axis=-1)[ok] / tn[ok]).mean()) if ok.any() else None
+    return l, l0, lc, gain
 
 
 CORR_KINDS = EXPLICIT_KINDS + ('random',)

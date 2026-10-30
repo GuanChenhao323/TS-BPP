@@ -47,7 +47,8 @@ def test_defaults_are_the_brief_values():
     assert not C.corr_enabled(C.resolve(dict(corr='learned'))) and not C.corr_enabled(C.resolve(dict(slow='off')))
     assert not C.corr_enabled(C.resolve(dict(explicit_readout='off')))
     assert {k: v for k, v in C.DEFAULT_TRAIN11.items() if k not in C.TRAIN11_KEYS} == C10.DEFAULT_TRAIN10
-    assert C.DEFAULT_TRAIN11['corr_weight'] == 1.0 and C.TRAIN11_KEYS == ('corr_weight', 'obs_dropout', 'gate_weight')   # + v11.2, v12
+    assert C.DEFAULT_TRAIN11['corr_weight'] == 1.0 and C.TRAIN11_KEYS == ('corr_weight', 'obs_dropout', 'gate_weight',
+                                                                         'servo_weight')   # + v11.2, v12, v13
     assert C.cand_gate_enabled(cfg) and not C.cand_gate_enabled(C.resolve(dict(gate_init='one')))
     assert C.cand_gate_enabled(C.resolve(dict(gate_init='zero')))
     assert C.zero_init_new_cond(cfg) and not C.gates_learnable(cfg)          # Fable 2026-10-19: zero weights
@@ -166,7 +167,7 @@ def test_v11_2_keys_defaults_validation_and_forcing():
     # train key obs_dropout
     t = C.resolve_train({})
     assert t['obs_dropout'] == 0.0 and C.split_train(t)[1] == dict(corr_weight=1.0, obs_dropout=0.0,
-                                                                                   gate_weight=0.1)
+                                                                                   gate_weight=0.1, servo_weight=1.0)
     t10, t11 = C.split_train(C.resolve_train(dict(obs_dropout=0.3)))
     assert t11['obs_dropout'] == 0.3 and 'obs_dropout' not in t10 and t10 == C10.resolve_train(t10)
     assert C.resolve_train(dict(obs_dropout=0))['obs_dropout'] == 0.0 and type(C.resolve_train(dict(obs_dropout=0))[
@@ -208,7 +209,8 @@ def test_resolve_train_carries_the_corr_weight():
     t = C.resolve_train({})
     assert t['corr_weight'] == 1.0 and {k: v for k, v in t.items() if k not in C.TRAIN11_KEYS} == C10.resolve_train({})
     t10, t11 = C.split_train(C.resolve_train(dict(corr_weight=0.5, log_every=7)))
-    assert t11 == dict(corr_weight=0.5, obs_dropout=0.0, gate_weight=0.1) and 'corr_weight' not in t10 and t10['log_every'] == 7
+    assert t11 == dict(corr_weight=0.5, obs_dropout=0.0, gate_weight=0.1, servo_weight=1.0) and 'corr_weight' not in t10 \
+        and t10['log_every'] == 7
     assert t10 == C10.resolve_train(t10)                              # KSP10Policy accepts the split dict
     for bad in (dict(corr_weight=-1.0), dict(corr_weight=float('inf')), dict(nope=1)):
         with pytest.raises(ValueError):
@@ -282,3 +284,97 @@ def test_v12_defaults_validation_and_forcing():
     for bad in (-0.1, float('nan'), float('inf'), True, '0.1', None):
         with pytest.raises(ValueError, match='gate_weight'):
             C.resolve_train(dict(gate_weight=bad))
+
+
+V13 = dict(corr='learned_aux', kf_select='next', servo_residual='on', servo_version='v13', z_source='off', matcher='off',
+           corr_camera='labels/cam_agentview.npz')
+
+
+def test_v13_defaults_validation_and_forcing():
+    """v13 (brief M7): kf_select argmax / matcher on / servo_version v12 / servo_grip_thr 0.06 and train servo_weight 1.0 by
+    default (= v12); a dict without the keys reads the same; the v13 servo needs corr_camera (not readout_offset) and
+    builds the explicit path even with explicit_readout off (then z_source off is allowed); matcher off needs z_source
+    off; kf_select next needs the explicit path and gate_mode v11; corr: learned forces argmax / matcher on; every new
+    value is validated."""
+    cfg = C.resolve({})
+    assert C.V13_KEYS == ('kf_select', 'matcher', 'servo_version', 'servo_grip_thr', 'servo_apply')
+    assert set(C.V13_KEYS) <= set(C.V11_SWITCHES) and set(C.V13_KEYS) <= set(C.switches(cfg))
+    assert {k: cfg[k] for k in C.V13_KEYS} == dict(kf_select='argmax', matcher='on', servo_version='v12',
+                                                    servo_grip_thr=0.06, servo_apply='output')
+    assert (C.SWITCH_VALUES11['kf_select'], C.SWITCH_VALUES11['matcher'], C.SWITCH_VALUES11['servo_version'],
+            C.SWITCH_VALUES11['servo_apply']) == (('argmax', 'next'), ('on', 'off'), ('v12', 'v13'), ('output', 'input'))
+    old = {k: v for k, v in cfg.items() if k not in C.V13_KEYS}                      # a pre-v13 dict
+    assert (C.kf_select(old), C.matcher_enabled(old), C.servo_version(old)) == ('argmax', True, 'v12')
+    assert C.servo_apply(old) == C.servo_apply(cfg) == 'output'                       # the M6 hook
+    assert not C.servo13_enabled(old) and not C.ee_needed(old) and C.corr_enabled(old) == C.corr_enabled(cfg)
+    assert C.LEARNED_FORCED_V13 == dict(kf_select='argmax', matcher='on') and 'kf_select' not in C.LEARNED_FORCED_V12
+    # pinned defaults resolve to exactly the default dict (every switch off = v12)
+    assert C.resolve(dict(kf_select='argmax', matcher='on', servo_version='v12', servo_grip_thr=0.06,
+                          servo_apply='output')) == cfg
+    # servo_apply input (Fable 2026-10-30): where the shift enters the diffusion head only - the same derived switches,
+    # for either servo version, and ignored with the servo off (the scheduler's prediction_type is KSP11Policy's check)
+    for extra in (dict(V13), dict(readout_offset='on', corr_camera='/x.npz', servo_residual='on'), {}):
+        a, b = C.resolve(dict(extra, servo_apply='input')), C.resolve(extra)
+        assert C.servo_apply(a) == 'input' and {k: v for k, v in a.items() if k != 'servo_apply'} == \
+            {k: v for k, v in b.items() if k != 'servo_apply'}
+        assert (C.servo_enabled(a), C.servo13_enabled(a), C.ee_needed(a), C.n_slow_tokens(a)) == \
+            (C.servo_enabled(b), C.servo13_enabled(b), C.ee_needed(b), C.n_slow_tokens(b))
+    # the v13 screen: e needed without readout_offset, the explicit path built, the cond layout unchanged
+    c = C.resolve(V13)
+    assert C.servo13_enabled(c) and C.ee_needed(c) and not C.offset_enabled(c) and C.corr_enabled(c) and C.corr_aux(c)
+    assert C.kf_select(c) == 'next' and not C.matcher_enabled(c) and C.resolve(c) == c
+    assert C.n_slow_tokens(c) == C.n_slow_tokens(cfg)
+    r0 = C.resolve(dict(V13, explicit_readout='off'))                                  # the servo alone (R stays 0)
+    assert C.corr_enabled(r0) and C.corr_aux(r0) and r0['z_source'] == 'off' and C.n_slow_tokens(r0) == C.n_slow_tokens(cfg)
+    assert not C.corr_enabled(C.resolve(dict(explicit_readout='off')))                 # without the v13 servo: as before
+    # the v12 servo keeps its rule (readout_offset on) and its message; v13 needs the camera only
+    v12 = C.resolve(dict(readout_offset='on', corr_camera='/x.npz', servo_residual='on', servo_version='v12'))
+    assert C.servo_enabled(v12) and not C.servo13_enabled(v12) and C.ee_needed(v12)
+    with pytest.raises(ValueError, match='servo_residual on needs readout_offset'):
+        C.resolve(dict(servo_residual='on', servo_version='v12', corr_camera='/x.npz'))
+    with pytest.raises(ValueError, match='corr_camera'):
+        C.resolve(dict(V13, corr_camera=None))
+    with pytest.raises(ValueError, match='slow'):
+        C.resolve(dict(servo_residual='on', servo_version='v13', corr_camera='/x.npz', slow='off'))
+    assert C.servo13_enabled(C.resolve(dict(servo_residual='on', servo_version='v13', corr_camera='/x.npz')))
+    # matcher off needs z_source off; kf_select next needs the explicit path and gate_mode v11
+    for z in ('current', 'prompt'):
+        with pytest.raises(ValueError, match='matcher off needs z_source off'):
+            C.resolve(dict(matcher='off', z_source=z))
+    assert not C.matcher_enabled(C.resolve(dict(matcher='off', z_source='off')))
+    with pytest.raises(ValueError, match='gate_mode v12'):
+        C.resolve(dict(kf_select='next', gate_mode='v12'))
+    with pytest.raises(ValueError, match='explicit path'):
+        C.resolve(dict(kf_select='next', explicit_readout='off'))
+    assert C.kf_select(C.resolve(dict(kf_select='next'))) == 'next'                    # alone (frozen corr, Z on)
+    with pytest.raises(ValueError, match='p_t'):                                       # a fast path without p_t
+        C.resolve(dict(allow_l2_override=True, rope='off', query_world_token='off', query_coord_token='off',
+                       matcher_rope='off', kf_select='next'))
+    # z_source off + explicit_readout off: an error without the v13 servo (message unchanged), allowed with it
+    with pytest.raises(ValueError, match='explicit_readout'):
+        C.resolve(dict(z_source='off', explicit_readout='off'))
+    with pytest.raises(ValueError, match='explicit_readout'):
+        C.resolve(dict(z_source='off', explicit_readout='off', servo_residual='on', servo_version='v12',
+                       readout_offset='on', corr_camera='/x.npz'))
+    # corr: learned (v11.0) forces argmax / matcher on (and z_source current, servo off): no conflict left
+    lr = C.resolve(dict(V13, corr='learned'))
+    assert (lr['kf_select'], lr['matcher'], lr['z_source'], lr['servo_residual']) == ('argmax', 'on', 'current', 'off')
+    assert C.resolve(lr) == lr and not C.corr_enabled(lr)
+    for k, bad in (('kf_select', 'nearest'), ('kf_select', True), ('matcher', 'no'), ('matcher', False),
+                   ('servo_version', 'v14'), ('servo_version', 13), ('servo_apply', 'both'), ('servo_apply', True),
+                   ('servo_apply', None)):
+        with pytest.raises(ValueError, match=k):
+            C.resolve({k: bad})
+    for bad in (0.0, -0.01, float('nan'), float('inf'), True, '0.06', None):
+        with pytest.raises(ValueError, match='servo_grip_thr'):
+            C.resolve(dict(servo_grip_thr=bad))
+    assert type(C.resolve(dict(servo_grip_thr=1))['servo_grip_thr']) is float
+    # train servo_weight: 1.0 by default, a finite number >= 0 (0 = L_servo logged, not in the loss)
+    t = C.resolve_train({})
+    assert t['servo_weight'] == 1.0 and C.DEFAULT_TRAIN11['servo_weight'] == 1.0
+    assert C.resolve_train(dict(servo_weight=0))['servo_weight'] == 0.0
+    t10, t11 = C.split_train(C.resolve_train(dict(servo_weight=0.25)))
+    assert t11['servo_weight'] == 0.25 and 'servo_weight' not in t10 and t10 == C10.resolve_train(t10)
+    for bad in (-0.1, float('nan'), float('inf'), True, '1.0', None):
+        with pytest.raises(ValueError, match='servo_weight'):
+            C.resolve_train(dict(servo_weight=bad))

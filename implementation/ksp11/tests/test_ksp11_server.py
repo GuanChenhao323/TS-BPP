@@ -37,6 +37,19 @@ training step (L = L_diff + gate_weight L_gate, P7: L_diff = v11's); servo: the 
 state dict, the warm-start rule, optimiser / EMA / deep copy), step 0 = off bit for bit and W moves after one step, the
 hook's epsilon / sample identity (x0 moves by exactly the shift; repeated rows), the 'servo' knockout and the trace; the
 ksp11_chain_aux_v12 switches through one training step.
+v13 (brief M7): next_choice / select_explicit_next / servo_active / servo_features_v13 vs their numpy twins (the brief's
+toy prompt; d = 0 has a bounded gradient); every new switch at its default = the v12 encoder / policy bit for bit; servo
+v13: the state dict = the old set + servo13.* (no global RNG draw; optimiser / EMA / deep copy), step 0 = off bit for bit
+with l_servo = l_servo_zero and the head moving after one step, the exact L_servo gradient on fc2 with the diffusion loss
+detached, the unchanged hook (+ servo_eps_rms), the knockout and the trace, the RAW gripper width handed over; matcher off
+runs no matcher block and keeps every parameter in the graph (DDP); the v13 / R0 screen switches through a training step;
+kf_select next in the slow pathway (by hand, g-independent) and the servo's own next pointer under argmax.
+servo_apply input (Fable 2026-10-30): the U-Net pre-hook feeds x_t - sqrt(abar_t) s (every call form, repeated rows) and
+leaves the output, identity (i) with the scheduler's add_noise, s = 0 / no shift / deep copy / 'sample' refused, the
+state dict of output; identity (ii) against diffusers' DDIM (eta 0 / 1) and DDPM on BPP's schedule, a residual oracle
+ending at the action (clip_sample on / off); step 0 = off bit for bit with servo_eps_rms None and the head moving; the
+'servo' knockout = servo off bit for bit in both modes; the v13 / R0 screen test runs servo_apply input as the yamls.
+The M6 servo tests build each policy right after a reseed (_seeded_policy: the executor's K11_P1j report).
 v11.3 (brief M4): z_source prompt -> Z (B, K_s, D) identical for two current batches / every row with one prompt, moved by
 other key frames, = the Perceiver over the key-frame tokens of both views; off -> Z exactly 0; R equal to current's in both;
 backward with every slow parameter in the graph (the current-side matcher / gate / Perceiver by 0 x: DDP) and the expected
@@ -1074,7 +1087,9 @@ VARIANTS = dict(gate_one=dict(gate_init='one', cand_gate='off'), no_explicit=dic
                 dinov2_224=dict(spatial_backbone='dinov2_b14', spatial_input=196, corr_input=224),
                 # v11.1b (brief M2 + amendment): the v11.1 behaviour and single switches back
                 v11_1_values=dict(C11.V11_1_VALUES), event_v110=dict(kf_event_rule='v11_0'),
-                footprint_v111=dict(footprint_rule='v11_1'), dst_event=dict(corr_dst_frame='event'))
+                footprint_v111=dict(footprint_rule='v11_1'), dst_event=dict(corr_dst_frame='event'),
+                # v13 (brief M7): the progress-indexed slot selection alone (Z on, matcher on)
+                kf_next=dict(kf_select='next'))
 
 
 @pytest.mark.parametrize('name', sorted(VARIANTS))
@@ -1283,7 +1298,8 @@ def test_learned_aux_loss_from_the_label_rows_and_its_log():
     the adapter's zero-initialised projections. Without the rows: L_diff only. corr frozen ignores the rows."""
     enc = build(KSP11ObsEncoder, dict(corr='learned_aux'), p_drop=0.0)
     pol = _policy(enc, dict(total_train_steps=100, corr_weight=0.5))
-    assert pol.ksp11_train_cfg == dict(corr_weight=0.5, obs_dropout=0.0) and 'corr_weight' not in pol.ksp9_train_cfg
+    assert pol.ksp11_train_cfg == dict(corr_weight=0.5, obs_dropout=0.0, gate_weight=0.1, servo_weight=1.0)   # + v12, v13
+    assert 'corr_weight' not in pol.ksp9_train_cfg
     pol.train()
     recs, l_diffs = [], []
     pol._log = recs.append
@@ -1631,14 +1647,16 @@ def test_with_keyframes_normalises_the_world_view_like_agentview(monkeypatch):
 def test_every_shipped_ksp11_config_builds_and_reads(path, tmp_path):
     yaml = pytest.importorskip('yaml')
     cfg = yaml.safe_load(path.read_text())['encoder']
-    if cfg.get('readout_offset') == 'on':        # v11.2: the shipped relative corr_camera path -> a test camera file
+    if cfg.get('corr_camera'):                   # v11.2 / v13: the shipped relative corr_camera path -> a test camera file
         cfg = dict(cfg, corr_camera=str(camera_npz(tmp_path)[0]))
     enc = _eval(build(KSP11ObsEncoder, cfg, small=False))
     lay = enc.cond_layout()
     assert tuple(enc.output_shape()) == (1, sum(lay.values()))
     prompt, obs = inputs()
-    if enc.readout_offset:                       # a direct encoder call: the raw ee_pos (KSP11Policy hands it over)
+    if enc.need_e:                               # a direct encoder call: the raw ee_pos (KSP11Policy hands it over)
         enc.set_ee_pos(obs['ee_pos'])
+    if enc.servo13_on:                           # v13: the raw gripper_states (the servo's phase)
+        enc.set_gripper_states(obs['gripper_states'])
     with torch.no_grad():
         enc.prompt(prompt)
         out, _ = enc(dict(obs))
@@ -2201,10 +2219,11 @@ def test_v12_gradient_reaches_the_candidate_gate_through_the_slots(mode):
 
 def test_v12_gate_loss_matches_the_numpy_twin_on_a_toy_prompt():
     """Candidates at world coordinates 2, 5, 9 (+ a random control at 4.8, outside the loss); p_t 4.6 -> only 5 is
-    active, 8.2 -> only 9; the gradient pushes the active gate up and the inactive ones down."""
+    active, 8.7 -> only 9 (radius 0.5: the executor's K11_P1j report found the old 8.2 stale after 1.0 -> 0.5); the
+    gradient pushes the active gate up and the inactive ones down."""
     kinds = torch.as_tensor([KF.type_index(k) for k in ('grasp', 'transit_start', 'release', 'random')])
     p_c = np.array([2.0, 5.0, 9.0, 4.8])
-    p_t = torch.tensor([4.6, 8.2])
+    p_t = torch.tensor([4.6, 8.7])
     g = torch.tensor([0.1, 0.7, 0.2, 0.9], requires_grad=True)
     out = gate_loss(g, kinds, p_c, p_t)
     l_np, _, _ = KF.gate_loss_np(g.detach().numpy(), kinds.numpy(), p_c, p_t.numpy())
@@ -2255,6 +2274,13 @@ def _servo_pair(tmp_path, seed=0, **extra):
     return (build(KSP11ObsEncoder, base, seed=seed), build(KSP11ObsEncoder, dict(base, servo_residual='on'), seed=seed))
 
 
+def _seeded_policy(enc, train=None, norm=True, seed=0):
+    """_policy(enc) with the global RNG reseeded first: two policies built this way get the same U-Net init whatever was
+    built in between (the U-Net draws from the global stream at construction)."""
+    torch.manual_seed(seed)
+    return _policy(enc, train, norm=norm)
+
+
 def test_servo_features_match_the_numpy_twin_and_never_carry_nan():
     g = torch.Generator().manual_seed(12)
     sel = torch.softmax(torch.randn(3, 4, 5, generator=g), -1)
@@ -2284,7 +2310,9 @@ def test_servo_state_dict_is_the_old_set_plus_w_optimiser_ema_and_deep_copy(tmp_
     from behavior_prompting.train_network.utils.training_utils import validate_optimizer_parameters
     from ksp11.warmstart import check_ksp11_keys
     off, on = _servo_pair(tmp_path)
-    p_off, p_on = _policy(off, norm=False), _policy(on, norm=False)
+    # each policy from the same seed (the K11_P1j report: built back to back, the second U-Net took the RNG stream after
+    # the first one, so 66 model.* tensors differed - a test-order effect, not the servo)
+    p_off, p_on = _seeded_policy(off, norm=False), _seeded_policy(on, norm=False)
     assert on.servo_on and not off.servo_on and p_on.servo_hook_installed and not p_off.servo_hook_installed
     so, sn = p_off.state_dict(), p_on.state_dict()
     assert set(sn) == set(so) | SERVO_KEYS and not set(so) & SERVO_KEYS
@@ -2314,7 +2342,7 @@ def test_servo_step0_loss_equals_off_and_w_moves_after_one_step(tmp_path):
     off, on = _servo_pair(tmp_path)
     out = []
     for enc in (off, on):
-        pol = _policy(enc, dict(total_train_steps=100))
+        pol = _seeded_policy(enc, dict(total_train_steps=100))         # the same U-Net init for both (see above)
         pol.train()
         pol.ksp_step.fill_(50)
         recs = []
@@ -2448,3 +2476,738 @@ def test_v12_screen_config_training_step_reaches_every_parameter(tmp_path):
     loss.backward()
     names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
     assert not names, names[:10]
+
+
+# ------------------------------------------------------------------------------------------------ v13 (brief M7)
+import torch.nn.functional as F  # noqa: E402
+
+from ksp11.matcher import (SERVO13_PHI_DIM, ServoHead13, next_choice, select_explicit_next, servo_active,  # noqa: E402
+                           servo_features_v13)
+
+SERVO13_KEYS = {f'obs_encoder.ksp11_slow.servo13.{n}.{p}' for n in ('fc1', 'fc2') for p in ('weight', 'bias')}
+V13 = dict(kf_select='next', servo_residual='on', servo_version='v13', z_source='off', matcher='off')
+
+
+def _v13cfg(tmp_path, **extra):
+    """The ksp11_chain_aux_v13 switches (corr frozen unless extra says otherwise) with a test camera file."""
+    return dict(V13, corr_camera=str(camera_npz(tmp_path)[0]), **extra)
+
+
+def _pair13(tmp_path, train=None, p_drop=0.0, **extra):
+    """[(policy, encoder)] for servo_residual off and on (every other v13 switch equal), each policy built right after its
+    encoder from the same seed: the U-Nets are identical as long as the servo head draws nothing from the global stream."""
+    out = []
+    for servo in ('off', 'on'):
+        enc = build(KSP11ObsEncoder, dict(_v13cfg(tmp_path, **extra), servo_residual=servo), p_drop=p_drop)
+        out.append((_policy(enc, dict(train or dict(total_train_steps=100))), enc))
+    return out
+
+
+def test_v13_next_selection_matches_the_numpy_twin_and_needs_no_g():
+    """next_choice / select_explicit_next = keyframes.select_next_np / select_explicit_next_np on the brief's toy prompt
+    (grasps at 0.1 / 2.1, releases at 0.9 / 2.9; p_t 0.3 / 0.5 / 2.95 / 3.5 and a NaN row -> the largest kappa), p_c as
+    numpy or tensor; one-hot weights; the random slot as select_explicit; the gradient reaches the chosen readouts only."""
+    names = ('first', 'grasp', 'release', 'random', 'grasp', 'release', 'transit_start', 'random')
+    kinds = torch.as_tensor([KF.type_index(k) for k in names])
+    p_c = np.array([0.0, 0.1, 0.9, 1.5, 2.1, 2.9, 1.2, 2.5])
+    g = torch.Generator().manual_seed(13)
+    kappa = torch.rand(5, len(names), generator=g)
+    r = torch.randn(5, len(names), 6, generator=g).requires_grad_(True)
+    p_t = torch.tensor([0.3, 0.5, 2.95, 3.5, float('nan')])
+    s, v, c, W = select_explicit_next(kinds, kappa, p_c, p_t, r)
+    rs, rv, rc, rW = KF.select_explicit_next_np(kinds.numpy(), kappa.numpy(), p_c, p_t.numpy(), r.detach().numpy())
+    assert np.array_equal(c.numpy(), rc) and np.array_equal(v.numpy(), rv) and np.allclose(W.numpy(), rW)
+    assert np.allclose(s.detach().numpy(), rs, atol=1e-6) and W.dtype == torch.float32 and W.shape == (5, 4, len(names))
+    assert c[:4, 0].tolist() == [1, 4, 4, 4] and c[:4, 1].tolist() == [2, 2, 5, 5]      # grasp / release
+    assert int(c[4, 0]) == (1 if float(kappa[4, 1]) >= float(kappa[4, 4]) else 4)      # no p_t: the largest kappa
+    assert (c[:, 2] == 6).all() and (c[:, 3] == -1).all()                               # one transit_start, no end
+    assert torch.equal(next_choice(kinds, kappa, p_c, p_t), c)
+    assert torch.equal(next_choice(kinds, kappa, torch.as_tensor(p_c), p_t), c)
+    assert torch.equal(next_choice(kinds, kappa, p_c, None)[:, :2], next_choice(kinds, kappa, p_c, torch.full((5,),
+                                                                                                         float('nan')))[:, :2])
+    (s[:, :4] ** 2).sum().backward()
+    hit = torch.zeros(5, len(names), dtype=torch.bool)
+    for b in range(5):
+        for j in range(4):
+            if int(c[b, j]) >= 0:
+                hit[b, int(c[b, j])] = True
+    assert torch.equal(r.grad.abs().sum(-1) > 0, hit)
+
+
+def test_v13_servo_active_and_features_match_the_numpy_twins_with_a_bounded_gradient():
+    """servo_active / servo_features_v13 = their numpy twins (open -> grasp, closed -> release, the fallbacks; an
+    invalid e and a missing candidate zero the first 5 entries, the phase stays); the gradient into m_soft is finite
+    and bounded by ~1 / SERVO_UNIT_EPS, also with the end effector exactly on the match (d = 0)."""
+    chosen = torch.tensor([[2, 0, 1, 3], [-1, 0, 1, 3], [2, -1, 1, -1], [4, 0, 1, 3]])
+    closed = torch.tensor([False, True, True, False])
+    active = servo_active(chosen, closed)
+    assert np.array_equal(active.numpy(), KF.servo_active_np(chosen.numpy(), closed.numpy()))
+    assert active.tolist() == [2, 0, -1, 4]
+    g = torch.Generator().manual_seed(14)
+    kappa, m = torch.rand(4, 5, generator=g), torch.rand(4, 5, 2, generator=g)
+    e = torch.rand(4, 2, generator=g)
+    e[1] = float('nan')                                                    # row 1: e invalid
+    e[3] = m[3, 4]                                                         # row 3: d = 0 exactly
+    out = servo_features_v13(active, kappa, m, e, None, closed)
+    ref = KF.servo_features_v13_np(active.numpy(), kappa.numpy(), m.numpy(), e.numpy(), None, closed.numpy())
+    assert out.shape == (4, SERVO13_PHI_DIM) == (4, 6) and out.dtype == torch.float32
+    assert np.allclose(out.numpy(), ref, atol=1e-6)
+    assert out[:, 4].tolist() == [1.0, 0.0, 0.0, 1.0] and out[:, 5].tolist() == [0.0, 1.0, 1.0, 0.0]
+    assert float(out[1:3, :5].abs().max()) == 0.0 and float(out[3, :2].abs().max()) == 0.0
+    leaf = m.clone().requires_grad_(True)
+    servo_features_v13(active, kappa, leaf, e, None, closed).sum().backward()
+    assert torch.isfinite(leaf.grad).all() and float(leaf.grad.abs().max()) <= 2.0 / KF.SERVO_UNIT_EPS
+    assert float(leaf.grad[0, 2].abs().max()) > 0 and float(leaf.grad[1:3].abs().max()) == 0.0
+    assert abs(float(leaf.grad[3, 4, 0]) - 1.0 / KF.SERVO_UNIT_EPS) < 1e-2        # d = 0: du/dd = 1 / eps, d|d| = 0
+    z = servo_features_v13(torch.full((4,), -1), torch.zeros(4, 0), torch.zeros(4, 0, 2), e, None, closed)
+    assert z.shape == (4, 6) and float(z[:, :5].abs().max()) == 0.0 and z[:, 5].tolist() == [0.0, 1.0, 1.0, 0.0]
+
+
+def test_v13_switches_at_their_defaults_are_the_v12_encoder_and_policy():
+    """kf_select argmax / matcher on / servo_version v12 / servo_grip_thr 0.06 / servo_apply output (+ train servo_weight
+    1.0) pinned = the default encoder / policy: the same state dict (names, values), the same output, no servo13 module,
+    the same training loss bit for bit and the same train-log keys (none of the v13 ones)."""
+    pins = dict(kf_select='argmax', matcher='on', servo_version='v12', servo_grip_thr=0.06, servo_apply='output')
+    ref, pin = _eval(build(KSP11ObsEncoder, {})), _eval(build(KSP11ObsEncoder, pins))
+    s = ref.ksp11_slow
+    assert (s.kf_select, s.matcher_on, s.servo_version, s.servo13, s.servo13_on) == ('argmax', True, 'v12', None, False)
+    assert not ref.servo13_on and not ref.need_e and ref._grip_raw is None
+    sr, sp = ref.state_dict(), pin.state_dict()
+    assert list(sr) == list(sp) and all(torch.equal(sr[k], sp[k]) for k in sr)
+    assert not [k for k in sr if '.servo13.' in k]
+    prompt, obs = inputs()
+    with torch.no_grad():
+        ref.prompt(prompt)
+        a, _ = ref(dict(obs))
+        pin.prompt(prompt)
+        b, _ = pin(dict(obs))
+    assert torch.equal(a, b) and 'ksp11_servo_active' not in ref.trace and 'ksp11_attn_kind' in ref.trace
+    losses, keys = {}, {}
+    for name, cfg, train in (('ref', {}, {}), ('pin', pins, dict(servo_weight=1.0))):
+        pol = _policy(build(KSP11ObsEncoder, cfg, p_drop=0.1), dict(total_train_steps=100, **train))
+        pol.train()
+        pol.ksp_step.fill_(50)
+        recs = []
+        pol._log = recs.append
+        torch.manual_seed(3)
+        losses[name] = pol.compute_loss(_batch(src_in_block=False))
+        keys[name] = {k for k in [r for r in recs if 'l_diff' in r][-1] if not str(k).startswith('ksp11_t_')}
+    assert torch.equal(losses['ref'], losses['pin']) and keys['ref'] == keys['pin']
+    assert not set(TR.V13_LOG_KEYS) & keys['ref']
+
+
+def test_v13_state_dict_is_the_old_set_plus_servo13_optimiser_ema_and_deep_copy(tmp_path):
+    """servo_version v13 adds exactly obs_encoder.ksp11_slow.servo13.{fc1, fc2}.{weight, bias} (no servo.W.*: v12
+    checkpoints keep their own keys) to the policy state dict, every other key / value as servo off at the same seed;
+    ServoHead13 draws nothing from the global RNG stream (fc1 from a private generator: U(+-1 / sqrt 6), fc2 zero); an
+    off state dict loads with exactly these four missing (the warm-start rule accepts them); BPP's optimiser (fc1 / fc2
+    weights decayed, biases not) / its validation / the EMA's parameter list reach them; a deep copy has its own hook."""
+    import copy
+    from behavior_prompting.train_network.utils.training_utils import validate_optimizer_parameters
+    from ksp11.warmstart import check_ksp11_keys
+    torch.manual_seed(5)
+    state = torch.get_rng_state()
+    h1 = ServoHead13(6, 10)
+    assert torch.equal(torch.get_rng_state(), state)                                   # no global draw
+    torch.manual_seed(5)
+    assert torch.equal(ServoHead13(6, 10).fc1.weight, h1.fc1.weight)                   # deterministic in the seed
+    (p_off, off), (p_on, on) = _pair13(tmp_path)
+    assert on.servo13_on and on.need_e and not off.servo13_on and not off.need_e
+    s = on.ksp11_slow
+    assert s.servo is None and isinstance(s.servo13, ServoHead13) and off.ksp11_slow.servo13 is None
+    assert p_on.servo_hook_installed and not p_off.servo_hook_installed
+    so, sn = p_off.state_dict(), p_on.state_dict()
+    assert set(sn) == set(so) | SERVO13_KEYS and not set(so) & SERVO13_KEYS and not set(sn) & SERVO_KEYS
+    assert [k for k in sn if k in so] == list(so) and all(torch.equal(so[k], sn[k]) for k in so)
+    h = s.servo13
+    assert tuple(h.fc1.weight.shape) == (32, 6) and tuple(h.fc2.weight.shape) == (10, 32)
+    assert float(h.fc2.weight.abs().max()) == 0.0 and float(h.fc2.bias.abs().max()) == 0.0
+    assert 0.0 < float(h.fc1.weight.abs().max()) <= 1.0 / np.sqrt(6.0) + 1e-6 and float(h.fc1.weight.std()) > 0.1
+    keys = p_on.load_state_dict(so, strict=False)
+    assert set(keys.missing_keys) == SERVO13_KEYS and not keys.unexpected_keys
+    check_ksp11_keys(keys.missing_keys, [], [], 'fixed')
+    opt = p_on.get_optimizer(lr=1e-4, weight_decay=1e-6, betas=[0.95, 0.999])
+    ids = {id(p) for gr in opt.param_groups for p in gr['params']}
+    mine = {id(p) for p in h.parameters()}
+    assert mine <= ids and mine <= {id(p) for p in p_on.parameters()}
+    no_decay = {id(p) for gr in opt.param_groups if gr['weight_decay'] == 0.0 for p in gr['params']}
+    assert id(h.fc1.weight) not in no_decay and id(h.fc2.weight) not in no_decay
+    assert id(h.fc1.bias) in no_decay and id(h.fc2.bias) in no_decay
+    validate_optimizer_parameters(opt, p_on)
+    cp = copy.deepcopy(p_on)
+    hooks = [x for x in cp.model._forward_hooks.values() if getattr(x, '__func__', None) is KSP11Policy._servo_hook]
+    assert len(hooks) == 1 and hooks[0].__self__ is cp and cp.obs_encoder.ksp11_slow.servo13 is not None
+
+
+@pytest.mark.parametrize('w', [0.0, 1.0])
+def test_v13_step0_loss_equals_off_l_servo_is_its_zero_baseline_and_the_head_moves(tmp_path, w):
+    """fc2 = 0: servo_weight 0 -> the step-0 training loss of servo on equals off bit for bit; servo_weight 1 -> loss =
+    L_diff + L_servo with L_diff = off's bit for bit and l_servo = l_servo_zero > 0 (s = 0); logged servo_weight,
+    servo13_W_norm 0, servo_shift_rms 0, servo_gain 0, servo_eps_rms 0, servo_closed_frac / servo_phi_valid_frac /
+    servo_closed_cmd_agree in [0, 1]; every trainable parameter is reached, fc1 with an exact 0 below the zero fc2, fc2
+    with a real gradient; one optimiser step -> fc2 != 0 and the next step logs servo13_W_norm / servo_shift_rms /
+    servo_gain / servo_eps_rms > 0; nothing stays stashed."""
+    pairs = _pair13(tmp_path, dict(total_train_steps=100, servo_weight=w))
+    res = []
+    for pol, enc in pairs:
+        pol.train()
+        pol.ksp_step.fill_(50)
+        recs = []
+        pol._log = recs.append
+        torch.manual_seed(3)
+        batch = _batch()                         # its action rows come from the global stream: seeded, kept
+        res.append((recs, pol.compute_loss(batch), batch))
+    (r_off, l_off, b_off), (r_on, l_on, b_on) = res
+    assert torch.equal(b_off['action'], b_on['action'])
+    rec_off, rec = [r for r in r_off if 'l_diff' in r][-1], [r for r in r_on if 'l_diff' in r][-1]
+    assert rec['l_diff'] == rec_off['l_diff'] and 'l_servo' not in rec_off
+    assert abs(rec['l_servo'] - rec['l_servo_zero']) < 1e-6 and rec['l_servo_zero'] > 0 and rec['servo_weight'] == w
+    t = b_on['action'].double().mean(1).numpy()                                    # identity normaliser
+    assert abs(rec['l_servo_zero'] - KF.servo_loss_np(np.zeros_like(t), t)[1]) < 1e-5
+    assert abs(rec['l_servo_const'] - KF.servo_loss_np(np.zeros_like(t), t)[2]) < 1e-5
+    assert rec['l_servo_const'] <= rec['l_servo_zero']
+    if w == 0.0:
+        assert torch.equal(l_on, l_off) and abs(rec['loss'] - rec['l_diff']) < 1e-9
+    else:
+        assert abs(float(l_on) - (rec['l_diff'] + rec['l_servo'])) < 1e-5 and abs(rec['loss'] - float(l_on)) < 1e-5
+    assert rec['servo13_W_norm'] == 0.0 and rec['servo_shift_rms'] == 0.0 and rec['servo_gain'] == 0.0
+    assert rec['servo_eps_rms'] == 0.0 and 0.0 <= rec['servo_closed_frac'] <= 1.0
+    assert 0.0 < rec['servo_phi_valid_frac'] <= 1.0 and 0.0 <= rec['servo_closed_cmd_agree'] <= 1.0
+    pol, enc = pairs[1]
+    h = enc.ksp11_slow.servo13
+    opt = pol.get_optimizer(lr=1e-2, weight_decay=0.0, betas=[0.9, 0.999])
+    opt.zero_grad()
+    l_on.backward()
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    assert float(h.fc1.weight.grad.abs().max()) == 0.0 and float(h.fc1.bias.grad.abs().max()) == 0.0
+    assert float(h.fc2.weight.grad.abs().max()) > 0 and float(h.fc2.bias.grad.abs().max()) > 0
+    opt.step()
+    assert float(h.fc2.weight.abs().max()) > 0
+    r_on.clear()
+    pol.ksp_step.fill_(50)
+    pol._ksp_step_host = None
+    torch.manual_seed(3)
+    assert torch.isfinite(pol.compute_loss(_batch()))
+    rec = [r for r in r_on if 'l_diff' in r][-1]
+    assert rec['servo13_W_norm'] > 0 and rec['servo_shift_rms'] > 0 and rec['servo_gain'] > 0
+    assert rec['servo_eps_rms'] > 0 and rec['l_servo'] != rec['l_servo_zero']
+    assert enc._servo_shift is None and enc._servo_phi is None and enc._servo_out is None
+    assert enc._servo_target is None and enc._grip_raw is None and enc._grip_cmd is None and enc._servo_eps is None
+
+
+def test_v13_l_servo_reaches_the_servo_head_directly_with_the_diffusion_loss_detached(tmp_path):
+    """With the diffusion loss detached, the gradient on fc2 is exactly that of L_servo = mean_b |W h_b + b - t_b|^2 at
+    W = 0, b = 0 (h = GELU(fc1 phi), t = the mean over the horizon of the normalised actions, identity normaliser):
+    dW = -(2 / B) t^T h, db = -(2 / B) sum_b t_b; fc1 gets exactly 0 (below the zero fc2)."""
+    pol, enc = _pair13(tmp_path)[1]
+    pol.train()
+    pol.ksp_step.fill_(50)
+    pol._log = lambda r: None
+    orig = pol.diffusion_loss
+    pol.diffusion_loss = lambda cond, native: orig(cond, native).detach()
+    h = enc.ksp11_slow.servo13
+    seen = {}
+    handle = h.register_forward_hook(lambda mod, args, out: seen.update(phi=args[0].detach().clone()))
+    batch = _batch()
+    torch.manual_seed(3)
+    loss = pol.compute_loss(batch)
+    handle.remove()
+    loss.backward()
+    phi = seen['phi']
+    hid = F.gelu(F.linear(phi, h.fc1.weight, h.fc1.bias)).detach()
+    t = batch['action'].float().mean(1)
+    n = int(phi.shape[0])
+    assert phi.shape == (B, 6) and n == B
+    assert torch.allclose(h.fc2.weight.grad, -(2.0 / n) * t.t() @ hid, atol=1e-5)
+    assert torch.allclose(h.fc2.bias.grad, -(2.0 / n) * t.sum(0), atol=1e-5)
+    assert float(h.fc1.weight.grad.abs().max()) == 0.0 and float(h.fc1.bias.grad.abs().max()) == 0.0
+
+
+def test_v13_hook_shifts_the_implied_x0_by_exactly_the_shift_and_logs_its_eps_size(tmp_path):
+    """servo_version v13 keeps the M6 hook: epsilon -> the scheduler's x0 moves by exactly s (scalar and per-row t); on
+    a training log step the hook also leaves servo_eps_rms = the rms of the correction it applied (coef(t) s)."""
+    pol, enc = _pair13(tmp_path)[1]
+    sched = pol.noise_scheduler
+    g = torch.Generator().manual_seed(17)
+    x = torch.randn(B, 16, 10, generator=g)
+    cond = torch.randn(B, int(np.prod(enc.output_shape())), generator=g)
+    s = 0.1 * torch.randn(B, 10, generator=g)
+    tt = torch.tensor([0, 3, 7])
+    with torch.no_grad():
+        enc._servo_shift = s
+        pol.eval()
+        for t in (0, 3, 7):
+            raw = pol.model.forward(x, t, local_cond=None, global_cond=cond)       # hooks bypassed
+            sh = pol.model(x, t, local_cond=None, global_cond=cond)
+            x0r = sched.step(raw, t, x).pred_original_sample
+            x0s = sched.step(sh, t, x).pred_original_sample
+            assert torch.allclose(x0s - x0r, s[:, None, :].expand_as(x0r), atol=1e-4), t
+        assert enc._servo_eps is None                                                 # eval: no diagnostic
+        pol.train()
+        enc._ksp11_log_step = True
+        raw = pol.model.forward(x, tt, local_cond=None, global_cond=cond)
+        sh = pol.model(x, tt, local_cond=None, global_cond=cond)
+        coef = torch.as_tensor(KF.servo_coef_np(sched.alphas_cumprod.numpy(), tt.numpy()), dtype=torch.float32)
+        assert torch.allclose(raw - sh, coef[:, None, None] * s[:, None, :], atol=1e-5)
+        assert enc._servo_eps > 0 and abs(enc._servo_eps - float((sh - raw).pow(2).mean().sqrt())) < 1e-5
+    enc._servo_shift = enc._servo_eps = None
+
+
+def test_v13_matcher_off_runs_no_matcher_block_and_keeps_every_parameter_in_the_graph():
+    """matcher off (z_source off): no matcher block runs (prompt-side encode_keys nor the current side: spies), the
+    encoder output equals matcher on's under z_source off (Z = 0 there, R reads the frozen correspondence only), the state
+    dict is matcher on's (names and values); a training step (kf_select next) reaches every trainable parameter (the DDP
+    check of these tests) with exactly zero gradients on the matcher, the tokenizer, the candidate gate and the
+    Perceiver (their 0 x attachment)."""
+    on = _eval(build(KSP11ObsEncoder, dict(z_source='off')))
+    off = _eval(build(KSP11ObsEncoder, dict(z_source='off', matcher='off')))
+    assert on.ksp11_slow.matcher_on and not off.ksp11_slow.matcher_on
+    so, sf = on.state_dict(), off.state_dict()
+    assert list(so) == list(sf) and all(torch.equal(so[k], sf[k]) for k in so)
+    calls = []
+    m = off.ksp11_slow.matcher
+    orig = m.encode_keys
+    m.encode_keys = lambda K: (calls.append('keys'), orig(K))[1]
+    m.register_forward_pre_hook(lambda mod, args: calls.append('forward'))
+    prompt, obs = inputs()
+    with torch.no_grad():
+        on.prompt(prompt)
+        a, _ = on(dict(obs))
+        off.prompt(prompt)
+        b, _ = off(dict(obs))
+    assert not calls and torch.equal(a, b)
+    assert off._cache['kf']['views'][0]['keys'] is None and 'ksp11_attn_kind' not in off.trace
+    lay = off.cond_layout()
+    assert int(torch.count_nonzero(b[:, lay['l2']:lay['l2'] + lay['slow']])) == 0
+    enc = build(KSP11ObsEncoder, dict(z_source='off', matcher='off', kf_select='next'), p_drop=0.1)
+    pol = _policy(enc, dict(total_train_steps=100))
+    pol.train()
+    pol.ksp_step.fill_(50)
+    pol._log = lambda r: None
+    torch.manual_seed(3)
+    loss = pol.compute_loss(_batch(src_in_block=False))
+    assert torch.isfinite(loss)
+    loss.backward()
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]                                         # DDP: every trainable parameter is reached
+    s = enc.ksp11_slow
+    for mod in (s.matcher, s.tokenizer, s.gate, s.perceiver):
+        assert all(float(p.grad.abs().max()) == 0.0 for p in mod.parameters() if p.requires_grad), type(mod).__name__
+
+
+def test_v13_knockout_servo_and_the_trace(tmp_path):
+    """predict_action under servo_version v13: trace ksp11_servo_phi (B, 6), ksp11_servo_shift (B, 10) = the head of phi,
+    ksp11_servo_active (prompt candidate indices of the phase's kinds), ksp11_servo_closed (RAW width < 0.06 per row); the
+    'servo' knockout zeroes the shift (phi unchanged) and changes the actions; every stash is cleared after the call;
+    summarize_trace11 carries the new keys."""
+    enc = build(KSP11ObsEncoder, _v13cfg(tmp_path))
+    pol = _policy(enc)
+    h = enc.ksp11_slow.servo13
+    with torch.no_grad():
+        h.fc2.weight.copy_(0.1 * torch.randn(h.fc2.weight.shape, generator=torch.Generator().manual_seed(8)))
+        h.fc2.bias.fill_(0.05)
+    pol.eval()
+    enc.current_world_img = worlds(B, 1).float() / 255.0
+    prompt, obs = inputs()
+    q = torch.tensor([[0.04, -0.04], [0.015, -0.015], [0.031, -0.031]])            # widths 0.08 / 0.03 / 0.062
+    obs['gripper_states'] = q[:, None].repeat(1, 2, 1)
+    acts, trs = {}, {}
+    for ko in ('none', 'servo'):
+        enc.ksp11_knockout = ko
+        with torch.inference_mode():
+            pol.prompt(prompt)
+            torch.manual_seed(0)
+            acts[ko] = pol.predict_action(dict(obs))['action']
+        trs[ko] = dict(enc.trace)
+    enc.ksp11_knockout = 'none'
+    tr = trs['none']
+    sh, phi = tr['ksp11_servo_shift'], tr['ksp11_servo_phi']
+    assert sh.shape == (B, 10) and phi.shape == (B, 6) and np.abs(sh).max() > 0
+    assert tr['ksp11_servo_closed'].tolist() == [False, True, False] and phi[:, 5].tolist() == [0.0, 1.0, 0.0]
+    assert phi[:, 4].all()                                                          # a key state and a valid e
+    with torch.no_grad():
+        want = h(torch.as_tensor(phi)).numpy()
+    assert np.allclose(sh, want, atol=1e-5)
+    kinds, act = np.asarray(tr['ksp11_kind']), np.asarray(tr['ksp11_servo_active'])
+    assert act.shape == (B,) and (act >= 0).all()                                   # the prompt has a grasp and a release
+    for b in range(B):
+        allowed = KF.SERVO_CLOSED_KINDS if tr['ksp11_servo_closed'][b] else KF.SERVO_OPEN_KINDS
+        assert KF.KINDS[int(kinds[act[b]])] in allowed, (b, act[b])
+    assert np.all(trs['servo']['ksp11_servo_shift'] == 0) and np.allclose(trs['servo']['ksp11_servo_phi'], phi)
+    assert not torch.allclose(acts['none'], acts['servo'])
+    assert enc._servo_shift is None and enc._servo_phi is None and enc._grip_raw is None and enc._ee_raw is None
+    arr = TR.summarize_trace11([0], [tr], 0)
+    assert arr['servo_phi'].shape == (1, 6) and arr['servo_closed'].tolist() == [False]
+    assert TR.trace_summary11(arr)['servo_active_frac'] == 1.0
+
+
+def _scaled_grip_normalizer():
+    """Identity normalisers except gripper_states: x -> 10 x + 1 (current obs and prompt), so the RAW finger qpos is
+    distinguishable from what the encoder's receding dict carries."""
+    nm = Normalizer()
+    stats = dict(min=torch.tensor([-1.0]), max=torch.tensor([1.0]), mean=torch.tensor([0.0]), std=torch.tensor([1.0]))
+    for key in ['agentview_rgb', 'eye_in_hand_rgb', 'ee_pos', 'ee_ori', 'gripper_states', 'action']:
+        f = (SingleFieldLinearNormalizer.create_manual(torch.tensor([10.0]), torch.tensor([1.0]), dict(stats))
+             if key == 'gripper_states' else SingleFieldLinearNormalizer.create_identity())
+        nm[key] = f
+        nm.prompt_normalizer[key] = f
+    return nm
+
+
+def test_v13_the_policy_hands_over_the_raw_gripper_width(tmp_path):
+    """The servo's phase reads the RAW width (gripper_states q0 - q1 of the last obs step) that KSP11Policy hands over -
+    predict_action and compute_loss; the normaliser maps x -> 10 x + 1 in the encoder's receding dict - closed = width <
+    servo_grip_thr (0.05 here, 0.06 by default); a direct encoder call without it is an error; every stash is cleared."""
+    enc = build(KSP11ObsEncoder, _v13cfg(tmp_path, servo_grip_thr=0.05))
+    pol = _policy(enc, dict(total_train_steps=100), norm=False)
+    pol.set_normalizer(_scaled_grip_normalizer())
+    pol.eval()
+    enc.current_world_img = worlds(B, 1).float() / 255.0
+    prompt, obs = inputs()
+    q = torch.tensor([[0.04, -0.04], [0.02, -0.02], [0.026, -0.026]])               # widths 0.08 / 0.04 / 0.052
+    obs['gripper_states'] = q[:, None].repeat(1, 2, 1)
+    with torch.inference_mode():
+        pol.prompt(prompt)
+        pol.predict_action(dict(obs))
+    assert enc.trace['ksp11_servo_closed'].tolist() == [False, True, False] and enc._grip_raw is None
+    pol.train()                                     # training: the batch rows' raw width (+ the target, the command)
+    pol.ksp_step.fill_(50)
+    recs, seen = [], []
+    pol._log = recs.append
+    orig = enc._grip_closed
+    enc._grip_closed = lambda Bn, device: (seen.append(np.array(enc._grip_raw)), orig(Bn, device))[1]
+    batch = _batch()
+    batch['obs']['gripper_states'] = obs['gripper_states'].clone()
+    torch.manual_seed(3)
+    assert torch.isfinite(pol.compute_loss(batch))
+    assert np.allclose(seen[-1], [0.08, 0.04, 0.052])
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert abs(rec['servo_closed_frac'] - 1.0 / 3.0) < 1e-6 and 'servo_closed_cmd_agree' in rec
+    assert enc._grip_raw is None and enc._servo_target is None and enc._grip_cmd is None
+    del enc._grip_closed
+    ev = _eval(build(KSP11ObsEncoder, _v13cfg(tmp_path)))                             # servo_grip_thr 0.06
+    ev.set_ee_pos(obs['ee_pos'])
+    with torch.no_grad():
+        ev.prompt(prompt)
+        with pytest.raises(ValueError, match='set_gripper_states'):
+            ev(dict(obs))
+        ev.set_gripper_states(obs['gripper_states'])
+        out, _ = ev(dict(obs))
+    assert torch.isfinite(out).all() and ev.trace['ksp11_servo_closed'].tolist() == [False, True, True]
+
+
+@pytest.mark.parametrize('explicit', ['on', 'off'])
+def test_v13_screen_switches_training_step(tmp_path, explicit):
+    """ksp11_chain_aux_v13 (explicit_readout on) / _R0 (off: the servo alone) switches, servo_apply input as both yamls
+    (Fable 2026-10-30), on the small encoder with the label rows: the pre-hook installed (no output hook), loss = L_diff +
+    corr_weight L_corr + servo_weight L_servo, every trainable parameter reached (DDP), the v13 train-log keys with
+    servo_eps_rms None, e from the ksp11_ee_* rows although readout_offset is off; R0: the correspondence is built and
+    trained (the servo reads it) and the R slots of the cond are exactly 0, explicit on: R is non-zero."""
+    path, P = camera_npz(tmp_path)
+    enc = build(KSP11ObsEncoder, dict(V13, corr_camera=str(path), corr='learned_aux', explicit_readout=explicit,
+                                      servo_apply='input'), p_drop=0.1)
+    s = enc.ksp11_slow
+    assert s.corr is not None and s.corr.adapter is not None and enc.corr_on and enc.corr_aux and not enc.readout_offset
+    assert float(s.a_2) == (1.0 if explicit == 'on' else 0.0)
+    pol = _policy(enc, dict(total_train_steps=100))
+    assert pol.servo_pre_hook_installed and not pol.servo_hook_installed
+    pol.train()
+    pol.ksp_step.fill_(50)
+    recs = []
+    pol._log = recs.append
+    batch = _batch(labels=True)
+    raw = batch['obs']['ee_pos'][:, -1].double().numpy()
+    batch['ksp11_ee_px'] = torch.as_tensor(SP.project_ee(raw, P), dtype=torch.float32)
+    batch['ksp11_ee_vis'] = torch.ones(B, dtype=torch.bool)
+    torch.manual_seed(3)
+    loss = pol.compute_loss(batch)
+    assert torch.isfinite(loss)
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert {'l_servo', 'l_servo_zero', 'l_servo_const', 'servo_weight', 'servo13_W_norm', 'servo_shift_rms',
+            'servo_closed_frac', 'l_corr', 'servo_eps_rms'} <= set(rec) and rec['servo_eps_rms'] is None
+    assert rec['ksp11_e_from_labels'] == 1.0 and 'l_gate' not in rec
+    want = rec['l_diff'] + rec['corr_weight'] * rec['l_corr'] + rec['servo_weight'] * rec['l_servo']
+    assert abs(float(loss) - want) < 1e-4 and abs(rec['loss'] - want) < 1e-4
+    loss.backward()
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    assert float(s.corr.adapter.ffn.fc2.weight.grad.abs().max()) > 0                # the aux loss trains the adapter
+    ev = _eval(enc)
+    prompt, obs = inputs()
+    ev.set_ee_pos(obs['ee_pos'])
+    ev.set_gripper_states(obs['gripper_states'])
+    with torch.no_grad():
+        ev.prompt(prompt)
+        out, _ = ev(dict(obs))
+    lay = ev.cond_layout()
+    R = out[:, lay['l2'] + lay['slow']:]
+    assert (int(torch.count_nonzero(R)) == 0) == (explicit == 'off')
+    assert int(torch.count_nonzero(out[:, lay['l2']:lay['l2'] + lay['slow']])) == 0       # z_source off
+    assert 'ksp11_kappa' in ev.trace and ev.trace['ksp11_servo_phi'].shape == (B, 6)
+
+
+def test_v13_kf_select_next_slots_follow_the_progress_pointer_not_g():
+    """SlowPathway, kf_select next: each view's chosen = keyframes.select_next_np on the corr view's candidates (p_c =
+    kf['p'] at cv['cand'], p_t per row; the agentview's grasp / release by hand), chosen_next = chosen, another g leaves
+    R unchanged; under kf_select argmax the v13 servo still gets the agentview's next pointer (chosen_next) while the
+    slots keep the argmax rule (the wrist view gets none)."""
+    p_t = torch.tensor([0.0, 0.9, 2.5])
+    g = torch.Generator().manual_seed(4)
+    cur = dict(A=torch.randn(B, 196, 32, generator=g), W=torch.randn(B, 196, 32, generator=g))
+    cur_corr = dict(A=torch.randn(B, 784, 32, generator=g), W=torch.randn(B, 784, 32, generator=g))
+    kinds = np.asarray([KF.type_index(k) for k in KINDS10])
+    p_c = np.linspace(0.0, 2.0, len(KINDS10))                                    # make_kf's candidate coordinates
+    slow, _ = _slow(dict(kf_select='next', z_source='off'))
+    kf = make_corr(slow, make_kf(slow, 14))
+    kf['p'] = p_c
+    with torch.no_grad():
+        res = slow(kf, cur, p_t, cur_corr=cur_corr)
+        res2 = slow(dict(kf, g=torch.rand(len(KINDS10), generator=g)), cur, p_t, cur_corr=cur_corr)
+    for view in res['views']:
+        cand = np.asarray(view['cand'])
+        want = KF.select_next_np(kinds[cand], p_c[cand], p_t.numpy(), view['kappa'].numpy())
+        assert np.array_equal(view['chosen'].numpy(), want) and torch.equal(view['chosen_next'], view['chosen'])
+    va = res['views'][0]
+    assert va['chosen'][:, 0].tolist() == [0, 4, 4] and va['chosen'][:, 1].tolist() == [2, 2, 5]
+    assert torch.equal(res['R'], res2['R']) and int(torch.count_nonzero(res['Z'])) == 0
+    c = C11.resolve(dict(SMALL, z_source='off', servo_residual='on', servo_version='v13', corr_camera='/x.npz'))
+    torch.manual_seed(0)
+    s13 = SlowPathway(c, 32, 48, perceiver_heads=4, dropout=0.0, action_dim=10).eval()
+    assert s13.kf_select == 'argmax' and isinstance(s13.servo13, ServoHead13) and s13.servo is None
+    kf13 = make_corr(s13, make_kf(s13, 14))
+    kf13['p'] = p_c
+    with torch.no_grad():
+        r13 = s13(kf13, cur, p_t, cur_corr=cur_corr)
+    va = r13['views'][0]
+    cand = np.asarray(va['cand'])
+    assert np.array_equal(va['chosen_next'].numpy(), KF.select_next_np(kinds[cand], p_c[cand], p_t.numpy(),
+                                                                       va['kappa'].numpy()))
+    g13 = kf13['g'].detach().numpy()[cand]
+    assert np.array_equal(va['chosen'].numpy(), KF.select_explicit_np(kinds[cand], va['kappa'].numpy(), g13,
+                                                                      np.zeros((B, len(cand), 1)))[2])
+    assert r13['views'][1]['chosen_next'] is None
+
+
+# ------------------------------------------------------------------- servo_apply input (Fable 2026-10-30, after M7 risk 1)
+from ksp11.matcher import servo_input_shift  # noqa: E402
+
+
+def test_v13_servo_apply_input_pre_hook_feeds_the_residual_and_leaves_the_output(tmp_path):
+    """servo_apply input: KSP11Policy installs the U-Net forward PRE-hook (with kwargs) and no output hook; the U-Net
+    receives x_t - sqrt(abar_t) s (scalar / 0-dim / per-row t, positional or the sample= / timestep= keywords, rows
+    repeated by train_diffusion_n_samples) and returns exactly its output on that input; with x_t = add_noise(a, eps, t)
+    the input is add_noise(a - s, eps, t) (identity (i): BPP's loss on the residual, same noise); s = 0 feeds the input
+    unchanged (P7); a call without a shift is an error; the state dict is servo_apply output's (names and values); a
+    deep copy carries its own pre-hook (bound to the copy, reading the copy's shift); 'sample' prediction is refused."""
+    import copy
+    enc = build(KSP11ObsEncoder, _v13cfg(tmp_path, servo_apply='input'))
+    pol = _policy(enc, dict(total_train_steps=100))
+    assert enc.servo_apply == 'input' and pol.servo_pre_hook_installed and not pol.servo_hook_installed
+    sched, ac = pol.noise_scheduler, pol.noise_scheduler.alphas_cumprod
+    seen = []
+    spy = pol.model.register_forward_pre_hook(                       # registered after the servo pre-hook: sees its args
+        lambda mod, args, kwargs: seen.append((args[0] if args else kwargs['sample']).detach().clone()), with_kwargs=True)
+    g = torch.Generator().manual_seed(17)
+    x = torch.randn(B, 16, 10, generator=g)
+    cond = torch.randn(B, int(np.prod(enc.output_shape())), generator=g)
+    s = 0.1 * torch.randn(B, 10, generator=g)
+    pol.eval()
+    with torch.no_grad():
+        with pytest.raises(RuntimeError, match='servo shift'):
+            pol.model(x, 1, local_cond=None, global_cond=cond)
+        enc._servo_shift = s
+        for t in (0, 3, 7, torch.tensor(5)):
+            seen.clear()
+            out = pol.model(x, t, local_cond=None, global_cond=cond)
+            assert len(seen) == 1 and torch.allclose(seen[0], x - ac[int(t)].sqrt() * s[:, None, :], atol=1e-6), t
+            assert torch.equal(out, pol.model.forward(seen[0], t, local_cond=None, global_cond=cond)), t
+        tt = torch.tensor([0, 3, 7])
+        seen.clear()
+        out = pol.model(sample=x, timestep=tt, global_cond=cond)                  # ConditionalUnet1D's keywords
+        assert torch.allclose(seen[0], x - ac[tt].sqrt()[:, None, None] * s[:, None, :], atol=1e-6)
+        assert torch.equal(out, pol.model.forward(seen[0], tt, global_cond=cond))
+        a, eps = torch.randn(B, 16, 10, generator=g), torch.randn(B, 16, 10, generator=g)
+        seen.clear()
+        pol.model(sched.add_noise(a, eps, tt), tt, local_cond=None, global_cond=cond)
+        assert torch.allclose(seen[0], sched.add_noise(a - s[:, None, :], eps, tt), atol=1e-5)    # identity (i)
+        x2, c2, t2 = (torch.repeat_interleave(v, 2, 0) for v in (x, cond, tt))
+        seen.clear()
+        pol.model(x2, t2, local_cond=None, global_cond=c2)
+        s2 = torch.repeat_interleave(s, 2, 0)
+        assert torch.allclose(seen[0], x2 - ac[t2].sqrt()[:, None, None] * s2[:, None, :], atol=1e-6)
+        enc._servo_shift = torch.zeros(B, 10)
+        seen.clear()
+        pol.model(x, 3, local_cond=None, global_cond=cond)
+        assert torch.equal(seen[0], x)                                              # s = 0: the input itself (P7)
+    spy.remove()
+    enc._servo_shift = None
+    ref = _policy(build(KSP11ObsEncoder, _v13cfg(tmp_path)), dict(total_train_steps=100))       # servo_apply output
+    assert ref.servo_hook_installed and not ref.servo_pre_hook_installed
+    sr, si = ref.state_dict(), pol.state_dict()
+    assert list(sr) == list(si) and all(torch.equal(sr[k], si[k]) for k in sr)
+    cp = copy.deepcopy(pol)
+    hooks = [h for h in cp.model._forward_pre_hooks.values() if getattr(h, '__func__', None) is KSP11Policy._servo_pre_hook]
+    assert len(hooks) == 1 and hooks[0].__self__ is cp and cp.servo_pre_hook_installed and not cp.servo_hook_installed
+    cp.eval()
+    with torch.no_grad():
+        cp.obs_encoder._servo_shift = s
+        got = cp.model(x, 3, local_cond=None, global_cond=cond)
+        want = cp.model.forward(servo_input_shift(x, 3, s, cp.noise_scheduler.alphas_cumprod), 3, local_cond=None,
+                                global_cond=cond)
+        assert torch.equal(got, want)
+        with pytest.raises(RuntimeError, match='servo shift'):                   # the original reads its own encoder
+            pol.model(x, 3, local_cond=None, global_cond=cond)
+    cp.obs_encoder._servo_shift = None
+    with pytest.raises(ValueError, match='servo_apply input'):
+        KSP11Policy(shape_meta(), DDPMScheduler(num_train_timesteps=8, prediction_type='sample'),
+                    build(KSP11ObsEncoder, _v13cfg(tmp_path, servo_apply='input')),
+                    ksp11_train=dict(total_train_steps=10, log_path=os.devnull), num_inference_steps=2,
+                    diffusion_step_embed_dim=16, down_dims=(16, 32), n_groups=4)
+
+
+def _bpp_scheduler(kind, clip=False):
+    """BPP's noise scheduler (behavior_prompting config/model/diffusion_unet_base.yaml: T 50, beta 1e-4 .. 0.02,
+    squaredcos_cap_v2, set_alpha_to_one, steps_offset 0, epsilon) with its 16 inference steps set (leading spacing);
+    kind 'ddpm' = the same schedule through DDPMScheduler."""
+    from diffusers import DDIMScheduler
+    kw = dict(num_train_timesteps=50, beta_start=0.0001, beta_end=0.02, beta_schedule='squaredcos_cap_v2',
+              clip_sample=clip, prediction_type='epsilon')
+    sch = DDPMScheduler(**kw) if kind == 'ddpm' else DDIMScheduler(set_alpha_to_one=True, steps_offset=0, **kw)
+    sch.set_timesteps(16)
+    return sch
+
+
+@pytest.mark.parametrize('kind', ['ddim', 'ddim_eta1', 'ddpm'])
+def test_v13_servo_input_shift_keeps_diffusers_steps_on_the_residual_chain(kind):
+    """Identity (ii) against diffusers itself on BPP's scheduler (float64 samples): a fixed nonlinear toy epsilon net
+    taken at matcher.servo_input_shift(x_t, t, s) and the scheduler's step on x_t give x_{t-1} = z_{t-1} +
+    sqrt(abar_{t-1}) s at every step (z = the same steps on the residual from z_first = x_first - sqrt(abar_first) s;
+    eta 1 / DDPM: the same variance noise) and end at z_0 + s; a residual oracle (the true epsilon of r = a - s) ends at
+    the action a, also under clip_sample True (BPP's setting; a inside [-1, 1]: the clamp never acts)."""
+    sch = _bpp_scheduler('ddpm' if kind == 'ddpm' else 'ddim')
+    ac = sch.alphas_cumprod
+    ts = [int(t) for t in sch.timesteps]
+    assert ts == list(range(45, -1, -3))                                     # leading: prev_timestep = the next one
+    g = torch.Generator().manual_seed(21)
+    Bn, H, A = 4, 16, 10
+    M = torch.randn(A, A, generator=g, dtype=torch.float64) / A ** 0.5
+    c = torch.randn(50, A, generator=g, dtype=torch.float64)
+
+    def net(z, t):
+        return torch.tanh(z @ M + c[int(t)])
+    s = 0.4 * torch.randn(Bn, A, generator=g, dtype=torch.float64)
+
+    def step(sched, e, t, x, i):
+        if kind == 'ddim':
+            return sched.step(e, t, x).prev_sample
+        if kind == 'ddim_eta1':
+            vn = torch.randn(x.shape, generator=torch.Generator().manual_seed(100 + i), dtype=torch.float64)
+            return sched.step(e, t, x, eta=1.0, variance_noise=vn).prev_sample
+        return sched.step(e, t, x, generator=torch.Generator().manual_seed(100 + i)).prev_sample
+
+    def abar_prev(i):
+        return float(ac[ts[i + 1]]) if i + 1 < len(ts) else 1.0               # set_alpha_to_one / DDPM's one
+    x = torch.randn(Bn, H, A, generator=g, dtype=torch.float64)
+    z = servo_input_shift(x, sch.timesteps[0], s, ac)
+    for i, t in enumerate(sch.timesteps):                    # (diffusers takes sqrt(abar) in float32: atol 1e-5)
+        x = step(sch, net(servo_input_shift(x, t, s, ac), t), t, x, i)
+        z = step(sch, net(z, t), t, z, i)
+        assert torch.allclose(x, z + abar_prev(i) ** 0.5 * s[:, None, :], atol=1e-5), (kind, int(t))
+    assert torch.allclose(x, z + s[:, None, :], atol=1e-5)
+    a = 0.9 * (2 * torch.rand(Bn, H, A, generator=g, dtype=torch.float64) - 1)
+    r = a - s[:, None, :]
+    for clip in (False, True):
+        sc = _bpp_scheduler('ddpm' if kind == 'ddpm' else 'ddim', clip=clip)
+        x = torch.randn(Bn, H, A, generator=g, dtype=torch.float64)
+        for i, t in enumerate(sc.timesteps):
+            zt = servo_input_shift(x, t, s, sc.alphas_cumprod)
+            oracle = (zt - float(sc.alphas_cumprod[int(t)]) ** 0.5 * r) / (1 - float(sc.alphas_cumprod[int(t)])) ** 0.5
+            x = step(sc, oracle, t, x, i)
+        assert torch.allclose(x, a, atol=1e-5), (kind, clip)
+
+
+@pytest.mark.parametrize('w', [0.0, 1.0])
+def test_v13_servo_apply_input_step0_equals_off_and_the_head_moves(tmp_path, w):
+    """servo_apply input, fc2 = 0 (s = 0): the U-Net input is unchanged, so servo_weight 0 -> the step-0 training loss
+    equals servo off bit for bit; servo_weight 1 -> L_diff = off's bit for bit and L_servo = l_servo_zero; the record
+    carries servo_eps_rms None (an output-hook quantity); every trainable parameter is reached, fc1 with an exact 0, fc2
+    with a real gradient (L_diff reaches it through the U-Net's input even at w 0); one optimiser step -> s != 0 (the
+    next step logs servo_shift_rms > 0, servo_eps_rms still None); nothing stays stashed."""
+    pairs = _pair13(tmp_path, dict(total_train_steps=100, servo_weight=w), servo_apply='input')
+    assert pairs[1][0].servo_pre_hook_installed and not pairs[1][0].servo_hook_installed
+    assert not pairs[0][0].servo_pre_hook_installed and not pairs[0][0].servo_hook_installed     # servo off: no hook
+    res = []
+    for pol, enc in pairs:
+        pol.train()
+        pol.ksp_step.fill_(50)
+        recs = []
+        pol._log = recs.append
+        torch.manual_seed(3)
+        batch = _batch()                         # its action rows come from the global stream: seeded, kept
+        res.append((recs, pol.compute_loss(batch), batch))
+    (r_off, l_off, b_off), (r_on, l_on, b_on) = res
+    assert torch.equal(b_off['action'], b_on['action'])
+    rec_off, rec = [r for r in r_off if 'l_diff' in r][-1], [r for r in r_on if 'l_diff' in r][-1]
+    assert rec['l_diff'] == rec_off['l_diff'] and 'servo_eps_rms' not in rec_off
+    assert 'servo_eps_rms' in rec and rec['servo_eps_rms'] is None
+    assert abs(rec['l_servo'] - rec['l_servo_zero']) < 1e-6 and rec['l_servo_zero'] > 0 and rec['servo_weight'] == w
+    assert rec['servo13_W_norm'] == 0.0 and rec['servo_shift_rms'] == 0.0
+    if w == 0.0:
+        assert torch.equal(l_on, l_off) and abs(rec['loss'] - rec['l_diff']) < 1e-9
+    else:
+        assert abs(float(l_on) - (rec['l_diff'] + rec['l_servo'])) < 1e-5
+    pol, enc = pairs[1]
+    h = enc.ksp11_slow.servo13
+    opt = pol.get_optimizer(lr=1e-2, weight_decay=0.0, betas=[0.9, 0.999])
+    opt.zero_grad()
+    l_on.backward()
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    assert float(h.fc1.weight.grad.abs().max()) == 0.0 and float(h.fc1.bias.grad.abs().max()) == 0.0
+    assert float(h.fc2.weight.grad.abs().max()) > 0 and float(h.fc2.bias.grad.abs().max()) > 0
+    opt.step()
+    assert float(h.fc2.weight.abs().max()) > 0
+    r_on.clear()
+    pol.ksp_step.fill_(50)
+    pol._ksp_step_host = None
+    torch.manual_seed(3)
+    assert torch.isfinite(pol.compute_loss(_batch()))
+    rec = [r for r in r_on if 'l_diff' in r][-1]
+    assert rec['servo_shift_rms'] > 0 and rec['servo13_W_norm'] > 0 and rec['servo_eps_rms'] is None
+    assert enc._servo_shift is None and enc._servo_phi is None and enc._servo_out is None and enc._servo_eps is None
+    assert enc._servo_target is None and enc._grip_raw is None and enc._grip_cmd is None
+
+
+@pytest.mark.parametrize('apply', ['output', 'input'])
+def test_v13_servo_knockout_is_servo_off_in_both_modes(tmp_path, apply):
+    """A non-zero head (fc2 != 0) under servo_apply output and input, predict_action with the same sampling noise: the
+    'servo' knockout zeroes s and the actions equal servo off's bit for bit (same U-Net init: _pair13); without the
+    knockout they differ; the trace carries the head's shift (zeros under the knockout, phi unchanged); every stash is
+    cleared after the call."""
+    (p_off, off), (p_on, on) = _pair13(tmp_path, servo_apply=apply)
+    assert p_on.servo_pre_hook_installed == (apply == 'input') and p_on.servo_hook_installed == (apply == 'output')
+    h = on.ksp11_slow.servo13
+    with torch.no_grad():
+        h.fc2.weight.copy_(0.1 * torch.randn(h.fc2.weight.shape, generator=torch.Generator().manual_seed(8)))
+        h.fc2.bias.fill_(0.05)
+    prompt, obs = inputs()
+    acts, trs = {}, {}
+    for name, pol, enc, ko in (('off', p_off, off, 'none'), ('on', p_on, on, 'none'), ('ko', p_on, on, 'servo')):
+        pol.eval()
+        enc.current_world_img = worlds(B, 1).float() / 255.0
+        if enc.servo_on:
+            enc.ksp11_knockout = ko
+        with torch.inference_mode():
+            pol.prompt(prompt)
+            torch.manual_seed(0)
+            acts[name] = pol.predict_action(dict(obs))['action']
+        trs[name] = dict(enc.trace)
+    on.ksp11_knockout = 'none'
+    assert torch.equal(acts['ko'], acts['off']) and not torch.allclose(acts['on'], acts['off'])
+    sh = trs['on']['ksp11_servo_shift']
+    assert np.abs(sh).max() > 0 and np.all(trs['ko']['ksp11_servo_shift'] == 0)
+    assert np.allclose(trs['ko']['ksp11_servo_phi'], trs['on']['ksp11_servo_phi'])
+    with torch.no_grad():
+        assert np.allclose(sh, h(torch.as_tensor(trs['on']['ksp11_servo_phi'])).numpy(), atol=1e-5)
+    assert on._servo_shift is None and on._servo_phi is None and on._grip_raw is None and on._ee_raw is None

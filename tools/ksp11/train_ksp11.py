@@ -14,6 +14,8 @@ protocol. A path naming the other DINO family than spatial_backbone is refused.
 v11.2 readout_offset on (ksp11_chain_aux_v112): the CONSTANT agentview camera is pinned the same way - --corr-camera,
 else the yaml's corr_camera against the working directory -> its absolute path in the resolved config, its sha256 in
 preparation.json and the training-state protocol (tools/ksp11/labels.py camera --root LABELS --out FILE writes it).
+v13 (ksp11_chain_aux_v13 / _R0): the camera is pinned whenever the encoder needs the end effector (readout_offset on OR
+servo_residual on); the v13 yamls keep readout_offset off and ship the same relative placeholder.
 
 Usage (preparation, CPU):
   python tools/ksp11/train_ksp11.py --config ksp11_chain --suite chain --out RUN_DIR \
@@ -217,16 +219,19 @@ def pin_corr_camera(encoder: dict, cli=None) -> dict:
     resolve: corr: learned forces it off). The source is --corr-camera, else the yaml's encoder.corr_camera (a relative
     path is taken against the working directory: ksp11_chain_aux_v112 ships the placeholder labels/cam_agentview.npz).
     The file must be a corr_camera npz (labels.read_camera: a finite cam_agentview (4, 4)); --corr-camera with
-    readout_offset off is an error (a camera that nothing would read).                              # FABLE-REVIEW"""
+    readout_offset off is an error (a camera that nothing would read).                              # FABLE-REVIEW
+    v13 (brief M7): pinned whenever the encoder needs the end effector e (ksp11.config.ee_needed: readout_offset on OR
+    servo_residual on - ksp11_chain_aux_v13 has readout_offset off and the v13 servo)."""
     _paths_for_import(REPO)
     from ksp11 import config as C
     user = dict(encoder)
     if cli is not None:
         user['corr_camera'] = str(cli)
-    enc = C.resolve(user)                             # readout_offset on without any camera: ValueError here
-    if not C.offset_enabled(enc):
+    enc = C.resolve(user)                             # readout_offset / servo v13 on without any camera: ValueError here
+    if not C.ee_needed(enc):
         if cli is not None:
-            raise ValueError('--corr-camera needs encoder readout_offset: on (corr: learned forces it off)')
+            raise ValueError('--corr-camera needs encoder readout_offset: on or servo_residual: on (corr: learned forces '
+                             'both off)')
         return {}
     source = '--corr-camera' if cli is not None else 'encoder.corr_camera'
     p = Path(str(enc['corr_camera'])).expanduser()
@@ -415,7 +420,8 @@ def build_parser() -> argparse.ArgumentParser:
                              f'episode must have a file) -> cfg.ksp9_data.{LABELS_ROOT_KEY9} (ksp11_kf obj_* fields + '
                              'batch ksp11_corr_px / ksp11_corr_vis)')
     parser.add_argument('--corr-camera', type=Path, default=None,
-                        help='v11.2 readout_offset on - the constant agentview camera npz (tools/ksp11/labels.py camera '
+                        help='v11.2 readout_offset on / v13 servo_residual on - the constant agentview camera npz '
+                             '(tools/ksp11/labels.py camera '
                              '--root LABELS --out FILE) -> encoder corr_camera (absolute path + sha256 pinned); default: '
                              "the yaml's corr_camera against the working directory")
     _aug.add_aug_arguments(parser, labels=True)   # EXEC-FIX aug plumbing (Fable 2026-10-20 b)

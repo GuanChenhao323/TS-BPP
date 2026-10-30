@@ -48,6 +48,24 @@ layer's progress p_t, weight train gate_weight; the last gate layer small-normal
 servo_residual off | on (Part D: a zero-initialised linear servo term W phi added to the diffusion head's action block,
 phi from the explicit slots' image-plane offsets to the end effector; needs readout_offset on). gate_mode v12 needs the
 v11.1 explicit path and a learnable candidate gate. corr: learned forces both off (LEARNED_FORCED_V12).
+
+v13 (Fable 2026-10-30 docs/collaboration/design/v13_servo_design.md §3, brief M7; V13_KEYS + the train key servo_weight).
+Every key at its default = v12 exactly: kf_select argmax | next (Part B: per explicit kind the candidate NEXT along the
+world layer's progress - the smallest p_c with p_c >= p_t - keyframes.NEXT_TOL, ties by the largest kappa, none ahead ->
+the last of its kind, no p_t -> the largest kappa; deterministic, g leaves the selection and stays a logged diagnostic;
+needs the v11.1 explicit path, gate_mode v11 and a localising fast path); servo_version v12 | v13 (Part D, servo_residual
+on only: v13 = the phase-gated servo head - gripper open (RAW width >= servo_grip_thr) -> the next grasp (else the next
+transit_start), closed -> the next release (else the next transit_end); phi (6) = [unit offset to the end effector, its
+length, kappa, valid, grip_closed]; an MLP 6 -> 32 -> action_dim with a zero last layer; its own regression loss L_servo =
+mean_b |s_b - mean_t nactions_bt|^2, weight train servo_weight) with servo_grip_thr (m); matcher on | off (Part C: off =
+the matcher blocks never run; needs z_source off). servo_residual on under v13 needs corr_camera (the end effector e) but
+NOT readout_offset (e is computed whenever readout_offset or the servo needs it: ee_needed), and it builds the v11.1
+explicit path even with explicit_readout off (the servo-alone ablation: R stays exactly 0); z_source off with
+explicit_readout off is then allowed (the servo is the slow pathway's output). corr: learned forces kf_select argmax and
+matcher on (LEARNED_FORCED_V13). servo_apply output | input (Fable 2026-10-30, after M7's risk 1; servo_residual on, either
+servo_version): output = the M6 hook on the U-Net's epsilon output (the implied x0 moves by s); input = residual diffusion
+- a forward PRE-hook feeds the U-Net x_t - sqrt(abar_t) s (the noisy residual a - s of the same noise) and leaves its
+output untouched, so every scheduler step stays on the residual chain (epsilon prediction only; KSP11Policy checks it).
 """
 
 from __future__ import annotations
@@ -148,6 +166,18 @@ V11_SWITCHES: Dict = dict(
     servo_residual='off',          # 'on' = a zero-initialised linear servo term W phi on the diffusion head's action block
                                    # (phi = the explicit slots' image-plane offsets to the end effector; needs
                                    # readout_offset on) | 'off'
+    # ---- v13 (Fable 2026-10-30 v13_servo_design §3, brief M7; module docstring). Every key at its default = v12 exactly
+    kf_select='argmax',            # explicit slot per kind: 'argmax' = the largest kappa g (v11 / v12) | 'next' = the candidate
+                                   # next along p_t (p_c >= p_t - 0.25, the smallest p_c; ties: largest kappa; none ahead:
+                                   # the last of its kind; no p_t: largest kappa) - deterministic, g not used
+    matcher='on',                  # 'off' = the matcher blocks never run (prompt nor current side; needs z_source off)
+    servo_version='v12',           # servo_residual on: 'v12' = linear W phi (22; needs readout_offset on) | 'v13' = the
+                                   # phase-gated MLP servo head (phi 6) + its regression loss (train servo_weight)
+    servo_grip_thr=0.06,           # v13: the RAW gripper width (gripper_states q0 - q1, m) below which the gripper is closed
+    servo_apply='output',          # servo_residual on: where the shift s enters the diffusion head - 'output' = the M6 hook
+                                   # (epsilon: output - sqrt(abar_t / (1 - abar_t)) s, the implied x0 moves by s) | 'input' =
+                                   # residual diffusion (a U-Net forward PRE-hook feeds x_t - sqrt(abar_t) s, the output is
+                                   # untouched: the U-Net denoises a - s; epsilon prediction only)
 )
 V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
              'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
@@ -155,6 +185,8 @@ V11_1_VALUES = dict(kf_event_rule='v11_0', footprint_rule='v11_1', corr_dst_fram
 V112_KEYS = ('readout_offset', 'corr_camera')               # v11.2 encoder keys (+ the train key obs_dropout)
 V113_KEYS = ('z_source',)                                  # v11.3 encoder key
 V12_KEYS = ('gate_mode', 'gate_tau_sel', 'servo_residual')  # v12 encoder keys (+ the train key gate_weight)
+V13_KEYS = ('kf_select', 'matcher', 'servo_version', 'servo_grip_thr',   # v13 encoder keys (+ the train key servo_weight)
+            'servo_apply')
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
                        spatial_backbone=('dinov3_b16', 'dinov2_b14'), matcher_rope=('on', 'off'),
@@ -166,7 +198,9 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        kf_event_rule=('v11_1', 'v11_0'), footprint_rule=('v11_1c', 'v11_1b', 'v11_1', 'v11_0'),
                        corr_dst_frame=('run_start', 'event'), corr_dst_target=('next_rest', 'current'),
                        readout_offset=('off', 'on'), z_source=('current', 'prompt', 'off'),
-                       gate_mode=('v11', 'v12'), servo_residual=('off', 'on'))
+                       gate_mode=('v11', 'v12'), servo_residual=('off', 'on'),
+                       kf_select=('argmax', 'next'), matcher=('on', 'off'), servo_version=('v12', 'v13'),
+                       servo_apply=('output', 'input'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -186,6 +220,9 @@ LEARNED_FORCED_V113 = dict(z_source='current')
 # v12 (brief M6): corr: learned (v11.0) has neither the v11.1 explicit path the soft selection / servo read nor the end
 # effector: both switches forced off (a dict of its own, as LEARNED_FORCED_V113)
 LEARNED_FORCED_V12 = dict(gate_mode='v11', servo_residual='off')
+# v13 (brief M7): the v11.0 readout selects by argmax kappa g over the matcher outputs Qp: kf_select argmax, matcher on
+# (servo_residual is already forced off by LEARNED_FORCED_V12)                                           # FABLE-REVIEW
+LEARNED_FORCED_V13 = dict(kf_select='argmax', matcher='on')
 
 DEFAULT_KSP11: Dict = dict(C10.DEFAULT_KSP10)
 DEFAULT_KSP11.update(L2_SWITCHES)
@@ -200,7 +237,11 @@ DEFAULT_TRAIN11['corr_weight'] = 1.0
 DEFAULT_TRAIN11['obs_dropout'] = 0.0
 # + v12 (brief M6 Part B) gate_weight: the weight of the auxiliary gate loss L_gate (encoder gate_mode v12 only)
 DEFAULT_TRAIN11['gate_weight'] = 0.1
-TRAIN11_KEYS = ('corr_weight', 'obs_dropout', 'gate_weight')   # the v11 train keys (KSP10Policy never sees them)
+# + v13 (brief M7 Part D) servo_weight: the weight of the servo head's regression loss L_servo (encoder servo_residual on
+# with servo_version v13 only; 0 = no L_servo in the loss, still logged)
+DEFAULT_TRAIN11['servo_weight'] = 1.0
+TRAIN11_KEYS = ('corr_weight', 'obs_dropout', 'gate_weight', 'servo_weight')   # the v11 train keys (KSP10Policy never
+                                                                                # sees them)
 
 SECOND_BATCH = dict(kf_candidates=('strided', 'learned top-k candidates (spec §4.4 "strided", second batch)'),
                     kf_cross_view=('on', 'cross-view correspondence (spec §2.3 "left as an ablation")'))
@@ -320,18 +361,33 @@ def resolve(user: Optional[dict] = None) -> dict:
     if not tau_sel > 0:
         raise ValueError(f'ksp11.gate_tau_sel must be > 0, got {base["gate_tau_sel"]!r}')
     base['gate_tau_sel'] = tau_sel
+    # ---- v13: servo_grip_thr a finite number > 0 (m; validated whatever servo_version: a typo never waits)
+    grip_thr = _real(base, 'servo_grip_thr')
+    if not grip_thr > 0:
+        raise ValueError(f'ksp11.servo_grip_thr must be > 0 (a gripper width in m), got {base["servo_grip_thr"]!r}')
+    base['servo_grip_thr'] = grip_thr
     if base['corr'] == 'learned':
         base.update(LEARNED_FORCED)
         base.update(LEARNED_FORCED_V113)
         base.update(LEARNED_FORCED_V12)
+        base.update(LEARNED_FORCED_V13)
     # ---- v11.3: z_source prompt / off only act on the slow pathway; off without the explicit readout would leave the
     # slow pathway with no output at all (= L2 with zero cond columns: use slow off)                   # FABLE-REVIEW
+    # v13: ... unless the v13 servo is on (its shift on the action block is the output: the servo-alone ablation)
     if base['z_source'] != 'current':
         if base['slow'] != 'on':
             raise ValueError(f"ksp11.z_source {base['z_source']!r} needs the slow pathway (slow on)")
-        if base['z_source'] == 'off' and base['explicit_readout'] != 'on':
+        if base['z_source'] == 'off' and base['explicit_readout'] != 'on' and not servo13_enabled(base):
             raise ValueError('ksp11.z_source off with explicit_readout off leaves the slow pathway without any output '
-                             '(Z = 0 and R = 0): use slow off')
+                             '(Z = 0 and R = 0): use slow off (or servo_residual on with servo_version v13)')
+    # ---- v13 Part C: matcher off skips the matcher blocks, whose outputs only the Perceiver Z reads (z_source current /
+    # prompt; corr: learned forces matcher on)                                                          # FABLE-REVIEW
+    if base['matcher'] == 'off':
+        if base['slow'] != 'on':
+            raise ValueError('ksp11.matcher off needs the slow pathway (slow on)')
+        if base['z_source'] != 'off':
+            raise ValueError(f"ksp11.matcher off needs z_source off (z_source {base['z_source']!r} reads the matcher's "
+                             'outputs)')
     if base['readout_offset'] == 'on':                       # after the forcing: corr: learned has no offset input
         if base['corr_camera'] is None:
             raise ValueError('ksp11.readout_offset on needs corr_camera (an .npz holding cam_agentview (4, 4): '
@@ -348,9 +404,26 @@ def resolve(user: Optional[dict] = None) -> dict:
         if not cand_gate_enabled(base):
             raise ValueError('ksp11.gate_mode v12 needs the learnable candidate gate (cand_gate on, gate_init zero_weight '
                              '| zero): with g fixed at 1 there is nothing to learn')
-    if base['servo_residual'] == 'on' and not offset_enabled(base):
-        raise ValueError('ksp11.servo_residual on needs readout_offset on (the end effector e: labels while training, the '
-                         'corr_camera projection of ee_pos at evaluation) on the v11.1 explicit path')
+    if base['servo_residual'] == 'on':
+        if base['servo_version'] == 'v13':    # v13: e decoupled from readout_offset (brief M7 Part D.2)  # FABLE-REVIEW
+            if base['slow'] != 'on':
+                raise ValueError('ksp11.servo_residual on (servo_version v13) needs the slow pathway (slow on)')
+            if base['corr_camera'] is None:
+                raise ValueError('ksp11.servo_residual on (servo_version v13) needs corr_camera (the end effector e: the '
+                                 'label rows while training, the corr_camera projection of ee_pos at evaluation; an .npz '
+                                 'holding cam_agentview (4, 4)); readout_offset may stay off')
+        elif not offset_enabled(base):
+            raise ValueError('ksp11.servo_residual on needs readout_offset on (the end effector e: labels while training, '
+                             'the corr_camera projection of ee_pos at evaluation) on the v11.1 explicit path')
+    # ---- v13 Part B: the progress-indexed selection replaces the slot rule of the v11.1 explicit path; gate_mode v12 is
+    # another slot rule (soft selection + the gate target), so the two cannot be combined              # FABLE-REVIEW
+    if base['kf_select'] == 'next':
+        if not corr_enabled(base):
+            raise ValueError('ksp11.kf_select next needs the v11.1 explicit path (slow on, corr frozen | learned_aux, '
+                             'explicit_readout on or the v13 servo)')
+        if base['gate_mode'] == 'v12':
+            raise ValueError('ksp11.kf_select next replaces the slot selection: it cannot be combined with gate_mode v12 '
+                             '(soft selection + gate target); use gate_mode v11 (g stays a logged diagnostic)')
     view = C10.resolve(ksp10_view(base))
     if base['slow'] == 'on':
         if not C10.world_branch_needed(view):
@@ -358,6 +431,8 @@ def resolve(user: Optional[dict] = None) -> dict:
                              'candidates and the world-change footprints)')
         if base['matcher_rope'] == 'on' and not C10.query_localisation_needed(view):
             raise ValueError('ksp11 matcher_rope needs p_t of the query rows (a localising fast path)')
+        if base['kf_select'] == 'next' and not C10.query_localisation_needed(view):
+            raise ValueError('ksp11 kf_select next needs p_t of the query rows (a localising fast path)')
     return base
 
 
@@ -383,6 +458,11 @@ def resolve_train(user: Optional[dict] = None) -> dict:
     if not ok or float(gw) < 0.0:
         raise ValueError(f'ksp11_train.gate_weight must be a finite number >= 0, got {gw!r}')
     out['gate_weight'] = float(gw)
+    sw = extra.get('servo_weight', DEFAULT_TRAIN11['servo_weight'])
+    ok = not isinstance(sw, (bool, str)) and isinstance(sw, numbers.Real) and math.isfinite(float(sw))
+    if not ok or float(sw) < 0.0:
+        raise ValueError(f'ksp11_train.servo_weight must be a finite number >= 0, got {sw!r}')
+    out['servo_weight'] = float(sw)
     return out
 
 
@@ -397,8 +477,10 @@ def slow_enabled(cfg: dict) -> bool:
 
 def corr_enabled(cfg: dict) -> bool:
     """The v11.1 explicit path (spec §2.9: frozen Phi tokens at corr_input -> fixed dual softmax -> explicit slots) is
-    built: slow on, explicit_readout on, corr frozen | learned_aux (corr: learned = the v11.0 DualSoftmaxReadout)."""
-    return slow_enabled(cfg) and cfg['explicit_readout'] == 'on' and cfg['corr'] != 'learned'
+    built: slow on, explicit_readout on, corr frozen | learned_aux (corr: learned = the v11.0 DualSoftmaxReadout).
+    v13 (brief M7): also with explicit_readout off when the v13 servo reads it (servo13_enabled; R stays 0 there)."""
+    return (slow_enabled(cfg) and cfg['corr'] != 'learned'
+            and (cfg['explicit_readout'] == 'on' or servo13_enabled(cfg)))
 
 
 def corr_aux(cfg: dict) -> bool:
@@ -428,6 +510,39 @@ def servo_enabled(cfg: dict) -> bool:
     """v12 Part D: the servo residual on the action block (servo_residual on; resolve() requires readout_offset on and
     corr: learned forces it off); a dict without the key -> off."""
     return slow_enabled(cfg) and str(cfg.get('servo_residual', 'off')) == 'on'
+
+
+def servo_version(cfg: dict) -> str:
+    """v13: 'v12' (the linear W phi of M6) | 'v13' (the phase-gated servo head + L_servo); a dict without the key -> v12."""
+    return str(cfg.get('servo_version', 'v12'))
+
+
+def servo13_enabled(cfg: dict) -> bool:
+    """v13 Part D: the servo residual on with servo_version v13."""
+    return servo_enabled(cfg) and servo_version(cfg) == 'v13'
+
+
+def servo_apply(cfg: dict) -> str:
+    """v13 (Fable 2026-10-30, after M7's risk 1): where the servo shift enters the diffusion head - 'output' (the M6 U-Net
+    forward hook on the epsilon output) | 'input' (residual diffusion: a forward pre-hook moves the U-Net's input by
+    -sqrt(abar_t) s); a dict without the key -> output."""
+    return str(cfg.get('servo_apply', 'output'))
+
+
+def ee_needed(cfg: dict) -> bool:
+    """v13 (brief M7 Part D.2): the end effector e (labels while training, the corr_camera projection of ee_pos at
+    evaluation) is computed whenever the offset readout OR the servo reads it (v12: the servo implies readout_offset)."""
+    return offset_enabled(cfg) or servo_enabled(cfg)
+
+
+def kf_select(cfg: dict) -> str:
+    """v13 Part B: 'argmax' (kappa g per kind: v11 / v12) | 'next' (progress-indexed); a dict without the key -> argmax."""
+    return str(cfg.get('kf_select', 'argmax'))
+
+
+def matcher_enabled(cfg: dict) -> bool:
+    """v13 Part C: the matcher blocks run (matcher on, the default; a dict without the key -> on)."""
+    return str(cfg.get('matcher', 'on')) == 'on'
 
 
 def corr_grid(corr_input: int) -> int:
@@ -476,8 +591,10 @@ def switches(cfg: dict) -> dict:
 
 __all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'V112_KEYS', 'V113_KEYS', 'SWITCH_VALUES11',
            'SPATIAL_INPUT', 'SPATIAL_GRID', 'N_EXPLICIT_KINDS', 'PATCH_PX', 'CORR_GRID', 'LEARNED_FORCED',
-           'LEARNED_FORCED_V113', 'LEARNED_FORCED_V12', 'V12_KEYS', 'DEFAULT_KSP11',
+           'LEARNED_FORCED_V113', 'LEARNED_FORCED_V12', 'LEARNED_FORCED_V13', 'V12_KEYS', 'V13_KEYS', 'DEFAULT_KSP11',
            'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view', 'event_config', 'missing_v11b',
            'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'offset_enabled',
-           'z_source', 'gate_mode', 'servo_enabled', 'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable', 'cand_gate_enabled',
-           'zero_init_new_cond', 'switches']
+           'z_source', 'gate_mode', 'servo_enabled', 'servo_version', 'servo13_enabled', 'servo_apply', 'ee_needed',
+           'kf_select',
+           'matcher_enabled', 'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable',
+           'cand_gate_enabled', 'zero_init_new_cond', 'switches']
