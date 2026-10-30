@@ -1039,6 +1039,20 @@ release in its second). Train-log keys: `l_gate`, `g_active_mean`, `g_inactive_m
 Known risks (M6): the servo gradient is SNR-weighted (t = 0 carries ~half) — watch `l_diff` for noise; DDIM `clip_sample`
 trims shifts near ±1 at inference only; L_gate is the only gradient on g until the R columns grow.
 
+**Fable 2026-10-30 01:40 PDT — v13 approved by the PI (single seed, the usual screen protocol). Agent M7 is writing it
+(`design/v13_servo_design.md` §3): `kf_select next` (progress-indexed key-state selection: the NEXT grasp while the gripper is
+open, the NEXT release while closed — no learned gate), the v13 servo head (6-dim φ from the active key state's pixel offset
+to the end effector; MLP with a zero-init last layer; the hook unchanged) **with its own regression loss L_servo = ‖s − mean
+action of the chunk‖²**, and the lean slow path (`z_source off`, `matcher off`, `readout_offset off`, R slots as Screen A,
+learned_aux kept). TRIGGER follows when it is merged (ETA ≈ 3 h). Prepare now: (1) `canonical_aug100_35` is the training set
+(have); (2) the Screen F13 pair on 0414: `ksp11_chain_aux_v13` vs `ksp11_L2_regression`, same mix, w3, ws4 (4 + 4), 2 ep of the
+7-ep schedule, seed 0, v92c Chain Stage 0; evals clean / reloc 5, 8, 10 cm (ind + rel) / the direction split at 8 cm /
+P2 8 cm / pause_long / knockout servo / knockout R (v13 only) → `results/K11_P1k_screen_F13.md` with the train curves of
+`l_servo` vs `l_servo_zero`, `servo13_W_norm`, `servo_shift_rms`, `servo_gain`, `servo_closed_frac`; (3) if the Combination 13-ep
+pair is running, let it finish — the screen takes the first 8 free GPUs; if it has not started, the screen goes first.
+Decision rule: v13 ≥ L2 + 5 on reloc 8 cm OR 10 cm (either mode) AND clean ≥ L2 − 2 AND knockout servo ≥ 5 below v13 at 8 cm →
+7 ep of v13 on the full aug set (+ L2 reference exists); otherwise v13 is the analysis-section row.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
