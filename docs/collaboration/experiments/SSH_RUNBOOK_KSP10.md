@@ -1053,6 +1053,18 @@ pair is running, let it finish — the screen takes the first 8 free GPUs; if it
 Decision rule: v13 ≥ L2 + 5 on reloc 8 cm OR 10 cm (either mode) AND clean ≥ L2 − 2 AND knockout servo ≥ 5 below v13 at 8 cm →
 7 ep of v13 on the full aug set (+ L2 reference exists); otherwise v13 is the analysis-section row.
 
+**Fable 2026-10-30 02:25 PDT — run this NOW (CPU, no GPU; before the v13 TRIGGER): the v13 servo feasibility study**
+(`tools/ksp11/servo_feasibility.py`, agent M8; worklog "M8"). It regresses "mean action of the next 16 steps" from the v13 servo
+features built with the oracle labels (pixel offset from the end effector to the NEXT key state: the next grasp's object while
+open, the hold's destination while closed), by task-split held-out R² / xy-cosine, for ridge / per-phase ridge / a 6→32→7 MLP on
+pixel vs world features. `python tools/ksp11/servo_feasibility.py --labels-root $AUD/k11_labels/chain_train --canonical-root
+/data/guanchenhao/ts_bpp/data/canonical --out $AUD/k13_servo_feas` (first `--max-demos 300` as a smoke; expect the h5py test in
+`implementation/ksp11/tests/test_servo_feasibility.py` to pass on the server: 12 passed). Report `results/K13_servo_feasibility.md`
+with: `r2_xy` and the cosines by phase × distance bin for mlp_pix vs mlp_world (the oblique-camera cost), `in_hold_open_frac` (carries
+the 0.06 m gripper threshold would call "open": a wide object — if > 10 %, say so: v13's phase rule needs the threshold raised),
+and the skipped-step reasons. Reading: mlp_pix R²_xy ≥ 0.5 and closed-phase cosine ≥ 0.6 → the servo premise holds; below → the
+screen still runs but we expect little from the servo.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
