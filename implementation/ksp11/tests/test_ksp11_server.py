@@ -2650,11 +2650,17 @@ def test_v13_step0_loss_equals_off_l_servo_is_its_zero_baseline_and_the_head_mov
         recs = []
         pol._log = recs.append
         torch.manual_seed(3)
-        res.append((recs, pol.compute_loss(_batch())))
-    (r_off, l_off), (r_on, l_on) = res
+        batch = _batch()                         # its action rows come from the global stream: seeded, kept
+        res.append((recs, pol.compute_loss(batch), batch))
+    (r_off, l_off, b_off), (r_on, l_on, b_on) = res
+    assert torch.equal(b_off['action'], b_on['action'])
     rec_off, rec = [r for r in r_off if 'l_diff' in r][-1], [r for r in r_on if 'l_diff' in r][-1]
     assert rec['l_diff'] == rec_off['l_diff'] and 'l_servo' not in rec_off
     assert abs(rec['l_servo'] - rec['l_servo_zero']) < 1e-6 and rec['l_servo_zero'] > 0 and rec['servo_weight'] == w
+    t = b_on['action'].double().mean(1).numpy()                                    # identity normaliser
+    assert abs(rec['l_servo_zero'] - KF.servo_loss_np(np.zeros_like(t), t)[1]) < 1e-5
+    assert abs(rec['l_servo_const'] - KF.servo_loss_np(np.zeros_like(t), t)[2]) < 1e-5
+    assert rec['l_servo_const'] <= rec['l_servo_zero']
     if w == 0.0:
         assert torch.equal(l_on, l_off) and abs(rec['loss'] - rec['l_diff']) < 1e-9
     else:
@@ -2911,8 +2917,8 @@ def test_v13_screen_switches_training_step(tmp_path, explicit):
     loss = pol.compute_loss(batch)
     assert torch.isfinite(loss)
     rec = [r for r in recs if 'l_diff' in r][-1]
-    assert {'l_servo', 'l_servo_zero', 'servo_weight', 'servo13_W_norm', 'servo_shift_rms', 'servo_closed_frac',
-            'l_corr'} <= set(rec)
+    assert {'l_servo', 'l_servo_zero', 'l_servo_const', 'servo_weight', 'servo13_W_norm', 'servo_shift_rms',
+            'servo_closed_frac', 'l_corr'} <= set(rec)
     assert rec['ksp11_e_from_labels'] == 1.0 and 'l_gate' not in rec
     want = rec['l_diff'] + rec['corr_weight'] * rec['l_corr'] + rec['servo_weight'] * rec['l_servo']
     assert abs(float(loss) - want) < 1e-4 and abs(rec['loss'] - want) < 1e-4

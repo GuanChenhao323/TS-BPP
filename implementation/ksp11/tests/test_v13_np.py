@@ -159,12 +159,15 @@ def test_servo_target_is_the_mean_of_bpps_normalised_action_block_and_the_loss()
     assert t.shape == (B, A)
     assert np.allclose(t[1], (action[1] * norm['action'].scale + norm['action'].offset).sum(0) / T)
     assert np.allclose(t, action.mean(1) * norm['action'].scale + norm['action'].offset)   # affine: commutes with mean
-    l, l0, gain = KF.servo_loss_np(np.zeros((B, A)), t)
+    l, l0, lc, gain = KF.servo_loss_np(np.zeros((B, A)), t)
     assert np.isclose(l, l0) and np.isclose(l0, (t ** 2).sum(-1).mean()) and gain == 0.0
+    # the best constant (= the batch mean, what the last layer's bias alone reaches): l_servo_const <= l_servo_zero
+    assert np.isclose(lc, ((t - t.mean(0)) ** 2).sum(-1).mean()) and lc <= l0
+    assert np.isclose(KF.servo_loss_np(np.broadcast_to(t.mean(0), t.shape), t)[0], lc)
     s = 0.5 * t
-    l, l0, gain = KF.servo_loss_np(s, t, valid=[True, False, True])
-    assert np.isclose(l, 0.25 * l0) and np.isclose(gain, 0.5)
-    assert KF.servo_loss_np(s, t, valid=[False] * 3)[2] is None
+    l, l0, lc2, gain = KF.servo_loss_np(s, t, valid=[True, False, True])
+    assert np.isclose(l, 0.25 * l0) and np.isclose(gain, 0.5) and np.isclose(lc2, lc)
+    assert KF.servo_loss_np(s, t, valid=[False] * 3)[3] is None
 
 
 def test_trace_and_train_log_carry_the_v13_keys():
@@ -188,4 +191,5 @@ def test_trace_and_train_log_carry_the_v13_keys():
                               dict(l_servo=1.5, servo_closed_frac=0.4, servo_eps_rms=0.01, servo_closed_cmd_agree=0.9)])
     assert cols['l_servo'] == [2.0, 1.5] and cols['l_servo_zero'] == [3.0] and 'servo_gain' not in cols
     assert cols['servo_closed_frac'] == [0.4] and cols['servo_eps_rms'] == [0.01] and 'loss' not in cols
-    assert set(TR.V13_LOG_KEYS) >= {'l_servo', 'l_servo_zero', 'servo_gain', 'servo13_W_norm', 'servo_closed_frac'}
+    assert set(TR.V13_LOG_KEYS) >= {'l_servo', 'l_servo_zero', 'l_servo_const', 'servo_gain', 'servo13_W_norm',
+                                    'servo_closed_frac'}

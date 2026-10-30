@@ -930,19 +930,21 @@ def servo_target_np(nactions) -> np.ndarray:
     return np.asarray(nactions, np.float64).mean(1)
 
 
-def servo_loss_np(s, target, valid=None) -> Tuple[float, float, Optional[float]]:
+def servo_loss_np(s, target, valid=None) -> Tuple[float, float, float, Optional[float]]:
     """v13 L_servo (numpy twin of the encoder's): s (B, A) the servo head's output, target (B, A), valid (B,) the phi
     valid flags (None = every row) -> (l_servo = mean_b |s_b - t_b|^2 (every action dim, the gripper's included),
-    l_servo_zero = mean_b |t_b|^2 (predicting 0), servo_gain = mean over the valid rows with |t_b| > 0 of |s_b| / |t_b|,
-    None without any such row)."""
+    l_servo_zero = mean_b |t_b|^2 (predicting 0), l_servo_const = mean_b |t_b - mean_b' t_b'|^2 (the best CONSTANT
+    prediction on this batch: what the last layer's bias alone reaches, so only l_servo < l_servo_const says that phi
+    is used), servo_gain = mean over the valid rows with |t_b| > 0 of |s_b| / |t_b|, None without any such row)."""
     s = np.asarray(s, np.float64)
     t = np.asarray(target, np.float64)
     l = float(((s - t) ** 2).sum(-1).mean())
     l0 = float((t ** 2).sum(-1).mean())
+    lc = float(((t - t.mean(0, keepdims=True)) ** 2).sum(-1).mean())
     tn = np.linalg.norm(t, axis=-1)
     ok = (tn > 0) & (np.ones(len(t), bool) if valid is None else np.asarray(valid, bool).reshape(-1))
     gain = float((np.linalg.norm(s, axis=-1)[ok] / tn[ok]).mean()) if ok.any() else None
-    return l, l0, gain
+    return l, l0, lc, gain
 
 
 CORR_KINDS = EXPLICIT_KINDS + ('random',)

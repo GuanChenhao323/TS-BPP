@@ -142,8 +142,8 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
 
 V12_LOG_KEYS = ('l_gate', 'g_active_mean', 'g_inactive_mean', 'gate_active_frac', 'servo_W_norm', 'servo_shift_rms',
                 'servo_phi_valid_frac')                  # v12 (brief M6) train-log columns without the ksp11_ prefix
-V13_LOG_KEYS = ('l_servo', 'l_servo_zero', 'servo_gain', 'servo_weight', 'servo13_W_norm', 'servo_closed_frac',
-                'servo_closed_cmd_agree', 'servo_eps_rms')    # v13 (brief M7) train-log columns
+V13_LOG_KEYS = ('l_servo', 'l_servo_zero', 'l_servo_const', 'servo_gain', 'servo_weight', 'servo13_W_norm',
+                'servo_closed_frac', 'servo_closed_cmd_agree', 'servo_eps_rms')    # v13 (brief M7) train-log columns
 
 
 def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:

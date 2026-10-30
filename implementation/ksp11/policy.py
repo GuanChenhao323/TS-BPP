@@ -1036,7 +1036,10 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                 tn = t.norm(dim=-1)
                 ok = (phi[:, 4] > 0) & (tn > 0)
                 gain = float((s_head.detach().float().norm(dim=-1)[ok] / tn[ok]).mean()) if bool(ok.any()) else None
-                self._servo_out = dict(l_servo=l_servo, l_servo_zero=float(t.pow(2).sum(-1).mean()), servo_gain=gain)
+                # the best constant prediction (= what fc2.bias alone reaches): only l_servo below it says phi is used
+                l_const = float((t - t.mean(0, keepdim=True)).pow(2).sum(-1).mean())               # FABLE-REVIEW
+                self._servo_out = dict(l_servo=l_servo, l_servo_zero=float(t.pow(2).sum(-1).mean()),
+                                       l_servo_const=l_const, servo_gain=gain)
         if log_now and self.training:
             with torch.no_grad():
                 fc2 = self.ksp11_slow.servo13.fc2
@@ -1445,8 +1448,8 @@ class KSP11Policy(KSP10Policy):
         if sout is not None:
             w = float(self.ksp11_train_cfg.get('servo_weight', C.DEFAULT_TRAIN11['servo_weight']))
             l_servo = sout['l_servo'].detach()
-            record = dict(record, l_servo=l_servo, l_servo_zero=sout['l_servo_zero'], servo_gain=sout['servo_gain'],
-                          servo_weight=w)
+            record = dict(record, l_servo=l_servo, l_servo_zero=sout['l_servo_zero'],
+                          l_servo_const=sout['l_servo_const'], servo_gain=sout['servo_gain'], servo_weight=w)
             if w > 0.0:
                 record['loss'] = record['loss'] + w * l_servo
         eps = getattr(self.obs_encoder, '_servo_eps', None)          # v13: the hook's output-space shift (diag)
