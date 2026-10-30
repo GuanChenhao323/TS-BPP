@@ -57,7 +57,26 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-21 16:24 PDT）
+## 7. 状态与待决（2026-10-30 03:00 PDT）
+- **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），5 cm 53.4 / 62.0，
+  8 cm 28.6（BPP-aug 22.8，BPP 11.2），P2 39.6，pause 84.2；plate（非特权视角）口径 84.6 / 35.6 / 53.0；方向拆分：8 cm toward 38.0 / sideways 27.7 / away 23.1，
+  各方向都领先 BPP-aug（27.2 / 21.7 / 22.2）。L2-aug w1（权重敏感性）比 w3 低 2–8（clean 80.4、8 cm 20.6）；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。
+- **B/D 进主方法（PI 10-25、10-30 坚持）。v12（M6：软选择 + 门 BCE 目标 + 线性伺服残差）在 Screen E 全面低于 L2 孪生**（clean 50.0 vs 60.6，8 cm 11.2 vs 15.2，10 cm 4.2 vs 6.6；
+  knockout R / servo 仅 −1.4 / −0.8）。结构性判读（`design/v13_servo_design.md` §1–2）：(1) 五轮里"常开的 −5…−10 clean 代价"与 `readout_offset` 同现（A ≈ 快通路，B/C/D/E 全带偏移读出）；
+  (2) v12 软选择 τ_sel 0.1 对 κ·g ∈ [0.01, 0.1] 太大 → 槽被均匀糊掉、门目标 active_frac 0.4–0.6 → g ≈ 0.46 处处相同（我的参数错误）；(3) 线性伺服无相位门控 → 接近相 / 搬运相梯度
+  相互抵消，W ≈ 0（我的设计错误）。**v13（已批，单 seed）**：WHEN 选 WHICH——`kf_select next`：按世界坐标进度 p_t 取每类"下一个"关键状态（张开→下一个 grasp，闭合→下一个 release），
+  无学习门；WHERE 进动作空间——伺服头 s = MLP(φ)，φ = [Δ 单位向量, |Δ|, κ, valid, grip_closed]（Δ = 活动关键状态像素 − 末端像素），**自带回归损失 L_servo = ‖s − chunk 平均动作‖²**，
+  以"残差扩散"（`servo_apply input`：U-Net 输入 x_t − √ᾱ_t·s，对 a − s 做精确扩散，不放大 ε 侧位移）进入扩散头；慢通路精简（无 Perceiver Z、无匹配器块、无偏移读出，R 槽如 Screen A）。
+  代码：M7（合入 `cvpr27-v11` @ 1011f5c，CPU 250 passed / 11 skipped；torch 路径与新增服务器测试未在任何机器上跑过）；离线可行性工具 M8（`tools/ksp11/servo_feasibility.py`，执行者先跑：mlp_pix R²_xy ≥ 0.5 且闭合相余弦 ≥ 0.6 → 伺服前提成立）；
+  论文图生成器 M9（`tools/ksp11/figs/paper_figs.py`：reloc / direction / tempo / progress / corr / aug）。
+- **Screen F13（Phase 1k TRIGGER）**：`ksp11_chain_aux_v13` vs L2 孪生，`canonical_aug100_35` w3，ws4 4+4，2 ep，seed 0；评 clean / 5、8、10 cm（独立 + 关系）/ 8 cm 方向拆分 / P2 / pause /
+  knockout servo / knockout R；判据：8 或 10 cm 任一模式 ≥ L2 + 5 且 clean ≥ L2 − 2 且 knockout servo 在 8 cm 掉 ≥ 5 → v13 全增广集 7 ep；否则 v13 为分析段行、主模型仍为 L2-aug。
+  论文叙事两种结局都写得通：成功 = "关键状态双锚点都进了执行"；失败 = "何处由数据给、显式通路定位对但不承重"（Screens A–E 的证据链）。
+- 待执行者：可行性报告 `results/K13_servo_feasibility.md`；Combination 13 ep 对（L2-aug + M0-aug，`canonical_aug_comb_f`）若已启动让其跑完；7 ep 图（reloc / direction / tempo / progress / aug）
+  → `results/K11_paper_figs.md`；评测不可复现 → cell 级比较（500 trial，bootstrap CI）不变。
+- 时间：F13 ≈ 1 天（训 + 评）；若过线，7 ep ≈ 2 天 → 11-03 前知道主模型是 v13 还是 L2-aug；写作从 11-01 起按 L2-aug 主线动笔，v13 结果到了再换表。
+
+## 7-prev4. 状态与待决（2026-10-21 16:24 PDT）
 - **（10-21 16:24）7 ep 增广结果——这是论文要的结果。** 同一混合数据（100 任务挪位增广，权重 3）、同步数：**L2-aug（世界坐标快通路 + 关键状态挪位增广）clean 85.4**
   （BPP 81.8 / L2 81.6 / BPP-aug 78.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），**5 cm 53.4 / 62.0，8 cm 28.6**（BPP 11.2，BPP-aug 22.8），P2 39.6（L2 22.2），pause 84.2，D2b 84.8 / 83.8。
   增广让世界坐标编码 clean +3.8、让 BPP 的绝对槽 −3.4；L2-aug 领先 BPP-aug 6–10（clean / 3 cm / 8 cm / P2）。= 结构 × 数据的交互：增广子示范略长、带门控等待，BPP 的时钟坐标吃亏，

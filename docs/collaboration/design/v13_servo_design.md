@@ -41,6 +41,13 @@ L_servo = ‖s − mean_t a_demo‖²（预测本动作块的平均动作；权�
 扩散头学残差 a − s。依赖由构造产生：knockout servo 必然掉分；挪位时 Δ 跟物体走，s 按构造带轨迹过去。
 （线性 → 小 MLP 是为了让 κ 和 |Δ| 能调制增益；单位向量 + 模长分开，是让它能表示匀速伺服而不是弹簧。）
 
+**s 怎么进扩散头：残差扩散（`servo_apply: input`，10-30 落地时改的）。** M6 的输出侧 hook 在 ε 参数化下要把输出减 √ᾱ/√(1−ᾱ)·s，
+t = 0 处系数 23.9——伺服头 0.1 的误差会在早期去噪步被放大成主导项（M7 指出的风险 1）。改为 U-Net 的**前置**钩子：输入 x_t ← x_t − √ᾱ_t·s，
+输出不动。训练时 x_t = √ᾱ a + √(1−ᾱ) ε，减去后恰是残差 a − s 的前向扩散（同一个 ε，目标不变）→ 扩散损失就是对残差的损失；采样时每一步
+DDIM / DDPM 都留在残差链上（x_{t−1} = z_{t−1} + √ᾱ_{t−1}·s，BPP 的 leading spacing 下精确），链尾 z_0 + s。没有放大，没有新参数；
+`clip_sample` 夹的是完整动作（等价于残差夹到 [−1 − s, 1 − s]）。s 不 detach：扩散损失也经输入到达伺服头。
+数值身份（训练、DDIM η 0/1、DDPM、clip、spacing）有 numpy 与 diffusers 0.35.1 两套测试。默认 `output` = Screen E 的 hook 原样。
+
 **去掉 always-on 的代价。** `readout_offset off`（偏移只进伺服头，不进读出）；`z_source off` 且跳过匹配器（新 `matcher: off`）；
 R 槽按 A 的输入（m、κ、H、heat、kind）进 cond，保留为开关（`explicit_readout`），默认开（A 证明无害）；`corr: learned_aux` 保留。
 慢通路只剩：关键帧候选 + 冻结对应（+ 适配器）+ 伺服头 + R 槽。
