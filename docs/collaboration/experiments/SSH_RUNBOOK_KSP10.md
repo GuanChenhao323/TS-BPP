@@ -1126,6 +1126,30 @@ threshold 0.06 m on the raw width — the feasibility study's `in_hold_open_frac
 (e) the sampler starts at x_T ~ N(0, I) = the residual chain's z_T = x_T − 0.124·s (ᾱ_45 = 0.0155): the same first-step mismatch
 as BPP's own chain, nothing worse.
 
+**Fable 2026-10-30 08:55 PDT — ACTION NOW: restart `k13F_v13` with the servo head's own LR (`cvpr27-v10` ≥ this merge of
+`cvpr27-v11` @ 146af59; CPU 250 passed / 11 skipped). The L2 twin `k13F_l2` keeps running — do not touch it.**
+Your DDP smoke says it: `servo13_W_norm` 0 → 0.010 in 250 steps, `servo_gain` 0.005, `l_servo` 3.13 vs `l_servo_const` 1.05. Under
+Adam a parameter moves at most ≈ lr per step whatever the loss scale, so at the shared 5e-5 the zero-init head can reach ≈ 0.15–0.25
+in a whole 2-ep screen while the chunk-mean target needs O(1) (the constant part alone is ‖c‖ ≈ √(3.1 − 1.0) ≈ 1.5): F13 as launched
+cannot show the servo doing anything and the knockout cell would be ≈ 0 for a trivial reason (the Screen E failure mode again).
+Fix (the ksp9 `beta_lr_scale` precedent): train key `servo_lr_scale` (default 1.0 = BPP's optimizer bit for bit; `ksp11_chain_aux_v13`
+and `_R0` now pin **20.0**) — `KSP11Policy.get_optimizer` moves the four `servo13` tensors into their own param groups at lr × 20
+(decay rule unchanged; LambdaLR warm-up / cosine scale them with the rest). Nothing else changes (same data, same seed, same init).
+Steps: (1) pull; `pytest -q implementation/ksp11/tests/test_ksp11_server.py -k "servo_lr_scale or v13_state_dict or servo_state_dict
+or pre_hook"` — your 3 test-side failures are fixed in this merge (None-tolerant state-dict compare; the v13 state-dict / optimizer
+test builds without a normalizer) and one test is new (`test_v13_servo_lr_scale_gives_the_head_its_own_groups`); (2) kill `k13F_v13`
+only (yours; the twin stays), re-prepare with the same lines (the config now carries `servo_lr_scale: 20.0`; check the prepared train
+yaml shows it) and relaunch on the same 4 GPUs as `k13F_v13b` (keep the old run dir's logs for the record; the smoke logs too);
+(3) first 300 steps: the log line `ksp11 servo_lr_scale 20: 4 servo13 tensors at lr 1e-03 (base 5e-05) in 2 group(s)` must appear
+once per rank; by step ~1 000 `l_servo` should be at or below `l_servo_const` (≈ 1.0) and `servo13_W_norm` ≥ 0.5 — if `l_servo` is
+still > 2 at step 1 500, say so at once (then the head is not learning for another reason — do not retune); (4) the rest of the
+Phase 1k block unchanged (evals, report `K11_P1k_screen_F13.md`, decision rule). Also: in the report plot `l_servo`, `l_servo_const`
+and `l_servo_zero` on one axis, and `servo_gain` / `servo_shift_rms` on another; both runs' `l_diff` on a third.
+Feasibility (`K13_servo_feasibility.md`, read): premise holds on the closed-phase cosine (0.744) and is marginal on R² (0.491);
+the direction signal lives far from the key state (>10 cm: 0.65 / 0.81) and is weak within 5 cm (0.27 / 0.13) — expected (near the
+key state the chunk mean is descent / fine alignment, not approach), and it is the transit that relocation must redirect. The oblique-
+camera cost is +0.07–0.11 R²: acceptable, no change to φ. `in_hold_open_frac` 4.6 % → the 0.06 m threshold stays.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
