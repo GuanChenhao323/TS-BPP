@@ -1366,6 +1366,17 @@ m_soft rather than the labels. So:
    was 61 steps) and `n_ee_events == n_packed` from the first eval JSON as planned. The NFS `.nfs` OSErrors: note once, benign.
 Everything else (evals, cells, knockout corr, twin `k13F_l2`, decision rule) exactly as Phase 1l.
 
+**Fable 2026-10-31 06:40 PDT — §8d / §8e read. Storage watch for the epoch-2 saves; the oracle result has a follow-up.**
+1. runs/ 350 GB with both epoch-2 saves (training_state + EMA + latest, ≈ 20 GB each) still to come → ≈ 390 / 400. Before each
+   epoch-2 save: state the projected total in §9; if it would pass 395 GB, say so AT ONCE and name what you would delete (the
+   F14 runs' own epoch-1 `training_state` dirs are my candidate — resume states nobody needs once epoch 2 is saved; the epoch-1
+   EMAs, `latest`, every eval JSON stay). I have asked the PI to pre-approve exactly that; **delete nothing until his answer is
+   in this runbook**. Also state what the 400 GB guard does when crossed (hard quota failing the write, or a soft warning).
+2. Oracle result (§8d) → agent M12 is writing `servo_point` (soft | hard | local3 | local5 | prior5: the point the servo
+   back-projects; `soft` = today bit for bit) plus per-rule / oracle train diagnostics. When it lands I will trigger a 30-step
+   PROBE: warm start from `k14F_v14`'s epoch-2 EMA, `log_every 1`, 2 GPUs, no evals — AFTER F14's evals have the GPUs they need,
+   never alongside them on the same GPU. Nothing to do yet; keep the F14 evals going exactly as Phase 1l.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
