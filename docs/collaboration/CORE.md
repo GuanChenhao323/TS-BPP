@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-30 18:45 PDT）
+## 7. 状态与待决（2026-10-30 19:35 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -67,12 +67,12 @@
   九个运动维只剩 ≤ 0.02 可解释方差；伺服头学到的是"夹爪宽度 → 夹爪命令"+ 归一化器常数偏移（两个 rot6d 维 s ≡ 0.99，l_servo_zero − l_servo_const = 2.04 = ‖c‖²），xy 的 s 只有 0.08 / 0.10 rms；
   clean −17 = 残差目标在每次夹爪切换处跳 2；knockout R −24 = 头从 R 重建 s 以抵消它。我 08:55 的 `servo_lr_scale` 前提错了（撤回，`k13F_v13b` 未启）；e 标签 vs 相机 0.048 px，无偏移；
   init_000 t=168 规则选对候选、m 落在酒瓶左侧 = 对应失误。
-- **v14（PI 10-30 18:30 批，Opus M10 在写，分支 `cvpr27-v11-m10`）：度量伺服——"何处 → 往哪走"做成几何，只学一个增益**（`design/v13_servo_design.md` §6.3）。活动候选的对应像素 m →
+- **v14（PI 10-30 18:30 批；Opus M10 已写完并合入 `cvpr27-v11` @ f3a14cd，CPU 271 passed / 11 skipped；TRIGGER Phase 1l 于 `cvpr27-v10` @ 2c5eed0，19:30 PDT）：度量伺服——"何处 → 往哪走"做成几何，只学一个增益**（`design/v13_servo_design.md` §6.3）。活动候选的对应像素 m →
   `corr_camera` 竖直像素（`spatial.corr_to_px`）→ 相机矩阵反投影到平面 z = 提示演示自身在该候选 chunk 的末端高度（`prompt['obs']['ee_pos']`，非特权）→ d = X_target − ee_pos（本体感觉），
   u = d_xy/|d_xy|，dist，dz；`ServoHead14` φ(5) = [min(dist, 0.6), clamp(dz, ±0.6), κ, valid, grip_closed] → 零初始化 → g（`servo_dims xy`）或 [g, s_z]（`xyz`，v14z）；θ 一个零初始化全局旋转；
   s_xy = g·R(θ)u × 归一化 scale，其它维 0；L_servo 只在伺服维；残差扩散前置钩子不变；新 knockout `corr`（目标点 := 提示自身的关键状态 3D 位置，没有对应的"何处"）；`servo` 为结构性对照。
   配置 `ksp11_chain_aux_v14.yaml` / `_v14z.yaml`；离线 `tools/ksp11/servo_feasibility.py geom`（几何 u 与 xy chunk 均值的余弦按 dist 分箱、θ*、无效反投影比例；远箱余弦 ≥ 0.6 → 开 GPU）。
-- **Screen F14（下一条 TRIGGER，代码合入后写）**：v14 + v14z 各 4 GPU（0414 已空出 8 卡，执行者 18:38 确认），同 F13 数据 / seed / 初始化 / 2 ep，孪生 `k13F_l2` 复用不重训；
+- **Screen F14（Phase 1l TRIGGER 已发）**：v14 + v14z 各 4 GPU（0414 已空出 8 卡，执行者 18:38 确认），同 F13 数据 / seed / 初始化 / 2 ep，孪生 `k13F_l2` 复用不重训；
   评 clean / 5、8、10 cm（独立 + 关系）/ 8 cm 方向 / P2 / pause / knockout corr（clean + 8 cm）/ knockout R；判据：8 或 10 cm 任一模式 ≥ L2 + 5 且 clean ≥ L2 − 2 且 (v14 − knockout corr) 在 8 cm ≥ 5 → 7 ep；
   机制自检 servo_cos_far > 0.5、servo_ratio_far ≥ 0.5。两版都不过 → D 到此为止，主方法 L2-aug + 关键状态对应与增广，v13 / v14 进分析段（A–F 证据链：显式"何处"定位对但不承重）。
 - 待执行者：F13 收尾已完成（§6–7）；0414 8 卡保留给 F14；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
