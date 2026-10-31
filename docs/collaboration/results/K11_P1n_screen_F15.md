@@ -111,3 +111,60 @@ Both smoke dirs were deleted.
   - ep 2 + saves ≈ 00:35 UTC (17:35 PDT);
   - decision cells ≈ 01:45 UTC (18:45 PDT);
   - full evals ≈ 05:00 UTC (22:00 PDT).
+
+## 3. Epoch 1 (both runs passed step 6531 at ≈ 22:18 UTC, 15:18 PDT)
+
+- Health: no Traceback (the benign `.nfs` OSError ignored), both alive, all 8 GPUs busy. Both ep-1 saves completed: `epoch_0001_ema.ckpt` (4.29 GB), `latest.ckpt` (3.6 GB), `training_state/epoch_000001` (13.0 GB) per run.
+- **Storage:** runs/ = **361.2 GB** after both ep-1 saves. At the ep-2 checks: + 2 × 4.29 GB ep-2 EMA (`latest` is overwritten, the ep-1 state is pruned after) ≈ 369.7 + 16 reserve = **385.7 GB ≤ 400**. OK.
+
+### 3a. `l_diff` / `l_corr` by window (rank-0 means)
+
+| window (steps) | A `l_diff` | B `l_diff` | L2 twin `l_diff` | A `l_corr` | B `l_corr` |
+|---|---|---|---|---|---|
+| 0–1000 | 0.2255 | 0.2251 | 0.2249 | 1.818 | 1.823 |
+| 1000–3000 | 0.0402 | 0.0402 | 0.0372 | 0.977 | 0.980 |
+| 3000–6531 | 0.0261 | 0.0261 | 0.0242 | 0.774 | 0.773 |
+| 6000–6531 | 0.0240 | 0.0238 | — | 0.692 | 0.694 |
+
+`l_diff` of A and B is identical to v14 / v14z's (0.0267 / 0.0273 in 3000–6531) and stays ≈ 0.002 above the twin. The `where` conditioning does not close that gap at ep 1.
+
+### 3b. `where_*` (ep 1 mean / median; last 500 steps)
+
+| key | A ep 1 | B ep 1 | A 6000–6531 | B 6000–6531 |
+|---|---|---|---|---|
+| `where_W_norm` | 3.45 / 3.99 | 3.36 / 3.83 | 5.19 | 5.15 |
+| `where_inj_rms` | 0.0246 | 0.0242 | 0.0416 | 0.0409 |
+| `where_cond_rms` | 1.83 | 1.83 | 2.55 | 2.56 |
+| `where_valid_frac` | 1.00 | 1.00 | 1.00 | 1.00 |
+| `where_delta_err` (m) | 0.036 / **0.030** | 0.036 / **0.030** | 0.030 | 0.031 |
+| `where_delta_mean` (m) | 0.122 / 0.115 | 0.122 / 0.115 | 0.125 | 0.125 |
+| `where_delta_big_frac` | 0.91 / 0.97 | 0.91 / 0.97 | 0.92 | 0.92 |
+| `where_oracle_rows` | 100 | 100 | 100 | 100 |
+
+- The `where` projection grows steadily (W norm 0 → 5.2; injection rms 0 → 0.04), so L_diff does use it.
+- `where_cond_rms` rises from 0.81 (smoke, step 1) to 2.55. The features are unnormalised geometry, so this follows the train-time distribution of X − P_a / X − ee as the matcher sharpens. I report it, I do not read it as a fault.
+- `where_delta_err` median ≈ 3.0 cm, close to the K15 probe's point error (2.7 cm).
+- **Far / near split of `where_delta_err` (your cc1aacb ask):** rank-0 logs only the row-aggregate, with no per-row distance. So the split is not cheap from the logs. I will compute it at eval from the trial npz (`ksp11_where_delta` vs the true offset, split by ee–object distance) in the full report.
+
+### 3c. B's servo head (`servo_weight 0`, `servo_dir delta`)
+
+| key | B ep 1 mean / median | B 6000–6531 |
+|---|---|---|
+| `servo14_W_norm` | 0.038 / 0.033 | **0.025** (falling) |
+| `servo_shift_rms` | 0.0091 / 0.0045 | **0.0015** |
+| `servo_g_far` / `servo_g_near` | −0.010 / −0.011 | −0.0005 / −0.0015 |
+| `servo_cos_far` / `servo_cos_near` | 0.015 / 0.22 | −0.029 / 0.17 |
+| `servo_ratio_far` median | 0.084 | 0.051 |
+| θ (deg) | 0.67 | 0.78 |
+| `l_servo` / `_zero` / `_const` (logged, not in loss) | 0.096 / 0.097 / 0.088 | 0.090 / 0.090 / 0.081 |
+| `servo_delta_zero_frac` | 0.0 | 0.0 |
+
+- **With `servo_weight 0`, L_diff alone does not train the delta shift head.** Its norm decays (0.038 → 0.025, weight decay), the shift rms is 1.5 mm in the last 500 steps, and g ≈ 0. `l_servo` equals `l_servo_zero`, i.e. the head is no better than zero shift.
+- **So at ep 1, B is effectively A** (same `l_diff`, same `where_*`). Unless ep 2 differs, the B evals measure A again plus an ≈ 0 shift. Not a stop condition by your rule; I go on.
+- For comparison, F14 v14 (`servo_weight` on) had W norm 0.32 and shift rms 0.086 at ep 1.
+
+### 3d. Point diagnostics (both runs log them; A has no shift)
+
+`servo_cos_far_*` on A: soft 0.449, local5 0.450, prior5 0.472, **oracle 0.481**; `servo_pt_err_soft` median 3.0 cm; `servo_wrong_mode_frac` median 0.014. This matches K15 (0.48–0.50, 2.7 cm, 1.2 %). On B, `servo_cos_far_*` ≈ 0 because the head output is ≈ 0.
+
+Next: ep 2 + saves ≈ 00:35 UTC (17:35 PDT), then the decision cells ≈ 01:45 UTC.
