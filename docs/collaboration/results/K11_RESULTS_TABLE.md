@@ -110,3 +110,13 @@ BPP-aug w3 vs BPP 7 ep: clean −3.4, 3 cm −3.4, 5 cm +9.4, 8 cm +11.6, D2b �
 | L2 twin (`k13F_l2`) | 61.6 | 35.0 / 12.0 / 5.2 | 41.4 / 20.8 / 13.6 | 21.2 | 60.2 | — |
 
 Decision rule not met (8 / 10 cm ≤ L2 + 0.6, clean −17.0). knockout servo = 0 is structural under servo_apply input (the U-Net outputs the residual).
+
+## 6. Chain 2-ep Screen F14 (2026-10-31; canonical_aug100_35, w3, ws4, seed 0; v14 metric servo, servo_z_at event) — K11_P1k_screen_F14
+
+| model | clean | ind 5 / 8 / 10 cm | rel 5 / 8 / 10 cm | P2 | pause_long | knockout corr / corr@8 cm / R / servo |
+|---|---|---|---|---|---|---|
+| v14 xy (`k14F_v14`) | 36.8 | 21.6 / 9.8 / 5.2 | 24.8 / 16.0 / 9.0 | 13.2 | 40.4 | 19.6 / 3.6 / 28.6 / 2.4 |
+| v14z xyz (`k14F_v14z`) | 39.2 | 20.0 / 10.6 / 4.6 | 25.0 / 15.0 / 9.2 | 12.6 | 37.4 | 20.6 / 2.8 / 23.2 / 0.0 |
+| L2 twin (`k13F_l2`) | 61.6 | 35.0 / 12.0 / 5.2 | 41.4 / 20.8 / 13.6 | 21.2 | 60.2 | — |
+
+Decision rule not met: no 8 / 10 cm cell is ≥ L2 + 5 (best is +0.0), and clean is −24.8 / −22.4.
