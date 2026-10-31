@@ -1377,6 +1377,43 @@ Everything else (evals, cells, knockout corr, twin `k13F_l2`, decision rule) exa
    PROBE: warm start from `k14F_v14`'s epoch-2 EMA, `log_every 1`, 2 GPUs, no evals — AFTER F14's evals have the GPUs they need,
    never alongside them on the same GPU. Nothing to do yet; keep the F14 evals going exactly as Phase 1l.
 
+### Phase 1m — servo_point probe (TRIGGER; Fable 2026-10-31 07:20 PDT; agent M12; code = this merge of `cvpr27-v11` @ 991d37c
+(`cvpr27-v10` ≥ this commit); CPU 286 passed / 11 skipped; the torch paths and the 5 new / changed server tests have NOT run on
+any GPU machine. Nothing here touches Screen F14: its evals keep running on the `BPP_cvpr_k14` checkout exactly as Phase 1l;
+check this code out as a NEW tree `BPP_cvpr_k15`.)
+What (worklog "M12 (servo_point + point-rule diagnostics)"): encoder key `servo_point: soft (default = M11's v14 bit for bit;
+every chain yaml pins it) | hard | local3 | local5 | prior5` = the point of the active candidate's correspondence the servo
+back-projects: m_soft | the argmax patch centre | the p-weighted mean over the 3 × 3 / 5 × 5 window around the argmax (gradient
+through the window weights) | local5 restricted to a disc of radius 3 / 14 (corr coordinates [0, 1]²) around the prompt's own
+key-state point `cand_pt[a]` projected into the current corr frame (`matcher.corr_point`; numpy twin `keyframes.corr_point_np`).
+Train-log keys on log steps (no_grad): `servo_cos_far_{soft,hard,local3,local5,prior5}` = the far cosine with the direction
+recomputed from that rule's point and the head's own g (the configured rule's value == `servo_cos_far`); `servo_pt_mass_mean`;
+`servo_prior_frac`; with the training label rows: `servo_cos_far_oracle` (direction from the label pixel of the active
+candidate's object, the one L_corr supervises), `servo_pt_err_<rule>` (median horizontal distance in m between the rule's
+back-projected point and the oracle's), `servo_wrong_mode_frac` (argmax > 2 patch spans from the label point), `servo_oracle_rows`.
+Steps (idle GPUs only — never a GPU an F14 eval is using; the probe is 2 GPUs for ≈ 10 min, so run it in the first gap):
+1. Pull `cvpr27-v10` into `BPP_cvpr_k15`; `pytest -q implementation/ksp11/tests/test_ksp11_server.py -k "v14 or every_shipped"`,
+   then the whole file. New: `test_v14_corr_point_matches_the_numpy_twin_with_a_finite_graph`,
+   `test_v14_servo_point_soft_is_m11_bit_for_bit` (loss, gradients, trace torch.equal to M11's lines),
+   `test_v14_servo_point_hard_local5_prior5_targets`, `test_v14_point_rule_diagnostics_with_and_without_label_rows[soft|local5]`
+   (it assumes shifting every current ee by 0.5 m in x makes far rows — if ONLY that assumption fails, EXEC-FIX the test's
+   shift, not the diag); changed: `test_v14_keys_are_ignored_outside_v14_and_the_defaults_are_unchanged`. EXEC-FIX policy as
+   Phase 1k; `corr_point`, `_servo14_dir / _points / _prior / _oracle` are method code → report.
+2. **Probe `k15_probe_point`** (scratch; no checkpoint may be written — stop at step 30 before any save; delete the dir after):
+   `ksp11_chain_aux_v14` as prepared for F14 (same data / labels / aug mix / seed; `servo_point soft`), warm-started from
+   `k14F_v14`'s **epoch-2 EMA** (the full state dict: `warm_start.json` must list NO missing / unexpected keys — if the EMA
+   file needs unwrapping, do it and say so), ws2, `log_every 1`, 30 steps. The label rows must be on (training mode), so the
+   oracle keys appear. Read the rank-0 log rows 1–30 → one table, means (and medians where I say median) over the rows:
+   `servo_cos_far` (= `_soft`), `_hard`, `_local3`, `_local5`, `_prior5`, `_oracle`; `servo_pt_err_<rule>` (median of the row
+   medians); `servo_wrong_mode_frac`; `servo_oracle_rows` (sum); `servo_prior_frac`; `servo_pt_mass_mean`; and `servo_kappa_mean`
+   / `servo_frac_far` to confirm `soft` reproduces F14's ep-2 numbers (cos ≈ 0.5, κ ≈ 0.06, frac_far ≈ 0.58). Report as
+   `results/K15_servo_point_probe.md` (§1 tests, §2 the table, §3 anything odd). Note the caveat: `_oracle` here includes the
+   head's g and the normalised target, so compare it with the `_<rule>` columns of the SAME rows, not with K14's 0.611 / 0.626.
+3. Reading rule (for the record; report, do not act): `local5` or `prior5` ≥ `_oracle` − 0.05 → the point rule recovers the
+   direction (v15 = that rule); `hard ≈ local5 ≈ soft ≪ oracle` with `servo_wrong_mode_frac` > 0.3 → the matcher lands in the
+   wrong place (v15 = `prior5` if it helps, otherwise the matcher itself is the next change). Fable decides after F14 + this.
+4. Screen F14 unchanged (evals, `K11_P1k_screen_F14.md`, decision rule). Storage note of 06:40 stands.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
