@@ -76,7 +76,9 @@ pix: what reading the offset in the oblique camera's pixels instead of the world
   oracle correspondence - per kept step (key_states as above: m = the key object's label pixel) the pixel is
   back-projected (spatial.backproject_plane, the camera of --camera or of the label file) onto the plane Z = z_c, z_c =
   the demo's own ee height at the key state's event chunk (--z-at chunk: the first step of the --chunk-n chunk holding
-  the grasp / release onset = the prompt's 1 Hz frame; event: the onset itself), u = the xy direction from ee_pos[t]
+  the grasp / release onset = the prompt's 1 Hz frame = the encoder's servo_z_at: chunk rule (M10); event: the onset
+  step itself = the encoder's servo_z_at: event rule (brief M11: the block's ee_events, the prompt demo's own ee_pos at
+  the native event step)), u = the xy direction from ee_pos[t]
   (keyframes.servo_features_v14_np). evaluation: cos(u, the raw xy chunk mean) on the valid rows with |xy| >=
   --cos-min-norm by dist bin (<5, 5-10, 10-20, >20 cm, + far = > 10 cm) x phase (all / open / closed); theta* = the best
   global rotation of u (grid, --theta-step deg, on the far rows) and the table after it; the invalid back-projection
@@ -359,7 +361,8 @@ def geom_rows(lab, actions, gripper_states, *, camera=None, horizon: int = 16, s
     demo_rows (key_states: the oracle m = the key object's label pixel - CORR_PX of the candidate's object: open -> the next
     grasp object now, closed -> the destination); z_c = the demo's own ee height at the key state's event chunk (z_at
     'chunk': the first step of the 20-step chunk holding the grasp / release onset = the prompt's 1 Hz frame, the policy's
-    rule with the demo as its own prompt; 'event': the onset step itself); the pixel in the camera's frame ->
+    servo_z_at: chunk rule with the demo as its own prompt; 'event': the onset step itself = the policy's servo_z_at:
+    event rule, brief M11); the pixel in the camera's frame ->
     spatial.backproject_plane onto Z = z_c (ref = the current ee_pos, max_dist) -> d = X - ee_pos[t], u =
     keyframes.servo_features_v14_np's direction; y = the raw chunk-mean action. camera = (P, image_size) or None (the label
     file's own cam_agentview / image_size). rows keep the invalid back-projections (valid False, reason = BP_REASONS
@@ -1265,7 +1268,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help='geom: the corr_camera npz (cam_agentview); default = each label file\'s own camera')
     ap.add_argument('--chunk-n', type=int, default=GEOM_CHUNK_N, help='geom: prompt chunk length (z_c at the chunk)')
     ap.add_argument('--z-at', choices=GEOM_Z_AT, default='chunk',
-                    help='geom: z_c = the ee height at the event\'s chunk frame (policy rule) or at the event step')
+                    help='geom: z_c = the ee height at the event\'s chunk frame (= the encoder\'s servo_z_at: chunk) or '
+                         'at the event step (= servo_z_at: event)')
     ap.add_argument('--max-dist', type=float, default=KF.SERVO14_MAX_DIST,
                     help='geom: a back-projection farther than this (m) from the end effector is invalid')
     ap.add_argument('--theta-step', type=float, default=0.5, help='geom: grid step (deg) of the theta* search')
