@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 05:50 PDT）
+## 7. 状态与待决（2026-10-31 06:20 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -94,6 +94,11 @@
   `servo_ratio_far` 中位 1.6 / 均值 3.5 是逐行比值取均值的伪象（远距但 xy 几乎不动的 lift / descend / pause 行分母小），不是过冲；θ 漂到 2.5°；`servo_zc_event_frac` 0.76–0.88（原生候选占比，符合预期）。
   0.45 vs 离线 0.667 不可直接比：离线只给 |真实 xy chunk 均值| ≥ 0.05 的行打分（83 %），训练诊断含全部远距有效行且一半 query 是经模型 m_soft 读的增广行。Runbook 05:45（@ 78c31a9）：报告前跑 `geom --cos-min-norm 0`
   （canonical + 增广 demo 标签）给可比的 oracle 远距余弦；自检（cos_far > 0.5）降为诊断项，**判据仍是成功率规则**不变。
+- **差距归因（执行者 05:30 PDT，§8d）**：可比口径 oracle 远距余弦 canonical 0.611 / 增广 0.626 ≫ 训练 0.45 → 几何上限不是原因，**模型的对应点 m_soft 是差距（≈ 0.17）**；活动候选 κ 均值 0.056（对偶 softmax 质量弥散），
+  frac_far 0.61；v14 ep 2 初段 cos_far 升至 ≈ 0.5。诊断：m_soft 是 14×14 热图的全局期望，热图弥散 / 多峰时被整体质心拉偏（soft-argmax 经典失效）；m_hard 无此偏置但无梯度。
+  **Opus M12 已派（分支 `cvpr27-v11-m12`，06:15 PDT）**：编码器键 `servo_point: soft（默认，位级不变）| hard | local3 | local5 | prior5`（argmax 邻域内的局部 soft-argmax，prior5 = 先限制在提示自身点投影的半径内），
+  只换伺服反投影的点；训练诊断（log 步、no_grad）按每种规则重算远距余弦 + 有标签时的 oracle 余弦 / 各规则点到 oracle 点的中位误差 / "错峰"比例。
+  用法：F14 评完后用 v14 ep-2 EMA 热启动跑 30 步探针（log_every 1）读首步诊断 → 分清"对的位置周围弥散"还是"错的位置"；F14 不过线则 v15 = 选定的 `servo_point`（错峰为主则加先验窗）。
 - 待执行者：F13 收尾已完成（§6–7）；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
 - 时间：v14 + M11 已合入；v14 02:40 / v14z 03:19 PDT 开训，训完 ≈ 07:15 / 08:00 PDT，评测随后 → 10-31 下午至晚间出结果 → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
 
