@@ -544,7 +544,9 @@ def test_cli_geom_end_to_end_writes_the_json(tmp_path, canonical_io, capsys):
     r2 = json.loads((tmp_path / 'o2' / SF.GEOM_JSON_NAME).read_text())
     assert rc == 0 and r2['config']['camera'] == str(cam) and r2['evaluation']['verdict'] == 'go'
     one, _, _ = write_set(tmp_path / 'one', n_tasks=1, n_demos=2, seed=3)
-    assert SF.main(['--mode', 'geom', '--labels-root', str(one), '--canonical-root', str(tmp_path / 'one' / 'canonical'),
-                    '--out', str(tmp_path / 'o3')]) == 0
+    assert SF.main(['geom', '--labels-root', str(one), '--canonical-root', str(tmp_path / 'one' / 'canonical'),
+                    '--out', str(tmp_path / 'o3')]) == 0                      # the leading word = --mode geom
+    assert (tmp_path / 'o3' / SF.GEOM_JSON_NAME).is_file()
+    assert SF.build_parser().parse_args(['--labels-root', 'x', '--out', 'y']).mode_word is None   # M8's CLI unchanged
     assert SF.main(['--mode', 'geom', '--labels-root', str(lab), '--out', str(tmp_path / 'o4'), '--theta-step', '0']) == 2
     assert 'v14 geom' in capsys.readouterr().out

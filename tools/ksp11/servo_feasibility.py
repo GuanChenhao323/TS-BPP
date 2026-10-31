@@ -9,7 +9,7 @@ usage (the executor, on the server):
       [--horizon 16] [--stride 2] [--split 0.2] [--split-seed 0] [--max-demos N] [--roles train ...] \
       [--grip-thr 0.06] [--ridge-lambda 1e-3] [--mlp-steps 2000] [--mlp-batch 1024] [--mlp-lr 3e-3] [--seed 0] \
       [--cos-min-norm 0.05] [--save-steps]
-  python tools/ksp11/servo_feasibility.py --mode geom --labels-root LABELS --canonical-root CANON --out OUT \
+  python tools/ksp11/servo_feasibility.py geom --labels-root LABELS --canonical-root CANON --out OUT \   (= --mode geom)
       [--camera CAM.npz] [--horizon 16] [--stride 2] [--max-demos N] [--roles train] [--chunk-n 20] \
       [--z-at chunk|event] [--max-dist 1.5] [--theta-step 0.5] [--cos-min-norm 0.05] [--save-steps]
   LABELS = a gen_k11_labels.py root (index.json + ep/<sha1>.npz; labels.py layout, ee_px needed - or cam_agentview, then
@@ -1259,6 +1259,8 @@ def build_parser() -> argparse.ArgumentParser:
     # v14 geom (brief M10)
     ap.add_argument('--mode', choices=MODES, default='fit',
                     help='fit = the M8 feasibility study (default); geom = the v14 metric servo geometric check')
+    ap.add_argument('mode_word', nargs='?', choices=MODES, default=None, metavar='{fit,geom}',
+                    help='the same as --mode, as a leading word (design doc: servo_feasibility.py geom ...)')
     ap.add_argument('--camera', type=Path, default=None,
                     help='geom: the corr_camera npz (cam_agentview); default = each label file\'s own camera')
     ap.add_argument('--chunk-n', type=int, default=GEOM_CHUNK_N, help='geom: prompt chunk length (z_c at the chunk)')
@@ -1272,6 +1274,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    if args.mode_word is not None:
+        if args.mode_word != args.mode and args.mode != 'fit':
+            print(f'--mode {args.mode} and the leading word {args.mode_word} disagree')
+            return 2
+        args.mode = args.mode_word
     if args.horizon < 1 or args.stride < 1 or args.mlp_steps < 1 or args.mlp_batch < 1:
         print('--horizon, --stride, --mlp-steps and --mlp-batch must be >= 1')
         return 2
