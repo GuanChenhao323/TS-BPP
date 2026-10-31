@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 01:10 PDT）
+## 7. 状态与待决（2026-10-31 01:25 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -82,9 +82,11 @@
 - **F14 被卡（执行者 00:50 PDT，`K14_servo_geom.md` §6）**：M11 服务器测试 39 / 167 全过；F13 中间件已删（执行者记录 PI 已批，与方案 (a) 一致，runs/ 321 → 287 GB，v14z 存储不再受阻）；
   但 50 步 smoke 两版都 OOM——自 10-30 23:32 PDT 起 `k112_readout_all_screen_restart_20261031`（PI 账户下 `BPP_cvpr_readout_10fed57`，7 ep ws8，非本线工作）占满 0414 全部 8 卡（每卡 ≈ 53 GB）。
   执行者不碰它；`event` 规则下的 smoke 校验（步 0 `ee_events` 1e-3、`n_ee_events == n_packed`、`servo_zc_event_frac`）尚未跑。Runbook 01:05 PDT（`cvpr27-v10` @ d61b332）：报该 job 的 ETA、A100 空卡与数据路径；
-  0414 自行空出则 smoke 后两版同开（4 + 4）；PI 说"挪"则在 A100 空卡上开。**待 PI 决定：让该 job 让路 / 等它跑完 / F14 挪到 A100。**
+  执行者 01:05 回报（§7）：该 job 是 2 ep 的 screen（`stop_after_epoch: 2`，3509 步/ep，≈ 40 步/min），ep 2 ≈ 02:30 PDT 结束、再跑 clean eval → **0414 8 卡约 03:30 PDT 空出**；
+  A100 主机不可用（8 卡全被他人占用，/data 仅 179 GB 空、无数据 / 环境 / 标签 / 初始化，F14 需 2.4 TB 数据）。**决定：F14 等 0414**（runbook 01:20 PDT @ 8119be5）：执行者每 5 min 盯，
+  队列退出即 smoke → 两版同开（4 + 4）。未决：该 readout 队列 `formal_training_started=False`，clean eval 过线后若自动开 formal 训练会再占满 0414——已问 PI。
 - 待执行者：F13 收尾已完成（§6–7）；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
-- 时间：v14 + M11 已合入；F14 开训时间取决于 0414 何时空出（或挪 A100），训 + 评 ≈ 开训后 18 h → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
+- 时间：v14 + M11 已合入；F14 预计 ≈ 03:30 PDT 开训（0414 空出即开），训 + 评 ≈ 开训后 18 h → 10-31 晚出结果 → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
 
 ## 7-prev5. 状态与待决（2026-10-30 03:00 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），5 cm 53.4 / 62.0，
