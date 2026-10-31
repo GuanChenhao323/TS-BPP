@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 10:50 PDT）
+## 7. 状态与待决（2026-10-31 11:50 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -107,7 +107,14 @@
 - **我的读法（runbook 10:40 PDT @ 325ae4b）：clean 塌陷是 F13 的同一模式（v13 −17、v14 −22…−25），是"输入平移式伺服"这个机制本身的性质，不是点规则的问题。**
   机制：s 对 chunk 均值的方向余弦 0.45（远距行），|s| 在一半远距行 ≥ 目标本身，而 s 被加到 chunk 的每一步 xy 上；U-Net 只能通过 R 的学习特征间接看到 s，无法度量地抵消其误差，于是 s 的误差直接进入执行动作
   （v13 中 knockout R −24 正是 U-Net 借 R 重建 s 的证据）。点规则最多把方向抬到 oracle 的 0.61 / 0.63——即便几何完美，"chunk 均值指向关键状态点"这一先验也只解释远距 xy 能量的 ≈ 38 %，其余全是不可纠正的噪声。
-  结论：下一版改的是**对应信息进入策略的方式**（"何处"要让去噪器看得见、能按阶段加权，而不是开环地平移动作），不是再调伺服。方案与 PI 商定后再派 Opus；今晚不开新训练。
+  结论：下一版改的是**对应信息进入策略的方式**（"何处"要让去噪器看得见、能按阶段加权，而不是开环地平移动作），不是再调伺服。
+- **PI 10:55 PDT："我去上课了，你自行决定" → 我定了 v15 并派 Opus M13（worktree `m13_where`，brief `/home/claude/m13_brief.md`；设计 `design/v13_servo_design.md` §7）**：
+  编码器键 `where_cond off | on`（活动候选的度量几何 f(10) = [Δ_xy = X − P_a, d = X − ee, |Δ_xy|, dist, κ, valid, closed]，0.1 m 单位、±0.6 m 截断，经零初始化线性投影 `ksp11_slow.where` **加到** U-Net 全局条件 [L2;Z;R] 上）、
+  `servo_shift on | off`（off = 不建增益头、s ≡ 0、前置钩子恒等）、`servo_dir goal | delta`（delta = u 取 Δ̂_xy 而非 (X − ee)，φ 加 |Δ_xy|，增益只由 L_diff 学：train `servo_weight 0`）；默认位级 = v14；
+  新 knockout `where`；诊断 `where_W_norm / where_inj_rms / where_cond_rms / where_delta_mean / where_delta_big_frac / where_delta_err`、trace `ksp11_where_delta`。两份 yaml：`ksp11_chain_aux_v15`（A：cond，无平移）、`_v15s`（B：cond + Δ 向平移）。
+  **Screen F15**：A + B 各 4 GPU，F14 的判据不变；`servo_point` 由探针定；若失败几何的 c_p ≈ 0（策略已到物体），B 的前提不成立 → 只开 A（另 4 卡给 A 的 servo_point 变体）。M13 写完 → 审 → 合入 → TRIGGER（目标 15:00–16:00 PDT 开训）。
+- **失败几何分析被卡（执行者 10:48，`K14_reloc_failure_geometry.md`）**：trial JSON 有挪位 offset / 物体位姿，没有逐步 ee 与动作 → 我 11:00 GO（runbook @ c759c38）：评测工具加日志（协议不变、成功率须复现），
+  8 cm 独立格重跑 L2 孪生 + v14（2 卡 ≈ 1 h 10，探针之后），报 c（vs 规范位姿）与 **c_p（vs 提示演示自身的物体位姿）**、垂直误差、成功/失败拆分，及 v14 评测时 |X_target − 物体真位置| 的中位数（感知误差在评测分布上）。
 - **两项正在跑的诊断为下一版定方向**：(1) Phase 1m 探针不变（`servo_wrong_mode_frac` / `servo_pt_err_*` 决定"匹配器是否落在物体上"——任何用当前场景点的设计都依赖它）；
   (2) 新增 CPU 分析 `results/K14_reloc_failure_geometry.md`：8 cm 格每条 episode 的首次闭爪位置相对真实物体位置在挪位向量上的投影 c（c ≈ −1 = 策略去了"没挪位时物体该在的地方"= 提示 / 规范先验占上风；c ≈ 0 = 到了物体、失败在后）
   ——它直接检验"挪位失败 = 缺一个沿 Δ 的修正"这一假设，决定下一版把 Δ = X_target − P_a（提示→当前的关键状态点位移）作为去噪器的条件输入、还是作为由 L_diff 学增益的结构性修正。
