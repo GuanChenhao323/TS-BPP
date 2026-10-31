@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 07:25 PDT）
+## 7. 状态与待决（2026-10-31 10:50 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -101,8 +101,18 @@
   训练诊断（log 步、no_grad）：`servo_cos_far_{soft,hard,local3,local5,prior5}`、有标签时 `servo_cos_far_oracle` / `servo_pt_err_<rule>`（到 oracle 点的中位水平误差）/ `servo_wrong_mode_frac`（argmax 偏离标签点 > 2 patch）。
   探针 `k15_probe_point`：v14 ep-2 EMA 全量热启动、ws2、`log_every 1`、30 步、不存 ckpt，在 F14 评测空出的 2 张卡上跑（≈ 10 min），报告 `results/K15_servo_point_probe.md`。
   读法：local5 / prior5 ≥ oracle − 0.05 → 点规则救回方向（v15 = 该规则）；hard ≈ local5 ≈ soft ≪ oracle 且错峰 > 0.3 → 对应找错地方（v15 = prior5，否则改匹配器）。F14 不过线则当晚开 Screen F15。
-- 待执行者：F13 收尾已完成（§6–7）；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
-- 时间：v14 + M11 已合入；v14 02:40 / v14z 03:19 PDT 开训，训完 ≈ 07:15 / 08:00 PDT，评测随后 → 10-31 下午至晚间出结果 → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
+- **Screen F14 结果（执行者 10:25 PDT，`K14_servo_geom.md` §10；两版训完 rc 0，守卫未触发、无需删任何东西，runs/ 383 GB；`n_ee_events == n_packed` 500/500）：两版都不过线。**
+  v14 / v14z vs L2 孪生：clean **36.8 / 39.2 vs 61.6（−24.8 / −22.4）**；5 cm 独立 21.6 / 20.0 vs 35.0；8 cm 独立 9.8 / 10.6 vs 12.0；10 cm 独立 5.2 / 4.6 vs 5.2；v14 关系模式 5/8/10 cm 24.8 / 16.0 / 9.0
+  vs 41.4 / 20.8 / 13.6；pause 40.4 vs 60.2。无任何 8 / 10 cm 格 ≥ L2 + 5（最好 0.0），clean 远低于 L2 − 2 → **按判据 v14 / v14z 不进 7 ep**；knockout corr / R / servo 与 v14z 其余格仍在评，完整报告 `K11_P1k_screen_F14.md` 随后。
+- **我的读法（runbook 10:40 PDT @ 325ae4b）：clean 塌陷是 F13 的同一模式（v13 −17、v14 −22…−25），是"输入平移式伺服"这个机制本身的性质，不是点规则的问题。**
+  机制：s 对 chunk 均值的方向余弦 0.45（远距行），|s| 在一半远距行 ≥ 目标本身，而 s 被加到 chunk 的每一步 xy 上；U-Net 只能通过 R 的学习特征间接看到 s，无法度量地抵消其误差，于是 s 的误差直接进入执行动作
+  （v13 中 knockout R −24 正是 U-Net 借 R 重建 s 的证据）。点规则最多把方向抬到 oracle 的 0.61 / 0.63——即便几何完美，"chunk 均值指向关键状态点"这一先验也只解释远距 xy 能量的 ≈ 38 %，其余全是不可纠正的噪声。
+  结论：下一版改的是**对应信息进入策略的方式**（"何处"要让去噪器看得见、能按阶段加权，而不是开环地平移动作），不是再调伺服。方案与 PI 商定后再派 Opus；今晚不开新训练。
+- **两项正在跑的诊断为下一版定方向**：(1) Phase 1m 探针不变（`servo_wrong_mode_frac` / `servo_pt_err_*` 决定"匹配器是否落在物体上"——任何用当前场景点的设计都依赖它）；
+  (2) 新增 CPU 分析 `results/K14_reloc_failure_geometry.md`：8 cm 格每条 episode 的首次闭爪位置相对真实物体位置在挪位向量上的投影 c（c ≈ −1 = 策略去了"没挪位时物体该在的地方"= 提示 / 规范先验占上风；c ≈ 0 = 到了物体、失败在后）
+  ——它直接检验"挪位失败 = 缺一个沿 Δ 的修正"这一假设，决定下一版把 Δ = X_target − P_a（提示→当前的关键状态点位移）作为去噪器的条件输入、还是作为由 L_diff 学增益的结构性修正。
+- 待执行者：F14 评测收尾 + 报告；探针；失败几何分析；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
+- 时间：F14 评测 + 探针 + 失败几何分析 10-31 下午出齐；v15 设计当日与 PI 定、Opus 写 ≈ 半天、Screen F15 2 ep ≈ 5 h 训 + 3.5 h 评 → 最早 11-01 晚出 F15；过线则 7 ep ≈ 2 天（11-03/04 出）。主模型仍是 L2-aug；写作 11-01 起按 L2-aug 主线动笔，v15 到了再换表。
 
 ## 7-prev5. 状态与待决（2026-10-30 03:00 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），5 cm 53.4 / 62.0，
