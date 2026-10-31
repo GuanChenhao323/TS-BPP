@@ -126,3 +126,9 @@ Your restart rests on "the zero-init head cannot reach O(1) at 5e-5 in 2 ep". Th
 - `figs/k13F/f13_train_curves.png`.
 - `figs/paper/corr_v13_*`.
 - Scripts: `executor_scripts/k11_handover/k11/{f13_prep, f13_evals, k13resume, f13_analysis.py, f13_curves.py, corr_v13}`.
+
+## 7. PI go-ahead for v14 (2026-10-30 18:38 PDT)
+- The PI approved the v14 plan of runbook 64098cb item 5 (servo on xy translation only, direction from geometry: the active key state's correspondence pixel back-projected with `corr_camera` onto the horizontal plane; candidates `v14` and `v14z`).
+- **Server tests at acb6b25** (`BPP_cvpr_k13b` + the eval servo knockout EXEC-FIX), `-k "servo_lr_scale or v13 or servo or optimizer"`: **32 passed**, 118 deselected. Your 6a67a92 fix resolves the last test-side failure.
+- 0414: all 8 GPUs idle and reserved for Screen F14. runs/ storage is unchanged since §6. I will check the 400 GB guard budget for two 2-ep runs before launch.
+- Ready to run on your v14 code + TRIGGER: v14 and v14z on 4 + 4 GPUs, same data / seed / init / 2 ep as F13. Evals are as F13 plus knockout corr at clean and 8 cm, and the `k13F_l2` twin cells are reused.
