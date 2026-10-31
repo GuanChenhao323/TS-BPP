@@ -74,3 +74,13 @@ All checks pass, except z_c, which this rule does not test:
 - `servo_cos_far` is noisy per batch: −0.22 to 0.70 (v14) and 0.23 to 0.69 (v14z).
 - The smoke dirs `k14_smoke_v14{,z}` are scratch: no checkpoints, to be deleted after the M11 re-smoke.
 - Waiting for the M11 merge (`servo_z_at: event`). F14 stays on HOLD. Storage waits for the PI.
+
+## 6. M11 (servo_z_at event): tests pass, F14 BLOCKED on GPUs (2026-10-31 00:50 PDT)
+- The A100 jump host refused SSH from ≈ 23:50 to 00:11 PDT. After that:
+  - F13 intermediates deleted (PI approved): both `training_state`, both epoch-1 EMAs, both `latest`. Kept: `k13F_v13` / `k13F_l2` epoch-2 EMAs and every eval JSON / log. runs/ 321 → 287 GB.
+  - The `k14_smoke_v14{,z}` scratch dirs were deleted too.
+- Code `BPP_cvpr_k14` = 83f3255 + the knockout EXEC-FIX. Both yamls pin `servo_z_at: event`.
+- Server tests: `-k "v14 or every_shipped"` **39 passed**; whole file **167 passed**, 0 failed.
+- **50-step smoke OOM'd on both runs. This is not a code problem.** Since **06:32 UTC (23:32 PDT 10-30)** another job has been running on **all 8 GPUs of 0414** at ≈ 53 GB each. It is `k112_readout_all_screen_restart_20261031`: variant `ksp11_v112_readout_all`, 7 epochs, ws8, code `/home/guanchenhao/BPP_cvpr_readout_10fed57`, launched by `tools/experiments/readout_runtime_probe.py`. Neither I nor Fable's runbook launched it. At 00:46 PDT it was at step ≈ 3000.
+- My smoke ranks then hit `torch.OutOfMemoryError` (`Process 3165551 has 52.38 GiB` on the same GPU). The OOM'd smoke dirs `k15_smoke_v14{,z}` were deleted.
+- I am not touching that run. **Screen F14 cannot start until 0414's GPUs are free.** Asking the PI who owns it and whether F14 waits or moves.
