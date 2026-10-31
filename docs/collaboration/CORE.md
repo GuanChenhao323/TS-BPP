@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 03:30 PDT）
+## 7. 状态与待决（2026-10-31 05:50 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -90,6 +90,10 @@
   **`k14F_v14z` 03:19 PDT 在 GPU 0,5,6,7 开训**（readout 队列 03:08 以 screen_failed 退出释放 GPU 0；GPU 6 空 ≥ 10 min，按 runbook f8dee27 规则 (a) 自动开，无需共卡）。
   v14 03:18 时 step 1001 / 6531（1.19 s/it，无错误）→ ep 2 ≈ 07:15 PDT 结束，v14z 晚 ≈ 40 min；逐 batch 的 servo_cos_far / ratio_far 噪声大（0.14–0.87 / 0.11–8.2），ep-1 末按窗口均值看 tripwire。
   runs/ 311 GB（readout 线涨了 24 GB），两个 2 ep run 仍在 400 GB 守卫内。
+- **v14 ep 1 读数（执行者 05:12 PDT，§8c）**：tripwire 未触发；全程 `servo_cos_far` 0.42–0.47（均值 0.45，平坦）、`l_servo / l_servo_zero` = 0.82 ≈ 1 − cos²——增益拟合是对的，伺服能解释多少完全由方向质量决定；
+  `servo_ratio_far` 中位 1.6 / 均值 3.5 是逐行比值取均值的伪象（远距但 xy 几乎不动的 lift / descend / pause 行分母小），不是过冲；θ 漂到 2.5°；`servo_zc_event_frac` 0.76–0.88（原生候选占比，符合预期）。
+  0.45 vs 离线 0.667 不可直接比：离线只给 |真实 xy chunk 均值| ≥ 0.05 的行打分（83 %），训练诊断含全部远距有效行且一半 query 是经模型 m_soft 读的增广行。Runbook 05:45（@ 78c31a9）：报告前跑 `geom --cos-min-norm 0`
+  （canonical + 增广 demo 标签）给可比的 oracle 远距余弦；自检（cos_far > 0.5）降为诊断项，**判据仍是成功率规则**不变。
 - 待执行者：F13 收尾已完成（§6–7）；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
 - 时间：v14 + M11 已合入；v14 02:40 / v14z 03:19 PDT 开训，训完 ≈ 07:15 / 08:00 PDT，评测随后 → 10-31 下午至晚间出结果 → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
 
