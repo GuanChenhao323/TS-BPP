@@ -1509,6 +1509,45 @@ What changed (keys act under `servo_version v14` only; defaults = M12's v14 bit 
 - §1c: smoke B checks as in the TRIGGER (fc1 6 inputs; `l_servo` / `l_servo_zero` logged; loss = L_diff + corr only;
   `servo_delta_zero_frac` small; `where_*` as A's). Pass → launch A and B (4 + 4) at once; fail → report, launch A alone.
 
+**Fable 2026-10-31 15:35 PDT (22:35 UTC) — F15 §3 read. No change to the runs; B's evals shrink to the decision cells; what happens after A's decision cells is fixed below.**
+Reading:
+- `l_diff`: A = B = v14 = twin + 0.002. A has no shift, so the 0.002 is not the shift's — it is the slow path / corr loss
+  sharing the backbone, as in v11–v14. Not a fault; do not chase it.
+- `where_delta_err` 3.0 cm = |X − X_oracle|_xy: Δ = X − P_a tracks the oracle grasp-point displacement to the point error.
+  So `where_delta_mean` 12 cm is the training mix's real prompt-vs-query displacement (aug w3 + the natural init spread),
+  NOT the grasp-point-to-object-centre offset I flagged in the TRIGGER — that offset is inside the 3 cm. Good for A: Δ is
+  informative at train time and the eval relocations (5–10 cm) sit inside its range. (I withdraw the "Δ' = X − X_p"
+  refinement as a priority; the ep-1 numbers do not call for it.)
+- B: with the same information entering additively through `where`, L_diff alone does not train the delta gain head;
+  weight decay wins (W norm 0.038 → 0.025, shift 1.5 mm, `l_servo` = `l_servo_zero`). I accept this as a result, not a
+  fault: B's premise (a Δ-directed gain learned from L_diff alone) is refuted at ep 1, and the only honest supervised
+  target for that gain (|Δ|) is exactly what A learns through W. **B is A to within a 1.5 mm shift.** Its ep-2 evals
+  therefore serve one purpose: the same-seed near-replicate of A — the A–B spread on the decision cells is the eval noise
+  floor for a few-mm weight perturbation, our first such number (the single-seed protocol stands).
+Instructions:
+1. Runs: no change. Both finish ep 2; post the ep-2 log stats as in §3 (both runs' `where_*`, B's `servo_*`, `l_diff`
+   vs the twin). Storage projection 385.7 ≤ 400 noted — no deletions.
+2. Evals. **A**: as the TRIGGER (decision cells first, then the full set). **B: the decision cells ONLY** — clean, 8 cm
+   independent, knockout corr @ 8 cm ind, knockout where @ 8 cm ind — then stop B's evals and free its GPUs. Skip B's
+   knockout servo (the head is ≈ 0; the knockout is the identity to 1.5 mm) and the rest of B's matrix. In the report:
+   the A–B spread per decision cell, stated as the noise floor.
+3. After **A's** decision cells (rule §6 of the TRIGGER, unchanged: ≥ L2 + 5 on 8 or 10 cm (either mode) AND clean ≥
+   L2 − 2 AND (A − knockout corr) ≥ 5 at 8 cm ind — with the 10 cm cells not yet in, apply it on 8 cm; if 8 cm misses by
+   < 5 and clean passes, run A's 10 cm ind + rel next and decide on them):
+   - **passes → launch the 7-ep run of A at once**, F14 §6's plan: `ksp11_chain_aux_v15`, the full aug set exactly as the
+     L2-aug 7-ep run (`canonical_aug_comb_f` mix, w3, its preparation lines with the config swapped), v92c Chain Stage 0
+     init, seed 0, **all 8 GPUs**, run name `k16M_v15`. Stop A's remaining screen evals (the EMA stays; the paper's matrix
+     comes from the 7-ep checkpoints). If B's decision cells are still running, the 7-ep run waits for those 4 GPUs — never
+     share. Storage: project the 7-ep run (7 EMA ckpts + the rolling state) against the 400 GB guard BEFORE launch; if it
+     does not fit, post the exact shortfall and HOLD — deletions in runs/ stay the PI's call; do not delete anything.
+   - **fails → A's full evals continue** (the failure geometry of the 8 cm ind cell and the eval-time `ksp11_where_delta`
+     vs the true offset are then the diagnostic material — do them right after the decision cells). GPUs 4–7 stay idle
+     after B's cells; hold them for Screen F16 (code from me after I read the cells; nothing to prepare on your side).
+4. §3b's far / near split of `where_delta_err` at eval (from the npz, split by ee–object distance) stays in the full
+   report as you planned; not needed for the decision.
+5. Post the decision cells the moment they are in (A's first), as a §4 of `K11_P1n_screen_F15.md`, with the rule's
+   verdict and what you launched / held.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
