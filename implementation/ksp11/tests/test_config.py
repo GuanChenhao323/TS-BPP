@@ -400,7 +400,8 @@ def test_v14_defaults_validation_and_forcing():
     explicit_readout off, z_source off allowed there); servo_gated_enabled = v13 | v14; corr: learned forces the servo
     off; every new value is validated and the error names the key."""
     cfg = C.resolve({})
-    assert C.V14_KEYS == ('servo_dims', 'servo_rot', 'servo_z_at') and set(C.V14_KEYS) <= set(C.V11_SWITCHES)
+    assert C.V14_KEYS == ('servo_dims', 'servo_rot', 'servo_z_at', 'servo_point')
+    assert set(C.V14_KEYS) <= set(C.V11_SWITCHES)
     assert set(C.V14_KEYS) <= set(C.switches(cfg)) and not set(C.V14_KEYS) & set(C.V13_KEYS)
     assert (cfg['servo_dims'], cfg['servo_rot']) == ('xy', 'learned')
     assert C.SWITCH_VALUES11['servo_dims'] == ('xy', 'xyz') and C.SWITCH_VALUES11['servo_rot'] == ('learned', 'off')
@@ -466,3 +467,31 @@ def test_v14_servo_z_at_default_validation_and_ignored_outside_v14():
     for bad in ('step', 'events', 'Event', True, None, 0):
         with pytest.raises(ValueError, match='servo_z_at'):
             C.resolve(dict(V14, servo_z_at=bad))
+
+
+def test_v14_servo_point_default_validation_and_ignored_outside_v14():
+    """brief M12: servo_point soft by default (a dict without it reads soft: every M10 / M11 checkpoint config resolves
+    to the m_soft point), the five rules accepted (= keyframes.SERVO_POINT_RULES), anything else refused naming the key;
+    ignored unless servo_version v14 (every other derived switch identical with any value, under v12 / v13 / off / v14);
+    the pinned default = the default."""
+    from ksp11 import keyframes as KF
+    cfg = C.resolve({})
+    assert cfg['servo_point'] == 'soft' == C.DEFAULT_KSP11['servo_point'] and C.servo_point(cfg) == 'soft'
+    assert C.SWITCH_VALUES11['servo_point'] == KF.SERVO_POINT_RULES == ('soft', 'hard', 'local3', 'local5', 'prior5')
+    assert 'servo_point' in C.switches(cfg) and 'servo_point' in C.V14_KEYS
+    assert C.servo_point({k: v for k, v in cfg.items() if k != 'servo_point'}) == 'soft'          # a pre-M12 dict
+    assert C.resolve(dict(servo_point='soft')) == cfg
+    for extra in ({}, dict(V13), dict(V14), dict(V14, servo_dims='xyz', servo_z_at='event')):
+        ref = C.resolve(dict(extra, servo_point='soft'))
+        for rule in KF.SERVO_POINT_RULES:
+            a = C.resolve(dict(extra, servo_point=rule))
+            assert {k: v for k, v in a.items() if k != 'servo_point'} == \
+                {k: v for k, v in ref.items() if k != 'servo_point'}
+            assert C.servo_point(a) == rule and C.resolve(a) == a
+            assert (C.servo14_enabled(a), C.servo_gated_enabled(a), C.n_slow_tokens(a), C.servo_z_at(a)) == \
+                (C.servo14_enabled(ref), C.servo_gated_enabled(ref), C.n_slow_tokens(ref), C.servo_z_at(ref))
+    assert C.servo14_enabled(C.resolve(dict(V14, servo_point='prior5')))
+    assert C.resolve(dict(V14, servo_point='local5', corr='learned'))['servo_residual'] == 'off'    # v11.0: no servo
+    for bad in ('argmax', 'local7', 'Soft', 'prior', True, None, 0, 5):
+        with pytest.raises(ValueError, match='servo_point'):
+            C.resolve(dict(V14, servo_point=bad))

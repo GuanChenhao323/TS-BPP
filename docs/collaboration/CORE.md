@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-30 20:25 PDT）
+## 7. 状态与待决（2026-10-31 06:20 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -79,8 +79,28 @@
 - **Screen F14（Phase 1l TRIGGER 03:30 → GO 20:20 PDT）**：v14 + v14z 各 4 GPU（0414 已空出 8 卡，执行者 18:38 确认），同 F13 数据 / seed / 初始化 / 2 ep，孪生 `k13F_l2` 复用不重训；
   评 clean / 5、8、10 cm（独立 + 关系）/ 8 cm 方向 / P2 / pause / knockout corr（clean + 8 cm）/ knockout R；判据：8 或 10 cm 任一模式 ≥ L2 + 5 且 clean ≥ L2 − 2 且 (v14 − knockout corr) 在 8 cm ≥ 5 → 7 ep；
   机制自检 servo_cos_far > 0.5、servo_ratio_far ≥ 0.5。两版都不过 → D 到此为止，主方法 L2-aug + 关键状态对应与增广，v13 / v14 进分析段（A–F 证据链：显式"何处"定位对但不承重）。
-- 待执行者：F13 收尾已完成（§6–7）；0414 8 卡保留给 F14；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
-- 时间：v14 + M11 已合入；F14 的 v14 约 20:40 PDT 开训（v14z 等 PI 批存储腾 40 GB），训 + 评 ≈ 10-31 下午 → 过线则 7 ep ≈ 2 天 → 11-02/03 定主模型；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
+- **F14 被卡（执行者 00:50 PDT，`K14_servo_geom.md` §6）**：M11 服务器测试 39 / 167 全过；F13 中间件已删（执行者记录 PI 已批，与方案 (a) 一致，runs/ 321 → 287 GB，v14z 存储不再受阻）；
+  但 50 步 smoke 两版都 OOM——自 10-30 23:32 PDT 起 `k112_readout_all_screen_restart_20261031`（PI 账户下 `BPP_cvpr_readout_10fed57`，7 ep ws8，非本线工作）占满 0414 全部 8 卡（每卡 ≈ 53 GB）。
+  执行者不碰它；`event` 规则下的 smoke 校验（步 0 `ee_events` 1e-3、`n_ee_events == n_packed`、`servo_zc_event_frac`）尚未跑。Runbook 01:05 PDT（`cvpr27-v10` @ d61b332）：报该 job 的 ETA、A100 空卡与数据路径；
+  执行者 01:05 回报（§7）：该 job 是 2 ep 的 screen（`stop_after_epoch: 2`，3509 步/ep，≈ 40 步/min），ep 2 ≈ 02:30 PDT 结束、再跑 clean eval → **0414 8 卡约 03:30 PDT 空出**；
+  A100 主机不可用（8 卡全被他人占用，/data 仅 179 GB 空、无数据 / 环境 / 标签 / 初始化，F14 需 2.4 TB 数据）。**决定：F14 等 0414**（runbook 01:20 PDT @ 8119be5）：执行者每 5 min 盯，
+  队列退出即 smoke → 两版同开（4 + 4）。readout 队列脚本自述"Never starts formal training"，eval 后只写 screen_passed / failed，不会再占卡。
+- **F14 已开（执行者 02:50 PDT，§8）**：`event` 规则 50 步 smoke 两版全过——步 0 `ee_events` 与标签 1e-3 校验无异常、`servo_zc_event_frac` **1.00**、valid 1.00、dist 0.08–0.19 m、
+  `servo_cos_far` 0.49–0.69（≈ 离线 0.667）、ratio_far 0.006（零初始化起步）。**`k14F_v14` 02:40 PDT 在 0414 GPU 1–4 开训**（ws4、seed 0、aug w3、2 ep、`servo_z_at event`、`servo_dims xy`）。
+  **`k14F_v14z` 03:19 PDT 在 GPU 0,5,6,7 开训**（readout 队列 03:08 以 screen_failed 退出释放 GPU 0；GPU 6 空 ≥ 10 min，按 runbook f8dee27 规则 (a) 自动开，无需共卡）。
+  v14 03:18 时 step 1001 / 6531（1.19 s/it，无错误）→ ep 2 ≈ 07:15 PDT 结束，v14z 晚 ≈ 40 min；逐 batch 的 servo_cos_far / ratio_far 噪声大（0.14–0.87 / 0.11–8.2），ep-1 末按窗口均值看 tripwire。
+  runs/ 311 GB（readout 线涨了 24 GB），两个 2 ep run 仍在 400 GB 守卫内。
+- **v14 ep 1 读数（执行者 05:12 PDT，§8c）**：tripwire 未触发；全程 `servo_cos_far` 0.42–0.47（均值 0.45，平坦）、`l_servo / l_servo_zero` = 0.82 ≈ 1 − cos²——增益拟合是对的，伺服能解释多少完全由方向质量决定；
+  `servo_ratio_far` 中位 1.6 / 均值 3.5 是逐行比值取均值的伪象（远距但 xy 几乎不动的 lift / descend / pause 行分母小），不是过冲；θ 漂到 2.5°；`servo_zc_event_frac` 0.76–0.88（原生候选占比，符合预期）。
+  0.45 vs 离线 0.667 不可直接比：离线只给 |真实 xy chunk 均值| ≥ 0.05 的行打分（83 %），训练诊断含全部远距有效行且一半 query 是经模型 m_soft 读的增广行。Runbook 05:45（@ 78c31a9）：报告前跑 `geom --cos-min-norm 0`
+  （canonical + 增广 demo 标签）给可比的 oracle 远距余弦；自检（cos_far > 0.5）降为诊断项，**判据仍是成功率规则**不变。
+- **差距归因（执行者 05:30 PDT，§8d）**：可比口径 oracle 远距余弦 canonical 0.611 / 增广 0.626 ≫ 训练 0.45 → 几何上限不是原因，**模型的对应点 m_soft 是差距（≈ 0.17）**；活动候选 κ 均值 0.056（对偶 softmax 质量弥散），
+  frac_far 0.61；v14 ep 2 初段 cos_far 升至 ≈ 0.5。诊断：m_soft 是 14×14 热图的全局期望，热图弥散 / 多峰时被整体质心拉偏（soft-argmax 经典失效）；m_hard 无此偏置但无梯度。
+  **Opus M12 已派（分支 `cvpr27-v11-m12`，06:15 PDT）**：编码器键 `servo_point: soft（默认，位级不变）| hard | local3 | local5 | prior5`（argmax 邻域内的局部 soft-argmax，prior5 = 先限制在提示自身点投影的半径内），
+  只换伺服反投影的点；训练诊断（log 步、no_grad）按每种规则重算远距余弦 + 有标签时的 oracle 余弦 / 各规则点到 oracle 点的中位误差 / "错峰"比例。
+  用法：F14 评完后用 v14 ep-2 EMA 热启动跑 30 步探针（log_every 1）读首步诊断 → 分清"对的位置周围弥散"还是"错的位置"；F14 不过线则 v15 = 选定的 `servo_point`（错峰为主则加先验窗）。
+- 待执行者：F13 收尾已完成（§6–7）；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
+- 时间：v14 + M11 已合入；v14 02:40 / v14z 03:19 PDT 开训，训完 ≈ 07:15 / 08:00 PDT，评测随后 → 10-31 下午至晚间出结果 → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
 
 ## 7-prev5. 状态与待决（2026-10-30 03:00 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），5 cm 53.4 / 62.0，

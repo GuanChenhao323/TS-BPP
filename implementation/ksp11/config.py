@@ -81,6 +81,13 @@ M11: the far-row cosine of u vs the xy chunk mean 0.578 at the chunk height -> 0
 plane's height z_c (and the 'corr' knockout's point) of a NATIVE key-state candidate = the prompt demo's own full-rate
 end effector AT its grasp / release event step (the ksp11_kf block's ee_events: proprioception of the prompt demo, not a
 label) instead of at the first step of its chunk; 1 Hz candidates keep the chunk's. Ignored unless servo_version v14.
+servo_point soft (default = M11's v14 bit for bit) | hard | local3 | local5 | prior5 (brief M12, after K14_servo_geom.md
+sections 8c-8d: the trained v14's far cosine 0.45 vs 0.61 / 0.63 with the oracle point - the soft-argmax m_soft of a
+diffuse, multi-modal correspondence (kappa_a ~ 0.056) is pulled between its modes): the point of the active candidate's
+correspondence the servo back-projects - m_soft | the argmax patch centre | the p-weighted mean over the 3 x 3 / 5 x 5
+window around the argmax | that 5 x 5 rule inside a disc of keyframes.SERVO_PRIOR_R (3 / 14 of the corr crop) around the
+prompt's own key-state point projected into the current corr frame (matcher.corr_point). Ignored unless servo_version
+v14.
 """
 
 from __future__ import annotations
@@ -203,6 +210,11 @@ V11_SWITCHES: Dict = dict(
     servo_z_at='chunk',            # v14 (brief M11): the target plane height / 'corr' point of a native (grasp / release)
                                    # candidate - 'chunk' = the prompt's ee_pos at the candidate's chunk (M10) | 'event' =
                                    # the prompt demo's own full-rate ee_pos at the event step (ksp11_kf ee_events)
+    servo_point='soft',            # v14 (brief M12): the point of the active candidate's correspondence the servo
+                                   # back-projects - 'soft' = m_soft (M11) | 'hard' = the argmax patch centre |
+                                   # 'local3' / 'local5' = the p-mean over the 3 x 3 / 5 x 5 window around the argmax |
+                                   # 'prior5' = local5 inside a disc around the prompt's own key-state point
+                                   # (matcher.corr_point)
 )
 V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
              'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
@@ -212,7 +224,8 @@ V113_KEYS = ('z_source',)                                  # v11.3 encoder key
 V12_KEYS = ('gate_mode', 'gate_tau_sel', 'servo_residual')  # v12 encoder keys (+ the train key gate_weight)
 V13_KEYS = ('kf_select', 'matcher', 'servo_version', 'servo_grip_thr',   # v13 encoder keys (+ the train key servo_weight)
             'servo_apply')
-V14_KEYS = ('servo_dims', 'servo_rot', 'servo_z_at')       # v14 encoder keys (servo_version accepts 'v14'; M11: servo_z_at)
+V14_KEYS = ('servo_dims', 'servo_rot', 'servo_z_at',      # v14 encoder keys (servo_version accepts 'v14'; M11:
+            'servo_point')                                 # servo_z_at; M12: servo_point)
 SERVO_GATED_VERSIONS = ('v13', 'v14')                      # the phase-gated servo heads (v13's phase rule / next pointer)
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
@@ -228,7 +241,8 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        gate_mode=('v11', 'v12'), servo_residual=('off', 'on'),
                        kf_select=('argmax', 'next'), matcher=('on', 'off'), servo_version=('v12', 'v13', 'v14'),
                        servo_apply=('output', 'input'), servo_dims=('xy', 'xyz'), servo_rot=('learned', 'off'),
-                       servo_z_at=('chunk', 'event'))
+                       servo_z_at=('chunk', 'event'),
+                       servo_point=('soft', 'hard', 'local3', 'local5', 'prior5'))   # = keyframes.SERVO_POINT_RULES
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -594,6 +608,13 @@ def servo_z_at(cfg: dict) -> str:
     return str(cfg.get('servo_z_at', 'chunk'))
 
 
+def servo_point(cfg: dict) -> str:
+    """v14 (brief M12): 'soft' (m_soft: M11's v14) | 'hard' | 'local3' | 'local5' | 'prior5' - the point of the active
+    candidate's correspondence the metric servo back-projects (matcher.corr_point); a dict without the key -> soft.
+    Ignored unless servo_version v14."""
+    return str(cfg.get('servo_point', 'soft'))
+
+
 def servo_apply(cfg: dict) -> str:
     """v13 (Fable 2026-10-30, after M7's risk 1): where the servo shift enters the diffusion head - 'output' (the M6 U-Net
     forward hook on the epsilon output) | 'input' (residual diffusion: a forward pre-hook moves the U-Net's input by
@@ -668,7 +689,7 @@ __all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'V112_KEY
            'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view', 'event_config', 'missing_v11b',
            'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'offset_enabled',
            'z_source', 'gate_mode', 'servo_enabled', 'servo_version', 'servo13_enabled', 'servo14_enabled',
-           'servo_gated_enabled', 'servo_dims', 'servo_rot', 'servo_z_at', 'servo_apply', 'ee_needed',
+           'servo_gated_enabled', 'servo_dims', 'servo_rot', 'servo_z_at', 'servo_point', 'servo_apply', 'ee_needed',
            'kf_select',
            'matcher_enabled', 'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable',
            'cand_gate_enabled', 'zero_init_new_cond', 'switches']

@@ -70,6 +70,10 @@ v14 (brief M10; every default = v13 exactly). servo_version v14: ServoHead14 (ph
                     (m_soft -> the camera frame's pixel), backproject_plane (-> the world point on the plane Z = z, the 2 x 2
                     system in float64), servo_features_v14 (phi, the direction u, dist, dz), servo_shift_v14 (g R(theta) u
                     on the servo dims, times the action normaliser's scale; zero elsewhere).
+v14 servo_point (brief M12; default soft = M11's v14 exactly). corr_point: the point of a candidate's correspondence the
+                    servo back-projects - soft (m_soft), hard (the argmax patch centre), local3 / local5 (the p-weighted
+                    mean over the 3 x 3 / 5 x 5 window around the argmax), prior5 (local5 with the argmax and the window
+                    inside a disc around the prompt's own key-state point projected into the current corr frame).
 Reference reading (structure only, no code copied): LoFTR `LoFTREncoderLayer` / dual-softmax coarse matching
 (zju3dv/LoFTR src/loftr/loftr_module/transformer.py, src/loftr/utils/coarse_matching.py); open-flamingo
 `PerceiverResampler` (open_flamingo/src/helpers.py); BLIP-2 Q-Former (salesforce/LAVIS lavis/models/blip2_models).
@@ -990,6 +994,71 @@ def corr_stats(q: torch.Tensor, centres: torch.Tensor, grid: int) -> Dict[str, t
     return dict(q=q, kappa=kappa, p=p, m_soft=m_soft, m_hard=m_hard, H=H, heat=heat)
 
 
+def corr_point(q: torch.Tensor, centres: torch.Tensor, grid: int, rule: str, *, prior=None,
+               prior_r: Optional[float] = None) -> Dict[str, torch.Tensor]:
+    """v14 servo_point (brief M12; numpy twin keyframes.corr_point_np, same formulas and constants): q (B, C, N) (N =
+    grid^2 row-major, patch u = r G + c), centres (N, 2) the patch centres x_u in the normalised corr coordinates [0, 1]^2
+    (corr_stats' buffer), p = q / kappa.clamp_min(EPS) exactly as corr_stats -> dict(point (B, C, 2) float32, mass (B, C)
+    the p-mass inside the window, idx (B, C) the window's centre patch (no gradient), prior_ok (B, C) bool):
+      soft    point = sum_u p_u x_u - corr_stats' m_soft bit for bit (the same ops), mass = 1;
+      hard    point = x[argmax q] (= m_hard, no gradient), mass = p at the argmax;
+      local3 / local5   window W = |r - r*| <= k and |c - c*| <= k (k = KF.SERVO_POINT_K: 1 / 2; clipped at the borders)
+              around the argmax (r*, c*); point = sum_W p_u x_u / sum_W p_u, mass = sum_W p_u. The index set is data (no
+              gradient), the weights p carry it. A window mass <= EPS (kappa ~ 0) -> the argmax centre, mass 0 (torch.where
+              over a clamped denominator: never NaN, never a NaN gradient);
+      prior5  local5 with the argmax AND the window restricted to the patches whose centre lies within prior_r (None =
+              KF.SERVO_PRIOR_R) of prior ((B, C, 2) or broadcastable, the corr coordinates; the disc test in float64); an
+              empty disc (a non-finite prior, nothing within prior_r) -> local5 for that row, prior_ok False.
+    Autocast off, float32 (as corr_stats). Ties -> the first index (torch.argmax = np.argmax).        # FABLE-REVIEW"""
+    if rule not in KF.SERVO_POINT_RULES:
+        raise ValueError(f'servo_point must be one of {KF.SERVO_POINT_RULES}, got {rule!r}')
+    dev = q.device
+    with torch.autocast(device_type=dev.type, enabled=False):
+        q = q.float()
+        B, Cn, N = q.shape
+        G = int(grid)
+        if G < 1 or G * G != N:
+            raise ValueError(f'{N} patches are not a {G} x {G} grid')
+        x = centres.to(device=dev, dtype=torch.float32)
+        if tuple(x.shape) != (N, 2):
+            raise ValueError(f'centres must be ({N}, 2), got {tuple(x.shape)}')
+        kappa = q.sum(-1)
+        p = q / kappa.clamp_min(EPS)[..., None]
+        idx_g = q.detach().argmax(-1)
+        no_prior = torch.zeros(B, Cn, dtype=torch.bool, device=dev)
+        if rule == 'soft':
+            return dict(point=torch.einsum('bcn,nd->bcd', p, x), mass=torch.ones_like(kappa), idx=idx_g,
+                        prior_ok=no_prior)
+        if rule == 'hard':
+            return dict(point=x[idx_g], mass=p.gather(-1, idx_g[..., None])[..., 0], idx=idx_g, prior_ok=no_prior)
+        k = int(KF.SERVO_POINT_K[rule])
+        with torch.no_grad():                                           # the window's index set: data
+            idx, allowed, prior_ok = idx_g, None, no_prior
+            if rule == 'prior5':
+                if prior is None:
+                    raise ValueError('servo_point prior5 needs the prior point (B, C, 2) in the corr coordinates')
+                r = float(KF.SERVO_PRIOR_R if prior_r is None else prior_r)
+                pr = torch.as_tensor(prior, device=dev).to(torch.float64).expand(B, Cn, 2)
+                fin = torch.isfinite(pr).all(-1)
+                pr0 = torch.where(fin[..., None], pr, torch.zeros_like(pr))
+                d2 = (x.to(torch.float64)[None, None] - pr0[..., None, :]).pow(2).sum(-1)     # (B, C, N)
+                disc = fin[..., None] & (d2 <= r * r)
+                prior_ok = disc.any(-1)
+                idx = torch.where(prior_ok, q.detach().masked_fill(~disc, float('-inf')).argmax(-1), idx_g)
+                allowed = disc | ~prior_ok[..., None]
+            u = torch.arange(N, device=dev)
+            r0, c0 = idx // G, idx % G
+            win = ((u // G)[None, None] - r0[..., None]).abs().le(k) & ((u % G)[None, None] - c0[..., None]).abs().le(k)
+            if allowed is not None:
+                win = win & allowed
+        w = torch.where(win, p, torch.zeros_like(p))
+        mass = w.sum(-1)
+        ok = mass > EPS
+        num = torch.einsum('bcn,nd->bcd', w, x)
+        point = torch.where(ok[..., None], num / mass.clamp_min(EPS)[..., None], x[idx])
+        return dict(point=point, mass=torch.where(ok, mass, torch.zeros_like(mass)), idx=idx, prior_ok=prior_ok)
+
+
 class CorrAdapter(nn.Module):
     """Residual adapter A of corr: learned_aux (spec §2.9): one pre-norm block [self-attention within a frame -> FFN]
     on the frozen Phi tokens (d_feat), shared by the key and the current side (and both views). The attention's out_proj
@@ -1462,4 +1531,4 @@ __all__ = ['N_KINDS', 'OFFSET_DIM', 'fourier2d', 'offset_features', 'max_normali
            'CorrAdapter', 'Correspondence', 'PerceiverReadout', 'SlowPathway',
            'next_choice', 'select_explicit_next', 'servo_active', 'servo_features_v13', 'ServoHead13', 'SERVO13_PHI_DIM',
            'SERVO13_HIDDEN', 'servo_input_shift', 'corr_to_px', 'backproject_plane', 'servo_features_v14', 'ServoHead14',
-           'servo_shift_v14', 'SERVO14_PHI_DIM']
+           'servo_shift_v14', 'SERVO14_PHI_DIM', 'corr_point']

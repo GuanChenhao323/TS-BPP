@@ -21,6 +21,10 @@
 # invalid): a grasp / release happens a few steps into its chunk while the arm still descends, so a native candidate's
 # plane height (and the 'corr' knockout's point) is the prompt demo's own full-rate ee_pos AT its event step (the
 # ksp11_kf block's ee_events: proprioception, not a label); the 1 Hz candidates keep their chunk's height.
+# servo_point: soft (brief M12) = the point back-projected is m_soft, as Screen F14 ran; the train log also carries the
+# far cosine every other rule (hard / local3 / local5 / prior5) would give and, with the label rows, the oracle's
+# (servo_cos_far_<rule>, servo_cos_far_oracle, servo_pt_err_<rule>, servo_wrong_mode_frac): another rule is a decision
+# after those diagnostics, not a default.
 # L_servo = mean over the rows with a valid target of |s - mean_t a|^2 on the servo dims only; s enters as residual
 # diffusion (servo_apply input) as in v13. corr_camera is a RELATIVE placeholder: pass --corr-camera
 # $AUD/k11_labels/cam_agentview_chain.npz at preparation (the target point needs the camera; readout_offset stays off).
@@ -124,6 +128,10 @@ encoder:
   # of a grasp / release candidate at the prompt's ee_pos of its chunk (M10) | event = the prompt demo's own
   # full-rate ee_pos at the event step (the ksp11_kf block's ee_events)
   servo_z_at: event
+  # v14 servo_point (brief M12; acts with servo_version v14 only): the point of the active candidate's correspondence
+  # the servo back-projects - soft = m_soft (M11) | hard = the argmax patch centre | local3 / local5 = the p-weighted
+  # mean over the 3 x 3 / 5 x 5 window around the argmax | prior5 = local5 inside a disc around the prompt's own point
+  servo_point: soft
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed
