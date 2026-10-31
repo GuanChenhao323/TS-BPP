@@ -4315,3 +4315,59 @@ def test_v14_point_rule_diagnostics_with_and_without_label_rows(tmp_path, rule):
         rr = [r for r in r2 if 'l_diff' in r][-1]
         assert set(TR.V14_LOG_KEYS) <= set(rr) and not set(TR.V14_ORACLE_LOG_KEYS) & set(rr)
         assert rr[f'servo_cos_far_{rule}'] == pytest.approx(rr['servo_cos_far'], abs=1e-6)
+
+
+# ------------------------------------------------------------------- v15 where_cond / servo_shift / servo_dir (brief M13)
+from ksp11.matcher import SERVO15_PHI_DIM, WHERE_DIM, where_features_v15  # noqa: E402
+from ksp11.tests.test_v15_np import _delta_rows, _where_rows  # noqa: E402
+
+
+def test_v15_where_features_and_the_delta_direction_match_the_numpy_twins_with_a_finite_graph():
+    """matcher.where_features_v15 = keyframes.where_features_v15_np (the hand rows of test_v15_np + random rows; float32
+    under a bf16 autocast) with a finite gradient everywhere - exactly 0 on the invalid / NaN rows and on the exactly zero
+    relocation (the exact norm's double-where), non-zero to X and kappa on the valid rows (neither detached), none to P_a
+    / ee (data); servo_features_v14(origin=P_a) = servo_features_v14_np(origin=P_a) (phi 6, u the relocation's unit, 0 on
+    the zero-delta rows, valid_shift), origin None = v14 bit for bit; ServoHead14(phi_dim=6) draws nothing globally."""
+    for rows in (_where_rows(), None):
+        if rows is None:
+            g = np.random.default_rng(3)
+            X = g.normal(0.0, 0.4, (30, 3))
+            P_a = X + g.normal(0.0, 0.05, (30, 3)) * (g.random((30, 1)) > 0.3)
+            rows = (X, P_a, g.normal(0.0, 0.5, (30, 3)), g.random(30), g.random(30) > 0.2, g.random(30) > 0.5)
+        Xn, Pn, en, kn, vn, cn = rows
+        Xt = torch.tensor(Xn, dtype=torch.float64, requires_grad=True)
+        kt = torch.tensor(np.nan_to_num(kn), dtype=torch.float32, requires_grad=True)
+        with torch.autocast(device_type='cpu', dtype=torch.bfloat16):
+            f = where_features_v15(Xt, torch.tensor(Pn), torch.tensor(en), kt, torch.tensor(vn), torch.tensor(cn))
+        want = KF.where_features_v15_np(Xn, Pn, en, np.nan_to_num(kn), vn, cn)
+        assert f.dtype == torch.float32 and tuple(f.shape) == (len(Xn), WHERE_DIM) == want.shape
+        assert np.allclose(f.detach().numpy(), want, atol=1e-6) and torch.isfinite(f).all()
+        (f * torch.linspace(0.5, 1.5, WHERE_DIM)).sum().backward()
+        ok = torch.as_tensor(want[:, 8] > 0)
+        assert torch.isfinite(Xt.grad).all() and torch.isfinite(kt.grad).all() and float(kt.grad[ok].abs().min()) > 0
+        if bool((~ok).any()):                               # invalid / NaN rows: exactly no gradient
+            assert float(Xt.grad[~ok].abs().max()) == 0.0 and float(kt.grad[~ok].abs().max()) == 0.0
+    zero = torch.tensor([[0.3, 0.1, 0.8]], dtype=torch.float64, requires_grad=True)       # X = P_a = ee exactly
+    fz = where_features_v15(zero, zero.detach().clone(), zero.detach().clone(), torch.tensor([0.5]), torch.tensor([True]))
+    fz.sum().backward()
+    assert torch.equal(fz[0, :7], torch.zeros(7)) and torch.isfinite(zero.grad).all()
+    # the delta direction
+    Xn, Pn, en, kn, vn, cn = _delta_rows()
+    Xt = torch.tensor(Xn, dtype=torch.float64, requires_grad=True)
+    kt = torch.tensor(kn, dtype=torch.float32)
+    goal = servo_features_v14(Xt, torch.tensor(en), kt, torch.tensor(vn), torch.tensor(cn))
+    dlt = servo_features_v14(Xt, torch.tensor(en), kt, torch.tensor(vn), torch.tensor(cn), origin=torch.tensor(Pn))
+    w = KF.servo_features_v14_np(Xn, en, kn, vn, cn, origin=Pn)
+    for key, ref in zip(('phi', 'u', 'dist', 'dz'), w):
+        assert np.allclose(dlt[key].detach().numpy(), ref, atol=1e-6), key
+    assert tuple(dlt['phi'].shape) == (7, SERVO15_PHI_DIM) and tuple(goal['phi'].shape) == (7, SERVO14_PHI_DIM)
+    assert torch.equal(dlt['phi'][:, :5], goal['phi']) and torch.equal(dlt['valid'], goal['valid'])
+    assert set(goal) == {'phi', 'u', 'dist', 'dz', 'valid'}
+    assert dlt['valid_shift'].tolist() == [True, False, True, False, True, False, False]
+    (dlt['u'].sum() + dlt['phi'].sum()).backward()
+    assert torch.isfinite(Xt.grad).all()
+    torch.manual_seed(5)
+    state = torch.get_rng_state()
+    h = ServoHead14(1, phi_dim=SERVO15_PHI_DIM)
+    assert torch.equal(torch.get_rng_state(), state) and tuple(h.fc1.weight.shape) == (32, 6)
+    assert tuple(h(dlt['phi'].detach()).shape) == (7, 1) and float(h.fc2.weight.abs().max()) == 0.0

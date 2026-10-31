@@ -996,6 +996,32 @@ SERVO14_N_OUT = dict(xy=1, xyz=2)                    # the gain head's outputs: 
 BP_REASONS = ('ok', 'nan', 'singular', 'behind', 'far')   # backproject_np(with_reason=True) codes 0..4
 # v14: SERVO_UNIT_EPS (above) is in METRES there - u = d_xy / sqrt(|d_xy|^2 + 0.01^2): |u| -> 1 beyond a few cm, -> 0 on
 # the target, |du/dd| <= 100 / m                                                                       # FABLE-REVIEW
+# v15 (brief M13): the where conditioning (where_cond on) and the delta direction (servo_dir delta)
+WHERE_DIM = 10                         # f = [dX_r, dY_r, dx, dy, dz, |d_r|_xy, dist_xy, kappa_a, valid, closed] (where_features)
+WHERE_SCALE = 0.1                      # m: every length of f is divided by 0.1 m after the clamp ...
+WHERE_CLAMP = 0.6                      # m: ... to +-0.6 m (the two lengths |.| to [0, 0.6]): the metric entries lie in [-6, 6]
+WHERE_BIG = 0.03                       # m: the train log's where_delta_big_frac = valid rows with |X - P_a|_xy > 3 cm
+SERVO15_PHI_DIM = 6                    # servo_dir delta: the v14 phi (5) + min(|X - P_a|_xy, SERVO14_DIST_CAP)
+SERVO15_DELTA_EPS = 1e-6               # m: |X - P_a|_xy below it -> u = 0 and the row is invalid for the SHIFT only
+
+
+def norm_exact_np(v) -> np.ndarray:
+    """v15: |v| over the last axis (the torch twin matcher._norm_exact: exact, 0 at 0 with a zero gradient there)."""
+    return np.linalg.norm(np.asarray(v, np.float64), axis=-1)
+
+
+def servo_delta_np(X_target, origin, valid):
+    """v15 servo_dir delta (numpy twin of the origin branch of matcher.servo_features_v14): X_target (B, 3) the active key
+    state's current point (the back-projection; NaN / 0 on invalid rows), origin (B, 3) its prompt point P_a, valid (B,)
+    -> (delta (B, 2) = (X - P_a)_xy on the valid rows with a finite target and origin, 0 elsewhere; its norm (B,);
+    nonzero (B,) bool = those rows with |delta|^2 >= SERVO15_DELTA_EPS^2 - the rows the shift may act on)."""
+    X = np.asarray(X_target, np.float64).reshape(-1, 3)
+    B = len(X)
+    o = np.asarray(origin, np.float64).reshape(B, 3)
+    v = np.asarray(valid, bool).reshape(B) & np.isfinite(X).all(-1) & np.isfinite(o).all(-1)
+    dl = (np.where(v[:, None], X, 0.0) - np.where(v[:, None], o, 0.0))[:, :2] * v[:, None]
+    n2 = (dl ** 2).sum(-1)
+    return dl, np.sqrt(n2), v & (n2 >= SERVO15_DELTA_EPS ** 2)
 
 
 def backproject_np(px, z, P, ref=None, *, max_dist: float = SERVO14_MAX_DIST, det_eps: float = SERVO14_DET_EPS,
@@ -1041,13 +1067,22 @@ def backproject_np(px, z, P, ref=None, *, max_dist: float = SERVO14_MAX_DIST, de
     return (out, valid, reason) if with_reason else (out, valid)
 
 
-def servo_features_v14_np(X_target, ee, kappa_a, valid, closed=None):
+def servo_features_v14_np(X_target, ee, kappa_a, valid, closed=None, origin=None):
     """v14 (numpy twin of matcher.servo_features_v14): X_target (B, 3) the active key state's target point (world, m),
     ee (B, 3) the RAW proprioceptive end effector, kappa_a (B,) the active candidate's kappa, valid (B,) (an active
     candidate and a valid target), closed (B,) or None (open) -> (phi (B, 5) = [min(dist, 0.6), clamp(dz, -0.6, 0.6),
     kappa_a, valid, grip_closed], u (B, 2), dist (B,), dz (B,)); d = X_target - ee, dist = sqrt(|d_xy|^2 + 1e-12) (v12's
     safe norm), u = d_xy / sqrt(|d_xy|^2 + SERVO_UNIT_EPS^2) (bounded gradient), dz = d_z. A row that is not valid (or has a
-    non-finite target / end effector) has phi [0, 0, 0, 0, grip_closed], u = 0, dist = dz = 0."""
+    non-finite target / end effector) has phi [0, 0, 0, 0, grip_closed], u = 0, dist = dz = 0.
+    v15 servo_dir delta (brief M13; origin = P_a (B, 3), None = v14 exactly): u = delta / sqrt(|delta|^2 +
+    SERVO_UNIT_EPS^2) with delta = (X - P_a)_xy (servo_delta_np; the same bounded unit as goal's), 0 on the rows whose
+    |delta| < SERVO15_DELTA_EPS (they are invalid for the shift only: servo_delta_np's nonzero); dist / dz unchanged (still
+    X - ee: the phase features); phi (B, 6) = the 5 entries + min(|delta|, SERVO14_DIST_CAP) (0 on an invalid row)."""
+    if origin is not None:
+        phi, _, dist, dz = servo_features_v14_np(X_target, ee, kappa_a, valid, closed)
+        dl, dn, nz = servo_delta_np(X_target, origin, phi[:, 3] > 0)
+        u = dl / np.sqrt((dl ** 2).sum(-1) + SERVO_UNIT_EPS ** 2)[:, None] * nz[:, None]
+        return np.concatenate([phi, np.minimum(dn, SERVO14_DIST_CAP)[:, None]], -1), u, dist, dz
     X = np.asarray(X_target, np.float64).reshape(-1, 3)
     B = len(X)
     e = np.asarray(ee, np.float64).reshape(B, 3)
@@ -1090,6 +1125,31 @@ def servo_shift_v14_np(g, u_rot, scale=None, valid=None, dims: str = 'xy', actio
         s[:, 2] = g[:, 1] * sc[2]
     ok = np.ones(B, bool) if valid is None else np.asarray(valid, bool).reshape(B)
     return s * ok[:, None]
+
+
+def where_features_v15_np(X_target, P_a, ee, kappa_a, valid, closed=None) -> np.ndarray:
+    """v15 where_cond (brief M13; numpy twin of matcher.where_features_v15): the metric geometry of the active key state
+    -> f (B, WHERE_DIM = 10) float64 = [dX_r, dY_r, dx, dy, dz, |d_r|_xy, dist_xy, kappa_a, valid, closed] with d_r = X -
+    P_a (its RELOCATION from the prompt demo's own key-state point to the current back-projection, xy), d = X - ee (the
+    remaining vector to it from the RAW proprioceptive end effector, xyz). Every length is clamped to +-WHERE_CLAMP (the
+    two norms |d_r|_xy, dist_xy - exact - to [0, WHERE_CLAMP]) and then divided by WHERE_SCALE (0.1 m: the metric entries
+    lie in [-6, 6]); kappa_a, valid (0 / 1) and closed (0 / 1) as they are. A row that is not valid (or has a non-finite X
+    / P_a / ee) is all 0 except closed (valid 0). X_target (B, 3), P_a (B, 3) (NaN without an active key state), ee (B, 3)
+    in m; kappa_a (B,); valid (B,); closed (B,) or None (open)."""
+    X = np.asarray(X_target, np.float64).reshape(-1, 3)
+    B = len(X)
+    Pa = np.asarray(P_a, np.float64).reshape(B, 3)
+    e = np.asarray(ee, np.float64).reshape(B, 3)
+    v = (np.asarray(valid, bool).reshape(B) & np.isfinite(X).all(-1) & np.isfinite(Pa).all(-1)
+         & np.isfinite(e).all(-1))
+    Xv, Pv, ev = (np.where(v[:, None], a, 0.0) for a in (X, Pa, e))
+    dr, d = (Xv - Pv)[:, :2], Xv - ev
+    c = WHERE_CLAMP
+    met = np.concatenate([np.clip(dr, -c, c), np.clip(d, -c, c), np.minimum(norm_exact_np(dr), c)[:, None],
+                          np.minimum(norm_exact_np(d[:, :2]), c)[:, None]], -1) / WHERE_SCALE
+    cl = np.zeros(B) if closed is None else np.asarray(closed, bool).reshape(B).astype(np.float64)
+    kap = np.where(v, np.asarray(kappa_a, np.float64).reshape(B), 0.0)
+    return np.concatenate([met * v[:, None], kap[:, None], v[:, None].astype(np.float64), cl[:, None]], -1)
 
 
 CORR_KINDS = EXPLICIT_KINDS + ('random',)
@@ -1552,4 +1612,5 @@ __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 
            'GATE_TARGET_RADIUS', 'SERVO_PER_KIND', 'SERVO_PHI_DIM', 'select_explicit_soft_np', 'selection_weights_np',
            'gate_targets_np', 'gate_loss_np', 'servo_features_np', 'servo_coef_np', 'SERVO_Z_AT', 'servo_cand_points',
            'ee_events_label_err', 'SERVO_POINT_RULES', 'SERVO_POINT_K', 'SERVO_PRIOR_PATCHES', 'SERVO_PRIOR_R',
-           'SERVO_WRONG_MODE_PATCHES', 'CORR_POINT_EPS', 'corr_point_np']
+           'SERVO_WRONG_MODE_PATCHES', 'CORR_POINT_EPS', 'corr_point_np', 'WHERE_DIM', 'WHERE_SCALE', 'WHERE_CLAMP',
+           'WHERE_BIG', 'SERVO15_PHI_DIM', 'SERVO15_DELTA_EPS', 'norm_exact_np', 'servo_delta_np', 'where_features_v15_np']
