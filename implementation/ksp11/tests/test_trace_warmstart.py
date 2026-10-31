@@ -103,3 +103,14 @@ def test_warm_start_accepts_the_v13_servo13_keys():
     keys = [f'obs_encoder.ksp11_slow.servo13.{n}.{p}' for n in ('fc1', 'fc2') for p in ('weight', 'bias')]
     W.check_ksp11_keys(keys, [], [], 'fixed')
     assert W.new_key_counts(keys)['ksp11_slow'] == 4
+
+
+def test_warm_start_accepts_the_v14_servo14_keys():
+    """v14 servo_version v14 (brief M10): the gain head lives at obs_encoder.ksp11_slow.servo14.{fc1, fc2}.* + theta - new
+    keys the Stage 0 warm start accepts as missing (counted under ksp11_slow); the same keys outside the slow pathway
+    would not be."""
+    keys = [f'obs_encoder.ksp11_slow.servo14.{n}' for n in ('fc1.weight', 'fc1.bias', 'fc2.weight', 'fc2.bias', 'theta')]
+    W.check_ksp11_keys(keys, [], [], 'fixed')
+    assert W.new_key_counts(keys)['ksp11_slow'] == 5
+    with pytest.raises(ValueError):
+        W.check_ksp11_keys(['model.servo14.theta'], [], [], 'fixed')

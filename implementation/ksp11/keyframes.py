@@ -37,7 +37,10 @@ ksp11_kf event block shared by the training dataset and the evaluation accessor;
 of the readout's Fourier features and of the end-effector offset block (fourier2d_np, offset_features_np); v12 (brief
 M6) the soft slot selection, the gate target / loss, the servo features phi and the epsilon coefficient; v13 (brief M7)
 the progress-indexed selection (select_next_np, select_explicit_next_np), the servo's active key state / phi
-(servo_active_np, servo_features_v13_np), the raw gripper width and the L_servo target / loss.
+(servo_active_np, servo_features_v13_np), the raw gripper width and the L_servo target / loss; v14 (brief M10) the
+back-projection of a pixel onto a horizontal plane (backproject_np = spatial.backproject_plane), the metric servo's phi /
+direction (servo_features_v14_np), its rotation and shift on the servo dims (servo_rotate_np, servo_shift_v14_np) and
+servo_loss_np on the servo dims over the valid rows.
 """
 
 from __future__ import annotations
@@ -941,14 +944,31 @@ def servo_target_np(nactions) -> np.ndarray:
     return np.asarray(nactions, np.float64).mean(1)
 
 
-def servo_loss_np(s, target, valid=None) -> Tuple[float, float, float, Optional[float]]:
+def servo_loss_np(s, target, valid=None, dims=None) -> Tuple[float, Optional[float], Optional[float], Optional[float]]:
     """v13 L_servo (numpy twin of the encoder's): s (B, A) the servo head's output, target (B, A), valid (B,) the phi
     valid flags (None = every row) -> (l_servo = mean_b |s_b - t_b|^2 (every action dim, the gripper's included),
     l_servo_zero = mean_b |t_b|^2 (predicting 0), l_servo_const = mean_b |t_b - mean_b' t_b'|^2 (the best CONSTANT
     prediction on this batch: what the last layer's bias alone reaches, so only l_servo < l_servo_const says that phi
-    is used), servo_gain = mean over the valid rows with |t_b| > 0 of |s_b| / |t_b|, None without any such row)."""
+    is used), servo_gain = mean over the valid rows with |t_b| > 0 of |s_b| / |t_b|, None without any such row).
+    v14 (brief M10) dims = the servo dims (a SERVO_DIMS name 'xy' | 'xyz' or a sequence of action indices): every term
+    on those dims only and averaged over the VALID rows only (valid None = every row; the batch mean of l_servo_const is
+    the valid rows' mean); no valid row -> (0.0, None, None, None) (the encoder keeps a zero loss in the graph). dims None
+    = the v13 numbers exactly."""
     s = np.asarray(s, np.float64)
     t = np.asarray(target, np.float64)
+    if dims is not None:
+        idx = list(SERVO_DIMS[dims]) if isinstance(dims, str) else [int(d) for d in dims]
+        sd, td = s[:, idx], t[:, idx]
+        ok = np.ones(len(t), bool) if valid is None else np.asarray(valid, bool).reshape(-1)
+        if not ok.any():
+            return 0.0, None, None, None
+        sd, td = sd[ok], td[ok]
+        l = float(((sd - td) ** 2).sum(-1).mean())
+        l0 = float((td ** 2).sum(-1).mean())
+        lc = float(((td - td.mean(0, keepdims=True)) ** 2).sum(-1).mean())
+        tn = np.linalg.norm(td, axis=-1)
+        gain = float((np.linalg.norm(sd, axis=-1)[tn > 0] / tn[tn > 0]).mean()) if (tn > 0).any() else None
+        return l, l0, lc, gain
     l = float(((s - t) ** 2).sum(-1).mean())
     l0 = float((t ** 2).sum(-1).mean())
     lc = float(((t - t.mean(0, keepdims=True)) ** 2).sum(-1).mean())
@@ -956,6 +976,116 @@ def servo_loss_np(s, target, valid=None) -> Tuple[float, float, float, Optional[
     ok = (tn > 0) & (np.ones(len(t), bool) if valid is None else np.asarray(valid, bool).reshape(-1))
     gain = float((np.linalg.norm(s, axis=-1)[ok] / tn[ok]).mean()) if ok.any() else None
     return l, l0, lc, gain
+
+
+# ------------------------------------------------------------------------------------------------ v14 (brief M10)
+SERVO14_PHI_DIM = 5                    # v14 phi = [min(dist, 0.6), clamp(dz, -0.6, 0.6), kappa_a, valid, grip_closed]
+SERVO14_HIDDEN = 32                    # the v14 gain head's hidden width (= v13's)
+SERVO14_DIST_CAP = 0.6                 # m: phi's distance entry is min(dist, 0.6)
+SERVO14_DZ_CAP = 0.6                   # m: phi's height entry is clamp(dz, -0.6, 0.6)
+SERVO14_MAX_DIST = 1.5                 # m: a target point farther than this (3-D) from the end effector is invalid
+SERVO14_DET_EPS = 1e-9                 # |det| of the 2 x 2 back-projection system below it: singular (invalid)
+SERVO14_FAR = 0.10                     # m: the train log's "far" rows (dist > 0.10) ...
+SERVO14_NEAR = 0.05                    # ... and "near" rows (dist < 0.05)
+SERVO_DIMS = dict(xy=(0, 1), xyz=(0, 1, 2))          # servo_dims -> the action indices the v14 shift may move
+SERVO14_N_OUT = dict(xy=1, xyz=2)                    # the gain head's outputs: [g] | [g, s_z_raw]
+BP_REASONS = ('ok', 'nan', 'singular', 'behind', 'far')   # backproject_np(with_reason=True) codes 0..4
+# v14: SERVO_UNIT_EPS (above) is in METRES there - u = d_xy / sqrt(|d_xy|^2 + 0.01^2): |u| -> 1 beyond a few cm, -> 0 on
+# the target, |du/dd| <= 100 / m                                                                       # FABLE-REVIEW
+
+
+def backproject_np(px, z, P, ref=None, *, max_dist: float = SERVO14_MAX_DIST, det_eps: float = SERVO14_DET_EPS,
+                   with_reason: bool = False):
+    """v14 (brief M10; spatial.backproject_plane is this function, matcher.backproject_plane its torch twin): the pixel px
+    (..., 2) (u column, v row) of the upright frame the camera P maps to (P (4, 4) or (3, 4): h = P [X, Y, Z, 1], u = h_0 /
+    h_2, v = h_1 / h_2 - spatial.project_ee's convention) back-projected onto the horizontal plane Z = z ((...,) or a
+    scalar): two linear equations (P_0. - u P_2.) [X, Y, z, 1] = 0, (P_1. - v P_2.) [X, Y, z, 1] = 0 in (X, Y), solved by
+    Cramer's rule in float64. -> (X (..., 3) float64 = [X, Y, z], valid (...,) bool[, reason (...,) int64 codes of
+    BP_REASONS]). Invalid (X = NaN): a non-finite pixel / height (reason nan), |det| < det_eps (singular: the viewing ray
+    parallel to the plane), the solution behind the camera (h_2 <= 0: behind), or - with ref (..., 3) given (the end
+    effector) - farther than max_dist (3-D) from it (far; a non-finite ref: nan). project_ee(X) = px on every valid row."""
+    p = np.asarray(px, np.float64)
+    if p.shape[-1] != 2:
+        raise ValueError(f'pixels must be (..., 2) (u column, v row), got {p.shape}')
+    M = np.asarray(P, np.float64)
+    if M.shape not in ((4, 4), (3, 4)):
+        raise ValueError(f'camera matrix must be (4, 4) or (3, 4), got {M.shape}')
+    zz = np.broadcast_to(np.asarray(z, np.float64), p.shape[:-1])
+    r0, r1, r2 = M[0], M[1], M[2]
+    u, v = p[..., 0], p[..., 1]
+    with np.errstate(invalid='ignore', divide='ignore', over='ignore'):
+        a11, a12 = r0[0] - u * r2[0], r0[1] - u * r2[1]
+        a21, a22 = r1[0] - v * r2[0], r1[1] - v * r2[1]
+        b1 = u * (r2[2] * zz + r2[3]) - (r0[2] * zz + r0[3])
+        b2 = v * (r2[2] * zz + r2[3]) - (r1[2] * zz + r1[3])
+        det = a11 * a22 - a12 * a21
+        X = (b1 * a22 - a12 * b2) / det
+        Y = (a11 * b2 - b1 * a21) / det
+        out = np.stack([X, Y, np.array(zz, np.float64)], -1)
+        hz = r2[0] * X + r2[1] * Y + r2[2] * zz + r2[3]
+        reason = np.zeros(p.shape[:-1], np.int64)
+        finite = np.isfinite(p).all(-1) & np.isfinite(zz)
+        reason[~finite] = 1
+        reason[(reason == 0) & ~(np.abs(det) >= float(det_eps))] = 2
+        reason[(reason == 0) & ~(hz > 0)] = 3
+        if ref is not None:
+            r = np.broadcast_to(np.asarray(ref, np.float64), out.shape)
+            reason[(reason == 0) & ~np.isfinite(r).all(-1)] = 1
+            reason[(reason == 0) & ~(np.linalg.norm(out - r, axis=-1) <= float(max_dist))] = 4
+    valid = reason == 0
+    out = np.where(valid[..., None], out, np.nan)
+    return (out, valid, reason) if with_reason else (out, valid)
+
+
+def servo_features_v14_np(X_target, ee, kappa_a, valid, closed=None):
+    """v14 (numpy twin of matcher.servo_features_v14): X_target (B, 3) the active key state's target point (world, m),
+    ee (B, 3) the RAW proprioceptive end effector, kappa_a (B,) the active candidate's kappa, valid (B,) (an active
+    candidate and a valid target), closed (B,) or None (open) -> (phi (B, 5) = [min(dist, 0.6), clamp(dz, -0.6, 0.6),
+    kappa_a, valid, grip_closed], u (B, 2), dist (B,), dz (B,)); d = X_target - ee, dist = sqrt(|d_xy|^2 + 1e-12) (v12's
+    safe norm), u = d_xy / sqrt(|d_xy|^2 + SERVO_UNIT_EPS^2) (bounded gradient), dz = d_z. A row that is not valid (or has a
+    non-finite target / end effector) has phi [0, 0, 0, 0, grip_closed], u = 0, dist = dz = 0."""
+    X = np.asarray(X_target, np.float64).reshape(-1, 3)
+    B = len(X)
+    e = np.asarray(ee, np.float64).reshape(B, 3)
+    kap = np.asarray(kappa_a, np.float64).reshape(B)
+    cl = np.zeros(B) if closed is None else np.asarray(closed, bool).reshape(B).astype(np.float64)
+    v = np.asarray(valid, bool).reshape(B) & np.isfinite(X).all(-1) & np.isfinite(e).all(-1)
+    d = (np.where(v[:, None], X, 0.0) - np.where(v[:, None], e, 0.0)) * v[:, None]
+    n2 = (d[:, :2] ** 2).sum(-1)
+    dist = np.sqrt(n2 + 1e-12) * v
+    u = d[:, :2] / np.sqrt(n2 + SERVO_UNIT_EPS ** 2)[:, None]
+    dz = d[:, 2]
+    phi = np.stack([np.minimum(dist, SERVO14_DIST_CAP), np.clip(dz, -SERVO14_DZ_CAP, SERVO14_DZ_CAP),
+                    np.where(v, kap, 0.0), v.astype(np.float64), cl], -1)
+    return phi, u, dist, dz
+
+
+def servo_rotate_np(u, theta) -> np.ndarray:
+    """v14: R(theta) u (B, 2) - u rotated by theta (rad) in the xy plane (the head's single calibration parameter)."""
+    u = np.asarray(u, np.float64).reshape(-1, 2)
+    c, s = math.cos(float(theta)), math.sin(float(theta))
+    return np.stack([c * u[:, 0] - s * u[:, 1], s * u[:, 0] + c * u[:, 1]], -1)
+
+
+def servo_shift_v14_np(g, u_rot, scale=None, valid=None, dims: str = 'xy', action_dim: int = 10) -> np.ndarray:
+    """v14 (numpy twin of matcher.servo_shift_v14): the gain head's outputs g (B, n_out) (n_out = SERVO14_N_OUT[dims]),
+    u_rot (B, 2) = R(theta) u, scale (A,) the action normaliser's linear scale (None = 1: no fitted normaliser), valid (B,)
+    -> s (B, action_dim) in NORMALISED action units: s_xy = g_0 R(theta) u * scale[0:2] (RAW action units times the
+    normaliser's scale), xyz: s_z = g_1 * scale[2]; every other dim (rot6d 3-8, gripper 9) exactly 0; invalid rows 0."""
+    g = np.asarray(g, np.float64)
+    ur = np.asarray(u_rot, np.float64).reshape(-1, 2)
+    B, A = len(ur), int(action_dim)
+    if dims not in SERVO_DIMS or A < len(SERVO_DIMS[dims]):
+        raise ValueError(f'servo_dims {dims!r} for action_dim {A}')
+    if g.shape != (B, SERVO14_N_OUT[dims]):
+        raise ValueError(f'servo_dims {dims!r} needs g (B, {SERVO14_N_OUT[dims]}), got {g.shape}')
+    sc = np.ones(A) if scale is None else np.asarray(scale, np.float64).reshape(-1)
+    s = np.zeros((B, A))
+    s[:, :2] = g[:, :1] * ur * sc[:2]
+    if dims == 'xyz':
+        s[:, 2] = g[:, 1] * sc[2]
+    ok = np.ones(B, bool) if valid is None else np.asarray(valid, bool).reshape(B)
+    return s * ok[:, None]
 
 
 CORR_KINDS = EXPLICIT_KINDS + ('random',)

@@ -13,6 +13,10 @@ knockout) and ksp11_servo_phi (B, 22) (stacked as servo_shift / servo_phi; summa
 v13 servo_version v13: ksp11_servo_phi is (B, 6); + ksp11_servo_active (B,) the active key state as a prompt candidate
 index (aligned with ksp11_kind; -1 = none) and ksp11_servo_closed (B,) the gripper phase (stacked as servo_active /
 servo_closed; summary servo_active_frac / servo_closed_frac).
+v14 servo_version v14 (brief M10): no ksp11_servo_phi (its layout differs); + ksp11_servo_target (B, 3) the world target
+point (NaN on invalid rows), ksp11_servo_u (B, 2) the direction after R(theta), ksp11_servo_dist / ksp11_servo_dz (B,) (NaN
+on invalid rows), ksp11_servo_g (B, n_out) the gain head's outputs, ksp11_servo_valid (B,) (stacked without the prefix;
+summary servo_valid_frac / servo_dist_mean).
 summarize_trace11(t, rows, b) -> npz-ready arrays of env b (written as ksp11_<key>); trace_summary11(arr, ...) -> the
 JSON `ksp11_summary` of one trial (gates, per-kind mean g / kappa / attention mass incl. random, m statistics, budget
 frequency, candidate / transit-run counts, inserted-chunk statistics when prompt_inserted_chunks is known: a candidate is
@@ -55,7 +59,10 @@ def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[st
                     ('attn_kind', np.float32), ('valid', bool), ('valid_w', bool),
                     ('e', np.float32), ('e_valid', bool),           # v11.2 readout_offset: the end effector (B, 2)
                     ('servo_shift', np.float32), ('servo_phi', np.float32),     # v12 servo: (B, A) / (B, 22)
-                    ('servo_active', np.int32), ('servo_closed', bool)):        # v13 servo: (B,) / (B,)
+                    ('servo_active', np.int32), ('servo_closed', bool),         # v13 servo: (B,) / (B,)
+                    ('servo_target', np.float32), ('servo_u', np.float32),      # v14 servo: (B, 3) / (B, 2)
+                    ('servo_dist', np.float32), ('servo_dz', np.float32),       # (B,) / (B,)
+                    ('servo_g', np.float32), ('servo_valid', bool)):            # (B, n_out) / (B,)
         k = 'ksp11_' + key
         if all(r.get(k) is not None for r in rows):
             out[key] = np.stack([np.asarray(_row(r[k], b), dt) for r in rows])
@@ -126,6 +133,11 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
     if 'servo_closed' in arr:                                              # v13: the gripper phase
         sc = np.asarray(arr['servo_closed'], bool)
         out['servo_closed_frac'] = round(float(np.mean(sc)), 5) if sc.size else None
+    if 'servo_valid' in arr:                                               # v14: rows with a valid target point
+        sv = np.asarray(arr['servo_valid'], bool)
+        out['servo_valid_frac'] = round(float(np.mean(sv)), 5) if sv.size else None
+    if 'servo_dist' in arr:                                                # v14: |d_xy| to the target (m)
+        out['servo_dist_mean'] = _finite_mean(arr['servo_dist'])
     if inserted is not None:
         ins = np.asarray(inserted, bool).reshape(-1)
         ch = np.asarray(arr['chunk'], np.int64)
@@ -144,18 +156,21 @@ V12_LOG_KEYS = ('l_gate', 'g_active_mean', 'g_inactive_mean', 'gate_active_frac'
                 'servo_phi_valid_frac')                  # v12 (brief M6) train-log columns without the ksp11_ prefix
 V13_LOG_KEYS = ('l_servo', 'l_servo_zero', 'l_servo_const', 'servo_gain', 'servo_weight', 'servo13_W_norm',
                 'servo_closed_frac', 'servo_closed_cmd_agree', 'servo_eps_rms')    # v13 (brief M7) train-log columns
+V14_LOG_KEYS = ('servo14_W_norm', 'servo_theta_deg', 'servo_valid_frac', 'servo_dist_mean', 'servo_frac_far',
+                'servo_cos_far', 'servo_cos_near', 'servo_ratio_far', 'servo_g_far', 'servo_g_near',
+                'servo_kappa_mean')                       # v14 (brief M10) train-log columns (+ the v13 l_servo* ones)
 
 
 def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:
-    """ksp11_* columns (+ the v12 V12_LOG_KEYS and the v13 V13_LOG_KEYS) of a train log (ksp11_train_log.rank0.jsonl
-    rows) -> {column: values} (figure 1 over training)."""
+    """ksp11_* columns (+ the v12 V12_LOG_KEYS, the v13 V13_LOG_KEYS and the v14 V14_LOG_KEYS) of a train log
+    (ksp11_train_log.rank0.jsonl rows) -> {column: values} (figure 1 over training)."""
     cols: Dict[str, list] = {}
     for r in records:
         for k, v in r.items():
-            if ((str(k).startswith('ksp11_') or k in V12_LOG_KEYS or k in V13_LOG_KEYS)
+            if ((str(k).startswith('ksp11_') or k in V12_LOG_KEYS or k in V13_LOG_KEYS or k in V14_LOG_KEYS)
                     and isinstance(v, (int, float)) and v is not None):
                 cols.setdefault(k, []).append(float(v))
     return cols
 
 
-__all__ = ['KIND_NAMES', 'V12_LOG_KEYS', 'V13_LOG_KEYS', 'summarize_trace11', 'trace_summary11', 'train_log_rows']
+__all__ = ['KIND_NAMES', 'V12_LOG_KEYS', 'V13_LOG_KEYS', 'V14_LOG_KEYS', 'summarize_trace11', 'trace_summary11', 'train_log_rows']

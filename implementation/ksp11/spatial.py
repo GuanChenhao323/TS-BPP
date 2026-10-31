@@ -34,6 +34,8 @@ v11.2 (spec §2.10 (a), brief M3 Part A; pure numpy): load_camera (the CONSTANT 
 with cam_agentview (4, 4) [+ image_size]), project_ee ((u, v) = (x / z, y / z) of P [p, 1], already the upright frame;
 NaN behind the camera) and ee_coords (a pixel -> the normalised corr coordinates x_n in [0, 1)^2 of the centre-cropped
 corr frame = the frame of the readout's m, + the inside-the-crop flag).
+v14 (brief M10; pure numpy): corr_to_px (the exact inverse of ee_coords: m -> the camera frame's pixel) and
+backproject_plane (a pixel -> the world point on the horizontal plane Z = z, keyframes.backproject_np).
 """
 
 from __future__ import annotations
@@ -457,6 +459,27 @@ def ee_coords(px, corr_input: int = 224, crop_ratio: float = CROP_RATIO, *, crop
     return corr_coords_of_pixel(px, corr_input, crop_ratio, crop_size=crop_size, src=src, model=model, corr_px=1)
 
 
+# ------------------------------------------------------------------------------------------------ v14 (brief M10)
+def corr_to_px(m, corr_input: int = 224, crop_ratio: float = CROP_RATIO, *, crop_size: Optional[int] = None,
+               src: int = LABEL_FRAME, model: int = MODEL_FRAME) -> np.ndarray:
+    """v14: the EXACT inverse of ee_coords - normalised corr coordinates m (..., 2) (the readout's m_soft: x_n of the
+    centre-cropped corr frame) -> the pixel (..., 2) float64 (u col, v row) of the upright `src` frame (the encoder passes
+    src = corr_camera's image_size, crop_size = its corr_crop, model = BPP's image side: the camera's frame, ready for
+    backproject_plane). px = (m side + offset) src / model with (side, offset) = center_crop_box(model, crop_ratio,
+    crop_size); ee_coords(corr_to_px(m)) = m. corr_input only names the corr grid (as in ee_coords)."""
+    C.corr_grid(corr_input)
+    return pixel_of_corr_coords(m, corr_input, crop_ratio, crop_size=crop_size, src=src, model=model, corr_px=1)
+
+
+def backproject_plane(px, z, P, *, ref=None, max_dist: float = KF.SERVO14_MAX_DIST, det_eps: float = KF.SERVO14_DET_EPS,
+                      with_reason: bool = False):
+    """v14: a pixel (..., 2) of the camera P's upright frame -> the world point (..., 3) float64 on the horizontal plane
+    Z = z with that projection, and its validity (= keyframes.backproject_np, the numpy twin of matcher.backproject_plane:
+    the 2 x 2 linear system in float64; invalid = non-finite input, |det| < det_eps, behind the camera, or farther than
+    max_dist from ref when given; NaN there). project_ee(backproject_plane(px, z, P)[0], P) = px."""
+    return KF.backproject_np(px, z, P, ref, max_dist=max_dist, det_eps=det_eps, with_reason=with_reason)
+
+
 def grid_pool(tokens: torch.Tensor, grid: int = KF.GRID_POOL) -> torch.Tensor:
     """(B, G^2, C) square grid -> (B, grid^2, C) by average pooling of the (G / grid) x (G / grid) blocks."""
     B, P, Cc = tokens.shape
@@ -483,4 +506,4 @@ __all__ = ['TIMM_NAMES', 'TIMM_DINOV3_MIN', 'WEIGHTS_ENV', 'WEIGHT_FILES', 'reso
            'input_sizes', 'FrozenSpatialBackbone', 'prepare', 'prepare_corr', 'eval_crop_size', 'grid_pool',
            'patch_centres', 'sinusoidal_2d', 'LABEL_FRAME', 'MODEL_FRAME', 'CROP_RATIO', 'center_crop_box',
            'corr_coords_of_pixel', 'pixel_of_corr_coords', 'patch_of_pixel', 'pixel_of_patch', 'corr_targets',
-           'corr_targets_dst', 'CAMERA_FIELD', 'load_camera', 'project_ee', 'ee_coords']
+           'corr_targets_dst', 'CAMERA_FIELD', 'load_camera', 'project_ee', 'ee_coords', 'corr_to_px', 'backproject_plane']
