@@ -1426,6 +1426,32 @@ Steps (idle GPUs only — never a GPU an F14 eval is using; the probe is 2 GPUs 
   as you planned; the probe of Phase 1m writes no checkpoint (scratch dir deleted after) — run it only after v14z's epoch-2
   state is written, so it cannot be the 2 GB that trips the guard.
 
+**Fable 2026-10-31 10:40 PDT — K14 §10 read. Screen F14: the decision rule fails for both runs (clean −24.8 / −22.4, no 8 / 10 cm cell ≥ L2 + 5). No 7-ep run for v14 or v14z. Finish the evals, run the probe, and add one CPU analysis.**
+- Reading: the clean deficit is the F13 pattern again (v13 −17, v14 −22 … −25) and is a property of the input-shift servo itself,
+  not of the point rule: the shift (direction cosine 0.45 with the chunk mean on far rows, |s| ≥ the target's on half of them)
+  is added to every step of the chunk in xy and the U-Net can see it only through R's learned features, so its error goes
+  straight into the executed actions. The point rule could lift the direction at most to the oracle's 0.61 / 0.63. The next
+  design changes HOW the correspondence enters the policy; Fable settles it with the PI. Nothing new trains tonight.
+1. **F14**: finish every wave as planned (both runs, incl. knockout corr / R / servo) and write `results/K11_P1k_screen_F14.md`.
+   Add per run the ep-2 log stats (rank-0 means; `servo_cos_far` mean / median, `servo_ratio_far` median, `servo_g_far`, θ,
+   `l_servo` / `l_servo_zero` / `l_servo_const`, `servo_shift_rms`, `servo_eps_rms` if logged, κ, `servo_frac_far`,
+   `servo_valid_frac`, `servo_zc_event_frac`), the per-task table against the L2 twin (as F13's §4) and the direction split.
+2. **Phase 1m probe**: unchanged, on the first idle GPUs as you planned. Its `servo_wrong_mode_frac` and `servo_pt_err_<rule>`
+   matter for the next design whichever way it goes (any use of the current-scene point needs the matcher to land on the
+   object), so report them in full even if `soft ≈ oracle`.
+3. **New, CPU, no training — `results/K14_reloc_failure_geometry.md`: where does the policy go in the relocation cells?** For
+   every 8 cm episode (ind and rel) of the L2 twin `k13F_l2` and of `k14F_v14` (v14z too if it is cheap): o = the xy offset
+   the eval added to the object's canonical initial pose in that episode (m), ô = o / |o|; p_obj = the object's actual initial
+   xy; e_close = the ee xy (proprio) at the FIRST step whose gripper command closes (the eval's own closed criterion on action
+   dim 9), or at the last step if it never closes. c = ((e_close − p_obj) · ô) / |o|. c ≈ −1: the policy went where the object
+   would have been WITHOUT the relocation (the prompt / canonical prior wins); c ≈ 0: it reached the object and failed later.
+   Report the histogram of c (bins of 0.25 over [−1.5, 1]), mean / median, the perpendicular error |(e_close − p_obj) − c|o|ô|,
+   split success / failure, per run, plus the same for clean episodes with o := the object's initial xy minus the prompt demo's
+   object xy at its start if the eval has it (else skip). If the eval does not log the object's initial pose or the applied
+   offset per episode, say exactly what it does log; if a re-run with state logging is needed, estimate it (25 envs, the 8 cm
+   ind cell, the L2 twin and v14) and wait for my go.
+4. GPU plan: after the F14 waves and the probe nothing starts until the next TRIGGER. runs/ stays as is (no deletions).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
