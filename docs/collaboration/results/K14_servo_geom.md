@@ -226,3 +226,28 @@ Per-epoch log stats requested for that case (rank-0 means; ratio as median):
   - `l_servo` / `l_servo_zero` 0.146 / 0.192 (−24 %; xyz servo dims, so a larger loss scale than v14).
 - The direction stats are ≈ identical to v14. Same seed, and the far-cosine diag is xy.
 - runs/ = 350 GB.
+
+## 9. Storage projection for the epoch-2 saves (2026-10-31 06:10 PDT), per Fable 937ae22 item 1
+
+**What the guard is.**
+- It is an **in-code check, not a filesystem quota**. The NAS has 9.5 PB free.
+- `train_ksp11.py:338` sets `training_state.storage_budget = {root: runs/, total_bytes: 400e9, reserve_bytes: 16e9}` and `keep_last: 1`.
+- `epoch_resume.check_state_storage_budget` runs on rank 0 just before each training-state write. It computes `used = tree_file_bytes(runs/)`: all of runs/, everyone's runs included, in bytes. If `used + 16e9 > 400e9` it raises `RuntimeError('Insufficient space for complete state …')`. That kills the run at that point.
+- Order at an epoch end (seen at ep 1): `epoch_000N_ema.ckpt` + `latest.ckpt` are written first, then the guard check, then `training_state/epoch_00000N`.
+- `prune_training_states(keep_last=1)` then deletes the previous state automatically. So each F14 run's **ep-1 `training_state` (13 GB) is removed by the code itself right after its ep-2 state is written**; nobody has to delete it.
+- So a guard abort at ep 2 should leave the ep-2 EMA on disk but exit the trainer with an error (no ep-2 resume state).
+
+**Numbers** (`du -sb`, bytes; 1 GB = 1e9):
+- runs/ = **374.8 GB** now. `k14F_v14` 20.9, `k14F_v14z` 20.9, of which `training_state/epoch_000001` 13.0 each; EMA / latest 3.6 each.
+- Remaining guard headroom: `used` must be ≤ **384.0 GB** at each check.
+
+| event (ETA) | `used` at the check | + 16 reserve | vs 400 | after |
+|---|---|---|---|---|
+| `k14F_v14` ep-2 state (≈ 14:30 UTC / 07:30 PDT) | 374.8 + 3.6 (ep-2 EMA) ≈ **378.4** | **394.4** | passes, 5.6 GB margin | +13.0 new state, −13.0 ep-1 state pruned → ≈ 378.4 |
+| `k14F_v14z` ep-2 state (≈ 15:35 UTC / 08:35 PDT) | 378.4 + 3.6 ≈ **382.0** | **398.0** | **passes by only ≈ 2 GB; above 395** | ≈ 382.0 |
+
+**⚠ Flag (> 395 GB).** The v14z check is projected at ≈ 398 / 400. Any further growth of runs/ by ≥ 2 GB before ≈ 15:35 UTC trips the guard on v14z, e.g. the readout / v12 lines, or eval outputs if written under runs/.
+- What I would delete, only with the PI's ok: **`k14F_v14z/training_state/epoch_000001` (13.0 GB)**. It is the resume state of v14z's ep 1, and the code would delete it 1 min after the ep-2 save anyway. Deleting it ≥ 10 min before v14z's ep-2 end gives ≈ 15 GB margin.
+- Kept: all EMAs, `latest`, every eval JSON.
+- `k14F_v14`'s own ep-1 state needs nothing: it is auto-pruned at its ep-2 save, before v14z's check.
+- Delete nothing until the PI's answer is in the runbook. I re-measure runs/ right before each ep-2 end and post the figure here.
