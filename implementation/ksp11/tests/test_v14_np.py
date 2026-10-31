@@ -7,8 +7,10 @@ servo dims only (xy = action dims 0-1, xyz = 0-2; rot6d 3-8 and the gripper 9 al
 loss on the servo dims over the valid rows (dims None = the v13 numbers), an end-to-end direction check, and the trace /
 train-log plumbing of the v14 keys; servo_z_at (brief M11): the per-candidate point (event-step end effector of a
 native candidate under 'event', the chunk's otherwise; refusals), why the event height removes the descent parallax,
-and the training check of the block's ee_events against the labels. The torch twins are checked against these in
-tests/test_ksp11_server.py (server)."""
+and the training check of the block's ee_events against the labels; servo_point (brief M12): the point rules of
+corr_point_np by hand on a 4 x 4 grid (border clipping, the zero-mass fallback, the prior disc and its empty-disc
+fallback), soft / hard = corr_stats_np, the windows against an explicit-loop reference, and matcher.corr_point's own
+source run on a numpy stand-in. The torch twins are checked against these in tests/test_ksp11_server.py (server)."""
 
 import math
 
@@ -343,3 +345,240 @@ def test_trace_and_train_log_carry_the_v14_keys():
     assert set(cols) == set(keys) and cols['servo_g_near'] == [0.3, 0.4] and cols['servo_cos_far'] == [0.7]
     assert set(keys) - {'servo_weight', 'l_servo', 'l_servo_zero', 'l_servo_const', 'servo_shift_rms',
                         'servo_closed_frac', 'servo_closed_cmd_agree'} <= set(TR.V14_LOG_KEYS)
+
+
+# ------------------------------------------------------------------------------------------------ servo_point (brief M12)
+def _q44():
+    """(2, 4, 16) dual-softmax masses on a 4 x 4 grid (patch u = 4 r + c, centre ((c + 0.5) / 4, (r + 0.5) / 4)):
+    candidate 0 two modes (argmax (1, 1) and a far mode at (3, 3)), 1 the argmax in the corner (0, 0) (border
+    clipping), 2 all zero (kappa 0), 3 the global argmax (1, 1) plus a second mode around (3, 3) (the prior's)."""
+    q = np.zeros((2, 4, 4, 4))
+    q[:, 0, 1, 1], q[:, 0, 1, 2], q[:, 0, 2, 1], q[:, 0, 3, 3] = 0.30, 0.10, 0.05, 0.25
+    q[:, 1, 0, 0], q[:, 1, 0, 1], q[:, 1, 2, 2], q[:, 1, 3, 0], q[:, 1, 0, 3] = 0.4, 0.1, 0.1, 0.2, 0.2
+    q[:, 3, 1, 1], q[:, 3, 1, 2], q[:, 3, 3, 3], q[:, 3, 2, 3], q[:, 3, 2, 2] = 0.30, 0.05, 0.20, 0.10, 0.05
+    return q.reshape(2, 4, 16)
+
+
+def _x44(r, c):
+    return np.array([(c + 0.5) / 4.0, (r + 0.5) / 4.0])
+
+
+def test_corr_point_rules_on_a_hand_computed_4x4_grid():
+    """keyframes.corr_point_np by hand on a 4 x 4 grid: soft = the global p-mean (pulled between the modes), hard = the
+    argmax centre with p there, local3 / local5 = the p-weighted mean over the 3 x 3 / 5 x 5 window around the argmax
+    (clipped at the borders: a corner argmax keeps 2 x 2 / 3 x 3 patches; the mass is the window's p), a zero-mass row
+    (kappa 0) -> the argmax centre and mass 0 (no NaN), prior5 = local5 with the argmax AND the window inside the disc
+    (the global argmax and the in-window patches outside the disc excluded), an empty disc (off-image / NaN prior) ->
+    local5 with prior_ok False; the constants (rules, half-widths, SERVO_PRIOR_R = 3 patch spans of the 14 grid in the
+    [0, 1]^2 corr coordinates)."""
+    assert KF.SERVO_POINT_RULES == ('soft', 'hard', 'local3', 'local5', 'prior5')
+    assert KF.SERVO_POINT_K == dict(local3=1, local5=2, prior5=2) and KF.CORR_POINT_EPS == 1e-8
+    assert KF.SERVO_PRIOR_R == 3 / 14 and abs(KF.SERVO_PRIOR_R - 0.2142857) < 1e-7 and KF.SERVO_WRONG_MODE_PATCHES == 2
+    q, x = _q44(), KF.patch_centres(4)
+    assert np.allclose(x[4 * 2 + 3], _x44(2, 3))                                    # x = column, y = row
+    out = {r: KF.corr_point_np(q, x, 4, r, prior=np.full((2, 4, 2), np.nan) if r == 'prior5' else None)
+           for r in KF.SERVO_POINT_RULES}
+    for r, o in out.items():
+        assert o['point'].shape == (2, 4, 2) and o['mass'].shape == (2, 4) and np.isfinite(o['point']).all(), r
+        assert np.array_equal(o['point'][0], o['point'][1]), r
+    P = {r: o['point'][0] for r, o in out.items()}
+    M = {r: o['mass'][0] for r, o in out.items()}
+    # candidate 0: kappa 0.7
+    soft0 = (0.30 * _x44(1, 1) + 0.10 * _x44(1, 2) + 0.05 * _x44(2, 1) + 0.25 * _x44(3, 3)) / 0.70
+    assert np.allclose(P['soft'][0], soft0) and np.allclose(soft0, [0.4125 / 0.7, 0.4 / 0.7]) and M['soft'][0] == 1.0
+    assert np.allclose(P['hard'][0], [0.375, 0.375]) and np.isclose(M['hard'][0], 0.30 / 0.70)
+    assert np.allclose(P['local3'][0], [0.19375 / 0.45, 0.18125 / 0.45]) and np.isclose(M['local3'][0], 0.45 / 0.70)
+    assert np.allclose(P['local5'][0], soft0) and np.isclose(M['local5'][0], 1.0)  # a 5 x 5 window covers 4 x 4
+    # candidate 1: the corner argmax (0, 0), kappa 1; (3, 0) / (0, 3) outside both windows
+    assert np.allclose(P['hard'][1], [0.125, 0.125]) and np.isclose(M['hard'][1], 0.4)
+    assert np.allclose(P['local3'][1], [0.175, 0.125]) and np.isclose(M['local3'][1], 0.5)        # rows / cols 0-1
+    assert np.allclose(P['local5'][1], [0.25, 0.125 / 0.6]) and np.isclose(M['local5'][1], 0.6)   # rows / cols 0-2
+    # candidate 2: kappa 0 -> soft 0 (corr_stats' m_soft), every window rule the argmax centre (patch 0) with mass 0
+    assert np.allclose(P['soft'][2], 0.0) and M['soft'][2] == 1.0
+    for r in ('hard', 'local3', 'local5', 'prior5'):
+        assert np.allclose(P[r][2], [0.125, 0.125]) and M[r][2] == 0.0, r
+    # empty discs (NaN priors): prior5 = local5 exactly, prior_ok False
+    assert np.array_equal(out['prior5']['point'], out['local5']['point']) and not out['prior5']['prior_ok'].any()
+    assert np.array_equal(out['prior5']['mass'], out['local5']['mass'])
+    # prior5 with priors: row 0 candidate 3 at the second mode (3, 3), radius 0.3 -> the disc {(3, 3), (2, 3), (3, 2)}:
+    # the global argmax (1, 1) is excluded from the argmax, (2, 2) - inside the 5 x 5 window - from the window
+    pr = np.full((2, 4, 2), np.nan)
+    pr[:, 0] = [5.0, 5.0]                                       # off-image: empty disc -> local5
+    pr[0, 1] = _x44(0, 0)                                       # the disc {(0, 0), (0, 1), (1, 0)} around the argmax
+    pr[0, 2] = _x44(0, 3)                                       # kappa 0: the disc's first patch (0, 2), mass 0
+    pr[0, 3] = _x44(3, 3)
+    pr[1, 3] = [0.875, np.inf]                                  # non-finite: empty disc
+    o = KF.corr_point_np(q, x, 4, 'prior5', prior=pr, prior_r=0.3)
+    assert o['prior_ok'].tolist() == [[False, True, True, True], [False, False, False, False]]
+    assert np.allclose(o['point'][0, 3], [0.875, (0.20 * 0.875 + 0.10 * 0.625) / 0.30])
+    assert np.isclose(o['mass'][0, 3], 0.30 / 0.70) and o['idx'][0, 3] == 15 and out['local5']['idx'][0, 3] == 5
+    assert np.allclose(o['point'][0, 1], [0.175, 0.125]) and np.isclose(o['mass'][0, 1], 0.5)     # disc = 2 x 2 minus (1, 1)
+    assert np.allclose(o['point'][0, 2], _x44(0, 2)) and o['mass'][0, 2] == 0.0 and o['idx'][0, 2] == 2
+    lo5 = out['local5']
+    for b, c in ((0, 0), (1, 0), (1, 1), (1, 2), (1, 3)):       # empty discs: local5 bit for bit
+        assert np.array_equal(o['point'][b, c], lo5['point'][b, c]) and o['mass'][b, c] == lo5['mass'][b, c]
+    # the default radius (3 / 14) and a (C, 2) prior broadcast over the rows
+    o2 = KF.corr_point_np(q, x, 4, 'prior5', prior=pr[0])
+    assert o2['prior_ok'][1].tolist() == o2['prior_ok'][0].tolist() == [False, True, True, True]
+    assert np.allclose(o2['point'][:, 3], _x44(3, 3))           # 3 / 14 < 0.25: the disc is the patch itself
+    with pytest.raises(ValueError, match='servo_point'):
+        KF.corr_point_np(q, x, 4, 'local7')
+    with pytest.raises(ValueError, match='prior5 needs'):
+        KF.corr_point_np(q, x, 4, 'prior5')
+    with pytest.raises(ValueError, match='grid'):
+        KF.corr_point_np(q, x, 5, 'soft')
+    with pytest.raises(ValueError, match='centres'):
+        KF.corr_point_np(q, x[:-1], 4, 'soft')
+
+
+def _brute_window(q, x, G, k, prior=None, r=None):
+    """corr_point's window rules by explicit loops (the reference for random inputs)."""
+    B, Cn, N = q.shape
+    pt, ms = np.zeros((B, Cn, 2)), np.zeros((B, Cn))
+    for b in range(B):
+        for c in range(Cn):
+            kap = q[b, c].sum()
+            p = q[b, c] / max(kap, 1e-8)
+            cand = list(range(N))
+            if prior is not None and np.isfinite(prior[b, c]).all():
+                disc = [u for u in range(N) if np.sum((x[u] - prior[b, c]) ** 2) <= r * r]
+                cand = disc or cand
+            best = max(cand, key=lambda u: (q[b, c, u], -u))   # the largest q, ties -> the first index
+            win = [u for u in cand if abs(u // G - best // G) <= k and abs(u % G - best % G) <= k]
+            m = sum(p[u] for u in win)
+            if m > 1e-8:
+                pt[b, c] = sum(p[u] * x[u] for u in win) / m
+                ms[b, c] = m
+            else:
+                pt[b, c] = x[best]
+    return pt, ms
+
+
+def test_corr_point_soft_hard_are_corr_stats_and_the_windows_match_a_brute_force():
+    """On random 14 x 14 masses: soft = corr_stats_np's m_soft (1e-6; in fact exactly the same formula) with mass 1,
+    hard = its m_hard; local3 / local5 / prior5 = an explicit-loop reference (random priors inside, near the border,
+    off-image and NaN; the default radius); every point inside the window's bounding box, every mass in [0, 1]."""
+    g = np.random.default_rng(12)
+    G = 14
+    x = KF.patch_centres(G)
+    q = g.random((3, 5, G * G)) ** 8 * g.random((3, 5, 1))
+    q[0, 4] = 0.0                                                # one zero-mass row
+    st = KF.corr_stats_np(q)
+    soft = KF.corr_point_np(q, x, G, 'soft')
+    assert np.allclose(soft['point'], st['m_soft'], atol=1e-6) and np.array_equal(soft['mass'], np.ones((3, 5)))
+    hard = KF.corr_point_np(q, x, G, 'hard')
+    assert np.array_equal(hard['point'], st['m_hard']) and np.allclose(hard['mass'], st['p'].max(-1))
+    for rule in ('local3', 'local5'):
+        o = KF.corr_point_np(q, x, G, rule)
+        ref, mref = _brute_window(q, x, G, KF.SERVO_POINT_K[rule])
+        assert np.allclose(o['point'], ref, atol=1e-12) and np.allclose(o['mass'], mref, atol=1e-12), rule
+        assert ((o['mass'] >= 0) & (o['mass'] <= 1 + 1e-12)).all() and o['mass'][0, 4] == 0.0
+        half = (KF.SERVO_POINT_K[rule] + 1e-9) / G
+        assert (np.abs(o['point'] - x[o['idx']]) <= half).all()                         # inside the window
+    pr = g.uniform(-0.1, 1.1, (3, 5, 2))
+    pr[1, 1] = np.nan
+    pr[2, 2] = [3.0, -2.0]
+    for r in (None, 0.12, 0.4):
+        o = KF.corr_point_np(q, x, G, 'prior5', prior=pr, prior_r=r)
+        ref, mref = _brute_window(q, x, G, 2, pr, KF.SERVO_PRIOR_R if r is None else r)
+        assert np.allclose(o['point'], ref, atol=1e-12) and np.allclose(o['mass'], mref, atol=1e-12), r
+        assert not o['prior_ok'][1, 1] and not o['prior_ok'][2, 2]
+
+
+def _fake_torch():
+    """A numpy stand-in for the handful of torch calls matcher.corr_point makes (CPU, no torch): runs the torch twin's
+    own source against corr_point_np."""
+    import contextlib
+    from types import SimpleNamespace as NS
+
+    class T(np.ndarray):
+        device = NS(type='cpu')
+
+        def float(self):
+            return np.asarray(self, np.float32).view(T)
+
+        def detach(self):
+            return self
+
+        def to(self, dtype=None, device=None):
+            return self if dtype is None else np.asarray(self, dtype).view(T)
+
+        def clamp_min(self, v):
+            return np.maximum(np.asarray(self), v).view(T)
+
+        def gather(self, dim, idx):
+            return np.take_along_axis(np.asarray(self), np.asarray(idx), dim).view(T)
+
+        def expand(self, *shape):
+            return np.broadcast_to(np.asarray(self), shape).view(T)
+
+        def pow(self, e):
+            return (np.asarray(self) ** e).view(T)
+
+        def abs(self):
+            return np.abs(np.asarray(self)).view(T)
+
+        def le(self, v):
+            return (np.asarray(self) <= v).view(T)
+
+        def masked_fill(self, mask, v):
+            return np.where(np.asarray(mask), v, np.asarray(self)).view(T)
+
+    def t(a, dtype=None):
+        return np.asarray(a, dtype).view(T)
+    fake = NS(Tensor=T, float32=np.float32, float64=np.float64, bool=np.bool_,
+              autocast=lambda device_type, enabled: contextlib.nullcontext(), no_grad=contextlib.nullcontext,
+              einsum=lambda s, *a: t(np.einsum(s, *[np.asarray(z) for z in a])),
+              where=lambda c, a, b: t(np.where(np.asarray(c), np.asarray(a), np.asarray(b))),
+              zeros=lambda *s, dtype=None, device=None: t(np.zeros(s, dtype)),
+              ones_like=lambda a: t(np.ones_like(np.asarray(a))), zeros_like=lambda a: t(np.zeros_like(np.asarray(a))),
+              isfinite=lambda a: t(np.isfinite(np.asarray(a))), arange=lambda n, device=None: t(np.arange(n)),
+              as_tensor=lambda a, device=None, dtype=None: t(a, dtype))
+    return fake, t
+
+
+def test_corr_point_torch_source_is_the_numpy_formulas():
+    """Torch-free check of the torch twin (as far as CPU allows; tests/test_ksp11_server.py runs the real one):
+    matcher.corr_point's own source (ast-extracted, executed on a numpy stand-in of the torch calls) reproduces
+    corr_point_np for every rule on the hand grid and on random masses / priors; both read the same constants (rules,
+    half-widths, prior radius, matcher.EPS = CORR_POINT_EPS) and the soft branch is corr_stats' einsum."""
+    import __future__
+    import ast
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / 'matcher.py').read_text()
+    tree = ast.parse(src)
+    fns = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+    eps = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+               and any(isinstance(t, ast.Name) and t.id == 'EPS' for t in n.targets))
+    assert eps == KF.CORR_POINT_EPS
+    seg = ast.get_source_segment(src, fns['corr_point'])
+    stats = ast.get_source_segment(src, fns['corr_stats'])
+    for s in ("KF.SERVO_POINT_RULES", "KF.SERVO_POINT_K[rule]", "KF.SERVO_PRIOR_R", "q / kappa.clamp_min(EPS)[..., None]"):
+        assert s in seg, s
+    assert "p = q / kappa.clamp_min(EPS)[..., None]" in stats and "torch.einsum('bcn,nd->bcd', p, x)" in stats
+    assert "torch.einsum('bcn,nd->bcd', p, x)" in seg                     # soft: corr_stats' m_soft, the same ops
+    fake, t = _fake_torch()
+    ns = dict(torch=fake, KF=KF, EPS=eps, Dict=dict, Optional=None)
+    code = compile(ast.Module(body=[fns['corr_point']], type_ignores=[]), 'matcher.py', 'exec',
+                   flags=__future__.annotations.compiler_flag, dont_inherit=True)
+    exec(code, ns)
+    corr_point = ns['corr_point']
+    g = np.random.default_rng(5)
+    q14 = g.random((2, 4, 196)) ** 8
+    q14[1, 0] = 0.0
+    pr14 = g.uniform(-0.1, 1.1, (2, 4, 2))
+    pr14[0, 1] = np.nan
+    pr44 = np.full((2, 4, 2), np.nan)
+    pr44[0, 3] = _x44(3, 3)
+    for q, G, pr in ((_q44(), 4, pr44), (q14, 14, pr14)):
+        x = KF.patch_centres(G)
+        for rule in KF.SERVO_POINT_RULES:
+            kw = dict(prior=pr, prior_r=0.3) if rule == 'prior5' else {}
+            got = corr_point(t(q), t(x, np.float32), G, rule, **kw)
+            want = KF.corr_point_np(q, x, G, rule, **kw)
+            assert np.allclose(np.asarray(got['point']), want['point'], atol=1e-5), (rule, G)
+            assert np.allclose(np.asarray(got['mass']), want['mass'], atol=1e-5), (rule, G)
+            assert np.array_equal(np.asarray(got['idx']), want['idx']), (rule, G)
+            assert np.array_equal(np.asarray(got['prior_ok']), want['prior_ok']), (rule, G)
+    with pytest.raises(ValueError, match='servo_point'):
+        corr_point(t(q14), t(KF.patch_centres(14)), 14, 'local7')

@@ -42,7 +42,9 @@ back-projection of a pixel onto a horizontal plane (backproject_np = spatial.bac
 direction (servo_features_v14_np), its rotation and shift on the servo dims (servo_rotate_np, servo_shift_v14_np) and
 servo_loss_np on the servo dims over the valid rows; v14 servo_z_at (brief M11) the per-candidate servo point
 (servo_cand_points: the event-step end effector of a native candidate under 'event', the chunk's otherwise), the training
-check of the block's ee_events against the labels (ee_events_label_err).
+check of the block's ee_events against the labels (ee_events_label_err); v14 servo_point (brief M12) the point rule of
+the active candidate's correspondence that the servo back-projects (corr_point_np: soft / hard / local3 / local5 /
+prior5, numpy twin of matcher.corr_point).
 """
 
 from __future__ import annotations
@@ -1157,6 +1159,78 @@ def corr_stats_np(q, grid: Optional[int] = None, heat_grid: int = HEAT_GRID) -> 
                 heat=p.reshape(B, Cn, heat_grid, k, heat_grid, k).sum((3, 5)).reshape(B, Cn, -1))
 
 
+# ------------------------------------------------------------------------------------------------ v14 servo_point (brief M12)
+# The point of the active candidate's correspondence the v14 servo back-projects (encoder key servo_point). Coordinates:
+# the patch centres of patch_centres(G) = the normalised corr coordinates x_n in [0, 1]^2 of the centre-cropped corr
+# input (x = column, y = row, origin top-left; spatial.ee_coords maps a pixel there, spatial.corr_to_px back) - NOT
+# [-1, 1]^2. One patch spans 1 / G (G = 14 at corr_input 224: 0.0714; G = 28 at 448: 0.0357).
+SERVO_POINT_RULES = ('soft', 'hard', 'local3', 'local5', 'prior5')
+SERVO_POINT_K = dict(local3=1, local5=2, prior5=2)        # window half-width k (patches): a (2k + 1) x (2k + 1) window
+SERVO_PRIOR_PATCHES = 3                                  # prior5: the disc radius in patch spans of the 14 x 14 grid ...
+SERVO_PRIOR_R = SERVO_PRIOR_PATCHES / GRID_FULL          # ... = 3 / 14 = 0.2142857 in the corr coordinates  # FABLE-REVIEW
+SERVO_WRONG_MODE_PATCHES = 2                             # diag: the argmax centre > 2 patch spans (2 / G) from the label
+CORR_POINT_EPS = 1e-8                                    # = corr_stats' clamp (matcher.EPS): p = q / max(kappa, eps); a
+                                                         # window mass <= eps -> the argmax centre, mass 0
+
+
+def corr_point_np(q, centres, grid, rule: str, prior=None, prior_r=None) -> Dict[str, np.ndarray]:
+    """v14 servo_point (brief M12; numpy twin of matcher.corr_point): q (B, C, N) the dual-softmax mass of each
+    candidate on the current frame's G x G patches (N = G^2, row-major: patch u = r G + c, centres[u] = x_u in the corr
+    coordinates), p = q / max(kappa, CORR_POINT_EPS) (kappa = sum_u q_u, = corr_stats_np) -> dict(point (B, C, 2), mass
+    (B, C), idx (B, C) the patch the window is centred on (the argmax), prior_ok (B, C) bool) by `rule`:
+      soft    point = sum_u p_u x_u (= corr_stats_np's m_soft), mass = 1;
+      hard    point = x_{u*} (u* = argmax_u q_u, = m_hard), mass = p_{u*};
+      local3 / local5   the window W = {u : |r_u - r*| <= k, |c_u - c*| <= k} (k = 1 / 2; clipped at the borders) around
+              the argmax (r*, c*): point = sum_W p_u x_u / sum_W p_u, mass = sum_W p_u; a window mass <= CORR_POINT_EPS
+              (kappa ~ 0) -> point = x_{u*}, mass 0;
+      prior5  local5 with the argmax AND the window restricted to the disc D = {u : |x_u - prior| <= prior_r} (prior (B,
+              C, 2) or broadcastable, in the corr coordinates; prior_r None = SERVO_PRIOR_R); a row whose disc is empty
+              (a non-finite prior, no centre within prior_r) -> local5 for that row, prior_ok False.
+    float64; ties -> the first index (np.argmax = torch.argmax)."""
+    if rule not in SERVO_POINT_RULES:
+        raise ValueError(f'servo_point must be one of {SERVO_POINT_RULES}, got {rule!r}')
+    q = np.asarray(q, np.float64)
+    if q.ndim != 3:
+        raise ValueError(f'q must be (B, C, N), got {q.shape}')
+    B, Cn, N = q.shape
+    G = int(grid)
+    if G < 1 or G * G != N:
+        raise ValueError(f'{N} patches are not a {G} x {G} grid')
+    x = np.asarray(centres, np.float64)
+    if x.shape != (N, 2):
+        raise ValueError(f'centres must be ({N}, 2), got {x.shape}')
+    kappa = q.sum(-1)
+    p = q / np.maximum(kappa, CORR_POINT_EPS)[..., None]
+    idx_g = q.argmax(-1)
+    prior_ok = np.zeros((B, Cn), bool)
+    if rule == 'soft':
+        return dict(point=p @ x, mass=np.ones((B, Cn)), idx=idx_g, prior_ok=prior_ok)
+    if rule == 'hard':
+        return dict(point=x[idx_g], mass=np.take_along_axis(p, idx_g[..., None], -1)[..., 0], idx=idx_g,
+                    prior_ok=prior_ok)
+    k = SERVO_POINT_K[rule]
+    idx, allowed = idx_g, np.ones((B, Cn, N), bool)
+    if rule == 'prior5':
+        if prior is None:
+            raise ValueError('servo_point prior5 needs the prior point (B, C, 2) in the corr coordinates')
+        r = SERVO_PRIOR_R if prior_r is None else float(prior_r)
+        pr = np.broadcast_to(np.asarray(prior, np.float64), (B, Cn, 2))
+        fin = np.isfinite(pr).all(-1)
+        d2 = ((x[None, None] - np.where(fin[..., None], pr, 0.0)[..., None, :]) ** 2).sum(-1)       # (B, C, N)
+        disc = fin[..., None] & (d2 <= r * r)
+        prior_ok = disc.any(-1)
+        idx = np.where(prior_ok, np.where(disc, q, -np.inf).argmax(-1), idx_g)
+        allowed = disc | ~prior_ok[..., None]
+    u = np.arange(N)
+    r0, c0 = idx // G, idx % G
+    win = (np.abs(u // G - r0[..., None]) <= k) & (np.abs(u % G - c0[..., None]) <= k) & allowed
+    w = np.where(win, p, 0.0)
+    mass = w.sum(-1)
+    ok = mass > CORR_POINT_EPS
+    point = np.where(ok[..., None], (w @ x) / np.maximum(mass, CORR_POINT_EPS)[..., None], x[idx])
+    return dict(point=point, mass=np.where(ok, mass, 0.0), idx=idx, prior_ok=prior_ok)
+
+
 def aux_loss_np(q, target, eps: float = CORR_LOSS_EPS) -> float:
     """Numpy twin of matcher.Correspondence.aux_loss: mean over target >= 0 of -log(q_u* / kappa + eps); 0 without a
     label."""
@@ -1477,4 +1551,5 @@ __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 
            'candidate_objects', 'seed_from_uid', 'rng_from_seed', 'pack_events', 'unpack_events',
            'GATE_TARGET_RADIUS', 'SERVO_PER_KIND', 'SERVO_PHI_DIM', 'select_explicit_soft_np', 'selection_weights_np',
            'gate_targets_np', 'gate_loss_np', 'servo_features_np', 'servo_coef_np', 'SERVO_Z_AT', 'servo_cand_points',
-           'ee_events_label_err']
+           'ee_events_label_err', 'SERVO_POINT_RULES', 'SERVO_POINT_K', 'SERVO_PRIOR_PATCHES', 'SERVO_PRIOR_R',
+           'SERVO_WRONG_MODE_PATCHES', 'CORR_POINT_EPS', 'corr_point_np']
