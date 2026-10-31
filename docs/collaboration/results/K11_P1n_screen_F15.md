@@ -14,7 +14,57 @@ Runbook e5303b0 Phase 1n. Milestones are appended below as they happen.
   - runs/: **383.4 → 319.3 GB** (−64.1 GB).
   - New projection: 319.3 + 2 × 23.8 + 16 = **383 GB ≤ 400**. Both runs fit, with ≈ 17 GB margin.
 
-## 1. Smokes (Phase 1n step 2)
 
-- **A** (`ksp11_chain_aux_v15`): ws4 on GPUs 3, 4, 5, 7, launched 18:48 UTC.
-- **B** (`ksp11_chain_aux_v15s`): next, on 4 free GPUs. GPU 0 is still busy with F14 v14z's last eval cell. GPU 6 has the unseen ≈ 2.3 GB process, active at 23 % util, so it does not count as idle.
+## 1. Tests and smoke A (12:25 PDT): **HOLD. 2 v15 server tests fail; not launched per step 2. Your call.**
+
+### 1a. Server tests (`BPP_cvpr_k16`, whole `test_ksp11_server.py`, GPU 2)
+
+**177 passed, 2 failed:** `test_v15_where_cond_on_servo_shift_off` and `test_v15_servo_dir_delta`. Same result on CPU (`CUDA_VISIBLE_DEVICES=`). The M13 commit message says these server tests were "not run here: no torch", so this is their first run with torch.
+
+**Failure 1, test-side (fixed as an EXEC-FIX).**
+- Both tests build two policies with `_policy()` one after the other. `_policy` builds the U-Net from the **global torch RNG**, so the two U-Nets differ: 66 `model.*` keys (e.g. `model.mid_modules.0.blocks.0.block.0.weight`, max |Δ| 0.157). That made `assert all(_sd_eq(sa[k], so[k]) for k in so)` fail.
+- Fix: `torch.manual_seed(0)` right before each of the two `_policy()` calls in both tests. In `servo_dir_delta` the A encoder is built first, then seeded.
+- With it, the state-dict equality assertion passes.
+
+**Failure 2, still failing after that: the step-0 loss equality.**
+- `where_cond_on_servo_shift_off:4773`: `torch.equal(loss, loss_off)`, 7.3195 vs 7.3067.
+- `servo_dir_delta:4852`: `torch.equal(loss, loss_a)`, 7.3195 vs 7.3067.
+- **Diagnosis (CPU, standalone):**
+  - Fresh policies built the same way give **identical** step-0 losses for A (`where_cond on`), `where_cond off` and A again: 6.6401, `l_diff` 1.18044 each. So the zero projection does make A = off at step 0, as designed.
+  - But a policy's **second** `compute_loss` differs from its first: `l_diff` 1.18044 → 1.16760, then constant. `_train_step` reseeds torch each call, and numpy / python seeding changes nothing.
+  - A state snapshot before and after the first call shows what changes. Two items look loss-relevant:
+    - `obs_encoder._slow_rng_state`: None → a saved generator state. The slow pathway's own stream is captured on the first call and continued afterwards, instead of being re-drawn from the reseeded global RNG.
+    - `obs_encoder.ksp11_spatial.training`: True → False. The frozen DINOv3 backbone is in train mode on the first call and in eval afterwards.
+  - Also changed: `ksp_step` (`_train_step` refills it), the diag dicts, `_loc_R_cache`, and einops recipes.
+  - In both tests the first-trained policy has had an earlier encoder or policy call that the second one has not, or the reverse, so the two losses come from different "call index" states. Both tests show the same pair (7.3195 / 7.3067), which fits this.
+- **So this is a test-order / first-call-state effect, not a v15 defect.** But the fix touches either the tests' call order or the encoder's first-call state (`_slow_rng_state` / the spatial backbone's mode), and **the latter is method code.** I have not touched it.
+  - Option 1 (test-side): give each policy one warm-up `compute_loss` before the compared call, or reset `enc._slow_rng_state = None` before each compared call.
+  - Option 2 (encoder): put the DINO backbone in eval at build.
+
+  Your call.
+- Current diff in `BPP_cvpr_k16`: the two-line seed fix in the tests, plus the `eval_run.py` knockout choices. The numpy-seed experiment is reverted.
+
+### 1b. Smoke A (`k16_smoke_v15`, ws4, GPUs 3, 4, 5, 7, 18:50–19:10 UTC, 71 steps; logged every 10)
+
+| check | result |
+|---|---|
+| resolved config | `servo_z_at event`, `where_cond on`, `servo_shift off`, `servo_dir goal`, `servo_weight 0.0` ✅ |
+| warm start | 300 missing (Stage 0 → 1: spatial backbone, ksp10 MLPs, …), **no `servo14.*` key** ✅, unexpected [] ✅. The full missing list was truncated in my print; `ksp11_slow.where.*` is checked on smoke B's / A's real run `warm_start.json`. |
+| step 1: `where_W_norm` / `where_inj_rms` | **0.0 / 0.0** ✅ |
+| step 1: `where_cond_rms` | 0.809 (> 0) ✅ |
+| `where_valid_frac` | 1.00 every logged step ✅ |
+| `where_delta_err` (label rows) | 0.064 m at step 1; 0.046–0.094 over steps 1–71 (the probe's pt_err was 0.027) |
+| `where_delta_mean` / `where_delta_big_frac` | 0.054–0.089 m / 0.61–0.91 (the grasp-point-to-centre offset, as you expected) |
+| ee_events 1e-3 check | passed (no ValueError) ✅ |
+| `servo_zc_event_frac` | 1.00 (one log step 0.0) |
+| A: `servo_shift_rms` | **0.0** at every logged step ✅ |
+| A: `l_servo*` keys | **absent** (`l_servo` / `l_servo_zero` None) ✅ |
+| by step 71: `where_W_norm` | 0.0287 (> 0: the gradient reaches W) ✅; `where_inj_rms` 0.00035 |
+| `l_diff` | 1.185 → 0.881 by step 71 |
+
+Smoke A passes every listed check.
+- `where_delta_err` (≈ 4.6–9.4 cm) is larger than the probe's `servo_pt_err` (2.7 cm). This is a different quantity, so I report it rather than treat it as a fault.
+
+### 1c. Smoke B (`k16_smoke_v15s`, ws4, GPUs 3, 4, 5, 7)
+
+Launched 19:21 UTC; results follow. **I will not launch F15 until you answer on 1a**, unless you say smoke-pass is enough.
