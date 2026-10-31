@@ -303,7 +303,8 @@ def test_v13_defaults_validation_and_forcing():
     assert {k: cfg[k] for k in C.V13_KEYS} == dict(kf_select='argmax', matcher='on', servo_version='v12',
                                                     servo_grip_thr=0.06, servo_apply='output')
     assert (C.SWITCH_VALUES11['kf_select'], C.SWITCH_VALUES11['matcher'], C.SWITCH_VALUES11['servo_version'],
-            C.SWITCH_VALUES11['servo_apply']) == (('argmax', 'next'), ('on', 'off'), ('v12', 'v13'), ('output', 'input'))
+            C.SWITCH_VALUES11['servo_apply']) == (('argmax', 'next'), ('on', 'off'), ('v12', 'v13', 'v14'),
+                                                  ('output', 'input'))      # brief M10: + v14
     old = {k: v for k, v in cfg.items() if k not in C.V13_KEYS}                      # a pre-v13 dict
     assert (C.kf_select(old), C.matcher_enabled(old), C.servo_version(old)) == ('argmax', True, 'v12')
     assert C.servo_apply(old) == C.servo_apply(cfg) == 'output'                       # the M6 hook
@@ -362,7 +363,7 @@ def test_v13_defaults_validation_and_forcing():
     assert (lr['kf_select'], lr['matcher'], lr['z_source'], lr['servo_residual']) == ('argmax', 'on', 'current', 'off')
     assert C.resolve(lr) == lr and not C.corr_enabled(lr)
     for k, bad in (('kf_select', 'nearest'), ('kf_select', True), ('matcher', 'no'), ('matcher', False),
-                   ('servo_version', 'v14'), ('servo_version', 13), ('servo_apply', 'both'), ('servo_apply', True),
+                   ('servo_version', 'v15'), ('servo_version', 13), ('servo_apply', 'both'), ('servo_apply', True),
                    ('servo_apply', None)):
         with pytest.raises(ValueError, match=k):
             C.resolve({k: bad})
@@ -387,3 +388,59 @@ def test_v13_defaults_validation_and_forcing():
     for bad in (0, 0.0, -1.0, float('nan'), float('inf'), True, '20', None):
         with pytest.raises(ValueError, match='servo_lr_scale'):
             C.resolve_train(dict(servo_lr_scale=bad))
+
+
+V14 = dict(V13, servo_version='v14')
+
+
+def test_v14_defaults_validation_and_forcing():
+    """v14 (brief M10): servo_dims xy / servo_rot learned by default (a dict without them reads the same) and IGNORED
+    unless servo_version v14 (every v12 / v13 config resolves to the same derived switches with any value); servo_version
+    v14 shares v13's rules (slow on, corr_camera, readout_offset may stay off, the explicit path also with
+    explicit_readout off, z_source off allowed there); servo_gated_enabled = v13 | v14; corr: learned forces the servo
+    off; every new value is validated and the error names the key."""
+    cfg = C.resolve({})
+    assert C.V14_KEYS == ('servo_dims', 'servo_rot') and set(C.V14_KEYS) <= set(C.V11_SWITCHES)
+    assert set(C.V14_KEYS) <= set(C.switches(cfg)) and not set(C.V14_KEYS) & set(C.V13_KEYS)
+    assert (cfg['servo_dims'], cfg['servo_rot']) == ('xy', 'learned')
+    assert C.SWITCH_VALUES11['servo_dims'] == ('xy', 'xyz') and C.SWITCH_VALUES11['servo_rot'] == ('learned', 'off')
+    assert C.SERVO_GATED_VERSIONS == ('v13', 'v14')
+    old = {k: v for k, v in cfg.items() if k not in C.V14_KEYS}                       # a pre-v14 dict
+    assert (C.servo_dims(old), C.servo_rot(old)) == ('xy', 'learned')
+    assert not C.servo14_enabled(old) and not C.servo_gated_enabled(old)
+    assert C.resolve(dict(servo_dims='xy', servo_rot='learned')) == cfg                 # pinned defaults = defaults
+    # ignored unless v14: the same derived switches with any value (v12 / v13 / off)
+    for extra in (dict(V13), dict(readout_offset='on', corr_camera='/x.npz', servo_residual='on'), {}):
+        ref = C.resolve(extra)
+        for d, r in (('xyz', 'off'), ('xy', 'off'), ('xyz', 'learned')):
+            a = C.resolve(dict(extra, servo_dims=d, servo_rot=r))
+            assert {k: v for k, v in a.items() if k not in C.V14_KEYS} == \
+                {k: v for k, v in ref.items() if k not in C.V14_KEYS}
+            assert (C.servo_enabled(a), C.servo13_enabled(a), C.servo14_enabled(a), C.servo_gated_enabled(a),
+                    C.ee_needed(a), C.corr_enabled(a), C.n_slow_tokens(a)) == \
+                (C.servo_enabled(ref), C.servo13_enabled(ref), C.servo14_enabled(ref), C.servo_gated_enabled(ref),
+                 C.ee_needed(ref), C.corr_enabled(ref), C.n_slow_tokens(ref))
+    assert C.servo13_enabled(C.resolve(V13)) and C.servo_gated_enabled(C.resolve(V13))
+    assert not C.servo14_enabled(C.resolve(V13))
+    # the v14 screen: v13's derived switches with the v14 head
+    c = C.resolve(V14)
+    assert C.servo14_enabled(c) and C.servo_gated_enabled(c) and not C.servo13_enabled(c) and C.servo_enabled(c)
+    assert C.ee_needed(c) and not C.offset_enabled(c) and C.corr_enabled(c) and C.corr_aux(c) and C.resolve(c) == c
+    assert C.kf_select(c) == 'next' and not C.matcher_enabled(c) and C.n_slow_tokens(c) == C.n_slow_tokens(cfg)
+    z = C.resolve(dict(V14, servo_dims='xyz', servo_rot='off'))
+    assert (C.servo_dims(z), C.servo_rot(z)) == ('xyz', 'off') and C.servo14_enabled(z)
+    r0 = C.resolve(dict(V14, explicit_readout='off'))                                  # the servo alone (R stays 0)
+    assert C.corr_enabled(r0) and r0['z_source'] == 'off' and C.n_slow_tokens(r0) == C.n_slow_tokens(cfg)
+    with pytest.raises(ValueError, match='corr_camera'):
+        C.resolve(dict(V14, corr_camera=None))
+    with pytest.raises(ValueError, match=r'servo_version v14\) needs the slow'):
+        C.resolve(dict(servo_residual='on', servo_version='v14', corr_camera='/x.npz', slow='off'))
+    with pytest.raises(ValueError, match=r'servo_version v13\) needs corr_camera'):     # v13's message names v13
+        C.resolve(dict(V13, corr_camera=None))
+    assert C.servo14_enabled(C.resolve(dict(servo_residual='on', servo_version='v14', corr_camera='/x.npz')))
+    lr = C.resolve(dict(V14, corr='learned'))                                          # v11.0: the servo forced off
+    assert lr['servo_residual'] == 'off' and not C.servo14_enabled(lr) and not C.servo_gated_enabled(lr)
+    for k, bad in (('servo_dims', 'z'), ('servo_dims', 'xz'), ('servo_dims', True), ('servo_dims', None),
+                   ('servo_rot', 'on'), ('servo_rot', False), ('servo_rot', 0)):
+        with pytest.raises(ValueError, match=k):
+            C.resolve({k: bad})
