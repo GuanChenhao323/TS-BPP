@@ -5,7 +5,10 @@ camera gives the expected point, the singular / behind / far / NaN rows are inva
 servo's phi / direction by hand (caps, an invalid row, the target on the end effector), the rotation, the shift on the
 servo dims only (xy = action dims 0-1, xyz = 0-2; rot6d 3-8 and the gripper 9 always 0; the normaliser's scale), the
 loss on the servo dims over the valid rows (dims None = the v13 numbers), an end-to-end direction check, and the trace /
-train-log plumbing of the v14 keys. The torch twins are checked against these in tests/test_ksp11_server.py (server)."""
+train-log plumbing of the v14 keys; servo_z_at (brief M11): the per-candidate point (event-step end effector of a
+native candidate under 'event', the chunk's otherwise; refusals), why the event height removes the descent parallax,
+and the training check of the block's ee_events against the labels. The torch twins are checked against these in
+tests/test_ksp11_server.py (server)."""
 
 import math
 
@@ -218,6 +221,97 @@ def test_the_back_projected_direction_points_at_the_object():
     _, u2, _, _ = KF.servo_features_v14_np(X2, ee, np.ones(n), np.ones(n, bool))
     cos = (u2 * want).sum(1) / np.linalg.norm(u2, axis=1)
     assert cos.min() > 0.99
+
+
+# ------------------------------------------------------------------------------------------------ servo_z_at (brief M11)
+def _z_layout(n=8):
+    """phase / k / rho of an n-chunk prompt with one transit run (chunks 2-3) - drives keyframes.candidates."""
+    phase = np.zeros(n, np.int64)
+    phase[2:4] = 1
+    kk = np.zeros(n, np.int64)
+    kk[4:] = 1
+    return phase, kk, np.where(phase == 1, 0.5, 0.0)
+
+
+def test_servo_z_at_points_event_vs_chunk():
+    """keyframes.servo_cand_points (the policy's cand_pt): 'chunk' = prompt_ee[chunk] for every candidate (M10's rule bit
+    for bit, ee_events never read); 'event' = the block's ee_events row of a native candidate (rows[c['event']]: the
+    block row of its valid event, also with a gap in the valid mask) and prompt_ee[chunk] for the 1 Hz ones, the flag
+    = is_native; under 'event' a native candidate without a finite row / without the field is a ValueError naming it
+    (never a silent chunk height), a prompt without native candidates needs no field; an unknown z_at is refused."""
+    n = 8
+    phase, kk, rho = _z_layout(n)
+    events = [(25, 'grasp'), (105, 'release')]                         # source chunks 1 and 5
+    cands = KF.candidates(n, 20, phase, kk, rho, events, None, None, 0)
+    native = np.asarray([c['is_native'] for c in cands])
+    chunks = np.asarray([c['chunk'] for c in cands], np.int64)
+    assert native.sum() == 2 and (~native).sum() >= 3
+    g = np.random.default_rng(0)
+    pe = g.normal(size=(n, 3))
+    blk = KF.pack_events(events, np.zeros((2, 3, 4, 4)), np.zeros((2, 3, 4, 4)), seed=np.zeros(8, np.uint8),
+                         ee_events=g.normal(size=(2, 3)))
+    rows = np.flatnonzero(blk['valid'])
+    assert KF.SERVO_Z_AT == ('chunk', 'event')
+    for ev in (blk['ee_events'], None):
+        pts, fe = KF.servo_cand_points(cands, pe, ev, rows, 'chunk')
+        assert pts.dtype == np.float64 and np.array_equal(pts, pe[chunks]) and not fe.any()
+    pts, fe = KF.servo_cand_points(cands, pe, blk['ee_events'], rows, 'event')
+    assert np.array_equal(fe, native) and np.array_equal(pts[~native], pe[chunks[~native]])
+    for j in np.flatnonzero(native):
+        assert np.array_equal(pts[j], blk['ee_events'][rows[cands[j]['event']]].astype(np.float64))
+    # a gap in the valid mask: event e -> block row rows[e]
+    ee8 = np.full((KF.N_KF_MAX, 3), np.nan)
+    ee8[0], ee8[2] = [0.1, 0.2, 0.3], [0.4, 0.5, 0.6]
+    pts2, _ = KF.servo_cand_points(cands, pe, ee8, np.array([0, 2]), 'event')
+    nat = [j for j in np.flatnonzero(native)]
+    assert np.array_equal(pts2[nat[0]], ee8[0]) and np.array_equal(pts2[nat[1]], ee8[2])
+    with pytest.raises(ValueError, match=r'native candidate \d+ \(release at source step 105'):
+        KF.servo_cand_points(cands, pe, ee8, np.array([0, 1]), 'event')            # row 1 is NaN
+    with pytest.raises(ValueError, match='no ee_events field'):
+        KF.servo_cand_points(cands, pe, None, rows, 'event')
+    flat = KF.candidates(n, 20, phase, kk, rho, [], None, None, 0)               # no native candidate
+    p0, f0 = KF.servo_cand_points(flat, pe, None, np.zeros(0, np.int64), 'event')
+    assert not f0.any() and np.array_equal(p0, pe[[c['chunk'] for c in flat]])
+    with pytest.raises(ValueError, match='servo_z_at'):
+        KF.servo_cand_points(cands, pe, None, rows, 'step')
+
+
+def test_the_event_height_removes_the_descent_parallax():
+    """Why servo_z_at event (K14_servo_geom.md: far cos 0.578 -> 0.667): the grasp happens a few steps into its chunk
+    while the arm still descends, so the chunk-start end effector sits a few cm above the event's. Back-projecting the
+    object's pixel at the EVENT height (= the grasp height, here the object's) recovers the object exactly; the chunk
+    height pushes the point off along the viewing ray (oblique camera: several cm horizontally)."""
+    g = np.random.default_rng(7)
+    n = 20
+    obj = np.stack([g.uniform(-0.2, 0.2, n), g.uniform(-0.2, 0.2, n), np.full(n, 0.9)], 1)
+    px = SP.project_ee(obj, AGENTVIEW)
+    z_event, z_chunk = obj[:, 2], obj[:, 2] + 0.04                       # 4 cm above at the chunk's first step
+    X_ev, ok = SP.backproject_plane(px, z_event, AGENTVIEW)
+    X_ch, ok2 = SP.backproject_plane(px, z_chunk, AGENTVIEW)
+    assert ok.all() and ok2.all() and np.allclose(X_ev, obj, atol=1e-9)
+    assert np.linalg.norm((X_ch - obj)[:, :2], axis=1).min() > 0.02
+
+
+def test_ee_events_label_check():
+    """keyframes.ee_events_label_err (the policy's training check under servo_z_at event): the max-norm difference over
+    the rows where both are finite (None without one); > tol is a ValueError naming the event row, its step and both
+    values; NaN rows (padding, unknown labels) are skipped; mismatched shapes are refused."""
+    ee = np.full((KF.N_KF_MAX, 3), np.nan)
+    ee[:3] = [[0.1, 0.2, 0.9], [0.3, -0.1, 0.95], [0.0, 0.0, 1.0]]
+    steps = np.array([60, 150, 230] + [-1] * 5)
+    assert KF.ee_events_label_err(ee, ee.copy(), steps) == 0.0
+    lab = ee + 5e-4
+    assert abs(KF.ee_events_label_err(ee, lab, steps) - 5e-4) < 1e-9
+    lab[1, 2] += 0.01
+    with pytest.raises(ValueError, match=r'event row 1 \(step 150; ee_pos \[0\.3, -0\.1, 0\.95\]'):
+        KF.ee_events_label_err(ee, lab, steps)
+    lab[1] = np.nan                                                     # unknown label row: skipped
+    assert abs(KF.ee_events_label_err(ee, lab, steps) - 5e-4) < 1e-9
+    assert KF.ee_events_label_err(np.full((8, 3), np.nan), lab, steps) is None
+    with pytest.raises(ValueError, match='differ by'):
+        KF.ee_events_label_err(ee, lab, steps, tol=1e-4)
+    with pytest.raises(ValueError, match='ee_pos_events'):
+        KF.ee_events_label_err(ee, lab[:3], steps)
 
 
 # ------------------------------------------------------------------------------------------------ plumbing

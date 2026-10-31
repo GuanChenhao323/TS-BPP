@@ -40,7 +40,9 @@ the progress-indexed selection (select_next_np, select_explicit_next_np), the se
 (servo_active_np, servo_features_v13_np), the raw gripper width and the L_servo target / loss; v14 (brief M10) the
 back-projection of a pixel onto a horizontal plane (backproject_np = spatial.backproject_plane), the metric servo's phi /
 direction (servo_features_v14_np), its rotation and shift on the servo dims (servo_rotate_np, servo_shift_v14_np) and
-servo_loss_np on the servo dims over the valid rows.
+servo_loss_np on the servo dims over the valid rows; v14 servo_z_at (brief M11) the per-candidate servo point
+(servo_cand_points: the event-step end effector of a native candidate under 'event', the chunk's otherwise), the training
+check of the block's ee_events against the labels (ee_events_label_err).
 """
 
 from __future__ import annotations
@@ -1270,7 +1272,8 @@ def rng_from_seed(seed_bytes) -> np.random.Generator:
 
 def pack_events(events: Sequence[Tuple[int, str]], agentview, wrist, *, seed, src_map=None, chunk_n: int = 20,
                 n_max: int = N_KF_MAX, n_detected: Optional[int] = None, world=None, has_world=None, obj_idx=None,
-                obj_pos_chunks=None, ee_pos_chunks=None, n_obj: Optional[int] = None) -> dict:
+                obj_pos_chunks=None, ee_pos_chunks=None, n_obj: Optional[int] = None, ee_events=None,
+                ee_pos_events=None) -> dict:
     """Fixed-size event block of one prompt (brief §6), numpy: steps / src_chunk / kind (n_max,) int64 (-1 = padding),
     valid (n_max,) bool, agentview / wrist (n_max, 3, H, W) float32 (the native frames of the first n_max events,
     decoded like the 1 Hz prompt frames, NO image transform; zeros = padding), seed (8,) uint8 (random controls),
@@ -1288,7 +1291,15 @@ def pack_events(events: Sequence[Tuple[int, str]], agentview, wrist, *, seed, sr
       obj_pos_chunks (n, n_obj, 3) float32, ee_pos_chunks (n, 3) float32   object / end-effector positions at the
                                      prompt's chunk frames (n = len(src_map)); NaN = unknown (chunk of another demo)
       n_obj (1,) int64               objects of the task (obj_names stay out of the block: dataset attribute / eval
-                                     trial record)                                                  # FABLE-REVIEW"""
+                                     trial record)                                                  # FABLE-REVIEW
+    v14 servo_z_at event (brief M11):
+      ee_events (n_max, 3) float32   the prompt demo's OWN full-rate proprioceptive ee_pos at each packed native event
+                                     step (rows aligned with `events`; ksp11.eval.keyframe_block(ee_pos=...)): the
+                                     same source class as the gripper width that detects the events - NOT a label.
+                                     PRESENT IN EVERY BLOCK (fixed layout): all NaN when not given, NaN on padding
+      ee_pos_events (n_max, 3) float32   the simulator labels' end effector at the same steps (NaN = unknown /
+                                     padding). TRAINING ONLY (a label field: the policy's 1e-3 check of ee_events)
+                                                                                                    # FABLE-REVIEW"""
     events = list(events)[:int(n_max)]
     E = len(events)
     av = np.asarray(agentview, np.float32)
@@ -1350,13 +1361,26 @@ def pack_events(events: Sequence[Tuple[int, str]], agentview, wrist, *, seed, sr
         out['n_obj'] = np.asarray([int(n_obj)], np.int64)
         if 'obj_pos_chunks' in out and out['obj_pos_chunks'].shape[1] != int(n_obj):
             raise ValueError(f"obj_pos_chunks has {out['obj_pos_chunks'].shape[1]} objects, n_obj = {n_obj}")
+    # v14 servo_z_at event (brief M11): ee_events always (NaN = not given / padding), ee_pos_events only when given
+    for name, arr in (('ee_events', ee_events), ('ee_pos_events', ee_pos_events)):
+        if arr is None and name == 'ee_pos_events':
+            continue
+        a = np.full((int(n_max), 3), np.nan, np.float32)
+        if arr is not None:
+            v = np.asarray(arr, np.float32)
+            v = v.reshape(0, 3) if v.size == 0 else v
+            if v.ndim != 2 or v.shape[-1] != 3 or len(v) < E:
+                raise ValueError(f'{name} shape {v.shape} for {E} events (expected (E, 3), rows aligned with the events)')
+            a[:E] = v[:E]
+        out[name] = a
     return out
 
 
 def unpack_events(block: dict, detail: bool = False) -> List:
     """[(step, kind)] of the valid entries of a (numpy) ksp11_kf block, in block order. detail True: one dict per
     valid event instead - step, kind, row (its block slot), has_world (None when the block has no world view field),
-    obj_idx (None when the block carries no labels; -1 = unknown)."""
+    obj_idx (None when the block carries no labels; -1 = unknown), v14 (brief M11) ee (the row's ee_events as 3 floats,
+    NaN when the block was built without ee_pos; None for a block without the field)."""
     steps = np.asarray(block['steps']).reshape(-1)
     kind = np.asarray(block['kind']).reshape(-1)
     valid = np.asarray(block['valid']).reshape(-1).astype(bool)
@@ -1366,9 +1390,78 @@ def unpack_events(block: dict, detail: bool = False) -> List:
     hw = None if hw is None else np.asarray(hw).reshape(-1).astype(bool)
     oi = block.get('obj_idx')
     oi = None if oi is None else np.asarray(oi).reshape(-1).astype(np.int64)
+    ee = block.get('ee_events')
+    ee = None if ee is None else np.asarray(ee, np.float64).reshape(-1, 3)
     return [dict(step=int(steps[j]), kind=KINDS[int(kind[j])], row=int(j),
-                 has_world=None if hw is None else bool(hw[j]), obj_idx=None if oi is None else int(oi[j]))
+                 has_world=None if hw is None else bool(hw[j]), obj_idx=None if oi is None else int(oi[j]),
+                 ee=None if ee is None else [float(x) for x in ee[j]])
             for j in np.flatnonzero(valid)]
+
+
+# ------------------------------------------------------------------------------------------------ v14 servo_z_at
+SERVO_Z_AT = ('chunk', 'event')        # encoder servo_z_at (brief M11): the height / 'corr' point of a native candidate
+
+
+def servo_cand_points(cands: Sequence[dict], prompt_ee, ee_events=None, rows=None, z_at: str = 'chunk'
+                      ) -> Tuple[np.ndarray, np.ndarray]:
+    """v14 (brief M11): the per-candidate point of the metric servo (C, 3) float64 - its z is the target plane's height
+    z_c, the whole point is the 'corr' knockout's target - and (C,) bool: the point is the event-step one. Candidate j:
+    under z_at 'event' and c['is_native']: ee_events[rows[c['event']]] (the prompt demo's own full-rate end effector AT
+    the key-state event step; rows = the block row of the e-th valid event, np.flatnonzero(block valid), as
+    policy._compile_keyframes' frames()); otherwise (a 1 Hz candidate, or z_at 'chunk'): prompt_ee[c['chunk']] (the
+    prompt's RAW obs ee_pos of the candidate's chunk = M10's rule bit for bit). prompt_ee (n, 3). Under 'event' a native
+    candidate without a finite ee_events row (a block built without ee_pos, or a row index outside it) is a ValueError
+    naming the candidate: never a silent fall back to the chunk height.                             # FABLE-REVIEW"""
+    if z_at not in SERVO_Z_AT:
+        raise ValueError(f'servo_z_at must be one of {SERVO_Z_AT}, got {z_at!r}')
+    pe = np.asarray(prompt_ee, np.float64).reshape(-1, 3)
+    ev = None if ee_events is None else np.asarray(ee_events, np.float64).reshape(-1, 3)
+    r = None if rows is None else np.asarray(rows, np.int64).reshape(-1)
+    C = len(cands)
+    pts = np.full((C, 3), np.nan, np.float64)
+    from_event = np.zeros(C, bool)
+    for j, c in enumerate(cands):
+        if z_at == 'event' and c['is_native']:
+            e = int(c['event'])
+            row = None if r is None or not 0 <= e < len(r) else int(r[e])
+            p = None if ev is None or row is None or not 0 <= row < len(ev) else ev[row]
+            if p is None or not np.isfinite(p).all():
+                raise ValueError(f"ksp11 servo_z_at event: native candidate {j} ({c['kind']} at source step {c['step']}, "
+                                 f'event {e}, block row {row}) has no finite ee_events row '
+                                 f'({"no ee_events field" if ev is None else "NaN" if p is not None else "no row"}): '
+                                 "the ksp11_kf block was built without the prompt demo's ee_pos (ksp11.eval."
+                                 'keyframe_block(ee_pos=...): training data.source_lowdim, evaluation accessor.lowdim)')
+            pts[j], from_event[j] = p, True
+        else:
+            ch = int(c['chunk'])
+            if not 0 <= ch < len(pe):
+                raise ValueError(f'ksp11 servo v14: candidate {j} chunk {ch} outside the prompt ee_pos ({len(pe)} chunks)')
+            pts[j] = pe[ch]
+    return pts, from_event
+
+
+def ee_events_label_err(ee_events, ee_pos_events, steps=None, tol: float = 1e-3) -> Optional[float]:
+    """v14 servo_z_at event, TRAINING check (brief M11; as policy._prompt_ee for the chunks): the block's ee_events (the
+    prompt demo's proprioception at the native event steps) against the labels' ee_pos_events (labels.ee_at at the same
+    stored steps), both (n_max, 3). Every row where both are finite must agree within tol (m) -> ValueError naming the
+    event row, its step and both values (the replay and the label file disagree at the event steps: check the data,
+    do not loosen tol). -> the largest |difference| (max-norm) over those rows, or None without one."""
+    a = np.asarray(ee_events, np.float64).reshape(-1, 3)
+    b = np.asarray(ee_pos_events, np.float64).reshape(-1, 3)
+    if a.shape != b.shape:
+        raise ValueError(f'ksp11 servo_z_at event: ee_events {a.shape} vs the labels\' ee_pos_events {b.shape}')
+    both = np.isfinite(a).all(-1) & np.isfinite(b).all(-1)
+    if not both.any():
+        return None
+    err = np.abs(a[both] - b[both]).max(-1)
+    worst = float(err.max())
+    if worst > float(tol):
+        i = int(np.flatnonzero(both)[int(np.argmax(err))])
+        st = None if steps is None else int(np.asarray(steps).reshape(-1)[i])
+        raise ValueError(f'ksp11 servo_z_at event: the prompt demo\'s ee_pos and the labels\' ee_pos_events differ by '
+                         f'{worst:.4g} m (> {tol}) at event row {i} (step {st}; ee_pos {a[i].round(4).tolist()}, labels '
+                         f'{b[i].round(4).tolist()}): the replay and the label file disagree at the event steps')
+    return worst
 
 
 __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 'N_KF_MAX', 'GRID_FULL', 'GRID_POOL',
@@ -1383,4 +1476,5 @@ __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 
            'aux_loss_np', 'FOURIER_FREQS', 'OFFSET_FEATURES', 'fourier2d_np', 'offset_features_np', 'transit_object',
            'candidate_objects', 'seed_from_uid', 'rng_from_seed', 'pack_events', 'unpack_events',
            'GATE_TARGET_RADIUS', 'SERVO_PER_KIND', 'SERVO_PHI_DIM', 'select_explicit_soft_np', 'selection_weights_np',
-           'gate_targets_np', 'gate_loss_np', 'servo_features_np', 'servo_coef_np']
+           'gate_targets_np', 'gate_loss_np', 'servo_features_np', 'servo_coef_np', 'SERVO_Z_AT', 'servo_cand_points',
+           'ee_events_label_err']

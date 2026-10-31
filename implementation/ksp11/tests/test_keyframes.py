@@ -684,6 +684,38 @@ def test_event_block_v11_1_world_and_label_fields():
     assert big['has_world'].all() and big['obj_idx'].tolist() == list(range(8))
 
 
+def test_pack_events_ee_events_field():
+    """v14 servo_z_at event (brief M11): ee_events (n_max, 3) float32 in EVERY block (all NaN when not given), the given
+    rows aligned with the events and truncated with them, NaN padding; ee_pos_events (the labels' copy) only when given;
+    too few rows / a wrong width are errors; every other field is unchanged by them."""
+    ev = [(70, 'grasp'), (165, 'release'), (225, 'grasp')]
+    av = np.random.default_rng(0).random((3, 3, 8, 8)).astype(np.float32)
+    seed = np.zeros(8, np.uint8)
+    old = KF.pack_events(ev, av, av, seed=seed, src_map=np.arange(5))
+    assert old['ee_events'].shape == (KF.N_KF_MAX, 3) and old['ee_events'].dtype == np.float32
+    assert np.isnan(old['ee_events']).all() and 'ee_pos_events' not in old
+    pts = np.arange(9, dtype=np.float64).reshape(3, 3) / 10.0
+    blk = KF.pack_events(ev, av, av, seed=seed, src_map=np.arange(5), ee_events=pts, ee_pos_events=pts + 1e-4)
+    assert np.allclose(blk['ee_events'][:3], pts) and np.isnan(blk['ee_events'][3:]).all()
+    assert blk['ee_pos_events'].shape == (KF.N_KF_MAX, 3) and np.isnan(blk['ee_pos_events'][3:]).all()
+    assert set(blk) == set(old) | {'ee_pos_events'}
+    assert all(np.array_equal(blk[k], old[k]) for k in old if k != 'ee_events')
+    assert np.isnan(np.asarray([d['ee'] for d in KF.unpack_events(old, detail=True)])).all()
+    assert np.allclose([d['ee'] for d in KF.unpack_events(blk, detail=True)], pts)
+    assert KF.unpack_events({k: v for k, v in blk.items() if k != 'ee_events'}, detail=True)[0]['ee'] is None
+    e0 = KF.pack_events([], np.zeros((1, 3, 4, 4)), np.zeros((1, 3, 4, 4)), seed=seed, ee_events=np.zeros((0, 3)))
+    assert np.isnan(e0['ee_events']).all()
+    for bad in (pts[:2], pts[:, :2]):
+        with pytest.raises(ValueError, match='ee_events'):
+            KF.pack_events(ev, av, av, seed=seed, ee_events=bad)
+    with pytest.raises(ValueError, match='ee_pos_events'):
+        KF.pack_events(ev, av, av, seed=seed, ee_pos_events=pts[:1])
+    many = [(20 * i, 'grasp' if i % 2 == 0 else 'release') for i in range(11)]
+    big = KF.pack_events(many, np.zeros((11, 3, 4, 4)), np.zeros((11, 3, 4, 4)), seed=seed,
+                         ee_events=np.arange(33, dtype=np.float64).reshape(11, 3))
+    assert np.array_equal(big['ee_events'], np.arange(24, dtype=np.float32).reshape(8, 3))
+
+
 def test_over_segmented_stage0_many_transit_runs_are_tolerated():
     """Stage 0 splits a prompt with a mid-carry pause into extra plateaus (executor, 2026-10-18): more transit runs than
     true events. Every run gives a start / end pair, frames stay unique, the count is reported, the budget decides."""
