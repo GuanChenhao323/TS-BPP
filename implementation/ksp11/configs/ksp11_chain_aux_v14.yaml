@@ -1,8 +1,8 @@
-# v14 screen (Fable 2026-10-30 after Screen F13, brief M10) = ksp11_chain with corr: learned_aux, kf_select: next,
-# servo_residual: on, servo_version: v14, servo_apply: input, z_source: off, matcher: off, corr_camera:
-# labels/cam_agentview.npz (= ksp11_chain_aux_v13 with servo_version: v14 and train servo_lr_scale: 1.0, BPP's
-# optimizer for the head; servo_dims xy, servo_rot learned, readout_offset off, gate_mode v11, obs_dropout 0.0 and train
-# servo_weight 1.0 stay at the pinned defaults).
+# v14 screen (Fable 2026-10-30 after Screen F13, brief M10; servo_z_at brief M11) = ksp11_chain with corr: learned_aux,
+# kf_select: next, servo_residual: on, servo_version: v14, servo_apply: input, z_source: off, matcher: off, corr_camera:
+# labels/cam_agentview.npz, servo_z_at: event (= ksp11_chain_aux_v13 with servo_version: v14, servo_z_at: event and
+# train servo_lr_scale: 1.0, BPP's optimizer for the head; servo_dims xy, servo_rot learned, readout_offset off,
+# gate_mode v11, obs_dropout 0.0 and train servo_weight 1.0 stay at the pinned defaults).
 # Why (Screen F13, docs/collaboration/results/K11_P1k_screen_F13.md): the v13 head regressed the full 10-dim normalised
 # chunk mean, where the gripper dim alone holds variance 4 x 0.478 x 0.522 = 0.998 ~ l_servo_const 1.015 - it learned
 # gripper width -> gripper command plus the normaliser's constant rot6d offsets, the xy servo stayed a rounding error
@@ -15,6 +15,12 @@
 # s_xy = g R(theta) u in RAW action units, times the action normaliser's linear scale; theta = one learned rotation of
 # the xy plane (servo_rot learned, zero-init: the camera -> controller frame calibration).
 # servo_dims xy: only action dims 0-1 are shifted (z 2, rot6d 3-8 and the gripper 9 never).
+# servo_z_at: event (brief M11) because the executor's geometry check on all 6 220 training demos
+# (docs/collaboration/results/K14_servo_geom.md) puts the far-row cosine of u vs the xy chunk mean at 0.578 with the
+# plane at the chunk's first-step height and at 0.667 with it at the key-state event step's (theta* ~ -1 deg, nothing
+# invalid): a grasp / release happens a few steps into its chunk while the arm still descends, so a native candidate's
+# plane height (and the 'corr' knockout's point) is the prompt demo's own full-rate ee_pos AT its event step (the
+# ksp11_kf block's ee_events: proprioception, not a label); the 1 Hz candidates keep their chunk's height.
 # L_servo = mean over the rows with a valid target of |s - mean_t a|^2 on the servo dims only; s enters as residual
 # diffusion (servo_apply input) as in v13. corr_camera is a RELATIVE placeholder: pass --corr-camera
 # $AUD/k11_labels/cam_agentview_chain.npz at preparation (the target point needs the camera; readout_offset stays off).
@@ -114,6 +120,10 @@ encoder:
   # action dims 0-1 (xyz: + dim 2), servo_rot learned = one learned rotation of its direction in the xy plane (off: none)
   servo_dims: xy
   servo_rot: learned
+  # v14 servo_z_at (brief M11; acts with servo_version v14 only): chunk = the target plane height / 'corr' point
+  # of a grasp / release candidate at the prompt's ee_pos of its chunk (M10) | event = the prompt demo's own
+  # full-rate ee_pos at the event step (the ksp11_kf block's ee_events)
+  servo_z_at: event
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed
