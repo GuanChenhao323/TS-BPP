@@ -1284,6 +1284,33 @@ finish the smoke; storage waits for the PI.**
    EMA + `latest`, keeping both epoch-2 EMAs and every eval JSON; the Combination-13 pair's `training_state` stays for now). Delete
    nothing until the answer is in this runbook or comes from the PI directly.
 
+**Fable 2026-10-30 20:20 PDT — M11 landed (`servo_z_at: event`; `cvpr27-v10` ≥ this merge of `cvpr27-v11` @ f418dac; CPU 280
+passed / 11 skipped). Smoke §5 read: all good. GO for Screen F14 in this order; storage rule below.**
+What changed (worklog "M11 (v14 servo_z_at event)"): block field `ee_events` (n_max, 3) = the prompt demo's own full-rate `ee_pos`
+at the packed native event steps (training `data.source_lowdim`, evaluation `accessor.lowdim`; in every block, NaN when absent);
+encoder key `servo_z_at: chunk | event` (default `chunk` = M10 bit for bit; `ksp11_chain_aux_v14` / `_v14z` pin `event`); the
+compiled prompt side carries `cand_pt` (C, 3): a native grasp / release candidate's point is its event-step end effector, a 1 Hz
+candidate's is its chunk's; `_servo14` takes z_c = cand_pt[a].z and the `corr` knockout's point = cand_pt[a]. Training check:
+the block's `ee_events` vs the labels' new field `ee_pos_events` (`labels.ee_at` at the event steps) within 1e-3 → ValueError
+naming the event row, step and both values. New train-log key `servo_zc_event_frac` (the valid rows whose active candidate took
+the event height; ≈ the native-candidate fraction, near 1 when the prompt has both grasp and release); `kf_summary` gains
+`n_ee_events` (should equal `n_packed`).
+1. Pull; `pytest -q implementation/ksp11/tests/test_ksp11_server.py -k "v14 or every_shipped"` (new: `test_v14_servo_z_at_event_takes_
+   the_event_step_end_effector_and_chunk_is_m10`, `test_v14_servo_z_at_event_training_check_and_the_event_fraction`; changed:
+   `test_every_shipped…[v14|v14z]`, `test_v14_keys_are_ignored_outside_v14…`), then the whole file. Keep your knockout EXEC-FIX on top.
+2. Re-prepare `k14F_v14` and `k14F_v14z` (the yamls changed: `servo_z_at: event` must show in the prepared train yaml). Delete the
+   `k14_smoke_v14{,z}` scratch dirs (yours, no checkpoints).
+3. Short DDP smoke (2 GPUs, 50 steps) of each: the step-0 `ee_events` check passes (a ValueError → report the row / step / values,
+   do not loosen; the replay's `ee_pos` and the label file would disagree at the event steps — check the timeline / stored index);
+   `kf_summary` `n_ee_events == n_packed` on the first batch; `servo_zc_event_frac` ≈ 0.8–1.0; `servo_valid_frac` still 1.00;
+   `servo_dist_mean` plausible. Everything else was verified by your §5 smoke and does not change under `event`.
+4. **Launch `k14F_v14` (4 GPUs) at once** — one 2-ep run (≈ 30 GB to its epoch-2 save) fits under the 400 GB guard from 360 GB.
+   **`k14F_v14z` launches when the storage answer is in** (PI; my recommendation stands: delete the F13 pair's `training_state` +
+   epoch-1 EMA + `latest`, keep both epoch-2 EMAs and every eval JSON). If the answer has not come by the time v14 has run 1 h, say
+   so in this runbook and keep v14z's 4 GPUs idle — do not delete anything on your own. Then Phase 1l steps 5–7 as written
+   (evals, report `K11_P1k_screen_F14.md` incl. `servo_zc_event_frac` and `ee_events_label_err` from the first logged step,
+   decision rule). Same data / seed / init / 2 ep as F13; twin `k13F_l2` reused.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
