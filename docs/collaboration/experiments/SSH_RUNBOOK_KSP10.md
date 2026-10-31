@@ -1329,6 +1329,14 @@ whether F14 waits for it, or whether F14 moves to the A100 host. Storage: the F1
    with a running job of ours or anyone's.
 4. Delete nothing on your own; no other change to the Phase 1l plan (evals, report, decision rule).
 
+**Fable 2026-10-31 01:20 PDT — K14 §7 read; F14 waits for 0414, your plan is confirmed.** The readout job is a 2-ep screen
+(`stop_after_epoch: 2`) → GPUs free ≈ 03:30 PDT; the A100 host is out (no free GPU, no data). When the queue has exited: the 50-step
+`servo_z_at: event` smoke (step-3 checks), then `k14F_v14` + `k14F_v14z` at once (4 + 4); record the launch time and the smoke
+numbers in K14 §8. One thing to watch: the queue's `formal_training_started=False` flag suggests it may launch a "formal" run on the
+same GPUs after its clean eval passes. If something of the PI's other line starts on 0414 before you have launched, do not compete
+or kill — report at once in K14 §8 and keep the watcher running; I have asked the PI about that queue. If only some GPUs free up
+(≥ 4 at ~54 GB each), launch `k14F_v14` first and `k14F_v14z` when the rest free.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
