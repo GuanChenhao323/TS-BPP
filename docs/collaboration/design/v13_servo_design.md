@@ -69,3 +69,39 @@ knockout servo；同机同批、单 seed（PI 决定）。判决：v13 在 8 或
 
 ## 5. 不再做的
 调 g 的初始化 / 学习率、调 dropout、改 Z 的输入、给 R 再加特征。
+
+## 6. 附录（Fable 2026-10-30 18:40 PDT）：Screen F13 的结果、v13 的死因、v14（度量伺服）
+
+### 6.1 F13 读数（`results/K11_P1k_screen_F13.md`，2 ep，seed 0，同机同批）
+v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；10 cm 5.8 / 10.0 vs 5.2 / 13.6；
+P2 17.4 vs 21.2；pause 43.6 vs 60.2；knockout servo 0.0（结构性：`servo_apply input` 下头输出的是残差，s 置零等于把每个动作平移掉 s）；knockout R 20.4（−24.2）。
+训练量：l_servo 0.425 ＜ l_servo_const 1.015 ＜ l_servo_zero 3.05；W_norm 2.1；servo_closed_frac 0.478；servo_closed_cmd_agree 0.92；servo_shift_rms 0.51；
+v13 的 l_diff 比孪生高 10–20 %。判据未达 → v13 进分析段。
+
+### 6.2 死因（我的判读，执行者的逐维拆分证实）
+BPP 的动作是 10 维（xyz 0–2、rot6d 3–8、夹爪 9），v13 让伺服头回归**全部 10 维**的归一化 chunk 均值：
+- 夹爪 ±1、闭合比例 0.478 → 夹爪维方差 4·0.478·0.522 = 0.998 ≈ l_servo_const 1.015：**九个运动维合起来只剩 ≤ 0.02 的可解释方差**。伺服头学到的是"夹爪宽度 → 夹爪命令"
+  （8 % 相位 ≠ 命令的帧留下 0.08·4 = 0.32）加归一化器的常数偏移（l_servo_zero − l_servo_const = 2.04 = ‖c‖²，两个 rot6d 维的 s 恒为 0.99）；xy 的 s 只有 0.08 / 0.10 rms——伺服在 xy 上是舍入误差。
+- clean −17：残差目标 a − s 在每次夹爪切换处跳 2，而切换恰在抓取瞬间，扩散头学残差比学原动作更难（l_diff +10–20 %）。
+- knockout R −24：头从 R 槽重建 s 以抵消它（R 被迫承重，但承的是"抵消伺服"，不是"何处"）。
+- 我 08:55 的 `servo_lr_scale` 前提错了（W_norm 2.1 是 ≈ 450 个参数的 Frobenius 范数，单参数位移到 2500 步已是 O(1)）；`k13F_v13b` 未启，键保留（默认 1.0，无副作用）。
+- e 的来源（标签 vs 相机）差 0.048 px → 训练 / 评测无 e 偏移；init_000 t=168 的规则选对了候选，m 落在酒瓶左侧是**对应失误**，不是选择失误。
+像素偏移 Δ → 动作方向这一步，v13 交给 MLP 从数据里学，数据里没有足够信号（运动维方差太小、相机投影非线性），所以"何处"从未进过动作。
+
+### 6.3 v14：把"何处 → 往哪走"做成几何，只学一个增益
+**目标点（几何，不学）。** 活动候选 a（选择规则与相位规则同 v13）的像素 m（归一化对应坐标）→ `corr_camera` 帧的竖直像素（`spatial.corr_to_px`，`ee_coords` 的精确逆）
+→ 用相机矩阵 P（`spatial.load_camera`，4×4）反投影到水平面 z = z_c，**z_c = 提示演示自身在该候选 chunk 的末端高度**（`prompt['obs']['ee_pos']`，提示里本来就带的本体感觉，训练 / 评测同源，非特权）。
+反投影是 (X, Y) 的 2×2 线性方程（`spatial.backproject_plane(px, z, P)`，float64；|det| < 1e-9、相机背后、离末端 > 1.5 m 视为无效）。
+**方向与距离。** d = X_target − ee_pos（当前行的本体感觉 ee_pos，与 `_ee_point` 相机分支同源），dist = ‖d_xy‖，dz = d_z，u = d_xy / √(dist² + ε²)；梯度仍经 m_soft 回到对应（不 detach），ee_pos 是数据。
+**增益头 `ServoHead14`**（`obs_encoder.ksp11_slow.servo14`）：φ(5) = [min(dist, 0.6), clamp(dz, ±0.6), κ_a, valid, grip_closed] → 32 GELU → 零初始化末层 → g（`servo_dims xy`）或 [g, s_z]（`servo_dims xyz`，v14z）；
+θ 一个零初始化标量，旋转 u（`servo_rot learned | off`，相机帧与控制器帧之间的一次性全局校准，不是外推风险）。s_xy = g·R(θ)u（原始单位）× 归一化器的线性 scale；其它维 s = 0。
+**损失** L_servo = 有效行上 ‖s − chunk 均值‖² **只在伺服维**；前置钩子（残差扩散）不变；无效行 s = 0、无损失。
+**knockout。** `servo`：s = 0（结构性，必掉，不做判据）；**新 `corr`**：目标点 := 提示演示自身在该候选 chunk 的 3D 末端位置（没有对应的"何处"，提示知道的何处）——这才是"对应是否承重"的对照。`R` 不变。
+**为什么这次能外推到 8–10 cm。** 方向由几何给出、与距离无关；MLP 只学标量增益（训练分布内 1–5 cm 的 dist 已覆盖 g 的输入范围，8–10 cm 被 min(dist, 0.6) 截在同一区间）；
+夹爪维不进损失、不进输出 → clean 不再付 −17 的残差代价；rot6d 的常数偏移不再被伺服头"学"走。
+**离线先验（`tools/ksp11/servo_feasibility.py geom`，CPU，分钟级）**：训练集上几何 u 与 xy chunk 均值的余弦按 dist 分箱（< 5 / 5–10 / 10–20 / > 20 cm）、开 / 闭相、最优全局旋转 θ*、无效反投影比例。
+远箱余弦 ≥ 0.6 → 开 GPU；≈ 0 → 帧 / 符号问题（报告，不调参）。
+
+### 6.4 Screen F14 判据（单 seed，同机同批，孪生 `k13F_l2` 复用、不重训）
+v14（xy）与 v14z（xyz）各 4 GPU，同 F13 的数据 / seed / 初始化 / 2 ep。过线：8 或 10 cm 任一模式 ≥ L2 + 5 **且** clean ≥ L2 − 2 **且** (v14 − knockout corr) 在 8 cm ≥ 5 → 7 ep（11-02/03 出）；
+机制自检（训练末）：servo_cos_far > 0.5、servo_ratio_far ≥ 0.5。两版都不过 → D 到此为止：主方法 L2-aug + 关键状态对应与增广，v13 / v14 / F13 / F14 进分析段（"显式何处定位对但不承重"的证据链 A–F）。
