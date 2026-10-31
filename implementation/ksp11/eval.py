@@ -26,6 +26,12 @@ The ksp11_kf key-frame block (ksp11.keyframes.pack_events; contract with ksp11.p
     obj_idx / obj_pos_chunks / ee_pos_chunks / n_obj   TRAINING ONLY (keyframe_block(labels=...)): simulator labels
               (tools/ksp11/labels.py) of the prompt demo; evaluation never puts them in the block (assert_no_label_inputs)
               - eval_run's --ksp11-labels writes them to the trial record only (label_record)
+    v14 servo_z_at event (brief M11): ee_events (8, 3) float32 = the prompt demo's OWN full-rate proprioceptive ee_pos
+              (obs `ee_pos`, EE_KEY) at the packed native event steps - keyframe_block(ee_pos=(T, 3)): training
+              ksp11.data.source_lowdim(sampler, task_idx, EE_KEY), evaluation accessor.lowdim(EE_KEY) (the same
+              logical timeline as the width that detects the events); present in every block (all NaN without ee_pos).
+              Not a label. ee_pos_events (8, 3): the labels' ee at those steps, TRAINING ONLY (LABEL_FIELDS: the
+              encoder's 1e-3 check)
 Pure (numpy; CPU tests): source_events, source_chunk_map, keyframe_block, world_like_prompt, label_fields, kf_summary,
 SourceAccessor, attach_keyframes, prompt_chunk_frames, label_record, assert_no_label_inputs, labels_module,
 choose_state_key, check_target. Server (lazy torch / LIBERO imports): peek_checkpoint, make_engine (the ksp10 engine =
@@ -61,10 +67,12 @@ except ImportError as _exc:
 
 KF_META = 'ksp11_kf'                    # prompt metadata key of the block (= ksp11.policy.KF_META)
 WIDTH_KEY = 'gripper_states'            # BPP LIBERO shape_meta obs key: finger qpos [x, -y] (robot0_gripper_qpos)
+EE_KEY = 'ee_pos'                       # v14 (brief M11): the proprioceptive end effector (= ksp11.policy.EE_KEY)
 WORLD_KEY = 'agentview_rgb'             # = ksp11 config world_key (ksp9) default
 WRIST_KEY = 'eye_in_hand_rgb'           # = ksp11 config ego_key (ksp10) default = KSP11ObsEncoder.wrist_key
 STATE_KEYS = ('ema_model', 'model')
-LABEL_FIELDS = ('obj_idx', 'obj_pos_chunks', 'ee_pos_chunks', 'n_obj')      # block fields from simulator labels
+LABEL_FIELDS = ('obj_idx', 'obj_pos_chunks', 'ee_pos_chunks', 'n_obj',     # block fields from simulator labels
+                'ee_pos_events')                                            # (v14 brief M11: the ee_events check)
 CORR_PREFIX = 'ksp11_corr'              # training batch keys ksp11_corr_px / ksp11_corr_vis (ksp11.data)
 EE_PREFIX = 'ksp11_ee_'                 # v11.2 training batch keys ksp11_ee_px / ksp11_ee_vis (ksp11.data)  # FABLE-REVIEW
 LABELS_FILE = Path(__file__).resolve().parents[2] / 'tools' / 'ksp11' / 'labels.py'
@@ -258,16 +266,19 @@ def default_chunk_frames(n: Optional[int], src_map=None, chunk_n: int = 20) -> O
 
 
 def label_fields(labels, steps, chunk_frames=None, src_map=None, label_index: Optional[Callable] = None) -> dict:
-    """Block label fields of one prompt demo (keyframes.pack_events: obj_idx, obj_pos_chunks, ee_pos_chunks, n_obj).
-    labels: its tools/ksp11/labels.DemoLabels (nearest_at / pos_at / ee_at / n_obj, STORED frames); steps (E,) the
-    native event steps; chunk_frames (n,) the logical frame of every prompt chunk's shown image (-1 = unknown) with
-    src_map < 0 marking chunks of another demo (NaN rows); label_index(logical frames) -> stored frames (the dataset's
-    logical -> stored map; identity at evaluation). obj_idx = the object nearest the end effector at the event step.
-    A step outside the label file raises (labels and replay disagree on the demo length).            # FABLE-REVIEW"""
+    """Block label fields of one prompt demo (keyframes.pack_events: obj_idx, obj_pos_chunks, ee_pos_chunks, n_obj;
+    v14 brief M11: ee_pos_events). labels: its tools/ksp11/labels.DemoLabels (nearest_at / pos_at / ee_at / n_obj,
+    STORED frames); steps (E,) the native event steps; chunk_frames (n,) the logical frame of every prompt chunk's shown
+    image (-1 = unknown) with src_map < 0 marking chunks of another demo (NaN rows); label_index(logical frames) ->
+    stored frames (the dataset's logical -> stored map; identity at evaluation). obj_idx = the object nearest the end
+    effector at the event step; ee_pos_events (E, 3) float32 = labels.ee_at(label_index(steps)) (TRAINING ONLY: the
+    encoder checks the block's ee_events against it). A step outside the label file raises (labels and replay disagree
+    on the demo length).                                                                              # FABLE-REVIEW"""
     idx = (lambda f: np.asarray(f, np.int64)) if label_index is None else label_index
     st = np.asarray(steps, np.int64).reshape(-1)
     sst = np.asarray(idx(st), np.int64).reshape(-1) if len(st) else st
-    out = dict(obj_idx=np.asarray([labels.nearest_at(int(s)) for s in sst], np.int64), n_obj=int(labels.n_obj))
+    out = dict(obj_idx=np.asarray([labels.nearest_at(int(s)) for s in sst], np.int64), n_obj=int(labels.n_obj),
+               ee_pos_events=np.asarray(labels.ee_at(sst), np.float32).reshape(-1, 3))
     if chunk_frames is None:
         return out
     cf = np.asarray(chunk_frames, np.int64).reshape(-1)
@@ -291,7 +302,7 @@ def keyframe_block(qpos, read_frames: Callable, *, delta: float, seed, src_map=N
                    n_max: int = KF.N_KF_MAX, world_key: str = WORLD_KEY, wrist_key: str = WRIST_KEY,
                    read_wrist: bool = True, frame_shape: Sequence[int] = (3, 224, 224), command=None,
                    read_world: Optional[Callable] = None, labels=None, label_index: Optional[Callable] = None,
-                   chunk_frames=None, events: Optional[dict] = None) -> dict:
+                   chunk_frames=None, events: Optional[dict] = None, ee_pos=None) -> dict:
     """The ksp11_kf block of one prompt (numpy, keyframes.pack_events): events of the source demo (source_events), the
     native frames of the first n_max of them via read_frames(steps (E,) int64, keys) -> {key: (E, 3, H, W) float32}
     (the caller's reader = the prompt frames' own source and decode), seed bytes, src_map, n_events = all detected.
@@ -304,7 +315,11 @@ def keyframe_block(qpos, read_frames: Callable, *, delta: float, seed, src_map=N
     encoder config; training: the workspace data config, evaluation: attach_keyframes); None = EVENTS_V110 (the
     pre-v11.1b events: a caller that passes no rule gets the old events, and a v11_1 encoder refuses them loudly).
     Every block records it: event_rule (4,) float64 = keyframes.event_rule_record(rule, delta, open_frac, min_dwell);
-    the encoder refuses a block whose record is not its own rule.                                   # FABLE-REVIEW"""
+    the encoder refuses a block whose record is not its own rule.                                   # FABLE-REVIEW
+    v14 servo_z_at event (brief M11): ee_pos = the source demo's full-rate proprioceptive end effector (T, 3) on the
+    timeline of qpos (training: data.source_lowdim(..., EE_KEY), evaluation: accessor.lowdim(EE_KEY)) -> ee_events[i] =
+    ee_pos[steps[i]] for the packed events (a step outside the array raises IndexError, as the labels do); None ->
+    ee_events all NaN (the field is in every block)."""
     ev = events_dict(events)
     events = source_events(qpos, delta, rule=ev['rule'], open_frac=ev['open_frac'], min_dwell=ev['min_dwell'],
                            command=command)
@@ -321,13 +336,24 @@ def keyframe_block(qpos, read_frames: Callable, *, delta: float, seed, src_map=N
         # no event: one zero row only carries the frame shape into pack_events (it reads no row without events)
         av = wr = np.zeros((1,) + tuple(int(x) for x in frame_shape), np.float32)
     world, has_world = world_frames(read_world, steps, av.shape[1:])
+    ee_ev = None
+    if ee_pos is not None:                       # v14 (brief M11): the demo's own proprioception at the event steps
+        ep = np.asarray(ee_pos, np.float64)
+        ep = ep.reshape(len(ep), -1) if ep.ndim else ep
+        if ep.ndim != 2 or ep.shape[1] != 3:
+            raise ValueError(f'ksp11 keyframe_block: ee_pos {np.asarray(ee_pos).shape} (expected the full-rate (T, 3))')
+        if len(steps) and (int(steps.min()) < 0 or int(steps.max()) >= len(ep)):
+            raise IndexError(f'ksp11 keyframe_block: ee_pos has T = {len(ep)} steps; event step(s) '
+                             f'{steps[(steps < 0) | (steps >= len(ep))].tolist()} requested (ee_pos and the gripper '
+                             'width disagree on the demo length)')
+        ee_ev = ep[steps]
     lab = {}
     if labels is not None:
         n = None if src_map is None else len(np.asarray(src_map).reshape(-1))
         cf = chunk_frames if chunk_frames is not None else default_chunk_frames(n, src_map, chunk_n)
         lab = label_fields(labels, steps, cf, src_map, label_index)
     blk = KF.pack_events(use, av, wr, seed=seed, src_map=src_map, chunk_n=int(chunk_n), n_max=int(n_max),
-                         n_detected=len(events), world=world, has_world=has_world, **lab)
+                         n_detected=len(events), world=world, has_world=has_world, ee_events=ee_ev, **lab)
     blk['event_rule'] = KF.event_rule_record(ev['rule'], float(delta), ev['open_frac'], ev['min_dwell'])
     return blk
 
@@ -335,7 +361,8 @@ def keyframe_block(qpos, read_frames: Callable, *, delta: float, seed, src_map=N
 def kf_summary(blk: dict) -> dict:
     """JSON record of a ksp11_kf block (numpy or torch, with or without a leading batch dim): detected and packed event
     counts, (step, kind) and source chunk of the packed events, whether src_map is the identity, the seed (hex); v11.1:
-    has_world per packed event + n_has_world, obj_idx per packed event and n_obj when the block carries them."""
+    has_world per packed event + n_has_world, obj_idx per packed event and n_obj when the block carries them; v14 (brief
+    M11) n_ee_events = the packed events with a finite ee_events row (the block's own proprioception)."""
     b = {k: _numpy(v) for k, v in blk.items() if k not in ('agentview', 'wrist', 'agentview_world')}
     ev = KF.unpack_events(b)
     valid = np.asarray(b['valid']).reshape(-1).astype(bool)
@@ -355,6 +382,9 @@ def kf_summary(blk: dict) -> dict:
         out['obj_idx'] = [int(x) for x in np.asarray(b['obj_idx']).reshape(-1)[valid]]
     if b.get('n_obj') is not None:
         out['n_obj'] = int(np.asarray(b['n_obj']).reshape(-1)[0])
+    if b.get('ee_events') is not None:                                  # v14 (brief M11)
+        ee = np.asarray(b['ee_events'], np.float64).reshape(-1, 3)[valid]
+        out['n_ee_events'] = int(np.isfinite(ee).all(-1).sum())
     if b.get('event_rule') is not None:                                 # v11.1b: the rule the events were detected with
         r = np.asarray(b['event_rule'], np.float64).reshape(-1)
         out['event_rule'] = dict(rule=KF.EVENT_RULES[int(r[0])], delta=float(r[1]), open_frac=float(r[2]),
@@ -383,6 +413,18 @@ class SourceAccessor:
 
 def source_accessor(psource, prompt_index: int) -> SourceAccessor:
     return SourceAccessor(psource, prompt_index)
+
+
+def _accessor_lowdim(accessor, key: str) -> Optional[np.ndarray]:
+    """The accessor's full-rate low-dim obs `key` (lowdim(key)), or None when it has no lowdim / no such key (KeyError)."""
+    low = getattr(accessor, 'lowdim', None)
+    if not callable(low):
+        return None
+    try:
+        v = low(key)
+    except KeyError:
+        return None
+    return None if v is None else np.asarray(v)
 
 
 def _accessor_gripper(accessor, width_key: str):
@@ -430,7 +472,9 @@ def attach_keyframes(prompt_dict: dict, accessor, *, chunk_n: int, delta: float,
     carries simulator labels at evaluation (eval_run records them separately: label_record).
     v11.1b events: the gripper-event rule dict(rule, open_frac, min_dwell) = ksp11.config.event_config(encoder config);
     None (tools/ksp/eval_run.py passes none) = the rule make_engine registered from the evaluated policy (eval_events),
-    so training and evaluation detect events with one rule; the block records it (event_rule)."""
+    so training and evaluation detect events with one rule; the block records it (event_rule).
+    v14 (brief M11): ee_events from accessor.lowdim(EE_KEY) (the prompt demo's own full-rate ee_pos; all NaN when the
+    accessor has no lowdim or no such key - a servo_z_at event encoder then refuses the block)."""
     uid = prompt_uid if prompt_uid is not None else getattr(accessor, 'episode_uid', None)
     if uid is None:
         raise ValueError('attach_keyframes needs the prompt episode uid (seed of the random control candidates)')
@@ -444,6 +488,7 @@ def attach_keyframes(prompt_dict: dict, accessor, *, chunk_n: int, delta: float,
     n = shape[-4]
     src = source_chunk_map(n, transform_cp, chunk_n)
     qpos, command = _accessor_gripper(accessor, width_key)
+    ee_pos = _accessor_lowdim(accessor, EE_KEY)
 
     def read(steps, keys):
         got = accessor.get(np.asarray(steps, np.int64))
@@ -458,7 +503,7 @@ def attach_keyframes(prompt_dict: dict, accessor, *, chunk_n: int, delta: float,
     blk = keyframe_block(qpos, read, delta=delta, seed=block_seed(None, uid), src_map=src, chunk_n=chunk_n,
                          n_max=n_max, world_key=world_key, wrist_key=wrist_key, read_wrist=read_wrist,
                          frame_shape=shape[-3:], command=command, read_world=None if read_world is None else read_w,
-                         events=eval_events(events))
+                         events=eval_events(events), ee_pos=ee_pos)
     out = dict(prompt_dict)
     out['metadata'] = dict(prompt_dict.get('metadata') or {}, **{KF_META: _like(blk, ref)})
     return out
@@ -594,7 +639,7 @@ def make_engine(runner, policy, **kwargs):
     return engine
 
 
-__all__ = ['KF_META', 'WIDTH_KEY', 'WORLD_KEY', 'WRIST_KEY', 'LABEL_FIELDS', 'CORR_PREFIX', 'EE_PREFIX', 'warn_once',
+__all__ = ['KF_META', 'WIDTH_KEY', 'EE_KEY', 'WORLD_KEY', 'WRIST_KEY', 'LABEL_FIELDS', 'CORR_PREFIX', 'EE_PREFIX', 'warn_once',
            'labels_module', 'source_events', 'EVENTS_V110', 'events_dict', 'set_eval_events', 'eval_events',
            'block_seed', 'source_chunk_map', 'resize_bilinear', 'world_like_prompt',
            'world_frames', 'default_chunk_frames', 'label_fields', 'keyframe_block', 'kf_summary', 'SourceAccessor',

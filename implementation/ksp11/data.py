@@ -33,7 +33,12 @@ as the evaluation side (ksp11.eval.attach_keyframes), so training and evaluation
     obj_idx (8,) / obj_pos_chunks (n, n_obj, 3) / ee_pos_chunks (n, 3) / n_obj (1,)   of the prompt demo: the object
                                            nearest the end effector at each event step; positions at the prompt's chunk
                                            frames (ksp9 _prompt's logical frames of the shown images, so augmented prompts
-                                           stay aligned), logical -> stored through the world / mask reader's map
+                                           stay aligned), logical -> stored through the world / mask reader's map;
+                                           v14 (brief M11) ee_pos_events (8, 3) = the labels' ee at the event steps
+    v14 servo_z_at event (brief M11): ee_events (8, 3) float32   the prompt demo's own full-rate proprioceptive ee_pos
+                                           (replay key `ee_pos` via source_lowdim, the same logical timeline as the
+                                           width) at the packed event steps; all NaN when the replay has no ee_pos.
+                                           In every block (with or without labels)
 Batch additions with labels_root (per QUERY row, the R1 rows of ksp9_query):
     ksp11_corr_px  (B, n_obj_max, 2) float32   agentview pixel (u col, v row, upright 256 frame) of every object at the
                                                row's LAST current frame (logical t + query_frame_offset, clamped to the
@@ -71,7 +76,7 @@ import numpy as np
 
 from . import config as C
 from . import keyframes as KF
-from .eval import KF_META, WIDTH_KEY, block_seed, keyframe_block, labels_module
+from .eval import EE_KEY, KF_META, WIDTH_KEY, block_seed, keyframe_block, labels_module
 
 try:                                    # server: torch + behavior_prompting (the dataset class below)
     from ksp9.data import KSP9CrossEpisodeBatchedByTaskDataset as _KSP9Dataset
@@ -265,7 +270,8 @@ def training_keyframes(ds, prompt: dict, prompt_index: int, rng: Optional[np.ran
     v11.1: world_reader.read(uid, logical steps) -> (E, 3, h, w) upright uint8 (ksp9.data.WorldImageReader; None = no
     world view); labels = the prompt demo's tools/ksp11/labels.DemoLabels (None = no label fields); stored(uid, logical)
     -> stored frames (the reader's map; identity when None) indexes the label arrays. obj_pos_chunks / ee_pos_chunks
-    are sampled at `frames` (the shown image of each chunk), not at src_map * chunk_n.             # FABLE-REVIEW"""
+    are sampled at `frames` (the shown image of each chunk), not at src_map * chunk_n.             # FABLE-REVIEW
+    v14 (brief M11): ee_events = source_lowdim(sampler, task_idx, EE_KEY) at the event steps (None -> NaN rows)."""
     c = ds.cfg11
     sampler = ds.prompt_dataset.sampler
     task_idx = int(ds._prompt_indices[int(prompt_index)])
@@ -281,6 +287,7 @@ def training_keyframes(ds, prompt: dict, prompt_index: int, rng: Optional[np.ran
     uid = prompt_episode_uid(ds, prompt_index)
     qpos = source_lowdim(sampler, task_idx, WIDTH_KEY)
     command = None if qpos is not None else source_command(sampler, task_idx)   # spec §1.2 no-width fallback
+    ee_pos = source_lowdim(sampler, task_idx, EE_KEY)        # v14 (brief M11): block ee_events (None: no such key)
 
     def read(steps, keys: Sequence[str]) -> Dict[str, np.ndarray]:
         raw = native_raw_frames(sampler, task_idx, steps)
@@ -295,7 +302,7 @@ def training_keyframes(ds, prompt: dict, prompt_index: int, rng: Optional[np.ran
                           wrist_key=c['wrist_key'], read_wrist=c['kf_wrist'] != 'none',
                           frame_shape=tuple(int(x) for x in ref.shape[-3:]), command=command, read_world=read_world,
                           labels=labels, label_index=label_index, chunk_frames=None if frames is None else _np1(frames),
-                          events=C.event_config(c))
+                          events=C.event_config(c), ee_pos=ee_pos)
 
 
 def query_rows(ds, query_index) -> np.ndarray:
@@ -424,8 +431,8 @@ if _KSP9Dataset is not None:
                                             f'under {root} (e.g. {missing[:3]}); tools/ksp11/labels.py check')
                 self._ksp11_root = str(root)
                 print(f'KSP11Dataset: simulator labels from {root} ({len(uids)} episodes): block obj_idx / '
-                      f'obj_pos_chunks / ee_pos_chunks / n_obj, batch {CORR_PX} / {CORR_VIS} / {CORR_PX_DST} / '
-                      f'{CORR_VIS_DST}', flush=True)
+                      f'obj_pos_chunks / ee_pos_chunks / n_obj / ee_pos_events, batch {CORR_PX} / {CORR_VIS} / '
+                      f'{CORR_PX_DST} / {CORR_VIS_DST}', flush=True)
             elif root is not None:
                 _loud(f'KSP11Dataset: labels_root {root} ignored (slow off)')                    # FABLE-REVIEW
 

@@ -107,7 +107,10 @@ def test_width_events_pack_unpack_round_trip():
                            frame_shape=(3, H, W))
     assert reads == [([60, 150, 230], ('agentview_rgb', 'eye_in_hand_rgb'))]   # one read, both cameras
     assert set(blk) == {'steps', 'src_chunk', 'kind', 'valid', 'agentview', 'wrist', 'seed', 'n_events', 'src_map',
-                        'agentview_world', 'has_world', 'event_rule'}    # v11.1: world view; v11.1b: the event rule
+                        'agentview_world', 'has_world', 'event_rule',    # v11.1: world view; v11.1b: the event rule
+                        'ee_events'}                                     # v14 (brief M11): in every block, NaN here
+    assert blk['ee_events'].shape == (KF.N_KF_MAX, 3) and blk['ee_events'].dtype == np.float32
+    assert np.isnan(blk['ee_events']).all()                              # built without ee_pos
     assert np.array_equal(blk['event_rule'], KF.event_rule_record('v11_0', 0.01, 0.5, 10))     # events=None: v11_0
     assert not blk['has_world'].any() and not blk['agentview_world'].any()  # no reader: zeros / False
     assert blk['agentview_world'].shape == blk['agentview'].shape and blk['has_world'].dtype == bool
@@ -362,6 +365,65 @@ def test_keyframe_block_label_fields_and_summary(tmp_path):
     with pytest.raises(IndexError, match='T = 100'):
         E.keyframe_block(q, read, delta=0.01, seed=np.zeros(8, np.uint8), src_map=src, frame_shape=(3, H, W),
                          labels=LB.LabelStore(tmp_path).load(short))
+
+
+def demo_ee(T=300):
+    """A full-rate proprioceptive ee_pos (T, 3) whose rows name their step."""
+    t = np.arange(T, dtype=np.float64)
+    return np.stack([0.001 * t, 0.5 - 0.0005 * t, 0.9 + 0.0002 * t], 1)
+
+
+def test_keyframe_block_ee_events_are_the_demo_proprioception_at_the_event_steps(tmp_path):
+    """v14 servo_z_at event (brief M11): keyframe_block(ee_pos=(T, 3)) -> ee_events (8, 3) float32 = ee_pos at the
+    packed event steps, NaN on the padding; without ee_pos all NaN (the field is in every block) and every other field
+    identical; a step outside ee_pos raises (IndexError, as the labels do), a wrong shape is a ValueError; ee_events is
+    NOT a label field (the evaluation guard accepts it), ee_pos_events (the labels' ee at the STORED event steps) is;
+    kf_summary counts the finite rows; unpack_events(detail=True) exposes them; a replay holding the labels' ee agrees
+    exactly (keyframes.ee_events_label_err 0) and one off by 1 cm at one event is refused naming that row and step."""
+    q = qpos_of(width_profile())
+
+    def read(steps, keys):
+        return {k: np.stack([coded(int(s), c) for s in steps]) for c, k in enumerate(keys)}
+    kw = dict(delta=0.01, seed=np.zeros(8, np.uint8), src_map=np.arange(15), frame_shape=(3, H, W))
+    ee, steps = demo_ee(), [s for s, _ in EVENTS]
+    blk = E.keyframe_block(q, read, ee_pos=ee, **kw)
+    assert blk['ee_events'].shape == (KF.N_KF_MAX, 3) and blk['ee_events'].dtype == np.float32
+    assert np.array_equal(blk['ee_events'][:3], ee[steps].astype(np.float32)) and np.isnan(blk['ee_events'][3:]).all()
+    no = E.keyframe_block(q, read, **kw)
+    assert np.isnan(no['ee_events']).all() and set(no) == set(blk)
+    assert all(np.array_equal(no[k], blk[k]) for k in no if k != 'ee_events')        # every other field unchanged
+    with pytest.raises(IndexError, match='T = 200'):
+        E.keyframe_block(q, read, ee_pos=ee[:200], **kw)                               # event 230 outside
+    with pytest.raises(ValueError, match='ee_pos'):
+        E.keyframe_block(q, read, ee_pos=ee[:, :2], **kw)
+    flat = E.keyframe_block(np.full(50, 0.08), read, ee_pos=ee[:50], delta=0.01, seed=np.zeros(8, np.uint8),
+                            frame_shape=(3, H, W))
+    assert not flat['valid'].any() and np.isnan(flat['ee_events']).all()
+    assert 'ee_events' not in E.LABEL_FIELDS and 'ee_pos_events' in E.LABEL_FIELDS
+    E.assert_no_label_inputs({'metadata': {E.KF_META: blk}})                           # proprioception, not a label
+    assert E.kf_summary(blk)['n_ee_events'] == 3 and E.kf_summary(no)['n_ee_events'] == 0
+    det = KF.unpack_events(blk, detail=True)
+    assert np.allclose(np.asarray([d['ee'] for d in det]), ee[steps], atol=1e-6)
+    # training with labels: ee_pos_events = labels.ee_at(label_index(steps)) (stored = logical + 1 here)
+    uid = 'task::demo_1'
+    write_labels(tmp_path, uid)
+    lab = LB.LabelStore(tmp_path).load(uid)
+
+    def stored(f):
+        return np.asarray(f, np.int64) + 1
+    rep = lab.ee_pos[np.arange(300) + 1]                     # a replay that holds the labels' end effector
+    bl = E.keyframe_block(q, read, ee_pos=rep, labels=lab, label_index=stored, **kw)
+    assert bl['ee_pos_events'].shape == (KF.N_KF_MAX, 3) and bl['ee_pos_events'].dtype == np.float32
+    assert np.array_equal(bl['ee_pos_events'][:3], lab.ee_at(np.asarray(steps) + 1))
+    assert np.isnan(bl['ee_pos_events'][3:]).all() and np.array_equal(bl['ee_events'][:3], bl['ee_pos_events'][:3])
+    assert KF.ee_events_label_err(bl['ee_events'], bl['ee_pos_events'], bl['steps']) == 0.0
+    with pytest.raises(AssertionError, match='ee_pos_events'):
+        E.assert_no_label_inputs({'metadata': {E.KF_META: bl}})
+    rep2 = rep.copy()
+    rep2[150] += 0.01                                        # 1 cm off at the release step only
+    off = E.keyframe_block(q, read, ee_pos=rep2, labels=lab, label_index=stored, **kw)
+    with pytest.raises(ValueError, match=r'event row 1 \(step 150'):
+        KF.ee_events_label_err(off['ee_events'], off['ee_pos_events'], off['steps'])
 
 
 # ------------------------------------------------------------------------------------------------ tools/ksp11/labels.py
@@ -741,6 +803,54 @@ def test_source_accessor_wraps_prompt_source():
     assert sa.episode_uid == 'ep_4' and sa.get == acc.get and sa.lowdim('gripper_states') is acc.q
     blk = E.attach_keyframes(eval_prompt(15), sa, chunk_n=20, delta=0.01)['metadata'][E.KF_META]
     assert np.array_equal(blk['seed'], KF.seed_from_uid('ep_4')) and KF.unpack_events(blk) == EVENTS
+    assert np.isnan(blk['ee_events']).all()                  # v14 (brief M11): this source has no ee_pos -> NaN
+
+
+class EEAccessor(FakeAccessor):
+    """FakeAccessor whose lowdim also serves the full-rate proprioceptive ee_pos (ksp11.eval.EE_KEY)."""
+
+    def __init__(self, ee, **kw):
+        super().__init__(**kw)
+        self.ee = ee
+
+    def lowdim(self, key):
+        return self.ee if key == E.EE_KEY else super().lowdim(key)
+
+
+def test_attach_keyframes_ee_events_from_the_accessor_lowdim():
+    """v14 servo_z_at event (brief M11), evaluation: attach_keyframes reads accessor.lowdim(EE_KEY) (through
+    SourceAccessor: PromptSource.raw_lowdim, the same logical timeline as the width) -> ee_events at the event steps;
+    an accessor without that key (KeyError) or without lowdim -> NaN rows; never a label field (assert_no_label_inputs)."""
+    ev = C.event_config(C.resolve({}))
+    ee = demo_ee()
+    acc = EEAccessor(ee)
+
+    class FakeSource:                                        # ksp.eval.libero_rollout.PromptSource API
+        def accessor(self, i):
+            return acc.get
+
+        def raw_lowdim(self, i, key):
+            return acc.lowdim(key)
+
+        def raw_actions(self, i):
+            return acc.acts
+
+        def episode_uid(self, i):
+            return 'ep_2'
+    assert E.EE_KEY == 'ee_pos'
+    for a in (acc, E.source_accessor(FakeSource(), 2)):
+        out = E.attach_keyframes(eval_prompt(15), a, chunk_n=20, delta=0.01, prompt_uid='x', events=ev)
+        E.assert_no_label_inputs(out)
+        blk = out['metadata'][E.KF_META]
+        assert KF.unpack_events(blk) == EVENTS
+        assert np.array_equal(blk['ee_events'][:3], ee[[s for s, _ in EVENTS]].astype(np.float32))
+        assert np.isnan(blk['ee_events'][3:]).all()
+    plain = E.attach_keyframes(eval_prompt(15), FakeAccessor(), chunk_n=20, delta=0.01, prompt_uid='x', events=ev)
+    assert np.isnan(plain['metadata'][E.KF_META]['ee_events']).all()
+    bare = SimpleNamespace(get=acc.get, raw_actions=acc.raw_actions, episode_uid='u')       # no lowdim at all
+    with pytest.warns(UserWarning, match='commanded gripper'):
+        nb = E.attach_keyframes(eval_prompt(15), bare, chunk_n=20, delta=0.01, events=ev)['metadata'][E.KF_META]
+    assert nb['valid'].sum() == 3 and np.isnan(nb['ee_events']).all()
 
 
 # ------------------------------------------------------------------------------------------------ seeds
@@ -795,8 +905,8 @@ class FakeSampler:
         assert not downsample_obs_by_chunk and not multi_step
         idx = np.asarray(data_idx, np.int64)
         self.read.append(idx.tolist())
-        keys = ([] if self.ignore_rgb_is_applied else self.rgb_keys) + ['ee_pos'] + \
-            (['gripper_states'] if 'gripper_states' in self.prepared_replay_buffer else [])
+        keys = ([] if self.ignore_rgb_is_applied else self.rgb_keys) + \
+            [k for k in ('ee_pos', 'gripper_states') if k in self.prepared_replay_buffer]
         return {'obs': {k: self.prepared_replay_buffer[k][idx] for k in keys},
                 'action': self.prepared_replay_buffer['action'][idx]}
 
@@ -863,6 +973,31 @@ def test_training_keyframes_native_frames_decode_and_seed():
     # segment 0 has no gripper event: an empty block of the prompt's frame shape
     e = D.training_keyframes(ds, train_prompt(6), 1, None)
     assert not e['valid'].any() and e['agentview'].shape == (8, 3, H, W) and int(e['n_events'][0]) == 0
+
+
+def test_training_keyframes_ee_events_from_the_source_replay():
+    """v14 servo_z_at event (brief M11), training: ee_events = data.source_lowdim(sampler, task_idx, EE_KEY) (the prompt
+    demo's own full-rate replay ee_pos, its segment's logical timeline) at the packed event steps - also under a tempo
+    augmentation (still the SOURCE steps); a replay without ee_pos -> NaN rows, every other field unchanged."""
+    ds = fake_ds()
+    s = ds.prompt_dataset.sampler
+    N = len(s.prepared_replay_buffer['ee_pos'])
+    s.prepared_replay_buffer['ee_pos'] = demo_ee(N).astype(np.float32)
+    start = 120                                                       # item 0 -> segment 1
+    blk = D.training_keyframes(ds, train_prompt(15), 0, None)
+    want = s.prepared_replay_buffer['ee_pos'][[start + st for st, _ in EVENTS]]
+    assert np.array_equal(blk['ee_events'][:3], want) and np.isnan(blk['ee_events'][3:]).all()
+    assert np.array_equal(D.source_lowdim(s, 1, D.EE_KEY), s.prepared_replay_buffer['ee_pos'][start:start + 300])
+    T = 300
+    a = np.zeros((T, 10))
+    a[:, 3:9] = [1, 0, 0, 0, 1, 0]
+    cp = pt.warp_prompt(a, tw.WarpSpec(boundaries=[0, T], speeds=[1.0], pauses=[(50, 60)], offset=0), 'pause', 20)
+    aug = D.training_keyframes(ds, train_prompt(cp.n_chunks, A9.chunk_source_chunks(cp)), 0, None)
+    assert np.array_equal(aug['ee_events'], blk['ee_events'], equal_nan=True)
+    del s.prepared_replay_buffer['ee_pos']
+    gone = D.training_keyframes(ds, train_prompt(15), 0, None)
+    assert D.source_lowdim(s, 1, D.EE_KEY) is None and np.isnan(gone['ee_events']).all()
+    assert all(np.array_equal(gone[k], blk[k]) for k in blk if k != 'ee_events')
 
 
 def test_training_keyframes_under_augmentation_and_fallbacks():

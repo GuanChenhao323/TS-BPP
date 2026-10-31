@@ -61,12 +61,14 @@ COPIES = {
                                'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
                                'encoder.explicit_readout', 'train.servo_lr_scale'},
     # v14 (brief M10) = ksp11_chain_aux_v13 with servo_version v14 and train servo_lr_scale 1.0 (= ksp11_chain's: not a
-    # difference from the chain); servo_dims xy / servo_rot learned are the pinned defaults; _v14z = that + servo_dims xyz
+    # difference from the chain); servo_dims xy / servo_rot learned are the pinned defaults; _v14z = that + servo_dims xyz;
+    # brief M11: both + servo_z_at event (the chain pins chunk)
     'ksp11_chain_aux_v14': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
-                            'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera'},
+                            'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
+                            'encoder.servo_z_at'},
     'ksp11_chain_aux_v14z': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
                              'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
-                             'encoder.servo_dims'},
+                             'encoder.servo_dims', 'encoder.servo_z_at'},
 }
 V13_SCREENS = ('ksp11_chain_aux_v13', 'ksp11_chain_aux_v13_R0')
 V14_SCREENS = ('ksp11_chain_aux_v14', 'ksp11_chain_aux_v14z')
@@ -279,12 +281,13 @@ def test_v14_pins_and_the_two_v14_screens():
     servo_dims xyz on ksp11_chain_aux_v14z; ksp11_chain_aux_v14 = ksp11_chain_aux_v13 with servo_version v14 and train
     servo_lr_scale 1.0 (BPP's optimizer for the head); _v14z = that + servo_dims xyz; both resolve to the v14 servo with
     the v13 screen's other switches (the camera, no readout_offset, the explicit path, the same cond layout); the
-    headers name the F13 result; bpp_regression pins nothing and resolves to the defaults."""
+    headers name the F13 result; bpp_regression pins nothing and resolves to the defaults. (brief M11: both v14 screens
+    also pin servo_z_at event - test_v14_servo_z_at_pins_event_on_the_two_v14_screens.)"""
     for n in {MAIN, *COPIES}:
         enc = load(n)['encoder']
         assert (enc['servo_dims'], enc['servo_rot']) == ('xyz' if n == 'ksp11_chain_aux_v14z' else 'xy', 'learned'), n
     v13, a, z = load('ksp11_chain_aux_v13'), load(V14_SCREENS[0]), load(V14_SCREENS[1])
-    assert raw_diff(v13, a) == {'encoder.servo_version', 'train.servo_lr_scale'}
+    assert raw_diff(v13, a) == {'encoder.servo_version', 'train.servo_lr_scale', 'encoder.servo_z_at'}
     assert a['encoder']['servo_version'] == 'v14' and a['train']['servo_lr_scale'] == 1.0
     assert raw_diff(a, z) == {'encoder.servo_dims'} and z['encoder']['servo_dims'] == 'xyz'
     for cfg, dims in ((a, 'xy'), (z, 'xyz')):
@@ -301,6 +304,30 @@ def test_v14_pins_and_the_two_v14_screens():
     assert not set(C.V14_KEYS) & set(load('ksp11_bpp_regression')['encoder'])
     b11 = C.resolve(load('ksp11_bpp_regression')['encoder'])
     assert (b11['servo_dims'], b11['servo_rot']) == ('xy', 'learned') and not C.servo14_enabled(b11)
+
+
+def test_v14_servo_z_at_pins_event_on_the_two_v14_screens():
+    """brief M11: every ksp11_chain-family yaml pins servo_z_at - event on ksp11_chain_aux_v14 / _v14z, chunk (= M10's
+    v14 rule, ignored outside v14) everywhere else; the two screens resolve to servo_z_at event under the v14 servo and
+    differ from each other only in servo_dims; their headers say why (K14_servo_geom.md, 0.578 -> 0.667); every
+    non-v14 copy resolves to the same derived switches as with the key absent; bpp_regression pins nothing (chunk)."""
+    for n in {MAIN, *COPIES}:
+        enc = load(n)['encoder']
+        assert enc['servo_z_at'] == ('event' if n in V14_SCREENS else 'chunk'), n
+        assert C.servo_z_at(C.resolve(enc)) == enc['servo_z_at'], n
+    a, z = load(V14_SCREENS[0]), load(V14_SCREENS[1])
+    assert raw_diff(a, z) == {'encoder.servo_dims'}
+    for cfg in (a, z):
+        enc = C.resolve(cfg['encoder'])
+        assert C.servo14_enabled(enc) and C.servo_z_at(enc) == 'event'
+        head = header(cfg['name'])
+        assert 'servo_z_at: event' in head and 'K14_servo_geom.md' in head and '0.578' in head and '0.667' in head
+    chain = C.resolve(load(MAIN)['encoder'])
+    assert chain['servo_z_at'] == 'chunk' and not C.servo14_enabled(chain)
+    no_key = {k: v for k, v in load(MAIN)['encoder'].items() if k != 'servo_z_at'}
+    assert C.resolve(no_key) == chain                                               # chunk = the default
+    assert 'servo_z_at' not in load('ksp11_bpp_regression')['encoder']
+    assert C.resolve(load('ksp11_bpp_regression')['encoder'])['servo_z_at'] == 'chunk'
 
 
 def test_bpp_regression_is_the_ksp10_one_through_the_ksp11_class():

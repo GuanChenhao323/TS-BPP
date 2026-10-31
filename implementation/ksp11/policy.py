@@ -115,6 +115,17 @@ v14 (brief M10, after Screen F13; every default = v13 exactly):
         ksp11_servo_g (B, n_out), ksp11_servo_shift (B, A), ksp11_servo_active / _closed / _valid (B,) (no
         ksp11_servo_phi). Knockout 'corr' (v14 only): the target := the prompt's own ee_pos at a's chunk (3-D, no
         correspondence); 'servo' zeroes the applied shift as before.
+    servo_z_at (brief M11, after the executor's K14_servo_geom.md: far cos 0.578 at the chunk height -> 0.667 at the event
+        height; ignored unless v14): _compile_keyframes builds the per-candidate servo point cand_pt (C, 3) float64 =
+        keyframes.servo_cand_points - 'chunk' (the default) = the prompt ee_pos of the candidate's chunk for every
+        candidate (= M10 bit for bit); 'event' = for a NATIVE (grasp / release) candidate the block's ee_events row of its
+        event (the prompt demo's own full-rate proprioceptive ee_pos AT the event step: ksp11.eval.keyframe_block(ee_pos=);
+        a NaN row is a ValueError, never a silent chunk height), the chunk's for the 1 Hz candidates. _servo14 takes
+        z_c = cand_pt[a][2] and the 'corr' knockout's point = cand_pt[a] (WHERE as the prompt knows it). Training under
+        'event' with the labels' ee_pos_events in the block: every packed event where both are finite agrees within
+        PROMPT_EE_TOL (ValueError naming the row, step and values; the max difference in the compiled info
+        ee_events_label_err). Train log (log steps): servo_zc_event_frac = the valid rows whose active candidate took
+        the event height (0 under chunk).
 Spec: docs/collaboration/design/v11_spec.md; brief: docs/collaboration/experiments/KSP11_IMPLEMENTATION_BRIEF.md.
 Choices made by Opus are marked FABLE-REVIEW.
 """
@@ -393,6 +404,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         self.servo_gated = C.servo_gated_enabled(cfg)          # v13 | v14: the RAW gripper phase, the L_servo target
         self.servo_dims = C.servo_dims(cfg)
         self.servo_rot = C.servo_rot(cfg)
+        self.servo_z_at = C.servo_z_at(cfg)       # v14 (brief M11): chunk (M10) | event: a native candidate's plane height
         self._act_scale = None                    # set by KSP11Policy per call (v14): the action normaliser's scale (A,)
         self.corr_crop_box = None                 # v14: (side, offset) of the eval CenterCrop (the inverse of ee_coords)
         if self.servo14_on:
@@ -585,6 +597,12 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         # v14 (brief M10): the prompt's RAW obs ee_pos per chunk (KSP11Policy._with_keyframes / with_prompt_ee)
         out['prompt_ee'] = (None if blk.get(PROMPT_EE_FIELD) is None else
                             _np(blk[PROMPT_EE_FIELD], 2).astype(np.float64))
+        # v14 servo_z_at event (brief M11): the prompt demo's own full-rate ee_pos at the packed native event steps
+        # (keyframes.pack_events ee_events; NaN = padding / a block built without ee_pos) and the labels' copy there
+        # (ee_pos_events, training only: the 1e-3 check)
+        out['ee_events'] = None if blk.get('ee_events') is None else _np(blk['ee_events'], 2).astype(np.float64)
+        out['ee_pos_events'] = (None if blk.get('ee_pos_events') is None else
+                                _np(blk['ee_pos_events'], 2).astype(np.float64))
         return out
 
     # ------------------------------------------------------------------------------------------- prompt side
@@ -705,7 +723,23 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                    cands=cands, info=info, corr=corr)
         if self.servo14_on:                               # v14: the target plane heights / the 'corr' knockout's points
             out['prompt_ee'] = self._prompt_ee(blk, n, info)
+            out['cand_pt'], out['cand_zev'] = self._cand_points(blk, cands, rows, out['prompt_ee'], info)
         return out
+
+    def _cand_points(self, blk: dict, cands, rows, pe: np.ndarray, info: dict):
+        """v14 (brief M11): (cand_pt (C, 3) float64, cand_zev (C,) bool) = keyframes.servo_cand_points(cands, the RAW
+        prompt ee_pos per chunk, the block's ee_events, rows = the block row of each valid event, servo_z_at): 'chunk' =
+        pe[chunk] for every candidate (M10's rule, ee_events never read); 'event' = a native candidate's ee_events row
+        (the prompt demo's own proprioception at its event step; NaN / absent -> ValueError naming it). Training under
+        'event' with the labels' ee_pos_events: keyframes.ee_events_label_err within PROMPT_EE_TOL (ValueError otherwise:
+        the replay's ee_pos and the label file disagree at the event steps), the max difference -> info
+        ['ee_events_label_err']; eval mode never compares (no labels), 'chunk' never reads either field.  # FABLE-REVIEW"""
+        ev = blk.get('ee_events')
+        if self.servo_z_at == 'event' and self.training and blk.get('ee_pos_events') is not None and ev is not None:
+            err = KF.ee_events_label_err(ev, blk['ee_pos_events'], blk['steps'], tol=PROMPT_EE_TOL)
+            if err is not None:
+                info['ee_events_label_err'] = float(err)
+        return KF.servo_cand_points(cands, pe, ev if self.servo_z_at == 'event' else None, rows, self.servo_z_at)
 
     def _prompt_ee(self, blk: dict, n: int, info: dict) -> np.ndarray:
         """v14 (brief M10): the prompt demo's RAW proprioceptive end effector per prompt chunk (n, 3) float64 - the block's
@@ -1167,7 +1201,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         next-selection candidates: matcher.servo_active). Its target point: m_soft[b, a] -> matcher.corr_to_px (the exact
         inverse of spatial.ee_coords: corr_camera's frame) -> matcher.backproject_plane onto Z = z_c, z_c = the prompt
         demo's own end-effector height at a's prompt chunk (kf['prompt_ee'], the RAW prompt obs ee_pos); the 'corr'
-        knockout takes kf['prompt_ee'] at that chunk (3-D) instead. d = target - the RAW proprioceptive ee_pos of the row
+        knockout takes kf['prompt_ee'] at that chunk (3-D) instead. brief M11: both read the per-candidate point
+        kf['cand_pt'][a] (servo_z_at chunk: exactly that chunk's prompt ee_pos; event: a native candidate's own event-step
+        end effector, _cand_points). d = target - the RAW proprioceptive ee_pos of the row
         (_ee_raw, the same source as _ee_point's camera branch; required - never the label rows); valid = an active
         candidate, a valid back-projection (finite, non-singular, in front of the camera) and |target - ee| <= 1.5 m.
         phi = matcher.servo_features_v14, the head's outputs g = ksp11_slow.servo14(phi), u_rot = R(theta) u, s =
@@ -1177,7 +1213,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         servo dims (the un-knocked-out head; 0 in the graph without a valid row) -> _servo_out (+ l_servo_zero /
         l_servo_const on the same rows and dims, None without one). Train diagnostics on log steps (_servo14_diag).
         -> dict(phi, shift, active, closed, cand, target (B, 3), u (B, 2) after R(theta), dist, dz, g (B, n_out), valid,
-        kappa).                                                                                          # FABLE-REVIEW"""
+        kappa, z_event (B,) the active candidate's point is the event-step one).                         # FABLE-REVIEW"""
         vA = res['views'][0]
         B = int(res['Z'].shape[0])
         dev = res['Z'].device
@@ -1199,19 +1235,24 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         if raw.shape[0] != B:
             raise ValueError(f'ksp11 servo_version v14: {raw.shape[0]} end-effector positions for {B} current rows')
         ee = torch.as_tensor(raw, dtype=torch.float64, device=dev)
-        pe = None if kf is None else kf.get('prompt_ee')
-        if pe is None:
-            raise ValueError('ksp11 servo_version v14: the compiled prompt side has no prompt_ee (the prompt ee_pos)')
+        cpt = None if kf is None else kf.get('cand_pt')
+        if cpt is None or kf.get('prompt_ee') is None:
+            raise ValueError('ksp11 servo_version v14: the compiled prompt side has no prompt_ee / cand_pt (the prompt '
+                             'ee_pos and the per-candidate servo points)')
         nan = float('nan')
         rows = torch.arange(B, device=dev)
         a0 = active.clamp_min(0)
         if len(cand):
-            chunk_of = np.asarray(kf['chunks'], np.int64).reshape(-1)[cand]           # (C_e,) prompt chunk
-            pts = torch.as_tensor(np.asarray(pe, np.float64)[chunk_of], device=dev)   # (C_e, 3) prompt ee there
+            # (C_e, 3): servo_z_at chunk = the prompt ee_pos of each candidate's chunk (M10's pe[chunk] bit for bit);
+            # event = a native candidate's own event-step end effector (brief M11, _cand_points)
+            pts = torch.as_tensor(np.asarray(cpt, np.float64)[cand], device=dev)
+            zev = torch.as_tensor(np.asarray(kf['cand_zev'], bool).reshape(-1)[cand], device=dev)
             P_a, m_a, kap_a = pts[a0], m[rows, a0], kappa[rows, a0]
+            zev_a = zev[a0] & (active >= 0)
         else:
             P_a = torch.full((B, 3), nan, dtype=torch.float64, device=dev)
             m_a, kap_a = m.new_zeros(B, 2), kappa.new_zeros(B)
+            zev_a = torch.zeros(B, dtype=torch.bool, device=dev)
         P_a = torch.where((active >= 0)[:, None], P_a, torch.full_like(P_a, nan))
         if corr_ko:                               # the 'corr' knockout: WHERE as the prompt knows it (3-D)
             ok = torch.isfinite(P_a).all(-1)
@@ -1250,11 +1291,11 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                 lc = float((td - td.mean(0, keepdim=True)).pow(2).sum(-1).mean()) if n_v else None
             self._servo_out = dict(l_servo=l_servo, l_servo_zero=l0, l_servo_const=lc)
         if log_now and self.training:
-            self._servo_diag = self._servo14_diag(head, s, s_head, t, g, feat, kap_a, closed, dims)
+            self._servo_diag = self._servo14_diag(head, s, s_head, t, g, feat, kap_a, closed, dims, zev_a)
         return dict(phi=feat['phi'], shift=s, active=active, closed=closed, cand=cand, target=X.float(), u=u_rot,
-                    dist=feat['dist'], dz=feat['dz'], g=g, valid=vm, kappa=kap_a)
+                    dist=feat['dist'], dz=feat['dz'], g=g, valid=vm, kappa=kap_a, z_event=zev_a)
 
-    def _servo14_diag(self, head, s, s_head, t, g, feat, kap_a, closed, dims) -> Dict[str, Optional[float]]:
+    def _servo14_diag(self, head, s, s_head, t, g, feat, kap_a, closed, dims, zev_a=None) -> Dict[str, Optional[float]]:
         """v14 train-log diagnostics (log steps, no gradient; None where a statistic has no row): servo14_W_norm
         (|[fc2.W, fc2.b]|_F, 0 at init), servo_theta_deg, servo_shift_rms (the applied shift on the servo dims),
         servo_valid_frac, servo_closed_frac, servo_closed_cmd_agree (as v13), servo_dist_mean (valid rows), servo_frac_far
@@ -1262,7 +1303,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         rows: the correspondence-miss risk), and with the target: servo_cos_far / servo_cos_near = the mean cosine between
         the head's s_xy and the target's xy (normalised units) on the far / near (dist < 0.05 m) valid rows (0 where
         either is the zero vector: NaN-safe), servo_ratio_far = the mean |s_xy| / |t_xy| on the far rows (|t_xy| > 1e-6);
-        servo_g_far / servo_g_near = the mean gain g on those rows.                                     # FABLE-REVIEW"""
+        servo_g_far / servo_g_near = the mean gain g on those rows; brief M11 servo_zc_event_frac = the valid rows whose
+        active candidate's plane height is the event-step one (0 under servo_z_at chunk; under event = the valid rows
+        with a native active candidate).                                                                 # FABLE-REVIEW"""
         with torch.no_grad():
             B = int(s.shape[0])
             vm = feat['valid']
@@ -1284,6 +1327,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             n_v = int(vm.sum())
             d.update(servo_dist_mean=mean(dist, vm), servo_frac_far=float(far.sum()) / n_v if n_v else None,
                      servo_kappa_mean=mean(kap_a.detach(), vm))
+            zv = torch.zeros_like(vm) if zev_a is None else zev_a.to(vm.device)
+            d['servo_zc_event_frac'] = mean(zv.float(), vm)                # brief M11
             if t is not None:
                 sxy, txy = s_head.detach()[:, :2].float(), t[:, :2].float()
                 nn_ = sxy.norm(dim=-1) * txy.norm(dim=-1)

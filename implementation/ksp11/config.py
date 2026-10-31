@@ -76,6 +76,11 @@ servo_dims xy (default: action dims 0-1) | xyz (+ a learned z shift on dim 2); s
 | off (theta a zero buffer). Both keys are ignored unless servo_version v14. v14 shares v13's requirements (servo_residual
 on, slow on, corr_camera; readout_offset may stay off; the explicit path is built with explicit_readout off) - the
 helpers servo_gated_enabled (v13 | v14) / servo14_enabled.
+servo_z_at chunk (default = M10's v14 bit for bit) | event (Fable 2026-10-30 after the executor's K14_servo_geom.md, brief
+M11: the far-row cosine of u vs the xy chunk mean 0.578 at the chunk height -> 0.667 at the event height): the target
+plane's height z_c (and the 'corr' knockout's point) of a NATIVE key-state candidate = the prompt demo's own full-rate
+end effector AT its grasp / release event step (the ksp11_kf block's ee_events: proprioception of the prompt demo, not a
+label) instead of at the first step of its chunk; 1 Hz candidates keep the chunk's. Ignored unless servo_version v14.
 """
 
 from __future__ import annotations
@@ -195,6 +200,9 @@ V11_SWITCHES: Dict = dict(
                                    # (+ a learned z shift); rot6d 3-8 and the gripper 9 are never shifted
     servo_rot='learned',           # v14: 'learned' = one scalar rotation theta of u in the xy plane (zero-init, undecayed: the
                                    # camera frame -> controller frame calibration) | 'off' = theta a zero buffer (R = I)
+    servo_z_at='chunk',            # v14 (brief M11): the target plane height / 'corr' point of a native (grasp / release)
+                                   # candidate - 'chunk' = the prompt's ee_pos at the candidate's chunk (M10) | 'event' =
+                                   # the prompt demo's own full-rate ee_pos at the event step (ksp11_kf ee_events)
 )
 V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
              'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
@@ -204,7 +212,7 @@ V113_KEYS = ('z_source',)                                  # v11.3 encoder key
 V12_KEYS = ('gate_mode', 'gate_tau_sel', 'servo_residual')  # v12 encoder keys (+ the train key gate_weight)
 V13_KEYS = ('kf_select', 'matcher', 'servo_version', 'servo_grip_thr',   # v13 encoder keys (+ the train key servo_weight)
             'servo_apply')
-V14_KEYS = ('servo_dims', 'servo_rot')                     # v14 encoder keys (servo_version accepts 'v14')
+V14_KEYS = ('servo_dims', 'servo_rot', 'servo_z_at')       # v14 encoder keys (servo_version accepts 'v14'; M11: servo_z_at)
 SERVO_GATED_VERSIONS = ('v13', 'v14')                      # the phase-gated servo heads (v13's phase rule / next pointer)
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
@@ -219,7 +227,8 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        readout_offset=('off', 'on'), z_source=('current', 'prompt', 'off'),
                        gate_mode=('v11', 'v12'), servo_residual=('off', 'on'),
                        kf_select=('argmax', 'next'), matcher=('on', 'off'), servo_version=('v12', 'v13', 'v14'),
-                       servo_apply=('output', 'input'), servo_dims=('xy', 'xyz'), servo_rot=('learned', 'off'))
+                       servo_apply=('output', 'input'), servo_dims=('xy', 'xyz'), servo_rot=('learned', 'off'),
+                       servo_z_at=('chunk', 'event'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -578,6 +587,13 @@ def servo_rot(cfg: dict) -> str:
     return str(cfg.get('servo_rot', 'learned'))
 
 
+def servo_z_at(cfg: dict) -> str:
+    """v14 (brief M11): 'chunk' (the target plane at the prompt's ee_pos of the candidate's chunk, M10) | 'event' (a
+    native candidate's plane / 'corr' point at the prompt demo's own ee_pos of its event step); a dict without the key
+    -> chunk. Ignored unless servo_version v14."""
+    return str(cfg.get('servo_z_at', 'chunk'))
+
+
 def servo_apply(cfg: dict) -> str:
     """v13 (Fable 2026-10-30, after M7's risk 1): where the servo shift enters the diffusion head - 'output' (the M6 U-Net
     forward hook on the epsilon output) | 'input' (residual diffusion: a forward pre-hook moves the U-Net's input by
@@ -652,7 +668,7 @@ __all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'V112_KEY
            'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view', 'event_config', 'missing_v11b',
            'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'offset_enabled',
            'z_source', 'gate_mode', 'servo_enabled', 'servo_version', 'servo13_enabled', 'servo14_enabled',
-           'servo_gated_enabled', 'servo_dims', 'servo_rot', 'servo_apply', 'ee_needed',
+           'servo_gated_enabled', 'servo_dims', 'servo_rot', 'servo_z_at', 'servo_apply', 'ee_needed',
            'kf_select',
            'matcher_enabled', 'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable',
            'cand_gate_enabled', 'zero_init_new_cond', 'switches']

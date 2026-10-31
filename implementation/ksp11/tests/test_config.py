@@ -400,7 +400,7 @@ def test_v14_defaults_validation_and_forcing():
     explicit_readout off, z_source off allowed there); servo_gated_enabled = v13 | v14; corr: learned forces the servo
     off; every new value is validated and the error names the key."""
     cfg = C.resolve({})
-    assert C.V14_KEYS == ('servo_dims', 'servo_rot') and set(C.V14_KEYS) <= set(C.V11_SWITCHES)
+    assert C.V14_KEYS == ('servo_dims', 'servo_rot', 'servo_z_at') and set(C.V14_KEYS) <= set(C.V11_SWITCHES)
     assert set(C.V14_KEYS) <= set(C.switches(cfg)) and not set(C.V14_KEYS) & set(C.V13_KEYS)
     assert (cfg['servo_dims'], cfg['servo_rot']) == ('xy', 'learned')
     assert C.SWITCH_VALUES11['servo_dims'] == ('xy', 'xyz') and C.SWITCH_VALUES11['servo_rot'] == ('learned', 'off')
@@ -444,3 +444,25 @@ def test_v14_defaults_validation_and_forcing():
                    ('servo_rot', 'on'), ('servo_rot', False), ('servo_rot', 0)):
         with pytest.raises(ValueError, match=k):
             C.resolve({k: bad})
+
+
+def test_v14_servo_z_at_default_validation_and_ignored_outside_v14():
+    """brief M11: servo_z_at chunk by default (a dict without it reads chunk: every M10 checkpoint config resolves to
+    M10's rule), 'event' accepted, anything else refused naming the key; ignored unless servo_version v14 (every other
+    derived switch identical with either value, under v12 / v13 / off / v14); the pinned default = the default."""
+    cfg = C.resolve({})
+    assert cfg['servo_z_at'] == 'chunk' == C.DEFAULT_KSP11['servo_z_at'] and C.servo_z_at(cfg) == 'chunk'
+    assert C.SWITCH_VALUES11['servo_z_at'] == ('chunk', 'event') and 'servo_z_at' in C.switches(cfg)
+    assert C.servo_z_at({k: v for k, v in cfg.items() if k != 'servo_z_at'}) == 'chunk'           # a pre-M11 dict
+    assert C.resolve(dict(servo_z_at='chunk')) == cfg
+    for extra in ({}, dict(V13), dict(V14), dict(V14, servo_dims='xyz')):
+        a, b = C.resolve(dict(extra, servo_z_at='chunk')), C.resolve(dict(extra, servo_z_at='event'))
+        assert {k: v for k, v in a.items() if k != 'servo_z_at'} == {k: v for k, v in b.items() if k != 'servo_z_at'}
+        assert (C.servo_z_at(a), C.servo_z_at(b)) == ('chunk', 'event')
+        assert C.servo14_enabled(a) == C.servo14_enabled(b) and C.n_slow_tokens(a) == C.n_slow_tokens(b)
+    ev = C.resolve(dict(V14, servo_z_at='event'))
+    assert C.servo14_enabled(ev) and C.servo_z_at(ev) == 'event' and C.resolve(ev) == ev
+    assert C.resolve(dict(V14, servo_z_at='event', corr='learned'))['servo_residual'] == 'off'    # v11.0: no servo
+    for bad in ('step', 'events', 'Event', True, None, 0):
+        with pytest.raises(ValueError, match='servo_z_at'):
+            C.resolve(dict(V14, servo_z_at=bad))

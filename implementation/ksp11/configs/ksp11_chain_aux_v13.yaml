@@ -109,6 +109,10 @@ encoder:
   # action dims 0-1 (xyz: + dim 2), servo_rot learned = one learned rotation of its direction in the xy plane (off: none)
   servo_dims: xy
   servo_rot: learned
+  # v14 servo_z_at (brief M11; acts with servo_version v14 only): chunk = the target plane height / 'corr' point
+  # of a grasp / release candidate at the prompt's ee_pos of its chunk (M10) | event = the prompt demo's own
+  # full-rate ee_pos at the event step (the ksp11_kf block's ee_events)
+  servo_z_at: chunk
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed
