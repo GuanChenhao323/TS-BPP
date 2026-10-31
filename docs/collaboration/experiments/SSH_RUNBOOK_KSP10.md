@@ -1183,6 +1183,82 @@ Screen F14 (v14 code tonight, TRIGGER after the PI's go-ahead).**
    (s = 0) is reported as the structural cell only. Candidates: `v14` (xy) and `v14z` (+ a z gain), 4 + 4 GPUs, same data / seed /
    init / 2 ep as F13; evals as F13 + knockout corr at clean and 8 cm; the twin's cells are reused.
 
+### Phase 1l — v14 code (TRIGGER; Fable 2026-10-30 19:30 PDT; agent M10; code = this merge of `cvpr27-v11` @ f3a14cd (`cvpr27-v10` ≥ this commit); CPU 271 passed / 11 skipped;
+the torch paths and the new server tests have NOT run on any GPU machine — step 1 first)
+What v14 is (design/v13_servo_design.md §6.3; worklog "M10 (v14)"): the F13 servo regressed all 10 normalised action dims and so learned
+the gripper command + the normaliser's constants (§6.2). v14 keeps everything of v13 except the servo's output space and its direction:
+- **Target point = geometry.** Active candidate a (same `kf_select next` + phase rule as v13): its correspondence pixel m_soft[a] →
+  upright `corr_camera` pixel (`spatial.corr_to_px`, the exact inverse of `ee_coords`) → back-projected with the camera matrix onto the
+  horizontal plane z = z_c, **z_c = the prompt demo's own ee height at that candidate's chunk** (`prompt['obs']['ee_pos']`: proprioception
+  the prompt carries at train AND eval — not privileged; `spatial.backproject_plane`, float64 2×2 solve; invalid if |det| < 1e-9, behind
+  the camera, or > 1.5 m from the end effector). d = X_target − ee_pos (the row's proprioceptive ee_pos, the same source as `_ee_point`'s
+  camera branch); dist = ‖d_xy‖, dz = d_z, u = d_xy / ‖d_xy‖. The graph runs through m_soft (correspondence), ee_pos is data.
+- **One learned gain, one learned rotation.** `ServoHead14` (`obs_encoder.ksp11_slow.servo14.{fc1,fc2,theta}`): φ(5) = [min(dist, 0.6),
+  clamp(dz, ±0.6), κ_a, valid, grip_closed] → 32 GELU → zero-init → g (`servo_dims: xy`, run `v14`) or [g, s_z] (`servo_dims: xyz`, run
+  `v14z`); θ a zero-init scalar (`servo_rot: learned`) rotating u in the plane (a global camera ↔ controller calibration). s_xy = g·R(θ)u
+  in raw metres × the normaliser's linear scale; s = 0 on rot6d and gripper (and on z under `xy`). **L_servo on the servo dims only**;
+  invalid rows s = 0, no loss. `servo_apply input` pre-hook unchanged. Why it can extrapolate: direction is geometric and distance-free;
+  the MLP only outputs a scalar on inputs that 8–10 cm relocations keep inside the training range (min(dist, 0.6)).
+- **Knockouts**: `servo` (s = 0; structural — any trained s → the actions are shifted — reported, not a criterion); **new `corr`**: the
+  target point := the prompt demo's own key-state 3D position at the active candidate's chunk (WHERE without correspondence; everything
+  else identical) — this is the cell that measures whether the correspondence is load-bearing. `R` unchanged.
+Configs: `ksp11_chain_aux_v14.yaml` (= v13 + `servo_version: v14`, `servo_dims: xy`, `servo_rot: learned`, `servo_lr_scale: 1.0`),
+`ksp11_chain_aux_v14z.yaml` (`servo_dims: xyz`). Train-log keys (v14): `l_servo`, `l_servo_zero`, `l_servo_const` (servo dims, valid rows), `servo14_W_norm`, `servo_theta_deg`,
+`servo_shift_rms` (servo dims), `servo_valid_frac`, `servo_closed_frac`, `servo_closed_cmd_agree`, `servo_dist_mean` (m), `servo_frac_far`
+(valid rows with dist > 0.10 m), `servo_cos_far` / `servo_cos_near` (cosine of the head's s_xy vs the target's xy chunk mean on rows with
+dist > 0.10 / < 0.05 m), `servo_ratio_far` (‖s_xy‖ / ‖t_xy‖, far rows), `servo_g_far` / `servo_g_near`, `servo_kappa_mean` (no `servo_gain`,
+`servo13_W_norm`, `servo_phi_valid_frac`; `servo_eps_rms` None under `servo_apply input`). Trace keys: `ksp11_servo_target` (B, 3; NaN
+invalid), `ksp11_servo_u` (B, 2, after R(θ)), `ksp11_servo_dist` / `_dz` (B,), `ksp11_servo_g` (B, n_out), `ksp11_servo_shift` (B, 10),
+`ksp11_servo_active` / `_closed` / `_valid` (B,); `ksp11_e` unchanged; no `ksp11_servo_phi` under v14. State dict: + `obs_encoder.ksp11_slow.
+servo14.{fc1.weight, fc1.bias, fc2.weight, fc2.bias, theta}` (5 keys; no `servo13.*`, no `servo.W`); every `model.*` key unchanged.
+Steps (0414, the 8 reserved GPUs):
+1. Pull `cvpr27-v10`; server tests `pytest -q implementation/ksp11/tests/test_ksp11_server.py -k "v14 or every_shipped"`, then the whole file. EXEC-FIX policy as Phase 1k (engineering bugs only;
+   `backproject_plane`, `corr_to_px`, `servo_features_v14`, `ServoHead14`, the loss and the pre-hook are method code → report).
+2. EXEC-FIX: add `corr` to the `--ksp11-knockout` choices in `tools/ksp/eval_run.py` (the policy side already honours it; the test
+   `test_v14_knockouts_corr_and_servo_and_the_trace` shows the expected behaviour). Keep `servo` and `R`.
+3. **Offline geometry check first (CPU, minutes; before any GPU):** `python tools/ksp11/servo_feasibility.py geom --labels-root $AUD/k11_labels/chain_train --canonical-root
+   /data/guanchenhao/ts_bpp/data/canonical --camera $AUD/k11_labels/cam_agentview_chain.npz --out $AUD/k14_servo_geom` (first with
+   `--max-demos 300` as a smoke, then all; `--z-at event` once more for the z_c question, worklog M10 risk 6) → `results/K14_servo_geom.md`: cosine between the
+   geometric u and the xy chunk mean by dist bin (< 5 / 5–10 / 10–20 / > 20 cm), open / closed phase, the best global rotation θ* (deg)
+   and the cosine after it, the invalid-back-projection fraction. **Go if the far bins (> 10 cm) reach ≥ 0.6** (F13's feasibility study
+   had 0.65 / 0.81 there for the pixel direction; the metric direction should be at least as good). If ≈ 0 or negative everywhere: a frame
+   or sign problem — report the table and θ*, do not retune; if the invalid fraction > 10 %, report which tasks (the plane assumption fails
+   on non-table heights — stove / cabinet top — which the dz feature is meant to absorb).
+4. DDP smoke (2 GPUs, 30 steps) of `ksp11_chain_aux_v14` AND `_v14z`: no unused-parameter error; `warm_start.json` lists exactly the
+   `servo14` keys (fc1.weight/bias, fc2.weight/bias, theta) as missing; `validate_optimizer_parameters` passes; `servo_valid_frac` ≥ 0.9
+   (if < 0.7 report the per-task split — back-projection validity); `servo_closed_frac` 0.3–0.6; the once-printed line `ksp11 servo v14:
+   action normaliser scale dims 0-2 ...` must equal `normalizer['action'].params_dict['scale'][:3]` (the raw → normalised coefficient);
+   the first training step checks the prompt's raw `ee_pos` against the labels' `ee_pos_chunks` (1e-3 m) — a ValueError there names the
+   chunk and both values: report it at once, do not loosen the tolerance (the prompt frames and the label frames would not be the same steps); `servo_dist_mean` in metres plausible
+   (0.05–0.4); after ~300 steps `l_servo` < `l_servo_zero` and `servo14_W_norm` > 0. Step-0 sanity: `l_servo` = `l_servo_zero` (zero-init).
+5. **Screen F14**: `ksp11_chain_aux_v14` (4 GPUs) + `ksp11_chain_aux_v14z` (4 GPUs), ws4, `canonical_aug100_35` w3 (aug_query_frac /
+   aug_prompt_frac 0.5), 2 ep of the 7-ep schedule, seed 0, v92c Chain Stage 0 warm start — the same preparation lines as F13 with the
+   config name swapped (`--labels-root $AUD/k11_labels/chain_train --corr-camera $AUD/k11_labels/cam_agentview_chain.npz`,
+   `--aug-task-weight 3`). Run names `k14F_v14`, `k14F_v14z`. **The L2 twin is `k13F_l2` — reuse its epoch-2 cells, no retrain.**
+   Evals (500 trials per cell): clean / reloc 5, 8, 10 cm (independent AND relational) / direction split at 8 cm / P2 8 cm / pause_long /
+   **knockout corr at clean and 8 cm (independent)** / knockout R at clean / knockout servo at clean (structural, for the record) — for
+   BOTH runs. Report `results/K11_P1k_screen_F14.md` (same layout as F13 + the knockout corr column): train curves of `l_servo` vs
+   `l_servo_const` vs `l_servo_zero` (one axis), `servo_cos_far` / `servo_cos_near` and `servo_ratio_far` (second), `servo_g_far` /
+   `servo_g_near`, `servo_theta_deg`, `servo14_W_norm` (third), both runs' `l_diff` vs the twin's (fourth); the per-task table;
+   `servo_valid_frac` and `servo_kappa_mean` (correspondence misses, F13 §6 init_000 t=168).
+   Mid-run tripwire (report, do not act): at the end of ep 1, `servo_cos_far` ≤ 0.3 or `servo_ratio_far` ≤ 0.2 means the gain is not
+   growing where it matters — say so at once.
+6. Decision rule (PI-approved 10-30): for EITHER run, ≥ L2 + 5 on reloc 8 cm OR 10 cm (either mode) AND clean ≥ L2 − 2 AND
+   (run − knockout corr) ≥ 5 at 8 cm independent → that run goes to 7 ep on the full aug set (`canonical_aug_comb_f` mix as L2-aug w3),
+   same 8 GPUs, at once (if both pass, the one with the larger 8 cm gain; tie → v14). Mechanism self-check at the end of training:
+   `servo_cos_far` > 0.5 and `servo_ratio_far` ≥ 0.5 (if the rule passes but the self-check fails, say so — the gain came from elsewhere).
+   Neither passes → D stops here: the paper's main model is L2-aug, v13 / v14 are the analysis rows (A–F). Single seed.
+7. Figures (not blocking the decision): after F14, `corr` (M9) on one v14 trial at 8 cm (same task / init as the F13 corr figures), plus
+   the v14 geometry overlaid from the trace — `ksp11_servo_target` projected with `spatial.project_ee` and the arrow `ksp11_servo_shift`
+   xy — as a small script of yours next to `f13_analysis.py` (M9's panel does not read the v14 keys yet; Fable will fold it into
+   `paper_figs.py` later); `pdffonts` as before.
+Known risks (M10 + mine): (a) the plane assumption z = z_c is exact on the table and biased on raised surfaces (stove, cabinet) — dz is in
+φ so g can shrink there; the `geom` table per task shows it; (b) θ absorbs a global frame mismatch only — if `geom` shows the cosine
+flipping sign between tasks, that is a per-camera frame bug, report it; (c) correspondence misses propagate to the target — κ in φ, logged
+via `servo_valid_frac` / `servo_kappa_mean`, no detector; (d) the normaliser scale on xy is anisotropic — the code applies it per dim
+(verify the prepared run's `l_servo_zero` ≈ the xy variance of the normalised chunk mean, 0.1–0.5, not ≈ 3 as in F13).
+Storage: two 2-ep runs ≈ the F13 pair; delete nothing without the PI.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
