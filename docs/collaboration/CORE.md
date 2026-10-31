@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 11:50 PDT）
+## 7. 状态与待决（2026-10-31 12:15 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -113,8 +113,12 @@
   `servo_shift on | off`（off = 不建增益头、s ≡ 0、前置钩子恒等）、`servo_dir goal | delta`（delta = u 取 Δ̂_xy 而非 (X − ee)，φ 加 |Δ_xy|，增益只由 L_diff 学：train `servo_weight 0`）；默认位级 = v14；
   新 knockout `where`；诊断 `where_W_norm / where_inj_rms / where_cond_rms / where_delta_mean / where_delta_big_frac / where_delta_err`、trace `ksp11_where_delta`。两份 yaml：`ksp11_chain_aux_v15`（A：cond，无平移）、`_v15s`（B：cond + Δ 向平移）。
   **Screen F15**：A + B 各 4 GPU，F14 的判据不变；`servo_point` 由探针定；若失败几何的 c_p ≈ 0（策略已到物体），B 的前提不成立 → 只开 A（另 4 卡给 A 的 servo_point 变体）。M13 写完 → 审 → 合入 → TRIGGER（目标 15:00–16:00 PDT 开训）。
-- **失败几何分析被卡（执行者 10:48，`K14_reloc_failure_geometry.md`）**：trial JSON 有挪位 offset / 物体位姿，没有逐步 ee 与动作 → 我 11:00 GO（runbook @ c759c38）：评测工具加日志（协议不变、成功率须复现），
-  8 cm 独立格重跑 L2 孪生 + v14（2 卡 ≈ 1 h 10，探针之后），报 c（vs 规范位姿）与 **c_p（vs 提示演示自身的物体位姿）**、垂直误差、成功/失败拆分，及 v14 评测时 |X_target − 物体真位置| 的中位数（感知误差在评测分布上）。
+- **失败几何（执行者 11:05，`K14_reloc_failure_geometry.md` §2；状态原来就在每条 trial 的 npz 里，无需重跑；8 cm 独立格 500 条/run）**：
+  首次闭爪落在挪位物体上：L2 63 % / v14 56 %；其中成功者 c_p −0.05，**失败者 c_p −0.20 / −0.23（沿挪位方向、朝提示位置欠 ≈ 1.6–1.9 cm，垂直误差 1.5 cm）**，只有 ≈ 5 % 真去了"老地方"；
+  其余 37 % / 44 % 首次闭爪在别的物体（多数是任务的更早阶段，部分是抓错物体，待拆）。clean 格 |o_p| 中位仅 1.7 cm，无可测位移。
+  **v14 评测时 X_target 距最近物体中心中位 4.5 cm**（上界：关键状态点是抓取时的 ee，本就偏离物体中心），成功 episode 并不更准（5.9 vs 4.3 cm）；knockout corr 下 clean 19.6 vs 36.8——策略依赖平移的存在（结构性共适应）。
+  **读法**：强假设（"策略去提示的位置"）不成立，弱假设成立——沿 Δ̂ 的系统性 20 % 欠冲，占全部 episode 的 54 %；这正是度量条件 d = X − ee / Δ 能修的东西，**前提是对应点够准**：匹配器精度（探针 `servo_pt_err_<rule>`，待出）
+  是任何"何处"用法的瓶颈。F15 仍按 A + B 开（B 的前提以弱形式成立）；`servo_point` 取探针最优规则。追加两项 CPU 拆分（runbook @ 5021bfa）：欠冲失败里是否抓到了物体（欠冲是否致命）；"闭爪在别处"里合法早阶段 vs 抓错物体。
 - **两项正在跑的诊断为下一版定方向**：(1) Phase 1m 探针不变（`servo_wrong_mode_frac` / `servo_pt_err_*` 决定"匹配器是否落在物体上"——任何用当前场景点的设计都依赖它）；
   (2) 新增 CPU 分析 `results/K14_reloc_failure_geometry.md`：8 cm 格每条 episode 的首次闭爪位置相对真实物体位置在挪位向量上的投影 c（c ≈ −1 = 策略去了"没挪位时物体该在的地方"= 提示 / 规范先验占上风；c ≈ 0 = 到了物体、失败在后）
   ——它直接检验"挪位失败 = 缺一个沿 Δ 的修正"这一假设，决定下一版把 Δ = X_target − P_a（提示→当前的关键状态点位移）作为去噪器的条件输入、还是作为由 L_diff 学增益的结构性修正。
