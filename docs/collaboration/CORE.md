@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 13:00 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
+## 7. 状态与待决（2026-10-31 15:45 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -139,6 +139,12 @@
   服务器测试 177 过 + 2 条 v15 测试失败→均为测试侧（U-Net 全局 RNG、首次调用运行态），我修测试（bb7d55a）不动方法代码，执行者复跑 2 过；smoke B 全过（loss = l_diff + corr 到 1e-7、`servo_delta_zero_frac` 0、L_diff 单独到达增益头）。
   **Screen F15 12:44 PDT 开训**：`k16F_v15`（A）GPU 0–3、`k16F_v15s`（B）GPU 4–7，ws4、seed 0、aug w3、2 ep、v92c 初始化、F14 协议；warm start 新键恰为 `where.*`（A）/ `where.*` + `servo14.*`（B）。
   评测四波已 armed（决策格：clean、8 cm 独立、knockout corr / where @ 8 cm 先出）。ETA：ep 1 ≈ 15:10 PDT、训完 ≈ 17:35、决策格 ≈ 18:45、全部 ≈ 22:00 PDT。runs/ 319 GB，峰值投影 383。
+- **F15 ep 1 读数（执行者 15:24 PDT，`K11_P1n_screen_F15.md` §3；两 run 15:18 PDT 过 6531 步，无错误；runs/ 361 GB，ep-2 投影 386 ≤ 400）**：A / B 的 l_diff 完全相同且 = v14 的（3000–6531 步 0.0261 vs 孪生 0.0242，高 0.002）——A 没有平移，所以这 0.002 不是平移的锅，是慢通路 / corr 损失共享骨干（v11 起一直如此），不追。
+  `where` 投影在长：W_norm 0 → 5.2、注入 rms 0 → 0.04（特征 rms 2.55，未归一化几何）；valid 1.00。**`where_delta_err` 中位 3.0 cm = |X − X_oracle|**（≈ 探针 2.7 cm）→ Δ = X − P_a 跟踪 oracle 抓取点位移到点误差之内；
+  于是 `where_delta_mean` 12 cm（big_frac 0.92）是训练混合里提示 vs query 的真实位移分布（aug w3 + 自然初始化散布），**不是我在 TRIGGER 里担心的"抓取点 − 物体中心"偏置**（那偏置在 3 cm 内）——Δ 在训练时就是有信息的，评测挪位 5–10 cm 落在其范围内；"Δ′ = X − X_p" 的改进撤回优先级。
+  **B 的增益头在 `servo_weight 0` 下没被 L_diff 训起来**：W_norm 0.038 → 0.025（权重衰减占上风）、shift rms 1.5 mm、g ≈ 0、l_servo = l_servo_zero（F14 的 v14 同期 W 0.32 / shift 0.086）。原因：同一信息已经经 `where` 加性进入条件，平移通路没有梯度压力。**B 的前提（只靠 L_diff 学 Δ 向增益）在 ep 1 被证伪；B ≈ A（到 1.5 mm）。** 我接受为结果而非故障：给增益找有监督目标，唯一诚实的目标 |Δ| 正是 A 经 W 学的东西。
+  **Runbook 15:35 PDT（`cvpr27-v10` @ da97825）**：两 run 照跑到 ep 2；B 的评测只做决策格（clean、8 cm 独立、knockout corr / where @ 8 cm）然后停、放卡——A–B 的逐格差作为"几 mm 权重扰动"的评测噪声底（单 seed 协议下第一次有这个数）；
+  A 决策格出来即按 F14 判据：**过线 → 立即开 7 ep `k16M_v15`**（`ksp11_chain_aux_v15`、全量增广集同 L2-aug 7 ep、v92c 初始化、seed 0、8 卡；停 A 其余 screen 评测，B 决策格跑完再接卡、不共卡；7 ep 存储先投影 400 GB 守卫，不够则报缺口并 HOLD，不删）；**不过线 → A 全量评测继续**（8 cm 失败几何 + 评测时 Δ vs 真实挪位向量紧随决策格），GPU 4–7 空出留给 Screen F16（代码由我在读完决策格后定）。
 - 待执行者：Phase 1n（测试 → smoke → 开训 → 评测 → 报告）；F14 报告收尾；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
 - 时间：F14 评测 + 探针 + 失败几何分析 10-31 下午出齐；v15 设计当日与 PI 定、Opus 写 ≈ 半天、Screen F15 2 ep ≈ 5 h 训 + 3.5 h 评 → 最早 11-01 晚出 F15；过线则 7 ep ≈ 2 天（11-03/04 出）。主模型仍是 L2-aug；写作 11-01 起按 L2-aug 主线动笔，v15 到了再换表。
 
