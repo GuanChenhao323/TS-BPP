@@ -88,6 +88,18 @@ correspondence the servo back-projects - m_soft | the argmax patch centre | the 
 window around the argmax | that 5 x 5 rule inside a disc of keyframes.SERVO_PRIOR_R (3 / 14 of the corr crop) around the
 prompt's own key-state point projected into the current corr frame (matcher.corr_point). Ignored unless servo_version
 v14.
+
+v15 (Fable 2026-10-31 after Screen F14, brief M13; V15_KEYS; every key at its default = M12's v14 bit for bit): the
+explicit WHERE as a CONDITIONING signal of the denoiser. where_cond off (default) | on: the metric geometry of the v14
+servo's active key state (matcher.where_features_v15: its relocation X - P_a, the remaining vector X - ee, their lengths,
+kappa, valid, closed) is projected by ksp11_slow.where (a zero-initialised Linear to the U-Net global cond width) and
+ADDED to the cond at the end of read() (needs servo_residual on and servo_version v14). servo_shift on (default: the v14
+shift) | off: no gain head is built and the U-Net input is never shifted (the pre-hook gets an all-zero shift; train
+servo_lr_scale must then be 1). servo_dir goal (default: u = (X - ee)_xy, v14) | delta (u = (X - P_a)_xy: the relocation
+of the active key state from the prompt to the current scene; the gain head's phi gains min(|X - P_a|_xy, 0.6); needs
+servo_shift on and train servo_weight 0 - the chunk mean L_servo regresses is not the relocation's target). At their
+defaults the three keys are ignored outside v14; any other value outside v14 is an error naming the key. The
+encoder x train rules (delta / servo_weight, servo_shift off / servo_lr_scale) are check_encoder_train.
 """
 
 from __future__ import annotations
@@ -215,6 +227,13 @@ V11_SWITCHES: Dict = dict(
                                    # 'local3' / 'local5' = the p-mean over the 3 x 3 / 5 x 5 window around the argmax |
                                    # 'prior5' = local5 inside a disc around the prompt's own key-state point
                                    # (matcher.corr_point)
+    # ---- v15 (Fable 2026-10-31 after Screen F14, brief M13; module docstring). Every key at its default = M12's v14
+    where_cond='off',              # v15: 'on' = the active key state's metric geometry -> ksp11_slow.where (zero-init Linear)
+                                   # ADDED to the U-Net global cond (needs servo_residual on, servo_version v14) | 'off'
+    servo_shift='on',              # v15: 'on' = the v14 shift on the U-Net input | 'off' = no gain head, no shift (needs v14)
+    servo_dir='goal',              # v15: the shift's direction - 'goal' = (X - ee)_xy (v14) | 'delta' = (X - P_a)_xy, the
+                                   # relocation of the active key state prompt -> current (needs servo_shift on, v14 and
+                                   # train servo_weight 0)
 )
 V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
              'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
@@ -226,6 +245,8 @@ V13_KEYS = ('kf_select', 'matcher', 'servo_version', 'servo_grip_thr',   # v13 e
             'servo_apply')
 V14_KEYS = ('servo_dims', 'servo_rot', 'servo_z_at',      # v14 encoder keys (servo_version accepts 'v14'; M11:
             'servo_point')                                 # servo_z_at; M12: servo_point)
+V15_KEYS = ('where_cond', 'servo_shift', 'servo_dir')      # v15 encoder keys (brief M13; act under servo_version v14 only)
+V15_DEFAULTS = dict(where_cond='off', servo_shift='on', servo_dir='goal')   # = M12's v14 (and ignored outside v14)
 SERVO_GATED_VERSIONS = ('v13', 'v14')                      # the phase-gated servo heads (v13's phase rule / next pointer)
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
@@ -242,7 +263,8 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        kf_select=('argmax', 'next'), matcher=('on', 'off'), servo_version=('v12', 'v13', 'v14'),
                        servo_apply=('output', 'input'), servo_dims=('xy', 'xyz'), servo_rot=('learned', 'off'),
                        servo_z_at=('chunk', 'event'),
-                       servo_point=('soft', 'hard', 'local3', 'local5', 'prior5'))   # = keyframes.SERVO_POINT_RULES
+                       servo_point=('soft', 'hard', 'local3', 'local5', 'prior5'),   # = keyframes.SERVO_POINT_RULES
+                       where_cond=('off', 'on'), servo_shift=('on', 'off'), servo_dir=('goal', 'delta'))   # v15
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -466,6 +488,24 @@ def resolve(user: Optional[dict] = None) -> dict:
         elif not offset_enabled(base):
             raise ValueError('ksp11.servo_residual on needs readout_offset on (the end effector e: labels while training, '
                              'the corr_camera projection of ee_pos at evaluation) on the v11.1 explicit path')
+    # ---- v15 (brief M13; after the forcing: corr: learned has no servo): the three keys act on the v14 metric servo only.
+    # At their defaults they are ignored elsewhere (every chain yaml pins them); any other value outside v14 is an error
+    # naming the key (never a silently inactive switch)
+    v14 = servo14_enabled(base)
+    if not v14:
+        for key in V15_KEYS:
+            if base[key] != V15_DEFAULTS[key]:
+                raise ValueError(f"ksp11.{key} {base[key]!r} needs servo_residual on and servo_version v14 (the v14 metric "
+                                 f"servo's geometry of the active key state), got servo_residual "
+                                 f"{base['servo_residual']!r} / servo_version {base['servo_version']!r}")
+    if base['servo_dir'] == 'delta' and base['servo_shift'] != 'on':
+        raise ValueError("ksp11.servo_dir delta is the direction of the v14 shift: it needs servo_shift on (servo_shift off "
+                         'builds no gain head and never shifts)')
+    if (v14 and base['servo_shift'] == 'off' and base['where_cond'] == 'off' and base['z_source'] == 'off'
+            and base['explicit_readout'] != 'on'):
+        # the z_source / explicit_readout rule above, with the v14 servo neither shifting nor conditioning   # FABLE-REVIEW
+        raise ValueError('ksp11.servo_shift off with where_cond off, z_source off and explicit_readout off leaves the slow '
+                         'pathway without any output (no shift, Z = 0, R = 0, no where cond)')
     # ---- v13 Part B: the progress-indexed selection replaces the slot rule of the v11.1 explicit path; gate_mode v12 is
     # another slot rule (soft selection + the gate target), so the two cannot be combined              # FABLE-REVIEW
     if base['kf_select'] == 'next':
@@ -615,6 +655,53 @@ def servo_point(cfg: dict) -> str:
     return str(cfg.get('servo_point', 'soft'))
 
 
+def where_cond(cfg: dict) -> str:
+    """v15 (brief M13): 'off' (the v14 cond) | 'on' (the active key state's metric geometry projected by ksp11_slow.where
+    and added to the U-Net global cond); a dict without the key -> off. Acts under servo_version v14 only."""
+    return str(cfg.get('where_cond', V15_DEFAULTS['where_cond']))
+
+
+def servo_shift(cfg: dict) -> str:
+    """v15 (brief M13): 'on' (the v14 shift on the U-Net input) | 'off' (no gain head, an all-zero shift); a dict without
+    the key -> on. Acts under servo_version v14 only."""
+    return str(cfg.get('servo_shift', V15_DEFAULTS['servo_shift']))
+
+
+def servo_dir(cfg: dict) -> str:
+    """v15 (brief M13): the v14 shift's direction - 'goal' (u = (X - ee)_xy, v14) | 'delta' (u = (X - P_a)_xy: the
+    relocation of the active key state from the prompt to the current scene); a dict without the key -> goal. Acts under
+    servo_version v14 only."""
+    return str(cfg.get('servo_dir', V15_DEFAULTS['servo_dir']))
+
+
+def where_enabled(cfg: dict) -> bool:
+    """v15: the where conditioning is built and injected (where_cond on under the v14 metric servo)."""
+    return servo14_enabled(cfg) and where_cond(cfg) == 'on'
+
+
+def servo_shift_enabled(cfg: dict) -> bool:
+    """v15: the v14 gain head is built and the U-Net input shifted (servo_version v14 with servo_shift on)."""
+    return servo14_enabled(cfg) and servo_shift(cfg) == 'on'
+
+
+def check_encoder_train(enc: dict, train: dict) -> None:
+    """v15 (brief M13): the rules between a RESOLVED encoder config and a RESOLVED v11 train config (resolve /
+    resolve_train; KSP11Policy and the launcher's check_run_config call it): under the v14 servo, servo_dir delta needs
+    train servo_weight 0 (L_servo regresses the chunk mean, which is not the relocation's target: its gain is learned by
+    L_diff alone - a non-zero weight is an error, never silently ignored), and servo_shift off needs train servo_lr_scale
+    1 (there is no gain head whose learning rate it could scale). A train dict without the key takes DEFAULT_TRAIN11."""
+    if not servo14_enabled(enc):
+        return
+    w = float(train.get('servo_weight', DEFAULT_TRAIN11['servo_weight']))
+    if servo_dir(enc) == 'delta' and w != 0.0:
+        raise ValueError(f'ksp11 servo_dir delta needs train servo_weight 0 (L_servo regresses the chunk mean, not the '
+                         f"relocation's target: the delta shift's gain is learned by L_diff alone), got servo_weight {w:g}")
+    ls = float(train.get('servo_lr_scale', DEFAULT_TRAIN11['servo_lr_scale']))
+    if servo_shift(enc) == 'off' and ls != 1.0:
+        raise ValueError(f'ksp11 servo_shift off builds no gain head: train servo_lr_scale must be 1.0 (nothing to scale), '
+                         f'got servo_lr_scale {ls:g}')
+
+
 def servo_apply(cfg: dict) -> str:
     """v13 (Fable 2026-10-30, after M7's risk 1): where the servo shift enters the diffusion head - 'output' (the M6 U-Net
     forward hook on the epsilon output) | 'input' (residual diffusion: a forward pre-hook moves the U-Net's input by
@@ -685,11 +772,12 @@ def switches(cfg: dict) -> dict:
 __all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'V112_KEYS', 'V113_KEYS', 'SWITCH_VALUES11',
            'SPATIAL_INPUT', 'SPATIAL_GRID', 'N_EXPLICIT_KINDS', 'PATCH_PX', 'CORR_GRID', 'LEARNED_FORCED',
            'LEARNED_FORCED_V113', 'LEARNED_FORCED_V12', 'LEARNED_FORCED_V13', 'V12_KEYS', 'V13_KEYS', 'V14_KEYS',
-           'SERVO_GATED_VERSIONS', 'DEFAULT_KSP11',
+           'V15_KEYS', 'V15_DEFAULTS', 'SERVO_GATED_VERSIONS', 'DEFAULT_KSP11',
            'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view', 'event_config', 'missing_v11b',
            'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'offset_enabled',
            'z_source', 'gate_mode', 'servo_enabled', 'servo_version', 'servo13_enabled', 'servo14_enabled',
-           'servo_gated_enabled', 'servo_dims', 'servo_rot', 'servo_z_at', 'servo_point', 'servo_apply', 'ee_needed',
+           'servo_gated_enabled', 'servo_dims', 'servo_rot', 'servo_z_at', 'servo_point', 'where_cond', 'servo_shift',
+           'servo_dir', 'where_enabled', 'servo_shift_enabled', 'check_encoder_train', 'servo_apply', 'ee_needed',
            'kf_select',
            'matcher_enabled', 'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable',
            'cand_gate_enabled', 'zero_init_new_cond', 'switches']

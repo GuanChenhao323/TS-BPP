@@ -96,6 +96,7 @@ def check_run_config(run: dict, args) -> None:
     from ksp11 import config as C
     enc = C.resolve(run['encoder'])
     train = C.resolve_train(run['train'])
+    C.check_encoder_train(enc, train)            # v15 (brief M13): servo_dir delta / servo_weight, servo_shift off / lr
     if int(run['stage']) != int(train['stage']):
         raise ValueError('config stage and train.stage differ')
     suite = getattr(args, 'suite', None)

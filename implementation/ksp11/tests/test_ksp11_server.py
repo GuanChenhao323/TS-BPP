@@ -4315,3 +4315,607 @@ def test_v14_point_rule_diagnostics_with_and_without_label_rows(tmp_path, rule):
         rr = [r for r in r2 if 'l_diff' in r][-1]
         assert set(TR.V14_LOG_KEYS) <= set(rr) and not set(TR.V14_ORACLE_LOG_KEYS) & set(rr)
         assert rr[f'servo_cos_far_{rule}'] == pytest.approx(rr['servo_cos_far'], abs=1e-6)
+
+
+# ------------------------------------------------------------------- v15 where_cond / servo_shift / servo_dir (brief M13)
+from ksp11.matcher import SERVO15_PHI_DIM, WHERE_DIM, where_features_v15  # noqa: E402
+from ksp11.tests.test_v15_np import _delta_rows, _where_rows  # noqa: E402
+
+
+def test_v15_where_features_and_the_delta_direction_match_the_numpy_twins_with_a_finite_graph():
+    """matcher.where_features_v15 = keyframes.where_features_v15_np (the hand rows of test_v15_np + random rows; float32
+    under a bf16 autocast) with a finite gradient everywhere - exactly 0 on the invalid / NaN rows and on the exactly zero
+    relocation (the exact norm's double-where), non-zero to X and kappa on the valid rows (neither detached), none to P_a
+    / ee (data); servo_features_v14(origin=P_a) = servo_features_v14_np(origin=P_a) (phi 6, u the relocation's unit, 0 on
+    the zero-delta rows, valid_shift), origin None = v14 bit for bit; ServoHead14(phi_dim=6) draws nothing globally."""
+    for rows in (_where_rows(), None):
+        if rows is None:
+            g = np.random.default_rng(3)
+            X = g.normal(0.0, 0.4, (30, 3))
+            P_a = X + g.normal(0.0, 0.05, (30, 3)) * (g.random((30, 1)) > 0.3)
+            rows = (X, P_a, g.normal(0.0, 0.5, (30, 3)), g.random(30), g.random(30) > 0.2, g.random(30) > 0.5)
+        Xn, Pn, en, kn, vn, cn = rows
+        Xt = torch.tensor(Xn, dtype=torch.float64, requires_grad=True)
+        kt = torch.tensor(np.nan_to_num(kn), dtype=torch.float32, requires_grad=True)
+        with torch.autocast(device_type='cpu', dtype=torch.bfloat16):
+            f = where_features_v15(Xt, torch.tensor(Pn), torch.tensor(en), kt, torch.tensor(vn), torch.tensor(cn))
+        want = KF.where_features_v15_np(Xn, Pn, en, np.nan_to_num(kn), vn, cn)
+        assert f.dtype == torch.float32 and tuple(f.shape) == (len(Xn), WHERE_DIM) == want.shape
+        assert np.allclose(f.detach().numpy(), want, atol=1e-6) and torch.isfinite(f).all()
+        (f * torch.linspace(0.5, 1.5, WHERE_DIM)).sum().backward()
+        ok = torch.as_tensor(want[:, 8] > 0)
+        assert torch.isfinite(Xt.grad).all() and torch.isfinite(kt.grad).all() and float(kt.grad[ok].abs().min()) > 0
+        if bool((~ok).any()):                               # invalid / NaN rows: exactly no gradient
+            assert float(Xt.grad[~ok].abs().max()) == 0.0 and float(kt.grad[~ok].abs().max()) == 0.0
+    zero = torch.tensor([[0.3, 0.1, 0.8]], dtype=torch.float64, requires_grad=True)       # X = P_a = ee exactly
+    fz = where_features_v15(zero, zero.detach().clone(), zero.detach().clone(), torch.tensor([0.5]), torch.tensor([True]))
+    fz.sum().backward()
+    assert torch.equal(fz[0, :7], torch.zeros(7)) and torch.isfinite(zero.grad).all()
+    # the delta direction
+    Xn, Pn, en, kn, vn, cn = _delta_rows()
+    Xt = torch.tensor(Xn, dtype=torch.float64, requires_grad=True)
+    kt = torch.tensor(kn, dtype=torch.float32)
+    goal = servo_features_v14(Xt, torch.tensor(en), kt, torch.tensor(vn), torch.tensor(cn))
+    dlt = servo_features_v14(Xt, torch.tensor(en), kt, torch.tensor(vn), torch.tensor(cn), origin=torch.tensor(Pn))
+    w = KF.servo_features_v14_np(Xn, en, kn, vn, cn, origin=Pn)
+    for key, ref in zip(('phi', 'u', 'dist', 'dz'), w):
+        assert np.allclose(dlt[key].detach().numpy(), ref, atol=1e-6), key
+    assert tuple(dlt['phi'].shape) == (7, SERVO15_PHI_DIM) and tuple(goal['phi'].shape) == (7, SERVO14_PHI_DIM)
+    assert torch.equal(dlt['phi'][:, :5], goal['phi']) and torch.equal(dlt['valid'], goal['valid'])
+    assert set(goal) == {'phi', 'u', 'dist', 'dz', 'valid'}
+    assert dlt['valid_shift'].tolist() == [True, False, True, False, True, False, False]
+    (dlt['u'].sum() + dlt['phi'].sum()).backward()
+    assert torch.isfinite(Xt.grad).all()
+    torch.manual_seed(5)
+    state = torch.get_rng_state()
+    h = ServoHead14(1, phi_dim=SERVO15_PHI_DIM)
+    assert torch.equal(torch.get_rng_state(), state) and tuple(h.fc1.weight.shape) == (32, 6)
+    assert tuple(h(dlt['phi'].detach()).shape) == (7, 1) and float(h.fc2.weight.abs().max()) == 0.0
+
+
+# M12's v14 servo methods (ae338a3 = the tip of cvpr27-v11 before brief M13; verbatim minus their docstrings): the
+# bit-for-bit reference of the defaults (test_v15_defaults_are_m12_bit_for_bit binds them onto one of two encoders)
+M12_SERVO14_SRC = r'''
+def _servo14(self, res: dict, kf: dict, *, zero: bool, corr_ko: bool, log_now: bool) -> dict:
+    vA = res['views'][0]
+    B = int(res['Z'].shape[0])
+    dev = res['Z'].device
+    closed = self._grip_closed(B, dev)
+    if vA is not None and vA.get('chosen_next') is not None:
+        chosen, kappa, m = vA['chosen_next'], vA['kappa'], vA['m']
+        cand = np.asarray(vA['cand'], np.int64).reshape(-1)
+    else:                                     # no agentview explicit candidate: every row invalid
+        chosen = torch.full((B, len(KF.EXPLICIT_KINDS)), -1, dtype=torch.long, device=dev)
+        kappa, m = torch.zeros(B, 0, device=dev), torch.zeros(B, 0, 2, device=dev)
+        cand = np.zeros(0, np.int64)
+    active = servo_active(chosen, closed)
+    raw = self._ee_raw
+    if raw is None:
+        raise ValueError(f'ksp11 servo_version v14: no RAW end-effector position for this call (KSP11Policy.'
+                         f'compute_loss / predict_action hand the raw {EE_KEY} over; a direct encoder call needs '
+                         'encoder.set_ee_pos(raw ee_pos)) - the label rows are never used for the servo')
+    raw = np.asarray(raw, np.float64).reshape(-1, 3)
+    if raw.shape[0] != B:
+        raise ValueError(f'ksp11 servo_version v14: {raw.shape[0]} end-effector positions for {B} current rows')
+    ee = torch.as_tensor(raw, dtype=torch.float64, device=dev)
+    cpt = None if kf is None else kf.get('cand_pt')
+    if cpt is None or kf.get('prompt_ee') is None:
+        raise ValueError('ksp11 servo_version v14: the compiled prompt side has no prompt_ee / cand_pt (the prompt '
+                         'ee_pos and the per-candidate servo points)')
+    nan = float('nan')
+    rows = torch.arange(B, device=dev)
+    a0 = active.clamp_min(0)
+    pt = None                                 # brief M12: the point rule's inputs for the diagnostics
+    if len(cand):
+        # (C_e, 3): servo_z_at chunk = the prompt ee_pos of each candidate's chunk (M10's pe[chunk] bit for bit);
+        # event = a native candidate's own event-step end effector (brief M11, _cand_points)
+        cpt_e = np.asarray(cpt, np.float64)[cand]
+        pts = torch.as_tensor(cpt_e, device=dev)
+        zev = torch.as_tensor(np.asarray(kf['cand_zev'], bool).reshape(-1)[cand], device=dev)
+        # brief M12: the configured rule's point of every candidate (soft: vA['m'] itself, M11 bit for bit)
+        prior = self._servo14_prior(cpt_e, dev) if self.servo_point == 'prior5' else None
+        cp = self._servo14_points(vA, self.servo_point, prior)
+        P_a, m_a, kap_a = pts[a0], cp['point'][rows, a0], kappa[rows, a0]
+        pt_mass = cp['mass'][rows, a0]
+        zev_a = zev[a0] & (active >= 0)
+        pt = dict(vA=vA, kf=kf, cpt=cpt_e, prior=prior, rows=rows, a0=a0, active=active, mass=pt_mass)
+    else:
+        P_a = torch.full((B, 3), nan, dtype=torch.float64, device=dev)
+        m_a, kap_a = m.new_zeros(B, 2), kappa.new_zeros(B)
+        pt_mass = kappa.new_zeros(B)
+        zev_a = torch.zeros(B, dtype=torch.bool, device=dev)
+    P_a = torch.where((active >= 0)[:, None], P_a, torch.full_like(P_a, nan))
+    if corr_ko:                               # the 'corr' knockout: WHERE as the prompt knows it (3-D)
+        ok = torch.isfinite(P_a).all(-1)
+        X = torch.where(ok[:, None], P_a, torch.zeros_like(P_a))
+        ok = ok & self._servo14_near(X, ee)
+    else:
+        geo = self._servo14_dir(m_a, P_a, ee)  # the back-projection + the 1.5 m rule (shared with the diag)
+        X, ok = geo['X'], geo['ok']
+    valid = (active >= 0) & ok
+    feat = servo_features_v14(X, ee, kap_a, valid, closed)
+    head = self.ksp11_slow.servo14
+    g = head(feat['phi'])
+    u_rot = head.rotate(feat['u'])
+    s_head = servo_shift_v14(g, u_rot, self._act_scale, feat['valid'], self.servo_dims, int(self.action_dim))
+    s = torch.zeros_like(s_head) if zero else s_head
+    self._servo_phi, self._servo_shift = feat['phi'], s
+    dims = list(KF.SERVO_DIMS[self.servo_dims])
+    vm = feat['valid']
+    t = None
+    tgt = self._servo_target
+    if tgt is not None:                       # KSP11Policy.compute_loss (training and eval-mode validation losses)
+        t = torch.as_tensor(tgt, device=dev).float()
+        if tuple(t.shape) != tuple(s_head.shape):
+            raise ValueError(f'ksp11 servo v14: target {tuple(t.shape)} for a shift of {tuple(s_head.shape)}')
+        with torch.autocast(device_type=dev.type, enabled=False):
+            w = vm.float()
+            err = (s_head[:, dims].float() - t[:, dims]).pow(2).sum(-1)
+            l_servo = (err * w).sum() / w.sum().clamp_min(1.0)       # the valid rows' mean; 0 (in the graph) without
+        with torch.no_grad():
+            td = t[:, dims][vm]
+            n_v = int(td.shape[0])
+            l0 = float(td.pow(2).sum(-1).mean()) if n_v else None
+            lc = float((td - td.mean(0, keepdim=True)).pow(2).sum(-1).mean()) if n_v else None
+        self._servo_out = dict(l_servo=l_servo, l_servo_zero=l0, l_servo_const=lc)
+    if log_now and self.training:
+        if pt is not None:
+            pt.update(P_a=P_a, ee=ee)
+        self._servo_diag = self._servo14_diag(head, s, s_head, t, g, feat, kap_a, closed, dims, zev_a, pt=pt)
+    return dict(phi=feat['phi'], shift=s, active=active, closed=closed, cand=cand, target=X.float(), u=u_rot,
+                dist=feat['dist'], dz=feat['dz'], g=g, valid=vm, kappa=kap_a, z_event=zev_a, pt_mass=pt_mass)
+
+def _servo14_diag(self, head, s, s_head, t, g, feat, kap_a, closed, dims, zev_a=None,
+                  pt: Optional[dict] = None) -> Dict[str, Optional[float]]:
+    with torch.no_grad():
+        B = int(s.shape[0])
+        vm = feat['valid']
+        dist = feat['dist'].float()
+        far, near = vm & (dist > KF.SERVO14_FAR), vm & (dist < KF.SERVO14_NEAR)
+
+        def mean(x, mask):
+            return float(x[mask].float().mean()) if bool(mask.any()) else None
+        fc2 = head.fc2
+        d = dict(servo14_W_norm=float(torch.sqrt(fc2.weight.float().pow(2).sum() + fc2.bias.float().pow(2).sum())),
+                 servo_theta_deg=float(torch.rad2deg(head.theta.detach().float())),
+                 servo_shift_rms=float(s.detach()[:, dims].float().pow(2).mean().sqrt()) if B else 0.0,
+                 servo_valid_frac=float(vm.float().mean()) if B else 0.0,
+                 servo_closed_frac=float(closed.float().mean()) if B else 0.0)
+        cmd = self._grip_cmd
+        if cmd is not None and len(np.asarray(cmd).reshape(-1)) == B and B:
+            c = np.asarray(cmd, np.float64).reshape(-1) > 0
+            d['servo_closed_cmd_agree'] = float(np.mean(c == closed.cpu().numpy()))
+        n_v = int(vm.sum())
+        d.update(servo_dist_mean=mean(dist, vm), servo_frac_far=float(far.sum()) / n_v if n_v else None,
+                 servo_kappa_mean=mean(kap_a.detach(), vm))
+        zv = torch.zeros_like(vm) if zev_a is None else zev_a.to(vm.device)
+        d['servo_zc_event_frac'] = mean(zv.float(), vm)                # brief M11
+        cosine = None
+        if t is not None:
+            txy = t[:, :2].float()
+
+            def cosine(s_):                    # per row: cos(s_xy, t_xy), 0 where either is the zero vector
+                sxy_ = s_.detach()[:, :2].float()
+                nn_ = sxy_.norm(dim=-1) * txy.norm(dim=-1)
+                return torch.where(nn_ > 1e-12, (sxy_ * txy).sum(-1) / nn_.clamp_min(1e-12), torch.zeros_like(nn_))
+            sxy = s_head.detach()[:, :2].float()
+            cos = cosine(s_head)
+            tn = txy.norm(dim=-1)
+            rf = far & (tn > 1e-6)
+            d.update(servo_cos_far=mean(cos, far), servo_cos_near=mean(cos, near),
+                     servo_ratio_far=mean(sxy.norm(dim=-1) / tn.clamp_min(1e-6), rf))
+        g0 = g.detach()[:, 0].float()
+        d.update(servo_g_far=mean(g0, far), servo_g_near=mean(g0, near))
+        d.update(self._servo14_point_diag(head, g, far, vm, cosine, pt, mean))
+    return d
+
+def _servo14_point_diag(self, head, g, far, vm, cosine, pt: Optional[dict], mean) -> Dict[str, Optional[float]]:
+    rules = KF.SERVO_POINT_RULES
+    d: Dict[str, Optional[float]] = {}
+    if pt is None:
+        if cosine is not None:
+            d.update({f'servo_cos_far_{r}': None for r in rules})
+        d.update(servo_pt_mass_mean=None, servo_prior_frac=None)
+        if self.training and self._corr_rows is not None:
+            d.update(servo_cos_far_oracle=None, servo_wrong_mode_frac=None, servo_oracle_rows=0,
+                     **{f'servo_pt_err_{r}': None for r in rules})
+        return d
+    vA, rows, a0, P_a, ee = pt['vA'], pt['rows'], pt['a0'], pt['P_a'], pt['ee']
+    dev = P_a.device
+    prior = pt['prior'] if pt.get('prior') is not None else self._servo14_prior(pt['cpt'], dev)
+    A = int(self.action_dim)
+    geo = {}
+    for r in rules:
+        cp = self._servo14_points(vA, r, prior, exact_soft=False)
+        gr = self._servo14_dir(cp['point'].detach()[rows, a0], P_a, ee)
+        gr['prior_ok'] = cp['prior_ok'][rows, a0]
+        geo[r] = gr
+        if cosine is not None:
+            s_r = servo_shift_v14(g.detach(), head.rotate(gr['u']), self._act_scale, gr['ok'], self.servo_dims, A)
+            d[f'servo_cos_far_{r}'] = mean(cosine(s_r), far)
+    d['servo_pt_mass_mean'] = mean(pt['mass'].detach(), vm)
+    d['servo_prior_frac'] = mean(geo['prior5']['prior_ok'].float(), vm)
+    if self.training and self._corr_rows is not None:
+        d.update(self._servo14_oracle(pt, geo, head, g, far, cosine, mean))
+    return d
+
+def _servo14_oracle(self, pt: dict, geo: dict, head, g, far, cosine, mean) -> Dict[str, Optional[float]]:
+    rules = KF.SERVO_POINT_RULES
+    lab_rows = self._corr_rows
+    vA, kf, rows, a0, P_a, ee = pt['vA'], pt['kf'], pt['rows'], pt['a0'], pt['P_a'], pt['ee']
+    dev = P_a.device
+    B = int(P_a.shape[0])
+    px = np.asarray(lab_rows['px'], np.float64)
+    vis = np.asarray(lab_rows['vis'], bool)
+    if px.ndim != 3 or px.shape[0] != B or vis.shape != px.shape[:2]:
+        raise ValueError(f"ksp11 servo v14 oracle: label rows {px.shape} / {vis.shape} for {B} current rows")
+    corr = kf.get('corr') or {}
+    obj = np.asarray(corr.get('obj', ()), np.int64).reshape(-1)
+    act = pt['active'].detach().cpu().numpy().astype(np.int64)
+    a0n = np.maximum(act, 0)
+    n_obj = int(px.shape[1])
+    o = np.full(B, -1, np.int64)
+    if len(obj):
+        o = np.where(act >= 0, obj[np.minimum(a0n, len(obj) - 1)], -1)
+    use_dst = np.zeros(B, bool)
+    if self.corr_dst_target == 'next_rest' and len(obj):
+        dst = np.asarray(corr.get('dst', np.zeros(len(obj), bool)), bool).reshape(-1)
+        use_dst = (act >= 0) & dst[np.minimum(a0n, len(dst) - 1)]
+    bi, oi = np.arange(B), np.clip(o, 0, max(n_obj - 1, 0))
+    known = (o >= 0) & (o < n_obj)
+    lp = px[bi, oi] if n_obj else np.full((B, 2), np.nan)
+    lv = vis[bi, oi] if n_obj else np.zeros(B, bool)
+    if use_dst.any():
+        pd, vd = np.asarray(lab_rows['px_dst'], np.float64), np.asarray(lab_rows['vis_dst'], bool)
+        lp = np.where(use_dst[:, None], pd[bi, oi], lp)
+        lv = np.where(use_dst, vd[bi, oi], lv)
+    xn, _ = SP.ee_coords(lp, self.corr_input, src=SP.LABEL_FRAME, crop_size=self.corr_crop, model=self.corr_model_px)
+    lab = known & lv & np.isfinite(xn).all(-1)
+    lab_t = torch.as_tensor(lab, device=dev)
+    orc = far & lab_t
+    xo = torch.as_tensor(np.where(lab[:, None], xn, 0.0), dtype=torch.float64, device=dev)
+    go = self._servo14_dir(xo, P_a, ee)
+    d: Dict[str, Optional[float]] = dict(servo_oracle_rows=int(orc.sum()))
+    if cosine is not None:
+        s_o = servo_shift_v14(g.detach(), head.rotate(go['u']), self._act_scale, go['ok'] & lab_t, self.servo_dims,
+                              int(self.action_dim))
+        d['servo_cos_far_oracle'] = mean(cosine(s_o), orc)
+    for r in rules:
+        okp = orc & geo[r]['ok'] & go['ok']
+        err = (geo[r]['X'] - go['X']).norm(dim=-1)[okp]
+        d[f'servo_pt_err_{r}'] = float(np.median(err.cpu().numpy())) if int(err.numel()) else None
+    G = int(round(math.sqrt(int(vA['q'].shape[-1]))))
+    dd = (vA['m_hard'].detach()[rows, a0].double() - xo).norm(dim=-1)
+    d['servo_wrong_mode_frac'] = mean((dd > KF.SERVO_WRONG_MODE_PATCHES / G).float(), orc)
+    return d
+'''
+
+
+def _m12_bind(enc):
+    """Bind M12's _servo14 / _servo14_diag / _servo14_point_diag / _servo14_oracle (M12_SERVO14_SRC, executed in
+    ksp11.policy's own namespace) onto enc: its v14 servo then runs exactly the code before brief M13."""
+    import __future__
+    import types
+    import ksp11.policy as PM
+    ns = dict(vars(PM))
+    exec(compile(M12_SERVO14_SRC, 'policy.py@ae338a3', 'exec', flags=__future__.annotations.compiler_flag,
+                 dont_inherit=True), ns)
+    for name in ('_servo14', '_servo14_diag', '_servo14_point_diag', '_servo14_oracle'):
+        setattr(enc, name, types.MethodType(ns[name], enc))
+    return enc
+
+
+V15_A = dict(where_cond='on', servo_shift='off')                 # brief M13 screen A (ksp11_chain_aux_v15)
+V15_B = dict(where_cond='on', servo_dir='delta')                 # screen B (ksp11_chain_aux_v15s)
+WHERE_KEYS = {'obs_encoder.ksp11_slow.where.weight', 'obs_encoder.ksp11_slow.where.bias'}
+
+
+def _timing(k) -> bool:
+    """A wall-clock key of the train log (KSP9Policy._step_log's time / step_seconds, the profiler's t_* and the slow
+    path's ksp11_t_*): never compared between runs."""
+    return k in ('time', 'step_seconds') or str(k).startswith(('t_', 'ksp11_t_'))
+
+
+def _same(x, y) -> bool:
+    """Bit-for-bit equality of two log / trace values (tensors, arrays, lists, numbers, None; NaN == NaN)."""
+    if torch.is_tensor(x) or torch.is_tensor(y):
+        return torch.is_tensor(x) and torch.is_tensor(y) and torch.equal(x, y)
+    if x is None or y is None:
+        return x is None and y is None
+    a, b = np.asarray(x), np.asarray(y)
+    if a.shape != b.shape:
+        return False
+    if a.dtype.kind in 'fc' and b.dtype.kind in 'fc':
+        return bool(np.array_equal(a, b, equal_nan=True))
+    return bool(np.array_equal(a, b))
+
+
+def _direct_cond(enc, prompt, obs, ko='none'):
+    """The encoder's eval cond (B, sum(cond_layout())) of one direct call (the raw ee_pos / gripper states / prompt ee
+    handed over as KSP11Policy does), under the knockout ko."""
+    enc.eval()
+    enc.current_world_img = worlds(B, 1).float() / 255.0
+    enc.ksp11_knockout = ko
+    enc.set_ee_pos(obs['ee_pos'])
+    enc.set_gripper_states(obs['gripper_states'])
+    try:
+        with torch.no_grad():
+            enc.prompt(with_prompt_ee(prompt))
+            out, _ = enc(dict(obs))
+    finally:
+        enc.ksp11_knockout = 'none'
+        enc.set_ee_pos(None)
+        enc.set_gripper_states(None)
+    return out
+
+
+def _train_step(pol, batch, seed=3):
+    """One log-step compute_loss in training mode -> (loss, the last log record, the _servo14 output, kf)."""
+    enc = pol.obs_encoder
+    pol.train()
+    pol.ksp_step.fill_(50)
+    pol._ksp_step_host = None
+    recs = []
+    pol._log = recs.append
+    seen = {}
+    bound = '_servo14' in enc.__dict__                           # an instance-bound reference (M12_SERVO14_SRC)
+    o14 = enc._servo14
+    enc._servo14 = lambda res, kf, **k: seen.update(kf=kf, out=o14(res, kf, **k)) or seen['out']
+    try:
+        torch.manual_seed(seed)
+        loss = pol.compute_loss(batch)
+    finally:
+        if bound:
+            enc._servo14 = o14
+        else:
+            del enc._servo14
+    return loss, [r for r in recs if 'l_diff' in r][-1], seen.get('out'), seen.get('kf')
+
+
+def test_v15_defaults_are_m12_bit_for_bit(tmp_path):
+    """brief M13 (a): where_cond off / servo_shift on / servo_dir goal (absent, and pinned explicitly) on the v14 screen's
+    learned_aux switches with label rows and a non-zero head = M12's v14 exactly: against an identical encoder running
+    M12's own _servo14 / _servo14_diag / _servo14_point_diag / _servo14_oracle (M12_SERVO14_SRC) -> the training loss,
+    EVERY parameter gradient and every log-record key / value (the wall-clock keys aside; no where_* / servo_delta_zero_frac
+    key) equal; predict_action's actions and every trace key (no ksp11_where_*: the trace target included) equal; the
+    direct eval cond torch.equal; no where module; the state dict and the global RNG stream after construction equal."""
+    cfg, P = _v14aux(tmp_path)
+    runs = []
+    for ref, extra in ((True, {}), (False, {}), (False, dict(C11.V15_DEFAULTS))):
+        enc = build(KSP11ObsEncoder, dict(cfg, **extra))
+        rng = torch.get_rng_state()
+        assert not enc.where_on and enc.servo_shift_on and enc.servo_dir == 'goal' and enc.ksp11_slow.where is None
+        if ref:
+            _m12_bind(enc)
+        pol = _policy(enc, dict(total_train_steps=100))
+        _set_head14(enc.ksp11_slow.servo14, theta=0.2)
+        loss, rec, _, _ = _train_step(pol, _batch14_labels(P, shift_x=0.5))
+        loss.backward()
+        grads = {n: (None if p.grad is None else p.grad.detach().clone()) for n, p in pol.named_parameters()}
+        pol.eval()
+        enc.current_world_img = worlds(B, 1).float() / 255.0
+        prompt, obs = _small_ee(*inputs())
+        with torch.inference_mode():
+            pol.prompt(prompt)
+            torch.manual_seed(0)
+            act = pol.predict_action(dict(obs))['action']
+        tr = dict(enc.trace)
+        runs.append(dict(loss=loss.detach(), rec=rec, grads=grads, act=act, tr=tr, rng=rng,
+                         cond=_direct_cond(enc, prompt, obs), sd=pol.state_dict()))
+    a = runs[0]
+    assert not [k for k in a['rec'] if k.startswith('where_') or k == 'servo_delta_zero_frac']
+    assert set(TR.V14_LOG_KEYS) <= set(a['rec']) and set(TR.V14_ORACLE_LOG_KEYS) <= set(a['rec'])
+    assert not [k for k in a['tr'] if k.startswith('ksp11_where_')] and float(a['rec']['l_servo']) > 0
+    for b in runs[1:]:
+        assert torch.equal(a['loss'], b['loss']) and torch.equal(a['act'], b['act']) and torch.equal(a['cond'], b['cond'])
+        assert torch.equal(a['rng'], b['rng'])
+        ka = {k for k in a['rec'] if not _timing(k)}
+        assert ka == {k for k in b['rec'] if not _timing(k)}
+        bad = [k for k in ka if not _same(a['rec'][k], b['rec'][k])]
+        assert not bad, bad
+        assert list(a['grads']) == list(b['grads'])
+        for n in a['grads']:
+            ga, gb = a['grads'][n], b['grads'][n]
+            assert (ga is None) == (gb is None) and (ga is None or torch.equal(ga, gb)), n
+        assert set(a['tr']) == set(b['tr'])
+        for k in a['tr']:
+            assert _same(a['tr'][k], b['tr'][k]), k
+        assert list(a['sd']) == list(b['sd']) and all(_sd_eq(a['sd'][k], b['sd'][k]) for k in a['sd'])
+    assert float(runs[0]['grads']['obs_encoder.ksp11_slow.corr.adapter.ffn.fc2.weight'].abs().max()) > 0
+
+
+def test_v15_where_cond_on_servo_shift_off(tmp_path):
+    """brief M13 (b), screen A (where_cond on, servo_shift off; learned_aux, servo_apply input): no servo14 module, the
+    where Linear (10 -> sum(cond_layout()) = 36 D, weight and bias 0, no global draw) the only new state (the warm start
+    accepts the two keys); the U-Net input equals the un-shifted x_t exactly on every call; the init cond and the step-0
+    loss equal where_cond off's exactly (zero projection); no l_servo* key, no head key (V14_HEAD_LOG_KEYS), the
+    head-free v14 keys (servo_shift_rms 0) and V15_LOG_KEYS (where_W_norm / where_inj_rms 0 at init) present, the label
+    keys (where_delta_err / where_oracle_rows against a numpy recomputation, the M12 oracle keys with g := 1) only with
+    label rows; the gradient reaches W, every parameter is reached (DDP); after one optimiser step the cond moves, the
+    'where' knockout returns exactly the where_cond off cond of the same weights, the 'servo' knockout raises."""
+    from ksp11.warmstart import check_ksp11_keys
+    cfg, P = _v14aux(tmp_path, **V15_A)
+    cfg_off = dict(cfg, where_cond='off')
+    pa_enc = build(KSP11ObsEncoder, cfg)
+    rng_a = torch.get_rng_state()
+    off_enc = build(KSP11ObsEncoder, cfg_off)
+    assert torch.equal(rng_a, torch.get_rng_state())                      # the projection draws nothing
+    for e, on in ((pa_enc, True), (off_enc, False)):
+        assert e.servo14_on and not e.servo_shift_on and e.ksp11_slow.servo14 is None and e.where_on == on
+    w = pa_enc.ksp11_slow.where
+    lay = pa_enc.cond_layout()
+    assert isinstance(w, nn.Linear) and (w.in_features, w.out_features) == (WHERE_DIM, sum(lay.values())) == (10, 36 * D)
+    assert float(w.weight.abs().max()) == 0.0 and float(w.bias.abs().max()) == 0.0 and off_enc.ksp11_slow.where is None
+    pol = _policy(pa_enc, dict(total_train_steps=100, servo_weight=0.0))
+    pol_off = _policy(off_enc, dict(total_train_steps=100, servo_weight=0.0))
+    sa, so = pol.state_dict(), pol_off.state_dict()
+    assert set(sa) == set(so) | WHERE_KEYS and not [k for k in sa if '.servo14.' in k]
+    assert all(_sd_eq(sa[k], so[k]) for k in so)
+    keys = pol.load_state_dict(so, strict=False)
+    assert set(keys.missing_keys) == WHERE_KEYS and not keys.unexpected_keys
+    check_ksp11_keys(keys.missing_keys, [], [], 'fixed')
+    prompt, obs = _small_ee(*inputs())
+    assert torch.equal(_direct_cond(pa_enc, prompt, obs), _direct_cond(off_enc, prompt, obs))     # W = 0, b = 0
+    # the U-Net input is x_t exactly (before / after the servo pre-hook), the step-0 loss = where_cond off's
+    before, after = [], []
+    h0 = pol.model.register_forward_pre_hook(lambda m, a, k: before.append((a[0] if a else k['sample']).detach().clone()),
+                                             with_kwargs=True, prepend=True)
+    h1 = pol.model.register_forward_pre_hook(lambda m, a, k: after.append((a[0] if a else k['sample']).detach().clone()),
+                                             with_kwargs=True)
+    batch = _batch14_labels(P, b=6, shift_x=0.5, grip_open=True)
+    loss, rec, out, kf = _train_step(pol, batch)
+    h0.remove()
+    h1.remove()
+    assert before and len(before) == len(after) and all(torch.equal(x, y) for x, y in zip(before, after))
+    loss_off, rec_off, _, _ = _train_step(pol_off, _batch14_labels(P, b=6, shift_x=0.5, grip_open=True))
+    assert torch.equal(loss, loss_off) and rec['l_diff'] == rec_off['l_diff']
+    assert not {'l_servo', 'l_servo_zero', 'l_servo_const'} & set(rec) and not set(TR.V14_HEAD_LOG_KEYS) & set(rec)
+    assert set(TR.V14_LOG_KEYS) - set(TR.V14_HEAD_LOG_KEYS) <= set(rec) and set(TR.V14_ORACLE_LOG_KEYS) <= set(rec)
+    assert rec['servo_shift_rms'] == 0.0 and rec['servo_eps_rms'] is None and rec['servo_valid_frac'] > 0
+    assert set(TR.V15_LOG_KEYS) <= set(rec) and set(TR.V15_ORACLE_LOG_KEYS) <= set(rec)
+    assert not set(TR.V15_LOG_KEYS) & set(rec_off) and 'servo_delta_zero_frac' not in rec
+    assert rec['where_W_norm'] == 0.0 and rec['where_inj_rms'] == 0.0 and rec['where_cond_rms'] > 0
+    assert abs(float(loss) - (rec['l_diff'] + rec['corr_weight'] * rec['l_corr'])) < 1e-4
+    for r in KF.SERVO_POINT_RULES:                                        # g := 1: the unit directions' cosines
+        c = rec[f'servo_cos_far_{r}']
+        assert c is None or -1.0 - 1e-6 <= c <= 1.0 + 1e-6, r
+    # the where diagnostics by hand: the grasp (object 0) of every row, its label pixel back-projected at P_a's height
+    v = out['valid'].cpu().numpy()
+    X, Pa = out['X'].detach().double().cpu().numpy(), out['P_a'].detach().double().cpu().numpy()
+    ee = batch['obs']['ee_pos'][:, -1].double().numpy()
+    dl = np.where(v[:, None], X - Pa, 0.0)[:, :2]
+    dn = np.linalg.norm(dl, axis=1)
+    assert v.any() and rec['where_valid_frac'] == pytest.approx(float(v.mean()), abs=1e-6)
+    assert rec['where_delta_mean'] == pytest.approx(float(dn[v].mean()), abs=1e-6)
+    assert rec['where_delta_big_frac'] == pytest.approx(float((dn[v] > KF.WHERE_BIG).mean()), abs=1e-6)
+    a_e, cand = out['active'].cpu().numpy(), np.asarray(out['cand'], np.int64)
+    assert (a_e >= 0).all() and (np.asarray(kf['corr']['obj'], np.int64)[a_e] == 0).all()
+    lp = batch['ksp11_corr_px'][:, 0].double().numpy()
+    xn, _ = SP.ee_coords(lp, 224, src=SP.LABEL_FRAME, crop_size=pa_enc.corr_crop, model=pa_enc.corr_model_px)
+    pxo = SP.corr_to_px(xn, 224, crop_size=pa_enc.corr_crop, src=pa_enc.corr_camera_size, model=pa_enc.corr_model_px)
+    Xo, oko = SP.backproject_plane(pxo, np.asarray(kf['cand_pt'], np.float64)[cand[a_e], 2], P, ref=ee)
+    err = np.linalg.norm(dl - (Xo - Pa)[:, :2], axis=1)[v & oko]
+    assert (v & oko).any() and rec['where_delta_err'] == pytest.approx(float(np.median(err)), abs=1e-6)
+    assert rec['where_oracle_rows'] == int(v.sum())
+    # the gradient reaches W (and every parameter: DDP); one step moves the cond
+    opt = pol.get_optimizer(lr=1e-2, weight_decay=0.0, betas=[0.9, 0.999])
+    opt.zero_grad()
+    loss.backward()
+    names = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+    assert not names, names[:10]
+    assert float(w.weight.grad.abs().max()) > 0 and float(w.bias.grad.abs().max()) > 0
+    opt.step()
+    assert float(w.weight.abs().max()) > 0
+    moved = _direct_cond(pa_enc, prompt, obs)
+    ref = build(KSP11ObsEncoder, cfg_off)                                 # where_cond off with A's (stepped) weights
+    ks = ref.load_state_dict({k: v_ for k, v_ in pa_enc.state_dict().items() if '.where.' not in k}, strict=False)
+    assert not ks.missing_keys and not ks.unexpected_keys
+    base = _direct_cond(ref, prompt, obs)
+    assert not torch.equal(moved, base) and torch.equal(_direct_cond(pa_enc, prompt, obs, ko='where'), base)
+    with pytest.raises(ValueError, match='nothing to knock out'):
+        _direct_cond(pa_enc, prompt, obs, ko='servo')
+    with pytest.raises(ValueError, match="'where' needs a where_cond on"):
+        _direct_cond(ref, prompt, obs, ko='where')
+    # without the label rows: no label key (the rest unchanged); a log step's record after the step: W moved
+    _, rec2, _, _ = _train_step(pol, _batch14_labels(P, b=6, shift_x=0.5, grip_open=True, labels=False))
+    assert set(TR.V15_LOG_KEYS) <= set(rec2) and not set(TR.V15_ORACLE_LOG_KEYS) & set(rec2)
+    assert not set(TR.V14_ORACLE_LOG_KEYS) & set(rec2) and rec2['where_W_norm'] > 0 and rec2['where_inj_rms'] > 0
+    assert pa_enc._servo_shift is None and pa_enc._servo_out is None and pa_enc._act_scale is None
+    with pytest.raises(ValueError, match='servo_lr_scale'):
+        _policy(build(KSP11ObsEncoder, cfg), dict(total_train_steps=100, servo_lr_scale=20.0))
+
+
+def test_v15_servo_dir_delta(tmp_path):
+    """brief M13 (c), screen B (where_cond on, servo_dir delta, servo_weight 0): the head reads phi (B, 6) (fc1 6 -> 32);
+    predict_action's shift = g (X - P_a)_xy's bounded unit (servo_features_v14_np(origin=P_a)) on the rows with a
+    relocation, parallel to (X - P_a)_xy (goal: to (X - ee)_xy); the policy refuses servo_weight > 0; at step 0 the loss
+    equals screen A's exactly (no L_servo term: servo_weight 0, s = 0, the zero projection), l_servo / l_servo_zero are
+    logged, loss = l_diff + corr; servo_delta_zero_frac logged; L_diff alone reaches fc2; with a non-zero head the
+    configured rule's far cosine still equals servo_cos_far."""
+    cfg, P = _v14aux(tmp_path, **V15_B)
+    with pytest.raises(ValueError, match='servo_dir delta needs train servo_weight 0'):
+        _policy(build(KSP11ObsEncoder, cfg), dict(total_train_steps=100))
+    enc = build(KSP11ObsEncoder, cfg)
+    h = enc.ksp11_slow.servo14
+    assert enc.servo_dir == 'delta' and enc.servo_shift_on and h.fc1.in_features == SERVO15_PHI_DIM == 6
+    pol = _policy(enc, dict(total_train_steps=100, servo_weight=0.0))
+    pa = _policy(build(KSP11ObsEncoder, _v14aux(tmp_path, **V15_A)[0]), dict(total_train_steps=100, servo_weight=0.0))
+    batch_kw = dict(b=6, shift_x=0.5, grip_open=True)
+    loss, rec, out, _ = _train_step(pol, _batch14_labels(P, **batch_kw))
+    loss_a, rec_a, _, _ = _train_step(pa, _batch14_labels(P, **batch_kw))
+    assert tuple(out['phi'].shape) == (6, SERVO15_PHI_DIM)
+    assert torch.equal(loss, loss_a) and rec['l_diff'] == rec_a['l_diff']
+    assert {'l_servo', 'l_servo_zero', 'servo_weight', 'servo_delta_zero_frac'} <= set(rec) and rec['servo_weight'] == 0.0
+    assert abs(rec['l_servo'] - rec['l_servo_zero']) < 1e-6                              # s = 0 at init
+    assert abs(rec['loss'] - (rec['l_diff'] + rec['corr_weight'] * rec['l_corr'])) < 1e-5
+    assert set(TR.V14_LOG_KEYS) <= set(rec) and set(TR.V15_LOG_KEYS) <= set(rec)
+    assert 0.0 <= rec['servo_delta_zero_frac'] <= 1.0
+    pol.zero_grad()
+    loss.backward()
+    assert float(h.fc2.weight.grad.abs().max()) > 0                                      # the gain from L_diff alone
+    # predict_action: the direction is the relocation
+    for sdir in ('delta', 'goal'):
+        e = enc if sdir == 'delta' else build(KSP11ObsEncoder, dict(cfg, servo_dir='goal'))
+        p = pol if sdir == 'delta' else _policy(e, dict(total_train_steps=100, servo_weight=0.0))
+        _set_head14(e.ksp11_slow.servo14, theta=0.0)
+        trs, kf = _servo_trace14(e, p, *_small_ee(*inputs()), kos=('none',))
+        tr = trs['none']
+        _, obs = _small_ee(*inputs())
+        ee = obs['ee_pos'][:, -1].double().numpy()
+        v, act = np.asarray(tr['ksp11_servo_valid'], bool), np.asarray(tr['ksp11_servo_active'])
+        assert v.any() and (act >= 0).all()
+        X = np.asarray(tr['ksp11_servo_target'], np.float64)                         # NaN on invalid rows
+        Pa = np.asarray(kf['cand_pt'], np.float64)[act]
+        origin = Pa if sdir == 'delta' else None
+        phi, u, _, _ = KF.servo_features_v14_np(X, ee, np.zeros(B), v, origin=origin)
+        ok = KF.servo_delta_np(X, Pa, v)[2] if sdir == 'delta' else v
+        s = np.asarray(tr['ksp11_servo_shift'], np.float64)
+        want = KF.servo_shift_v14_np(tr['ksp11_servo_g'], u, None, ok, 'xy', 10)
+        assert np.allclose(tr['ksp11_servo_u'], u, atol=1e-4) and np.allclose(s, want, atol=1e-4)
+        ref = (X - Pa)[:, :2] if sdir == 'delta' else (X - ee)[:, :2]
+        cross = s[:, 0] * ref[:, 1] - s[:, 1] * ref[:, 0]
+        assert ok.any() and np.abs(s[ok, :2]).sum() > 0 and np.allclose(cross[ok], 0.0, atol=1e-6), sdir
+        if sdir == 'delta':
+            assert phi.shape == (B, 6) and np.allclose(phi[v, 5], np.minimum(np.linalg.norm(ref[v], axis=1), 0.6),
+                                                       atol=1e-6)
+            assert np.allclose(np.asarray(tr['ksp11_where_delta'])[v], ref[v], atol=1e-5)   # the cond sees this delta
+    # a non-zero head on a log step: the configured rule's far cosine = servo_cos_far under delta too
+    _set_head14(h, theta=0.1)
+    _, rec3, _, _ = _train_step(pol, _batch14_labels(P, **batch_kw))
+    assert rec3['servo_cos_far'] is not None
+    assert rec3['servo_cos_far_soft'] == pytest.approx(rec3['servo_cos_far'], abs=1e-6)
+
+
+def test_v15_corr_knockout_gives_a_zero_relocation_and_the_trace_keys(tmp_path):
+    """brief M13 (d): under where_cond on the trace carries ksp11_where_delta (B, 2) (m; = (X - P_a)_xy of the trace's
+    target and cand_pt[a]) and ksp11_where_valid (B,); the 'corr' knockout (X := P_a) gives exactly Δ = 0 on every
+    valid row (and moves the cond: d = P_a - ee only); summarize_trace11 / trace_summary11 carry them; servo_shift off has
+    no ksp11_servo_g."""
+    cfg, _ = _v14aux(tmp_path, **V15_A)
+    enc = build(KSP11ObsEncoder, cfg)
+    pol = _policy(enc, dict(total_train_steps=100, servo_weight=0.0))
+    with torch.no_grad():
+        enc.ksp11_slow.where.weight.copy_(0.1 * torch.randn(enc.ksp11_slow.where.weight.shape,
+                                                            generator=torch.Generator().manual_seed(4)))
+    trs, kf = _servo_trace14(enc, pol, *_small_ee(*inputs()), kos=('none', 'corr'))
+    for ko, tr in trs.items():
+        assert set(TR.V15_TRACE_KEYS) <= set(tr) and 'ksp11_servo_g' not in tr, ko
+        assert np.asarray(tr['ksp11_where_delta']).shape == (B, 2) and np.asarray(tr['ksp11_where_valid']).shape == (B,)
+        assert np.array_equal(tr['ksp11_where_valid'], tr['ksp11_servo_valid'])
+        assert not np.asarray(tr['ksp11_servo_shift']).any()
+    tn, tc = trs['none'], trs['corr']
+    v = np.asarray(tc['ksp11_where_valid'], bool)
+    assert v.all() and np.array_equal(np.asarray(tc['ksp11_where_delta'])[v], np.zeros((int(v.sum()), 2), np.float32))
+    act, vn = np.asarray(tn['ksp11_servo_active']), np.asarray(tn['ksp11_where_valid'], bool)
+    assert (act >= 0).all() and vn.any()
+    want = (np.asarray(tn['ksp11_servo_target'], np.float64) - np.asarray(kf['cand_pt'], np.float64)[act])[:, :2]
+    assert np.allclose(np.asarray(tn['ksp11_where_delta'])[vn], want[vn], atol=1e-5) and np.abs(want[vn]).max() > 1e-3
+    assert np.isnan(np.asarray(tn['ksp11_where_delta'])[~vn]).all()
+    b0 = int(np.flatnonzero(vn)[0])
+    arr = TR.summarize_trace11([0], [tn], b0)
+    assert arr['where_delta'].shape == (1, 2) and arr['where_valid'].tolist() == [True]
+    s = TR.trace_summary11(arr)
+    assert s['where_valid_frac'] == 1.0 and s['where_delta_mean'] == pytest.approx(float(np.linalg.norm(want[b0])),
+                                                                                    abs=1e-5)
+    prompt, obs = _small_ee(*inputs())
+    assert not torch.equal(_direct_cond(enc, prompt, obs), _direct_cond(enc, prompt, obs, ko='corr'))
