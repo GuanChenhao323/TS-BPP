@@ -66,6 +66,16 @@ matcher on (LEARNED_FORCED_V13). servo_apply output | input (Fable 2026-10-30, a
 servo_version): output = the M6 hook on the U-Net's epsilon output (the implied x0 moves by s); input = residual diffusion
 - a forward PRE-hook feeds the U-Net x_t - sqrt(abar_t) s (the noisy residual a - s of the same noise) and leaves its
 output untouched, so every scheduler step stays on the residual chain (epsilon prediction only; KSP11Policy checks it).
+
+v14 (Fable 2026-10-30 after Screen F13, brief M10; V14_KEYS; every key at its default = v13 exactly): servo_version v14 =
+the metric servo - the v13 phase rule picks the active key state, its matched pixel is back-projected with corr_camera onto
+the horizontal plane at the prompt demo's own end-effector height of that candidate's chunk (geometry, no learning), the
+direction u to that point from the proprioceptive ee_pos enters the action through ONE learned gain g (and one learned
+rotation theta of the xy plane) on the servo dims only; L_servo on those dims over the rows with a valid target.
+servo_dims xy (default: action dims 0-1) | xyz (+ a learned z shift on dim 2); servo_rot learned (default: theta, zero-init)
+| off (theta a zero buffer). Both keys are ignored unless servo_version v14. v14 shares v13's requirements (servo_residual
+on, slow on, corr_camera; readout_offset may stay off; the explicit path is built with explicit_readout off) - the
+helpers servo_gated_enabled (v13 | v14) / servo14_enabled.
 """
 
 from __future__ import annotations
@@ -172,12 +182,19 @@ V11_SWITCHES: Dict = dict(
                                    # the last of its kind; no p_t: largest kappa) - deterministic, g not used
     matcher='on',                  # 'off' = the matcher blocks never run (prompt nor current side; needs z_source off)
     servo_version='v12',           # servo_residual on: 'v12' = linear W phi (22; needs readout_offset on) | 'v13' = the
-                                   # phase-gated MLP servo head (phi 6) + its regression loss (train servo_weight)
+                                   # phase-gated MLP servo head (phi 6) + its regression loss (train servo_weight) |
+                                   # 'v14' = the metric servo (v13's phase rule; the back-projected target point, one
+                                   # learned gain on the servo dims; brief M10)
     servo_grip_thr=0.06,           # v13: the RAW gripper width (gripper_states q0 - q1, m) below which the gripper is closed
     servo_apply='output',          # servo_residual on: where the shift s enters the diffusion head - 'output' = the M6 hook
                                    # (epsilon: output - sqrt(abar_t / (1 - abar_t)) s, the implied x0 moves by s) | 'input' =
                                    # residual diffusion (a U-Net forward PRE-hook feeds x_t - sqrt(abar_t) s, the output is
                                    # untouched: the U-Net denoises a - s; epsilon prediction only)
+    # ---- v14 (Fable 2026-10-30 after Screen F13, brief M10; module docstring). Ignored unless servo_version v14
+    servo_dims='xy',               # v14: the action dims the metric servo shifts - 'xy' = 0-1 (g R(theta) u) | 'xyz' = 0-2
+                                   # (+ a learned z shift); rot6d 3-8 and the gripper 9 are never shifted
+    servo_rot='learned',           # v14: 'learned' = one scalar rotation theta of u in the xy plane (zero-init, undecayed: the
+                                   # camera frame -> controller frame calibration) | 'off' = theta a zero buffer (R = I)
 )
 V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
              'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
@@ -187,6 +204,8 @@ V113_KEYS = ('z_source',)                                  # v11.3 encoder key
 V12_KEYS = ('gate_mode', 'gate_tau_sel', 'servo_residual')  # v12 encoder keys (+ the train key gate_weight)
 V13_KEYS = ('kf_select', 'matcher', 'servo_version', 'servo_grip_thr',   # v13 encoder keys (+ the train key servo_weight)
             'servo_apply')
+V14_KEYS = ('servo_dims', 'servo_rot')                     # v14 encoder keys (servo_version accepts 'v14')
+SERVO_GATED_VERSIONS = ('v13', 'v14')                      # the phase-gated servo heads (v13's phase rule / next pointer)
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
                        spatial_backbone=('dinov3_b16', 'dinov2_b14'), matcher_rope=('on', 'off'),
@@ -199,8 +218,8 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        corr_dst_frame=('run_start', 'event'), corr_dst_target=('next_rest', 'current'),
                        readout_offset=('off', 'on'), z_source=('current', 'prompt', 'off'),
                        gate_mode=('v11', 'v12'), servo_residual=('off', 'on'),
-                       kf_select=('argmax', 'next'), matcher=('on', 'off'), servo_version=('v12', 'v13'),
-                       servo_apply=('output', 'input'))
+                       kf_select=('argmax', 'next'), matcher=('on', 'off'), servo_version=('v12', 'v13', 'v14'),
+                       servo_apply=('output', 'input'), servo_dims=('xy', 'xyz'), servo_rot=('learned', 'off'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -244,6 +263,7 @@ DEFAULT_TRAIN11['servo_weight'] = 1.0
 # a parameter moves <= lr per step, so at BPP's 5e-5 the head cannot reach the O(1) chunk-mean target within a 2-ep screen;
 # the ksp9 beta_lr_scale precedent): the LR multiplier of the v13 servo head's parameters (ksp11_slow.servo13.*) in BPP's
 # optimizer (KSP11Policy.get_optimizer: their own param groups at lr x servo_lr_scale, the decay rule unchanged). 1 = today.
+# v14 (brief M10): the same for the v14 head (ksp11_slow.servo14.*, theta included); the v14 screens run 1.0.
 DEFAULT_TRAIN11['servo_lr_scale'] = 1.0
 TRAIN11_KEYS = ('corr_weight', 'obs_dropout', 'gate_weight', 'servo_weight',   # the v11 train keys (KSP10Policy never
                 'servo_lr_scale')                                               # sees them)
@@ -382,9 +402,9 @@ def resolve(user: Optional[dict] = None) -> dict:
     if base['z_source'] != 'current':
         if base['slow'] != 'on':
             raise ValueError(f"ksp11.z_source {base['z_source']!r} needs the slow pathway (slow on)")
-        if base['z_source'] == 'off' and base['explicit_readout'] != 'on' and not servo13_enabled(base):
+        if base['z_source'] == 'off' and base['explicit_readout'] != 'on' and not servo_gated_enabled(base):
             raise ValueError('ksp11.z_source off with explicit_readout off leaves the slow pathway without any output '
-                             '(Z = 0 and R = 0): use slow off (or servo_residual on with servo_version v13)')
+                             '(Z = 0 and R = 0): use slow off (or servo_residual on with servo_version v13 | v14)')
     # ---- v13 Part C: matcher off skips the matcher blocks, whose outputs only the Perceiver Z reads (z_source current /
     # prompt; corr: learned forces matcher on)                                                          # FABLE-REVIEW
     if base['matcher'] == 'off':
@@ -410,11 +430,14 @@ def resolve(user: Optional[dict] = None) -> dict:
             raise ValueError('ksp11.gate_mode v12 needs the learnable candidate gate (cand_gate on, gate_init zero_weight '
                              '| zero): with g fixed at 1 there is nothing to learn')
     if base['servo_residual'] == 'on':
-        if base['servo_version'] == 'v13':    # v13: e decoupled from readout_offset (brief M7 Part D.2)  # FABLE-REVIEW
+        # v13: e decoupled from readout_offset (brief M7 Part D.2); v14 (brief M10) the same requirements - its target
+        # point is the back-projection through corr_camera, and e is still computed for the trace  # FABLE-REVIEW
+        if base['servo_version'] in SERVO_GATED_VERSIONS:
+            v = base['servo_version']
             if base['slow'] != 'on':
-                raise ValueError('ksp11.servo_residual on (servo_version v13) needs the slow pathway (slow on)')
+                raise ValueError(f'ksp11.servo_residual on (servo_version {v}) needs the slow pathway (slow on)')
             if base['corr_camera'] is None:
-                raise ValueError('ksp11.servo_residual on (servo_version v13) needs corr_camera (the end effector e: the '
+                raise ValueError(f'ksp11.servo_residual on (servo_version {v}) needs corr_camera (the end effector e: the '
                                  'label rows while training, the corr_camera projection of ee_pos at evaluation; an .npz '
                                  'holding cam_agentview (4, 4)); readout_offset may stay off')
         elif not offset_enabled(base):
@@ -488,9 +511,10 @@ def slow_enabled(cfg: dict) -> bool:
 def corr_enabled(cfg: dict) -> bool:
     """The v11.1 explicit path (spec §2.9: frozen Phi tokens at corr_input -> fixed dual softmax -> explicit slots) is
     built: slow on, explicit_readout on, corr frozen | learned_aux (corr: learned = the v11.0 DualSoftmaxReadout).
-    v13 (brief M7): also with explicit_readout off when the v13 servo reads it (servo13_enabled; R stays 0 there)."""
+    v13 (brief M7): also with explicit_readout off when the v13 servo reads it (servo13_enabled; R stays 0 there); v14
+    (brief M10): the same for the v14 servo (servo_gated_enabled)."""
     return (slow_enabled(cfg) and cfg['corr'] != 'learned'
-            and (cfg['explicit_readout'] == 'on' or servo13_enabled(cfg)))
+            and (cfg['explicit_readout'] == 'on' or servo_gated_enabled(cfg)))
 
 
 def corr_aux(cfg: dict) -> bool:
@@ -523,13 +547,35 @@ def servo_enabled(cfg: dict) -> bool:
 
 
 def servo_version(cfg: dict) -> str:
-    """v13: 'v12' (the linear W phi of M6) | 'v13' (the phase-gated servo head + L_servo); a dict without the key -> v12."""
+    """v13: 'v12' (the linear W phi of M6) | 'v13' (the phase-gated servo head + L_servo) | 'v14' (brief M10: the metric
+    servo); a dict without the key -> v12."""
     return str(cfg.get('servo_version', 'v12'))
 
 
 def servo13_enabled(cfg: dict) -> bool:
     """v13 Part D: the servo residual on with servo_version v13."""
     return servo_enabled(cfg) and servo_version(cfg) == 'v13'
+
+
+def servo14_enabled(cfg: dict) -> bool:
+    """v14 (brief M10): the servo residual on with servo_version v14 (the metric servo)."""
+    return servo_enabled(cfg) and servo_version(cfg) == 'v14'
+
+
+def servo_gated_enabled(cfg: dict) -> bool:
+    """v13 / v14: a phase-gated servo head (servo_residual on, servo_version v13 | v14) - the shared plumbing: the RAW
+    gripper phase, the agentview next pointer, the explicit path built with explicit_readout off, the L_servo target."""
+    return servo_enabled(cfg) and servo_version(cfg) in SERVO_GATED_VERSIONS
+
+
+def servo_dims(cfg: dict) -> str:
+    """v14: 'xy' (action dims 0-1) | 'xyz' (0-2); a dict without the key -> xy. Ignored unless servo_version v14."""
+    return str(cfg.get('servo_dims', 'xy'))
+
+
+def servo_rot(cfg: dict) -> str:
+    """v14: 'learned' (one rotation theta of u in the xy plane) | 'off'; a dict without the key -> learned."""
+    return str(cfg.get('servo_rot', 'learned'))
 
 
 def servo_apply(cfg: dict) -> str:
@@ -601,10 +647,12 @@ def switches(cfg: dict) -> dict:
 
 __all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'V112_KEYS', 'V113_KEYS', 'SWITCH_VALUES11',
            'SPATIAL_INPUT', 'SPATIAL_GRID', 'N_EXPLICIT_KINDS', 'PATCH_PX', 'CORR_GRID', 'LEARNED_FORCED',
-           'LEARNED_FORCED_V113', 'LEARNED_FORCED_V12', 'LEARNED_FORCED_V13', 'V12_KEYS', 'V13_KEYS', 'DEFAULT_KSP11',
+           'LEARNED_FORCED_V113', 'LEARNED_FORCED_V12', 'LEARNED_FORCED_V13', 'V12_KEYS', 'V13_KEYS', 'V14_KEYS',
+           'SERVO_GATED_VERSIONS', 'DEFAULT_KSP11',
            'DEFAULT_TRAIN11', 'TRAIN11_KEYS', 'ksp10_view', 'event_config', 'missing_v11b',
            'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'offset_enabled',
-           'z_source', 'gate_mode', 'servo_enabled', 'servo_version', 'servo13_enabled', 'servo_apply', 'ee_needed',
+           'z_source', 'gate_mode', 'servo_enabled', 'servo_version', 'servo13_enabled', 'servo14_enabled',
+           'servo_gated_enabled', 'servo_dims', 'servo_rot', 'servo_apply', 'ee_needed',
            'kf_select',
            'matcher_enabled', 'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable',
            'cand_gate_enabled', 'zero_init_new_cond', 'switches']
