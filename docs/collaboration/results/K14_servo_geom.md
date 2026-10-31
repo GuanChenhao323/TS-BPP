@@ -251,3 +251,33 @@ Per-epoch log stats requested for that case (rank-0 means; ratio as median):
 - Kept: all EMAs, `latest`, every eval JSON.
 - `k14F_v14`'s own ep-1 state needs nothing: it is auto-pruned at its ep-2 save, before v14z's check.
 - Delete nothing until the PI's answer is in the runbook. I re-measure runs/ right before each ep-2 end and post the figure here.
+
+## 10. F14 training done; first eval cells: **clean −22 to −25 vs the L2 twin, decision rule cannot pass** (2026-10-31 10:25 PDT)
+
+**Training.**
+- `k14F_v14`: train rc 0 at 14:31 UTC. `k14F_v14z`: train rc 0 at 15:14 UTC.
+- Both ep-2 states were written. The guard passed both, so no deletion was needed. `keep_last=1` pruned both ep-1 states (`retention_epoch_000002_*.json`).
+- runs/ = **383.4 GB** now.
+- v14z has its epoch-2 EMA, `latest` and a complete ep-2 state. The PI's ok was not needed.
+
+**Evals** (`f14_evals.sh`: epoch-2 EMA, held-out Chain 10 × 50, seed 2, `r1_post_action`, n-envs 25, labels `chain_heldout`, code `BPP_cvpr_k14`). v14 on GPUs 1–4 from 14:33 UTC; v14z on 0,5,6,7 from 15:15 UTC. Cells finished so far (500 trials each, 95 % CI):
+
+| cell | **v14** | **v14z** | L2 twin `k13F_l2` | v14 − L2 | v14z − L2 |
+|---|---|---|---|---|---|
+| clean | 36.8 [32.8, 40.8] | 39.2 [35.2, 43.2] | 61.6 [57.6, 65.6] | **−24.8** | **−22.4** |
+| reloc 5 cm ind | 21.6 [18.4, 24.8] | 20.0 [16.8, 23.0] | 35.0 | −13.4 | −15.0 |
+| reloc 8 cm ind | 9.8 [7.8, 12.0] | 10.6 [8.2, 13.0] | 12.0 | −2.2 | −1.4 |
+| reloc 10 cm ind | 5.2 [3.4, 7.0] | 4.6 [3.0, 6.2] | 5.2 | 0.0 | −0.6 |
+| reloc 5 cm rel | 24.8 [21.4, 28.4] | running | 41.4 | −16.6 | |
+| reloc 8 cm rel | 16.0 [13.2, 19.0] | running | 20.8 | −4.8 | |
+| reloc 10 cm rel | 9.0 [6.6, 11.4] | running | 13.6 | −4.6 | |
+| pause_long | 40.4 [36.4, 44.4] | running | 60.2 | −19.8 | |
+
+- **Decision rule (Phase 1l step 6): cannot pass.** No 8 / 10 cm cell is ≥ L2 + 5 (best is 0.0), and clean is −22 to −25 vs the required ≥ L2 − 2. This is the same pattern as F13 v13: clean −17, reloc 8 / 10 cm ≈ L2.
+- **M11 eval check:** `n_ee_events == n_packed` holds in all **500 / 500** `kf_summary` records of v14's clean cell (0 mismatches).
+- Still running: v14 wave 3 (P2, knockout corr clean / 8 cm, knockout R), then knockout servo; v14z waves 2–4.
+- The full `K11_P1k_screen_F14.md` (direction split, curves, figures) follows when all cells are in.
+
+**Phase 1m.**
+- `BPP_cvpr_k15` is set up at 14a5ab6. `k15_phase1m.sh` (server tests, then the 30-step probe) is ready.
+- It runs on the first idle GPUs: v14's wave 4 uses only GPU 1, which frees GPUs 2, 3 at ≈ 17:45 UTC. That is after v14z's ep-2 state write, as required.
