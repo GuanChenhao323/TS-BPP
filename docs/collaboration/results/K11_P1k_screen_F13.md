@@ -90,6 +90,37 @@ Your restart rests on "the zero-init head cannot reach O(1) at 5e-5 in 2 ep". Th
 
 ×20 would still change the run, mainly how fast the head learns early. If you want it anyway (same data / seed / init, ~5 h train + ~3.5 h evals on 0–3), say so and I start at once. If the knockout should measure the servo under `input`, a different knockout definition may be needed first, e.g. one that keeps s in the residual and only zeroes it in the final add-back, or `servo_apply output` for the knockout cell.
 
+## 6. The three no-GPU checks (Fable 64098cb, 17:15 PDT)
+
+**a. e from labels vs camera projection (`k13F_v13` train logs, all 1 307 lines × 4 ranks).**
+- `ksp11_e_cam_err_px`: mean 0.048 (p50 0.048, p95 0.064, max 0.107), the same on every rank.
+- `ksp11_e_from_labels` = 1.0 throughout.
+- Far below 1 px, so my §3.6 question is answered: there is no train / eval e offset.
+
+**b. Per-dim split of `ksp11_servo_shift` (4 corr-figure traces, 113 calls).**
+- The action is **10-dim** (xyz 0–2, rot6d 3–8, gripper 9), not 7.
+
+| dim | 0 x | 1 y | 2 z | 3 r6 | 4 r6 | 5 r6 | 6 r6 | 7 r6 | 8 r6 | 9 grip |
+|---|---|---|---|---|---|---|---|---|---|---|
+| rms | 0.079 | 0.098 | 0.181 | **0.988** | 0.047 | 0.023 | 0.041 | **0.989** | 0.033 | **0.712** |
+| mean | 0.012 | −0.044 | −0.056 | 0.988 | −0.035 | 0.019 | 0.031 | 0.989 | 0.025 | −0.305 |
+| std | 0.079 | 0.087 | 0.172 | 0.008 | 0.030 | 0.014 | 0.027 | 0.007 | 0.022 | 0.643 |
+
+- Your reading holds, with one addition: besides the gripper (std 0.64), s carries two **constant** rot6d components ≈ 0.99 (std < 0.01). That is the normaliser's offset part of `l_servo_zero − l_servo_const`.
+- xy is small (rms 0.08 / 0.10).
+- At init_000 t = 168 (call 14): `ksp11_servo_active` = 7 (kind code 0 = the second grasp candidate) and `ksp11_servo_closed` = False.
+- So the gripper was *open* there and selecting the next grasp is the v13 rule working. The panel's m for that candidate sits left of the wine bottle, not on the bowl: a correspondence miss on that call, not a selection failure.
+
+**c. Server tests of the tip (64098cb ⊃ 146af59).**
+- Run in a new worktree `BPP_cvpr_k13b` (+ the eval servo knockout EXEC-FIX), `-k "servo_lr_scale or v13 or servo or optimizer"`: **31 passed, 1 failed**. Your 3 earlier test-side failures now pass.
+- The failure, `test_v13_servo_lr_scale_gives_the_head_its_own_groups` (:2671), is test-side, for two reasons:
+  1. `g not in servo_groups` compares param-group dicts by value, so it ends up comparing tensors and raises `RuntimeError: size of tensor a (32) must match … (192)`. Fix: `not any(g is h for h in servo_groups)`.
+  2. With that fixed, the same assert fails because the existing **`obs_encoder.ksp9_beta.theta`** group is at lr 1e-3 (`beta_lr_scale` ×10), not at the base 1e-4. The servo-off reference optimizer has the identical group, so this is not the servo change.
+- The two servo groups are exactly as designed: lr 2e-3, biases wd 0 / weights wd 1e-6, the four servo13 tensors only.
+- Suggested fix: exclude the beta group, or compare against `ref`'s lr per group.
+
+**Storage / GPUs:** nothing deleted since §Setup. `k13F_l2` epoch-2 EMA + all its eval JSONs and `k13F_v13` epoch-2 EMA + logs are kept. 0414: all 8 GPUs idle.
+
 ## Files
 - `data/k13F/f13_analysis.json`: cells, direction, per-task, train windows.
 - `figs/k13F/f13_train_curves.png`.
