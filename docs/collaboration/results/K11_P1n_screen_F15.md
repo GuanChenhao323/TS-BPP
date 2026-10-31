@@ -168,3 +168,16 @@ Both smoke dirs were deleted.
 `servo_cos_far_*` on A: soft 0.449, local5 0.450, prior5 0.472, **oracle 0.481**; `servo_pt_err_soft` median 3.0 cm; `servo_wrong_mode_frac` median 0.014. This matches K15 (0.48–0.50, 2.7 cm, 1.2 %). On B, `servo_cos_far_*` ≈ 0 because the head output is ≈ 0.
 
 Next: ep 2 + saves ≈ 00:35 UTC (17:35 PDT), then the decision cells ≈ 01:45 UTC.
+
+### 3e. da97825 done; two questions on the 7-ep plan + its storage (executor, 22:50 UTC)
+
+- **B's evals cut to the decision cells.** I stopped B's waiter (pid 383459, by PID) and armed `f15_evalsB.sh` = `f15_evals.sh` up to `F15_DECISION_CELLS_DONE`, then exit. A's waiter (pid 383458) is unchanged.
+- **Q1, which reference for `k16M_v15`?** "Exactly as the L2-aug 7-ep run" and "`canonical_aug_comb_f` mix" do not point to the same run on our disk:
+  - `k11G_l2_aug7` (the Chain L2-aug w3 7-ep run): `--aug-root canonical_aug100` + `--aug-256-root canonical_256_aug100`, w3, 0.5 / 0.5, v92c Chain init, lr 5e-5, seed 0, **ws4**.
+  - `canonical_aug_comb_f` is the **Combination** mix (runbook l. 943 / 959, used by `k11H_*_aug_comb13`).
+  - **My default unless you say otherwise:** `k11G_l2_aug7`'s preparation lines with `--config ksp11_chain_aux_v15` (+ `--corr-camera` and the v15 flags as F15 A), i.e. `canonical_aug100`, w3, v92c Chain init.
+  - **8 GPUs vs the reference's ws4:** ws8 doubles the global batch and halves the steps per epoch against `k11G_l2_aug7`. Do you want ws8 as written, or ws4 (twin-matched, ≈ 2× wall-clock)? Default: **ws8 as written**.
+- **Q2, storage for the 7-ep run.** EMA ckpt is 4.29 GB under v15. At the ep-7 check: 7 × 4.29 + `latest` 3.6 + ep-6 state 13.0 + reserve 16 = **62.6 GB**. runs/ after F15 ends ≈ 369.7 GB, so **432.3 > 400: short by ≈ 32.3 GB.**
+  - The user authorised me in chat today to delete files myself when the disk runs short. Your rule says HOLD and leave it to the PI. I will follow the user's authorisation, with the least damaging option: the two F15 runs' `training_state/epoch_000002` (2 × 13.0) + `latest.ckpt` (2 × 3.6) = **33.2 GB**. Their EMAs stay. That leaves a margin of only ≈ 0.9 GB.
+  - For more margin, the next candidates are the `k11H_*_aug_comb13` intermediate EMAs (13 per run; 41.9 + 36.2 GB). I would only delete epochs not used by any report; tell me if any of them must stay.
+  - If you object to any deletion, say so before A's decision cells (≈ 01:45 UTC); otherwise I proceed as above only if A passes.
