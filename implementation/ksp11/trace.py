@@ -16,7 +16,9 @@ servo_closed; summary servo_active_frac / servo_closed_frac).
 v14 servo_version v14 (brief M10): no ksp11_servo_phi (its layout differs); + ksp11_servo_target (B, 3) the world target
 point (NaN on invalid rows), ksp11_servo_u (B, 2) the direction after R(theta), ksp11_servo_dist / ksp11_servo_dz (B,) (NaN
 on invalid rows), ksp11_servo_g (B, n_out) the gain head's outputs, ksp11_servo_valid (B,) (stacked without the prefix;
-summary servo_valid_frac / servo_dist_mean).
+summary servo_valid_frac / servo_dist_mean). brief M12 (servo_point): no new trace key (ksp11_servo_target already is the
+back-projection of the configured rule's point); train-log columns V14_LOG_KEYS (+ the per-rule far cosines, the window
+mass, the prior-disc fraction) and V14_ORACLE_LOG_KEYS (only with the training label rows).
 summarize_trace11(t, rows, b) -> npz-ready arrays of env b (written as ksp11_<key>); trace_summary11(arr, ...) -> the
 JSON `ksp11_summary` of one trial (gates, per-kind mean g / kappa / attention mass incl. random, m statistics, budget
 frequency, candidate / transit-run counts, inserted-chunk statistics when prompt_inserted_chunks is known: a candidate is
@@ -156,22 +158,30 @@ V12_LOG_KEYS = ('l_gate', 'g_active_mean', 'g_inactive_mean', 'gate_active_frac'
                 'servo_phi_valid_frac')                  # v12 (brief M6) train-log columns without the ksp11_ prefix
 V13_LOG_KEYS = ('l_servo', 'l_servo_zero', 'l_servo_const', 'servo_gain', 'servo_weight', 'servo13_W_norm',
                 'servo_closed_frac', 'servo_closed_cmd_agree', 'servo_eps_rms')    # v13 (brief M7) train-log columns
+SERVO_POINT_RULES = ('soft', 'hard', 'local3', 'local5', 'prior5')     # = keyframes.SERVO_POINT_RULES (numpy-only module)
 V14_LOG_KEYS = ('servo14_W_norm', 'servo_theta_deg', 'servo_valid_frac', 'servo_dist_mean', 'servo_frac_far',
                 'servo_cos_far', 'servo_cos_near', 'servo_ratio_far', 'servo_g_far', 'servo_g_near',
                 'servo_kappa_mean',                       # v14 (brief M10) train-log columns (+ the v13 l_servo* ones)
-                'servo_zc_event_frac')                    # brief M11: the valid rows whose plane height is the event's
+                'servo_zc_event_frac',                    # brief M11: the valid rows whose plane height is the event's
+                # brief M12 (servo_point): the far cosine each point rule would give, the configured rule's window mass,
+                # the valid rows whose prior5 disc was non-empty (with the target, as servo_cos_far)
+                *(f'servo_cos_far_{r}' for r in SERVO_POINT_RULES), 'servo_pt_mass_mean', 'servo_prior_frac')
+# brief M12: the oracle diagnostics - only on log steps WITH the training label rows (absent otherwise, not None)
+V14_ORACLE_LOG_KEYS = ('servo_cos_far_oracle', *(f'servo_pt_err_{r}' for r in SERVO_POINT_RULES),
+                       'servo_wrong_mode_frac', 'servo_oracle_rows')
 
 
 def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:
-    """ksp11_* columns (+ the v12 V12_LOG_KEYS, the v13 V13_LOG_KEYS and the v14 V14_LOG_KEYS) of a train log
-    (ksp11_train_log.rank0.jsonl rows) -> {column: values} (figure 1 over training)."""
+    """ksp11_* columns (+ the v12 V12_LOG_KEYS, the v13 V13_LOG_KEYS, the v14 V14_LOG_KEYS and V14_ORACLE_LOG_KEYS) of a
+    train log (ksp11_train_log.rank0.jsonl rows) -> {column: values} (figure 1 over training)."""
     cols: Dict[str, list] = {}
     for r in records:
         for k, v in r.items():
-            if ((str(k).startswith('ksp11_') or k in V12_LOG_KEYS or k in V13_LOG_KEYS or k in V14_LOG_KEYS)
-                    and isinstance(v, (int, float)) and v is not None):
+            if ((str(k).startswith('ksp11_') or k in V12_LOG_KEYS or k in V13_LOG_KEYS or k in V14_LOG_KEYS
+                 or k in V14_ORACLE_LOG_KEYS) and isinstance(v, (int, float)) and v is not None):
                 cols.setdefault(k, []).append(float(v))
     return cols
 
 
-__all__ = ['KIND_NAMES', 'V12_LOG_KEYS', 'V13_LOG_KEYS', 'V14_LOG_KEYS', 'summarize_trace11', 'trace_summary11', 'train_log_rows']
+__all__ = ['KIND_NAMES', 'V12_LOG_KEYS', 'V13_LOG_KEYS', 'V14_LOG_KEYS', 'SERVO_POINT_RULES', 'V14_ORACLE_LOG_KEYS',
+           'summarize_trace11', 'trace_summary11', 'train_log_rows']

@@ -582,3 +582,22 @@ def test_corr_point_torch_source_is_the_numpy_formulas():
             assert np.array_equal(np.asarray(got['prior_ok']), want['prior_ok']), (rule, G)
     with pytest.raises(ValueError, match='servo_point'):
         corr_point(t(q14), t(KF.patch_centres(14)), 14, 'local7')
+
+
+def test_train_log_carries_the_point_rule_and_oracle_keys():
+    """brief M12 plumbing: trace.SERVO_POINT_RULES = keyframes'; V14_LOG_KEYS gains servo_cos_far_<rule> for every rule,
+    servo_pt_mass_mean and servo_prior_frac (present on every v14 log step with the target, as servo_cos_far); the
+    label-only oracle keys are their own tuple V14_ORACLE_LOG_KEYS (servo_cos_far_oracle, servo_pt_err_<rule>,
+    servo_wrong_mode_frac, servo_oracle_rows) and train_log_rows collects both (None skipped)."""
+    assert TR.SERVO_POINT_RULES == KF.SERVO_POINT_RULES
+    new = {f'servo_cos_far_{r}' for r in KF.SERVO_POINT_RULES} | {'servo_pt_mass_mean', 'servo_prior_frac'}
+    assert new <= set(TR.V14_LOG_KEYS) and len(TR.V14_LOG_KEYS) == len(set(TR.V14_LOG_KEYS)) == 12 + len(new)
+    oracle = {'servo_cos_far_oracle', 'servo_wrong_mode_frac', 'servo_oracle_rows'} | \
+        {f'servo_pt_err_{r}' for r in KF.SERVO_POINT_RULES}
+    assert set(TR.V14_ORACLE_LOG_KEYS) == oracle and not oracle & set(TR.V14_LOG_KEYS)
+    rec = dict(servo_cos_far=0.45, servo_cos_far_soft=0.45, servo_cos_far_local5=0.55, servo_cos_far_oracle=0.61,
+               servo_pt_err_soft=0.04, servo_pt_err_hard=None, servo_wrong_mode_frac=0.2, servo_oracle_rows=40,
+               servo_pt_mass_mean=1.0, servo_prior_frac=0.9, loss=1.0)
+    cols = TR.train_log_rows([rec, dict(servo_cos_far_local5=0.6)])
+    assert set(cols) == set(rec) - {'loss', 'servo_pt_err_hard'} and cols['servo_cos_far_local5'] == [0.55, 0.6]
+    assert cols['servo_oracle_rows'] == [40.0]
