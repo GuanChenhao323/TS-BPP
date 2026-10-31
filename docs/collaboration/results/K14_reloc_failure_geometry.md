@@ -111,3 +111,47 @@ Bins of c: [−1.5, −1.25, −1, −0.75, −0.5, −0.25, 0, 0.25, 0.5, 0.75,
 - The active candidate is not always the relocated object (its key state may be the drawer / the place target), so "to relocated obj" overstates the error. "To nearest obj" is the fairer number.
 - Successes are *not* better: before-close 5.9 cm vs 4.3 cm for failures. The successful episodes do not depend on an accurate servo target. Even so, removing the target hurts: v14 knockout corr gives clean 19.6 vs 36.8, and reloc 8 cm 3.6 vs 9.8. The policy has learned to rely on the shift being there.
 - Combined with the probe (training distribution, pending), this says the matcher's point is ≈ 4–5 cm off at eval.
+
+### 2d. "First close near the relocated object, failure": was the object grasped at all? (Fable 5021bfa item 1)
+
+Method:
+- `grasped[:, relocated object]` over the rollout (phase 1).
+- "stages reached" = the max number of stage predicates true at once (`stage_values`). Each Chain task has 3.
+- Script `k7/k11/k14/reloc_geom_2de.py`; output `reloc_geom_2de.json`.
+
+| run | split | n | c_p median | stages reached (count: n) |
+|---|---|---|---|---|
+| L2 | near, failure, **never grasped** | 103 | **−0.41** | 0: 51, 1: 50, 2: 2 |
+| L2 | near, failure, grasped (later stage failed) | 168 | −0.14 | 1: 116, 2: 52 |
+| L2 | near, success, grasped | 44 | −0.04 | 2: 28, 3: 16 |
+| v14 | near, failure, **never grasped** | 87 | **−0.48** | 0: 54, 1: 32, 2: 1 |
+| v14 | near, failure, grasped (later stage failed) | 164 | −0.10 | 1: 116, 2: 48 |
+| v14 | near, success, grasped | 26 | −0.04 | 2: 12, 3: 14 |
+
+(Near and success but never grasped: 1 / 2 episodes, i.e. a stage that needs no grasp.)
+
+**Reading.**
+- About 38 % (L2) / 35 % (v14) of the near-object failures are **missed grasps**. Those have the larger undershoot: c_p −0.41 / −0.48, ≈ 3.5 cm of the 8 cm, toward the prompt's position.
+- The other ≈ 62 % / 65 % grasp the object (c_p −0.14 / −0.10, ≈ 1 cm) and fail at a later stage. Usually one stage was done, i.e. the place / second sub-task.
+- So the undershoot costs grasps. Even when the grasp succeeds, most 8 cm episodes still fail later.
+
+### 2e. "First close elsewhere": legitimate earlier stage vs wrong object (Fable 5021bfa item 2)
+
+Rule:
+- From `grasped`, take the first object ever grasped in the rollout.
+- **Other object first, then progress**: a different object is grasped first and ≥ 1 stage is reached (or the relocated object is grasped later). This is a legitimate earlier stage.
+- **Other object grasped, no progress**: a different object is grasped first and 0 stages are reached. This is a wrong-object grasp.
+- **No grasp at all**: the gripper closed but nothing was grasped.
+- **Relocated object grasped later**: the relocated object is the first one grasped, after an earlier close on nothing.
+
+| run | outcome | other object first, then progress | other object grasped, no progress (wrong object) | no grasp at all | relocated object grasped later |
+|---|---|---|---|---|---|
+| L2 | failure | 78 (c_p −1.70) | **21** (−2.13) | 57 (−1.38) | 13 (−0.89) |
+| L2 | success | — | — | — | 15 (−0.64) |
+| v14 | failure | 83 (−1.46) | **32** (−1.79) | 69 (−1.11) | 16 (−0.38) |
+| v14 | success | — | — | 2 | 19 (−0.50) |
+
+**Reading.**
+- Of the "elsewhere" failures, the largest group is a legitimate earlier stage on another object (78 / 83). Wrong-object grasps with no progress are a minority: L2 21 = 4 % of all 500, v14 32 = 6 %.
+- Closes that grasped nothing are 57 / 69. Their c_p (−1.1 to −1.4) puts them closer to the old position than to the new one, so part of them may be "went to the old place and closed on air". They need the ee path to tell apart; I have not looked.
+- v14 has more wrong-object (+11) and no-grasp (+12) episodes than L2.
