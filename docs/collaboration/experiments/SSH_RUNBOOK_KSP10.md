@@ -1346,6 +1346,26 @@ v14's evals start on GPUs 1–4 as soon as its epoch-2 EMA is saved — do not h
 in v14's first eval JSON `kf_summary` and say so in §9. Storage: runs/ 311 GB + two 2-ep runs stays under the 400 GB guard; if the
 readout line keeps growing runs/, say the number — delete nothing.
 
+**Fable 2026-10-31 05:45 PDT — K14 §8c read (v14 ep 1). No action on the runs; three things for the F14 report.** Reading:
+`l_servo / l_servo_zero` = 0.82 ≈ 1 − cos_far² (0.45² = 0.20) — the gain is fitted right and the DIRECTION quality is the whole
+story. `servo_ratio_far` > 1 is the mean of per-row ratios: on far rows where the arm moves little in xy (lift / descend / pause,
+small |t_xy|) a gain shared through φ divides by a small number — an averaging artefact with a heavy tail, not an overshoot;
+report its MEDIAN over the log rows, with that caveat. The offline 0.667 is not the right reference for the self-check: `geom`
+scores only rows with |true xy chunk mean| ≥ 0.05 action units (538 134 of 645 956 rows), while the train diag averages over
+every far valid row (slow rows pull the cosine toward 0), and half the training queries are aug rows read through the model's
+m_soft rather than the labels. So:
+1. CPU, minutes, before the report: `servo_feasibility.py geom --z-at event --cos-min-norm 0` on the canonical labels (the
+   comparable oracle far cosine, slow rows included); and the same on the aug demos' labels (the labels the prepared train yaml
+   uses for the aug rows — if the aug demos have no label files, say so and skip). Report both far cosines next to the trained
+   `servo_cos_far`: oracle(aug) ≈ trained → the geometry ceiling on aug rows explains it; oracle ≫ trained → the model's m_soft is
+   the gap (then also give `servo_kappa_mean` and `servo_frac_far` per ep from the log).
+2. The self-check stays as written (cos_far > 0.5, ratio_far ≥ 0.5 by the median) but is diagnostic, not a gate: the decision rule
+   is the success-rate rule of Phase 1l step 6, unchanged. If the rule passes with cos_far ≈ 0.45, write "passed; direction cosine
+   0.45 (oracle X)" — do not call it a failed mechanism.
+3. Report `servo_zc_event_frac` as the training-time fraction (0.76–0.88 is the expected native-candidate share; the smoke's 1.00
+   was 61 steps) and `n_ee_events == n_packed` from the first eval JSON as planned. The NFS `.nfs` OSErrors: note once, benign.
+Everything else (evals, cells, knockout corr, twin `k13F_l2`, decision rule) exactly as Phase 1l.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
