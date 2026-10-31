@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-30 19:35 PDT）
+## 7. 状态与待决（2026-10-30 20:25 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -72,11 +72,15 @@
   u = d_xy/|d_xy|，dist，dz；`ServoHead14` φ(5) = [min(dist, 0.6), clamp(dz, ±0.6), κ, valid, grip_closed] → 零初始化 → g（`servo_dims xy`）或 [g, s_z]（`xyz`，v14z）；θ 一个零初始化全局旋转；
   s_xy = g·R(θ)u × 归一化 scale，其它维 0；L_servo 只在伺服维；残差扩散前置钩子不变；新 knockout `corr`（目标点 := 提示自身的关键状态 3D 位置，没有对应的"何处"）；`servo` 为结构性对照。
   配置 `ksp11_chain_aux_v14.yaml` / `_v14z.yaml`；离线 `tools/ksp11/servo_feasibility.py geom`（几何 u 与 xy chunk 均值的余弦按 dist 分箱、θ*、无效反投影比例；远箱余弦 ≥ 0.6 → 开 GPU）。
-- **Screen F14（Phase 1l TRIGGER 已发）**：v14 + v14z 各 4 GPU（0414 已空出 8 卡，执行者 18:38 确认），同 F13 数据 / seed / 初始化 / 2 ep，孪生 `k13F_l2` 复用不重训；
+- **z_c 修正（M11，20:20 PDT 合入 `cvpr27-v11` @ f418dac，CPU 280 / 11）**：执行者的离线几何检查（`results/K14_servo_geom.md`，全部 6220 条训练 demo）：方向处处为正、θ* ≈ −1°、无效反投影 0，
+  但远距（> 10 cm）余弦在"平面取 chunk 首步末端高度"下 0.578（张开相 0.415），取"事件步末端高度"下 0.667（张开相 0.526）——grasp 在 chunk 内几步后发生、末端尚在下降，chunk 首步高几 cm，视差把反投影点推偏。
+  改为 `servo_z_at: event`：块字段 `ee_events` = 提示演示自身在原生事件步的全速率 ee_pos（与检测事件的夹爪宽度、原生事件帧同一来源类：demo 自己的数据，非特权，论文披露）；原生候选的平面高度与 knockout `corr` 的点取事件步，1 Hz 候选取 chunk；
+  训练时与标签在事件步的 ee 做 1e-3 校验。执行者的 v14 / v14z DDP smoke（chunk 规则）全部通过（warm start 多 5 个 `servo14` 键、归一化器 scale 1.0667 一致、步 0 `l_servo = l_servo_zero`、提示 ee 与标签 chunk 帧 1e-3 一致、valid 1.00、`l_servo_zero` 0.04–0.29）。
+- **Screen F14（Phase 1l TRIGGER 03:30 → GO 20:20 PDT）**：v14 + v14z 各 4 GPU（0414 已空出 8 卡，执行者 18:38 确认），同 F13 数据 / seed / 初始化 / 2 ep，孪生 `k13F_l2` 复用不重训；
   评 clean / 5、8、10 cm（独立 + 关系）/ 8 cm 方向 / P2 / pause / knockout corr（clean + 8 cm）/ knockout R；判据：8 或 10 cm 任一模式 ≥ L2 + 5 且 clean ≥ L2 − 2 且 (v14 − knockout corr) 在 8 cm ≥ 5 → 7 ep；
   机制自检 servo_cos_far > 0.5、servo_ratio_far ≥ 0.5。两版都不过 → D 到此为止，主方法 L2-aug + 关键状态对应与增广，v13 / v14 进分析段（A–F 证据链：显式"何处"定位对但不承重）。
 - 待执行者：F13 收尾已完成（§6–7）；0414 8 卡保留给 F14；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
-- 时间：v14 代码 ≈ 10-30 夜合入 → geom 可行性（分钟）→ F14 训 + 评 ≈ 10-31 中午 → 过线则 7 ep ≈ 2 天 → 11-02/03 定主模型；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
+- 时间：v14 + M11 已合入；F14 的 v14 约 20:40 PDT 开训（v14z 等 PI 批存储腾 40 GB），训 + 评 ≈ 10-31 下午 → 过线则 7 ep ≈ 2 天 → 11-02/03 定主模型；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
 
 ## 7-prev5. 状态与待决（2026-10-30 03:00 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），5 cm 53.4 / 62.0，
