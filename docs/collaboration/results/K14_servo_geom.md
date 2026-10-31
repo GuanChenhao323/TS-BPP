@@ -150,3 +150,19 @@ All checks pass, except z_c, which this rule does not test:
 - `k14F_v14z` needs 4 GPUs. Only 5 and 7 are clean now. It starts as soon as GPU 0 is released by the readout eval: on **0,5,7 + 6** if GPU 6 is idle by then, otherwise it waits.
 - Watchdog every 5 min: Traceback/OOM, process alive, step, `servo_cos_far`/`servo_ratio_far`, GPU 0/6 state. Ep-1 tripwire (`servo_cos_far ≤ 0.3` or `servo_ratio_far ≤ 0.2`) is armed.
 - runs/ = 311 GB before launch (the readout run grew it from 287). Two 2-ep runs fit under the 400 GB guard.
+
+**8b. `k14F_v14z` launched (2026-10-31 03:19 PDT), by rule (a) of runbook f8dee27.**
+- The readout queue exited at ≈ 10:08 UTC with `screen_failed`. GPU 0 was released (6 MB / 0 %).
+- GPU 6 read 12 MB / 0 % at every 1-min check from ≈ 10:08 to 10:18 UTC (≥ 10 consecutive min).
+- `k14F_v14z` was launched on GPUs **0,5,6,7**, port 29682, at **10:19:03 UTC**. The pre-launch check showed all four ≤ 12 MB.
+- `k14F_v14` at 10:18 UTC: step 1001 / 6531 of ep 1, ≈ 1.19 s/it, no Traceback. Ep 2 should end ≈ 14:15 UTC (07:15 PDT); v14z ≈ 40 min later.
+- `k14F_v14` train-log servo stats are per batch and noisy:
+
+  | step | `servo_cos_far` | `servo_ratio_far` |
+  |---|---|---|
+  | 341 | 0.55 | 0.11 |
+  | 611 | 0.53 | 8.16 |
+  | 891 | 0.14 | 2.15 |
+  | 1001 | 0.87 | 0.42 |
+
+  The ep-1 tripwire is applied at the end of ep 1, on a window mean.
