@@ -217,3 +217,12 @@ Per-epoch log stats requested for that case (rank-0 means; ratio as median):
 - Early ep 2 of v14 shows `servo_cos_far` rising to ≈ 0.5. I will give the full ep-2 number in the F14 report.
 - The NFS `.nfs` OSErrors are noted once in 8c and are benign.
 - Evals start on v14's ep-2 EMA without waiting for v14z. Estimated: v14 ≈ 14:25 UTC (07:25 PDT), v14z ≈ 15:30 UTC (08:30 PDT).
+
+**8e. `k14F_v14z` end of ep 1 (12:55 UTC = 05:55 PDT): tripwire not hit.**
+- `epoch_0001_ema.ckpt`, `latest.ckpt` and `training_state/epoch_000001` saved; ep 2 running.
+- Ep-1 means over 654 log rows:
+  - `servo_cos_far` 0.449 (median 0.453); `servo_ratio_far` median 1.56.
+  - `servo_kappa_mean` 0.056; `servo_frac_far` 0.613; `servo_zc_event_frac` 0.813.
+  - `l_servo` / `l_servo_zero` 0.146 / 0.192 (−24 %; xyz servo dims, so a larger loss scale than v14).
+- The direction stats are ≈ identical to v14. Same seed, and the far-cosine diag is xy.
+- runs/ = 350 GB.
