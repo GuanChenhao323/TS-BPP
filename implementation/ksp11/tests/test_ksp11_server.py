@@ -2652,9 +2652,11 @@ def test_v13_state_dict_is_the_old_set_plus_servo13_optimiser_ema_and_deep_copy(
 
 def test_v13_servo_lr_scale_gives_the_head_its_own_groups(tmp_path):
     """train servo_lr_scale (Fable 2026-10-30, Phase 1k smoke): 20 -> BPP's optimizer with the four servo13 tensors moved into
-    their own groups at lr x 20 (fc weights decayed, biases not; nothing else in those groups), every other parameter at
-    the base lr in its old group (same count, same decay), BPP's validation passes, a LambdaLR warm-up scales the servo
-    groups with the rest; 1 (the default) and the servo off -> BPP's optimizer untouched (no servo-only group)."""
+    their own groups at lr x 20 (fc weights decayed, biases not; nothing else in those groups), every other parameter in
+    a group with its old lr and decay (the ksp9 beta group keeps its own beta_lr_scale; the same (lr, decay, count)
+    multiset as the untouched optimizer), BPP's validation passes, a LambdaLR warm-up scales the servo groups with the
+    rest; 1 (the default) and the servo off -> BPP's optimizer untouched (no servo-only group). Executor 2026-10-30:
+    param-group dicts are compared by identity (== on them compares tensors)."""
     from behavior_prompting.train_network.utils.training_utils import validate_optimizer_parameters
     base, wd = 1e-4, 1e-6
     (p_off, _), (p_on, on) = _pair13(tmp_path, dict(total_train_steps=100, servo_lr_scale=20.0), norm=False)
@@ -2668,27 +2670,32 @@ def test_v13_servo_lr_scale_gives_the_head_its_own_groups(tmp_path):
     assert {id(p) for g in servo_groups for p in g['params']} == mine
     by_wd = {float(g['weight_decay']): {id(p) for p in g['params']} for g in servo_groups}
     assert by_wd[wd] == {id(head.fc1.weight), id(head.fc2.weight)} and by_wd[0.0] == {id(head.fc1.bias), id(head.fc2.bias)}
-    assert all(g['lr'] == base for g in opt.param_groups if g not in servo_groups) and all(g['params'] for g in opt.param_groups)
+    others = [g for g in opt.param_groups if not any(g is h for h in servo_groups)]    # identity: == compares tensors
+    assert len(others) + 2 == len(opt.param_groups) and all(g['params'] for g in opt.param_groups)
+    assert not any(id(p) in mine for g in others for p in g['params'])
     assert p_on.ksp11_servo_lr == pytest.approx(base * 20.0)
-    # the other parameters keep their groups: the same (lr, weight_decay, size) multiset as the untouched optimizer
+    # the other parameters keep their groups: the same (lr, weight_decay, size) multiset as the untouched optimizer (the
+    # ksp9 beta group sits at base x beta_lr_scale in both - not the base lr, not touched by servo_lr_scale)
     ref = p_off.get_optimizer(lr=base, weight_decay=wd, betas=[0.95, 0.999])
 
     def sig(o, skip):            # (lr, weight_decay, #non-servo params) of every group holding a non-servo parameter
         rows = [(g['lr'], float(g['weight_decay']), len([p for p in g['params'] if id(p) not in skip])) for g in o.param_groups]
         return sorted(r for r in rows if r[2])
     assert sig(opt, mine) == sig(ref, set())
+    ratios_ref = {round(g['lr'] / base) for g in ref.param_groups}                 # {1} or {1, beta_lr_scale}
+    assert 20 not in ratios_ref
     # the scheduler scales every group: after the warm-up's first step each lr is (1 / warmup) x its initial lr
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda step: min(1.0, (step + 1) / 10.0))
     sched.step()
     for g in opt.param_groups:
         assert g['lr'] == pytest.approx(0.2 * g['initial_lr'])
-    assert sorted({round(g['initial_lr'] / base) for g in opt.param_groups}) == [1, 20]
+    assert {round(g['initial_lr'] / base) for g in opt.param_groups} == ratios_ref | {20}
     # scale 1 (the default) / servo off: BPP's optimizer as is - no servo-only group, no attribute
     (_, _), (q_on, qon) = _pair13(tmp_path, dict(total_train_steps=100), norm=False)
     o1 = q_on.get_optimizer(lr=base, weight_decay=wd, betas=[0.95, 0.999])
     qmine = {id(p) for p in qon.ksp11_slow.servo13.parameters()}
     assert all(not all(id(p) in qmine for p in g['params']) for g in o1.param_groups) and not hasattr(q_on, 'ksp11_servo_lr')
-    assert len(o1.param_groups) == len(ref.param_groups) and all(g['lr'] == base for g in o1.param_groups)
+    assert len(o1.param_groups) == len(ref.param_groups) and sig(o1, qmine) == sig(ref, set())
     validate_optimizer_parameters(o1, q_on)
     assert len(p_off.get_optimizer(lr=base, weight_decay=wd, betas=[0.95, 0.999]).param_groups) == len(ref.param_groups)
 
