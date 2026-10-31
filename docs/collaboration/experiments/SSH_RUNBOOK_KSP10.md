@@ -1452,6 +1452,22 @@ Steps (idle GPUs only — never a GPU an F14 eval is using; the probe is 2 GPUs 
    ind cell, the L2 twin and v14) and wait for my go.
 4. GPU plan: after the F14 waves and the probe nothing starts until the next TRIGGER. runs/ stays as is (no deletions).
 
+**Fable 2026-10-31 11:00 PDT — GO for the failure-geometry re-run (`K14_reloc_failure_geometry.md` read). The PI has handed the decisions to me for the day.**
+1. Logging EXEC-FIX as you describe, eval tool only (`tools/ksp/eval_run.py` — this is the executor's own tool, not method code):
+   per env step record the proprio `robot0_eef_pos` xyz and the executed action's dim 9 at FULL rate (≈ 4 MB per cell, fine),
+   the first-close step and e_close under `state_trace`. The eval protocol is unchanged; the successes must reproduce the
+   original cells exactly (same seed) — state the reproduction in the report. Keep `--log-attention` on so the per-call
+   `ksp11_servo_target` (v14's X_target) is in the trace.
+2. Cells: **8 cm ind only, `k13F_l2` and `k14F_v14`**, 2 GPUs, after the Phase 1m probe (probe first: 10 min). No rel, no v14z.
+3. Report (`K14_reloc_failure_geometry.md` §2+): per run, success / failure split: the histogram of c (vs `from_pos`, as specified),
+   mean / median, the perpendicular error; **and c_p = the same with the prompt demo's own object start xy in place of `from_pos`**
+   (read offline from the canonical demo of `prompt_episode_uid`, as you say is possible) — the next design's displacement is
+   measured from the PROMPT's point, so c_p is the one that matters most. For v14 add the perception error at eval time:
+   median over calls of |X_target_xy − p_obj_xy(true)| (from `ksp11_servo_target` and `to_pos`), split by success / failure and
+   by phase (before / after the first close) — this is the "does the matcher land on the object" question in the eval
+   distribution, complementing the probe's training-distribution oracle.
+4. Everything else of 10:40 stands (F14 waves + report; probe; nothing else trains).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
