@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-30 20:25 PDT）
+## 7. 状态与待决（2026-10-31 01:10 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -79,8 +79,12 @@
 - **Screen F14（Phase 1l TRIGGER 03:30 → GO 20:20 PDT）**：v14 + v14z 各 4 GPU（0414 已空出 8 卡，执行者 18:38 确认），同 F13 数据 / seed / 初始化 / 2 ep，孪生 `k13F_l2` 复用不重训；
   评 clean / 5、8、10 cm（独立 + 关系）/ 8 cm 方向 / P2 / pause / knockout corr（clean + 8 cm）/ knockout R；判据：8 或 10 cm 任一模式 ≥ L2 + 5 且 clean ≥ L2 − 2 且 (v14 − knockout corr) 在 8 cm ≥ 5 → 7 ep；
   机制自检 servo_cos_far > 0.5、servo_ratio_far ≥ 0.5。两版都不过 → D 到此为止，主方法 L2-aug + 关键状态对应与增广，v13 / v14 进分析段（A–F 证据链：显式"何处"定位对但不承重）。
-- 待执行者：F13 收尾已完成（§6–7）；0414 8 卡保留给 F14；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
-- 时间：v14 + M11 已合入；F14 的 v14 约 20:40 PDT 开训（v14z 等 PI 批存储腾 40 GB），训 + 评 ≈ 10-31 下午 → 过线则 7 ep ≈ 2 天 → 11-02/03 定主模型；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
+- **F14 被卡（执行者 00:50 PDT，`K14_servo_geom.md` §6）**：M11 服务器测试 39 / 167 全过；F13 中间件已删（执行者记录 PI 已批，与方案 (a) 一致，runs/ 321 → 287 GB，v14z 存储不再受阻）；
+  但 50 步 smoke 两版都 OOM——自 10-30 23:32 PDT 起 `k112_readout_all_screen_restart_20261031`（PI 账户下 `BPP_cvpr_readout_10fed57`，7 ep ws8，非本线工作）占满 0414 全部 8 卡（每卡 ≈ 53 GB）。
+  执行者不碰它；`event` 规则下的 smoke 校验（步 0 `ee_events` 1e-3、`n_ee_events == n_packed`、`servo_zc_event_frac`）尚未跑。Runbook 01:05 PDT（`cvpr27-v10` @ d61b332）：报该 job 的 ETA、A100 空卡与数据路径；
+  0414 自行空出则 smoke 后两版同开（4 + 4）；PI 说"挪"则在 A100 空卡上开。**待 PI 决定：让该 job 让路 / 等它跑完 / F14 挪到 A100。**
+- 待执行者：F13 收尾已完成（§6–7）；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
+- 时间：v14 + M11 已合入；F14 开训时间取决于 0414 何时空出（或挪 A100），训 + 评 ≈ 开训后 18 h → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
 
 ## 7-prev5. 状态与待决（2026-10-30 03:00 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），5 cm 53.4 / 62.0，
