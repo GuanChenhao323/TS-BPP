@@ -422,3 +422,129 @@ def test_cli_end_to_end_writes_json_and_figures(tmp_path, canonical_io, capsys):
     # a wrong canonical root: every demo is skipped and counted, then a loud error
     with pytest.raises(ValueError, match='hdf5_not_found'):
         SF.main(['--labels-root', str(lab), '--canonical-root', str(tmp_path / 'nowhere'), '--out', str(out)])
+
+
+# ------------------------------------------------------------------------------------------------ v14 geom (brief M10)
+def test_geom_rows_back_project_the_key_state_onto_the_event_chunk_height(tmp_path):
+    """--mode geom on one synthetic demo (objects and the end effector on the table plane Z0, the affine oblique camera):
+    the back-projected target is the key state's position exactly, so u is the action direction (H = 1) and dz = 0; z_c =
+    the ee height at the first step of the event's 20-step chunk ('chunk', the prompt frame) or at the onset ('event');
+    an explicit camera = the label file's; the camera's frame is scaled from the label frame; invalid rows are kept with
+    their reason."""
+    dm = synth_demo(7)
+    np.savez(tmp_path / 'd.npz', **label_arrays(dm))
+    lab = LB.read_file(tmp_path / 'd.npz', 'task::demo_7')
+    rows, skips, info = SF.geom_rows(lab, dm['actions'], dm['gripper_states'], horizon=1, stride=1)
+    ref, _, _ = SF.demo_rows(lab, dm['actions'], dm['gripper_states'], horizon=1, stride=1)
+    assert rows['t'].tolist() == ref['t'].tolist() and rows['valid'].all() and (rows['reason'] == 0).all()
+    assert np.allclose(rows['X'], rows['key_pos'], atol=1e-9) and np.allclose(rows['dz'], 0.0, atol=1e-9)
+    # (the safe norm sqrt(|d|^2 + 1e-12) floors dist at 1e-6 where the key state is on the end effector)
+    assert np.allclose(rows['dist'], np.linalg.norm(ref['d_world'][:, :2], axis=1), atol=2e-6)
+    a = dm['actions'][rows['t'], :2]
+    moving = (np.linalg.norm(a, axis=1) > 0.999) & (rows['dist'] > 0.02)
+    uh = rows['u'][moving] / np.linalg.norm(rows['u'][moving], axis=1, keepdims=True)
+    assert moving.sum() > 0.8 * len(rows['t']) and np.allclose(uh, a[moving], atol=1e-6)
+    assert info['holds'] == [dict(g=s['g'], r=s['r'], obj=s['obj'], dst_frame=h['dst_frame'], moved=True)
+                             for s, h in zip(dm['story'], info['holds'])]
+    same, _, _ = SF.geom_rows(lab, dm['actions'], dm['gripper_states'], camera=(CAM, 256), horizon=1, stride=1)
+    assert np.allclose(same['X'], rows['X'])
+    # a camera of a 512 frame: the label pixel is scaled into it before the back-projection
+    cam512 = np.diag([2.0, 2.0, 1.0, 1.0]) @ CAM
+    big, _, _ = SF.geom_rows(lab, dm['actions'], dm['gripper_states'], camera=(cam512, 512), horizon=1, stride=1)
+    assert np.allclose(big['X'], rows['X'], atol=1e-9)
+    # z_c: a rising end effector (z = Z0 + 1 mm / step) - the chunk frame of the onset vs the onset itself
+    arr = label_arrays(dm)
+    T = len(dm['actions'])
+    arr['ee_pos'] = arr['ee_pos'].copy()
+    arr['ee_pos'][:, 2] = Z0 + 0.001 * np.arange(T)
+    np.savez(tmp_path / 'z.npz', **arr)
+    lz = LB.read_file(tmp_path / 'z.npz', 'task::demo_7')
+    rc, _, _ = SF.geom_rows(lz, dm['actions'], dm['gripper_states'], horizon=1, stride=1, z_at='chunk')
+    re, _, _ = SF.geom_rows(lz, dm['actions'], dm['gripper_states'], horizon=1, stride=1, z_at='event')
+    for rr, mode in ((rc, 'chunk'), (re, 'event')):
+        for t, c, k, zc in zip(rr['t'], rr['closed'], rr['hold'], rr['z_c']):
+            s = dm['story'][int(k)]
+            ev = s['r'] if c else s['g']
+            step = (ev // 20) * 20 if mode == 'chunk' else ev
+            assert np.isclose(zc, lz.ee_pos[step, 2], atol=1e-6), (mode, t)
+    # a camera that sees the plane edge-on: every row singular, kept with its reason
+    edge = np.array([[0.0, 0.0, 300.0, 128.0], [0.0, 0.0, -300.0, 398.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 1.0]])
+    bad, _, _ = SF.geom_rows(lab, dm['actions'], dm['gripper_states'], camera=(edge, 256), horizon=1, stride=1)
+    assert not bad['valid'].any() and set(bad['reason'].tolist()) == {KF.BP_REASONS.index('singular')}
+    assert np.isnan(bad['dist']).all() and not bad['u'].any()
+
+
+def test_geom_evaluate_cosine_bins_theta_star_invalid_fraction_and_verdict():
+    g = np.random.default_rng(0)
+    n = 400
+    ang = g.uniform(0, 2 * np.pi, n)
+    u = np.stack([np.cos(ang), np.sin(ang)], 1)
+    dist = np.concatenate([g.uniform(0.0, 0.05, 100), g.uniform(0.05, 0.10, 100), g.uniform(0.10, 0.20, 100),
+                           g.uniform(0.20, 0.40, 100)])
+
+    def table(rot_deg, valid=None, reason=None):
+        r = np.radians(rot_deg)
+        yxy = 0.5 * np.stack([np.cos(ang + r), np.sin(ang + r)], 1)
+        y = np.concatenate([yxy, np.full((n, 1), 0.1), np.zeros((n, 4))], 1)
+        v = np.ones(n, bool) if valid is None else valid
+        return dict(valid=v, closed=np.arange(n) % 2 == 1, y=y, u=u, dist=np.where(v, dist, np.nan),
+                    dz=np.where(v, 0.08, np.nan), reason=np.zeros(n, np.int64) if reason is None else reason,
+                    outside_crop=np.zeros(n, bool))
+    ev = SF.geom_evaluate(table(0.0))
+    assert ev['verdict'] == 'go' and ev['cos_far_theta0'] == pytest.approx(1.0) and abs(ev['theta_star_deg']) < 0.26
+    assert ev['n_far'] == 200 and ev['cos_theta0']['all']['far']['n'] == 200 and ev['theta_objective'] == 'far'
+    assert [ev['cos_theta0']['all'][b]['n'] for b in SF.GEOM_BINS] == [100, 100, 100, 100]
+    assert ev['cos_theta0']['open']['all']['n'] == ev['cos_theta0']['closed']['all']['n'] == 200
+    assert ev['z_sign_agree'] == dict(frac=1.0, n=400) and ev['invalid']['frac'] == 0.0
+    ev = SF.geom_evaluate(table(30.0))
+    assert ev['cos_far_theta0'] == pytest.approx(np.cos(np.radians(30.0)), abs=1e-6) and ev['verdict'] == 'go'
+    assert abs(ev['theta_star_deg'] - 30.0) <= 0.26 and abs(ev['theta_star_closed_form_deg'] - 30.0) < 1e-6
+    assert ev['cos_far_theta_star'] == pytest.approx(1.0, abs=1e-4)
+    ev = SF.geom_evaluate(table(90.0))                                 # a frame rotated by 90 deg: theta* explains it
+    assert abs(ev['cos_far_theta0']) < 1e-6 and ev['verdict'] == 'rotation' and abs(ev['theta_star_deg'] - 90.0) <= 0.26
+    ev = SF.geom_evaluate(table(180.0))                                # a sign flip
+    assert ev['cos_far_theta0'] == pytest.approx(-1.0) and ev['verdict'] == 'rotation'
+    noise = table(0.0)
+    noise['y'][:, :2] = 0.5 * g.normal(size=(n, 2))                    # no relation at all
+    assert SF.geom_evaluate(noise)['verdict'] == 'frame_or_sign_problem'
+    valid = np.ones(n, bool)
+    valid[:40] = False
+    reason = np.zeros(n, np.int64)
+    reason[:30], reason[30:40] = KF.BP_REASONS.index('behind'), KF.BP_REASONS.index('far')
+    ev = SF.geom_evaluate(table(0.0, valid, reason))
+    assert ev['invalid']['frac'] == pytest.approx(0.1) and ev['invalid']['by_reason']['behind'] == 30
+    assert ev['invalid']['by_reason']['far'] == 10 and ev['n_valid'] == 360
+    short = table(0.0)
+    short['y'][:, :2] *= 0.01                                          # every chunk mean shorter than cos_min_norm
+    ev = SF.geom_evaluate(short)
+    assert ev['n_scored'] == 0 and ev['verdict'] == 'no_far_rows'
+    assert SF.geom_bin([0.0, 0.0499, 0.05, 0.1, 0.1999, 0.2, 1.0]).tolist() == [0, 0, 1, 2, 2, 3, 3]
+
+
+def test_cli_geom_end_to_end_writes_the_json(tmp_path, canonical_io, capsys):
+    """--mode geom on the synthetic set (H 16, stride 2): the far cosine of the oracle geometry is ~1 at theta* ~ 0
+    (verdict go), every back-projection valid, the json carries the config / data / evaluation; --camera with a camera
+    file gives the same numbers; one task is enough (no split)."""
+    lab, can, _ = write_set(tmp_path / 'set', n_tasks=3, n_demos=3, seed=2)
+    out = tmp_path / 'out'
+    rc = SF.main(['--mode', 'geom', '--labels-root', str(lab), '--canonical-root', str(can), '--out', str(out),
+                  '--save-steps'])
+    assert rc == 0
+    res = json.loads((out / SF.GEOM_JSON_NAME).read_text())
+    ev = res['evaluation']
+    assert res['config']['mode'] == 'geom' and res['config']['z_at'] == 'chunk' and res['data']['n_used'] == 9
+    assert ev['invalid']['frac'] == 0.0 and ev['n_far'] > 0 and ev['cos_far_theta0'] > 0.9 and ev['verdict'] == 'go'
+    assert abs(ev['theta_star_deg']) < 10.0 and set(ev['cos_theta0']) == {'all', 'open', 'closed'}
+    assert set(ev['cos_theta0']['all']) == {'all', 'far'} | set(SF.GEOM_BINS)
+    with np.load(out / SF.GEOM_STEPS_NAME) as z:
+        assert z['u'].shape[1] == 2 and len(z['valid']) == ev['n_rows']
+    cam = LB.write_camera(tmp_path / 'cam.npz', CAM, 256)
+    rc = SF.main(['--mode', 'geom', '--labels-root', str(lab), '--canonical-root', str(can), '--out', str(tmp_path / 'o2'),
+                  '--camera', str(cam), '--max-demos', '3'])
+    r2 = json.loads((tmp_path / 'o2' / SF.GEOM_JSON_NAME).read_text())
+    assert rc == 0 and r2['config']['camera'] == str(cam) and r2['evaluation']['verdict'] == 'go'
+    one, _, _ = write_set(tmp_path / 'one', n_tasks=1, n_demos=2, seed=3)
+    assert SF.main(['--mode', 'geom', '--labels-root', str(one), '--canonical-root', str(tmp_path / 'one' / 'canonical'),
+                    '--out', str(tmp_path / 'o3')]) == 0
+    assert SF.main(['--mode', 'geom', '--labels-root', str(lab), '--out', str(tmp_path / 'o4'), '--theta-step', '0']) == 2
+    assert 'v14 geom' in capsys.readouterr().out

@@ -9,6 +9,9 @@ usage (the executor, on the server):
       [--horizon 16] [--stride 2] [--split 0.2] [--split-seed 0] [--max-demos N] [--roles train ...] \
       [--grip-thr 0.06] [--ridge-lambda 1e-3] [--mlp-steps 2000] [--mlp-batch 1024] [--mlp-lr 3e-3] [--seed 0] \
       [--cos-min-norm 0.05] [--save-steps]
+  python tools/ksp11/servo_feasibility.py --mode geom --labels-root LABELS --canonical-root CANON --out OUT \
+      [--camera CAM.npz] [--horizon 16] [--stride 2] [--max-demos N] [--roles train] [--chunk-n 20] \
+      [--z-at chunk|event] [--max-dist 1.5] [--theta-step 0.5] [--cos-min-norm 0.05] [--save-steps]
   LABELS = a gen_k11_labels.py root (index.json + ep/<sha1>.npz; labels.py layout, ee_px needed - or cam_agentview, then
   ee_pos is projected). Every index episode is used (--roles filters by the index's role). The canonical HDF5 of an
   episode = the index's `hdf5` (+ `demo_key`), the fields gen_k11_labels.py writes; with --canonical-root the first
@@ -69,6 +72,16 @@ What the numbers mean (servo_feasibility.json `models.<name>`; all on the held-o
   train_r2_overall, train_r2_xy   the same R^2 on the training split (fit vs generalisation)
 `oblique_cost.<ridge|ridge_phase|mlp>`: r2_xy and cos (all phases, all bins) per feature set and world - pix, world_xy -
 pix: what reading the offset in the oblique camera's pixels instead of the world costs.
+--mode geom (v14, brief M10; OUT/servo_geom.json [+ servo_geom_steps.npz]): the metric servo's geometry with the
+  oracle correspondence - per kept step (key_states as above: m = the key object's label pixel) the pixel is
+  back-projected (spatial.backproject_plane, the camera of --camera or of the label file) onto the plane Z = z_c, z_c =
+  the demo's own ee height at the key state's event chunk (--z-at chunk: the first step of the --chunk-n chunk holding
+  the grasp / release onset = the prompt's 1 Hz frame; event: the onset itself), u = the xy direction from ee_pos[t]
+  (keyframes.servo_features_v14_np). evaluation: cos(u, the raw xy chunk mean) on the valid rows with |xy| >=
+  --cos-min-norm by dist bin (<5, 5-10, 10-20, >20 cm, + far = > 10 cm) x phase (all / open / closed); theta* = the best
+  global rotation of u (grid, --theta-step deg, on the far rows) and the table after it; the invalid back-projection
+  fraction by reason (nan / singular / behind / far); the dz sign agreement; verdict (far cosine >= 0.6 go, < 0.2 a
+  frame / sign problem: report, do not retune).
 `data`: demos used / skipped by reason (+ examples), steps skipped by reason, holds (static = object moved < 2 cm),
 `summary.<train|heldout>`: steps, closed / closed_moved fractions, in_hold_open_frac (steps strictly inside a hold that
 the 0.06 threshold calls OPEN: a wide object - v13's grip_closed misses those carries), outside-crop fraction, |Delta|
@@ -124,6 +137,14 @@ JSON_NAME = 'servo_feasibility.json'
 FIG_R2 = 'servo_feasibility_r2.png'
 FIG_COS = 'servo_feasibility_cos.png'
 STEPS_NAME = 'servo_feasibility_steps.npz'
+# v14 geom (brief M10)
+MODES = ('fit', 'geom')                 # --mode: fit = the M8 study (default) | geom = the v14 geometric check
+GEOM_CHUNK_N = 20                       # BPP's prompt chunk (prompt_chunk_n_actions): the 1 Hz frame of an event's chunk
+GEOM_EDGES = (0.05, 0.10, 0.20)         # m: dist bins < 5 cm, 5-10 cm, 10-20 cm, >= 20 cm (brief M10)
+GEOM_BINS = ('<5cm', '5-10cm', '10-20cm', '>20cm')
+GEOM_Z_AT = ('chunk', 'event')
+GEOM_JSON_NAME = 'servo_geom.json'
+GEOM_STEPS_NAME = 'servo_geom_steps.npz'
 
 
 def labels_module():
@@ -235,20 +256,16 @@ def _ee_pixels(lab, steps) -> Tuple[np.ndarray, np.ndarray, bool]:
     return np.asarray(px, np.float64), np.asarray(vis, bool), False
 
 
-def demo_rows(lab, actions, gripper_states, *, horizon: int = 16, stride: int = 2, grip_thr: float = GRIP_CLOSED_THR,
-              corr_input: int = CORR_INPUT, crop_ratio: float = SP.CROP_RATIO
-              ) -> Tuple[Dict[str, np.ndarray], Counter, dict]:
-    """One demo -> (rows, skips, info). rows: per kept step (an active key state and finite offsets) t, closed (= the
-    key is the hold's destination), hold, moved (the hold's object moved >= STATIC_HOLD_M; open rows: the hold they
-    approach), in_hold (g < t < r of its hold: an OPEN row there = the width threshold misses the grasp, e.g. a wide
-    object), dist = |Delta_world|, outside_crop (key or end effector outside the 0.95 crop; kept), d_pix (n, 2),
-    d_world (n, 3), key_pos (n, 3), phi_<set>, y (n, A) raw chunk-mean actions. skips: dropped steps by reason.
-    info: events / holds."""
+def key_states(lab, gripper_states, *, stride: int = 2, grip_thr: float = GRIP_CLOSED_THR) -> dict:
+    """The key-state bookkeeping shared by demo_rows (M8) and geom_rows (v14 geom): the demo's events / holds (each
+    hold's object = nearest_at(g), its destination = the next-rest frame's pixel / position, moved >= STATIC_HOLD_M),
+    the steps 0, stride, ..., the phase, the active hold per step (active_holds) and the rows with a key state and a
+    known object -> dict(width, events, holds, obj, dst_frame, moved, skips (closed_no_hold, open_no_next_grasp,
+    object_unknown), t, hold, closed, key_px (label-frame pixel, NaN = not visible), key_pos)."""
     T = lab.T
-    A = np.asarray(actions, np.float64)
     width = np.asarray(gripper_width(gripper_states), np.float64).reshape(-1)
-    if not (len(A) == T == len(width)):
-        raise ValueError(f'labels T = {T}, actions {len(A)}, gripper_states {len(width)}')
+    if len(width) != T:
+        raise ValueError(f'labels T = {T}, gripper_states {len(width)}')
     events = KF.gripper_event_steps(width, EVENT_DELTA, rule=EVENT_RULE)
     holds = holds_from_events(events, T)
     H = len(holds)
@@ -285,6 +302,27 @@ def demo_rows(lab, actions, gripper_states, *, horizon: int = 16, stride: int = 
     px_t, _ = lab.px_at(ti)                                              # (m, O, 2), NaN = not visible
     key_px = np.where(ci[:, None], dst_px[ki], px_t[np.arange(len(i)), oi].astype(np.float64))
     key_pos = np.where(ci[:, None], dst_pos[ki], lab.obj_pos[ti, oi].astype(np.float64))
+    return dict(width=width, events=events, holds=holds, obj=obj, dst_frame=dst_frame, moved=moved, skips=skips,
+                n_steps=int(len(steps)), t=ti, hold=ki, closed=ci, key_px=key_px, key_pos=key_pos)
+
+
+def demo_rows(lab, actions, gripper_states, *, horizon: int = 16, stride: int = 2, grip_thr: float = GRIP_CLOSED_THR,
+              corr_input: int = CORR_INPUT, crop_ratio: float = SP.CROP_RATIO
+              ) -> Tuple[Dict[str, np.ndarray], Counter, dict]:
+    """One demo -> (rows, skips, info). rows: per kept step (an active key state and finite offsets) t, closed (= the
+    key is the hold's destination), hold, moved (the hold's object moved >= STATIC_HOLD_M; open rows: the hold they
+    approach), in_hold (g < t < r of its hold: an OPEN row there = the width threshold misses the grasp, e.g. a wide
+    object), dist = |Delta_world|, outside_crop (key or end effector outside the 0.95 crop; kept), d_pix (n, 2),
+    d_world (n, 3), key_pos (n, 3), phi_<set>, y (n, A) raw chunk-mean actions. skips: dropped steps by reason.
+    info: events / holds."""
+    T = lab.T
+    A = np.asarray(actions, np.float64)
+    ks = key_states(lab, gripper_states, stride=stride, grip_thr=grip_thr)
+    if len(A) != T:
+        raise ValueError(f'labels T = {T}, actions {len(A)}, gripper_states {len(ks["width"])}')
+    events, holds, obj, dst_frame, moved = ks['events'], ks['holds'], ks['obj'], ks['dst_frame'], ks['moved']
+    skips = ks['skips']
+    ti, ki, ci, key_px, key_pos = ks['t'], ks['hold'], ks['closed'], ks['key_px'], ks['key_pos']
     ee_px, ok, projected = _ee_pixels(lab, ti)
     skips['ee_not_visible'] = int((~ok).sum())
     bad = ok & ~np.isfinite(key_px).all(-1)
@@ -306,10 +344,205 @@ def demo_rows(lab, actions, gripper_states, *, horizon: int = 16, stride: int = 
                 dist=np.linalg.norm(d_world, axis=-1), outside_crop=~(in_key & in_ee), d_pix=d_pix, d_world=d_world,
                 key_pos=key_pos[j], y=chunk_mean_targets(A, ti[j], horizon),
                 **{f'phi_{f}': phi[f] for f in FEATURE_SETS})
-    info = dict(T=T, n_steps=int(len(steps)), n_kept=int(len(j)), events=[(int(s), str(x)) for s, x in events],
+    info = dict(T=T, n_steps=ks['n_steps'], n_kept=int(len(j)), events=[(int(s), str(x)) for s, x in events],
                 holds=[dict(g=int(g), r=int(r), obj=int(obj[j]), dst_frame=int(dst_frame[j]), moved=bool(moved[j]))
                        for j, (g, r) in enumerate(holds)], ee_px_projected=bool(projected))
     return rows, skips, info
+
+
+# ------------------------------------------------------------------------------------------------ v14 geom (brief M10)
+def geom_rows(lab, actions, gripper_states, *, camera=None, horizon: int = 16, stride: int = 2,
+              grip_thr: float = GRIP_CLOSED_THR, chunk_n: int = GEOM_CHUNK_N, z_at: str = 'chunk',
+              max_dist: float = KF.SERVO14_MAX_DIST, crop_ratio: float = SP.CROP_RATIO
+              ) -> Tuple[Dict[str, np.ndarray], Counter, dict]:
+    """One demo -> (rows, skips, info) of the v14 geometric check (module docstring, --mode geom). The key states as
+    demo_rows (key_states: the oracle m = the key object's label pixel - CORR_PX of the candidate's object: open -> the next
+    grasp object now, closed -> the destination); z_c = the demo's own ee height at the key state's event chunk (z_at
+    'chunk': the first step of the 20-step chunk holding the grasp / release onset = the prompt's 1 Hz frame, the policy's
+    rule with the demo as its own prompt; 'event': the onset step itself); the pixel in the camera's frame ->
+    spatial.backproject_plane onto Z = z_c (ref = the current ee_pos, max_dist) -> d = X - ee_pos[t], u =
+    keyframes.servo_features_v14_np's direction; y = the raw chunk-mean action. camera = (P, image_size) or None (the label
+    file's own cam_agentview / image_size). rows keep the invalid back-projections (valid False, reason = BP_REASONS
+    code): t, closed, hold, moved, valid, reason, dist, dz, u (n, 2), y (n, A), z_c, X (n, 3), key_pos (n, 3),
+    outside_crop. skips: steps without a key state / object / visible key / finite ee_pos."""
+    T = lab.T
+    A = np.asarray(actions, np.float64)
+    ks = key_states(lab, gripper_states, stride=stride, grip_thr=grip_thr)
+    if len(A) != T:
+        raise ValueError(f'labels T = {T}, actions {len(A)}')
+    if camera is None:
+        if lab.camera is None:
+            raise ValueError('no camera: the label file has no cam_agentview (pass --camera)')
+        P, size = np.asarray(lab.camera, np.float64), int(lab.image_size)
+    else:
+        P, size = np.asarray(camera[0], np.float64), int(camera[1])
+    skips = ks['skips']
+    ti, ki, ci, key_px = ks['t'], ks['hold'], ks['closed'], ks['key_px']
+    ee = lab.ee_pos[ti].astype(np.float64)
+    bad = ~np.isfinite(key_px).all(-1)
+    skips['key_not_visible'] = int(bad.sum())
+    bad2 = ~bad & ~np.isfinite(ee).all(-1)
+    skips['nan_position'] = int(bad2.sum())
+    j = np.flatnonzero(~bad & ~bad2)
+    ti, ki, ci, key_px, ee = ti[j], ki[j], ci[j], key_px[j], ee[j]
+    holds = ks['holds']
+    G = np.asarray([g for g, _ in holds] or [0], np.int64)
+    R = np.asarray([r for _, r in holds] or [0], np.int64)
+    ev = np.where(ci, R[ki], G[ki])                                      # open -> the grasp, closed -> the release
+    zs = (ev // int(chunk_n)) * int(chunk_n) if z_at == 'chunk' else ev
+    zs = np.clip(zs, 0, T - 1)
+    z_c = lab.ee_pos[zs, 2].astype(np.float64)
+    px = key_px * (float(size) / float(lab.image_size))                 # the label frame -> the camera's frame
+    _, inside = SP.ee_coords(key_px, CORR_INPUT, crop_ratio, src=lab.image_size)
+    X, valid, reason = SP.backproject_plane(px, z_c, P, ref=ee, max_dist=max_dist, with_reason=True)
+    phi, u, dist, dz = KF.servo_features_v14_np(X, ee, np.ones(len(ti)), valid, ci)
+    rows = dict(t=ti, closed=ci, hold=ki, moved=ks['moved'][ki], valid=valid, reason=reason.astype(np.int64),
+                dist=np.where(valid, dist, np.nan), dz=np.where(valid, dz, np.nan), u=u,
+                y=chunk_mean_targets(A, ti, horizon), z_c=z_c, X=X, key_pos=ks['key_pos'][j], outside_crop=~inside)
+    info = dict(T=T, n_steps=ks['n_steps'], n_kept=int(len(ti)), events=[(int(s), str(x)) for s, x in ks['events']],
+                holds=[dict(g=int(g), r=int(r), obj=int(ks['obj'][h]), dst_frame=int(ks['dst_frame'][h]),
+                            moved=bool(ks['moved'][h])) for h, (g, r) in enumerate(holds)], ee_px_projected=False)
+    return rows, skips, info
+
+
+def geom_bin(dist) -> np.ndarray:
+    """(n,) 0..3 = dist < 5 cm / 5-10 cm / 10-20 cm / >= 20 cm (GEOM_EDGES)."""
+    return np.digitize(np.asarray(dist, np.float64), GEOM_EDGES).astype(np.int64)
+
+
+def _cos_table(cu, cs, theta: float, rows: Dict[str, np.ndarray]) -> dict:
+    """{phase: {bin: dict(mean, n)}} of cos(R(theta) u, y_xy) = cos(theta) cu + sin(theta) cs on the scored rows."""
+    cos = math.cos(math.radians(theta)) * cu + math.sin(math.radians(theta)) * cs
+    b = geom_bin(rows['dist'])
+    far = rows['dist'] > KF.SERVO14_FAR
+    out = {}
+    for ph, pm in (('all', np.ones(len(cos), bool)), ('open', ~rows['closed']), ('closed', rows['closed'])):
+        m0 = pm & rows['scored']
+        row = {'all': dict(mean=float(cos[m0].mean()) if m0.any() else None, n=int(m0.sum()))}
+        for bi, bn in enumerate(GEOM_BINS):
+            m = m0 & (b == bi)
+            row[bn] = dict(mean=float(cos[m].mean()) if m.any() else None, n=int(m.sum()))
+        m = m0 & far
+        row['far'] = dict(mean=float(cos[m].mean()) if m.any() else None, n=int(m.sum()))
+        out[ph] = row
+    return out
+
+
+def geom_evaluate(ds: Dict[str, np.ndarray], *, cos_min_norm: float = COS_MIN_NORM, theta_step: float = 0.5) -> dict:
+    """The v14 geometric check of a geom step table (module docstring): over the valid rows whose true xy chunk mean is
+    >= cos_min_norm (action units; scored rows) the cosine between the geometric direction u and the xy chunk mean by
+    distance bin x phase (+ 'far' = dist > 0.10 m); the best global rotation theta* of u in the xy plane by a grid search
+    over [-180, 180) in theta_step degrees maximising the mean cosine of the far scored rows (all scored rows without
+    any far one; the closed form atan2 is reported as a check), the table after it; the invalid back-projection fraction
+    (overall, per phase, per reason); the z sign agreement (dz vs the z chunk mean, |dz| > 5 cm); a suggested verdict
+    on the far cosine (>= 0.6 go, < 0.2 a frame / sign problem; executor's decision)."""
+    valid = np.asarray(ds['valid'], bool)
+    closed = np.asarray(ds['closed'], bool)
+    y = np.asarray(ds['y'], np.float64)
+    u = np.asarray(ds['u'], np.float64)
+    dist = np.where(valid, np.asarray(ds['dist'], np.float64), np.nan)
+    ny = np.linalg.norm(y[:, :2], axis=1)
+    nu = np.linalg.norm(u, axis=1)
+    scored = valid & (ny >= float(cos_min_norm)) & (nu > 1e-9)
+    uh = u / np.maximum(nu, 1e-12)[:, None]
+    yh = y[:, :2] / np.maximum(ny, 1e-12)[:, None]
+    cu = np.where(scored, (uh * yh).sum(1), 0.0)                         # cos at theta = 0
+    cs = np.where(scored, uh[:, 0] * yh[:, 1] - uh[:, 1] * yh[:, 0], 0.0)   # d cos / d theta at 0
+    rows = dict(dist=np.nan_to_num(dist, nan=-1.0), closed=closed, scored=scored)
+    far = scored & (rows['dist'] > KF.SERVO14_FAR)
+    obj_rows = far if far.any() else scored
+    grid = np.arange(-180.0, 180.0, float(theta_step))
+    if obj_rows.any():
+        a, b = float(cu[obj_rows].mean()), float(cs[obj_rows].mean())
+        score = np.cos(np.radians(grid)) * a + np.sin(np.radians(grid)) * b
+        theta_star = float(grid[int(np.argmax(score))])
+        closed_form = float(math.degrees(math.atan2(b, a)))
+    else:
+        theta_star, closed_form, score = 0.0, None, np.zeros(len(grid))
+    t0, ts = _cos_table(cu, cs, 0.0, rows), _cos_table(cu, cs, theta_star, rows)
+    reason = np.asarray(ds['reason'], np.int64)
+    n = len(valid)
+    inv = dict(frac=float((~valid).mean()) if n else None, n=int(n),
+               by_reason={KF.BP_REASONS[c]: int((reason == c).sum()) for c in range(1, len(KF.BP_REASONS))},
+               open=float((~valid[~closed]).mean()) if (~closed).any() else None,
+               closed=float((~valid[closed]).mean()) if closed.any() else None)
+    dz = np.asarray(ds['dz'], np.float64)
+    zm = valid & (np.abs(np.nan_to_num(dz)) > 0.05) & (np.abs(y[:, 2]) > 1e-6) if y.shape[1] > 2 else np.zeros(n, bool)
+    z_agree = dict(frac=float((np.sign(dz[zm]) == np.sign(y[zm, 2])).mean()) if zm.any() else None, n=int(zm.sum()))
+    c0, c1 = t0['all']['far']['mean'], ts['all']['far']['mean']
+    if c0 is None:
+        verdict = 'no_far_rows'
+    elif c0 >= 0.6:
+        verdict = 'go'
+    elif c1 is not None and c1 >= 0.6:
+        verdict = 'rotation'                     # a global frame rotation theta* explains it (servo_rot learned starts at 0)
+    elif c1 is None or abs(c1) < 0.2:
+        verdict = 'frame_or_sign_problem'
+    else:
+        verdict = 'marginal'
+    return dict(n_rows=int(n), n_valid=int(valid.sum()), n_scored=int(scored.sum()), n_far=int(far.sum()),
+                cos_theta0=t0, theta_star_deg=theta_star, theta_star_closed_form_deg=closed_form,
+                theta_objective=('far' if far.any() else 'all'), cos_theta_star=ts, cos_far_theta0=c0,
+                cos_far_theta_star=c1, invalid=inv, z_sign_agree=z_agree, verdict=verdict,
+                dist_cm_q=(dict(zip(('p10', 'p50', 'p90'), np.percentile(dist[valid] * 100.0, [10, 50, 90]).round(2)
+                                    .tolist())) if valid.any() else None),
+                outside_crop_frac=float(np.asarray(ds['outside_crop'], bool).mean()) if n else None)
+
+
+def print_geom(ev: dict) -> None:
+    print(f"\nv14 geom: {ev['n_rows']} rows, {ev['n_valid']} valid, {ev['n_scored']} scored, {ev['n_far']} far; invalid "
+          f"{_fmt(ev['invalid']['frac'])} {ev['invalid']['by_reason']}")
+    for name, tab in (('theta 0', ev['cos_theta0']), (f"theta* {ev['theta_star_deg']:+.1f} deg", ev['cos_theta_star'])):
+        print(f'  cos(u, xy chunk mean) at {name}')
+        for ph, row in tab.items():
+            print(f'    {ph:7s} ' + '  '.join(f"{b} {_fmt(row[b]['mean'])} ({row[b]['n']})" for b in ('all',) + GEOM_BINS
+                                            + ('far',)))
+    print(f"  far cosine {_fmt(ev['cos_far_theta0'])} -> {_fmt(ev['cos_far_theta_star'])} after theta* "
+          f"(closed form {ev['theta_star_closed_form_deg']}); z sign agree {ev['z_sign_agree']}; verdict {ev['verdict']}")
+
+
+def run_geom(args, log=print) -> dict:
+    """--mode geom: collect the geom step table (geom_rows over every selected demo) -> geom_evaluate -> OUT/servo_geom.json
+    (+ the step table with --save-steps)."""
+    import functools
+    out = Path(args.out).expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    camera = None if args.camera is None else SP.load_camera(args.camera)
+    log(f'servo geom (v14): labels {args.labels_root}, camera {args.camera or "each label file"}, H = {args.horizon}, '
+        f'stride {args.stride}, z_c at the {args.z_at}')
+    fn = functools.partial(geom_rows, camera=camera, chunk_n=args.chunk_n, z_at=args.z_at, max_dist=args.max_dist)
+    ds, data = collect(args.labels_root, args.canonical_root, horizon=args.horizon, stride=args.stride, split=None,
+                       max_demos=args.max_demos, roles=args.roles, grip_thr=args.grip_thr, log=log, row_fn=fn)
+    ev = geom_evaluate(ds, cos_min_norm=args.cos_min_norm, theta_step=args.theta_step)
+    config = dict(mode='geom', labels_root=str(args.labels_root), canonical_root=None if args.canonical_root is None
+                  else str(args.canonical_root), camera=None if args.camera is None else str(args.camera),
+                  horizon=int(args.horizon), stride=int(args.stride), max_demos=args.max_demos, roles=args.roles,
+                  grip_thr=float(args.grip_thr), chunk_n=int(args.chunk_n), z_at=args.z_at,
+                  max_dist_m=float(args.max_dist), cos_min_norm=float(args.cos_min_norm),
+                  theta_step_deg=float(args.theta_step), dist_edges_m=list(GEOM_EDGES), far_m=KF.SERVO14_FAR,
+                  unit_eps_m=KF.SERVO_UNIT_EPS)
+    notes = [
+        'Oracle correspondence: m = the key object\'s label pixel (open: the next grasp object now; closed: its '
+        'destination), the demo is its own prompt (z_c from its own ee_pos at the event chunk): an upper bound of the '
+        'policy\'s geometry, isolating the camera frame / sign / plane assumption from matching errors.',
+        'cos is between the geometric unit direction u (the target point - ee_pos, xy) and the RAW xy chunk mean of the '
+        'next horizon actions; rows with |chunk mean xy| < cos_min_norm are not scored.',
+        'theta* rotates u in the xy plane (the v14 servo_rot calibration); verdict is a suggestion: far cosine >= 0.6 '
+        '-> go, < 0.2 -> a frame / sign problem (report, do not retune).']
+    result = dict(schema='ksp14-servo-geom-1', created_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                  config=config, data={k: v for k, v in data.items() if k != 'demo_uids'}, evaluation=ev, notes=notes,
+                  seconds=round(time.time() - t0, 1))
+    if args.save_steps:
+        keep = ('t', 'closed', 'hold', 'moved', 'valid', 'reason', 'dist', 'dz', 'u', 'y', 'z_c', 'X', 'demo', 'task')
+        np.savez_compressed(out / GEOM_STEPS_NAME, demo_uids=np.asarray(data['demo_uids']),
+                            task_uids=np.asarray(data['task_uids']),
+                            **{k: ds[k].astype(np.float32) if ds[k].dtype == np.float64 else ds[k] for k in keep})
+        result['steps_file'] = str(out / GEOM_STEPS_NAME)
+    (out / GEOM_JSON_NAME).write_text(json.dumps(_jsonable(result), indent=1) + '\n')
+    print_geom(ev)
+    log(f'wrote {out / GEOM_JSON_NAME} ({result["seconds"]} s)')
+    return result
 
 
 # ------------------------------------------------------------------------------------------------ the data set
@@ -414,11 +647,13 @@ def read_demo_arrays(handle, demo_key: str) -> Tuple[np.ndarray, np.ndarray]:
             np.asarray(handle[f'{g}/obs/gripper_states'][()], np.float64))
 
 
-def collect(labels_root, canonical_root=None, *, horizon: int = 16, stride: int = 2, split: float = 0.2,
+def collect(labels_root, canonical_root=None, *, horizon: int = 16, stride: int = 2, split: Optional[float] = 0.2,
             split_seed: int = 0, max_demos: Optional[int] = None, roles: Optional[Sequence[str]] = None,
-            grip_thr: float = GRIP_CLOSED_THR, log=print) -> Tuple[Dict[str, np.ndarray], dict]:
+            grip_thr: float = GRIP_CLOSED_THR, log=print, row_fn=None) -> Tuple[Dict[str, np.ndarray], dict]:
     """Every selected demo -> (the step table: demo_rows' rows concatenated + demo / task / heldout per row, the data
-    report). Demos that cannot be read are skipped and counted by reason (with a few example uids)."""
+    report). Demos that cannot be read are skipped and counted by reason (with a few example uids). v14 (brief M10):
+    row_fn(lab, actions, gripper_states, horizon=, stride=, grip_thr=) replaces demo_rows (geom_rows for --mode geom);
+    split None = no held-out tasks (every heldout flag False; one task is enough)."""
     LB = labels_module()
     store = LB.LabelStore(labels_root, cache=4)
     idx = store.index()
@@ -431,7 +666,7 @@ def collect(labels_root, canonical_root=None, *, horizon: int = 16, stride: int 
               and (keep_roles is None or e.get('role') in keep_roles)]
     if not listed:
         raise ValueError(f'no index episode with a role in {sorted(keep_roles or [])}')
-    heldout = set(split_tasks([t for _, t in listed], split, split_seed))
+    heldout = set() if split is None else set(split_tasks([t for _, t in listed], split, split_seed))
     chosen = select_episodes(listed, max_demos, heldout)
     skipped: Counter = Counter()
     examples: Dict[str, List[str]] = {}
@@ -495,7 +730,8 @@ def collect(labels_root, canonical_root=None, *, horizon: int = 16, stride: int 
                     skip(uid, 'action_dim_mismatch', f'{actions.shape[1]} != {action_dim}')
                     continue
                 try:
-                    rows, sk, info = demo_rows(lab, actions, grip, horizon=horizon, stride=stride, grip_thr=grip_thr)
+                    rows, sk, info = (row_fn or demo_rows)(lab, actions, grip, horizon=horizon, stride=stride,
+                                                           grip_thr=grip_thr)
                 except Exception as exc:  # noqa: BLE001 - one odd demo must not end a long run    # FABLE-REVIEW
                     skip(uid, 'demo_error', f'{type(exc).__name__}: {exc}'[:200])
                     continue
@@ -1020,6 +1256,17 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument('--cos-min-norm', type=float, default=COS_MIN_NORM,
                     help='steps whose true xy chunk mean is shorter (action units) get no cosine')
     ap.add_argument('--save-steps', action='store_true', help=f'also write OUT/{STEPS_NAME} (the step table)')
+    # v14 geom (brief M10)
+    ap.add_argument('--mode', choices=MODES, default='fit',
+                    help='fit = the M8 feasibility study (default); geom = the v14 metric servo geometric check')
+    ap.add_argument('--camera', type=Path, default=None,
+                    help='geom: the corr_camera npz (cam_agentview); default = each label file\'s own camera')
+    ap.add_argument('--chunk-n', type=int, default=GEOM_CHUNK_N, help='geom: prompt chunk length (z_c at the chunk)')
+    ap.add_argument('--z-at', choices=GEOM_Z_AT, default='chunk',
+                    help='geom: z_c = the ee height at the event\'s chunk frame (policy rule) or at the event step')
+    ap.add_argument('--max-dist', type=float, default=KF.SERVO14_MAX_DIST,
+                    help='geom: a back-projection farther than this (m) from the end effector is invalid')
+    ap.add_argument('--theta-step', type=float, default=0.5, help='geom: grid step (deg) of the theta* search')
     return ap
 
 
@@ -1028,13 +1275,20 @@ def main(argv=None) -> int:
     if args.horizon < 1 or args.stride < 1 or args.mlp_steps < 1 or args.mlp_batch < 1:
         print('--horizon, --stride, --mlp-steps and --mlp-batch must be >= 1')
         return 2
+    if args.mode == 'geom':
+        if args.chunk_n < 1 or not args.theta_step > 0 or not args.max_dist > 0:
+            print('--chunk-n must be >= 1, --theta-step and --max-dist > 0')
+            return 2
+        run_geom(args)
+        return 0
     run(args)
     return 0
 
 
 __all__ = ['EVENT_DELTA', 'EVENT_RULE', 'GRIP_CLOSED_THR', 'CORR_INPUT', 'FEATURE_SETS', 'FEATURE_NAMES', 'MODEL_KINDS',
            'DIST_BINS', 'labels_module', 'model_names', 'chunk_mean_targets', 'holds_from_events', 'active_holds',
-           'unit_norm', 'features', 'demo_rows', 'split_tasks', 'select_episodes', 'resolve_hdf5', 'open_hdf5',
+           'unit_norm', 'features', 'key_states', 'demo_rows', 'geom_rows', 'geom_bin', 'geom_evaluate', 'run_geom',
+           'print_geom', 'MODES', 'GEOM_EDGES', 'GEOM_BINS', 'GEOM_JSON_NAME', 'split_tasks', 'select_episodes', 'resolve_hdf5', 'open_hdf5',
            'read_demo_arrays', 'collect', 'fit_ridge', 'predict_ridge', 'fit_ridge_phase', 'predict_ridge_phase',
            'fit_mlp', 'predict_mlp', 'dist_bin', 'xy_cosine', 'score', 'evaluate', 'data_summary', 'plot_figures',
            'run', 'build_parser', 'main']
