@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 03:05 PDT）
+## 7. 状态与待决（2026-10-31 03:30 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -87,10 +87,11 @@
   队列退出即 smoke → 两版同开（4 + 4）。readout 队列脚本自述"Never starts formal training"，eval 后只写 screen_passed / failed，不会再占卡。
 - **F14 已开（执行者 02:50 PDT，§8）**：`event` 规则 50 步 smoke 两版全过——步 0 `ee_events` 与标签 1e-3 校验无异常、`servo_zc_event_frac` **1.00**、valid 1.00、dist 0.08–0.19 m、
   `servo_cos_far` 0.49–0.69（≈ 离线 0.667）、ratio_far 0.006（零初始化起步）。**`k14F_v14` 02:40 PDT 在 0414 GPU 1–4 开训**（ws4、seed 0、aug w3、2 ep、`servo_z_at event`、`servo_dims xy`）。
-  **`k14F_v14z` 等卡**：GPU 0 被 readout 的 clean eval 占（≈ 4.4 GB，很快释放），GPU 6 有一个容器里看不见的 ≈ 2.3 GB 小 job——按"不共卡"规则视为不空；runbook 03:00（@ f8dee27）：GPU 6 空 10 min 或 PI 回"共卡"即在 0,5,6,7 开；
-  v14 的评测不等 v14z。runs/ 311 GB（readout 线涨了 24 GB），两个 2 ep run 仍在 400 GB 守卫内。
+  **`k14F_v14z` 03:19 PDT 在 GPU 0,5,6,7 开训**（readout 队列 03:08 以 screen_failed 退出释放 GPU 0；GPU 6 空 ≥ 10 min，按 runbook f8dee27 规则 (a) 自动开，无需共卡）。
+  v14 03:18 时 step 1001 / 6531（1.19 s/it，无错误）→ ep 2 ≈ 07:15 PDT 结束，v14z 晚 ≈ 40 min；逐 batch 的 servo_cos_far / ratio_far 噪声大（0.14–0.87 / 0.11–8.2），ep-1 末按窗口均值看 tripwire。
+  runs/ 311 GB（readout 线涨了 24 GB），两个 2 ep run 仍在 400 GB 守卫内。
 - 待执行者：F13 收尾已完成（§6–7）；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
-- 时间：v14 + M11 已合入；v14 02:40 PDT 开训，训 + 评 ≈ 18 h → 10-31 晚出结果（v14z 视 GPU 6 而定，晚几小时） → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
+- 时间：v14 + M11 已合入；v14 02:40 / v14z 03:19 PDT 开训，训完 ≈ 07:15 / 08:00 PDT，评测随后 → 10-31 下午至晚间出结果 → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
 
 ## 7-prev5. 状态与待决（2026-10-30 03:00 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），5 cm 53.4 / 62.0，
