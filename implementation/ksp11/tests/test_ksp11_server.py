@@ -4262,7 +4262,7 @@ def test_v14_point_rule_diagnostics_with_and_without_label_rows(tmp_path, rule):
     assert {f'servo_cos_far_{r}' for r in KF.SERVO_POINT_RULES} <= set(TR.V14_LOG_KEYS)
     out, kf, vA = seen['out'], seen['kf'], seen['res']['views'][0]
     vm = out['valid'].cpu().numpy()
-    far = vm & (out['dist'].cpu().numpy() > KF.SERVO14_FAR)
+    far = vm & (out['dist'].detach().cpu().numpy() > KF.SERVO14_FAR)
     assert far.any() and rec['servo_cos_far'] is not None
     assert rec[f'servo_cos_far_{rule}'] == pytest.approx(rec['servo_cos_far'], abs=1e-6)
     for r in KF.SERVO_POINT_RULES:
