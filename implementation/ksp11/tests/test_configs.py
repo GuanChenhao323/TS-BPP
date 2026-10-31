@@ -330,6 +330,28 @@ def test_v14_servo_z_at_pins_event_on_the_two_v14_screens():
     assert C.resolve(load('ksp11_bpp_regression')['encoder'])['servo_z_at'] == 'chunk'
 
 
+def test_v14_servo_point_pins_soft_on_every_chain_yaml():
+    """brief M12: every ksp11_chain-family yaml (the two v14 screens included) pins servo_point soft (= m_soft, M11's
+    v14 rule; another rule is a decision after the diagnostics), so no copy's difference set changes; it resolves to
+    soft everywhere, the v14 screens' headers say so; a chain without the key resolves identically; bpp_regression pins
+    nothing (soft)."""
+    for n in {MAIN, *COPIES}:
+        enc = load(n)['encoder']
+        assert enc['servo_point'] == 'soft', n
+        assert C.servo_point(C.resolve(enc)) == 'soft', n
+    for n in V14_SCREENS:
+        enc = C.resolve(load(n)['encoder'])
+        assert C.servo14_enabled(enc) and C.servo_point(enc) == 'soft'
+        head = header(n)
+        assert 'servo_point: soft' in head and 'servo_cos_far_<rule>' in head, n
+    chain = C.resolve(load(MAIN)['encoder'])
+    no_key = {k: v for k, v in load(MAIN)['encoder'].items() if k != 'servo_point'}
+    assert C.resolve(no_key) == chain and chain['servo_point'] == 'soft'
+    assert 'servo_point' not in load('ksp11_bpp_regression')['encoder']
+    assert C.resolve(load('ksp11_bpp_regression')['encoder'])['servo_point'] == 'soft'
+    assert len({MAIN, *COPIES}) == 23 and len(EXPECTED) == 24
+
+
 def test_bpp_regression_is_the_ksp10_one_through_the_ksp11_class():
     b11, b10 = load('ksp11_bpp_regression'), load('ksp10_bpp_regression', CONFIGS10)
     assert b11['encoder'] == dict(b10['encoder'], allow_l2_override=True, slow='off')
