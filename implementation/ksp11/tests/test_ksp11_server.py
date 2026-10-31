@@ -1308,7 +1308,8 @@ def test_learned_aux_loss_from_the_label_rows_and_its_log():
     the adapter's zero-initialised projections. Without the rows: L_diff only. corr frozen ignores the rows."""
     enc = build(KSP11ObsEncoder, dict(corr='learned_aux'), p_drop=0.0)
     pol = _policy(enc, dict(total_train_steps=100, corr_weight=0.5))
-    assert pol.ksp11_train_cfg == dict(corr_weight=0.5, obs_dropout=0.0, gate_weight=0.1, servo_weight=1.0)   # + v12, v13
+    assert pol.ksp11_train_cfg == dict(corr_weight=0.5, obs_dropout=0.0, gate_weight=0.1, servo_weight=1.0,
+                                       servo_lr_scale=1.0)                                           # + v12, v13, lr_scale
     assert 'corr_weight' not in pol.ksp9_train_cfg
     pol.train()
     recs, l_diffs = [], []
