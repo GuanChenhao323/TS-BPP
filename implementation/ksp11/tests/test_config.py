@@ -534,7 +534,8 @@ def test_v15_defaults_validation_and_the_cross_key_rules():
         assert C.servo14_enabled(one) and not C.where_enabled(one)
     # outside v14: any non-default value is an error naming the key
     for extra in ({}, dict(V13), dict(readout_offset='on', corr_camera='/x.npz', servo_residual='on'),
-                  dict(V14, servo_residual='off'), dict(V14, corr='learned'), dict(V14, slow='off', allow_l2_override=False)):
+                  dict(V14, servo_residual='off'), dict(V14, corr='learned'),
+                  dict(V14, slow='off', allow_l2_override=False)):
         for k, val in (('where_cond', 'on'), ('servo_shift', 'off'), ('servo_dir', 'delta')):
             if extra.get('slow') == 'off':
                 e = {kk: vv for kk, vv in extra.items() if kk not in ('servo_residual', 'servo_version', 'kf_select',

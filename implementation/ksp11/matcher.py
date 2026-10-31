@@ -1292,7 +1292,7 @@ class SlowPathway(nn.Module):
     side (forward) per call. Output gated by gamma_1 (Perceiver Z) and gamma_2 (explicit slots R)."""
 
     def __init__(self, cfg: dict, d_feat: int, d_model: int, perceiver_heads: int = 8, dropout: float = 0.1,
-                 action_dim: Optional[int] = None):
+                 action_dim: Optional[int] = None, cond_width: Optional[int] = None):
         super().__init__()
         self.cfg = dict(cfg)
         dm, H = int(cfg['matcher_dim']), int(cfg['matcher_heads'])
@@ -1326,6 +1326,9 @@ class SlowPathway(nn.Module):
         # v14 (brief M10): plain attributes as well (servo_version v12 / v13: both False, nothing else changes)
         self.servo14_on = C.servo14_enabled(cfg)
         self.servo_gated = C.servo_gated_enabled(cfg)          # v13 | v14: the phase-gated heads share the next pointer
+        # v15 (brief M13): plain attributes too (every default: the v14 behaviour; the where Linear is built last)
+        self.where_on = C.where_enabled(cfg)
+        self.servo_shift_on = C.servo_shift_enabled(cfg)
         if self.kf_select not in ('argmax', 'next'):
             raise ValueError(f'kf_select must be argmax | next, got {self.kf_select!r}')
         if not self.matcher_on and C.z_source(cfg) != 'off':
@@ -1370,6 +1373,7 @@ class SlowPathway(nn.Module):
         # private generator: the global RNG stream stays the servo-off one); servo stays None there
         # v14 (brief M10): servo_version v14 builds ServoHead14 at ksp11_slow.servo14 instead (the same private-generator
         # rule; n_out by servo_dims); servo / servo13 stay None there
+        # v15 (brief M13): servo_shift off builds NO v14 head (servo14 stays None); servo_dir delta builds it with phi 6
         self.servo = None
         self.servo13 = None
         self.servo14 = None
@@ -1379,9 +1383,24 @@ class SlowPathway(nn.Module):
             if self.servo13_on:
                 self.servo13 = ServoHead13(SERVO13_PHI_DIM, int(action_dim))
             elif self.servo14_on:
-                self.servo14 = ServoHead14(KF.SERVO14_N_OUT[C.servo_dims(cfg)], rot=C.servo_rot(cfg))
+                if self.servo_shift_on:
+                    phi_dim = SERVO15_PHI_DIM if C.servo_dir(cfg) == 'delta' else SERVO14_PHI_DIM
+                    self.servo14 = ServoHead14(KF.SERVO14_N_OUT[C.servo_dims(cfg)], rot=C.servo_rot(cfg), phi_dim=phi_dim)
             else:
                 self.servo = ServoHead(SERVO_PHI_DIM, int(action_dim))
+        # v15 where_cond on (brief M13): the projection of the active key state's geometry (where_features_v15) onto the
+        # U-Net global cond, Linear(WHERE_DIM, cond_width) with weight AND bias zero at init (the step-0 cond = where_cond
+        # off's exactly), built LAST and by skip_init: no random draw, so every module above initialises as without it and
+        # the global stream after construction is unchanged (the heads' rule). cond_width = the total global cond width
+        # the encoder builds (sum of KSP11ObsEncoder.cond_layout()). State-dict keys where.weight / where.bias
+        self.where = None
+        if self.where_on:
+            if cond_width is None:
+                raise ValueError('where_cond on needs the U-Net global cond width (SlowPathway(..., cond_width=))')
+            self.where = torch.nn.utils.skip_init(nn.Linear, WHERE_DIM, int(cond_width))
+            with torch.no_grad():
+                self.where.weight.zero_()
+                self.where.bias.zero_()
 
     # ------------------------------------------------------------------------------------------- gates
     def gammas(self):
@@ -1488,7 +1507,9 @@ class SlowPathway(nn.Module):
                                corr_pos=None if cv is None else cv['pos'])
         g_v = kf['g'][cv['cand_t']]
         e, e_valid = (None, None) if ee is None else ee
-        need_next = self.kf_select == 'next' or ((self.servo13 is not None or self.servo14 is not None) and v == 0)
+        # v15: servo_gated, not "a head exists" (servo_shift off has no v14 head but its geometry reads the next pointer;
+        # for every earlier config servo_gated == (servo13 or servo14 built))
+        need_next = self.kf_select == 'next' or (self.servo_gated and v == 0)
         p_c = self._cand_p(kf, cv) if need_next else None
         chosen_next = None
         with timed('corr'):

@@ -9,7 +9,6 @@ functions are checked in tests/test_ksp11_server.py (server)."""
 import math
 
 import numpy as np
-import pytest
 
 from ksp11 import keyframes as KF
 
@@ -213,3 +212,35 @@ def test_where_and_delta_torch_source_is_the_numpy_formulas():
                 assert np.allclose(np.asarray(got['delta']), dl, atol=1e-6)
                 assert np.allclose(np.asarray(got['delta_norm']), dn, atol=1e-6)
 
+
+def test_train_log_and_trace_carry_the_v15_keys():
+    from ksp11 import trace as TR
+    assert TR.V15_LOG_KEYS == ('where_W_norm', 'where_inj_rms', 'where_cond_rms', 'where_valid_frac',
+                               'where_delta_mean', 'where_delta_big_frac')
+    assert TR.V15_ORACLE_LOG_KEYS == ('where_delta_err', 'where_oracle_rows')
+    assert TR.V15_DELTA_LOG_KEYS == ('servo_delta_zero_frac',)
+    assert set(TR.V14_HEAD_LOG_KEYS) <= set(TR.V14_LOG_KEYS)
+    assert set(TR.V14_HEAD_LOG_KEYS) == {'servo14_W_norm', 'servo_theta_deg', 'servo_cos_far', 'servo_cos_near',
+                                         'servo_ratio_far', 'servo_g_far', 'servo_g_near'}
+    assert TR.V15_TRACE_KEYS == ('ksp11_where_delta', 'ksp11_where_valid')
+    every = TR.V15_LOG_KEYS + TR.V15_ORACLE_LOG_KEYS + TR.V15_DELTA_LOG_KEYS
+    assert len(set(every)) == len(every) and not set(every) & (set(TR.V14_LOG_KEYS) | set(TR.V14_ORACLE_LOG_KEYS))
+    rec = dict(where_W_norm=0.0, where_inj_rms=0.0, where_cond_rms=1.3, where_valid_frac=1.0, where_delta_mean=0.04,
+               where_delta_big_frac=0.4, where_delta_err=0.02, where_oracle_rows=5, servo_delta_zero_frac=0.1,
+               where_x=1.0, loss=2.0)
+    cols = TR.train_log_rows([rec, dict(where_delta_err=None, where_inj_rms=0.01)])
+    assert set(cols) == set(every) and cols['where_inj_rms'] == [0.0, 0.01] and cols['where_delta_err'] == [0.02]
+    G = KF.type_index('grasp')
+    rows = []
+    for c in range(3):
+        rows.append(dict(ksp11_gates=np.ones(2), ksp11_kind=np.array([G]), ksp11_chunk=np.array([0]),
+                         ksp11_g=np.array([0.2]), ksp11_budget=False, ksp11_n_transit=1,
+                         ksp11_where_delta=np.array([[0.03, -0.04], [NAN, NAN]]),
+                         ksp11_where_valid=np.array([True, c == 1])))
+    arr = TR.summarize_trace11([0, 1, 2], rows, 0)
+    assert arr['where_delta'].shape == (3, 2) and arr['where_valid'].tolist() == [True] * 3
+    s0 = TR.trace_summary11(arr)
+    assert s0['where_valid_frac'] == 1.0 and np.isclose(s0['where_delta_mean'], 0.05, atol=1e-5)
+    s1 = TR.trace_summary11(TR.summarize_trace11([0, 1, 2], rows, 1))
+    assert np.isclose(s1['where_valid_frac'], 1 / 3, atol=1e-5) and s1['where_delta_mean'] is None
+    assert 'where_delta' not in TR.summarize_trace11([0], [dict(rows[0], ksp11_where_delta=None)], 0)

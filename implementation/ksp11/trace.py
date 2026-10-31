@@ -19,6 +19,10 @@ on invalid rows), ksp11_servo_g (B, n_out) the gain head's outputs, ksp11_servo_
 summary servo_valid_frac / servo_dist_mean). brief M12 (servo_point): no new trace key (ksp11_servo_target already is the
 back-projection of the configured rule's point); train-log columns V14_LOG_KEYS (+ the per-rule far cosines, the window
 mass, the prior-disc fraction) and V14_ORACLE_LOG_KEYS (only with the training label rows).
+v15 (brief M13) where_cond on: + ksp11_where_delta (B, 2) = the active key state's relocation X - P_a (m; NaN on invalid
+rows) and ksp11_where_valid (B,) (stacked as where_delta / where_valid; summary where_valid_frac / where_delta_mean);
+servo_shift off: no ksp11_servo_g. Train-log columns V15_LOG_KEYS, V15_ORACLE_LOG_KEYS (label rows only),
+V15_DELTA_LOG_KEYS (servo_dir delta); V14_HEAD_LOG_KEYS = the v14 columns absent under servo_shift off.
 summarize_trace11(t, rows, b) -> npz-ready arrays of env b (written as ksp11_<key>); trace_summary11(arr, ...) -> the
 JSON `ksp11_summary` of one trial (gates, per-kind mean g / kappa / attention mass incl. random, m statistics, budget
 frequency, candidate / transit-run counts, inserted-chunk statistics when prompt_inserted_chunks is known: a candidate is
@@ -64,7 +68,8 @@ def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[st
                     ('servo_active', np.int32), ('servo_closed', bool),         # v13 servo: (B,) / (B,)
                     ('servo_target', np.float32), ('servo_u', np.float32),      # v14 servo: (B, 3) / (B, 2)
                     ('servo_dist', np.float32), ('servo_dz', np.float32),       # (B,) / (B,)
-                    ('servo_g', np.float32), ('servo_valid', bool)):            # (B, n_out) / (B,)
+                    ('servo_g', np.float32), ('servo_valid', bool),             # (B, n_out) / (B,)
+                    ('where_delta', np.float32), ('where_valid', bool)):        # v15 where_cond: (B, 2) m / (B,)
         k = 'ksp11_' + key
         if all(r.get(k) is not None for r in rows):
             out[key] = np.stack([np.asarray(_row(r[k], b), dt) for r in rows])
@@ -140,6 +145,12 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
         out['servo_valid_frac'] = round(float(np.mean(sv)), 5) if sv.size else None
     if 'servo_dist' in arr:                                                # v14: |d_xy| to the target (m)
         out['servo_dist_mean'] = _finite_mean(arr['servo_dist'])
+    if 'where_valid' in arr:                                               # v15: rows with a valid where feature
+        wv = np.asarray(arr['where_valid'], bool)
+        out['where_valid_frac'] = round(float(np.mean(wv)), 5) if wv.size else None
+    if 'where_delta' in arr:                                               # v15: |X - P_a|_xy the cond saw (m)
+        wd = np.asarray(arr['where_delta'], np.float64)
+        out['where_delta_mean'] = _finite_mean(np.linalg.norm(wd, axis=-1)) if wd.size else None
     if inserted is not None:
         ins = np.asarray(inserted, bool).reshape(-1)
         ch = np.asarray(arr['chunk'], np.int64)
@@ -169,19 +180,31 @@ V14_LOG_KEYS = ('servo14_W_norm', 'servo_theta_deg', 'servo_valid_frac', 'servo_
 # brief M12: the oracle diagnostics - only on log steps WITH the training label rows (absent otherwise, not None)
 V14_ORACLE_LOG_KEYS = ('servo_cos_far_oracle', *(f'servo_pt_err_{r}' for r in SERVO_POINT_RULES),
                        'servo_wrong_mode_frac', 'servo_oracle_rows')
+# brief M13 (v15): the V14_LOG_KEYS that need the gain head - absent under servo_shift off (every other v14 key stays)
+V14_HEAD_LOG_KEYS = ('servo14_W_norm', 'servo_theta_deg', 'servo_cos_far', 'servo_cos_near', 'servo_ratio_far',
+                     'servo_g_far', 'servo_g_near')
+# where_cond on: on every log step; + with the training label rows; servo_dir delta: the rows without a relocation
+V15_LOG_KEYS = ('where_W_norm', 'where_inj_rms', 'where_cond_rms', 'where_valid_frac', 'where_delta_mean',
+                'where_delta_big_frac')
+V15_ORACLE_LOG_KEYS = ('where_delta_err', 'where_oracle_rows')
+V15_DELTA_LOG_KEYS = ('servo_delta_zero_frac',)
+V15_TRACE_KEYS = ('ksp11_where_delta', 'ksp11_where_valid')        # where_cond on: (B, 2) m (NaN invalid) / (B,)
 
 
 def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:
-    """ksp11_* columns (+ the v12 V12_LOG_KEYS, the v13 V13_LOG_KEYS, the v14 V14_LOG_KEYS and V14_ORACLE_LOG_KEYS) of a
-    train log (ksp11_train_log.rank0.jsonl rows) -> {column: values} (figure 1 over training)."""
+    """ksp11_* columns (+ the v12 V12_LOG_KEYS, the v13 V13_LOG_KEYS, the v14 V14_LOG_KEYS and V14_ORACLE_LOG_KEYS, the
+    v15 V15_LOG_KEYS / V15_ORACLE_LOG_KEYS / V15_DELTA_LOG_KEYS) of a train log (ksp11_train_log.rank0.jsonl rows) ->
+    {column: values} (figure 1 over training)."""
+    keys = set(V12_LOG_KEYS + V13_LOG_KEYS + V14_LOG_KEYS + V14_ORACLE_LOG_KEYS + V15_LOG_KEYS + V15_ORACLE_LOG_KEYS
+               + V15_DELTA_LOG_KEYS)
     cols: Dict[str, list] = {}
     for r in records:
         for k, v in r.items():
-            if ((str(k).startswith('ksp11_') or k in V12_LOG_KEYS or k in V13_LOG_KEYS or k in V14_LOG_KEYS
-                 or k in V14_ORACLE_LOG_KEYS) and isinstance(v, (int, float)) and v is not None):
+            if (str(k).startswith('ksp11_') or k in keys) and isinstance(v, (int, float)) and v is not None:
                 cols.setdefault(k, []).append(float(v))
     return cols
 
 
 __all__ = ['KIND_NAMES', 'V12_LOG_KEYS', 'V13_LOG_KEYS', 'V14_LOG_KEYS', 'SERVO_POINT_RULES', 'V14_ORACLE_LOG_KEYS',
+           'V14_HEAD_LOG_KEYS', 'V15_LOG_KEYS', 'V15_ORACLE_LOG_KEYS', 'V15_DELTA_LOG_KEYS', 'V15_TRACE_KEYS',
            'summarize_trace11', 'trace_summary11', 'train_log_rows']

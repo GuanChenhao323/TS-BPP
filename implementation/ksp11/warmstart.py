@@ -9,6 +9,9 @@ v12 (brief M6): the servo head of servo_residual on lives at obs_encoder.ksp11_s
 ksp11_slow prefix (zero-initialised, never in a Stage 0 checkpoint); every U-Net key keeps its name (no wrapper).
 v13 (brief M7): the servo head of servo_version v13 lives at obs_encoder.ksp11_slow.servo13.{fc1, fc2}.* - the same prefix.
 v14 (brief M10): the gain head of servo_version v14 at obs_encoder.ksp11_slow.servo14.{fc1, fc2}.* + theta - the same prefix.
+v15 (brief M13): where_cond on adds obs_encoder.ksp11_slow.where.{weight, bias} (the zero-initialised projection onto the
+U-Net global cond) - the same prefix; servo_shift off builds no servo14.* (nothing missing there). The cond width is
+unchanged, so the U-Net reshape set is v14's. No code change.
 """
 
 from __future__ import annotations

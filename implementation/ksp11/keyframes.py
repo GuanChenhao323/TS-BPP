@@ -997,9 +997,9 @@ BP_REASONS = ('ok', 'nan', 'singular', 'behind', 'far')   # backproject_np(with_
 # v14: SERVO_UNIT_EPS (above) is in METRES there - u = d_xy / sqrt(|d_xy|^2 + 0.01^2): |u| -> 1 beyond a few cm, -> 0 on
 # the target, |du/dd| <= 100 / m                                                                       # FABLE-REVIEW
 # v15 (brief M13): the where conditioning (where_cond on) and the delta direction (servo_dir delta)
-WHERE_DIM = 10                         # f = [dX_r, dY_r, dx, dy, dz, |d_r|_xy, dist_xy, kappa_a, valid, closed] (where_features)
+WHERE_DIM = 10                         # f = [dX_r, dY_r, dx, dy, dz, |d_r|_xy, dist_xy, kappa_a, valid, closed]
 WHERE_SCALE = 0.1                      # m: every length of f is divided by 0.1 m after the clamp ...
-WHERE_CLAMP = 0.6                      # m: ... to +-0.6 m (the two lengths |.| to [0, 0.6]): the metric entries lie in [-6, 6]
+WHERE_CLAMP = 0.6                      # m: ... to +-0.6 m (the two norms to [0, 0.6]): metric entries in [-6, 6]
 WHERE_BIG = 0.03                       # m: the train log's where_delta_big_frac = valid rows with |X - P_a|_xy > 3 cm
 SERVO15_PHI_DIM = 6                    # servo_dir delta: the v14 phi (5) + min(|X - P_a|_xy, SERVO14_DIST_CAP)
 SERVO15_DELTA_EPS = 1e-6               # m: |X - P_a|_xy below it -> u = 0 and the row is invalid for the SHIFT only

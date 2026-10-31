@@ -114,3 +114,17 @@ def test_warm_start_accepts_the_v14_servo14_keys():
     assert W.new_key_counts(keys)['ksp11_slow'] == 5
     with pytest.raises(ValueError):
         W.check_ksp11_keys(['model.servo14.theta'], [], [], 'fixed')
+
+
+def test_warm_start_accepts_the_v15_where_keys():
+    """v15 where_cond on (brief M13): the projection lives at obs_encoder.ksp11_slow.where.{weight, bias} - new keys the
+    Stage 0 warm start accepts as missing (counted under ksp11_slow), with or without the servo14.* of servo_shift on;
+    the same keys outside the slow pathway would not be."""
+    where = ['obs_encoder.ksp11_slow.where.weight', 'obs_encoder.ksp11_slow.where.bias']
+    servo14 = [f'obs_encoder.ksp11_slow.servo14.{n}' for n in ('fc1.weight', 'fc1.bias', 'fc2.weight', 'fc2.bias',
+                                                                'theta')]
+    for keys, n in ((where, 2), (where + servo14, 7)):
+        W.check_ksp11_keys(keys, [], ['model.down_modules.0.0.cond_encoder.1.weight'], 'fixed')
+        assert W.new_key_counts(keys)['ksp11_slow'] == n
+    with pytest.raises(ValueError, match='lacks'):
+        W.check_ksp11_keys(['obs_encoder.where.weight'], [], [], 'fixed')
