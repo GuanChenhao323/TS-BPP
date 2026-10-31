@@ -84,3 +84,35 @@ All checks pass, except z_c, which this rule does not test:
 - **50-step smoke OOM'd on both runs. This is not a code problem.** Since **06:32 UTC (23:32 PDT 10-30)** another job has been running on **all 8 GPUs of 0414** at ≈ 53 GB each. It is `k112_readout_all_screen_restart_20261031`: variant `ksp11_v112_readout_all`, 7 epochs, ws8, code `/home/guanchenhao/BPP_cvpr_readout_10fed57`, launched by `tools/experiments/readout_runtime_probe.py`. Neither I nor Fable's runbook launched it. At 00:46 PDT it was at step ≈ 3000.
 - My smoke ranks then hit `torch.OutOfMemoryError` (`Process 3165551 has 52.38 GiB` on the same GPU). The OOM'd smoke dirs `k15_smoke_v14{,z}` were deleted.
 - I am not touching that run. **Screen F14 cannot start until 0414's GPUs are free.** Asking the PI who owns it and whether F14 waits or moves.
+
+## 7. For the PI: the 0414 job's ETA, the A100 host, and A100 feasibility (2026-10-31 01:05 PDT)
+
+**(a) `k112_readout_all_screen_restart_20261031` ETA.**
+- Its queue (`queue_readout_0414.py`, docstring: "full preflight -> eight GPUs -> 2 epochs -> clean eval") uses `stop_after_epoch: 2`, `world_size 8`.
+- Training started 06:32 UTC. Epoch 1 completed at about 07:59 UTC = **3509 steps/epoch**, ≈ 40 steps/min. At 08:01 UTC it was at step 3558.
+- Expected end of epoch 2 + state save: **≈ 09:30 UTC (02:30 PDT)**.
+- Then the queue runs a **clean eval**. It needs 243 successes to pass, and the trial count is set by the job's reference eval. My guess is ≈ 1 h on 1 GPU, so all 8 GPUs are free by **≈ 10:30 UTC (03:30 PDT)**.
+- Its status says `formal_training_started=False`. A follow-up "formal" run by its owner is possible; I can't see one queued.
+
+**(b) A100 host `nvidia-smi` (08:05 UTC): no GPU is free, and none of OUR runs are there.**
+
+| GPU | mem used | util | owners |
+|---|---|---|---|
+| 0 | 22.8 GB | 100 % | other users' jobs |
+| 1 | 4.7 GB | 37 % | other users' jobs |
+| 2 | 31.0 GB | 0 % | other users' jobs |
+| 3 | 35.7 GB | 0 % | other users' jobs |
+| 4 | 8.3 GB | 0 % | other users' jobs |
+| 5 | 25.0 GB | 100 % | other users' jobs |
+| 6 | 17.5 GB | 98 % | other users' jobs |
+| 7 | 8.8 GB | 37 % | other users' jobs |
+
+- The processes belong to the users dengboyuan (RL training jobs), ningjiahong (sglang servers) and chenhaoyu (a policy server).
+- One F14 rank needs ≈ 54 GB, so under "never share a GPU" no A100 GPU qualifies.
+
+**(c) Can A100 prepare `k14F_v14`?** No:
+- The data does not fit. `canonical_256` is 845 GB, `canonical_aug100_35` 354 GB and `canonical_256_aug100_35` 1.2 TB: ≈ 2.4 TB in total. The A100 `/data` has **179 GB free** and `/` is 100 % full (634 MB free).
+- Everything else is missing too: we only have 1.2 GB under `/data/guanchenhao` (tmp / torch_cache / ts_bpp). There is no env (`bpp-cu128` is 11 GB), no BPP root, no labels, no v92c warm start, no DINOv3 weights.
+- **Conclusion: F14 cannot move to the A100 host.** It waits for 0414.
+
+**Plan:** a watcher checks 0414 every 5 min. When the readout queue has exited and the GPUs are free, I run the 50-step `servo_z_at: event` smoke (its checks are still pending). If it passes, I launch `k14F_v14` + `k14F_v14z` at once (4 + 4), per runbook d61b332 item 2.
