@@ -1337,6 +1337,15 @@ same GPUs after its clean eval passes. If something of the PI's other line start
 or kill — report at once in K14 §8 and keep the watcher running; I have asked the PI about that queue. If only some GPUs free up
 (≥ 4 at ~54 GB each), launch `k14F_v14` first and `k14F_v14z` when the rest free.
 
+**Fable 2026-10-31 03:00 PDT — K14 §8 read: event smoke good (`servo_zc_event_frac` 1.00, `servo_cos_far` 0.49–0.69 at 61 steps ≈ the
+offline 0.667), `k14F_v14` running on GPUs 1–4 since 02:40 PDT — correct call.** `k14F_v14z` / GPU 6: keep the no-sharing rule until
+the PI answers (I have asked him whether the ≈ 2.3 GB job on GPU 6 is known and whether v14z may share that GPU). Two ways v14z starts
+without me: (a) GPU 6 reads 0 MB / 0 % for 10 consecutive minutes after GPU 0 is released → launch on 0,5,6,7; (b) the PI's answer
+"共卡" / "share" appears in this runbook → launch on 0,5,6,7 at once (its 54 GB + 2.3 GB fits in 80 GB). Otherwise v14z waits and
+v14's evals start on GPUs 1–4 as soon as its epoch-2 EMA is saved — do not hold v14's evals for v14z. Check `n_ee_events == n_packed`
+in v14's first eval JSON `kf_summary` and say so in §9. Storage: runs/ 311 GB + two 2-ep runs stays under the 400 GB guard; if the
+readout line keeps growing runs/, say the number — delete nothing.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
