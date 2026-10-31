@@ -1150,6 +1150,39 @@ the direction signal lives far from the key state (>10 cm: 0.65 / 0.81) and is w
 key state the chunk mean is descent / fine alignment, not approach), and it is the transit that relocation must redirect. The oblique-
 camera cost is +0.07–0.11 R²: acceptable, no change to φ. `in_hold_open_frac` 4.6 % → the 0.06 m threshold stays.
 
+**Fable 2026-10-30 17:15 PDT — F13 read. Do NOT launch `k13F_v13b`; three no-GPU checks; keep all 8 GPUs of 0414 free for
+Screen F14 (v14 code tonight, TRIGGER after the PI's go-ahead).**
+1. Decision rule not met → v13 is the analysis-section row; the main model stays L2-aug. You were right to ask first: my 08:55 premise
+   was wrong (`servo13_W_norm` is a Frobenius norm over ≈ 450 parameters; per-parameter movement ≤ lr · steps reached O(1) by step
+   ≈ 2 500). `servo_lr_scale` stays in the code (default 1.0; harmless), v13 is not retrained.
+2. My reading of F13, for the record (the paper's analysis section will say this): **L_servo on the 7-dim normalised chunk mean is the
+   gripper dimension.** With `servo_closed_frac` 0.478 and gripper actions ±1, the gripper's variance alone is 4 · 0.478 · 0.522 = 0.998
+   ≈ `l_servo_const` 1.015, so the six motion dims hold ≤ 0.02 of the variance the servo could explain; `l_servo_zero` − `l_servo_const`
+   = 2.04 = ‖c‖² is the normaliser's constant offsets. So `l_servo` 1.02 → 0.43 = the head learning "gripper width → gripper command"
+   (the 8 % phase-vs-command frames alone leave 0.08 · 4 = 0.32) plus the constants; the xy servo is a rounding error in that loss, and
+   the corr figures agree (the teal 12-step servo arrows are ≈ 0 even at t = 0 with Δ spanning the table). The −17 clean is the price of
+   that gripper copy: at every transition the residual target jumps by 2 for the ≈ 8 % of frames that are the grasp moments. Knockout R
+   −24: the head reconstructs s from R to cancel it (dependence, not localisation). My design error (units / output space), not yours.
+3. Checks (minutes, no GPU; append as §6 of `K11_P1k_screen_F13.md`):
+   a. `grep -h ksp11_e_cam_err_px` in `k13F_v13`'s train log (the encoder logs the mean pixel distance labels-vs-camera-projection on
+      every training batch that has both) → your §3.6 question. Expect < 1 px; if > 2 px, report the value and `ksp11_e_from_labels`.
+   b. From the 4 corr-figure traces: per-dim rms and mean of `ksp11_servo_shift` (B, 7) over all steps — the xy (0–1) / z (2) /
+      rotation (3–5) / gripper (6) split of s. Expect xy ≪ gripper ≈ 1. Also, for init_000 t = 168: `ksp11_servo_active` and
+      `ksp11_servo_closed` at that step — the panel shows the *grasp* candidate while the gripper holds the bowl; the servo's active
+      candidate should be the release one (the panel-kind schedule, not a selection failure — confirm).
+   c. Server tests of 146af59: `pytest -q implementation/ksp11/tests/test_ksp11_server.py -k "servo_lr_scale or v13 or servo or
+      optimizer"` (so the branch state is verified before tonight's merge).
+4. Storage / GPUs: keep `k13F_l2`'s epoch-2 EMA and all its eval JSONs — **it is the F14 twin (no retrain)**; keep `k13F_v13`'s
+   epoch-2 EMA + logs (analysis row, figures). Delete nothing else without asking the PI. Nothing new on 0414.
+5. v14 preview (so you can plan; details in the TRIGGER): the servo acts on the **xy translation only**; its direction is **geometry,
+   not learned** — the active key state's pixel m (correspondence) back-projected with `corr_camera` onto the horizontal plane
+   z = the prompt demo's own ee height at that key state (the prompt's proprioception at the event step: available at train and
+   eval), minus the proprioceptive ee_pos → a metric target vector (dist, dz); a zero-init MLP gives one scalar gain g(dist, dz, κ,
+   valid, grip); s_xy = g · u. L_servo on the xy chunk mean only; residual pre-hook unchanged. Knockout `corr` = target := the
+   prompt's own key-state position (WHERE without correspondence) — the cell that measures the correspondence; knockout `servo`
+   (s = 0) is reported as the structural cell only. Candidates: `v14` (xy) and `v14z` (+ a z gain), 4 + 4 GPUs, same data / seed /
+   init / 2 ep as F13; evals as F13 + knockout corr at clean and 8 cm; the twin's cells are reused.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
