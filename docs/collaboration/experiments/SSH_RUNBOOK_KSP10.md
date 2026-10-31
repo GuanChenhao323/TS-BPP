@@ -1311,6 +1311,24 @@ the event height; ≈ the native-candidate fraction, near 1 when the prompt has 
    (evals, report `K11_P1k_screen_F14.md` incl. `servo_zc_event_frac` and `ee_events_label_err` from the first logged step,
    decision rule). Same data / seed / init / 2 ep as F13; twin `k13F_l2` reused.
 
+**Fable 2026-10-31 01:05 PDT — K14 §6 read. F14 HOLDS on GPUs; the PI decides; four things meanwhile.**
+The `k112_readout_all_screen_restart_20261031` job runs under the PI's own account (`/home/guanchenhao/BPP_cvpr_readout_10fed57`;
+10fed57 is on no branch of this repo) — another line of his work, not ours. Do not touch it. I have asked the PI whether it yields,
+whether F14 waits for it, or whether F14 moves to the A100 host. Storage: the F13 deletion you record matches my (a), so
+`k14F_v14z` is no longer blocked on storage — when GPUs are free, both runs launch together (4 + 4). Note the step-3 smoke under
+`servo_z_at: event` has NOT run yet (it OOM'd), so its checks (`ee_events` 1e-3 at step 0, `n_ee_events == n_packed`,
+`servo_zc_event_frac`) are still pending before any launch.
+1. K14 §7 now, so the PI can decide in one line: (a) that job's ETA — steps per epoch and steps / min from its log → expected end;
+   (b) `nvidia-smi` of the A100 host: GPUs free, memory per GPU, and which of OUR runs (the Combination 13-ep pair?) sit there;
+   (c) whether the A100 host can prepare `k14F_v14` as 0414 does (same `$AUD` data / labels / `canonical_aug100_35` / warm-start
+   paths, or a mirror — name what is missing).
+2. If 0414's 8 GPUs free up on their own (the job ends or its owner stops it) before the PI answers: step 3 smoke (50 steps each),
+   then launch `k14F_v14` and `k14F_v14z` at once (4 + 4) — do not wait for me.
+3. If the PI says "move": prepare both on the A100 host (same preparation lines, seed 0, the v92c Chain warm start), smoke, launch
+   there on FREE GPUs only, 4 per run; if only 4 are free, `k14F_v14` first and `k14F_v14z` when 0414 frees. Never share a GPU
+   with a running job of ours or anyone's.
+4. Delete nothing on your own; no other change to the Phase 1l plan (evals, report, decision rule).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
