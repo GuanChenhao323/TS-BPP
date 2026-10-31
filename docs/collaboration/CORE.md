@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 06:20 PDT）
+## 7. 状态与待决（2026-10-31 07:25 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -96,9 +96,11 @@
   （canonical + 增广 demo 标签）给可比的 oracle 远距余弦；自检（cos_far > 0.5）降为诊断项，**判据仍是成功率规则**不变。
 - **差距归因（执行者 05:30 PDT，§8d）**：可比口径 oracle 远距余弦 canonical 0.611 / 增广 0.626 ≫ 训练 0.45 → 几何上限不是原因，**模型的对应点 m_soft 是差距（≈ 0.17）**；活动候选 κ 均值 0.056（对偶 softmax 质量弥散），
   frac_far 0.61；v14 ep 2 初段 cos_far 升至 ≈ 0.5。诊断：m_soft 是 14×14 热图的全局期望，热图弥散 / 多峰时被整体质心拉偏（soft-argmax 经典失效）；m_hard 无此偏置但无梯度。
-  **Opus M12 已派（分支 `cvpr27-v11-m12`，06:15 PDT）**：编码器键 `servo_point: soft（默认，位级不变）| hard | local3 | local5 | prior5`（argmax 邻域内的局部 soft-argmax，prior5 = 先限制在提示自身点投影的半径内），
-  只换伺服反投影的点；训练诊断（log 步、no_grad）按每种规则重算远距余弦 + 有标签时的 oracle 余弦 / 各规则点到 oracle 点的中位误差 / "错峰"比例。
-  用法：F14 评完后用 v14 ep-2 EMA 热启动跑 30 步探针（log_every 1）读首步诊断 → 分清"对的位置周围弥散"还是"错的位置"；F14 不过线则 v15 = 选定的 `servo_point`（错峰为主则加先验窗）。
+  **M12 已写完、审过、合入（`cvpr27-v11` @ 991d37c，CPU 286 / 11；07:20 PDT TRIGGER Phase 1m 于 `cvpr27-v10` @ 2b2dec1）**：编码器键 `servo_point: soft（默认，位级 = M11）| hard | local3 | local5 | prior5`
+  （argmax 邻域 3×3 / 5×5 内的 p 加权均值、梯度经窗内权重；prior5 = 先把 argmax 和窗限制在提示自身点 `cand_pt[a]` 投影半径 3/14 的圆盘内），只换伺服反投影的点，`corr` knockout / 读出 / 损失不变；
+  训练诊断（log 步、no_grad）：`servo_cos_far_{soft,hard,local3,local5,prior5}`、有标签时 `servo_cos_far_oracle` / `servo_pt_err_<rule>`（到 oracle 点的中位水平误差）/ `servo_wrong_mode_frac`（argmax 偏离标签点 > 2 patch）。
+  探针 `k15_probe_point`：v14 ep-2 EMA 全量热启动、ws2、`log_every 1`、30 步、不存 ckpt，在 F14 评测空出的 2 张卡上跑（≈ 10 min），报告 `results/K15_servo_point_probe.md`。
+  读法：local5 / prior5 ≥ oracle − 0.05 → 点规则救回方向（v15 = 该规则）；hard ≈ local5 ≈ soft ≪ oracle 且错峰 > 0.3 → 对应找错地方（v15 = prior5，否则改匹配器）。F14 不过线则当晚开 Screen F15。
 - 待执行者：F13 收尾已完成（§6–7）；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
 - 时间：v14 + M11 已合入；v14 02:40 / v14z 03:19 PDT 开训，训完 ≈ 07:15 / 08:00 PDT，评测随后 → 10-31 下午至晚间出结果 → 过线则 7 ep ≈ 2 天；每晚一天，主模型定稿推后一天（原 11-02/03）；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
 
