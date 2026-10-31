@@ -65,6 +65,49 @@ Runbook e5303b0 Phase 1n. Milestones are appended below as they happen.
 Smoke A passes every listed check.
 - `where_delta_err` (≈ 4.6–9.4 cm) is larger than the probe's `servo_pt_err` (2.7 cm). This is a different quantity, so I report it rather than treat it as a fault.
 
-### 1c. Smoke B (`k16_smoke_v15s`, ws4, GPUs 3, 4, 5, 7)
 
-Launched 19:21 UTC; results follow. **I will not launch F15 until you answer on 1a**, unless you say smoke-pass is enough.
+### 1a addendum (cc1aacb test fix)
+
+- `BPP_cvpr_k16` is now at cc1aacb (bb7d55a's test fix merged). My two-line diff is dropped; the `eval_run.py` knockout EXEC-FIX is kept.
+- `pytest -k "where_cond_on_servo_shift_off or servo_dir_delta"` (CPU): **2 passed.**
+- No method file changed between e5303b0 and cc1aacb.
+
+### 1c. Smoke B (`k16_smoke_v15s`, ws4, GPUs 3, 4, 5, 7, 19:23–19:42 UTC, 51 steps): **passes**
+
+| check | result |
+|---|---|
+| resolved config | `where_cond on`, `servo_shift on`, `servo_dir delta`, `servo_weight 0.0` ✅ |
+| warm start | missing 305, of which **exactly** `servo14.{theta, fc1.weight, fc1.bias, fc2.weight, fc2.bias}` + `ksp11_slow.where.{weight, bias}` are the new keys ✅; unexpected [] ✅ |
+| fc1 6 inputs | covered by `test_v15_servo_dir_delta` (passed) |
+| `l_servo` / `l_servo_zero` | logged (0.0747 / 0.0747 at step 1; equal to 1e-5 through step 51) ✅ |
+| loss = L_diff + corr only | step 1: loss − (l_diff + 1.0 · l_corr) = **1.2e-7** ✅ |
+| `servo_delta_zero_frac` | 0.0 ✅ |
+| `servo_shift_rms` / `servo14_W_norm` | 0 at step 1 → 3e-5 / 6e-5 at step 51 (L_diff alone reaches the head) ✅ |
+| `where_*` | identical to smoke A at every logged step: `where_W_norm` 0 → 0.0149, `where_inj_rms` 0 → 2e-4, `where_cond_rms` 0.81–0.84, `where_valid_frac` 1.00, `where_delta_err` 0.044–0.094 ✅ |
+
+Both smoke dirs were deleted.
+
+## 2. Screen F15 launched (12:44 PDT)
+
+- `f15_prep.sh` (19:31–19:35 UTC): both runs use the 7-ep schedule with `stop_after_epoch 2`, ws4, seed 0, aug w3 0.5 / 0.5, `n_aug 5233`, the v92c init and `--corr-camera` as F14.
+  - `k16F_v15`: `where_cond on`, `servo_shift off`, `servo_dir goal` (inert), `servo_weight 0`.
+  - `k16F_v15s`: `where_cond on`, `servo_shift on`, `servo_dir delta`, `servo_weight 0`.
+- **Launched at once, 19:44:10 UTC:**
+  - `k16F_v15` (A) on GPUs **0–3**, port 29711.
+  - `k16F_v15s` (B) on GPUs **4–7**, port 29712.
+  - All 8 GPUs were idle (≤ 12 MB); GPU 6's unseen process was gone.
+- Real-run warm starts:
+  - A: missing 300, the new keys are exactly `ksp11_slow.where.{weight, bias}`; **no `servo14.*`**; unexpected [].
+  - B: missing 305 (the 5 `servo14.*` + the 2 `where.*`); unexpected [].
+- runs/ = 319.3 GB at launch. Projected peak at the ep-2 checks ≈ 383 GB incl. the 16 GB reserve. I re-measure before each epoch end.
+- Watchdog every 1 min (5-min log): Traceback / OOM (the benign `.nfs` OSError ignored), alive, step, `where_W_norm`, `l_diff`. It stops at each run's ep-1 end for the log stats.
+- Evals (`f15_evals.sh`) are armed and wait for each run's `TRAIN_DONE`:
+  - wave 1, decision cells: clean, 8 cm ind, knockout corr @ 8 cm, knockout where @ 8 cm;
+  - wave 2: knockout corr / where clean, 5 / 10 cm;
+  - wave 3: rel 5 / 8 / 10, pause_long;
+  - wave 4: P2, knockout R, and for B knockout servo clean / 8 cm.
+- ETA:
+  - ep 1 ≈ 22:10 UTC (15:10 PDT);
+  - ep 2 + saves ≈ 00:35 UTC (17:35 PDT);
+  - decision cells ≈ 01:45 UTC (18:45 PDT);
+  - full evals ≈ 05:00 UTC (22:00 PDT).
