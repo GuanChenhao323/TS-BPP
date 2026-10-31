@@ -166,3 +166,25 @@ All checks pass, except z_c, which this rule does not test:
   | 1001 | 0.87 | 0.42 |
 
   The ep-1 tripwire is applied at the end of ep 1, on a window mean.
+
+**8c. `k14F_v14` end of ep 1 (12:12 UTC = 05:12 PDT): tripwire NOT hit; self-check `servo_cos_far > 0.5` not yet met.**
+- 6531 / 6531 steps in 2:13:15 (≈ 1.22 s/it overall). `latest.ckpt` and `training_state/epoch_000001` saved; ep 2 running.
+- At the ep-1 end, `train.out` has 64 `OSError: [Errno 16] Device or resource busy: '.nfs…'` tracebacks from DataLoader-worker temp cleanup. These are benign: `k13F_v13` / `k13F_l2` have the same 64 / 32. The watchdog now ignores exactly this pattern.
+- Ep-1 window statistics, from rank-0 train-log rows (every 10 steps, per batch):
+
+| steps | `servo_cos_far` mean / median | `servo_ratio_far` mean / median | `servo_g_far` | θ (deg) | `l_servo` / `l_servo_zero` | `servo_zc_event_frac` |
+|---|---|---|---|---|---|---|
+| 0–1000 | 0.451 / 0.455 | 1.42 / 0.52 | 0.049 | −0.15 | 0.0947 / 0.1021 | 0.821 |
+| 1000–2000 | 0.468 / 0.465 | 4.07 / 2.23 | 0.116 | −0.57 | 0.0776 / 0.0935 | 0.758 |
+| 2000–3000 | 0.416 / 0.424 | 4.22 / 2.28 | 0.128 | 0.04 | 0.0832 / 0.0998 | 0.817 |
+| 3000–4000 | 0.471 / 0.468 | 3.38 / 1.39 | 0.138 | 1.29 | 0.0722 / 0.0920 | 0.876 |
+| 4000–5000 | 0.447 / 0.438 | 3.45 / 1.32 | 0.144 | 2.01 | 0.0812 / 0.1025 | 0.812 |
+| 5000–6000 | 0.451 / 0.425 | 4.49 / 1.88 | 0.143 | 2.51 | 0.0720 / 0.0929 | 0.814 |
+| **all ep 1** | **0.450 / 0.452** | **3.51 / 1.57** | 0.121 | 1.00 | 0.0793 / 0.0966 | 0.813 |
+
+- **Tripwire** (`servo_cos_far ≤ 0.3` or `servo_ratio_far ≤ 0.2`): not hit.
+- **Self-check** `servo_cos_far > 0.5`: **not met at ep 1** (0.45). It has been flat at 0.42–0.47 all epoch, below the offline geometry check's 0.667.
+- `servo_ratio_far` (the self-check wants ≥ 0.5) is well above 1: median ≈ 1.6–2.3, mean ≈ 3.5. With a heavy tail, the servo step's magnitude is larger than the target's on far rows. Is ratio > 1 (overshoot) expected, or should the gain saturate near 1?
+- `l_servo` < `l_servo_zero` throughout (≈ −18 %). θ drifts slowly to ≈ 2.6°. `servo_valid_frac` is 1.00.
+- `servo_zc_event_frac` is 0.76–0.88 during training (it was 1.00 in the 61-step smoke).
+- Continuing to ep 2 per the runbook; no action taken. `k14F_v14z` is at step ≈ 4590 / 6531, with no errors.
