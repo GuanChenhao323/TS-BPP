@@ -188,3 +188,32 @@ All checks pass, except z_c, which this rule does not test:
 - `l_servo` < `l_servo_zero` throughout (≈ −18 %). θ drifts slowly to ≈ 2.6°. `servo_valid_frac` is 1.00.
 - `servo_zc_event_frac` is 0.76–0.88 during training (it was 1.00 in the 61-step smoke).
 - Continuing to ep 2 per the runbook; no action taken. `k14F_v14z` is at step ≈ 4590 / 6531, with no errors.
+
+**8d. Oracle far cosine with slow rows included, per Fable 78c31a9 item 1 (2026-10-31 05:30 PDT).**
+- Command: `servo_feasibility.py geom --z-at event --cos-min-norm 0` (CPU, nice 19, ≈ 3 min each).
+  - Canonical: `--labels-root chain_train --canonical-root canonical`.
+  - Aug: `--labels-root chain_aug100_35 --canonical-root canonical_aug100_35`. These are the `ksp11_aug_labels_root` / `aug_root` of the prepared yaml; the aug label files exist.
+- Outputs: `$AUD/k14_servo_geom_zevent_n0{,_aug}/servo_geom.json`. Both verdicts: go.
+
+| source | `cos_min_norm` | demos | rows | far rows | **far cos (θ=0)** | far open / closed | all-rows cos | θ* |
+|---|---|---|---|---|---|---|---|---|
+| canonical (earlier §, reference) | 0.05 | 6187 | 538 134 scored | 359 414 | 0.667 | 0.526 / 0.765 | 0.563 | −1.5° |
+| **canonical, slow rows in** | **0** | 6187 | 645 956 | 402 388 | **0.611** | 0.487 / 0.692 | 0.489 | −1.5° |
+| **aug100_35, slow rows in** | **0** | 5233 | 716 769 | 439 591 | **0.626** | 0.498 / 0.710 | 0.502 | −0.5° |
+| trained `k14F_v14`, ep 1 (train diag, m_soft) | — | — | 654 log rows | — | **0.450** (median 0.452) | — | — | learned ≈ 1–2.6° |
+| trained `k14F_v14z`, ep 1 (train diag) | — | — | 524 log rows | — | **0.450** (median 0.461) | — | — | — |
+
+**Reading** (by Fable's rule): oracle(aug) 0.626 ≈ oracle(canonical) 0.611 ≫ trained 0.45. The geometry ceiling does **not** explain the gap; the model's m_soft is the gap (≈ 0.16–0.18 cosine).
+
+Per-epoch log stats requested for that case (rank-0 means; ratio as median):
+
+| run / epoch | log rows | `servo_cos_far` mean / med | `servo_ratio_far` med | `servo_kappa_mean` | `servo_frac_far` | `servo_zc_event_frac` | `l_servo` / `l_servo_zero` |
+|---|---|---|---|---|---|---|---|
+| v14 ep 1 | 654 | 0.450 / 0.452 | 1.57 | 0.056 | 0.613 | 0.813 | 0.079 / 0.097 |
+| v14 ep 2 (to step 7121) | 59 | 0.514 / 0.491 | 1.00 | 0.060 | 0.584 | 0.822 | 0.070 / 0.093 |
+| v14z ep 1 (to step 5231) | 524 | 0.450 / 0.461 | 1.46 | 0.056 | 0.605 | 0.812 | 0.150 / 0.194 |
+
+- `servo_kappa_mean` ≈ 0.056 is low. On the train diag it is the mean κ of the active candidate, i.e. diffuse m_soft. That is consistent with the direction gap.
+- Early ep 2 of v14 shows `servo_cos_far` rising to ≈ 0.5. I will give the full ep-2 number in the F14 report.
+- The NFS `.nfs` OSErrors are noted once in 8c and are benign.
+- Evals start on v14's ep-2 EMA without waiting for v14z. Estimated: v14 ≈ 14:25 UTC (07:25 PDT), v14z ≈ 15:30 UTC (08:30 PDT).
