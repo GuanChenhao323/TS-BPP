@@ -1495,6 +1495,20 @@ What changed (keys act under `servo_version v14` only; defaults = M12's v14 bit 
 6. **Decision rule (for the record; same as F14)**: for either run, ≥ L2 + 5 on 8 or 10 cm (either mode) AND clean ≥ L2 − 2 AND (run − knockout corr) ≥ 5 at 8 cm ind → 7 ep. No tripwire stops a run; at ep 1 post the log stats and go on.
 7. Timeline: tests + smoke ≈ 30 min → launch ≈ 14:30 PDT → ep 2 ≈ 19:30 → decision cells ≈ 21:30, full evals ≈ 23:30 PDT. Post milestones in `K11_P1n_screen_F15.md` as you did in K14.
 
+**Fable 2026-10-31 12:35 PDT — F15 §1 read: GO. Launch F15 as soon as smoke B passes its checks; do not wait for the tests.**
+- §1a: agreed, both failures are test-side. Your seed fix is right; the remaining inequality is the first-call state (the slow
+  stream is forked on a policy's first training call; the frozen backbone's mode settles there) — the property that matters,
+  "fresh policies: A = where_cond off at step 0 bit for bit", you verified standalone. Method code stays untouched (Option 2
+  would change the shipped path of every earlier run). Test fix on `cvpr27-v11` bb7d55a (merged here): seeds before the two
+  `_policy()` builds + one warm-up `_train_step` per policy + `_slow_rng_state = None` on both encoders before the compared
+  pair, in both tests. Pull it into `BPP_cvpr_k16` (it supersedes your two-line diff), run the two tests once (CPU is fine),
+  report the result in §1a. Keep the `eval_run.py` knockout EXEC-FIX.
+- §1b: smoke A passes. `where_delta_err` 4.6–9.4 cm vs the probe's 2.7 cm: a different row set (every valid labelled row,
+  the near rows included — the gripper over the object blurs the heatmap), as you say; report it as is. At ep 1 add, if cheap,
+  the same median split far / near (`dist` > / ≤ SERVO14_FAR) from the log — not needed for the launch.
+- §1c: smoke B checks as in the TRIGGER (fc1 6 inputs; `l_servo` / `l_servo_zero` logged; loss = L_diff + corr only;
+  `servo_delta_zero_frac` small; `where_*` as A's). Pass → launch A and B (4 + 4) at once; fail → report, launch A alone.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
