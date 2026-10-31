@@ -158,7 +158,8 @@ V13_LOG_KEYS = ('l_servo', 'l_servo_zero', 'l_servo_const', 'servo_gain', 'servo
                 'servo_closed_frac', 'servo_closed_cmd_agree', 'servo_eps_rms')    # v13 (brief M7) train-log columns
 V14_LOG_KEYS = ('servo14_W_norm', 'servo_theta_deg', 'servo_valid_frac', 'servo_dist_mean', 'servo_frac_far',
                 'servo_cos_far', 'servo_cos_near', 'servo_ratio_far', 'servo_g_far', 'servo_g_near',
-                'servo_kappa_mean')                       # v14 (brief M10) train-log columns (+ the v13 l_servo* ones)
+                'servo_kappa_mean',                       # v14 (brief M10) train-log columns (+ the v13 l_servo* ones)
+                'servo_zc_event_frac')                    # brief M11: the valid rows whose plane height is the event's
 
 
 def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:

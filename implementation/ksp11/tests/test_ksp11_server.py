@@ -60,6 +60,12 @@ the exact L_servo gradient on fc2 (servo dims, valid rows); the pre-hook's (B, 1
 normalised one) and its 1e-3 agreement with the labels' ee_pos_chunks; BPP's action normaliser x scale + offset ->
 _servo_action_scale = scale; the v14 / v14z screen switches through a training step; servo_dims / servo_rot ignored
 outside v14 (bit for bit).
+v14 servo_z_at (brief M11): event -> cand_pt = the block's ee_events row of a native candidate (the prompt demo's own
+event-step end effector) and the chunk's prompt ee_pos of a 1 Hz one, the trace's target back-projected at that height,
+the 'corr' knockout at that point; chunk = M10 (cand_pt = prompt_ee[chunks], output / trace bit-identical whatever
+ee_events holds); the training check against the labels' ee_pos_events (1e-3; eval never compares, chunk never reads
+it), servo_zc_event_frac in the train log, a native candidate without an ee_events row refused; servo_z_at ignored
+outside v14.
 v11.3 (brief M4): z_source prompt -> Z (B, K_s, D) identical for two current batches / every row with one prompt, moved by
 other key frames, = the Perceiver over the key-frame tokens of both views; off -> Z exactly 0; R equal to current's in both;
 backward with every slow parameter in the graph (the current-side matcher / gate / Perceiver by 0 x: DDP) and the expected
@@ -1670,6 +1676,10 @@ def test_every_shipped_ksp11_config_builds_and_reads(path, tmp_path):
         enc.set_gripper_states(obs['gripper_states'])
     if enc.servo14_on:                           # v14: the prompt's raw ee_pos in the block (KSP11Policy adds it)
         from ksp11.policy import with_prompt_ee
+        if enc.servo_z_at == 'event':            # brief M11: the block's ee_events (keyframe_block(ee_pos=) fills them)
+            with torch.no_grad(), pytest.raises(ValueError, match='native candidate'):
+                enc.prompt(with_prompt_ee(prompt))
+            prompt = _with_ee_events(prompt)
         prompt = with_prompt_ee(prompt)
     with torch.no_grad():
         enc.prompt(prompt)
@@ -3778,20 +3788,20 @@ def test_v14_screen_switches_training_step(tmp_path, dims):
 
 
 def test_v14_keys_are_ignored_outside_v14_and_the_defaults_are_unchanged(tmp_path):
-    """servo_dims / servo_rot under servo_version v13 (and the pinned defaults on the default encoder): the same state
-    dict (names, values), the same output and trace keys (v13's ksp11_servo_phi, no v14 key), no prompt_ee in the
-    compiled prompt side."""
+    """servo_dims / servo_rot (brief M11: and servo_z_at event, on a block whose ee_events are NaN) under servo_version
+    v13 (and the pinned defaults on the default encoder): the same state dict (names, values), the same output and trace
+    keys (v13's ksp11_servo_phi, no v14 key), no prompt_ee / cand_pt in the compiled prompt side."""
     prompt, obs = inputs()
     for base in ({}, None):
         if base is None:
             a = _eval(build(KSP11ObsEncoder, _v13cfg(tmp_path)))
-            b = _eval(build(KSP11ObsEncoder, _v13cfg(tmp_path, servo_dims='xyz', servo_rot='off')))
+            b = _eval(build(KSP11ObsEncoder, _v13cfg(tmp_path, servo_dims='xyz', servo_rot='off', servo_z_at='event')))
             for e in (a, b):
                 e.set_ee_pos(obs['ee_pos'])
                 e.set_gripper_states(obs['gripper_states'])
         else:
             a = _eval(build(KSP11ObsEncoder, {}))
-            b = _eval(build(KSP11ObsEncoder, dict(servo_dims='xy', servo_rot='learned')))
+            b = _eval(build(KSP11ObsEncoder, dict(servo_dims='xy', servo_rot='learned', servo_z_at='chunk')))
         assert not a.servo14_on and not b.servo14_on and a.ksp11_slow.servo14 is None and b.ksp11_slow.servo14 is None
         sa, sb = a.state_dict(), b.state_dict()
         assert list(sa) == list(sb) and all(torch.equal(sa[k], sb[k]) for k in sa)
@@ -3802,6 +3812,186 @@ def test_v14_keys_are_ignored_outside_v14_and_the_defaults_are_unchanged(tmp_pat
             b.prompt(prompt)
             ob, _ = b(dict(obs))
         assert torch.equal(oa, ob) and set(a.trace) == set(b.trace) and 'ksp11_servo_target' not in a.trace
-        assert 'prompt_ee' not in a._cache['kf']
+        assert 'prompt_ee' not in a._cache['kf'] and 'cand_pt' not in b._cache['kf']
         if base is None:
             assert a.servo_gated and a.servo13_on and 'ksp11_servo_phi' in a.trace
+
+
+# ------------------------------------------------------------------- v14 servo_z_at (brief M11)
+EE_EV_OFF = np.array([0.004, -0.006, -0.03])      # the event-step end effector vs its chunk's first step (3 cm lower)
+
+
+def _with_ee_events(prompt, off=EE_EV_OFF):
+    """brief M11: the prompt (a new dict) with its ksp11_kf block's ee_events = the prompt's obs ee_pos of each valid
+    event's chunk + off - the stand-in for the demo's own full-rate ee_pos at the event step (ksp11.eval.keyframe_block
+    (ee_pos=) fills it); padding rows NaN. Unbatched (inputs) and batched (_batch) blocks."""
+    meta = dict(prompt['metadata'])
+    blk = dict(meta['ksp11_kf'])
+    steps, valid = blk['steps'].reshape(-1), blk['valid'].reshape(-1).bool()
+    pe = prompt['obs']['ee_pos'].reshape(-1, 3).float()
+    ev = torch.full((KF.N_KF_MAX, 3), float('nan'))
+    for j in torch.nonzero(valid).reshape(-1).tolist():
+        ev[j] = pe[min(int(steps[j]) // 20, pe.shape[0] - 1)] + torch.as_tensor(off, dtype=torch.float32)
+    blk['ee_events'] = ev.reshape(tuple(blk['ee_events'].shape))
+    meta['ksp11_kf'] = blk
+    return dict(prompt, metadata=meta)
+
+
+def _servo_trace14(enc, pol, prompt, obs, kos=('none', 'corr')):
+    """{knockout: trace} of one predict_action per knockout (eval), + the compiled prompt side."""
+    pol.eval()
+    enc.current_world_img = worlds(B, 1).float() / 255.0
+    trs = {}
+    for ko in kos:
+        enc.ksp11_knockout = ko
+        with torch.inference_mode():
+            pol.prompt(prompt)
+            torch.manual_seed(0)
+            pol.predict_action(dict(obs))
+        trs[ko] = dict(enc.trace)
+    enc.ksp11_knockout = 'none'
+    return trs, dict(enc._cache['kf'])
+
+
+def test_v14_servo_z_at_event_takes_the_event_step_end_effector_and_chunk_is_m10(tmp_path):
+    """brief M11, predict_action on a block whose ee_events sit 3 cm below their chunks' first steps: servo_z_at event ->
+    the compiled cand_pt = the ee_events row of each native (grasp / release) candidate and the prompt's RAW ee_pos of the
+    chunk for the 1 Hz ones (cand_zev = is_native); the trace's target = the numpy chain (m -> corr_to_px ->
+    backproject_plane) at THAT height, its z = the event-step height for a native active candidate and the chunk's for a
+    1 Hz one; the 'corr' knockout's target = cand_pt of the active candidate (the demo's own event-step end effector).
+    servo_z_at chunk on the same block = M10: cand_pt = prompt_ee[chunks], the target at the chunk height, and the
+    encoder output / trace bit-identical to a block whose ee_events are all NaN (never read)."""
+    prompt0, obs = _small_ee(*inputs())
+    prompt = _with_ee_events(prompt0)
+    pe = prompt['obs']['ee_pos'][0].double().numpy()
+    ee = obs['ee_pos'][:, -1].double().numpy()
+    ev = prompt['metadata']['ksp11_kf']['ee_events'].double().numpy()
+    assert np.isfinite(ev[:2]).all() and np.isnan(ev[2:]).all() and np.isnan(
+        prompt0['metadata']['ksp11_kf']['ee_events'].numpy()).all()
+    encs = {}
+    for z_at in ('chunk', 'event'):
+        enc = build(KSP11ObsEncoder, _v14cfg(tmp_path, servo_z_at=z_at))
+        pol = _policy(enc)
+        _set_head14(enc.ksp11_slow.servo14)
+        assert enc.servo_z_at == z_at
+        trs, kf = _servo_trace14(enc, pol, prompt, obs)
+        encs[z_at] = enc
+        cands, chunks = kf['cands'], np.asarray(kf['chunks'], np.int64)
+        native = np.asarray([c['is_native'] for c in cands])
+        assert native.sum() == 2 and (~native).any()                    # EVENTS: one grasp, one release (+ 1 Hz ones)
+        want_pt = pe[chunks].copy()
+        if z_at == 'event':
+            for j in np.flatnonzero(native):                            # rows = flatnonzero(valid) = the event index
+                want_pt[j] = ev[int(cands[j]['event'])]
+        assert kf['cand_pt'].dtype == np.float64 and np.allclose(kf['cand_pt'], want_pt, atol=1e-6)
+        assert np.array_equal(kf['cand_zev'], native if z_at == 'event' else np.zeros(len(cands), bool))
+        if z_at == 'chunk':
+            assert np.array_equal(kf['cand_pt'], np.asarray(kf['prompt_ee'], np.float64)[chunks])   # M10 bit for bit
+        tr = trs['none']
+        v, act = np.asarray(tr['ksp11_servo_valid'], bool), np.asarray(tr['ksp11_servo_active'])
+        assert v.all() and (act >= 0).all()
+        px = SP.corr_to_px(np.asarray(tr['ksp11_m'], np.float64)[np.arange(B), act], 224, crop_size=enc.corr_crop,
+                           src=enc.corr_camera_size, model=enc.corr_model_px)
+        want, ok = SP.backproject_plane(px, want_pt[act, 2], enc.corr_camera_P, ref=ee)
+        assert ok.all() and np.allclose(tr['ksp11_servo_target'], want, atol=1e-4)
+        nat_a = native[act]
+        z_want = pe[chunks[act], 2] + np.where(nat_a & (z_at == 'event'), EE_EV_OFF[2], 0.0)
+        assert np.allclose(tr['ksp11_servo_target'][:, 2], z_want, atol=1e-5)
+        tc = trs['corr']
+        assert np.array_equal(tc['ksp11_servo_active'], act) and np.asarray(tc['ksp11_servo_valid'], bool).all()
+        assert np.allclose(tc['ksp11_servo_target'], want_pt[act], atol=1e-6)      # WHERE as the prompt knows it
+    # chunk never reads ee_events: the same output / trace on the all-NaN block (direct encoder calls)
+    enc = encs['chunk']
+    enc.set_ee_pos(obs['ee_pos'])
+    enc.set_gripper_states(obs['gripper_states'])
+    outs = []
+    for p in (prompt, prompt0):
+        with torch.no_grad():
+            enc.prompt(with_prompt_ee(p))
+            o, _ = enc(dict(obs))
+        outs.append((o, dict(enc.trace)))
+    assert torch.equal(outs[0][0], outs[1][0])
+    for key in ('ksp11_servo_target', 'ksp11_servo_shift', 'ksp11_servo_u', 'ksp11_servo_g', 'ksp11_servo_active'):
+        assert np.array_equal(np.asarray(outs[0][1][key]), np.asarray(outs[1][1][key]), equal_nan=True), key
+    # a 1 Hz active candidate keeps its chunk's height under event: one grasp only, rows open / closed / closed (the
+    # closed rows take the next transit_end when the untrained segmentation has one, else they are invalid)
+    p1, o1 = _small_ee(*inputs(events=[(25, 'grasp')]))
+    p1 = _with_ee_events(p1)
+    o1['gripper_states'][:, -1] = torch.tensor([[0.04, -0.04], [0.01, -0.01], [0.01, -0.01]])
+    e1 = build(KSP11ObsEncoder, _v14cfg(tmp_path, servo_z_at='event'))
+    _set_head14(e1.ksp11_slow.servo14)
+    trs1, kf1 = _servo_trace14(e1, _policy(e1), p1, o1, kos=('none',))
+    tr1 = trs1['none']
+    v1, a1 = np.asarray(tr1['ksp11_servo_valid'], bool), np.asarray(tr1['ksp11_servo_active'])
+    nat1 = np.asarray([kf1['cands'][int(a)]['is_native'] if a >= 0 else False for a in a1])
+    ch1 = np.asarray(kf1['chunks'], np.int64)[np.maximum(a1, 0)]
+    pe1 = p1['obs']['ee_pos'][0].double().numpy()
+    assert v1[0] and nat1[0] and kf1['cands'][int(a1[0])]['kind'] == 'grasp'
+    assert np.isclose(tr1['ksp11_servo_target'][0, 2], pe1[ch1[0], 2] + EE_EV_OFF[2], atol=1e-5)
+    oth = v1 & ~nat1
+    assert np.allclose(tr1['ksp11_servo_target'][oth, 2], pe1[ch1[oth], 2], atol=1e-5)
+
+
+def test_v14_servo_z_at_event_training_check_and_the_event_fraction(tmp_path):
+    """brief M11, training (compute_loss): under servo_z_at event the block's ee_events must agree with the labels'
+    ee_pos_events within PROMPT_EE_TOL (0.5 mm passes with ee_events_label_err in the compiled info; 1 cm at the release
+    is a ValueError naming row 1 / step 105); eval mode never compares; a native candidate without a finite ee_events
+    row is refused; servo_z_at chunk never reads either field (the same mismatch trains: M10). servo_zc_event_frac (a
+    V14_LOG_KEYS key, in the train log) = the valid rows whose active candidate is native under event, 0 under chunk;
+    _servo14's z_event = native(active)."""
+    from ksp11.policy import PROMPT_EE_TOL
+    assert PROMPT_EE_TOL == 1e-3 and 'servo_zc_event_frac' in TR.V14_LOG_KEYS
+    for z_at in ('event', 'chunk'):
+        enc = build(KSP11ObsEncoder, _v14cfg(tmp_path, servo_z_at=z_at))
+        pol = _policy(enc, dict(total_train_steps=100))
+        pol.train()
+        pol.ksp_step.fill_(50)
+        recs = []
+        pol._log = recs.append
+        batch = _batch14()
+        batch['obs']['prompt'] = _with_ee_events(batch['obs']['prompt'])
+        blk = batch['obs']['prompt']['metadata']['ksp11_kf']
+        ev = blk['ee_events'].clone()                                        # (1, 8, 3)
+        blk['ee_pos_events'] = ev + 0.0005                                   # the labels agree (< 1e-3)
+        seen = {}
+        o_cp, o14 = enc._cand_points, enc._servo14
+        enc._cand_points = lambda b, c, r, pe, info: seen.update(info=info, cands=c) or o_cp(b, c, r, pe, info)
+        enc._servo14 = lambda *a, **k: seen.setdefault('out', o14(*a, **k))
+        torch.manual_seed(3)
+        assert torch.isfinite(pol.compute_loss(batch))
+        del enc._cand_points, enc._servo14
+        rec = [r for r in recs if 'l_diff' in r][-1]
+        assert set(TR.V14_LOG_KEYS) <= set(rec)
+        out = seen['out']
+        vm, act = out['valid'].cpu().numpy(), out['active'].cpu().numpy()
+        cand = np.asarray(out['cand'], np.int64)
+        nat = np.asarray([bool(seen['cands'][int(cand[a])]['is_native']) if a >= 0 else False for a in act])
+        zev = out['z_event'].cpu().numpy()
+        assert vm.any()
+        if z_at == 'event':
+            assert np.array_equal(zev, nat) and abs(seen['info']['ee_events_label_err'] - 0.0005) < 1e-5
+            assert rec['servo_zc_event_frac'] == pytest.approx(float(nat[vm].mean())) and nat[vm].any()
+        else:
+            assert not zev.any() and 'ee_events_label_err' not in seen['info']
+            assert rec['servo_zc_event_frac'] == 0.0
+        bad = ev + 0.0005
+        bad[0, 1, 2] += 0.01                                                 # 1 cm off at the release (row 1)
+        blk['ee_pos_events'] = bad
+        torch.manual_seed(3)
+        if z_at == 'chunk':
+            assert torch.isfinite(pol.compute_loss(batch))                   # never compared under chunk (M10)
+            continue
+        with pytest.raises(ValueError, match=r'ee_pos_events differ by .* at event row 1 \(step 105'):
+            pol.compute_loss(batch)
+        kb = enc._kf_block(batch['obs']['prompt'], torch.device('cpu'))
+        rows = np.flatnonzero(kb['valid'])
+        pe = batch['obs']['prompt']['obs']['ee_pos'].reshape(-1, 3).double().numpy()
+        enc.eval()                                                           # eval mode: never compared
+        pts, fe = enc._cand_points(kb, seen['cands'], rows, pe, {})
+        assert np.array_equal(fe, np.asarray([c['is_native'] for c in seen['cands']]))
+        enc.train()
+        with pytest.raises(ValueError, match='ee_pos_events'):
+            enc._cand_points(kb, seen['cands'], rows, pe, {})
+        with pytest.raises(ValueError, match='native candidate'):            # a block built without ee_pos
+            enc._cand_points(dict(kb, ee_events=np.full((KF.N_KF_MAX, 3), np.nan), ee_pos_events=None),
+                             seen['cands'], rows, pe, {})
