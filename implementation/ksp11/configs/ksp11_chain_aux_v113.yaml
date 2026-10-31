@@ -98,6 +98,10 @@ encoder:
   # epsilon output (output - sqrt(abar_t / (1 - abar_t)) s: the implied x0 moves by s) | input = residual diffusion (a
   # U-Net forward pre-hook feeds x_t - sqrt(abar_t) s, the output untouched: the U-Net denoises a - s; epsilon only)
   servo_apply: output
+  # v14 (brief M10; ksp11.config V14_KEYS; act with servo_version v14 only): servo_dims xy = the metric servo shifts
+  # action dims 0-1 (xyz: + dim 2), servo_rot learned = one learned rotation of its direction in the xy plane (off: none)
+  servo_dims: xy
+  servo_rot: learned
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed

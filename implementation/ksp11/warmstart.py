@@ -8,6 +8,7 @@ checkpoint: a missing-key list that contains them is the expected outcome and th
 v12 (brief M6): the servo head of servo_residual on lives at obs_encoder.ksp11_slow.servo.W.* - covered by the
 ksp11_slow prefix (zero-initialised, never in a Stage 0 checkpoint); every U-Net key keeps its name (no wrapper).
 v13 (brief M7): the servo head of servo_version v13 lives at obs_encoder.ksp11_slow.servo13.{fc1, fc2}.* - the same prefix.
+v14 (brief M10): the gain head of servo_version v14 at obs_encoder.ksp11_slow.servo14.{fc1, fc2}.* + theta - the same prefix.
 """
 
 from __future__ import annotations

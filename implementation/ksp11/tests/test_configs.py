@@ -60,7 +60,16 @@ COPIES = {
     'ksp11_chain_aux_v13_R0': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
                                'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
                                'encoder.explicit_readout', 'train.servo_lr_scale'},
+    # v14 (brief M10) = ksp11_chain_aux_v13 with servo_version v14 and train servo_lr_scale 1.0 (= ksp11_chain's: not a
+    # difference from the chain); servo_dims xy / servo_rot learned are the pinned defaults; _v14z = that + servo_dims xyz
+    'ksp11_chain_aux_v14': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
+                            'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera'},
+    'ksp11_chain_aux_v14z': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
+                             'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
+                             'encoder.servo_dims'},
 }
+V13_SCREENS = ('ksp11_chain_aux_v13', 'ksp11_chain_aux_v13_R0')
+V14_SCREENS = ('ksp11_chain_aux_v14', 'ksp11_chain_aux_v14z')
 EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
 MISSING = object()
 
@@ -185,7 +194,8 @@ def test_v11_3_pins_and_the_two_z_source_screens():
         z = load(n)['encoder']['z_source']
         assert z == {'ksp11_chain_aux_v113': 'off', 'ksp11_chain_aux_v113p': 'prompt',
                      'ksp11_chain_aux_v12_zoff': 'off', 'ksp11_chain_aux_v13': 'off',
-                     'ksp11_chain_aux_v13_R0': 'off'}.get(n, 'current'), (n, z)
+                     'ksp11_chain_aux_v13_R0': 'off', 'ksp11_chain_aux_v14': 'off',
+                     'ksp11_chain_aux_v14z': 'off'}.get(n, 'current'), (n, z)
     v112 = load('ksp11_chain_aux_v112')
     for n, z in (('ksp11_chain_aux_v113', 'off'), ('ksp11_chain_aux_v113p', 'prompt')):
         cfg = load(n)
@@ -204,7 +214,7 @@ def test_v12_pins_and_the_two_v12_screens():
     ksp11_chain_aux_v11D + gate_mode v12, matcher_init default, servo_residual on; _zoff = that + z_source off;
     bpp_regression pins nothing and resolves to the defaults."""
     v12 = ('ksp11_chain_aux_v12', 'ksp11_chain_aux_v12_zoff')
-    v13 = ('ksp11_chain_aux_v13', 'ksp11_chain_aux_v13_R0')                 # brief M7: the v13 servo, gate_mode v11
+    v13 = V13_SCREENS + V14_SCREENS                     # brief M7 / M10: the v13 / v14 servo, gate_mode v11
     for n in {MAIN, *COPIES}:
         enc, train = load(n)['encoder'], load(n)['train']
         want = ('v12', 'on') if n in v12 else ('v11', 'on') if n in v13 else ('v11', 'off')
@@ -231,11 +241,13 @@ def test_v13_pins_and_the_two_v13_screens():
     servo_apply and train servo_weight at the defaults (argmax / on / v12 / 0.06 / output / 1.0), except the two v13
     screens; ksp11_chain_aux_v13 = ksp11_chain_aux + kf_select next, servo_residual on, servo_version v13, servo_apply
     input (Fable 2026-10-30: residual diffusion), z_source off, matcher off, corr_camera (the same placeholder as v112:
-    readout_offset stays off); _R0 = that + explicit_readout off; bpp_regression pins nothing."""
-    v13 = ('ksp11_chain_aux_v13', 'ksp11_chain_aux_v13_R0')
+    readout_offset stays off); _R0 = that + explicit_readout off; bpp_regression pins nothing. (brief M10: the two v14
+    screens are v13's switches with servo_version v14 and servo_lr_scale 1.0 - test_v14_pins_and_the_two_v14_screens.)"""
+    v13 = V13_SCREENS
     for n in {MAIN, *COPIES}:
         enc, train = load(n)['encoder'], load(n)['train']
-        want = ('next', 'off', 'v13', 'input') if n in v13 else ('argmax', 'on', 'v12', 'output')
+        want = (('next', 'off', 'v13', 'input') if n in v13 else ('next', 'off', 'v14', 'input') if n in V14_SCREENS
+                else ('argmax', 'on', 'v12', 'output'))
         assert (enc['kf_select'], enc['matcher'], enc['servo_version'], enc['servo_apply']) == want, n
         assert enc['servo_grip_thr'] == 0.06 and train['servo_weight'] == 1.0, n
         assert train['servo_lr_scale'] == (20.0 if n in v13 else 1.0), n      # Fable 2026-10-30: the head's LR x 20 on the screens
@@ -260,6 +272,35 @@ def test_v13_pins_and_the_two_v13_screens():
     assert 'servo_lr_scale' not in load('ksp11_bpp_regression')['train']
     b11 = C.resolve(load('ksp11_bpp_regression')['encoder'])
     assert (b11['kf_select'], b11['matcher'], b11['servo_version'], b11['servo_apply']) == ('argmax', 'on', 'v12', 'output')
+
+
+def test_v14_pins_and_the_two_v14_screens():
+    """v14 (brief M10): every ksp11_chain-family yaml pins servo_dims / servo_rot at the defaults (xy / learned), except
+    servo_dims xyz on ksp11_chain_aux_v14z; ksp11_chain_aux_v14 = ksp11_chain_aux_v13 with servo_version v14 and train
+    servo_lr_scale 1.0 (BPP's optimizer for the head); _v14z = that + servo_dims xyz; both resolve to the v14 servo with
+    the v13 screen's other switches (the camera, no readout_offset, the explicit path, the same cond layout); the
+    headers name the F13 result; bpp_regression pins nothing and resolves to the defaults."""
+    for n in {MAIN, *COPIES}:
+        enc = load(n)['encoder']
+        assert (enc['servo_dims'], enc['servo_rot']) == ('xyz' if n == 'ksp11_chain_aux_v14z' else 'xy', 'learned'), n
+    v13, a, z = load('ksp11_chain_aux_v13'), load(V14_SCREENS[0]), load(V14_SCREENS[1])
+    assert raw_diff(v13, a) == {'encoder.servo_version', 'train.servo_lr_scale'}
+    assert a['encoder']['servo_version'] == 'v14' and a['train']['servo_lr_scale'] == 1.0
+    assert raw_diff(a, z) == {'encoder.servo_dims'} and z['encoder']['servo_dims'] == 'xyz'
+    for cfg, dims in ((a, 'xy'), (z, 'xyz')):
+        enc = C.resolve(cfg['encoder'])
+        assert C.servo14_enabled(enc) and C.servo_gated_enabled(enc) and not C.servo13_enabled(enc)
+        assert C.servo_dims(enc) == dims and C.servo_rot(enc) == 'learned' and C.servo_apply(enc) == 'input'
+        assert C.ee_needed(enc) and not C.offset_enabled(enc) and C.corr_enabled(enc) and C.corr_aux(enc)
+        assert C.kf_select(enc) == 'next' and not C.matcher_enabled(enc) and enc['z_source'] == 'off'
+        assert C.n_slow_tokens(enc) == C.n_slow_tokens(C.resolve(v13['encoder']))       # the same cond layout
+        t = C.resolve_train(cfg['train'])
+        assert (t['servo_weight'], t['obs_dropout'], t['corr_weight'], t['servo_lr_scale']) == (1.0, 0.0, 1.0, 1.0)
+        head = header(cfg['name'])
+        assert 'F13' in head and 'servo_version: v14' in head and 'servo_lr_scale: 1.0' in head
+    assert not set(C.V14_KEYS) & set(load('ksp11_bpp_regression')['encoder'])
+    b11 = C.resolve(load('ksp11_bpp_regression')['encoder'])
+    assert (b11['servo_dims'], b11['servo_rot']) == ('xy', 'learned') and not C.servo14_enabled(b11)
 
 
 def test_bpp_regression_is_the_ksp10_one_through_the_ksp11_class():
@@ -387,6 +428,12 @@ def test_launcher_pins_the_corr_camera_for_the_v13_servo(launcher, tmp_path, mon
         mod.pin_corr_camera(load('ksp11_chain_aux')['encoder'], g)
     with pytest.raises(ValueError, match='corr_camera'):                           # the v13 servo without a camera
         mod.pin_corr_camera(dict(load('ksp11_chain_aux_v13')['encoder'], corr_camera=None), None)
+    for name in V14_SCREENS:                     # brief M10: the v14 target point is the corr_camera back-projection
+        enc = load(name)['encoder']
+        assert enc['readout_offset'] == 'off' and enc['servo_version'] == 'v14'
+        assert mod.pin_corr_camera(enc, None)['path'] == str(f.resolve())
+        with pytest.raises(ValueError, match='corr_camera'):
+            mod.pin_corr_camera(dict(enc, corr_camera=None), None)
 
 
 def test_launcher_weight_file_names_match_the_backbone_module(launcher):
