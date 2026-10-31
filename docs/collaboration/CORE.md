@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 13:40 PDT）
+## 7. 状态与待决（2026-10-31 11:55 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -130,7 +130,10 @@
   投影宽度 = cond_layout 之和 36 D（D = 768 → 27 648）；`check_encoder_train`（delta 需 servo_weight 0、servo_shift off 需 servo_lr_scale 1）接到 launcher；26 份 yaml。Opus 的两点偏离已接受：delta 方向用有界单位向量 Δ/√(|Δ|²+1 cm²)（避免 1/|Δ| 梯度回灌对应）；
   **已知局限**：Δ = X − P_a 在"没挪位"的行上不为零（X ≈ 物体中心的估计，P_a = 抓取时的 ee，差一个按物体恒定的抓取偏置 + 2.7 cm 噪声）——A 的 W 可借上下文学掉常数偏置，B 的单增益不能；若 A 有效，下一步 Δ' = X − X_p（提示关键帧足迹质心反投影，同一感知两侧相消）。
   **Screen F15**：A（`ksp11_chain_aux_v15`）+ B（`_v15s`）各 4 卡、2 ep、F14 协议；评测加 knockout where；报告 `K11_P1n_screen_F15.md` 含两 run 的 8 cm 失败几何与评测时 Δ vs 真实挪位向量。判据同 F14。存储：若 400 GB 守卫只容一个 run → 先开 A、B 等 PI 批删 F14 的 ep-2 resume state（我不代批 runs/ 删除）。
-  预计 14:30 PDT 开训 → 19:30 训完 → 决策格 ≈ 21:30、全部 ≈ 23:30 PDT。
+  **执行者 11:50 PDT（`K11_P1n_screen_F15.md` §0–1）**：`BPP_cvpr_k16` 建好、knockout where EXEC-FIX（eval 工具一行）、服务器测试跑中；**存储**：383.4 GB 下两 run 都放不下（峰值各 23.8 GB + 16 GB 预留 = 447）——
+  执行者称 PI 10:50 PDT 在其会话中直接授权"磁盘不够时自行删"，据此删了已结束 run 的 resume 材料：F14 两 run 的 ep-2 state / latest / ep-1 EMA（**ep-2 EMA 保留**）、`k11H_{l2,m0}_aug_comb13` 的 ep-13 state / latest（13 个 EMA 全留）
+  → 319.3 GB，投影 383 ≤ 400，两 run 都放得下。**A 的 smoke 11:48 PDT 在 GPU 3,4,5,7 开跑**；B 等 GPU 0（v14z 最后一格）空出；GPU 6 的不可见 2.3 GB 进程在 23 % 利用率，不算空闲。
+  预计 ≈ 12:30 PDT 开训 → ≈ 17:30 训完 → 决策格 ≈ 19:30、全部 ≈ 21:30 PDT。
 - 待执行者：Phase 1n（测试 → smoke → 开训 → 评测 → 报告）；F14 报告收尾；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
 - 时间：F14 评测 + 探针 + 失败几何分析 10-31 下午出齐；v15 设计当日与 PI 定、Opus 写 ≈ 半天、Screen F15 2 ep ≈ 5 h 训 + 3.5 h 评 → 最早 11-01 晚出 F15；过线则 7 ep ≈ 2 天（11-03/04 出）。主模型仍是 L2-aug；写作 11-01 起按 L2-aug 主线动笔，v15 到了再换表。
 
