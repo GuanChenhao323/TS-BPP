@@ -4746,7 +4746,9 @@ def test_v15_where_cond_on_servo_shift_off(tmp_path):
     lay = pa_enc.cond_layout()
     assert isinstance(w, nn.Linear) and (w.in_features, w.out_features) == (WHERE_DIM, sum(lay.values())) == (10, 36 * D)
     assert float(w.weight.abs().max()) == 0.0 and float(w.bias.abs().max()) == 0.0 and off_enc.ksp11_slow.where is None
+    torch.manual_seed(0)                                                  # the U-Net is drawn from the global RNG
     pol = _policy(pa_enc, dict(total_train_steps=100, servo_weight=0.0))
+    torch.manual_seed(0)
     pol_off = _policy(off_enc, dict(total_train_steps=100, servo_weight=0.0))
     sa, so = pol.state_dict(), pol_off.state_dict()
     assert set(sa) == set(so) | WHERE_KEYS and not [k for k in sa if '.servo14.' in k]
@@ -4756,7 +4758,13 @@ def test_v15_where_cond_on_servo_shift_off(tmp_path):
     check_ksp11_keys(keys.missing_keys, [], [], 'fixed')
     prompt, obs = _small_ee(*inputs())
     assert torch.equal(_direct_cond(pa_enc, prompt, obs), _direct_cond(off_enc, prompt, obs))     # W = 0, b = 0
-    # the U-Net input is x_t exactly (before / after the servo pre-hook), the step-0 loss = where_cond off's
+    # the U-Net input is x_t exactly (before / after the servo pre-hook), the step-0 loss = where_cond off's. The two
+    # compared calls must be in the same runtime state (executor, F15 §1a: a policy's first training call differs from
+    # its later ones - the slow stream is forked on it and the frozen backbone's mode settles): one warm-up call each,
+    # then both slow streams re-forked from _train_step's seed
+    _train_step(pol, _batch14_labels(P, b=6, shift_x=0.5, grip_open=True))
+    _train_step(pol_off, _batch14_labels(P, b=6, shift_x=0.5, grip_open=True))
+    pa_enc._slow_rng_state = off_enc._slow_rng_state = None
     before, after = [], []
     h0 = pol.model.register_forward_pre_hook(lambda m, a, k: before.append((a[0] if a else k['sample']).detach().clone()),
                                              with_kwargs=True, prepend=True)
@@ -4838,9 +4846,17 @@ def test_v15_servo_dir_delta(tmp_path):
     enc = build(KSP11ObsEncoder, cfg)
     h = enc.ksp11_slow.servo14
     assert enc.servo_dir == 'delta' and enc.servo_shift_on and h.fc1.in_features == SERVO15_PHI_DIM == 6
+    torch.manual_seed(0)                                                  # the U-Net is drawn from the global RNG
     pol = _policy(enc, dict(total_train_steps=100, servo_weight=0.0))
-    pa = _policy(build(KSP11ObsEncoder, _v14aux(tmp_path, **V15_A)[0]), dict(total_train_steps=100, servo_weight=0.0))
+    enc_a = build(KSP11ObsEncoder, _v14aux(tmp_path, **V15_A)[0])
+    torch.manual_seed(0)
+    pa = _policy(enc_a, dict(total_train_steps=100, servo_weight=0.0))
     batch_kw = dict(b=6, shift_x=0.5, grip_open=True)
+    # the same runtime state for the two compared calls (see test_v15_where_cond_on_servo_shift_off): one warm-up call
+    # each, then both slow streams re-forked from _train_step's seed
+    _train_step(pol, _batch14_labels(P, **batch_kw))
+    _train_step(pa, _batch14_labels(P, **batch_kw))
+    enc._slow_rng_state = enc_a._slow_rng_state = None
     loss, rec, out, _ = _train_step(pol, _batch14_labels(P, **batch_kw))
     loss_a, rec_a, _, _ = _train_step(pa, _batch14_labels(P, **batch_kw))
     assert tuple(out['phi'].shape) == (6, SERVO15_PHI_DIM)
