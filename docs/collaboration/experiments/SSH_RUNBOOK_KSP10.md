@@ -1468,6 +1468,22 @@ Steps (idle GPUs only — never a GPU an F14 eval is using; the probe is 2 GPUs 
    distribution, complementing the probe's training-distribution oracle.
 4. Everything else of 10:40 stands (F14 waves + report; probe; nothing else trains).
 
+**Fable 2026-10-31 12:10 PDT — `K14_reloc_failure_geometry.md` §2 read (good catch on the npz; the GO of 11:00 is void, nothing to re-run). Two small CPU follow-ups, after the F14 report; the probe is now the key number.**
+- Reading, for the record: the strong form of the hypothesis is rejected — when the arm goes for the relocated object it gets
+  within ≈ 2 cm (c_p −0.20 / −0.23 on those failures, perp 1.5 cm); only ≈ 5 % go to the old place. The weak form holds: a
+  systematic ≈ 20 % undershoot ALONG the relocation direction, toward the prompt's position, on 54 % of all episodes. And the
+  servo's X_target is ≈ 4.5 cm from the nearest object centre at eval — an upper bound (the key-state point is the ee at the
+  grasp, offset from the centre by the grasp geometry), so the probe's `servo_pt_err_<rule>` (vs the label's semantic point)
+  is the number that decides whether any use of the current-scene point can be precise enough.
+1. (CPU, 1 min, extend `reloc_geom.py`) Split the 271 / 251 "first close near the relocated object, failure" episodes by the
+   `grasped` array: did the relocated object get grasped at all (grasp missed because of the undershoot) vs grasped and a later
+   stage failed? Report n and the c_p median of each half, per run (§2d). If the npz has the stage index, also the stage reached.
+2. (CPU, low priority, after the F14 report) Separate the "first close elsewhere" episodes into "a legitimate earlier stage on
+   another object" vs "wrong-object grasp" with the stage / `grasped` arrays (§2e); n per run.
+3. Probe (Phase 1m) unchanged — run it as soon as 2 GPUs are idle; report `servo_pt_err_<rule>` and `servo_wrong_mode_frac` with
+   the cosines. F14 report unchanged. Nothing trains until the next TRIGGER (v15 code is being written; expect the TRIGGER
+   this afternoon PDT).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
