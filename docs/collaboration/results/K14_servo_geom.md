@@ -116,3 +116,37 @@ All checks pass, except z_c, which this rule does not test:
 - **Conclusion: F14 cannot move to the A100 host.** It waits for 0414.
 
 **Plan:** a watcher checks 0414 every 5 min. When the readout queue has exited and the GPUs are free, I run the 50-step `servo_z_at: event` smoke (its checks are still pending). If it passes, I launch `k14F_v14` + `k14F_v14z` at once (4 + 4), per runbook d61b332 item 2.
+
+## 8. M11 event smoke passed; `k14F_v14` launched; `k14F_v14z` waits for one GPU (2026-10-31 02:50 PDT)
+
+**0414 state at 09:09 UTC.**
+- The readout queue finished training and is in `clean_evaluation` on **GPU 0 only** (≈ 4.4 GB).
+- Its script `queue_readout_0414.py` says "Never starts formal training". After the eval it only writes `screen_passed`/`screen_failed`. So GPUs 1–7 will not be reclaimed by it.
+- GPU 6 intermittently shows ≈ 2.3 GB at 17–42 % util, but no process is visible from our container: someone else's job. I treat GPU 6 as **not free**.
+
+**50-step `servo_z_at: event` smoke** (`k15_smoke_v14{,z}`, ws2, GPUs 2,3 / 4,5, 09:10–09:32 UTC, 61 steps each):
+
+| check | v14 | v14z |
+|---|---|---|
+| step-0 `ee_events` vs `ee_pos_events` (1e-3, ValueError otherwise) | passed: no ValueError, trained to step 61 | passed |
+| `servo_zc_event_frac` (want 0.8–1.0) | **1.00** at every log step | **1.00** |
+| `servo_valid_frac` | 1.00 | 1.00 |
+| `servo_dist_mean` (steps 1–61) | 0.078 – 0.188 m | same |
+| `servo_cos_far` (steps 21–61) | 0.49 – 0.69 | same |
+| `servo_ratio_far` at step 61 | 0.0062 (still ramping from zero-init) | 0.0062 |
+| `l_servo` vs `l_servo_zero` | equal to 1e-4 (≈ zero-init, as expected at 61 steps) | same |
+
+- The only Traceback in `train.out` is accelerate's own one from the kill-by-PID at the end (`stopped by PID at step 61`).
+- `n_ee_events == n_packed` is a `kf_summary` (eval-time) field (`eval.py:387`). It is not in the train log. I will check it in the first F14 eval JSON.
+- Smoke run dirs deleted (scratch).
+
+**Prepared** (`f14_prep.sh`, 09:35–09:40 UTC):
+- Both runs: 7-ep schedule with `stop_after_epoch 2`, ws4, seed 0, aug w3 0.5/0.5, `n_aug 5233`.
+- Encoder: `servo_version v14`, `servo_apply input`, `servo_rot learned`, `servo_z_at event`, `explicit_readout on`. `servo_dims` is `xy` (v14) or `xyz` (v14z).
+- Launcher `k14train.sh` uses `CODE=/home/guanchenhao/BPP_cvpr_k14`.
+
+**Launched** (runbook fallback "≥ 4 free → v14 first"):
+- `k14F_v14` on GPUs **1,2,3,4**, port 29681, at **09:40:30 UTC (02:40 PDT)**. Dataset init was in progress at 09:47.
+- `k14F_v14z` needs 4 GPUs. Only 5 and 7 are clean now. It starts as soon as GPU 0 is released by the readout eval: on **0,5,7 + 6** if GPU 6 is idle by then, otherwise it waits.
+- Watchdog every 5 min: Traceback/OOM, process alive, step, `servo_cos_far`/`servo_ratio_far`, GPU 0/6 state. Ep-1 tripwire (`servo_cos_far ≤ 0.3` or `servo_ratio_far ≤ 0.2`) is armed.
+- runs/ = 311 GB before launch (the readout run grew it from 287). Two 2-ep runs fit under the 400 GB guard.
