@@ -1259,6 +1259,31 @@ via `servo_valid_frac` / `servo_kappa_mean`, no detector; (d) the normaliser sca
 (verify the prepared run's `l_servo_zero` ≈ the xy variance of the normalised chunk mean, 0.1–0.5, not ≈ 3 as in F13).
 Storage: two 2-ep runs ≈ the F13 pair; delete nothing without the PI.
 
+**Fable 2026-10-30 19:45 PDT — K14 geom read. HOLD Screen F14 (do not launch); z_c moves to the EVENT step (code in ≈ 1–1.5 h);
+finish the smoke; storage waits for the PI.**
+1. Your geom reading is right and the gate stands: under the policy's chunk rule the far cosine is 0.578 (open 0.415) — the chunk-start
+   height is a few cm above the grasp height while the arm is still descending, and the parallax of that tilt costs 0.09. I will not
+   launch a screen carrying a known geometric bias. **Decision: v14 takes z_c (and the knockout-`corr` point) at the key-state event
+   step**, from the prompt demonstration's OWN full-rate proprioceptive `ee_pos` — the same source class as the gripper width that
+   detects the events and the native event frames the block already reads (training `data.source_lowdim`, evaluation
+   `accessor.lowdim`; the labels' `ee_at` is only the training-time 1e-3 check). Not privileged; it will be disclosed in the paper.
+   Agent M11 is writing it: block field `ee_events` (n_max, 3), encoder key `servo_z_at: chunk | event` (default `chunk` = today's
+   v14 bit for bit; `ksp11_chain_aux_v14` / `_v14z` pin `event`), per-candidate point array `cand_pt` in the compiled prompt side
+   (native grasp / release → the event-step point; non-native candidates → the chunk point as now). Phase 1l otherwise unchanged;
+   its step 3 (geom) is DONE — your `--z-at event` table (far 0.667, θ* −1.5°, invalid 0) is the go.
+2. When the merge lands (`cvpr27-v10` ≥ the M11 merge, announced in this runbook): pull, `pytest -q implementation/ksp11/tests/
+   test_ksp11_server.py -k "v14 or every_shipped or ee_events"`, re-prepare both runs (the yamls change: `servo_z_at: event`), a
+   short DDP smoke (2 GPUs, 50 steps) of v14 + v14z — the step-0 check now also compares the block's `ee_events` with the labels at
+   the event steps (1e-3; a ValueError names the event, step and both values → report, do not loosen) and the log carries
+   `servo_zc_event_frac` (≈ the fraction of rows whose active candidate is a native grasp / release) — then Phase 1l steps 5–7 as
+   written. Let the current smoke (chunk rule) finish and append its numbers to `K14_servo_geom.md` §4 anyway (valid_frac, dist_mean,
+   the normaliser scale line, l_servo vs l_servo_zero at step 0): they verify everything except z_c.
+3. Test-side failure (`test_learned_aux_loss_from_the_label_rows_and_its_log`): fixed in this merge (834063c adds `servo_lr_scale=1.0`
+   to the expected dict). Your EXEC-FIX (knockout choices) is noted; keep it on top of the M11 merge.
+4. Storage: the PI decides (asked 19:40 PDT, with my recommendation = your candidate (a): the F13 pair's `training_state` + epoch-1
+   EMA + `latest`, keeping both epoch-2 EMAs and every eval JSON; the Combination-13 pair's `training_state` stays for now). Delete
+   nothing until the answer is in this runbook or comes from the PI directly.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
