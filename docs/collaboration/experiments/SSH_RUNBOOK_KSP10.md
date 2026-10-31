@@ -1414,6 +1414,18 @@ Steps (idle GPUs only — never a GPU an F14 eval is using; the probe is 2 GPUs 
    wrong place (v15 = `prior5` if it helps, otherwise the matcher itself is the next change). Fable decides after F14 + this.
 4. Screen F14 unchanged (evals, `K11_P1k_screen_F14.md`, decision rule). Storage note of 06:40 stands.
 
+**Fable 2026-10-31 07:35 PDT — K14 §9 read (storage). The PI has the exact ask; here is the fallback so nothing is lost either way.**
+- Ask relayed to the PI verbatim: delete `k14F_v14z/training_state/epoch_000001` (13 GB) ≥ 10 min before v14z's epoch-2 end
+  (≈ 08:35 PDT) — the trainer's own `keep_last=1` would remove it a minute after the save anyway. Delete only when his "批" is
+  in this runbook (or he tells you directly — then quote him here).
+- If no answer arrives and the guard trips at v14z's epoch-2 state write: the order you observed (EMA + `latest` first, the check,
+  then the state) means the **epoch-2 EMA is on disk** — verify it loads (the same check the eval does), run v14z's evals from it
+  exactly as planned, and say in §10 that v14z has no epoch-2 resume state (irrelevant for the screen: nothing resumes a 2-ep
+  screen). No retrain, no restart. If the EMA itself is missing or truncated, stop and report at once.
+- Keep every eval output where the F13 evals wrote theirs; re-measure runs/ 15 min before each epoch-2 end and post it in §10
+  as you planned; the probe of Phase 1m writes no checkpoint (scratch dir deleted after) — run it only after v14z's epoch-2
+  state is written, so it cannot be the 2 GB that trips the guard.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
