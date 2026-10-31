@@ -105,3 +105,30 @@ BPP 的动作是 10 维（xyz 0–2、rot6d 3–8、夹爪 9），v13 让伺服�
 ### 6.4 Screen F14 判据（单 seed，同机同批，孪生 `k13F_l2` 复用、不重训）
 v14（xy）与 v14z（xyz）各 4 GPU，同 F13 的数据 / seed / 初始化 / 2 ep。过线：8 或 10 cm 任一模式 ≥ L2 + 5 **且** clean ≥ L2 − 2 **且** (v14 − knockout corr) 在 8 cm ≥ 5 → 7 ep（11-02/03 出）；
 机制自检（训练末）：servo_cos_far > 0.5、servo_ratio_far ≥ 0.5。两版都不过 → D 到此为止：主方法 L2-aug + 关键状态对应与增广，v13 / v14 / F13 / F14 进分析段（"显式何处定位对但不承重"的证据链 A–F）。
+
+## 7. 附录（Fable 2026-10-31 11:40 PDT）：Screen F14 的结果、"平移式伺服"的结构性死因、v15（"何处"作为条件）
+### 7.1 F14 读数（`results/K14_servo_geom.md` §10；完整报告 `K11_P1k_screen_F14.md` 随后）
+v14 / v14z vs L2 孪生（2 ep，同机同批）：clean **36.8 / 39.2 vs 61.6（−24.8 / −22.4）**；5 cm 独立 21.6 / 20.0 vs 35.0；8 cm 独立 9.8 / 10.6 vs 12.0；10 cm 独立 5.2 / 4.6 vs 5.2；
+v14 关系 5/8/10 cm 24.8 / 16.0 / 9.0 vs 41.4 / 20.8 / 13.6；pause 40.4 vs 60.2。§6.4 判据：两版都不过。训练量：cos_far 0.45（平坦）→ ep 2 初 ≈ 0.5，ratio_far 中位 1.6，κ 0.056，l_servo / l_servo_zero 0.82。
+### 7.2 死因：不是点规则，是"把 s 加到输入上"这个机制
+1. v13（回归 10 维）与 v14（只 xy、几何方向）机制不同、死法相同（clean −17 / −25）；共同点只有 `servo_apply input`：s 加到 chunk 每一步的 xy 上。
+2. 上限：即便方向来自标签（oracle），远距余弦也只有 0.61 / 0.63——演示轨迹不是直线奔关键状态点（抬、落、停、绕），"chunk 均值指向目标"这个先验最多解释远距 xy 能量的 38 %。
+3. 不可纠正：U-Net 只能通过 R 的学习特征间接看到 s，无法度量地抵消其误差（v13 knockout R −24 正是 U-Net 借 R 重建 s 的证据）。于是 s 中 62 % 以上的能量是开环噪声，直接进执行动作；
+   近距行（descend / pause）同样被平移。点规则（M12）最多把 0.45 抬到 0.61，救不了 clean。
+4. 推论：D 的失败在"进入方式"，不在"何处"本身——对应点的几何（X_target、反投影、事件步平面）与"何时"（活动候选的相位规则）都保留。
+### 7.3 v15：把"何处"做成去噪器看得见、能按阶段加权的条件（brief M13）
+**量。** 活动候选 a：X = 对应点反投影（同 v14，`servo_point` 规则可选），P_a = 提示自身在该关键状态的 3D 点（事件步 ee，非特权），ee = 当前本体感觉。
+**Δ = X − P_a**（同一个关键状态点从提示到当前场景挪了多少——"策略跟着提示去老地方"时缺的那个修正），d = X − ee（剩余向量），|Δ_xy|、dist、κ_a、valid、grip_closed → f(10)，长度以 0.1 m 为单位、±0.6 m 截断。
+**进入。** `ksp11_slow.where`：零初始化线性投影 f → U-Net 全局条件宽度，**加到** `[L2 ; Z ; R]` 上（`where_cond on`）：初始化时位级 = 不加，L_diff 决定用多少、在哪个阶段用、κ 低时信不信；
+梯度经 X 回到对应（不 detach）。对 FiLM 的首层线性而言，加法注入与拼接等价（表达力相同），但不改 U-Net 宽度、不动 warm start。
+**平移改为可选（`servo_shift off`，变体 A）**：不建增益头，s ≡ 0，前置钩子恒等；**或保留但改向（`servo_shift on` + `servo_dir delta`，变体 B）**：u = Δ̂_xy 而非 (X − ee)，φ 加 min(|Δ_xy|, 0.6)，
+增益只由 L_diff 学（train `servo_weight 0`，chunk 均值不再是目标）——给 L_diff 一条低容量、学得快的线性通道，与条件通道并存；误差可被看得见的 f 纠正。
+**knockout。** `corr`（X := P_a → Δ = 0、d = P_a − ee：没有对应的"何处"）仍是承重判据；新增 `where`（注入置零）量条件通道的贡献；`servo` 仅 B 有效。
+**诊断。** 训练：`where_W_norm`、`where_inj_rms` / `where_cond_rms`、`where_delta_mean`、`where_delta_big_frac`（增广行占比）、有标签时 `where_delta_err`（Δ 的度量误差，应 ≈ 探针 `servo_pt_err_soft`）；
+trace：`ksp11_where_delta` → 评测时 Δ 与真实挪位向量直接比（感知精度在评测分布上的检验）。
+**与前车之鉴的关系。** v12 的 R 被忽略（knockout R −1.4）：R 是 D 维学习特征里埋着的"何处"；f 是度量的、与动作同单位、低维的 Δ，且 v13 证明 U-Net 需要时会用它能拿到的"何处"。
+是否被用由 knockout corr / where 回答，不预设。
+### 7.4 Screen F15 判据（单 seed，同机同批，孪生 `k13F_l2` 复用）
+A（`ksp11_chain_aux_v15`）与 B（`_v15s`）各 4 GPU，同 F14 的数据 / seed / 初始化 / 2 ep；`servo_point` 由探针 `K15_servo_point_probe.md` 定（local5 / prior5 ≥ oracle − 0.05 → 该规则，否则 soft）。
+过线：8 或 10 cm 任一模式 ≥ L2 + 5 **且** clean ≥ L2 − 2 **且** (run − knockout corr) 在 8 cm ≥ 5 → 7 ep。前提检验：`K14_reloc_failure_geometry.md` 的 c_p 若 ≈ 0（策略已到物体、失败在后），
+B 的"沿 Δ 修正"前提不成立 → 只开 A（另 4 卡给 A 的 `servo_point` 变体）。两版都不过 → 下一层改匹配器（探针的 `servo_wrong_mode_frac`）或"何处"的表示，不回退。

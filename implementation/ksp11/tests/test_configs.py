@@ -69,9 +69,18 @@ COPIES = {
     'ksp11_chain_aux_v14z': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
                              'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
                              'encoder.servo_dims', 'encoder.servo_z_at'},
+    # v15 (brief M13) = ksp11_chain_aux_v14 + where_cond on and train servo_weight 0.0, A with servo_shift off, B (_v15s)
+    # with servo_dir delta (servo_lr_scale 1.0 = the chain's: not a difference)
+    'ksp11_chain_aux_v15': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
+                            'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
+                            'encoder.servo_z_at', 'encoder.where_cond', 'encoder.servo_shift', 'train.servo_weight'},
+    'ksp11_chain_aux_v15s': {'encoder.corr', 'encoder.kf_select', 'encoder.servo_residual', 'encoder.servo_version',
+                             'encoder.servo_apply', 'encoder.z_source', 'encoder.matcher', 'encoder.corr_camera',
+                             'encoder.servo_z_at', 'encoder.where_cond', 'encoder.servo_dir', 'train.servo_weight'},
 }
 V13_SCREENS = ('ksp11_chain_aux_v13', 'ksp11_chain_aux_v13_R0')
 V14_SCREENS = ('ksp11_chain_aux_v14', 'ksp11_chain_aux_v14z')
+V15_SCREENS = ('ksp11_chain_aux_v15', 'ksp11_chain_aux_v15s')        # brief M13: A (where cond, no shift), B (+ delta)
 EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
 MISSING = object()
 
@@ -197,7 +206,8 @@ def test_v11_3_pins_and_the_two_z_source_screens():
         assert z == {'ksp11_chain_aux_v113': 'off', 'ksp11_chain_aux_v113p': 'prompt',
                      'ksp11_chain_aux_v12_zoff': 'off', 'ksp11_chain_aux_v13': 'off',
                      'ksp11_chain_aux_v13_R0': 'off', 'ksp11_chain_aux_v14': 'off',
-                     'ksp11_chain_aux_v14z': 'off'}.get(n, 'current'), (n, z)
+                     'ksp11_chain_aux_v14z': 'off', 'ksp11_chain_aux_v15': 'off',
+                     'ksp11_chain_aux_v15s': 'off'}.get(n, 'current'), (n, z)
     v112 = load('ksp11_chain_aux_v112')
     for n, z in (('ksp11_chain_aux_v113', 'off'), ('ksp11_chain_aux_v113p', 'prompt')):
         cfg = load(n)
@@ -216,7 +226,7 @@ def test_v12_pins_and_the_two_v12_screens():
     ksp11_chain_aux_v11D + gate_mode v12, matcher_init default, servo_residual on; _zoff = that + z_source off;
     bpp_regression pins nothing and resolves to the defaults."""
     v12 = ('ksp11_chain_aux_v12', 'ksp11_chain_aux_v12_zoff')
-    v13 = V13_SCREENS + V14_SCREENS                     # brief M7 / M10: the v13 / v14 servo, gate_mode v11
+    v13 = V13_SCREENS + V14_SCREENS + V15_SCREENS       # brief M7 / M10 / M13: the v13 / v14 servo, gate_mode v11
     for n in {MAIN, *COPIES}:
         enc, train = load(n)['encoder'], load(n)['train']
         want = ('v12', 'on') if n in v12 else ('v11', 'on') if n in v13 else ('v11', 'off')
@@ -248,10 +258,11 @@ def test_v13_pins_and_the_two_v13_screens():
     v13 = V13_SCREENS
     for n in {MAIN, *COPIES}:
         enc, train = load(n)['encoder'], load(n)['train']
-        want = (('next', 'off', 'v13', 'input') if n in v13 else ('next', 'off', 'v14', 'input') if n in V14_SCREENS
-                else ('argmax', 'on', 'v12', 'output'))
+        want = (('next', 'off', 'v13', 'input') if n in v13 else ('next', 'off', 'v14', 'input')
+                if n in V14_SCREENS + V15_SCREENS else ('argmax', 'on', 'v12', 'output'))
         assert (enc['kf_select'], enc['matcher'], enc['servo_version'], enc['servo_apply']) == want, n
-        assert enc['servo_grip_thr'] == 0.06 and train['servo_weight'] == 1.0, n
+        # brief M13: the two v15 screens train servo_weight 0.0 (L_servo logged only)
+        assert enc['servo_grip_thr'] == 0.06 and train['servo_weight'] == (0.0 if n in V15_SCREENS else 1.0), n
         assert train['servo_lr_scale'] == (20.0 if n in v13 else 1.0), n      # Fable 2026-10-30: the head's LR x 20 on the screens
         assert C.servo_apply(C.resolve(enc)) == want[3], n
     aux, a, r0 = load('ksp11_chain_aux'), load(v13[0]), load(v13[1])
@@ -313,7 +324,7 @@ def test_v14_servo_z_at_pins_event_on_the_two_v14_screens():
     non-v14 copy resolves to the same derived switches as with the key absent; bpp_regression pins nothing (chunk)."""
     for n in {MAIN, *COPIES}:
         enc = load(n)['encoder']
-        assert enc['servo_z_at'] == ('event' if n in V14_SCREENS else 'chunk'), n
+        assert enc['servo_z_at'] == ('event' if n in V14_SCREENS + V15_SCREENS else 'chunk'), n     # brief M13: + v15
         assert C.servo_z_at(C.resolve(enc)) == enc['servo_z_at'], n
     a, z = load(V14_SCREENS[0]), load(V14_SCREENS[1])
     assert raw_diff(a, z) == {'encoder.servo_dims'}
@@ -349,7 +360,54 @@ def test_v14_servo_point_pins_soft_on_every_chain_yaml():
     assert C.resolve(no_key) == chain and chain['servo_point'] == 'soft'
     assert 'servo_point' not in load('ksp11_bpp_regression')['encoder']
     assert C.resolve(load('ksp11_bpp_regression')['encoder'])['servo_point'] == 'soft'
-    assert len({MAIN, *COPIES}) == 23 and len(EXPECTED) == 24
+    assert len({MAIN, *COPIES}) == 25 and len(EXPECTED) == 26                         # brief M13: + the two v15 screens
+
+
+def test_v15_pins_and_the_two_v15_screens():
+    """brief M13: every ksp11_chain-family yaml pins where_cond / servo_shift / servo_dir - the defaults (off / on / goal)
+    everywhere except the two v15 screens; ksp11_chain_aux_v15 (A) = ksp11_chain_aux_v14 + where_cond on, servo_shift
+    off, train servo_weight 0.0; _v15s (B) = A with servo_shift on and servo_dir delta; both keep v14's other switches
+    (servo_z_at event, servo_point soft, servo_dims xy, servo_rot learned, servo_lr_scale 1.0, the cond layout) and pass
+    the encoder x train rules; the headers (<= 12 lines) cite K14 §10 / CORE §7; every non-v15 copy resolves exactly as
+    with the keys absent; bpp_regression pins nothing (the defaults); 26 shipped yamls."""
+    want = {'ksp11_chain_aux_v15': dict(where_cond='on', servo_shift='off', servo_dir='goal'),
+            'ksp11_chain_aux_v15s': dict(where_cond='on', servo_shift='on', servo_dir='delta')}
+    for n in {MAIN, *COPIES}:
+        cfg = load(n)
+        enc = cfg['encoder']
+        assert {k: enc[k] for k in C.V15_KEYS} == want.get(n, C.V15_DEFAULTS), n
+        r = C.resolve(enc)
+        C.check_encoder_train(r, C.resolve_train(cfg['train']))
+        if n not in V15_SCREENS:                              # the pinned defaults = the keys absent
+            assert C.resolve({k: v for k, v in enc.items() if k not in C.V15_KEYS}) == r, n
+            assert not C.where_enabled(r) and C.servo_shift(r) == 'on' and C.servo_dir(r) == 'goal', n
+    v14, a, b = load('ksp11_chain_aux_v14'), load(V15_SCREENS[0]), load(V15_SCREENS[1])
+    assert raw_diff(v14, a) == {'encoder.where_cond', 'encoder.servo_shift', 'train.servo_weight'}
+    assert raw_diff(a, b) == {'encoder.servo_shift', 'encoder.servo_dir'}
+    for cfg, shift in ((a, 'off'), (b, 'on')):
+        enc = C.resolve(cfg['encoder'])
+        assert C.servo14_enabled(enc) and C.where_enabled(enc) and C.servo_shift(enc) == shift
+        assert C.servo_shift_enabled(enc) == (shift == 'on')
+        assert C.servo_dir(enc) == ('goal' if shift == 'off' else 'delta')
+        assert (C.servo_z_at(enc), C.servo_point(enc), C.servo_dims(enc), C.servo_rot(enc)) == ('event', 'soft', 'xy',
+                                                                                                'learned')
+        assert C.servo_apply(enc) == 'input' and C.corr_aux(enc) and C.kf_select(enc) == 'next' and enc['z_source'] == 'off'
+        assert C.n_slow_tokens(enc) == C.n_slow_tokens(C.resolve(v14['encoder']))       # the same cond layout
+        t = C.resolve_train(cfg['train'])
+        assert (t['servo_weight'], t['servo_lr_scale'], t['corr_weight'], t['obs_dropout']) == (0.0, 1.0, 1.0, 0.0)
+        C.check_encoder_train(enc, t)
+        with pytest.raises(ValueError, match='servo_weight' if shift == 'on' else 'servo_lr_scale'):
+            C.check_encoder_train(enc, dict(t, servo_weight=1.0) if shift == 'on' else dict(t, servo_lr_scale=20.0))
+        lines = (CONFIGS / f"{cfg['name']}.yaml").read_text().splitlines()
+        n_head = next(i for i, line in enumerate(lines) if not line.startswith('#'))
+        head = header(cfg['name'])
+        assert n_head <= 12 and 'F14' in head and 'K14_servo_geom.md §10' in head and 'CORE §7' in head
+        assert 'where_cond: on' in head and 'servo_weight: 0.0' in head
+    assert 'servo_shift: off' in header(V15_SCREENS[0]) and 'servo_dir: delta' in header(V15_SCREENS[1])
+    assert not set(C.V15_KEYS) & set(load('ksp11_bpp_regression')['encoder'])
+    b11 = C.resolve(load('ksp11_bpp_regression')['encoder'])
+    assert {k: b11[k] for k in C.V15_KEYS} == C.V15_DEFAULTS
+    assert len(EXPECTED) == 26 and set(V15_SCREENS) <= EXPECTED
 
 
 def test_bpp_regression_is_the_ksp10_one_through_the_ksp11_class():
