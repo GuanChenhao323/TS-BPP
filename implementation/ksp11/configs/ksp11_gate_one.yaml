@@ -104,6 +104,13 @@ encoder:
   # the servo back-projects - soft = m_soft (M11) | hard = the argmax patch centre | local3 / local5 = the p-weighted
   # mean over the 3 x 3 / 5 x 5 window around the argmax | prior5 = local5 inside a disc around the prompt's own point
   servo_point: soft
+  # v15 (brief M13; act with servo_version v14 only): where_cond on = the active key state's metric geometry, projected
+  # by a zero-initialised Linear, ADDED to the U-Net global cond | off; servo_shift on = the v14 shift on the U-Net input |
+  # off = no gain head, no shift; servo_dir goal = the shift along (X - ee)_xy | delta = along (X - P_a)_xy (the key
+  # state's relocation prompt -> current; needs train servo_weight 0)
+  where_cond: "off"
+  servo_shift: "on"
+  servo_dir: goal
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed

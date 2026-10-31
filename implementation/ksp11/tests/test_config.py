@@ -495,3 +495,79 @@ def test_v14_servo_point_default_validation_and_ignored_outside_v14():
     for bad in ('argmax', 'local7', 'Soft', 'prior', True, None, 0, 5):
         with pytest.raises(ValueError, match='servo_point'):
             C.resolve(dict(V14, servo_point=bad))
+
+
+V15A = dict(V14, where_cond='on', servo_shift='off')       # brief M13 screen A (+ corr_camera from V13)
+V15B = dict(V14, where_cond='on', servo_dir='delta')       # screen B
+
+
+def test_v15_defaults_validation_and_the_cross_key_rules():
+    """brief M13: where_cond off / servo_shift on / servo_dir goal by default (a dict without them reads the same, the
+    pinned defaults = the defaults); at their defaults ignored outside servo_version v14, any other value there an error
+    naming the key (where_cond on without servo_residual on / v14, servo_shift off / servo_dir delta outside v14; corr:
+    learned forces the servo off, so where_cond on is then refused too); servo_dir delta needs servo_shift on; the
+    no-output rule extends to servo_shift off; the encoder x train rules (check_encoder_train): delta with servo_weight
+    > 0 (the default 1.0 included) and servo_shift off with servo_lr_scale != 1 are errors, the screens' values pass,
+    every non-v14 config passes whatever the train keys; every new value validated with the key in the message."""
+    cfg = C.resolve({})
+    assert C.V15_KEYS == ('where_cond', 'servo_shift', 'servo_dir') and set(C.V15_KEYS) <= set(C.V11_SWITCHES)
+    assert set(C.V15_KEYS) <= set(C.switches(cfg)) and not set(C.V15_KEYS) & (set(C.V14_KEYS) | set(C.V13_KEYS))
+    assert {k: cfg[k] for k in C.V15_KEYS} == C.V15_DEFAULTS == dict(where_cond='off', servo_shift='on', servo_dir='goal')
+    assert (C.SWITCH_VALUES11['where_cond'], C.SWITCH_VALUES11['servo_shift'], C.SWITCH_VALUES11['servo_dir']) == \
+        (('off', 'on'), ('on', 'off'), ('goal', 'delta'))
+    old = {k: v for k, v in cfg.items() if k not in C.V15_KEYS}                       # a pre-v15 (M12) dict
+    assert (C.where_cond(old), C.servo_shift(old), C.servo_dir(old)) == ('off', 'on', 'goal')
+    assert not C.where_enabled(old) and not C.servo_shift_enabled(old)
+    assert C.resolve(dict(C.V15_DEFAULTS)) == cfg
+    for extra in ({}, dict(V13), dict(V14), dict(readout_offset='on', corr_camera='/x.npz', servo_residual='on')):
+        assert C.resolve(dict(extra, **C.V15_DEFAULTS)) == C.resolve(extra)            # the defaults: nothing moves
+    v14 = C.resolve(V14)
+    assert C.servo_shift_enabled(v14) and not C.where_enabled(v14) and C.servo_dir(v14) == 'goal'
+    # the two screens
+    a, b = C.resolve(V15A), C.resolve(V15B)
+    assert C.where_enabled(a) and not C.servo_shift_enabled(a) and C.servo_dir(a) == 'goal' and C.servo14_enabled(a)
+    assert C.where_enabled(b) and C.servo_shift_enabled(b) and C.servo_dir(b) == 'delta'
+    assert C.resolve(a) == a and C.resolve(b) == b
+    assert C.n_slow_tokens(a) == C.n_slow_tokens(b) == C.n_slow_tokens(v14) == C.n_slow_tokens(cfg)   # same cond layout
+    for k in ('servo_shift', 'servo_dir'):                                             # where_cond off, each alone
+        one = C.resolve(dict(V14, **{k: dict(servo_shift='off', servo_dir='delta')[k]}))
+        assert C.servo14_enabled(one) and not C.where_enabled(one)
+    # outside v14: any non-default value is an error naming the key
+    for extra in ({}, dict(V13), dict(readout_offset='on', corr_camera='/x.npz', servo_residual='on'),
+                  dict(V14, servo_residual='off'), dict(V14, corr='learned'), dict(V14, slow='off', allow_l2_override=False)):
+        for k, val in (('where_cond', 'on'), ('servo_shift', 'off'), ('servo_dir', 'delta')):
+            if extra.get('slow') == 'off':
+                e = {kk: vv for kk, vv in extra.items() if kk not in ('servo_residual', 'servo_version', 'kf_select',
+                                                                       'matcher', 'z_source', 'corr')}
+            else:
+                e = extra
+            with pytest.raises(ValueError, match=rf'{k} .*needs servo_residual on and servo_version v14'):
+                C.resolve(dict(e, **{k: val}))
+    with pytest.raises(ValueError, match='servo_dir delta .*needs servo_shift on'):
+        C.resolve(dict(V14, servo_shift='off', servo_dir='delta'))
+    with pytest.raises(ValueError, match='servo_shift off with where_cond off'):       # no output at all
+        C.resolve(dict(V14, servo_shift='off', explicit_readout='off'))
+    assert C.resolve(dict(V15A, explicit_readout='off'))['servo_shift'] == 'off'      # the where cond is an output
+    assert C.resolve(dict(V14, explicit_readout='off'))['servo_shift'] == 'on'         # v14 as before
+    for k, bad in (('where_cond', 'yes'), ('where_cond', True), ('where_cond', None), ('servo_shift', 'none'),
+                   ('servo_shift', False), ('servo_dir', 'relocation'), ('servo_dir', 'Delta'), ('servo_dir', 0)):
+        with pytest.raises(ValueError, match=k):
+            C.resolve(dict(V14, **{k: bad}))
+    # the encoder x train rules
+    t = C.resolve_train({})
+    assert t['servo_weight'] == 1.0 and t['servo_lr_scale'] == 1.0
+    C.check_encoder_train(v14, t)                                                     # v14: anything as before
+    C.check_encoder_train(v14, C.resolve_train(dict(servo_lr_scale=20.0, servo_weight=0.5)))
+    C.check_encoder_train(a, C.resolve_train(dict(servo_weight=0.0)))
+    C.check_encoder_train(a, C.resolve_train(dict(servo_weight=1.0)))                 # A: no L_servo, the weight unused
+    C.check_encoder_train(b, C.resolve_train(dict(servo_weight=0.0, servo_lr_scale=5.0)))   # B has a head to scale
+    with pytest.raises(ValueError, match='servo_dir delta needs train servo_weight 0'):
+        C.check_encoder_train(b, t)                                                   # the default weight 1.0
+    with pytest.raises(ValueError, match='servo_weight'):
+        C.check_encoder_train(b, C.resolve_train(dict(servo_weight=1e-6)))
+    with pytest.raises(ValueError, match='servo_dir delta'):
+        C.check_encoder_train(b, {})                                                  # a train dict without the key
+    with pytest.raises(ValueError, match='servo_shift off .*servo_lr_scale must be 1.0'):
+        C.check_encoder_train(a, C.resolve_train(dict(servo_weight=0.0, servo_lr_scale=20.0)))
+    for enc in (cfg, C.resolve(V13), C.resolve(dict(slow='off'))):                    # not v14: never refused
+        C.check_encoder_train(enc, C.resolve_train(dict(servo_weight=2.0, servo_lr_scale=20.0)))
