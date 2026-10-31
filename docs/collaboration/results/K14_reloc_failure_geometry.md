@@ -37,3 +37,77 @@ For the clean variant: the prompt demo's own object start pose is not in the tri
 - **Storage:** trial JSONs only, ≈ 50 MB under `$AUD`, nothing in runs/.
 
 Nothing launched; I wait for your go (and which cells: ind only, or + rel / + v14z).
+
+## 2. Correction: no re-run was needed. The state is already in each trial's `.npz` (2026-10-31 11:05 PDT)
+
+My §1 was wrong, sorry. Every trial writes `trials/<task>/init_XXX.npz` next to the json. It holds the full-rate rollout arrays: `eef_pos` (T, 3), `action` (T, 7 env action), `obj_pos` (T, n_obj, 3), `grasped`, `contact`, `phase`, `t`, …, and for v14 the per-call `ksp11_servo_target` (calls, 3) / `_valid` / `_u` / `_dist` / `_g`.
+- So **no logging patch and no GPU re-run.** Everything below is from the original F13 / F14 cells; they "reproduce" trivially because they are the same trials.
+- Script: `k7/k11/k14/reloc_geom.py` (CPU, ≈ 1 min); output `k7/k11/k14/reloc_geom.json`.
+
+**Definitions** (as you specified):
+- o = `to_pos − from_pos` (xy) of the relocated object; ô = o / |o|; p_obj = `to_pos` xy (= `obj_pos` at the first rollout step).
+- The close step is the first rollout step (phase 1) whose executed gripper command closes: env action dim 6 > 0 (robosuite −1 open / +1 close), which is the policy's dim 9 after the normaliser. If it never closes, I use the last step.
+- e_close = `eef_pos` xy at that step. c = ((e_close − p_obj) · ô) / |o|; perp = |(e_close − p_obj) − c|o|ô|.
+- **c_p** uses the prompt demo's own start xy of the same object (`k11_labels/chain_heldout` `obj_pos[0]` of `prompt_episode_uid`; 500 / 500 found) in place of `from_pos`.
+- An extra split that turned out necessary: **is the first close near the relocated object?** That is, the nearest object to e_close at that step is the relocated one. In Chain tasks the first close is often an earlier stage on another object (drawer handle, bowl, …). For those episodes c measures the distance to an object the policy was not reaching for.
+
+Bins of c: [−1.5, −1.25, −1, −0.75, −0.5, −0.25, 0, 0.25, 0.5, 0.75, 1]. Values outside the range are clipped into the end bins.
+
+### 2a. 8 cm ind, 500 episodes per run
+
+| run | split | n | c median | **c_p median** | perp_p median (m) | c_p histogram |
+|---|---|---|---|---|---|---|
+| L2 `k13F_l2` | all | 500 | −0.34 | −0.34 | 0.026 | 110 21 23 44 88 99 65 25 6 19 |
+| | success | 60 | −0.09 | −0.11 | 0.015 | 5 1 1 2 9 20 9 3 1 9 |
+| | failure | 440 | −0.39 | −0.39 | 0.026 | 105 20 22 42 79 79 56 22 5 10 |
+| | **first close near reloc obj, success** | 45 | −0.06 | **−0.05** | 0.008 | 0 0 0 1 6 18 9 3 0 8 |
+| | **first close near reloc obj, failure** | 271 | −0.24 | **−0.23** | 0.014 | 6 6 12 31 74 71 51 15 4 1 |
+| | first close elsewhere, failure | 169 | −1.66 | −1.53 | 0.083 | 99 14 10 11 5 8 5 7 1 9 |
+| v14 `k14F_v14` | all | 500 | −0.36 | −0.34 | 0.033 | 108 25 28 51 75 94 61 22 6 30 |
+| | success | 49 | −0.18 | −0.19 | 0.055 | 5 4 0 3 10 10 3 2 1 11 |
+| | failure | 451 | −0.39 | −0.37 | 0.033 | 103 21 28 48 65 84 58 20 5 19 |
+| | **first close near reloc obj, success** | 28 | −0.06 | **−0.05** | 0.014 | 0 1 0 0 6 9 2 1 0 9 |
+| | **first close near reloc obj, failure** | 251 | −0.19 | **−0.20** | 0.017 | 2 10 15 36 49 74 51 12 1 1 |
+| | first close elsewhere, failure | 200 | −1.30 | −1.27 | 0.080 | 101 11 13 12 16 10 7 8 4 18 |
+
+- First close near the relocated object: L2 **316 / 500 (63 %)**, v14 **279 / 500 (56 %)**. Never closed: 15 / 13.
+- |o_p| median 0.082 m. The prompt demo's start pose ≈ the canonical `from_pos`, so c ≈ c_p everywhere.
+
+**Reading.**
+1. **When the arm goes for the relocated object, it gets there: it does not go to the prompt's location.** On the failures whose first close is at the relocated object, c_p is centred at **−0.2**: the closing point is ≈ 20 % of the 8 cm (≈ 1.6–1.9 cm) short of the new position, back toward the prompt's position, with ≈ 1.5 cm perpendicular error. The successes sit at −0.05. Only 6 + 6 + 12 (L2) / 2 + 10 + 15 (v14) of these failures have c_p < −0.75 ("went to the old place").
+   - So the 8 cm failure is mostly **a ~2 cm undershoot at the grasp plus later-stage failure**, not "the prompt prior wins".
+   - L2 and v14 look alike here; v14 is not closer (−0.20 vs −0.23).
+2. **37 % (L2) / 44 % (v14) of episodes close first somewhere else.** c there is ≈ −1.3 to −1.7 with a large spread, which only says the first close was not at the relocated object. That is often a legitimate earlier stage (another object), sometimes a wrong-object grasp. The next step to separate the two is the stage / `grasped` arrays (which object is grasped first vs. the task's first stage); I have not done that yet. v14 has 41 more such episodes than L2.
+
+### 2b. Clean cells, c_p with the prompt's object start
+
+- Object = the one the 8 cm cell relocates for the same task / init. o_p = its initial xy − the prompt demo's start xy.
+- **|o_p| median is only 0.017 m.** In clean, the eval init and the prompt demo put the object within ≈ 2 cm of each other, so c_p divides by ≈ 1.7 cm and is dominated by noise.
+- The numbers, for the record (n, c_p median):
+
+  | run | all | success | failure |
+  |---|---|---|---|
+  | L2 | 500, −0.12 | 308, −0.07 | 192, −0.21 |
+  | v14 | 500, −0.10 | 184, +0.07 | 316, −0.20 |
+
+- **Not informative.** There is no displacement to measure in clean.
+
+### 2c. v14 eval-time perception error (where the servo's X_target lands)
+
+- Per call with `ksp11_servo_valid`: |X_target_xy − `to_pos`_xy| and |X_target_xy − the nearest object's current xy| (`obj_pos` at that step).
+- I take the median per episode, then summarise across episodes (median / mean, m).
+
+| split | n ep | to relocated obj (median / mean) | to nearest obj (median / mean) |
+|---|---|---|---|
+| all, before first close | 500 | 0.084 / 0.094 | **0.045** / 0.051 |
+| all, after first close | 487 | 0.151 / 0.161 | 0.053 / 0.067 |
+| success, before | 49 | 0.106 / 0.103 | 0.059 / 0.064 |
+| success, after | 49 | 0.187 / 0.210 | 0.119 / 0.117 |
+| failure, before | 451 | 0.080 / 0.093 | 0.043 / 0.049 |
+| failure, after | 438 | 0.147 / 0.155 | 0.049 / 0.062 |
+
+**Reading.**
+- At eval the servo's target point is **≈ 4.5 cm from the nearest object** (median, before the first close) and 8 cm from the relocated object. That is the same order as the 8 cm relocation itself.
+- The active candidate is not always the relocated object (its key state may be the drawer / the place target), so "to relocated obj" overstates the error. "To nearest obj" is the fairer number.
+- Successes are *not* better: before-close 5.9 cm vs 4.3 cm for failures. The successful episodes do not depend on an accurate servo target. Even so, removing the target hurts: v14 knockout corr gives clean 19.6 vs 36.8, and reloc 8 cm 3.6 vs 9.8. The policy has learned to rely on the shift being there.
+- Combined with the probe (training distribution, pending), this says the matcher's point is ≈ 4–5 cm off at eval.
