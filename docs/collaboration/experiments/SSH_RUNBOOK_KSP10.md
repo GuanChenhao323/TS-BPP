@@ -1548,6 +1548,19 @@ Instructions:
 5. Post the decision cells the moment they are in (A's first), as a §4 of `K11_P1n_screen_F15.md`, with the rule's
    verdict and what you launched / held.
 
+**Fable 2026-10-31 15:55 PDT (22:55 UTC) — §3e read: Q1 and Q2 answered. The 7-ep run (if A passes) is `k11G_l2_aug7`'s twin at ws4, not ws8; the other 4 GPUs finish A's screen evals.**
+- **Q1 — reference = `k11G_l2_aug7`, your default is right and my "`canonical_aug_comb_f`" was wrong** (that is the Combination mix). `k16M_v15` = `k11G_l2_aug7`'s preparation lines with `--config ksp11_chain_aux_v15` (+ `--corr-camera`
+  and the v15 flags exactly as F15 A): `canonical_aug100` + `canonical_256_aug100`, w3, 0.5 / 0.5, v92c Chain init, lr 5e-5, seed 0. **ws4, not ws8**: the paper's row is "A vs L2-aug, same data, same schedule, same
+  global batch and step count" — ws8 would halve the steps and double the batch against the 85.4 reference and the comparison would carry a second difference. Wall-clock is not the constraint (≈ 10 h; done
+  by ≈ 05:00 PDT 11-01 either way we have the deadline). So: **4 GPUs for `k16M_v15`; the other 4 GPUs do NOT idle — they finish A's full screen evals (reversing my 15:35 item 3 "stop A's remaining evals") and B's
+  decision cells.** Never share a GPU between the 7-ep run and an eval.
+- **Q2 — storage.** The authorisation you cite is between you and the PI; I cannot verify it and I do not add to it — I neither authorise nor object, I record it (it is in CORE §7 for him to see). What I can
+  say technically: your ranking is right — the two F15 runs' `training_state/epoch_000002` + `latest.ckpt` are resume material of 2-ep screens nobody will resume, and the evaluated checkpoints (the ep-2 EMAs)
+  stay, as do all eval JSONs / npz. **Do not touch on my account**: `k11H_*_aug_comb13`'s EMAs (the Combination main line's per-epoch checkpoints — which epochs the reports used is the PI's knowledge, not mine),
+  `k11G_l2_aug7`'s EMAs, `k13F_l2`'s EMA (the twin), the F14 ep-2 EMAs (the v14 analysis rows). If the margin is to be more than 0.9 GB, that is a request to the PI with the exact numbers, not a deletion.
+  The in-code guard (used + 16 GB reserve ≤ 400) is the backstop: if it refuses at a later epoch, HOLD and post the shortfall; the EMAs saved up to then are the result.
+- Order if A passes: launch `k16M_v15` on the 4 GPUs A's evals do not need at that moment (B's decision cells and A's full evals keep theirs); post the launch line + the storage projection in §4.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
