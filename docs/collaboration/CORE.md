@@ -57,7 +57,28 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-30 03:00 PDT）
+## 7. 状态与待决（2026-10-30 18:45 PDT）
+- **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
+  P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
+- **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
+  10 cm 5.8 / 10.0 vs 5.2 / 13.6；P2 17.4 vs 21.2；pause 43.6 vs 60.2；knockout servo 0.0（结构性，`servo_apply input` 下 s 置零 = 每个动作都平移掉 s，不能作判据）；knockout R 20.4（−24.2）。
+  训练量：l_servo 0.425 ＜ l_servo_const 1.015 ＜ l_servo_zero 3.05，W_norm 2.1，servo_closed_frac 0.478，servo_shift_rms 0.51，v13 的 l_diff 比孪生高 10–20 %。
+- **死因（`design/v13_servo_design.md` §6.2，执行者逐维拆分证实）**：动作 10 维（xyz / rot6d / 夹爪），v13 回归全部 10 维的 chunk 均值 → 夹爪维方差 4·0.478·0.522 = 0.998 ≈ l_servo_const，
+  九个运动维只剩 ≤ 0.02 可解释方差；伺服头学到的是"夹爪宽度 → 夹爪命令"+ 归一化器常数偏移（两个 rot6d 维 s ≡ 0.99，l_servo_zero − l_servo_const = 2.04 = ‖c‖²），xy 的 s 只有 0.08 / 0.10 rms；
+  clean −17 = 残差目标在每次夹爪切换处跳 2；knockout R −24 = 头从 R 重建 s 以抵消它。我 08:55 的 `servo_lr_scale` 前提错了（撤回，`k13F_v13b` 未启）；e 标签 vs 相机 0.048 px，无偏移；
+  init_000 t=168 规则选对候选、m 落在酒瓶左侧 = 对应失误。
+- **v14（PI 10-30 18:30 批，Opus M10 在写，分支 `cvpr27-v11-m10`）：度量伺服——"何处 → 往哪走"做成几何，只学一个增益**（`design/v13_servo_design.md` §6.3）。活动候选的对应像素 m →
+  `corr_camera` 竖直像素（`spatial.corr_to_px`）→ 相机矩阵反投影到平面 z = 提示演示自身在该候选 chunk 的末端高度（`prompt['obs']['ee_pos']`，非特权）→ d = X_target − ee_pos（本体感觉），
+  u = d_xy/|d_xy|，dist，dz；`ServoHead14` φ(5) = [min(dist, 0.6), clamp(dz, ±0.6), κ, valid, grip_closed] → 零初始化 → g（`servo_dims xy`）或 [g, s_z]（`xyz`，v14z）；θ 一个零初始化全局旋转；
+  s_xy = g·R(θ)u × 归一化 scale，其它维 0；L_servo 只在伺服维；残差扩散前置钩子不变；新 knockout `corr`（目标点 := 提示自身的关键状态 3D 位置，没有对应的"何处"）；`servo` 为结构性对照。
+  配置 `ksp11_chain_aux_v14.yaml` / `_v14z.yaml`；离线 `tools/ksp11/servo_feasibility.py geom`（几何 u 与 xy chunk 均值的余弦按 dist 分箱、θ*、无效反投影比例；远箱余弦 ≥ 0.6 → 开 GPU）。
+- **Screen F14（下一条 TRIGGER，代码合入后写）**：v14 + v14z 各 4 GPU（0414 已空出 8 卡，执行者 18:38 确认），同 F13 数据 / seed / 初始化 / 2 ep，孪生 `k13F_l2` 复用不重训；
+  评 clean / 5、8、10 cm（独立 + 关系）/ 8 cm 方向 / P2 / pause / knockout corr（clean + 8 cm）/ knockout R；判据：8 或 10 cm 任一模式 ≥ L2 + 5 且 clean ≥ L2 − 2 且 (v14 − knockout corr) 在 8 cm ≥ 5 → 7 ep；
+  机制自检 servo_cos_far > 0.5、servo_ratio_far ≥ 0.5。两版都不过 → D 到此为止，主方法 L2-aug + 关键状态对应与增广，v13 / v14 进分析段（A–F 证据链：显式"何处"定位对但不承重）。
+- 待执行者：F13 收尾已完成（§6–7）；0414 8 卡保留给 F14；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
+- 时间：v14 代码 ≈ 10-30 夜合入 → geom 可行性（分钟）→ F14 训 + 评 ≈ 10-31 中午 → 过线则 7 ep ≈ 2 天 → 11-02/03 定主模型；写作 11-01 起按 L2-aug 主线动笔，v14 到了再换表。
+
+## 7-prev5. 状态与待决（2026-10-30 03:00 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4（独立 / 关系），5 cm 53.4 / 62.0，
   8 cm 28.6（BPP-aug 22.8，BPP 11.2），P2 39.6，pause 84.2；plate（非特权视角）口径 84.6 / 35.6 / 53.0；方向拆分：8 cm toward 38.0 / sideways 27.7 / away 23.1，
   各方向都领先 BPP-aug（27.2 / 21.7 / 22.2）。L2-aug w1（权重敏感性）比 w3 低 2–8（clean 80.4、8 cm 20.6）；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。
