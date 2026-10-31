@@ -97,6 +97,24 @@ v13 (brief M7, docs/collaboration/design/v13_servo_design.md §3; every switch a
         kwargs) feeding x_t - sqrt(abar_t) s and leaving the output untouched (apply_servo_shift is not used); s = 0 /
         the 'servo' knockout = servo off exactly; the train log carries servo_eps_rms None (an output-space quantity).
         No new state-dict key; a deep copy carries its own pre-hook.
+v14 (brief M10, after Screen F13; every default = v13 exactly):
+    servo_version v14 (servo_residual on): _servo14 - the v13 phase rule picks the active key state a; its pixel m_soft[b,
+        a] -> matcher.corr_to_px (the camera frame) -> matcher.backproject_plane onto Z = z_c, z_c = the PROMPT demo's own
+        end-effector height at a's chunk (the RAW prompt obs ee_pos: KSP11Policy._with_keyframes copies it into the
+        ksp11_kf block as PROMPT_EE_FIELD before BPP normalises the prompt - the same source at train and eval; training
+        with the labels' ee_pos_chunks: they must agree within PROMPT_EE_TOL); d = target - the RAW proprioceptive ee_pos
+        (_ee_raw: required, never the label rows); phi (B, 5) = matcher.servo_features_v14; ServoHead14 (ksp11_slow.
+        servo14: fc1, fc2, theta) -> g; s = matcher.servo_shift_v14 = g R(theta) u on dims 0-1 (servo_dims xyz: + s_z on
+        dim 2) in RAW action units times the action normaliser's linear scale (_act_scale, KSP11Policy measures it per
+        call: _servo_action_scale), zero elsewhere and on invalid rows -> the unchanged hooks. L_servo = mean over the
+        valid rows of |s - mean_t nactions|^2 on the servo dims (_servo_out). Train log (log steps): l_servo /
+        l_servo_zero / l_servo_const (servo dims, valid rows), servo14_W_norm, servo_theta_deg, servo_shift_rms (servo
+        dims), servo_valid_frac, servo_closed_frac, servo_closed_cmd_agree, servo_dist_mean, servo_frac_far, servo_cos_far /
+        servo_cos_near, servo_ratio_far, servo_g_far / servo_g_near, servo_kappa_mean (no servo_gain, servo_phi_valid_frac,
+        servo13_W_norm). Trace: ksp11_servo_target (B, 3), ksp11_servo_u (B, 2), ksp11_servo_dist / _dz (B,),
+        ksp11_servo_g (B, n_out), ksp11_servo_shift (B, A), ksp11_servo_active / _closed / _valid (B,) (no
+        ksp11_servo_phi). Knockout 'corr' (v14 only): the target := the prompt's own ee_pos at a's chunk (3-D, no
+        correspondence); 'servo' zeroes the applied shift as before.
 Spec: docs/collaboration/design/v11_spec.md; brief: docs/collaboration/experiments/KSP11_IMPLEMENTATION_BRIEF.md.
 Choices made by Opus are marked FABLE-REVIEW.
 """
@@ -119,8 +137,9 @@ from ksp10.policy import KSP10ObsEncoder, KSP10Policy
 from . import config as C
 from . import keyframes as KF
 from . import spatial as SP
-from .matcher import (Correspondence, SlowPathway, apply_servo_shift, gate_loss, servo_active, servo_features,
-                      servo_features_v13, servo_input_shift)
+from .matcher import (Correspondence, SlowPathway, apply_servo_shift, backproject_plane, corr_to_px, gate_loss,
+                      servo_active, servo_features, servo_features_v13, servo_features_v14, servo_input_shift,
+                      servo_shift_v14)
 
 KSP11_PREFIX = 'ksp11_'
 KF_META = 'ksp11_kf'                     # prompt metadata key of the key-frame block (keyframes.pack_events)
@@ -138,8 +157,31 @@ NO_DECAY_NAMES = ('a_1', 'a_2', 'log_tau', 'alpha', 'beta', 'queries')
 KIND_NAMES = KF.KINDS[:-1]               # without 'query'
 SLOW_SEED_SALT = 0x5EED11                # FABLE-REVIEW: slow-path RNG stream = initial_seed + salt + 7919 rank
 # eval-only knockouts (encoder attribute ksp11_knockout; tools/ksp/eval_run.py --ksp11-knockout): v12 'servo' zeroes the
-# servo shift (servo_residual on only)
-KNOCKOUTS = ('none', 'Z', 'R', 'both', 'servo')
+# servo shift (servo_residual on only); v14 'corr' (servo_version v14 only): the servo's target point := the prompt's own
+# ee_pos at the active candidate's chunk (no correspondence: WHERE as the prompt knows it)
+KNOCKOUTS = ('none', 'Z', 'R', 'both', 'servo', 'corr')
+PROMPT_EE_FIELD = 'prompt_ee_raw'        # v14: the ksp11_kf block field KSP11Policy._with_keyframes fills with the prompt's
+                                         # RAW obs ee_pos (n, 3) before BPP's normaliser sees the prompt  # FABLE-REVIEW
+PROMPT_EE_TOL = 1e-3                     # m: training with labels - prompt ee_pos vs the block's ee_pos_chunks (brief M10)
+
+
+def with_prompt_ee(prompt: dict) -> dict:
+    """v14: the prompt dict (RAW: before BPP normalises it) with its ksp11_kf block carrying PROMPT_EE_FIELD = a copy of
+    prompt['obs']['ee_pos'] (the prompt demo's proprioceptive end effector per 1 Hz chunk) - what KSP11Policy._with_keyframes
+    does at training and evaluation; a direct encoder call (tests) applies it to its prompt itself. Never mutates the
+    input; a prompt without the block is returned as is; one without obs ee_pos is a ValueError."""
+    meta = dict(prompt.get('metadata') or {})
+    blk = meta.get(KF_META)
+    if blk is None:
+        return prompt
+    pe = (prompt.get('obs') or {}).get(EE_KEY)
+    if pe is None:
+        raise ValueError(f"ksp11 servo_version v14: the prompt has no obs {EE_KEY!r} (the prompt demo's end-effector "
+                         'heights: the target plane)')
+    blk = dict(blk)
+    blk[PROMPT_EE_FIELD] = pe.detach().clone() if torch.is_tensor(pe) else np.array(pe, np.float64)
+    meta[KF_META] = blk
+    return dict(prompt, metadata=meta)
 
 
 def _warn_once(owner, tag: str, msg: str) -> None:
@@ -346,11 +388,23 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         self._servo_target = None                 # set by KSP11Policy.compute_loss: the L_servo target (B, A)
         self._servo_out = None                    # L_servo of the last read (+ l_servo_zero, servo_gain)
         self._servo_eps = None                    # the hook's epsilon-space shift rms of the last training call (diag)
-        if self.servo13_on:
+        # v14 (brief M10): the metric servo (plain attributes: servo_version v12 / v13 = False / the v13 behaviour)
+        self.servo14_on = C.servo14_enabled(cfg)
+        self.servo_gated = C.servo_gated_enabled(cfg)          # v13 | v14: the RAW gripper phase, the L_servo target
+        self.servo_dims = C.servo_dims(cfg)
+        self.servo_rot = C.servo_rot(cfg)
+        self._act_scale = None                    # set by KSP11Policy per call (v14): the action normaliser's scale (A,)
+        self.corr_crop_box = None                 # v14: (side, offset) of the eval CenterCrop (the inverse of ee_coords)
+        if self.servo14_on:
+            self.corr_crop_box = SP.center_crop_box(self.corr_model_px, SP.CROP_RATIO, self.corr_crop)
+            if self.action_dim < len(KF.SERVO_DIMS[self.servo_dims]):
+                raise ValueError(f'ksp11 servo_dims {self.servo_dims!r} needs an action of >= '
+                                 f'{len(KF.SERVO_DIMS[self.servo_dims])} dims, got {self.action_dim}')
+        if self.servo_gated:
             gs = (shape_meta.get('obs') or {}).get(GRIP_KEY)
             if gs is None or [int(x) for x in gs.get('shape', [])] != [2]:
-                raise ValueError(f'ksp11 servo_version v13 needs the proprioceptive {GRIP_KEY!r} (shape [2]: the finger '
-                                 'qpos) in shape_meta obs (the gripper phase)')
+                raise ValueError(f'ksp11 servo_version {self.servo_version} needs the proprioceptive {GRIP_KEY!r} (shape '
+                                 '[2]: the finger qpos) in shape_meta obs (the gripper phase)')
         # v11.2 Part B (spec §2.10 (b)): agentview-feature dropout; KSP11Policy calls set_obs_dropout(train obs_dropout)
         self._obs_dropout_p = 0.0
         self._obs_drop_layout = None
@@ -528,6 +582,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         out['ee_pos_chunks'] = (None if blk.get('ee_pos_chunks') is None else
                                 _np(blk['ee_pos_chunks'], 2).astype(np.float64))
         out['n_obj'] = None if blk.get('n_obj') is None else int(_np(blk['n_obj'], 1).reshape(-1)[0])
+        # v14 (brief M10): the prompt's RAW obs ee_pos per chunk (KSP11Policy._with_keyframes / with_prompt_ee)
+        out['prompt_ee'] = (None if blk.get(PROMPT_EE_FIELD) is None else
+                            _np(blk[PROMPT_EE_FIELD], 2).astype(np.float64))
         return out
 
     # ------------------------------------------------------------------------------------------- prompt side
@@ -644,8 +701,47 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         if self.corr_on:                                  # v11.1 explicit path (spec §2.9)
             corr = self._compile_corr(prompt, blk, cands, kinds, Fp_full, wsel, phase, rows, frames, hw, n, dev)
             info.update(corr['info'])
-        return dict(views=[vA, vW], g=g, log_g=log_g, wrist_idx=widx, kinds=kinds, chunks=chunks, p=p_c, F=F_t,
-                    cands=cands, info=info, corr=corr)
+        out = dict(views=[vA, vW], g=g, log_g=log_g, wrist_idx=widx, kinds=kinds, chunks=chunks, p=p_c, F=F_t,
+                   cands=cands, info=info, corr=corr)
+        if self.servo14_on:                               # v14: the target plane heights / the 'corr' knockout's points
+            out['prompt_ee'] = self._prompt_ee(blk, n, info)
+        return out
+
+    def _prompt_ee(self, blk: dict, n: int, info: dict) -> np.ndarray:
+        """v14 (brief M10): the prompt demo's RAW proprioceptive end effector per prompt chunk (n, 3) float64 - the block's
+        PROMPT_EE_FIELD (KSP11Policy._with_keyframes copies prompt['obs']['ee_pos'] there before BPP normalises the
+        prompt: the same source at training and evaluation). Missing -> ValueError (never the normalised tensor, never
+        the labels). Training with the label-side copy (the block's ee_pos_chunks): every chunk where both are finite must
+        agree within PROMPT_EE_TOL (ValueError otherwise: the prompt's frames and the label frames disagree); the largest
+        difference goes to info['prompt_ee_label_err'].                                                # FABLE-REVIEW"""
+        pe = blk.get('prompt_ee')
+        if pe is None:
+            raise ValueError(f"ksp11 servo_version v14 needs the prompt's RAW obs {EE_KEY!r} in the ksp11_kf block "
+                             f'({PROMPT_EE_FIELD!r}: KSP11Policy._with_keyframes adds it; a direct encoder call: '
+                             'ksp11.policy.with_prompt_ee(prompt) on the raw prompt)')
+        pe = np.asarray(pe, np.float64)
+        if pe.ndim == 3 and pe.shape[0] == int(n):        # (n, T, 3): the last obs step of each 1 Hz frame
+            pe = pe[:, -1]
+        if pe.shape != (int(n), 3):
+            raise ValueError(f'ksp11 servo_version v14: the prompt ee_pos is {pe.shape} for {n} prompt chunks')
+        lab = blk.get('ee_pos_chunks')
+        if self.training and lab is not None:
+            lab = np.asarray(lab, np.float64)
+            if lab.shape == pe.shape:
+                both = np.isfinite(lab).all(-1) & np.isfinite(pe).all(-1)
+                if both.any():
+                    err = np.abs(lab[both] - pe[both]).max(-1)
+                    info['prompt_ee_label_err'] = float(err.max())
+                    if float(err.max()) > PROMPT_EE_TOL:
+                        c = int(np.flatnonzero(both)[int(np.argmax(err))])
+                        raise ValueError(f'ksp11 servo_version v14: the prompt ee_pos and the labels\' ee_pos_chunks '
+                                         f'differ by {float(err.max()):.4g} m (> {PROMPT_EE_TOL}) at prompt chunk {c} '
+                                         f'(prompt {pe[c].round(4).tolist()}, labels {lab[c].round(4).tolist()}): the '
+                                         'prompt frames and the label frames are not the same steps')
+            else:
+                _warn_once(self, 'prompt_ee_lab', f'ksp11 servo v14: ee_pos_chunks {lab.shape} vs the prompt ee_pos '
+                                                  f'{pe.shape}: not compared')
+        return pe
 
     def _compile_corr(self, prompt: dict, blk: dict, cands, kinds: torch.Tensor, Fp_full: np.ndarray, wsel, phase,
                       rows, frames, hw, n: int, dev) -> dict:
@@ -829,12 +925,12 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         width counts as open. No width for this call is a ValueError (never a silent 'open').            # FABLE-REVIEW"""
         w = self._grip_raw
         if w is None:
-            raise ValueError(f'ksp11 servo_version v13: no gripper width for this call (KSP11Policy.compute_loss / '
+            raise ValueError(f'ksp11 servo_version {self.servo_version}: no gripper width for this call (KSP11Policy.compute_loss / '
                              f'predict_action hand the raw {GRIP_KEY} over; a direct encoder call needs '
                              'encoder.set_gripper_states(raw gripper_states))')
         w = np.asarray(w, np.float64).reshape(-1)
         if w.shape[0] != B:
-            raise ValueError(f'ksp11 servo_version v13: {w.shape[0]} gripper widths for {B} current rows')
+            raise ValueError(f'ksp11 servo_version {self.servo_version}: {w.shape[0]} gripper widths for {B} current rows')
         closed = np.isfinite(w) & (w < float(self.servo_grip_thr))
         return torch.as_tensor(closed, dtype=torch.bool, device=device)
 
@@ -934,10 +1030,12 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             raise ValueError(f'ksp11_knockout must be one of {KNOCKOUTS}, got {ko!r}')
         if ko == 'servo' and not self.servo_on:
             raise ValueError("ksp11_knockout 'servo' needs a servo_residual on checkpoint")
+        if ko == 'corr' and not self.servo14_on:          # v14: the target point without the correspondence
+            raise ValueError("ksp11_knockout 'corr' needs a servo_version v14 checkpoint (the metric servo's target point)")
         if self.gate_mode == 'v12' and self._gate_loss_on:          # v12 Part B: the auxiliary gate target
             self._gate_target(kf, p_t, log_now)
         if self.servo_on:                                           # v12 Part D: phi and the shift W phi
-            res['servo'] = self._servo(res, p_t, zero=ko == 'servo', log_now=log_now)
+            res['servo'] = self._servo(res, p_t, zero=ko == 'servo', log_now=log_now, kf=kf, corr_ko=ko == 'corr')
         Z, R = res['Z'], res['R']
         if ko in ('Z', 'both'):
             Z = torch.zeros_like(Z)
@@ -970,14 +1068,18 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                        gate_active_frac=float(y.mean()) if y.numel() else None)
         self._gate_out = out
 
-    def _servo(self, res: dict, p_t, *, zero: bool, log_now: bool) -> dict:
+    def _servo(self, res: dict, p_t, *, zero: bool, log_now: bool, kf: Optional[dict] = None,
+               corr_ko: bool = False) -> dict:
         """Part D: phi (B, 22) from the agentview explicit path (the slots' selection weights - soft under gate_mode v12,
         one-hot argmax under v11 -, m_soft, kappa) and the end effector e (readout_offset; an invalid e / an absent kind ->
         zeros), s = W phi (ksp11_slow.servo; the 'servo' knockout -> zeros) -> stashed for KSP11Policy's U-Net hook. The
         agentview view only (e exists there only); the wrist slots never enter phi.                    # FABLE-REVIEW
-        v13 (servo_version v13): _servo13."""
+        v13 (servo_version v13): _servo13. v14 (servo_version v14): _servo14 (kf: the compiled prompt side; corr_ko: the
+        'corr' knockout)."""
         if self.servo13_on:
             return self._servo13(res, zero=zero, log_now=log_now)
+        if self.servo14_on:
+            return self._servo14(res, kf, zero=zero, corr_ko=corr_ko, log_now=log_now)
         vA = res['views'][0]
         B = int(res['Z'].shape[0])
         dev = res['Z'].device
@@ -1060,6 +1162,140 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                 self._servo_diag = d
         return dict(phi=phi, shift=s, active=active, closed=closed, cand=cand)
 
+    def _servo14(self, res: dict, kf: dict, *, zero: bool, corr_ko: bool, log_now: bool) -> dict:
+        """v14 (brief M10, the metric servo). The active key state a = v13's (the RAW gripper phase over the agentview's
+        next-selection candidates: matcher.servo_active). Its target point: m_soft[b, a] -> matcher.corr_to_px (the exact
+        inverse of spatial.ee_coords: corr_camera's frame) -> matcher.backproject_plane onto Z = z_c, z_c = the prompt
+        demo's own end-effector height at a's prompt chunk (kf['prompt_ee'], the RAW prompt obs ee_pos); the 'corr'
+        knockout takes kf['prompt_ee'] at that chunk (3-D) instead. d = target - the RAW proprioceptive ee_pos of the row
+        (_ee_raw, the same source as _ee_point's camera branch; required - never the label rows); valid = an active
+        candidate, a valid back-projection (finite, non-singular, in front of the camera) and |target - ee| <= 1.5 m.
+        phi = matcher.servo_features_v14, the head's outputs g = ksp11_slow.servo14(phi), u_rot = R(theta) u, s =
+        matcher.servo_shift_v14(g, u_rot, _act_scale, valid) (the servo dims only; the 'servo' knockout zeroes the applied
+        shift). The graph runs m_soft -> target -> u / dist -> s (not detached, as v13); ee_pos and z_c are data. With the
+        target handed over (KSP11Policy.compute_loss): L_servo = the mean over the valid rows of |s - target|^2 on the
+        servo dims (the un-knocked-out head; 0 in the graph without a valid row) -> _servo_out (+ l_servo_zero /
+        l_servo_const on the same rows and dims, None without one). Train diagnostics on log steps (_servo14_diag).
+        -> dict(phi, shift, active, closed, cand, target (B, 3), u (B, 2) after R(theta), dist, dz, g (B, n_out), valid,
+        kappa).                                                                                          # FABLE-REVIEW"""
+        vA = res['views'][0]
+        B = int(res['Z'].shape[0])
+        dev = res['Z'].device
+        closed = self._grip_closed(B, dev)
+        if vA is not None and vA.get('chosen_next') is not None:
+            chosen, kappa, m = vA['chosen_next'], vA['kappa'], vA['m']
+            cand = np.asarray(vA['cand'], np.int64).reshape(-1)
+        else:                                     # no agentview explicit candidate: every row invalid
+            chosen = torch.full((B, len(KF.EXPLICIT_KINDS)), -1, dtype=torch.long, device=dev)
+            kappa, m = torch.zeros(B, 0, device=dev), torch.zeros(B, 0, 2, device=dev)
+            cand = np.zeros(0, np.int64)
+        active = servo_active(chosen, closed)
+        raw = self._ee_raw
+        if raw is None:
+            raise ValueError(f'ksp11 servo_version v14: no RAW end-effector position for this call (KSP11Policy.'
+                             f'compute_loss / predict_action hand the raw {EE_KEY} over; a direct encoder call needs '
+                             'encoder.set_ee_pos(raw ee_pos)) - the label rows are never used for the servo')
+        raw = np.asarray(raw, np.float64).reshape(-1, 3)
+        if raw.shape[0] != B:
+            raise ValueError(f'ksp11 servo_version v14: {raw.shape[0]} end-effector positions for {B} current rows')
+        ee = torch.as_tensor(raw, dtype=torch.float64, device=dev)
+        pe = None if kf is None else kf.get('prompt_ee')
+        if pe is None:
+            raise ValueError('ksp11 servo_version v14: the compiled prompt side has no prompt_ee (the prompt ee_pos)')
+        nan = float('nan')
+        rows = torch.arange(B, device=dev)
+        a0 = active.clamp_min(0)
+        if len(cand):
+            chunk_of = np.asarray(kf['chunks'], np.int64).reshape(-1)[cand]           # (C_e,) prompt chunk
+            pts = torch.as_tensor(np.asarray(pe, np.float64)[chunk_of], device=dev)   # (C_e, 3) prompt ee there
+            P_a, m_a, kap_a = pts[a0], m[rows, a0], kappa[rows, a0]
+        else:
+            P_a = torch.full((B, 3), nan, dtype=torch.float64, device=dev)
+            m_a, kap_a = m.new_zeros(B, 2), kappa.new_zeros(B)
+        P_a = torch.where((active >= 0)[:, None], P_a, torch.full_like(P_a, nan))
+        if corr_ko:                               # the 'corr' knockout: WHERE as the prompt knows it (3-D)
+            ok = torch.isfinite(P_a).all(-1)
+            X = torch.where(ok[:, None], P_a, torch.zeros_like(P_a))
+        else:
+            side, off = self.corr_crop_box
+            px = corr_to_px(m_a, side=side, off=off, src=self.corr_camera_size, model=self.corr_model_px)
+            X, ok = backproject_plane(px, P_a[:, 2], self.corr_camera_P, ref=ee)
+        with torch.no_grad():
+            e_ok = torch.isfinite(ee).all(-1)
+            near = (X - torch.where(e_ok[:, None], ee, torch.zeros_like(ee))).norm(dim=-1) <= KF.SERVO14_MAX_DIST
+        valid = (active >= 0) & ok & e_ok & near
+        feat = servo_features_v14(X, ee, kap_a, valid, closed)
+        head = self.ksp11_slow.servo14
+        g = head(feat['phi'])
+        u_rot = head.rotate(feat['u'])
+        s_head = servo_shift_v14(g, u_rot, self._act_scale, feat['valid'], self.servo_dims, int(self.action_dim))
+        s = torch.zeros_like(s_head) if zero else s_head
+        self._servo_phi, self._servo_shift = feat['phi'], s
+        dims = list(KF.SERVO_DIMS[self.servo_dims])
+        vm = feat['valid']
+        t = None
+        tgt = self._servo_target
+        if tgt is not None:                       # KSP11Policy.compute_loss (training and eval-mode validation losses)
+            t = torch.as_tensor(tgt, device=dev).float()
+            if tuple(t.shape) != tuple(s_head.shape):
+                raise ValueError(f'ksp11 servo v14: target {tuple(t.shape)} for a shift of {tuple(s_head.shape)}')
+            with torch.autocast(device_type=dev.type, enabled=False):
+                w = vm.float()
+                err = (s_head[:, dims].float() - t[:, dims]).pow(2).sum(-1)
+                l_servo = (err * w).sum() / w.sum().clamp_min(1.0)       # the valid rows' mean; 0 (in the graph) without
+            with torch.no_grad():
+                td = t[:, dims][vm]
+                n_v = int(td.shape[0])
+                l0 = float(td.pow(2).sum(-1).mean()) if n_v else None
+                lc = float((td - td.mean(0, keepdim=True)).pow(2).sum(-1).mean()) if n_v else None
+            self._servo_out = dict(l_servo=l_servo, l_servo_zero=l0, l_servo_const=lc)
+        if log_now and self.training:
+            self._servo_diag = self._servo14_diag(head, s, s_head, t, g, feat, kap_a, closed, dims)
+        return dict(phi=feat['phi'], shift=s, active=active, closed=closed, cand=cand, target=X.float(), u=u_rot,
+                    dist=feat['dist'], dz=feat['dz'], g=g, valid=vm, kappa=kap_a)
+
+    def _servo14_diag(self, head, s, s_head, t, g, feat, kap_a, closed, dims) -> Dict[str, Optional[float]]:
+        """v14 train-log diagnostics (log steps, no gradient; None where a statistic has no row): servo14_W_norm
+        (|[fc2.W, fc2.b]|_F, 0 at init), servo_theta_deg, servo_shift_rms (the applied shift on the servo dims),
+        servo_valid_frac, servo_closed_frac, servo_closed_cmd_agree (as v13), servo_dist_mean (valid rows), servo_frac_far
+        (the valid rows with dist > SERVO14_FAR = 0.10 m), servo_kappa_mean (the active candidate's kappa on the valid
+        rows: the correspondence-miss risk), and with the target: servo_cos_far / servo_cos_near = the mean cosine between
+        the head's s_xy and the target's xy (normalised units) on the far / near (dist < 0.05 m) valid rows (0 where
+        either is the zero vector: NaN-safe), servo_ratio_far = the mean |s_xy| / |t_xy| on the far rows (|t_xy| > 1e-6);
+        servo_g_far / servo_g_near = the mean gain g on those rows.                                     # FABLE-REVIEW"""
+        with torch.no_grad():
+            B = int(s.shape[0])
+            vm = feat['valid']
+            dist = feat['dist'].float()
+            far, near = vm & (dist > KF.SERVO14_FAR), vm & (dist < KF.SERVO14_NEAR)
+
+            def mean(x, mask):
+                return float(x[mask].float().mean()) if bool(mask.any()) else None
+            fc2 = head.fc2
+            d = dict(servo14_W_norm=float(torch.sqrt(fc2.weight.float().pow(2).sum() + fc2.bias.float().pow(2).sum())),
+                     servo_theta_deg=float(torch.rad2deg(head.theta.detach().float())),
+                     servo_shift_rms=float(s.detach()[:, dims].float().pow(2).mean().sqrt()) if B else 0.0,
+                     servo_valid_frac=float(vm.float().mean()) if B else 0.0,
+                     servo_closed_frac=float(closed.float().mean()) if B else 0.0)
+            cmd = self._grip_cmd
+            if cmd is not None and len(np.asarray(cmd).reshape(-1)) == B and B:
+                c = np.asarray(cmd, np.float64).reshape(-1) > 0
+                d['servo_closed_cmd_agree'] = float(np.mean(c == closed.cpu().numpy()))
+            n_v = int(vm.sum())
+            d.update(servo_dist_mean=mean(dist, vm), servo_frac_far=float(far.sum()) / n_v if n_v else None,
+                     servo_kappa_mean=mean(kap_a.detach(), vm))
+            if t is not None:
+                sxy, txy = s_head.detach()[:, :2].float(), t[:, :2].float()
+                nn_ = sxy.norm(dim=-1) * txy.norm(dim=-1)
+                cos = torch.where(nn_ > 1e-12, (sxy * txy).sum(-1) / nn_.clamp_min(1e-12), torch.zeros_like(nn_))
+                tn = txy.norm(dim=-1)
+                rf = far & (tn > 1e-6)
+                d.update(servo_cos_far=mean(cos, far), servo_cos_near=mean(cos, near),
+                         servo_ratio_far=mean(sxy.norm(dim=-1) / tn.clamp_min(1e-6), rf))
+            g0 = g.detach()[:, 0].float()
+            d.update(servo_g_far=mean(g0, far), servo_g_near=mean(g0, near))
+        return d
+
     def _corr_current(self, receding: dict, kf: dict) -> dict:
         """The current frames (last history frame, raw: with the robot) at corr_input for the views that have explicit
         key frames (no forward for a view without any)."""
@@ -1113,8 +1349,19 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             tr['ksp11_e'] = res['ee'][0].detach().float().cpu().numpy()
             tr['ksp11_e_valid'] = res['ee'][1].detach().cpu().numpy().astype(bool)
         if res.get('servo') is not None:  # v12 Part D: the applied shift (normalised action units) and phi
-            tr['ksp11_servo_shift'] = res['servo']['shift'].detach().float().cpu().numpy()
-            tr['ksp11_servo_phi'] = res['servo']['phi'].detach().float().cpu().numpy()
+            sv = res['servo']
+            tr['ksp11_servo_shift'] = sv['shift'].detach().float().cpu().numpy()
+            if sv.get('target') is not None:   # v14 (brief M10): the metric servo's geometry (no phi: another layout)
+                v = sv['valid'].detach().cpu().numpy().astype(bool)
+                tr['ksp11_servo_target'] = np.where(v[:, None], sv['target'].detach().float().cpu().numpy(),
+                                                    np.nan).astype(np.float32)
+                tr['ksp11_servo_u'] = sv['u'].detach().float().cpu().numpy()
+                tr['ksp11_servo_dist'] = np.where(v, sv['dist'].detach().float().cpu().numpy(), np.nan).astype(np.float32)
+                tr['ksp11_servo_dz'] = np.where(v, sv['dz'].detach().float().cpu().numpy(), np.nan).astype(np.float32)
+                tr['ksp11_servo_g'] = sv['g'].detach().float().cpu().numpy()
+                tr['ksp11_servo_valid'] = v
+            else:
+                tr['ksp11_servo_phi'] = sv['phi'].detach().float().cpu().numpy()
             if res['servo'].get('active') is not None:   # v13: the active key state as a PROMPT candidate index (aligned
                 a = res['servo']['active'].detach().cpu().numpy().astype(np.int64)   # with ksp11_kind; -1 = no candidate:
                 cand = np.asarray(res['servo']['cand'], np.int64)                    # phi's valid flag adds e) + phase
@@ -1314,12 +1561,14 @@ class KSP11Policy(KSP10Policy):
         could not reach the O(1) chunk-mean target within a 2-ep screen; the ksp9 beta_lr_scale precedent). Done on the
         fresh optimizer before any state exists and before BPP's workspace builds the LR scheduler (LambdaLR scales every
         group's initial_lr, so warm-up / cosine apply to the servo groups too). servo_lr_scale 1 = BPP's optimizer exactly;
-        with the v13 servo off the key is ignored.                                                        # FABLE-REVIEW"""
+        with the v13 servo off the key is ignored. v14 (brief M10): the same for the v14 head (ksp11_slow.servo14.*,
+        theta with the undecayed biases).                                                                # FABLE-REVIEW"""
         opt = super().get_optimizer(lr=lr, weight_decay=weight_decay, **kwargs)
         enc = self.obs_encoder
         scale = float(self.ksp11_train_cfg.get('servo_lr_scale', C.DEFAULT_TRAIN11['servo_lr_scale']))
-        head = getattr(getattr(enc, 'ksp11_slow', None), 'servo13', None)
-        if scale == 1.0 or not getattr(enc, 'servo13_on', False) or head is None:
+        slow = getattr(enc, 'ksp11_slow', None)
+        head = getattr(slow, 'servo13', None) or getattr(slow, 'servo14', None)
+        if scale == 1.0 or not getattr(enc, 'servo_gated', getattr(enc, 'servo13_on', False)) or head is None:
             return opt
         if any(opt.state):
             raise RuntimeError('ksp11 servo_lr_scale: the optimizer already carries state')
@@ -1337,7 +1586,7 @@ class KSP11Policy(KSP10Policy):
         for wd, ps in sorted(moved.items()):
             opt.add_param_group(dict(params=ps, lr=lr * scale, weight_decay=wd))
         self.ksp11_servo_lr = lr * scale
-        _info_once(self, 'servo_lr', f'ksp11 servo_lr_scale {scale:g}: {len(mine)} servo13 tensors at lr {lr * scale:g} '
+        _info_once(self, 'servo_lr', f'ksp11 servo_lr_scale {scale:g}: {len(mine)} servo head tensors at lr {lr * scale:g} '
                                      f'(base {lr:g}) in {len(moved)} group(s)')
         return opt
 
@@ -1392,7 +1641,8 @@ class KSP11Policy(KSP10Policy):
             raise RuntimeError('ksp11 servo_residual: the U-Net call must pass the timestep positionally')
         out = apply_servo_shift(output, args[1], s, self.noise_scheduler.alphas_cumprod,
                                 self.noise_scheduler.config.prediction_type)
-        if getattr(enc, 'servo13_on', False) and self.training and bool(getattr(enc, '_ksp11_log_step', False)):
+        if getattr(enc, 'servo_gated', getattr(enc, 'servo13_on', False)) and self.training and \
+                bool(getattr(enc, '_ksp11_log_step', False)):
             # v13 diagnostic only (the output above is the M6 hook's): the rms of the correction this call applied in the
             # U-Net's output space (epsilon: coef(t) s, coef up to ~24 at t = 0 for BPP's DDIM) -> servo_eps_rms  # FABLE-REVIEW
             with torch.no_grad():
@@ -1434,7 +1684,10 @@ class KSP11Policy(KSP10Policy):
         if blk.get('src_map') is None and src is not None:
             blk['src_map'] = src
         meta[KF_META] = blk
-        return dict(prompt, metadata=meta)
+        out = dict(prompt, metadata=meta)
+        if getattr(enc, 'servo14_on', False):             # v14: the prompt's RAW ee_pos (this prompt is not normalised yet)
+            out = with_prompt_ee(out)
+        return out
 
     @torch.inference_mode()
     def prompt(self, prompt_dict: Dict):
@@ -1502,8 +1755,10 @@ class KSP11Policy(KSP10Policy):
             return super().predict_action(obs_dict, **kw)
         if need_e:
             enc._ee_raw = ee_raw_of(obs_dict)
-        if getattr(enc, 'servo13_on', False):             # v13: the RAW gripper width of the last obs step (phase)
+        if getattr(enc, 'servo_gated', getattr(enc, 'servo13_on', False)):   # v13 / v14: the RAW gripper width (phase)
             enc._grip_raw = grip_width_of(obs_dict)
+        if getattr(enc, 'servo14_on', False):             # v14: the action normaliser's linear scale (raw -> normalised)
+            enc._act_scale = self._servo_action_scale()
         enc._servo_phi = enc._servo_shift = None          # v12: the shift of THIS call's read only
         try:
             return super().predict_action(obs_dict, **kw)
@@ -1511,6 +1766,7 @@ class KSP11Policy(KSP10Policy):
             enc._ee_raw = None
             enc._grip_raw = None
             enc._servo_phi = enc._servo_shift = None
+            enc._act_scale = None
 
     def _step_log(self, record: Dict) -> None:
         """KSP10Policy logs loss = L_diff; with the auxiliary correspondence loss of this step (corr: learned_aux +
@@ -1535,18 +1791,46 @@ class KSP11Policy(KSP10Policy):
         if sout is not None:
             w = float(self.ksp11_train_cfg.get('servo_weight', C.DEFAULT_TRAIN11['servo_weight']))
             l_servo = sout['l_servo'].detach()
-            record = dict(record, l_servo=l_servo, l_servo_zero=sout['l_servo_zero'],
-                          l_servo_const=sout['l_servo_const'], servo_gain=sout['servo_gain'], servo_weight=w)
+            record = dict(record, l_servo=l_servo, **{k: sout[k] for k in ('l_servo_zero', 'l_servo_const', 'servo_gain')
+                                                       if k in sout}, servo_weight=w)   # v14: no servo_gain
             if w > 0.0:
                 record['loss'] = record['loss'] + w * l_servo
         enc = self.obs_encoder
-        if getattr(enc, 'servo13_on', False) and getattr(enc, 'servo_apply', 'output') == 'input':
+        if (getattr(enc, 'servo_gated', getattr(enc, 'servo13_on', False))
+                and getattr(enc, 'servo_apply', 'output') == 'input'):
             record = dict(record, servo_eps_rms=None)   # the output-space correction exists under servo_apply output only
         else:
             eps = getattr(enc, '_servo_eps', None)      # v13: the output hook's output-space shift (diag)
             if eps is not None:
                 record = dict(record, servo_eps_rms=eps)
         super()._step_log(record)
+
+    def _servo_action_scale(self) -> Optional[torch.Tensor]:
+        """v14: the action normaliser's per-dim LINEAR coefficient (A,) float32 on the policy's device = N(1) - N(0)
+        (BPP's LinearNormalizer: N(x) = x scale + offset -> exactly scale, whatever the parametrisation), checked to be
+        per-dim affine on a second probe r = (1, 2, .., A): N(r) - N(0) = coefficient * r (ValueError otherwise - the shift
+        could not be carried from raw into normalised units). Logged once (dims 0-2 and their offsets). A policy without a
+        fitted 'action' field (tests) -> None = scale 1 (warned once).                                  # FABLE-REVIEW"""
+        A = int(self.obs_encoder.action_dim)
+        try:
+            f = self.normalizer['action']
+        except Exception as exc:                  # noqa: BLE001 - only the field lookup (an unfitted normaliser)
+            _warn_once(self, 'servo_scale_none', f'ksp11 servo v14: no action normaliser ({type(exc).__name__}: {exc}): '
+                                                 'the servo shift is taken as already normalised (scale 1)')
+            return None
+        with torch.no_grad():
+            dev = self.device
+            z, o = torch.zeros(1, A, device=dev), torch.ones(1, A, device=dev)
+            n0 = f.normalize(z).double().reshape(-1)
+            lin = f.normalize(o).double().reshape(-1) - n0
+            r = torch.arange(1, A + 1, device=dev, dtype=torch.float32).reshape(1, A)
+            got = f.normalize(r).double().reshape(-1) - n0
+            if int(lin.numel()) != A or not torch.allclose(got, lin * r.double().reshape(-1), rtol=1e-4, atol=1e-5):
+                raise ValueError("ksp11 servo v14: normalizer['action'] is not a per-dim affine map (x scale + offset): "
+                                 f'N(1) - N(0) = {lin.tolist()}, N(r) - N(0) = {got.tolist()}')
+        _info_once(self, 'servo_scale', f'ksp11 servo v14: action normaliser scale dims 0-2 '
+                                        f'{[round(float(x), 5) for x in lin[:3]]}, offset {[round(float(x), 5) for x in n0[:3]]}')
+        return lin.float()
 
     def _servo13_target(self, batch) -> torch.Tensor:
         """v13 L_servo target (B, A) float32, no gradient: the mean over the action horizon of the SAME normalised action
@@ -1568,6 +1852,7 @@ class KSP11Policy(KSP10Policy):
         rows = None
         ee_rows = ee_raw = None
         grip = grip_cmd = target = None
+        act_scale = None
         if enc.slow:
             c = self.ksp9_train_cfg
             nxt = (self._ksp_step_host if self._ksp_step_host is not None else int(self.ksp_step.item())) + 1
@@ -1581,14 +1866,17 @@ class KSP11Policy(KSP10Policy):
             if getattr(enc, 'need_e', enc.readout_offset):   # v11.2: the label rows (training with labels) + the raw
                 ee_rows = self._ee_label_rows(batch)          # ee_pos; v13: also for the servo (readout_offset off)
                 ee_raw = ee_raw_of(batch['obs'])
-            if getattr(enc, 'servo13_on', False):             # v13: the raw gripper width (phase), the L_servo target
-                grip = grip_width_of(batch['obs'])
+            if getattr(enc, 'servo_gated', getattr(enc, 'servo13_on', False)):   # v13 / v14: the raw gripper width
+                grip = grip_width_of(batch['obs'])                                # (phase), the L_servo target
                 if grip is None:
-                    raise ValueError(f'ksp11 servo_version v13: the batch obs has no {GRIP_KEY!r} (the gripper phase)')
+                    raise ValueError(f'ksp11 servo_version {enc.servo_version}: the batch obs has no {GRIP_KEY!r} (the '
+                                     'gripper phase)')
                 target = self._servo13_target(batch)
                 a = batch['action']                           # the raw gripper command of the first action step (diag)
                 grip_cmd = (a[:, 0, -1].detach().double().cpu().numpy() if torch.is_tensor(a)
                             else np.asarray(a, np.float64)[:, 0, -1])
+            if getattr(enc, 'servo14_on', False):             # v14: the action normaliser's linear scale
+                act_scale = self._servo_action_scale()
         if any(str(k).startswith(CORR_ROW_PREFIX) for k in batch):        # labels never reach BPP  # FABLE-REVIEW
             batch = {k: v for k, v in batch.items() if not str(k).startswith(CORR_ROW_PREFIX)}
         if any(str(k).startswith(EE_ROW_PREFIX) for k in batch):          # v11.2: nor the end-effector rows
@@ -1602,6 +1890,8 @@ class KSP11Policy(KSP10Policy):
         # v13: the phase / target / command of this call only (None with servo_version v12 / servo off)
         enc._grip_raw, enc._grip_cmd, enc._servo_target = grip, grip_cmd, target
         enc._servo_out = enc._servo_eps = None
+        if getattr(enc, 'servo14_on', False):
+            enc._act_scale = act_scale
         try:
             loss = super().compute_loss(batch)
         finally:
@@ -1611,6 +1901,8 @@ class KSP11Policy(KSP10Policy):
             enc._servo_phi = enc._servo_shift = None
             enc._grip_raw = enc._grip_cmd = enc._servo_target = None
             enc._servo_eps = None
+            if getattr(enc, 'servo14_on', False):
+                enc._act_scale = None
         out, enc._corr_out = enc._corr_out, None
         if out is not None:                           # spec §2.9: L = L_diff + lambda_corr L_corr (eval too)  # FABLE-REVIEW
             loss = loss + float(self.ksp11_train_cfg.get('corr_weight', C.DEFAULT_TRAIN11['corr_weight'])) * out['l_corr']

@@ -64,6 +64,12 @@ v13 (brief M7; docs/collaboration/design/v13_servo_design.md §3; every switch a
                     matcher / tokenizer / gate parameters in the graph by 0 x (_matcher_off_touch; needs z_source off).
                     servo_apply input (Fable 2026-10-30): servo_input_shift = the U-Net input x_t - sqrt(abar_t) s for the
                     policy's forward PRE-hook (residual diffusion; apply_servo_shift is not used in that mode).
+v14 (brief M10; every default = v13 exactly). servo_version v14: ServoHead14 (phi 5 -> 32 -> n_out, zero last layer, a
+                    private-generator first layer, one rotation theta) as SlowPathway.servo14; the agentview next pointer
+                    and the explicit-path build as v13 (servo_gated); the geometry the encoder runs per call: corr_to_px
+                    (m_soft -> the camera frame's pixel), backproject_plane (-> the world point on the plane Z = z, the 2 x 2
+                    system in float64), servo_features_v14 (phi, the direction u, dist, dz), servo_shift_v14 (g R(theta) u
+                    on the servo dims, times the action normaliser's scale; zero elsewhere).
 Reference reading (structure only, no code copied): LoFTR `LoFTREncoderLayer` / dual-softmax coarse matching
 (zju3dv/LoFTR src/loftr/loftr_module/transformer.py, src/loftr/utils/coarse_matching.py); open-flamingo
 `PerceiverResampler` (open_flamingo/src/helpers.py); BLIP-2 Q-Former (salesforce/LAVIS lavis/models/blip2_models).
@@ -107,6 +113,8 @@ GATE_SEED_SALT = 0x6A7E12                        # v12: private generator seed =
 SERVO13_PHI_DIM = KF.SERVO13_PHI_DIM             # v13 Part D: [u_x, u_y, |d|, kappa, valid, grip_closed]
 SERVO13_HIDDEN = KF.SERVO13_HIDDEN               # v13: the servo head's hidden width
 SERVO13_SEED_SALT = 0x5E4D13                     # v13: private generator of the servo head's first layer  # FABLE-REVIEW
+SERVO14_PHI_DIM = KF.SERVO14_PHI_DIM             # v14: [min(dist, 0.6), clamp(dz, +-0.6), kappa_a, valid, grip_closed]
+SERVO14_SEED_SALT = 0x5E4D14                     # v14: private generator of the gain head's first layer   # FABLE-REVIEW
 
 
 def fourier2d(m: torch.Tensor, freqs=FOURIER_FREQS) -> torch.Tensor:
@@ -714,6 +722,155 @@ class ServoHead13(nn.Module):
             return F.linear(h, self.fc2.weight.float(), self.fc2.bias.float())
 
 
+# ------------------------------------------------------------------------------------------------ v14 (brief M10)
+def corr_to_px(m: torch.Tensor, *, side: int, off: int, src: int, model: int) -> torch.Tensor:
+    """v14 (torch twin of spatial.corr_to_px, the exact inverse of spatial.ee_coords): normalised corr coordinates m (...,
+    2) -> the pixel (..., 2) float64 of the upright `src` frame, px = (m side + off) src / model with (side, off) =
+    spatial.center_crop_box(model, crop_size=corr_crop). Differentiable (the graph through m_soft is kept)."""
+    return (m.to(torch.float64) * float(side) + float(off)) * (float(src) / float(model))
+
+
+def backproject_plane(px: torch.Tensor, z, P, ref: Optional[torch.Tensor] = None, *,
+                      max_dist: float = KF.SERVO14_MAX_DIST, det_eps: float = KF.SERVO14_DET_EPS):
+    """v14 (torch twin of keyframes.backproject_np = spatial.backproject_plane): px (B, 2) pixels of the camera P's upright
+    frame (the graph to m_soft kept), z (B,) plane heights (data), P (4, 4) / (3, 4) numpy or tensor, ref (B, 3) or None
+    (the end effector: farther than max_dist -> invalid) -> (X (B, 3) float64 on the plane Z = z, valid (B,) bool). The
+    2 x 2 system by Cramer's rule in float64 (autocast off). Invalid rows (a non-finite pixel / height, |det| < det_eps,
+    behind the camera, too far, a non-finite ref) are 0 - not NaN - and the singular rows divide by 1, so no inf / NaN
+    ever enters the backward pass.                                                                    # FABLE-REVIEW"""
+    dev = px.device
+    B = int(px.shape[0])
+    with torch.autocast(device_type=dev.type, enabled=False):
+        p = px.to(torch.float64).reshape(B, 2)
+        M = (P.to(device=dev, dtype=torch.float64) if torch.is_tensor(P)
+             else torch.as_tensor(np.asarray(P, np.float64), device=dev))
+        if tuple(M.shape) not in ((4, 4), (3, 4)):
+            raise ValueError(f'camera matrix must be (4, 4) or (3, 4), got {tuple(M.shape)}')
+        zz = torch.as_tensor(z, device=dev).to(torch.float64).reshape(-1)
+        if int(zz.numel()) == 1:
+            zz = zz.expand(B)
+        ok = torch.isfinite(p).all(-1) & torch.isfinite(zz)
+        p = torch.where(ok[:, None], p, torch.zeros_like(p))
+        zz = torch.where(ok, zz, torch.zeros_like(zz))
+        r0, r1, r2 = M[0], M[1], M[2]
+        u, v = p[:, 0], p[:, 1]
+        a11, a12 = r0[0] - u * r2[0], r0[1] - u * r2[1]
+        a21, a22 = r1[0] - v * r2[0], r1[1] - v * r2[1]
+        b1 = u * (r2[2] * zz + r2[3]) - (r0[2] * zz + r0[3])
+        b2 = v * (r2[2] * zz + r2[3]) - (r1[2] * zz + r1[3])
+        det = a11 * a22 - a12 * a21
+        ok = ok & (det.abs() >= float(det_eps))
+        det = torch.where(ok, det, torch.ones_like(det))
+        X = torch.stack([(b1 * a22 - a12 * b2) / det, (a11 * b2 - b1 * a21) / det, zz], -1)
+        with torch.no_grad():
+            ok = ok & ((r2[0] * X[:, 0] + r2[1] * X[:, 1] + r2[2] * zz + r2[3]) > 0)
+            if ref is not None:
+                r = torch.as_tensor(ref, device=dev).to(torch.float64).reshape(B, 3)
+                rok = torch.isfinite(r).all(-1)
+                r = torch.where(rok[:, None], r, torch.zeros_like(r))
+                ok = ok & rok & ((X - r).norm(dim=-1) <= float(max_dist))
+        return torch.where(ok[:, None], X, torch.zeros_like(X)), ok
+
+
+def servo_features_v14(X_target: torch.Tensor, ee: torch.Tensor, kappa_a: torch.Tensor, valid: torch.Tensor,
+                       closed: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+    """v14 phi (numpy twin keyframes.servo_features_v14_np): X_target (B, 3) the target point (world, m; the graph to
+    m_soft kept), ee (B, 3) the RAW proprioceptive end effector (data), kappa_a (B,) the active candidate's kappa (not
+    detached), valid (B,), closed (B,) or None -> dict(phi (B, 5) float32 = [min(dist, 0.6), clamp(dz, -0.6, 0.6),
+    kappa_a, valid, grip_closed], u (B, 2), dist (B,), dz (B,) float32, valid (B,) bool). d = X_target - ee in float64,
+    dist = sqrt(|d_xy|^2 + 1e-12), u = d_xy / sqrt(|d_xy|^2 + SERVO_UNIT_EPS^2) (bounded gradient at the target), dz =
+    d_z; a row that is not valid (or non-finite) has phi [0, 0, 0, 0, grip_closed], u = 0, dist = dz = 0 (both terms zeroed
+    BEFORE the difference: no NaN into the gradient)."""
+    dev = X_target.device
+    B = int(X_target.shape[0])
+    with torch.autocast(device_type=dev.type, enabled=False):
+        X = X_target.to(torch.float64).reshape(B, 3)
+        e = torch.as_tensor(ee, device=dev).to(torch.float64).reshape(B, 3)
+        v = (torch.as_tensor(valid, device=dev).bool().reshape(B) & torch.isfinite(X).all(-1)
+             & torch.isfinite(e).all(-1))
+        vf = v.to(torch.float64)
+        d = (torch.where(v[:, None], X, torch.zeros_like(X)) - torch.where(v[:, None], e, torch.zeros_like(e))) * vf[:, None]
+        n2 = (d[:, :2] * d[:, :2]).sum(-1)
+        dist = torch.sqrt(n2 + 1e-12) * vf
+        u = d[:, :2] / torch.sqrt(n2 + KF.SERVO_UNIT_EPS ** 2)[:, None]
+        dz = d[:, 2]
+        cl = (torch.zeros(B, device=dev, dtype=torch.float64) if closed is None
+              else torch.as_tensor(closed, device=dev).to(torch.float64).reshape(B))
+        kap = kappa_a.to(torch.float64).reshape(B) * vf
+        phi = torch.stack([dist.clamp(max=KF.SERVO14_DIST_CAP), dz.clamp(-KF.SERVO14_DZ_CAP, KF.SERVO14_DZ_CAP), kap,
+                           vf, cl], -1)
+        return dict(phi=phi.float(), u=u.float(), dist=dist.float(), dz=dz.float(), valid=v)
+
+
+class ServoHead14(nn.Module):
+    """v14 gain head (brief M10) under ksp11_slow.servo14 (state-dict keys fc1.weight, fc1.bias, fc2.weight, fc2.bias,
+    theta; v13's servo13.* / v12's servo.W.* do not exist under v14): g = fc2(GELU(fc1 phi)) (phi 5 -> 32 -> n_out:
+    servo_dims xy 1 = [g], xyz 2 = [g, s_z_raw]). fc2 (weight and bias) zero at init (s = 0 exactly at step 0); fc1 =
+    nn.Linear's default U(+-1 / sqrt(5)) from a PRIVATE generator (initial_seed + SERVO14_SEED_SALT; skip_init: the
+    global RNG stream - every module built after it, the U-Net included - is unchanged), as ServoHead13. theta: ONE
+    scalar (rad), zero-init, rotating u in the xy plane (rotate) - servo_rot learned: a parameter (0-dim: undecayed in
+    the encoder's groups), off: a zero buffer (R = I exactly; the same state-dict keys).                # FABLE-REVIEW"""
+
+    def __init__(self, n_out: int, hidden: int = KF.SERVO14_HIDDEN, rot: str = 'learned',
+                 phi_dim: int = KF.SERVO14_PHI_DIM):
+        super().__init__()
+        if rot not in ('learned', 'off'):
+            raise ValueError(f'servo_rot must be learned | off, got {rot!r}')
+        self.phi_dim, self.n_out, self.hidden, self.rot = int(phi_dim), int(n_out), int(hidden), str(rot)
+        self.fc1 = torch.nn.utils.skip_init(nn.Linear, self.phi_dim, self.hidden)
+        self.fc2 = torch.nn.utils.skip_init(nn.Linear, self.hidden, self.n_out)
+        gen = torch.Generator().manual_seed((int(torch.initial_seed()) + SERVO14_SEED_SALT) % (2 ** 63))
+        bound = 1.0 / math.sqrt(self.phi_dim)
+        with torch.no_grad():
+            self.fc1.weight.copy_((torch.rand(tuple(self.fc1.weight.shape), generator=gen) * 2.0 - 1.0) * bound)
+            self.fc1.bias.copy_((torch.rand(tuple(self.fc1.bias.shape), generator=gen) * 2.0 - 1.0) * bound)
+            self.fc2.weight.zero_()
+            self.fc2.bias.zero_()
+        if self.rot == 'learned':
+            self.theta = nn.Parameter(torch.zeros(()))
+        else:
+            self.register_buffer('theta', torch.zeros(()))
+
+    def forward(self, phi: torch.Tensor) -> torch.Tensor:
+        """phi (B, 5) -> the head's outputs (B, n_out) float32 (autocast off)."""
+        with torch.autocast(device_type=phi.device.type, enabled=False):
+            h = F.gelu(F.linear(phi.float(), self.fc1.weight.float(), self.fc1.bias.float()))
+            return F.linear(h, self.fc2.weight.float(), self.fc2.bias.float())
+
+    def rotate(self, u: torch.Tensor) -> torch.Tensor:
+        """R(theta) u (B, 2) float32 (numpy twin keyframes.servo_rotate_np; theta = 0 -> u exactly)."""
+        with torch.autocast(device_type=u.device.type, enabled=False):
+            c, s = torch.cos(self.theta.float()), torch.sin(self.theta.float())
+            u = u.float()
+            return torch.stack([c * u[:, 0] - s * u[:, 1], s * u[:, 0] + c * u[:, 1]], -1)
+
+
+def servo_shift_v14(g: torch.Tensor, u_rot: torch.Tensor, scale: Optional[torch.Tensor], valid: torch.Tensor,
+                    dims: str, action_dim: int) -> torch.Tensor:
+    """v14 (numpy twin keyframes.servo_shift_v14_np): the head's outputs g (B, n_out), u_rot (B, 2) = R(theta) u, scale
+    (A,) the action normaliser's linear scale or None (1), valid (B,) -> s (B, action_dim) float32 in NORMALISED action
+    units: s_xy = g_0 R(theta) u * scale[0:2] (RAW action units times the normaliser's scale: BPP's LinearNormalizer
+    x_n = x scale + offset, so a raw shift moves the normalised action by shift x scale), xyz: s_z = g_1 scale[2];
+    every other dim (rot6d 3-8, gripper 9) exactly 0 (not in the graph); invalid rows 0 (still in the graph)."""
+    B, A = int(g.shape[0]), int(action_dim)
+    if dims not in KF.SERVO_DIMS or A < len(KF.SERVO_DIMS[dims]):
+        raise ValueError(f'servo_dims {dims!r} for action_dim {A}')
+    if tuple(g.shape) != (B, KF.SERVO14_N_OUT[dims]):
+        raise ValueError(f'servo_dims {dims!r} needs g (B, {KF.SERVO14_N_OUT[dims]}), got {tuple(g.shape)}')
+    dev = g.device
+    with torch.autocast(device_type=dev.type, enabled=False):
+        sc = (torch.ones(A, device=dev) if scale is None
+              else torch.as_tensor(scale, device=dev).float().reshape(-1))
+        if int(sc.numel()) != A:
+            raise ValueError(f'servo: an action scale of {int(sc.numel())} dims for action_dim {A}')
+        cols = [g[:, :1].float() * u_rot.float() * sc[:2]]                          # dims 0-1
+        if A > 2:
+            cols.append(g[:, 1:2].float() * sc[2:3] if dims == 'xyz' else g.new_zeros(B, 1).float())   # dim 2
+        if A > 3:
+            cols.append(g.new_zeros(B, A - 3).float())                               # rot6d 3-8, gripper 9: never
+        return torch.cat(cols, 1) * torch.as_tensor(valid, device=dev).float().reshape(B, 1)
+
+
 class DualSoftmaxReadout(nn.Module):
     def __init__(self, d_out: int, *, tau0: float = 0.1, alpha0: float = 2.0, beta0: float = 0.0,
                  footprint: bool = True, n_kinds: int = N_KINDS):
@@ -1029,6 +1186,9 @@ class SlowPathway(nn.Module):
         self.matcher_on = C.matcher_enabled(cfg)
         self.servo_version = C.servo_version(cfg)
         self.servo13_on = C.servo13_enabled(cfg)
+        # v14 (brief M10): plain attributes as well (servo_version v12 / v13: both False, nothing else changes)
+        self.servo14_on = C.servo14_enabled(cfg)
+        self.servo_gated = C.servo_gated_enabled(cfg)          # v13 | v14: the phase-gated heads share the next pointer
         if self.kf_select not in ('argmax', 'next'):
             raise ValueError(f'kf_select must be argmax | next, got {self.kf_select!r}')
         if not self.matcher_on and C.z_source(cfg) != 'off':
@@ -1050,7 +1210,7 @@ class SlowPathway(nn.Module):
                                     hard_thr=float(cfg['corr_hard_thr']),
                                     gate_input=cfg['readout_gate_input'] == 'on', heads=H,
                                     offset=cfg.get('readout_offset', 'off') == 'on')         # v11.2 (spec §2.10 (a))
-                     if ((self.explicit or self.servo13_on) and not self.v110) else None)
+                     if ((self.explicit or self.servo_gated) and not self.v110) else None)
         self.perceiver = PerceiverReadout(int(cfg['perceiver_queries']), int(cfg['perceiver_layers']), self.d_model,
                                           dm, heads=perceiver_heads, dropout=dropout)
         # v11.3 (brief M4): a plain attribute (no module / parameter / buffer: the state dict is the v11.2 one)
@@ -1071,13 +1231,18 @@ class SlowPathway(nn.Module):
         # v12 Part D (brief M6): the servo head, built last and without a random draw (servo off: no module at all)
         # v13 (brief M7): servo_version v13 builds ServoHead13 at ksp11_slow.servo13 INSTEAD (its first layer drawn from a
         # private generator: the global RNG stream stays the servo-off one); servo stays None there
+        # v14 (brief M10): servo_version v14 builds ServoHead14 at ksp11_slow.servo14 instead (the same private-generator
+        # rule; n_out by servo_dims); servo / servo13 stay None there
         self.servo = None
         self.servo13 = None
+        self.servo14 = None
         if C.servo_enabled(cfg):
             if action_dim is None:
                 raise ValueError('servo_residual on needs the action dim (SlowPathway(..., action_dim=))')
             if self.servo13_on:
                 self.servo13 = ServoHead13(SERVO13_PHI_DIM, int(action_dim))
+            elif self.servo14_on:
+                self.servo14 = ServoHead14(KF.SERVO14_N_OUT[C.servo_dims(cfg)], rot=C.servo_rot(cfg))
             else:
                 self.servo = ServoHead(SERVO_PHI_DIM, int(action_dim))
 
@@ -1166,8 +1331,8 @@ class SlowPathway(nn.Module):
         """v13: the world coordinates p_c (k + rho) of a corr view's candidates: kf['p'] (C,) at cv['cand']."""
         p = kf.get('p')
         if p is None:
-            raise ValueError("ksp11 kf_select next / servo_version v13: the compiled prompt side has no candidate world "
-                             "coordinates kf['p'] (KSP11ObsEncoder._compile_keyframes sets them)")
+            raise ValueError("ksp11 kf_select next / servo_version v13 | v14: the compiled prompt side has no candidate "
+                             "world coordinates kf['p'] (KSP11ObsEncoder._compile_keyframes sets them)")
         return np.asarray(p, np.float64).reshape(-1)[np.asarray(cv['cand'], np.int64)]
 
     def _corr_slots(self, kf: dict, v: int, key: str, cur_corr, B: int, ref: torch.Tensor, timed, ee=None, p_t=None):
@@ -1186,7 +1351,7 @@ class SlowPathway(nn.Module):
                                corr_pos=None if cv is None else cv['pos'])
         g_v = kf['g'][cv['cand_t']]
         e, e_valid = (None, None) if ee is None else ee
-        need_next = self.kf_select == 'next' or (self.servo13 is not None and v == 0)
+        need_next = self.kf_select == 'next' or ((self.servo13 is not None or self.servo14 is not None) and v == 0)
         p_c = self._cand_p(kf, cv) if need_next else None
         chosen_next = None
         with timed('corr'):
@@ -1200,7 +1365,7 @@ class SlowPathway(nn.Module):
             else:                                       # v11: the argmax rule (sel_w only for the servo's phi)
                 slots, valid, chosen = select_explicit(cv['kinds'], out['kappa'], g_v, out['r'])
                 sel_w = selection_weights(chosen, int(cv['C'])) if self.servo is not None else None
-            if need_next and chosen_next is None:       # v13 servo under kf_select argmax: its own next pointer
+            if need_next and chosen_next is None:       # v13 / v14 servo under kf_select argmax: its own next pointer
                 chosen_next = next_choice(cv['kinds'], out['kappa'], p_c, p_t)
             # every correspondence parameter stays in the graph even when no slot selects a candidate (DDP)
             slots = slots + out['r'].sum() * 0.0
@@ -1296,4 +1461,5 @@ __all__ = ['N_KINDS', 'OFFSET_DIM', 'fourier2d', 'offset_features', 'max_normali
            'servo_coef', 'apply_servo_shift', 'SERVO_PHI_DIM', 'GATE_INIT_STD', 'DualSoftmaxReadout', 'omega_from_footprint', 'dual_softmax_q', 'corr_stats',
            'CorrAdapter', 'Correspondence', 'PerceiverReadout', 'SlowPathway',
            'next_choice', 'select_explicit_next', 'servo_active', 'servo_features_v13', 'ServoHead13', 'SERVO13_PHI_DIM',
-           'SERVO13_HIDDEN', 'servo_input_shift']
+           'SERVO13_HIDDEN', 'servo_input_shift', 'corr_to_px', 'backproject_plane', 'servo_features_v14', 'ServoHead14',
+           'servo_shift_v14', 'SERVO14_PHI_DIM']
