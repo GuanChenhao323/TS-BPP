@@ -49,3 +49,28 @@ Outputs: `$AUD/k14_servo_geom{_smoke,,_zevent}/servo_geom.json`.
 - **Screen F14 is NOT launched.** The gate says "Go if the far bins reach ≥ 0.6". Under the policy's z_c = chunk rule it reads 0.578 (`marginal`); under z_c = event it reads 0.667 (`go`).
 - **Question:** launch F14 as configured (chunk z_c), or switch the policy's z_c to the event height first (a method change: yours)?
 - Storage: `runs/` is at 360 GB. The F13 pair grew ~61 GB to its epoch-2 save, so two runs from 360 would hit the 400 GB guard. Before launch I need ≈ 40 GB freed. I am asking the PI which items to delete (candidates: the F13 pair's training_state / epoch-1 EMA / latest, keeping both epoch-2 EMAs; the finished Combination-13 pair's training_state).
+
+## 5. DDP smoke under the chunk z_c rule (Phase 1l step 4; 2 GPUs each, stopped by PID at step 301 / 311)
+All checks pass, except z_c, which this rule does not test:
+- No unused-parameter error. `validate_optimizer_parameters` raised nothing. No prompt-`ee_pos` vs `ee_pos_chunks` ValueError (1e-3 check).
+- The Traceback in `train.out` is only the launcher's, from my PID stop.
+- `warm_start.json`, against `k13F_v13`: missing += exactly `servo14.{fc1.weight, fc1.bias, fc2.weight, fc2.bias, theta}`; − the 4 `servo13` keys; unexpected [].
+- Normaliser line: `ksp11 servo v14: action normaliser scale dims 0-2 [1.06667 ×3], offset 0`. This equals `normalizer.params_dict.action.scale[:3]` = 1.0667 in the init checkpoint.
+- **Step 0**: `l_servo` = `l_servo_zero` (v14 0.07465 / 0.07465; v14z 0.21458 / 0.21458). W_norm 0, θ 0.
+
+| step | run | l_servo | l_servo_zero | l_servo_const | W_norm | θ° | valid | closed | dist m | cos_far | ratio_far | κ |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | v14 | 0.0747 | 0.0747 | 0.0730 | 0 | 0 | 1.00 | 0.44 | 0.122 | — | — | 0.119 |
+| 151 | v14 | 0.1691 | 0.1696 | 0.1657 | 0.0014 | 0.003 | 1.00 | 0.28 | 0.115 | 0.31 | 0.020 | 0.136 |
+| 301 | v14 | 0.1235 | 0.1250 | 0.1167 | 0.0044 | 0.015 | 1.00 | 0.50 | 0.138 | 0.70 | 0.161 | 0.067 |
+| 1 | v14z | 0.2146 | 0.2146 | 0.2049 | 0 | 0 | 1.00 | 0.44 | 0.122 | — | — | 0.119 |
+| 161 | v14z | 0.2269 | 0.2275 | 0.2223 | 0.0021 | 0.004 | 1.00 | 0.43 | 0.153 | 0.45 | 0.059 | 0.067 |
+| 311 | v14z | 0.1113 | 0.1120 | 0.0981 | 0.0061 | 0.014 | 1.00 | 0.52 | 0.130 | 0.23 | 0.039 | 0.043 |
+
+- `servo_valid_frac` 1.00 throughout. `servo_closed_frac` 0.28–0.54; one batch at 0.28, the rest are in 0.3–0.6. `servo_closed_cmd_agree` 0.85–0.96.
+- `servo_dist_mean` 0.08–0.19 m, which is plausible.
+- `l_servo_zero` (servo dims only) is 0.04–0.29 (v14) / 0.10–0.24 (v14z). That is in the expected 0.1–0.5 range, not ≈ 3 as in F13, so risk (d) is OK.
+- After 300 steps, `l_servo` < `l_servo_zero` in every logged batch, and W_norm grows monotonically. The gain is still tiny (g ≈ 0.005, ratio_far ≤ 0.36), as a zero-init head at step 300 should be.
+- `servo_cos_far` is noisy per batch: −0.22 to 0.70 (v14) and 0.23 to 0.69 (v14z).
+- The smoke dirs `k14_smoke_v14{,z}` are scratch: no checkpoints, to be deleted after the M11 re-smoke.
+- Waiting for the M11 merge (`servo_z_at: event`). F14 stays on HOLD. Storage waits for the PI.
