@@ -26,3 +26,16 @@ Runbook 1164a42 (Fable 00:30 PDT). Milestones are appended below as they happen.
   - First a 2-trial smoke on GPU 3, right after the n_envs-1 jobs.
   - The 3 cells run after the 7-ep oracle cells (priority) on GPUs 0–2, one process each. GPUs 4–7 are untouched.
 - **Offline**: median |X − obj_now|_xy (body position; ≈ 2 cm semantic-point caveat) over far (`dist` > 0.10 m) / near rows per scene and variant; κ_a; the wrong-mode fraction; the K15 train-row reference (2.7 cm, 1.2 %).
+
+## 1. Smoke (08:06–08:10 UTC, GPU 3, clean, turn on stove → bowl on stove, 2 trials): the probe is the policy's own computation
+
+- 0 probe warnings, 2 / 2 successes.
+- 46 probe lines for 46 encoder calls; per trial the call count equals the npz `ksp11_t` length (23 / 23).
+- **Check:** the shipped X logged by the probe equals the trace's `ksp11_servo_target` to **5e-6 m** on every call. The probe's `learned_soft` equals the shipped X **exactly** on every valid row (servo_point soft). The recomputation path is the policy's.
+- Camera / corr settings logged once:
+  - crop box (212, 6), `corr_camera_size` 256, `corr_model_px` 224, `corr_input` 224;
+  - τ 0.05, α 8, ω soft, mode `learned_aux`, `servo_point` soft;
+  - corr grid 14 × 14.
+- A first look at one call (not a result): κ_a learned 0.008 vs frozen 0.064, and the frozen point lands in a different place than the learned one. The numbers come from the 3 cells.
+- Analysis script `k7/k11/k16/k16_an.py`, tested on the smoke files. It gives, per scene × variant: the median |X − obj_now| over far / near / all rows, κ_a, and the wrong-mode fraction (hard point > 2 patch spans of the 14-grid from the target's projected pixel, using the logged `corr_camera`). It reports both the first-close-at-target subset (as F15 §5g) and all trials.
+- The 3 cells start after the 7-ep oracle cells (≈ 09:30 UTC).
