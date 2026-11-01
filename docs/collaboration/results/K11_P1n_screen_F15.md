@@ -328,3 +328,96 @@ Wave 2 started at 02:09 UTC on GPUs 0–3 (alongside the foreign process); no Tr
   - The 4 n_envs-1 cells are launched after that by your 3 h rule (all 10 tasks, or the 5 best L2 rel 8 cm tasks), on GPUs 0–3 once A's wave 4 is done.
   - The comparison for the ee-shift pair is A's wave-3 `reloc_0.08_rel` and L2's 20.8.
 - ETA: A's wave 2 ends ≈ 03:40 UTC, wave 3 ≈ 05:10, so the ee-shift pair runs ≈ 05:10–06:40 UTC.
+
+## 5f. A's full evals + failure geometry + eval-time where check (A done 06:40 UTC)
+
+| cell | A | L2 twin | A − L2 |
+|---|---|---|---|
+| clean | 59.6 | 61.6 | −2.0 |
+| ind 5 / 8 / 10 cm | 34.2 / 12.2 / 6.8 | 35.0 / 12.0 / 5.2 | −0.8 / +0.2 / +1.6 |
+| rel 5 / 8 / 10 cm | 38.0 / 21.0 / 15.0 | 41.4 / 20.8 / 13.6 | −3.4 / +0.2 / +1.4 |
+| P2 8 cm | 25.2 | 21.2 | +4.0 |
+| pause_long | 55.0 | 60.2 | −5.2 |
+| knockout corr / where / R (clean) | 58.2 / 52.8 / 57.2 | — | vs clean −1.4 / −6.8 / −2.4 |
+
+- **10 cm**: ind +1.6, rel +1.4. Neither is ≥ L2 + 5. The verdict is unchanged.
+- **Clean knockouts sit inside the 6-point noise floor (§4b)**, except knockout where (−6.8, at the floor).
+- Script: `k7/k11/k16/f16_geom.py` → `f16_geom.json` (the K14 rules; first close = first executed close command).
+
+**First-close split** (n trials; median c_p; −1 = went to the prompt's position, 0 = reached the object):
+
+| class | A 8 cm ind | L2 8 cm ind | A 8 cm rel | L2 8 cm rel |
+|---|---|---|---|---|
+| near target, success | 45 (−0.12) | 45 (−0.04) | 85 (−0.12) | 87 (−0.14) |
+| near, failure, grasped | 161 (−0.13) | 168 (−0.14) | 184 (−0.25) | 173 (−0.24) |
+| near, failure, never grasped | 101 (−0.43) | 103 (−0.41) | 105 (−0.49) | 116 (−0.44) |
+| elsewhere, failure: wrong object / no progress | 24 | 21 | 13 | 10 |
+| elsewhere, failure: other object first, then stage progress | 73 | 78 | 49 | 63 |
+| elsewhere, failure: no grasp at all | 67 | 57 | 22 | 18 |
+| elsewhere: relocated object grasped later (failure / success) | 13 / 15 | 13 / 15 | 22 / 18 | 16 / 17 |
+
+**A's failure geometry is the twin's**, class by class, within a few trials and a few hundredths of c_p. The `where` input changes nothing in where the gripper goes.
+
+**Eval-time where check** (A; `ksp11_where_delta` Δ vs the true offset; valid calls before the first close; episode medians).
+- o_prompt = the target's current xy minus its xy in the prompt demo (the train-time analogue).
+- Restricted to the trials whose first close is at the target, so the active key state is that object.
+- Far / near = `ksp11_servo_dist` > / ≤ 0.10 m.
+
+| cell | abs o_prompt | abs Δ | **abs(Δ − o_prompt)** (all / far / near) | cos(Δ, o) | gain (Δ · ô) / abs o |
+|---|---|---|---|---|---|
+| clean | 0.017 | 0.062 | **0.062** / 0.064 / 0.048 | 0.42 | 0.53 |
+| 8 cm ind | 0.082 | 0.106 | **0.099** / 0.099 / 0.075 | 0.67 | 0.72 |
+| 8 cm rel | 0.082 | 0.089 | **0.086** / 0.087 / 0.071 | 0.70 | 0.65 |
+
+- **At eval the where signal is ≈ 3× worse than at train.** The error is 6–10 cm, against the train log's 2.8 cm. In clean, Δ reads 6 cm for a true 1.7 cm.
+- Δ does point along the relocation (cos ≈ 0.7) and carries ≈ 70 % of its length. But the error orthogonal to it is as large as the offset itself.
+- This is the held-out task / scene shift of the matcher. The eval distribution has new tasks; training has 2.7–3.0 cm on the training tasks.
+- All trials, including the 37 % whose first close is not at the target: abs(Δ − o) 0.10 / 0.09 m.
+- **Reading (executor):** a v16 that relies on Δ at eval inherits this ≈ 6–9 cm noise. The perception check fails in the eval distribution.
+
+## 6a. Oracle pair 1: `--ee-shift oracle` (current ee − true offset; simulator-privileged; rel 8 cm; n_envs 25)
+
+| cell | A | L2 |
+|---|---|---|
+| plain rel 8 cm | 21.0 [17.8, 24.4] | 20.8 [17.6, 24.0] |
+| **+ ee-shift** | **18.4** [15.2, 21.4] | **22.2** [19.2, 25.4] |
+| lift | **−2.6** | **+1.4** |
+
+- The shift was applied in 500 / 500 trials, median abs(d) 0.080 m (`ee_shift.jsonl`).
+- Caveats:
+  - For A, the where / servo geometry reads the same `ee_pos`, so it shifts too.
+  - The L2 plain cell ran on `BPP_cvpr_k13`, the shifted one on k16 (same L2 path).
+- **By your rule: no lift ≥ 5 on either model, so form (b) is not the lever.**
+
+**But the geometry moves a lot** (first-close split of the shifted cells, `f16_geom_ees.json`):
+
+| | L2 plain → ee-shift | A plain → ee-shift |
+|---|---|---|
+| all trials, median c | −0.33 → **−0.08** | −0.33 → **−0.13** |
+| near, failure, grasped: n (c_p) | 173 (−0.24) → 196 (−0.06) | 184 (−0.25) → 219 (−0.12) |
+| near, failure, never grasped: n (c_p) | 116 (−0.44) → 94 (−0.18) | 105 (−0.49) → 82 (−0.17) |
+| elsewhere failures (sum) | 107 → 99 | 106 → 107 |
+| stage ≥ 2 reached | 182 → 209 | 183 → 197 |
+
+- **The ee-shift removes most of the undershoot.** The first close lands on the relocated object: c −0.33 → −0.08 for L2. Fewer never-grasped approaches, and more trials reach stage 2.
+- **But success barely moves (+1.4 / −2.6).** The extra correct first approaches end as "grasped, then failed", or fail at a later stage.
+- So in this relational 8 cm cell the prompt-anchored undershoot is real, and ee-shift fixes it. **It is not what limits success.** The limit is downstream, in the grasp and the later stages.
+- A's where signal under the shift has the same error (0.086 m, cos 0.71). The shift does not change perception.
+
+## 6b. Oracle pair 2: the 4 n_envs-1 prompt-shift cells (running)
+
+- Smoke (1 trial each, A, turn-on-stove task):
+  - plain: 1 / 1, task time 50 s;
+  - prompt-shift: 1 / 1, 59 s, `reprompted: true`, d = (−0.041, 0.069).
+  - Wall time per process incl. load: 236 / 272 s.
+- Failures run to max steps, so I estimate ≈ 2 min per trial. **4 × 500 at n_envs 1 is > 3 h, so I use your fallback: 5 tasks × 50 per cell.** These are the 5 tasks with the highest L2 plain rel 8 cm:
+  - bowl on top of cabinet → cream cheese on plate (24 / 50);
+  - turn on stove → bowl on stove (22);
+  - open top drawer → wine bottle on cabinet (17);
+  - wine bottle in front of stove → bowl on stove (15);
+  - wine bottle on rack → bowl on top of cabinet (13).
+- 20 jobs (4 cells × 5 tasks), 50 inits each, launched 06:56 UTC:
+  - 5 processes per GPU on GPUs 0–3 (≈ 8.7 GB each; 5 of them ≈ one 25-env wave process);
+  - A's waves were done, and the oracle stream had run without a gap since 05:18.
+  - ETA ≈ 09:00 UTC.
+- **GPU note:** the foreign process now holds 15–51 GB on GPUs 0–3 as well, at 50–98 % util together with ours. GPUs 4–7 are untouched by us.
