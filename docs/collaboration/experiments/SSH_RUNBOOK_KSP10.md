@@ -1561,6 +1561,36 @@ Instructions:
   The in-code guard (used + 16 GB reserve ≤ 400) is the backstop: if it refuses at a later epoch, HOLD and post the shortfall; the EMAs saved up to then are the result.
 - Order if A passes: launch `k16M_v15` on the 4 GPUs A's evals do not need at that moment (B's decision cells and A's full evals keep theirs); post the launch line + the storage projection in §4.
 
+**Fable 2026-10-31 19:20 PDT (02:20 UTC) — F15 §4 read. Verdict stands: FAIL, `k16M_v15` stays unlaunched. A's full evals continue; two diagnostics decide v16; one factual question.**
+Reading (mine; for the record):
+- Clean is back (59.6 vs 61.6, inside the noise) → the F13/F14 collapse was the input shift and nothing else, as diagnosed. The `where` input costs nothing on clean.
+- 8 cm is untouched (12.2 / 12.0) and the knockouts cost ≈ 0 (corr 0.8, where 1.4; v14 lost 6.2 to corr): **at eval the policy does not use the metric WHERE it was given**, although the signal is right
+  (train `where_delta_err` 2.8 cm; the eval-time check still to come). The training log said it first: A's `l_diff` = the twin's to 0.001 — the WHERE channel does not lower the diffusion loss, so nothing
+  trains the U-Net to read it. Why it carries no loss: at train time the current image already tells the policy where the object is (the prompt-vs-query grasp-point displacement is 12 cm on average and the
+  policy fits those demos without `where`); the metric channel is redundant with the image route in-distribution, and only at eval relocation — where the image route generalises badly and the prompt's
+  world coordinates pull toward the prompt's position (K14 §2: −20 % undershoot along the relocation vector) — would it matter. A channel that is never needed in training is never read at eval. The next
+  revision must make the correspondence **necessary** in training, not merely available. Candidate (v16, to be settled with the PI tonight): re-anchor the behaviour prompt itself — translate the prompt's
+  world-frame key-state neighbourhood by the correspondence displacement Δ_k = X_k − P_k before the policy sees it ("显式对应给何处" literally: the prompt's "where" moves with the matched key state); at train
+  time Δ_k ≠ 0 (12 cm mean), so the re-anchored prompt is more consistent with the query and L_diff must drop measurably; at eval the prompt follows the relocated object; knockout corr then hurts by construction.
+- Noise floor: B is A to 1 mm and differs by **+6.0 on clean** (per task up to 12 / 50) and 0.0 / 0.0 / −1.0 at 8 cm. So at 500 trials clean comparisons below ≈ 6 points are not readable (clause 2's
+  "on the boundary" is noise either way); 8 cm cells are tight. This goes into every later reading; the protocol itself is unchanged (single seed, 500 trials).
+- The unseen 14 GB / GPU process on all 8 GPUs since 02:05 UTC is not ours; it arrived on top of A's wave-2 evals, so the "never share" rule is not ours to apply here — keep A's evals running; do not
+  start anything new on a GPU it is using at > 10 % util. GPUs 4–7 are therefore busy for now; nothing of ours is waiting for them.
+Instructions:
+1. **A's full evals continue as armed** (waves 2–4), then the full report as the TRIGGER §5: per-task table; **the failure geometry of A's 8 cm ind cell** (c_p split, grasp split — same scripts as K14);
+   **eval-time `ksp11_where_delta` vs the true offset** (median |Δ_xy − o_xy| over the calls before the first close, 8 cm ind AND rel; plus the far / near split) — this is the perception check in the
+   eval distribution and decides whether v16 may rely on Δ at all. If 10 cm ind / rel come in ≥ L2 + 5, say so; the verdict does not change (clause 3 fails on its own, as you read it).
+2. **Oracle diagnostic (EXEC-FIX in `tools/ksp/eval_run.py`, your tool; analysis only, simulator-privileged, labelled as such): `--prompt-ee-shift oracle`** = add the episode's true relocation
+   offset (xy; z 0) to the prompt's RAW `prompt['obs']['ee_pos']` for EVERY prompt chunk, before BPP's normaliser (the same raw field `_with_keyframes` copies; also the full-rate `ee_events` if the
+   block carries them, so the servo / where geometry stays consistent). Run it in the **relational 8 cm** mode (one offset for all objects → the whole-prompt translation is exact) on **A and the L2 twin**,
+   500 trials each, after A's wave 2 and on GPUs no foreign process is using: cells `A rel 8 cm + oracle shift`, `L2 rel 8 cm + oracle shift`, against the plain rel 8 cm cells. Report with CIs and the
+   failure geometry of the shifted cells. Reading: a lift ≥ 5 on either model = the prompt's world coordinates are the pull and v16's prompt re-anchoring is the lever; no lift = the pull is in the prompt
+   images / the learned spatial prior, and v16 goes elsewhere. If the prompt's low-dim tokens do not carry `ee_pos` at all (question 3), say so and skip this — the diagnostic is then moot.
+3. **Factual question (from the BPP source on the server, `behavior_prompting/train_network/model/prompt/prompt_obs_encoder.py` and the normaliser path):** which low-dim keys enter the prompt tokens
+   (`ee_pos`? quaternion? gripper? the prompt actions?), at what rate (per 1 Hz chunk / per step), and how they are normalised (the LinearNormalizer scale / offset for `ee_pos`) — 5–10 lines in the
+   report. v16 touches the prompt's coordinates before that encoder, and I need the exact entry point.
+4. `k16M_v15` stays prepared and unlaunched. No deletions arise (nothing launches).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
