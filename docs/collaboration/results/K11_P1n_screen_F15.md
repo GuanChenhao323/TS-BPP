@@ -421,3 +421,32 @@ Wave 2 started at 02:09 UTC on GPUs 0–3 (alongside the foreign process); no Tr
   - A's waves were done, and the oracle stream had run without a gap since 05:18.
   - ETA ≈ 09:00 UTC.
 - **GPU note:** the foreign process now holds 15–51 GB on GPUs 0–3 as well, at 50–98 % util together with ours. GPUs 4–7 are untouched by us.
+
+## 5g. e6dbe0f item 1: decomposition of the eval-time where error (A; same trials / calls as §5f)
+
+Definitions (calls before the first close; episode medians):
+- X = `ksp11_servo_target` xy, i.e. the correspondence point that the where features read.
+- P_a = X − Δ. It is constant within every episode (median spread 0.0), as a prompt point should be.
+- obj_now = the target's xy at the call; obj_prompt = its xy in the prompt demo; g = P_a − obj_prompt.
+
+The table below uses the trials whose first close is at the target (the active key state is that object); far / near is `ksp11_servo_dist` > / ≤ 0.10 m.
+
+| cell (n ep) | **(i) abs(X − obj_now)** all / far / near | **(ii) abs(g)** | (iii) abs((X − g) − obj_now) | §5f abs(Δ − o) |
+|---|---|---|---|---|
+| clean (391) | **0.049** / 0.057 / 0.035 | 0.019 | 0.062 | 0.062 |
+| 8 cm ind (307) | **0.090** / 0.092 / 0.061 | 0.020 | 0.099 | 0.099 |
+| 8 cm rel (374) | **0.085** / 0.090 / 0.067 | 0.028 | 0.086 | 0.086 |
+
+The other trials (first close elsewhere) have (i) 0.05–0.09, and (ii) 0.04–0.21 (another object's key state, so g is not that object's grasp offset).
+
+**Reading (your rule): (i) is 5–9 cm and (ii) only ≈ 2 cm.**
+- **The grasp offset is not the bias. The matcher itself is off at eval.**
+- Its error grows with relocation: 4.9 cm in clean, 8.5–9.0 cm at 8 cm. Train is 2.8 cm (`where_delta_err`, label point).
+- So Δ′ = X − X_p would not fix it. (iii) is no better than (i), because g is small and the error is in X.
+- Caveat: obj_now is the object's body position, while the train metric is against the label's semantic point. The two differ by about the size of g (≈ 2 cm). So against the semantic point the eval error is ≈ 3–5 cm in clean and ≈ 7–9 cm at 8 cm. The conclusion holds: **the matcher does not generalise to the relocated held-out scenes, and v16 should not lean on it as is.**
+
+**Status.**
+- §6b: 20 n_envs-1 jobs, 299 / 1000 trials at 07:16 UTC. ETA ≈ 08:10 UTC; faster than my estimate.
+- Item 2 is armed (`f15_aug7.sh`, waits for `F15_PES_DONE`). It runs 4 cells on GPUs 0–3, one process each, n_envs 25, 500 trials, on the `k11G_l2_aug7` epoch-7 EMA:
+  - plain ind 8 cm; ee-shift ind 8 cm; plain rel 8 cm; ee-shift rel 8 cm.
+  - **No plain 7-ep rel 8 cm cell exists** (the 7-ep set has rel 3 / 5 cm only). The 7-ep plain ind 28.6 ran on `BPP_cvpr_k111E`. So I re-run both plain cells on k16 as code-matched comparators; the plain ind also re-checks the 28.6.
