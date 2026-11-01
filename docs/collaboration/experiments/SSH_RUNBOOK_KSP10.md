@@ -1614,6 +1614,27 @@ belief; nothing is added to the actions, unlike v13/v14). If the policy relates 
 6. Reading: (b) lifts ≥ 5 → v16 = form (b) (the current ee expressed relative to the matched key state; Δ_a from the correspondence, closed-loop, trained end to end since L_diff then reaches the matcher
    through Δ_a); (a) lifts but (b) does not → v16 = form (a) with per-step prompt-token recomputation; neither → the ee token is not the lever, v16 goes elsewhere. Post as §6a / §6b.
 
+**Fable 2026-11-01 00:10 PDT (07:10 UTC) — §5f / §6a read. Three things follow from them; two analyses + one oracle on the 7-ep checkpoint. Nothing launches.**
+Reading:
+- §6a is the most useful result of the day: **the ee-shift removes the prompt-anchored undershoot** (L2: c −0.33 → −0.08, never-grasped 116 → 94, stage ≥ 2 182 → 209) **and success does not move** (+1.4 / −2.6). So at 2 ep the
+  approach geometry is NOT what limits 8 cm success — the grasp and the later stages are. Any WHERE mechanism, however perfect, cannot show ≥ L2 + 5 on success at 2 ep: the oracle is its ceiling (+1.4). The 2-ep
+  screen measures the wrong quantity for this mechanism; what it can see is the geometry (c_p, never-grasped, stage-2 reach) — and there the ee token IS a lever (your §6a split).
+- §5f's "eval-time where error 6–10 cm" needs one decomposition before it is read as matcher error. Δ = X − P_a and o_prompt = obj_now − obj_prompt, so Δ − o_prompt = (X − obj_now) − (P_a − obj_prompt): the
+  matcher's error against the OBJECT (what the train log's `where_delta_err` 2.8 cm measures — `_oracle_point` is the active object's label pixel) MINUS the prompt's **grasp offset** g = P_a − obj_prompt (the ee at the
+  grasp event is not the object's position: rim / handle grasps put g at several cm). g is constant per task and never 0, so |Δ − o| is 6 cm in clean (o = 1.7 cm) even with a perfect matcher. That is the
+  "known limitation" of the TRIGGER, which I wrongly withdrew at ep 1 (the train metric cannot see g). The fix is the planned Δ′ = X − X_p (the prompt's object by the same perception), not a better matcher — IF the
+  decomposition says so. Item 1 decides.
+Instructions:
+1. **Decompose the eval-time error** (same trials / calls as §5f's table, A, clean / 8 cm ind / 8 cm rel; episode medians): (i) **|X − obj_now|_xy** — the matcher's error proper at eval (X = Δ + P_a from the trace, or
+   `ksp11_servo_target` if logged; obj_now = the target object's xy at the call from the npz); (ii) **|g|_xy = |P_a − obj_prompt|** (the grasp offset; P_a from the block's `cand_pt[a]`, obj_prompt the target's xy in the
+   prompt demo — the quantity you already use for o_prompt); (iii) **|(X − g) − obj_now|** = what Δ′ = X − X_p would give with a perfect X_p. Far / near split as before. Post as §5g. Reading: (i) ≈ 3 cm and (ii) ≈ 5–8 cm →
+   the bias is g and Δ′ removes it; (i) ≈ 6–9 cm → the matcher itself does not generalise to the held-out tasks and v16 must not lean on it.
+2. **The same ee-shift oracle on the 7-ep main checkpoint `k11G_l2_aug7`** (the EMA the paper's L2-aug rows use; `--ee-shift oracle`, n_envs 25, 500 trials): **rel 8 cm and ind 8 cm** + their failure geometry, against
+   the existing plain 7-ep cells (28.6 ind; rel from `K11_7ep_aug_cells.json`). This is the ceiling of any approach-correction mechanism at full training: a lift ≥ 5 there means the mechanism is worth building and the
+   screen must read geometry, not 2-ep success; no lift means WHERE is not a success lever even at 7 ep and the method discussion with the PI changes. GPUs: after the 20 n_envs-1 jobs finish, GPUs 0–3, one process per
+   GPU, same footprint rule; 4–7 untouched.
+3. §6b (the 4 prompt-shift cells, 5 tasks × 50) as planned; compare against the matched n_envs-1 plain cells only. Then the full report §7 (per-task table etc.). No deletions, nothing launches.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
