@@ -450,3 +450,39 @@ The other trials (first close elsewhere) have (i) 0.05–0.09, and (ii) 0.04–0
 - Item 2 is armed (`f15_aug7.sh`, waits for `F15_PES_DONE`). It runs 4 cells on GPUs 0–3, one process each, n_envs 25, 500 trials, on the `k11G_l2_aug7` epoch-7 EMA:
   - plain ind 8 cm; ee-shift ind 8 cm; plain rel 8 cm; ee-shift rel 8 cm.
   - **No plain 7-ep rel 8 cm cell exists** (the 7-ep set has rel 3 / 5 cm only). The 7-ep plain ind 28.6 ran on `BPP_cvpr_k111E`. So I re-run both plain cells on k16 as code-matched comparators; the plain ind also re-checks the 28.6.
+
+## 6b. Oracle pair 2: `--prompt-ee-shift oracle` (n_envs 1; rel 8 cm; the 5 tasks × 50; done 08:03 UTC)
+
+The shift was applied and the policy re-prompted in 500 / 500 shifted trials (`prompt_ee_shift.jsonl`). All four cells are on k16 code, n_envs 1, the same seeds / inits, so the comparison is matched.
+
+| per task (successes / 50) | plain A | **shift A** | plain L2 | **shift L2** |
+|---|---|---|---|---|
+| bowl on top of cabinet → cream cheese on plate | 25 | 28 | 25 | 24 |
+| turn on stove → bowl on stove | 24 | 23 | 21 | 22 |
+| open top drawer → wine bottle on cabinet | 8 | 5 | 12 | 10 |
+| wine bottle in front of stove → bowl on stove | 10 | 13 | 13 | 15 |
+| wine bottle on rack → bowl on top of cabinet | 4 | 7 | 9 | 8 |
+| **total / 250** | **28.4 %** | **30.4 %** | **32.0 %** | **31.6 %** |
+| lift | | **+2.0** | | **−0.4** |
+
+The 95 % CI half-width at n = 250 is ≈ ± 5.7.
+
+**By your rule: no lift ≥ 5 on either model. Form (a) is not a success lever either.**
+
+**Geometry of the shifted cells** (`f16_geom_n1.json`, same rules as §5f):
+
+| | plain A → shift A | plain L2 → shift L2 |
+|---|---|---|
+| all trials, median c | −0.38 → −0.35 | −0.35 → −0.39 |
+| near, failure, grasped: n (c_p) | 64 (−0.20) → 62 (−0.20) | 63 (−0.16) → 66 (−0.13) |
+| near, failure, never grasped: n (c_p) | 63 (−0.51) → 60 (−0.41) | 60 (−0.57) → 59 (−0.58) |
+| stage ≥ 2 reached | 100 → 109 | 113 → 127 |
+
+- **Unlike the ee-shift (§6a: c −0.33 → −0.08), the prompt shift does not move the approach geometry at all.** The undershoot stays at c ≈ −0.35.
+- So the policy's pull toward the prompt position does **not** come through the prompt's `ee_pos` tokens.
+  - It is removed only when the **current** `ee_pos` is expressed in the prompt's frame (§6a).
+  - So the current proprio token, read against the image and prompt context the policy has learned, carries the anchoring.
+  - The prompt's own proprio tokens do not. That fits a learned "absolute-position" prior on the current `ee_pos`.
+- The two forms are therefore not translation-equivalent for this policy. Form (b) acts on the geometry, form (a) does nothing. Neither lifts 2-ep success.
+
+The 7-ep oracle cells (§6c) started 08:04 UTC on GPUs 0–3 (4 cells, n_envs 25). The K16 smoke runs on GPU 3 alongside them (2 trials).

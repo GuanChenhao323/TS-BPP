@@ -137,4 +137,5 @@ Oracle diagnostics (simulator-privileged, analysis only; rel 8 cm):
 |---|---|---|
 | plain rel 8 cm (n_envs 25) | 21.0 | 20.8 |
 | `--ee-shift oracle` (current ee − true offset, n_envs 25) | 18.4 | 22.2 |
-| `--prompt-ee-shift oracle` (n_envs 1, 5 tasks; vs plain at n_envs 1) | (running) | (running) |
+| plain rel 8 cm, n_envs 1, 5 tasks × 50 | 28.4 | 32.0 |
+| `--prompt-ee-shift oracle` (prompt ee + true offset), n_envs 1, same 5 tasks | 30.4 | 31.6 |
