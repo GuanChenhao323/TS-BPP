@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 19:55 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
+## 7. 状态与待决（2026-10-31 20:05 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -155,6 +155,7 @@
   **Runbook 19:20（`cvpr27-v10` @ 3537e0d）**：A 全量评测继续 + 完整报告（含 A 8 cm 失败几何、**评测时 Δ vs 真实挪位向量**——决定 v16 能否依赖 Δ）；**oracle 诊断**（EXEC-FIX，分析用、特权标注）：`--prompt-ee-shift oracle` = 把真实挪位向量加到提示的原始 `ee_pos`（整条提示），关系模式 8 cm 上 A 与 L2 各 500 条——抬 ≥ 5 → 提示的世界坐标就是那股拉力，v16 = 由对应驱动的提示重锚定；不抬 → 拉力在提示图像 / 学到的空间先验，v16 另找杠杆；并问执行者 BPP 提示 token 的低维字段与归一化入口（v16 要在该编码器之前改提示坐标）。
   **v16 候选（待与 PI 定）：对应驱动的提示重锚定**——把提示里关键状态邻域的世界坐标按对应位移 Δ_k = X_k − P_k 平移后再给策略（"显式对应给何处"的字面形式）；训练时 Δ_k ≠ 0（均值 12 cm），重锚定后的提示与 query 更一致，L_diff 必须可测地下降，策略学会依赖它；评测时提示跟着挪位物体走；knockout corr 由构造必然伤。
 - **执行者 19:32 PDT（§5）**：(a) BPP 提示 token 的事实：低维键 `ee_pos`(3，世界绝对坐标) / `ee_ori`(6) / `gripper_states`(2) 每 1 Hz chunk 一行，各自一个 Linear token，与 2 个图像 token + 1 个动作 token（20 步 delta 展平）由 AttentionPool 合成**每 chunk 一个 token**；`ee_pos` 用 range 归一化到 [−1,1]（scale ≈ 3.27/3.01/4.46），**8 cm 平移 ≈ 0.25 归一化单位**——提示的世界坐标确实进 token，oracle 检验有意义；v16 的入口 = `KSP11Policy.prompt` 收到的原始 `prompt['obs']['ee_pos']`（归一化之前）。(b) `--prompt-ee-shift oracle` 已写并单测（EXEC-FIX，分析用）；约束：挪位向量按 init 播种，一个 batch 25 个 env 25 个向量，而块几何每提示一份 → **须 `--n-envs 1`**；reset 后读挪位记录、恢复 RNG 重新 prompt，RNG 流与普通格一致。**Runbook 19:50（@ c36281b）**：4 个匹配格（A / L2 × 普通 / oracle，关系 8 cm，`n_envs 1`），接在 A 的评测流之后跑在 GPU 0–3（外来进程压在我们之上，4–7 仍不碰）；抬 ≥ 5 → 提示世界坐标是拉力 → v16 = 对应驱动的提示重锚定；否则 v16 另找杠杆。
+- **v16 候选已写成 `design/v13_servo_design.md` §8（候选，待 oracle 诊断与 PI）**：死因 = 通道"可用但在训练中不必要"（§8.2）；候选 = **把当前末端表达在被匹配的关键状态系里**：BPP 的 receding 低维 token 喂 `ee_pos − Δ_a`（xy，a = 活动关键状态，Δ_a 来自对应；无效行 Δ_a = 0 → 位级回到 L2），每步一次输入编辑、闭环、动作上不加任何东西（形式 b）；或等价的提示重锚定（形式 a，需每步重算提示 token）。训练时 Δ_a 均值 12 cm 不为零，重表达后的输入与提示更一致 → L_diff 应可测下降 → 梯度经 Δ_a 回到匹配器（L_diff 第一次直接训对应）；knockout corr 由构造必伤。**Runbook 19:38（@ 429b645）加第二组 oracle**：`--ee-shift oracle`（当前 ee 减真实挪位向量，n_envs 25，A 与 L2，关系 8 cm，与现有普通格比）先跑，再跑 n_envs 1 的提示平移 4 格；(b′) 抬 ≥ 5 → v16 = (b)；只 (a′) 抬 → (a)；都不抬 → ee token 不是杠杆，另找。
 - 待执行者：Phase 1n（测试 → smoke → 开训 → 评测 → 报告）；F14 报告收尾；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
 - 时间：F14 评测 + 探针 + 失败几何分析 10-31 下午出齐；v15 设计当日与 PI 定、Opus 写 ≈ 半天、Screen F15 2 ep ≈ 5 h 训 + 3.5 h 评 → 最早 11-01 晚出 F15；过线则 7 ep ≈ 2 天（11-03/04 出）。主模型仍是 L2-aug；写作 11-01 起按 L2-aug 主线动笔，v15 到了再换表。
 
