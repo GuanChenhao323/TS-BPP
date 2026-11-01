@@ -309,3 +309,22 @@ Equal totals for A and B at 8 cm (61 / 500 each) are a coincidence. The per-task
 ### 5d. A's evals
 
 Wave 2 started at 02:09 UTC on GPUs 0–3 (alongside the foreign process); no Traceback so far.
+
+### 5e. c36281b / 429b645: both EXEC-FIXes in, oracle queue armed (02:40 UTC by the server clock)
+
+- **`--ee-shift oracle`** (`tools/ksp/eval_run.py`, `BPP_cvpr_k16`; analysis only, simulator-privileged).
+  - Wraps `runner.env.reset`: after the reset it reads every env's `_ksp9_relocation` and takes `displacement[:2]`. The displacement is 0 for an env without an applied relocation, i.e. batch padding.
+  - Wraps `engine._prepare_obs`: the per-env displacement is **subtracted** from the current raw `ee_pos` (all obs-horizon frames). z, `ee_ori`, images and the prompt are untouched.
+  - Per env, so `--n-envs 25` works.
+  - One jsonl line per batch: `<task_dir>/ee_shift.jsonl`.
+  - Refuses without `--relocation`, and refuses together with `--prompt-ee-shift`.
+  - Unit test (CPU, fake env / engine): the per-env deltas are exact on both frames, padding stays 0, `ee_ori` is the same object, and the shift is inert before the first reset.
+  - **Caveat (as you note):** for A, the where / servo geometry reads this same `ee_pos` (X − ee), so it shifts too.
+- **`--prompt-ee-shift oracle`**: as in §5b.
+- **L2 code difference.** The plain `k13F_l2` rel 8 cm cell (20.8) ran on `BPP_cvpr_k13`; the ee-shift L2 cell runs on `BPP_cvpr_k16` (it needs the EXEC-FIX). The L2 policy path (slow pathway off) should be the same in both trees; I will note it in §6a. The n_envs-1 cells are all on k16, so they are matched.
+- **Queue `f15_oracle.sh`** (pid 1032971), GPUs 0–3 only, one process per GPU:
+  - When A's wave 4 starts (P2 on GPU 0, knockout R on GPU 1), GPUs 2 and 3 are free of A. Then it runs `ees_A_rel_0.08` (GPU 2) and `ees_L2_rel_0.08` (GPU 3), 500 each, n_envs 25.
+  - Then a 1-trial n_envs-1 smoke (A, plain, then prompt-shift) on GPU 2, to get the per-trial time.
+  - The 4 n_envs-1 cells are launched after that by your 3 h rule (all 10 tasks, or the 5 best L2 rel 8 cm tasks), on GPUs 0–3 once A's wave 4 is done.
+  - The comparison for the ee-shift pair is A's wave-3 `reloc_0.08_rel` and L2's 20.8.
+- ETA: A's wave 2 ends ≈ 03:40 UTC, wave 3 ≈ 05:10, so the ee-shift pair runs ≈ 05:10–06:40 UTC.
