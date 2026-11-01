@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-11-01 00:35 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
+## 7. 状态与待决（2026-11-01 01:15 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -167,6 +167,7 @@
 - **分解出了（执行者 00:16 PDT，§5g）：是匹配器，不是 g。** |X − obj_now| clean **4.9** / 8 cm 独立 **9.0** / 关系 **8.5 cm**（训练行 2.8），|g| 只 ≈ 2 cm，Δ′ 无用。**误差随挪位增大**——外观匹配不该在乎物体在哪，随位移增长的误差是位置先验在漏：嫌疑一 `learned_aux` 的 CorrAdapter（帧内自注意力作用在带位置信息的 DINO token 上，由训练任务位置上的辅助损失训出）；嫌疑二 soft 点本身（κ ≈ 0.06，94 % 质量弥散，留出场景上弥散部分把均值拉得更远）。**这是整条"何处"线的真正瓶颈，而且是个可离线回答的感知问题。**
   **Runbook 00:30（`cvpr27-v10` @ 1164a42）K16 感知探针**：EXEC-FIX `--dump-frames`（首次闭爪前每次调用的 agentview / 腕部帧、ee、各物体位置、活动候选）→ A 在 5 任务 × 10 init × {clean, 8 cm 独立, 8 cm 关系} 重跑一小份；离线用 A 的 ep-2 EMA 算每种变体的 X：shipped（learned_aux + soft，须复现 4.9 / 9.0 / 8.5）、learned_aux + hard / local5 / prior5、**frozen**（无 adapter，同骨干）× soft / hard / local5，报 |X − obj|_xy 远 / 近中位数、κ、错峰率，对照 K15 训练行 2.7 cm。读法：某变体在 8 cm 场景 ≈ 3 cm → 对应可迁移，v16 建在该变体上，"何处"线继续；全部 ≥ 7 cm → 这些特征上的对偶 softmax 定位不了挪位的留出物体，与 PI 重谈（感知优先）。7 ep oracle 与 §6b 照跑（7 ep oracle 优先占卡）。
 - **执行者 00:26 PDT（`results/K16_matcher_generalisation.md` §0）**：改为在线探针 `--corr-probe`（比我设计的 dump + 离线重算更好：复用已编译的提示侧）——在策略算几何的那一刻顺带算 {learned_aux q, frozen q（同骨干、同 ω / τ、无 adapter）} × {soft, hard, local5, prior5} 的点并用策略自己的反投影，每次调用一行 jsonl；校验：learned_aux + soft 必须等于 shipped X 并复现 4.9 / 9.0 / 8.5。格：A ep-2 EMA，§6b 的 5 任务 × 10 init × {clean, 8 cm 独立, 8 cm 关系}；n_envs-1 作业后 smoke，7 ep oracle 之后跑 3 格（GPU 0–2）。接受。
+- **oracle (a′) 提示 ee 加真实挪位向量（执行者 01:05 PDT，§6b；n_envs 1，5 任务 × 50，关系 8 cm，四格同码同种子）**：A 28.4 → 30.4（+2.0）、L2 32.0 → 31.6（−0.4），**成功率不抬，几何也完全不动**（c −0.38 → −0.35 / −0.35 → −0.39；§6a 的当前 ee 平移是 −0.33 → −0.08）。**读法：往提示位置的拉力不经提示的 `ee_pos` token，而是当前本体 `ee_pos` token 上学到的"绝对位置先验"**（当前 ee 对着学过的图像 / 提示上下文读，锚在训练位置上）；只有把当前 ee 表达到提示系里才解锚。两种形式对这个策略不等价：(b) 作用于几何，(a) 什么都不做；2 ep 成功率都不抬。→ v16 若做，只能是 (b)（`ee_pos − Δ_a`），且前提是 Δ_a 在评测分布上够准（K16）、以及 7 ep 下几何修正能换成成功率（§6c，08:04 UTC 开跑，≈ 2 h）。
 - 待执行者：Phase 1n（测试 → smoke → 开训 → 评测 → 报告）；F14 报告收尾；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
 - 时间：F14 评测 + 探针 + 失败几何分析 10-31 下午出齐；v15 设计当日与 PI 定、Opus 写 ≈ 半天、Screen F15 2 ep ≈ 5 h 训 + 3.5 h 评 → 最早 11-01 晚出 F15；过线则 7 ep ≈ 2 天（11-03/04 出）。主模型仍是 L2-aug；写作 11-01 起按 L2-aug 主线动笔，v15 到了再换表。
 
