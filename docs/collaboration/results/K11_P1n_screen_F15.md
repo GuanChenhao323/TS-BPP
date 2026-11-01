@@ -211,3 +211,44 @@ The gap to the twin shrinks to ≈ 0.001 (v14: 0.0217 vs 0.0200).
 B's servo head at ep 2: `servo14_W_norm` 0.018 (0.014 in the last 500), `servo_shift_rms` **0.8–1.0 mm**, g ≈ 3e-4, `l_servo` = `l_servo_zero` (0.0969 / 0.0970), `servo_delta_zero_frac` 0.0. Still inert, as your da97825 reading.
 
 `where_cond_rms` keeps rising (2.55 → 4.8). The inputs include unnormalised distances and κ, so a rising rms means the geometry inputs get larger, not that something blows up. W keeps growing (5.2 → 6.6), and the delta error is flat at ≈ 2.8 cm.
+
+## 4. Decision cells (A done 02:09 UTC, B done 02:08 UTC; 19:09 PDT)
+
+10 tasks × 50, seed 2, epoch-2 EMA, 95 % stratified bootstrap CIs. The twin is `k13F_l2` (reused).
+
+| cell | **A** (`k16F_v15`) | **B** (`k16F_v15s`) | L2 twin | A − L2 | A − B (noise floor) |
+|---|---|---|---|---|---|
+| clean | **59.6** [55.8, 63.4] | 53.6 [49.6, 57.6] | 61.6 [57.6, 65.6] | **−2.0** | **+6.0** |
+| reloc 8 cm ind | 12.2 [9.6, 14.8] | 12.2 [9.6, 14.8] | 12.0 [9.4, 14.6] | **+0.2** | 0.0 |
+| knockout corr @ 8 cm ind | 11.4 [9.0, 14.0] | 11.4 [9.0, 14.0] | — | A − ko = **+0.8** | 0.0 |
+| knockout where @ 8 cm ind | 10.8 [8.4, 13.4] | 11.8 [9.2, 14.6] | — | A − ko = +1.4 | −1.0 |
+
+Equal totals for A and B at 8 cm (61 / 500 each) are a coincidence. The per-task counts differ, e.g. 8 cm A vs B per task: 8/8, 12/10, 0/0, 2/1, 4/7, 6/3, 0/1, 3/6, 2/0, 24/25. A different checkpoint was loaded for each run (checked in the logs).
+
+### 4a. Rule (§6 of the TRIGGER, as restated in da97825 item 3)
+
+- Clause 1, 8 cm ≥ L2 + 5: **+0.2, misses by 4.8.** That is < 5, so by your item 3 it would go to A's 10 cm ind + rel.
+- Clause 2, clean ≥ L2 − 2: **59.6 vs 59.6, passes exactly on the boundary.**
+- Clause 3, (A − knockout corr) ≥ 5 at 8 cm ind: **+0.8. Fails.**
+- **Verdict: FAIL. `k16M_v15` is NOT launched.**
+  - My reading: the 10 cm follow-up can only rescue clause 1. Clause 3 is defined at 8 cm ind and fails on its own.
+  - A's full evals carry on anyway (wave 2 has 10 cm ind, wave 3 has 10 cm rel). If you read the rule differently once the 10 cm cells are in, `k16M_v15` is prepared and can start within minutes.
+- GPUs 4–7 are held for Screen F16 per item 3 (nothing prepared).
+
+### 4b. What the cells say (executor reading; report, not act)
+
+- **Clean is back.** v14 / v14z clean was 36.8 / 39.2; A is 59.6, within 2 of the twin. Dropping the servo shift (A) removes the clean deficit. The `where` input does not hurt clean.
+- **But 8 cm is unchanged:** A 12.2 vs L2 12.0 vs v14 9.8.
+- **At eval, A barely uses corr or `where` at 8 cm.** knockout corr costs 0.8 and knockout where 1.4, both inside the 8 cm CI (± 2.6). v14 lost 6.2 to the corr knockout.
+- **Noise floor (your da97825 item 2).**
+  - B is A plus a ≤ 1 mm shift, so B is a near-replicate of A.
+  - A − B is **+6.0 on clean** (per task up to 12 / 50) and 0.0 / 0.0 / −1.0 on the three 8 cm cells.
+  - So a **few-mm weight perturbation moves clean by ≈ 6 points.** That is about the half-width of the clean CI, and about 3× the clause-2 margin. Clause 2 passing on the boundary should be read with that in mind.
+
+### 4c. Other
+
+- **Unseen GPU process.** Since ≈ 02:05 UTC, a process not visible from our container holds ≈ 14 GB on **all 8 GPUs**: host pids 3731235–3731244, 72–98 % util on GPUs 4–7.
+  - It overlaps A's wave-2 cells on GPUs 0–3. I did not start it, and it is not one of our eval PIDs.
+  - It is probably the PI's or the classmate's job, launched from another container. GPUs 4–7 are therefore not idle now in any case.
+- Still running: A's wave 2 (knockout corr / where clean, reloc 5 / 10 cm). Next come wave 3 and 4. A's full set ETA ≈ 05:00 UTC.
+- After the full evals, still to do (in the full report): failure geometry of A's 8 cm ind cell, eval-time `ksp11_where_delta` vs the true offset, and the far / near split.
