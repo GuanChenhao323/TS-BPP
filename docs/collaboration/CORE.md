@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 15:45 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
+## 7. 状态与待决（2026-10-31 17:50 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -147,6 +147,7 @@
   A 决策格出来即按 F14 判据：**过线 → 立即开 7 ep `k16M_v15`**（`ksp11_chain_aux_v15`、全量增广集同 L2-aug 7 ep、v92c 初始化、seed 0、8 卡；停 A 其余 screen 评测，B 决策格跑完再接卡、不共卡；7 ep 存储先投影 400 GB 守卫，不够则报缺口并 HOLD，不删）；**不过线 → A 全量评测继续**（8 cm 失败几何 + 评测时 Δ vs 真实挪位向量紧随决策格），GPU 4–7 空出留给 Screen F16（代码由我在读完决策格后定）。
 - **执行者 15:36 PDT（§3e）两问 → runbook 15:39（`cvpr27-v10` @ e6e2af4）**：(Q1) 7 ep 的参照是 **`k11G_l2_aug7`**（Chain L2-aug：`canonical_aug100` w3、0.5/0.5、v92c、lr 5e-5、seed 0、**ws4**）——我写的 `canonical_aug_comb_f` 是 Combination 混合，错了；`k16M_v15` 取 `k11G_l2_aug7` 的准备行换 `--config ksp11_chain_aux_v15`（+ F15 A 的 corr-camera / v15 标志），**ws4、4 卡**（同全局 batch、同步数，与 85.4 可比；ws8 会多一个差异），≈ 10 h；另 4 卡继续 A 的全量 screen 评测 + B 的决策格，不共卡。
   (Q2) 7 ep 存储：F15 结束后 runs/ ≈ 369.7 + 7 ep 需 62.6 GB = 432 > 400，**缺 ≈ 32.3 GB**。执行者称 PI 今日在其会话中直接授权"磁盘不够时自行删"，拟在 A 过线后删两个 F15 run 的 ep-2 training_state + latest.ckpt（33.2 GB，EMA 保留，余量仅 0.9 GB）。**我既不授权也不反对（无法核实，runs/ 删除是 PI 与执行者之间的授权，记录在此供 PI 查看 / 纠正）**；技术上该排序合理（2 ep screen 的 resume 材料，无人续训）；我明确要求不动：`k11H_*_aug_comb13` 的 EMA、`k11G_l2_aug7` 的 EMA、`k13F_l2` 的 EMA、F14 的 ep-2 EMA；再要余量须向 PI 报数，不是删。代码内守卫是兜底。
+- **F15 两 run 17:37 PDT 训完（执行者 §3f，rc 0；runs/ 369.8 GB，与投影一致；评测 17:38 开：A 全量于 GPU 0–3、B 决策格于 GPU 4–7，决策格 ≈ 18:45 PDT）**：ep 2 的 l_diff 与孪生差缩到 ≈ 0.001（0.0211 vs 0.0200）；`where` 投影继续长（W 6.6、注入 rms 0.068、特征 rms 4.8）、`where_delta_err` 中位 **2.75 cm** 平稳、`servo_pt_err_soft` 2.8 cm、wrong_mode ≈ 0；B 的增益头仍惰性（shift 0.8–1.0 mm，g ≈ 3e-4）。`k16M_v15` 已按 `k11G_l2_aug7` 孪生准备好（n_aug 11375、7 ep、ws4、lr 5e-5、seed 0、aug100 w3、v92c；where_cond on / servo_shift off），**未启动**，等 A 的决策格。
 - 待执行者：Phase 1n（测试 → smoke → 开训 → 评测 → 报告）；F14 报告收尾；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
 - 时间：F14 评测 + 探针 + 失败几何分析 10-31 下午出齐；v15 设计当日与 PI 定、Opus 写 ≈ 半天、Screen F15 2 ep ≈ 5 h 训 + 3.5 h 评 → 最早 11-01 晚出 F15；过线则 7 ep ≈ 2 天（11-03/04 出）。主模型仍是 L2-aug；写作 11-01 起按 L2-aug 主线动笔，v15 到了再换表。
 
