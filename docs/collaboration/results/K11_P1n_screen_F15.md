@@ -252,3 +252,60 @@ Equal totals for A and B at 8 cm (61 / 500 each) are a coincidence. The per-task
   - It is probably the PI's or the classmate's job, launched from another container. GPUs 4–7 are therefore not idle now in any case.
 - Still running: A's wave 2 (knockout corr / where clean, reloc 5 / 10 cm). Next come wave 3 and 4. A's full set ETA ≈ 05:00 UTC.
 - After the full evals, still to do (in the full report): failure geometry of A's 8 cm ind cell, eval-time `ksp11_where_delta` vs the true offset, and the far / near split.
+
+## 5. 3537e0d items 2–3 (executor, 02:24–03:20 UTC)
+
+### 5a. Q3: what low-dim data enters the prompt tokens (BPP source on 0414, `/home/guanchenhao/BPP`)
+
+- **Keys.** `shape_meta.obs` keys with `prompt_type: proprioception` enter as prompt low-dim tokens (`shape_meta_utils.get_obs_keys_from_shape_meta` → `prompt_low_dim`):
+  - `ee_pos` (3), absolute world xyz;
+  - `ee_ori` (6), absolute rot6d;
+  - `gripper_states` (2), the finger qpos.
+  - `task_language` and `goal_image` are `prompt_type: ignore`.
+  - `agentview_rgb` and `eye_in_hand_rgb` are the prompt's `observation` keys.
+- **Rate.** One row per 1 Hz chunk. The sampler downsamples the prompt obs by `prompt_chunk_n_actions` = 20 steps (`sampler.py`, `downsample_obs_by_chunk`), so a prompt has one `ee_pos` per chunk.
+  - The **prompt actions** are the full 20 actions per chunk: 10-dim delta actions (pos 3 + rot6d 6 + gripper 1), flattened 200 → `action_proj` (Mlp) → 1 token per chunk. They are deltas, so translation-invariant.
+- **Tokenisation.** `PairPromptTransformerTokenizer.prompt_obs_encoder` is a `TransformerObsEncoder`:
+  - each low-dim key gets its own `nn.Linear(dim → 768)` token per chunk;
+  - each camera gets an image token;
+  - with `merge_prompt_tokens: obs_and_action`, the 2 image tokens + 3 low-dim tokens + the action token of a chunk are pooled by `AttentionPoolLatent` into **one token per chunk**.
+- **Normalisation.** The prompt normaliser is a deepcopy of the receding one (`libero_replay_image_dataset.get_normalizer` → `set_prompt_normalizer`).
+  - `ee_pos` uses a range normaliser to [−1, 1] over the training replay buffer (`get_range_normalizer_from_stat`): x_n = scale · x + offset.
+  - From `k16F_v15`'s checkpoint: **scale (3.2717, 3.0065, 4.4566), offset (0.5720, −0.0028, −5.0476)**, i.e. input min (−0.480, −0.332, 0.908) / max (0.131, 0.334, 1.357) m.
+  - So an 8 cm xy shift is ≈ 0.26 / 0.24 normalised units.
+  - `ee_ori`: identity. `gripper_states`: range normaliser (scale ≈ 46).
+- **Entry point for v16.** `KSP11Policy.prompt` → `_with_keyframes` (copies the RAW `prompt['obs']['ee_pos']` into the block as `prompt_ee_raw`) → BPP `prompt()` normalises → tokenizer. A RAW-coordinate edit therefore goes into the `prompt['obs']['ee_pos']` that `policy.prompt` receives, as the EXEC-FIX below does. The current obs also has `ee_pos` (receding low-dim token); it is not touched.
+
+### 5b. `--prompt-ee-shift oracle` (EXEC-FIX in `tools/ksp/eval_run.py`, `BPP_cvpr_k16`; written and unit-tested, not yet run)
+
+- **Constraint found: the shift needs `--n-envs 1`.**
+  - Our evals use `batching by-prompt` with `n_envs 25`: one prompt (batch 1, broadcast) for 25 envs with 25 different inits.
+  - The relocation displacement is seeded **per init** (`transform_seed(seed, task, init_index, "relocation")`), so the 25 envs of a batch have 25 different displacements.
+  - The ksp11 block geometry (`prompt_ee_raw`, `ee_events`) is one array per prompt (`policy.py:632`, `_np(…, 2)`). So a per-env shift is not possible inside one batch.
+  - With `--n-envs 1`, each batch is one trial with one displacement, and the shift is exact.
+  - The flag refuses anything else: `ap.error` without `--relocation` or with `--n-envs` ≠ 1.
+- **Order problem and how it is handled.** `run_batch` calls `policy.prompt` **before** `env.reset`, and the relocation is applied **at** reset. The EXEC-FIX therefore:
+  - wraps `policy.prompt` to remember the prompt and the torch RNG state before the call (the call itself is unchanged);
+  - wraps `runner.env.reset`: after the real reset, it reads the env's relocation record (`_ksp9_relocation`, via `call_each`), takes `displacement[:2]`, builds `shift_prompt_ee(prompt, d_xy)`, restores the pre-prompt RNG, calls the original `policy.prompt` on the shifted copy, then restores the post-reset RNG;
+  - so the RNG stream is the plain cell's;
+  - and writes one jsonl line per trial to `<task_dir>/prompt_ee_shift.jsonl` (`applied`, `displacement_xy`, `mode`, `reprompted`).
+- **`shift_prompt_ee`.**
+  - Adds (dx, dy, 0) to `obs['ee_pos']` (all chunks) and to the block's `ee_events` (NaN rows stay NaN). It returns a copy; the input is untouched.
+  - `prompt_ee_raw` is then filled from the shifted `ee_pos` by `_with_keyframes`. So P_a, the servo / where geometry and the BPP proprio token all see the same shifted coordinates.
+  - For L2 (no block) only `ee_pos` changes.
+- **Unit test (CPU):** the obs delta is exactly (0.05, −0.03, 0) on every chunk; the `ee_events` delta is the same; NaN rows are kept; the input is unchanged; a prompt without a block works; `--help` lists the flag. `py_compile` OK.
+- **Default `none` is inert:** only an argparse entry and one false `if`. A's running evals started their processes before the patch; their later waves load the patched file with the flag off.
+
+### 5c. Running the oracle cells: two things for you
+
+1. **Cost at `--n-envs 1`.** A 25-env batch of 50 trials takes ≈ 377 s per task today. One env per batch loses the 25-way sim parallelism.
+   - Plan: per model, 10 processes (`--task-filter` one task each, 50 inits, `--n-envs 1`).
+   - That is 20 processes for A + L2. A 1-trial smoke first gives the per-trial time.
+   - **The protocol differs from the plain rel 8 cm cells (n_envs 25):** a different `batch_seed` per trial, so different diffusion noise. To compare like with like I would also run **plain rel 8 cm at `--n-envs 1`** for both models (4 cells instead of 2). OK?
+2. **GPUs.** The foreign process (≈ 14 GB on every GPU) runs at 52–66 % util on GPUs 4–7 alone. Under your rule nothing new may start on those GPUs, and GPUs 0–3 are A's.
+   - So **the oracle cells, even the smoke, wait** until the foreign process frees GPUs or A's evals end (≈ 05:00 UTC; the foreign process is still on 0–3 too).
+   - Unless you allow a 1-trial smoke on a GPU it is using.
+
+### 5d. A's evals
+
+Wave 2 started at 02:09 UTC on GPUs 0–3 (alongside the foreign process); no Traceback so far.
