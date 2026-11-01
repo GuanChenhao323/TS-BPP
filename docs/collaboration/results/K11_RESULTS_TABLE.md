@@ -123,12 +123,17 @@ Decision rule not met: no 8 / 10 cm cell is ≥ L2 + 5 (best is +0.0), and clean
 
 ## 7. Chain 2-ep Screen F15 (2026-10-31; canonical_aug100_35, w3, ws4, seed 0; v15 `where_cond`) — K11_P1n_screen_F15
 
-Decision cells; A's other cells are added as they come in. B ran only the decision cells.
+| model | clean | ind 5 / 8 / 10 cm | rel 5 / 8 / 10 cm | P2 | pause_long | knockout corr / corr@8 cm / where / where@8 cm / R |
+|---|---|---|---|---|---|---|
+| v15 A, `where_cond` on, no shift (`k16F_v15`) | 59.6 | 34.2 / 12.2 / 6.8 | 38.0 / 21.0 / 15.0 | (running) | 55.0 | 58.2 / 11.4 / 52.8 / 10.8 / (running) |
+| v15 B, A + delta shift, `servo_weight` 0 (`k16F_v15s`), decision cells only | 53.6 | — / 12.2 / — | — | — | — | — / 11.4 / — / 11.8 / — |
+| L2 twin (`k13F_l2`) | 61.6 | 35.0 / 12.0 / 5.2 | 41.4 / 20.8 / 13.6 | 21.2 | 60.2 | — |
 
-| model | clean | ind 8 cm | knockout corr @ 8 cm | knockout where @ 8 cm |
-|---|---|---|---|---|
-| v15 A, `where_cond` on, no shift (`k16F_v15`) | 59.6 | 12.2 | 11.4 | 10.8 |
-| v15 B, A + delta shift, `servo_weight` 0 (`k16F_v15s`) | 53.6 | 12.2 | 11.4 | 11.8 |
-| L2 twin (`k13F_l2`) | 61.6 | 12.0 | — | — |
+Decision rule not met: 8 cm is +0.2 vs L2 (needs +5); clean is −2.0 (exactly on the boundary); A − knockout corr is +0.8 (needs ≥ 5). B is A to within a 1 mm shift, so the A − B spread (clean +6.0, 8 cm 0.0) is the eval noise floor. No 10 cm cell is ≥ L2 + 5 (ind +1.6, rel +1.4).
 
-Decision rule not met: 8 cm is +0.2 vs L2 (needs +5); clean is −2.0 (exactly on the boundary); A − knockout corr is +0.8 (needs ≥ 5). B is A to within a 1 mm shift, so the A − B spread (clean +6.0, 8 cm 0.0) is the eval noise floor.
+Oracle diagnostics (simulator-privileged, analysis only; rel 8 cm):
+
+| cell | A | L2 |
+|---|---|---|
+| plain rel 8 cm (n_envs 25) | 21.0 | 20.8 |
+| `--ee-shift oracle` (current ee − true offset, n_envs 25) | (running) | 22.2 |
