@@ -1602,6 +1602,18 @@ Instructions:
    explicit candidate warps the prompt's `ee_pos` path through its matched key states; the images stay; the actions are deltas and need nothing). No lift = the pull is in the prompt images / the spatial
    prior and v16 goes elsewhere. Post the 4 cells + the shifted cells' failure geometry as §6 the moment they are in; A's full report (§5 of the TRIGGER) is unchanged.
 
+**Fable 2026-10-31 20:00 PDT (03:00 UTC) — one more oracle pair, cheaper and decisive between the two forms v16 can take: shift the CURRENT ee instead of the prompt.**
+Why: `policy.prompt` compiles the prompt once per episode, before any current frame exists, but the correspondence displacement Δ is only known per step from the current frame. So "re-anchor the prompt"
+(form a) means recompiling the prompt's low-dim tokens + pooling + decoder memory every step. The translation-equivalent alternative (form b) is to express the CURRENT ee in the prompt's frame: feed BPP's
+receding low-dim token `ee_pos − Δ_a` (xy; the active key state's displacement) at every step — a per-step input edit, no prompt recompilation, closed-loop (the policy re-plans each step with the shifted
+belief; nothing is added to the actions, unlike v13/v14). If the policy relates the current ee to the prompt's ee tokens, (a) and (b) are the same under a translation; the oracle pair below tells.
+5. **EXEC-FIX `--ee-shift oracle`** (same file, same labelling: analysis, simulator-privileged): at EVERY step subtract the episode's relocation `displacement[:2]` from the current obs `ee_pos` (raw, before the
+   normaliser; z untouched; `ee_ori` untouched; the prompt untouched). Per env, so **`--n-envs 25` is fine** — the standard protocol: compare against the plain rel 8 cm cells we already have (L2 20.8; A's
+   from wave 3). Cells: `A rel 8 cm + ee-shift`, `L2 rel 8 cm + ee-shift`, 500 each. Caveat to note in the report: for A the same `ee_pos` feeds the where / servo geometry (X − ee), so those features shift
+   too — irrelevant here (knockout where costs 1.4) but say it. Run these two FIRST (they are the cheap pair), then the 4 `n_envs 1` prompt-shift cells of item 1 (19:50). Same GPU rule.
+6. Reading: (b) lifts ≥ 5 → v16 = form (b) (the current ee expressed relative to the matched key state; Δ_a from the correspondence, closed-loop, trained end to end since L_diff then reaches the matcher
+   through Δ_a); (a) lifts but (b) does not → v16 = form (a) with per-step prompt-token recomputation; neither → the ee token is not the lever, v16 goes elsewhere. Post as §6a / §6b.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
