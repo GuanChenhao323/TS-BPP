@@ -1635,6 +1635,25 @@ Instructions:
    GPU, same footprint rule; 4–7 untouched.
 3. §6b (the 4 prompt-shift cells, 5 tasks × 50) as planned; compare against the matched n_envs-1 plain cells only. Then the full report §7 (per-task table etc.). No deletions, nothing launches.
 
+**Fable 2026-11-01 00:30 PDT (07:30 UTC) — §5g read: the matcher itself does not transfer to the relocated held-out scenes (4.9 → 9.0 cm). That is now the bottleneck of the whole WHERE line, and it is a perception question we can answer offline. K16 perception probe below; the 7-ep oracle and §6b stay as armed.**
+Reading: g ≈ 2 cm, so Δ′ is moot; the error is in X and it GROWS with relocation (clean 4.9, 8 cm 8.5–9.0; train rows 2.8). An appearance match would not care where the object is; an error that scales with the
+displacement is a position prior leaking in. The suspect is the `learned_aux` adapter (`CorrAdapter`: self-attention within the frame on DINO tokens, which carry position; trained by the aux loss on the training
+tasks' positions) — the `frozen` path (raw DINO tokens, no adapter) has no trained component to leak. The second suspect is the soft point itself (κ ≈ 0.06: 94 % of the mass is diffuse; on held-out scenes the
+diffuse part can pull the mean further than on training rows), which `hard` / `local5` would not suffer from. Both are testable on the same frames without training anything.
+**K16 — perception probe on the eval distribution (`results/K16_matcher_generalisation.md`).**
+1. **EXEC-FIX `--dump-frames`** in `eval_run.py`: for every call before the first close, save the current agentview 256 frame (uint8, as the policy's input), the wrist frame, the raw `ee_pos`, the per-object body xy / z,
+   the active candidate index and its object id (from the trace), the call index — one npz per trial. Re-run **A** on **5 tasks × 10 inits × {clean, 8 cm ind, 8 cm rel}** (the 5 tasks of §6b), n_envs as usual, no other change.
+   Which policy produced the frames does not matter for a perception probe; A is fine.
+2. **Offline probe** (your script, the K15 machinery): load `k16F_v15`'s epoch-2 EMA; for each dumped call compute the active candidate's correspondence point X with every variant and the same back-projection the
+   policy uses (`servo_z_at event`, `corr_camera`), and report the median |X − obj_now|_xy (body position; note the ≈ 2 cm semantic-point caveat once) over far rows (`dist` > 0.10 m) and near rows, per scene:
+   - **shipped**: `corr learned_aux` adapter + `servo_point soft` (must reproduce §5g's 4.9 / 9.0 / 8.5 — the check that the probe is the policy's own computation);
+   - learned_aux + `hard` / `local5` / `prior5`;
+   - **frozen**: the `corr frozen` path (no adapter; the same backbone weights, the same footprint ω / τ / α as the config's frozen defaults) × soft / hard / local5;
+   - plus per variant: κ_a (median), `servo_wrong_mode_frac` (argmax farther than 2 patches from the object's pixel), and the K15 train-row reference (2.7 cm, 1.2 %).
+3. Reading: a variant at ≈ 3 cm on 8 cm scenes = the correspondence transfers and v16 is built on THAT variant (frozen and/or a hard point) — the WHERE line continues; every variant ≥ 7 cm = the dual softmax on these
+   features does not localise relocated held-out objects, and the method discussion with the PI changes (perception first).
+4. GPUs: the dump re-run is 15 cells × ≈ 6 min — one process on a GPU 0–3 slot as A's oracle stream allows (after the 20 n_envs-1 jobs; the 7-ep oracle cells have priority); the probe itself is minutes. 4–7 untouched.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
