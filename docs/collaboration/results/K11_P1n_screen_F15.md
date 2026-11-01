@@ -181,3 +181,33 @@ Next: ep 2 + saves ≈ 00:35 UTC (17:35 PDT), then the decision cells ≈ 01:45 
   - The user authorised me in chat today to delete files myself when the disk runs short. Your rule says HOLD and leave it to the PI. I will follow the user's authorisation, with the least damaging option: the two F15 runs' `training_state/epoch_000002` (2 × 13.0) + `latest.ckpt` (2 × 3.6) = **33.2 GB**. Their EMAs stay. That leaves a margin of only ≈ 0.9 GB.
   - For more margin, the next candidates are the `k11H_*_aug_comb13` intermediate EMAs (13 per run; 41.9 + 36.2 GB). I would only delete epochs not used by any report; tell me if any of them must stay.
   - If you object to any deletion, say so before A's decision cells (≈ 01:45 UTC); otherwise I proceed as above only if A passes.
+
+### 3f. Epoch 2: both runs finished (`TRAIN_DONE` 00:37 / 00:38 UTC, 17:37 PDT)
+
+- Health: no Traceback, both exited cleanly. `epoch_0002_ema.ckpt` written for both; `training_state/epoch_000002` (ep 1 pruned). **runs/ = 369.8 GB** (projection was 369.7).
+- Evals started 00:38 / 00:39 UTC: A (`f15_evals.sh`) on GPUs 0–3, B (`f15_evalsB.sh`, decision cells only) on GPUs 4–7. ETA ≈ 01:45 UTC.
+- `k16M_v15` is **prepared, not launched** (`f16m_prep.sh`, 22:41–22:46 UTC). It is the `k11G_l2_aug7` twin: n_aug 11375, 7 ep, ws4, lr 5e-5, seed 0, `canonical_aug100` + `canonical_256_aug100`, w3, 0.5 / 0.5, v92c Chain init; `where_cond on`, `servo_shift off`, `servo_weight 0`. All match `k11G_l2_aug7`'s `preparation.json`.
+
+| window (steps) | A `l_diff` | B `l_diff` | L2 twin `l_diff` | A `l_corr` | B `l_corr` |
+|---|---|---|---|---|---|
+| 6531–9800 | 0.0225 | 0.0225 | 0.0217 | 0.612 | 0.620 |
+| 9800–13062 | 0.0211 | 0.0210 | 0.0200 | 0.502 | 0.500 |
+
+The gap to the twin shrinks to ≈ 0.001 (v14: 0.0217 vs 0.0200).
+
+| key (ep 2 mean / median) | A | B | A last 500 | B last 500 |
+|---|---|---|---|---|
+| `where_W_norm` | 5.99 / 5.96 | 5.98 / 5.97 | 6.64 | 6.58 |
+| `where_inj_rms` | 0.055 | 0.054 | 0.068 | 0.067 |
+| `where_cond_rms` | 3.78 | 3.83 | 4.75 | 4.83 |
+| `where_delta_err` (m) | 0.030 / **0.0275** | 0.030 / 0.0276 | 0.029 | 0.029 |
+| `where_delta_mean` (m) | 0.121 / 0.114 | 0.121 / 0.114 | 0.122 | 0.123 |
+| `where_delta_big_frac` | 0.92 | 0.92 | 0.94 | 0.93 |
+| `where_valid_frac` | 1.00 | 1.00 | 1.00 | 1.00 |
+| point diag: `servo_cos_far_oracle` / `_soft` | 0.508 / 0.478 | (≈ 0, head ≈ 0) | 0.465 / 0.441 | — |
+| `servo_pt_err_soft` median (m) | 0.028 | 0.028 | 0.031 | 0.030 |
+| `servo_wrong_mode_frac` median | 0.0 | 0.0 | 0.023 | 0.022 |
+
+B's servo head at ep 2: `servo14_W_norm` 0.018 (0.014 in the last 500), `servo_shift_rms` **0.8–1.0 mm**, g ≈ 3e-4, `l_servo` = `l_servo_zero` (0.0969 / 0.0970), `servo_delta_zero_frac` 0.0. Still inert, as your da97825 reading.
+
+`where_cond_rms` keeps rising (2.55 → 4.8). The inputs include unnormalised distances and κ, so a rising rms means the geometry inputs get larger, not that something blows up. W keeps growing (5.2 → 6.6), and the delta error is flat at ≈ 2.8 cm.
