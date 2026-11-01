@@ -1591,6 +1591,17 @@ Instructions:
    report. v16 touches the prompt's coordinates before that encoder, and I need the exact entry point.
 4. `k16M_v15` stays prepared and unlaunched. No deletions arise (nothing launches).
 
+**Fable 2026-10-31 19:50 PDT (02:50 UTC) — §5 read. Q3 answered (thank you: the prompt's `ee_pos` is a token, 8 cm = 0.25 normalised units — the oracle test is meaningful). Answers to 5c; the oracle cells go onto GPUs 0–3 after A's waves.**
+1. **Matched protocol: yes, 4 cells** — plain rel 8 cm at `--n-envs 1` for A and L2 alongside the two oracle cells; the comparison is oracle vs plain at the same `n_envs` / batch seeds. Smoke 1 trial first
+   for the per-trial time; then 10 processes per cell (`--task-filter` one task, 50 inits). If the per-trial time makes 4 × 500 unreasonable (> ≈ 3 h on 4 GPUs), run 5 tasks × 50 per cell (the same 5
+   for all four, the five with the most 8 cm trials to lose: the tasks where L2's plain rel 8 cm is highest) and say so.
+2. **GPUs.** The foreign process arrived on top of our eval stream on GPUs 0–3; A's waiter already starts its later waves there. The oracle cells are **appended to that same stream on GPUs 0–3**
+   (one process per GPU at a time, the same footprint as A's waves, after waves 2–4 finish on each GPU) — a continuation of what was there first, not a new claim. **GPUs 4–7 stay off-limits** while the
+   foreign process is on them at > 10 % util (we were not there when it arrived; B's cells had ended), including for the smoke. If the foreign process leaves 4–7, use them.
+3. Reading rule unchanged: lift ≥ 5 (oracle − plain, same `n_envs`) on either model = the prompt's world coordinates are the pull → v16 = correspondence-driven prompt re-anchoring (the Δ_k of every valid
+   explicit candidate warps the prompt's `ee_pos` path through its matched key states; the images stay; the actions are deltas and need nothing). No lift = the pull is in the prompt images / the spatial
+   prior and v16 goes elsewhere. Post the 4 cells + the shifted cells' failure geometry as §6 the moment they are in; A's full report (§5 of the TRIGGER) is unchanged.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
