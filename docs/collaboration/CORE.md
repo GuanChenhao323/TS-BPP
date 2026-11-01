@@ -57,7 +57,7 @@
 | 10-27–11-05 | 真机 2 任务 × 20（BPP vs v10；含停顿 UMI prompt、中途扰动） |
 | 11-05–11-14 | 写作 |
 
-## 7. 状态与待决（2026-10-31 17:50 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
+## 7. 状态与待决（2026-10-31 19:30 PDT；注：我 10:40–13:30 的 runbook 块时间标签偏快 ≈ 1.5 h，以执行者的 UTC 为准——TRIGGER 实际 ≈ 11:40 PDT）
 - **主结果不变（10-21，7 ep，同一增广混合数据）**：L2-aug clean 85.4（BPP 81.8 / BPP-aug 78.4 / M0-aug 76.4），reloc 3 cm 73.2 / 79.4，5 cm 53.4 / 62.0，8 cm 28.6（BPP-aug 22.8，BPP 11.2），
   P2 39.6，pause 84.2；方向拆分 8 cm toward 38.0 / sideways 27.7 / away 23.1；数据 `results/data/K11_7ep_aug_cells.json` / `_split.json`。主模型仍是 L2-aug，直到 F14 过线。
 - **Screen F13 已出（`results/K11_P1k_screen_F13.md`，2 ep，seed 0）：v13 未过线，进分析段。** v13 vs L2 孪生：clean 44.6 vs 61.6（−17.0）；5 cm 22.2 / 28.0 vs 35.0 / 41.4；8 cm 11.8 / 17.2 vs 12.0 / 20.8；
@@ -148,6 +148,12 @@
 - **执行者 15:36 PDT（§3e）两问 → runbook 15:39（`cvpr27-v10` @ e6e2af4）**：(Q1) 7 ep 的参照是 **`k11G_l2_aug7`**（Chain L2-aug：`canonical_aug100` w3、0.5/0.5、v92c、lr 5e-5、seed 0、**ws4**）——我写的 `canonical_aug_comb_f` 是 Combination 混合，错了；`k16M_v15` 取 `k11G_l2_aug7` 的准备行换 `--config ksp11_chain_aux_v15`（+ F15 A 的 corr-camera / v15 标志），**ws4、4 卡**（同全局 batch、同步数，与 85.4 可比；ws8 会多一个差异），≈ 10 h；另 4 卡继续 A 的全量 screen 评测 + B 的决策格，不共卡。
   (Q2) 7 ep 存储：F15 结束后 runs/ ≈ 369.7 + 7 ep 需 62.6 GB = 432 > 400，**缺 ≈ 32.3 GB**。执行者称 PI 今日在其会话中直接授权"磁盘不够时自行删"，拟在 A 过线后删两个 F15 run 的 ep-2 training_state + latest.ckpt（33.2 GB，EMA 保留，余量仅 0.9 GB）。**我既不授权也不反对（无法核实，runs/ 删除是 PI 与执行者之间的授权，记录在此供 PI 查看 / 纠正）**；技术上该排序合理（2 ep screen 的 resume 材料，无人续训）；我明确要求不动：`k11H_*_aug_comb13` 的 EMA、`k11G_l2_aug7` 的 EMA、`k13F_l2` 的 EMA、F14 的 ep-2 EMA；再要余量须向 PI 报数，不是删。代码内守卫是兜底。
 - **F15 两 run 17:37 PDT 训完（执行者 §3f，rc 0；runs/ 369.8 GB，与投影一致；评测 17:38 开：A 全量于 GPU 0–3、B 决策格于 GPU 4–7，决策格 ≈ 18:45 PDT）**：ep 2 的 l_diff 与孪生差缩到 ≈ 0.001（0.0211 vs 0.0200）；`where` 投影继续长（W 6.6、注入 rms 0.068、特征 rms 4.8）、`where_delta_err` 中位 **2.75 cm** 平稳、`servo_pt_err_soft` 2.8 cm、wrong_mode ≈ 0；B 的增益头仍惰性（shift 0.8–1.0 mm，g ≈ 3e-4）。`k16M_v15` 已按 `k11G_l2_aug7` 孪生准备好（n_aug 11375、7 ep、ws4、lr 5e-5、seed 0、aug100 w3、v92c；where_cond on / servo_shift off），**未启动**，等 A 的决策格。
+- **Screen F15 决策格出了（执行者 19:09 PDT，§4；结果表 `K11_RESULTS_TABLE.md` §7）：不过线，`k16M_v15` 未启动。** A / B / L2 孪生：clean **59.6 / 53.6 / 61.6**；8 cm 独立 **12.2 / 12.2 / 12.0**；knockout corr @ 8 cm 11.4 / 11.4；knockout where @ 8 cm 10.8 / 11.8。判据：8 cm +0.2（要 +5）；clean −2.0（恰在边界）；A − knockout corr **+0.8（要 ≥ 5）→ FAIL**。
+  **读法**：(1) clean 回来了（59.6，噪声内）→ F13/F14 的塌陷就是输入平移，`where` 输入不伤 clean；(2) 8 cm 纹丝不动、两个 knockout 几乎零代价 → **策略在评测时根本不用给它的度量"何处"**，尽管信号是对的（训练 `where_delta_err` 2.8 cm）。训练日志早说了：A 的 l_diff = 孪生到 0.001——`where` 通道不降扩散损失，就没有任何东西训 U-Net 去读它。为什么没损失：训练分布内当前图像已经告诉策略物体在哪（提示 vs query 抓取点位移均值 12 cm 的 demo 它不靠 where 也拟合了），度量通道与图像通路冗余；只在评测挪位——图像通路泛化差、提示的世界坐标把策略往提示位置拉（K14 §2 的 −20 % 欠冲）——它才有用。**训练里从不需要的通道，评测时不会被读。下一版必须让对应在训练中"必要"，而不只是"可用"。**
+  (3) **噪声底**：B = A 到 1 mm，clean 却差 **+6.0**（单任务最多 12/50），8 cm 三格 0.0 / 0.0 / −1.0 → 500 trial 下 clean 差 < 6 不可读（判据第 2 条"恰在边界"两边都是噪声）；8 cm 格很紧。单 seed / 500 trial 协议不变，但以后 clean 的比较按此读。
+  (4) 02:05 UTC 起有一个我们看不见的进程占满 8 卡各 14 GB（GPU 4–7 利用率 72–98 %），不是我们的，压在 A 的 wave-2 评测之上；A 的评测继续，不在它用的卡上新开任何东西。
+  **Runbook 19:20（`cvpr27-v10` @ 3537e0d）**：A 全量评测继续 + 完整报告（含 A 8 cm 失败几何、**评测时 Δ vs 真实挪位向量**——决定 v16 能否依赖 Δ）；**oracle 诊断**（EXEC-FIX，分析用、特权标注）：`--prompt-ee-shift oracle` = 把真实挪位向量加到提示的原始 `ee_pos`（整条提示），关系模式 8 cm 上 A 与 L2 各 500 条——抬 ≥ 5 → 提示的世界坐标就是那股拉力，v16 = 由对应驱动的提示重锚定；不抬 → 拉力在提示图像 / 学到的空间先验，v16 另找杠杆；并问执行者 BPP 提示 token 的低维字段与归一化入口（v16 要在该编码器之前改提示坐标）。
+  **v16 候选（待与 PI 定）：对应驱动的提示重锚定**——把提示里关键状态邻域的世界坐标按对应位移 Δ_k = X_k − P_k 平移后再给策略（"显式对应给何处"的字面形式）；训练时 Δ_k ≠ 0（均值 12 cm），重锚定后的提示与 query 更一致，L_diff 必须可测地下降，策略学会依赖它；评测时提示跟着挪位物体走；knockout corr 由构造必然伤。
 - 待执行者：Phase 1n（测试 → smoke → 开训 → 评测 → 报告）；F14 报告收尾；`k13F_l2` EMA + eval JSON 保留为孪生；Combination 13 ep 对若已启动让其跑完；7 ep 图 → `results/K11_paper_figs.md`。
 - 时间：F14 评测 + 探针 + 失败几何分析 10-31 下午出齐；v15 设计当日与 PI 定、Opus 写 ≈ 半天、Screen F15 2 ep ≈ 5 h 训 + 3.5 h 评 → 最早 11-01 晚出 F15；过线则 7 ep ≈ 2 天（11-03/04 出）。主模型仍是 L2-aug；写作 11-01 起按 L2-aug 主线动笔，v15 到了再换表。
 
