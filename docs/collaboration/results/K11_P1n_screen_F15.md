@@ -518,3 +518,29 @@ The 7-ep oracle cells (§6c) started 08:04 UTC on GPUs 0–3 (4 cells, n_envs 25
 - So the current-ee shift is not additive to what the trained policy does. The full oracle offset double-counts the part the policy has already learned to correct.
 - The mechanism's ceiling at full training is therefore **not ≥ L2 + 5 in this form**. A correction would have to supply only the residual (≈ 16 % of the offset), not the whole offset.
 - Per your item 2 reading, this is "no lift": WHERE as a full current-ee shift is not a success lever at 7 ep. The ind cell is pending the fix.
+
+## 6d. 30ad6bf item 2: first failed stage of the 7-ep L2-aug plain 8 cm cells, ind (27.0) vs rel (42.4)
+
+Script `k7/k11/k16/f16_stage.py` → `audit/k16F/oracle_aug7/stage_split.json`. The first failed stage is the first stage (task order) whose `stage_values` column is never True.
+- "obj moved" = that stage's object was relocated in the trial.
+- In ind mode every task object moves its own way. In rel mode only the stage-1 grasp target and its landmark move, together.
+- For a failed Grasp: "wrong object" = an object not in any earlier stage was grasped; "never grasped" = the target was never grasped.
+
+| first failed stage | ind 8 cm | rel 8 cm | ind − rel |
+|---|---|---|---|
+| task 1: Open / Touch / Turnon (fixture) | 43 | 42 | +1 |
+| task 1: Grasp (moved object), never grasped / wrong object | 37 / 39 | 15 / 42 | +19 |
+| task 1: Place (moved object; destination moved / not) | 0 / 87 | 35 / 14 (+ 13 unmoved) | +25 |
+| **task 2: Grasp, object moved separately (ind) / as landmark (rel)** | **106 never grasped + 7 wrong** | 43 + 2 | **+68** |
+| task 2: Grasp, object not moved (rel only) | — | 20 | −20 |
+| task 2: Place | 41 | 55 | −14 |
+| all stages reached, still failed | 5 | 7 | −2 |
+| **failures total** | **365** | **288** | **+77** |
+
+**Reading (executor).**
+- **The 15.4-point ind − rel gap sits mostly at the second sub-task's grasp.** In ind mode the second object is moved on its own (another direction, 8 cm). 106 / 500 trials finish task 1 and then never grasp that object. In rel mode, the object is moved only when it is the landmark, and 43 + 20 never-grasped.
+  - Net +68 failures there.
+  - The rest of the gap: +25 at task 1's Place (the destination did not move with the object in ind) and +19 at task 1's Grasp.
+- So at 7 ep the approach to the **first** relocated object is mostly corrected by the image route (§6c, c −0.16).
+- The **later key state's object**, moved independently, is where the trials are lost: "never grasped", not "wrong object" (7 / 113).
+- That is the case your question asks about. A key-state-wise WHERE for the later stages would have its headroom there (≈ 106 trials, ≈ 21 points of the ind cell). That holds only if the later-stage approach geometry also shows an undershoot toward the prompt's position; I can compute c for the task-2 grasp approach on request.
