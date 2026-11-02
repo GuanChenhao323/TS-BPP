@@ -144,7 +144,7 @@ Oracle diagnostics (simulator-privileged, analysis only; rel 8 cm):
 
 | cell | plain | `--ee-shift oracle` |
 |---|---|---|
-| ind 8 cm | 27.0 | 12.6 (whole-episode pick-target shift; stage-aware cell pending) |
+| ind 8 cm | 27.0 | 12.6 whole-episode / 23.0 stage-aware / **30.8 key-state-wise** (`oracle_ks`) |
 | rel 8 cm | 42.4 | 23.8 |
 | ind 12 cm | 6.2 | — |
 | rel 12 cm | 19.8 | — |

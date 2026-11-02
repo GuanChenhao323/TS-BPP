@@ -659,3 +659,31 @@ The stage-aware cell (item 2 of 212838f) is still running on GPU 3. ETA ≈ 19:3
   - the same pattern repeats for obj2.
 - Unit test (CPU): the phase sequence 0 → 1 → 2 → 3 by grasp / sub-task completion / grasp; a 3-stage task shifts 0 until the fixture stage; a moved destination object (e.g. "cheese into the bowl") gets the bowl's displacement.
 - Running on GPU 0 since 18:35 UTC; ETA ≈ 19:45 UTC (11:45 PST).
+
+## 6i. 291d857 item 1: key-state-wise ee-shift (`--ee-shift oracle_ks`; 7-ep L2-aug, ind 8 cm; done 19:33 UTC)
+
+**plain 27.0 [23.6, 30.4] → key-state-wise 30.8 [27.4, 34.6] (+3.8).**
+- Phase changes were logged as 370 → 1 (obj1 grasped, or fixture), 269 → 2 (sub-task 1 complete), 191 → 3 (obj2 grasped), over 100 batch plans.
+
+| | plain | whole-episode | staged | **key-state-wise** |
+|---|---|---|---|---|
+| success | 27.0 | 12.6 | 23.0 | **30.8** |
+| obj1 approach: all-trials median c | −0.21 | −0.02 | −0.04 | **−0.04** |
+| obj2 approach, 4-stage, obj2 never grasped: n (c) | 82 (−0.66) | 61 (−0.79) | 41 (−0.30) | **45 (−0.14)** |
+| first failed stage: t1 Grasp (never / wrong) | 37 / 39 | 46 / 38 | 35 / 49 | 43 / 36 |
+| first failed stage: **t1 Place** | 87 | 141 | 133 | **103** |
+| first failed stage: t2 Grasp, never grasped | 106 | 84 | 59 | **61** |
+| first failed stage: t2 Place | 41 | 38 | 61 | 44 |
+| all stages reached, still failed | 5 | 2 | 6 | 13 |
+
+**Reading (executor).**
+- The key-state-wise oracle keeps both approach gains:
+  - obj1 c −0.04;
+  - obj2 c −0.66 → −0.14, with sub-task-2 never-grasped 106 → 61.
+- It removes most of the place artefact: t1 Place 133 (staged) → 103. But that is still +16 over plain.
+  - With the shift switched off at the grasp, obj1 is carried to an unmoved destination with a true ee. The residual may come from the switch itself: the current ee token jumps by 8 cm at the grasp step, a discontinuity the policy never saw.
+- **Net +3.8, below your ≥ 5 bar. The CI [27.4, 34.6] overlaps plain's [23.6, 30.4].**
+- So at 7 ep, even a perfect key-state-wise WHERE on the current ee, in the oracle form, lifts ind 8 cm by ≈ 4 points.
+  - Most of the sub-task-2 headroom (≈ 45 trials of never-grasped recovered) is spent on new t1-Place / later-stage failures.
+  - Of the recovered approaches, many end as "grasped, failed later" (t2 Place 44, all-stages 13).
+- Results table updated.
