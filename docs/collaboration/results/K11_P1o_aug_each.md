@@ -40,3 +40,36 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
 - **At the ep-7 guard check:** 7 × 3.22 + 3.2 + 11.6 + 16 (reserve) = **53.3 GB**. runs/ = **371.2 GB**, so 424.5 > 400: **short 24.5 GB**.
 - Candidate (for the PI): the F15 runs' `training_state/epoch_000002` + `latest.ckpt` (2 × 13.0 + 2 × 3.6 = **33.2 GB**). Both EMAs stay. After it: 391.3 GB, margin 8.7 GB.
 - I asked the PI in chat. The launch waits for that answer.
+
+## 5. Generation done (22:20 UTC) + coverage check (§6g style)
+
+- `GEN_AUG_DONE` for all 100 tasks in 2 h 02 min. 0 errors in any `stats.json`, no Traceback. 100 HDF5 written; 258 GB raw.
+- **`canonical_aug100_each`: 5768 kept `each` episodes** (canonical_aug100 has 11375 aug episodes). Every demo key is in the 50–99 band (5768 / 5768).
+- **Coverage:**
+  - `relocated` = `deltas` keys in 5768 / 5768.
+  - |Δ_n| = the episode's distance for every object (0 violations at 1e-4).
+  - The sub-task-2 object is among the moved objects in 5763 / 5768. The 5 others are all `turn_on_the_stove_and_then_put_the_bowl_on_the_plate`: its subtasks are [stove, stove, bowl], so stage 1 has no object, and the bowl (stage 2) is moved in all 5. So the coverage is effectively **100 %**.
+  - For comparison, `canonical_aug100` moves a sub-task-2 object after a movable sub-task-1 object in 0 / 9788 episodes (§6g).
+- **Keep rate and reasons** (`stats.json`, attempts = 100 tasks × ≈ 17.6 source demos × 2 draws):
+
+| distance | attempts | ok | grasp_miss | place_miss | knock | reach_limit/* | keep rate |
+|---|---|---|---|---|---|---|---|
+| 3 cm | 3512 | 2465 | 410 | 567 | 28 | 42 | 70.2 % |
+| 5 cm | 3512 | 1896 | 750 | 700 | 74 | 92 | 54.0 % |
+| 8 cm | 3512 | 1407 | 1016 | 778 | 150 | 161 | 40.1 % |
+| replay0 | 2000 | 1756 | 75 | 132 | 3 | 34 | 87.8 % (baseline, not written) |
+
+  At 8 cm, grasp_miss is now the largest failure class (moving the sub-task-2 object puts it further from the replayed approach).
+- Chain is running: render256 rgb (24 workers, GPUs 0–7; 12 / 100 files in the first 10 min), then world, labels, `labels.py check --strict`, Stage 0. **ETA ≈ 01:00 UTC.**
+
+## 6. Merge on disk (prepared; runs automatically after the chain)
+
+- `k7/k11/merge_v2.sh` (+ `merge_v2.py`, `merge_v2_man.py`), per the worklog M14 recipe. It is launched and waits for `EACH_CHAIN_DONE` plus a clean labels check.
+  - **raw + 256:** per task, a new HDF5 with all `data/<key>` groups of both files (h5py `copy` = raw chunks, no recompression), `data.attrs` from `canonical_aug100` with `total` summed. 12 tasks in parallel.
+  - **manifests:** `canonical_aug100`'s, with `episodes` concatenated and `canonical_path` / `canonical.path` set to the merged file. Before merging it asserts that `aug.source_canonical`, `task_uid` and `language` are equal in both and that the demo keys are disjoint.
+  - **labels:** the two `ep/` dirs are hard-linked, `index.json` is merged (disjointness asserted), then `labels.py check --strict`.
+- **Tested on 1 task** (`put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_on_the_stove`, raw): 165 + 71 = 236 groups, total 47692 + 20425 = 68117; `actions` / `states` / `agentview_rgb` are bit-identical to the sources (one key from each side checked); 26 s for 6.8 GB. The test file was deleted.
+- **Then it PREPARES (does not launch) `k11G_l2_aug7e`.** It uses `prep7.sh`'s `k11G_l2_aug7` line verbatim (code `BPP_cvpr_k111E`, `ksp11_L2_regression`, ws4, v92c Chain Stage 0 init, w3, 0.5 / 0.5; no labels root, as `k11G_l2_aug7` had none), with `--aug-root canonical_aug100_v2 --aug-256-root canonical_256_aug100_v2`.
+  - The `aug_plumbing` validation runs inside the prepare (UID disjointness, `aug_of`, 256 twin per file).
+  - It prints n_aug for both runs and a resolved-config diff against `k11G_l2_aug7`. Then a 5-step ws2 smoke with the aug-sampling log; the smoke dir is deleted after.
+- The launch still waits for the PI's storage decision (§4).
