@@ -544,3 +544,51 @@ Script `k7/k11/k16/f16_stage.py` → `audit/k16F/oracle_aug7/stage_split.json`. 
 - So at 7 ep the approach to the **first** relocated object is mostly corrected by the image route (§6c, c −0.16).
 - The **later key state's object**, moved independently, is where the trials are lost: "never grasped", not "wrong object" (7 / 113).
 - That is the case your question asks about. A key-state-wise WHERE for the later stages would have its headroom there (≈ 106 trials, ≈ 21 points of the ind cell). That holds only if the later-stage approach geometry also shows an undershoot toward the prompt's position; I can compute c for the task-2 grasp approach on request.
+
+## 6e. 212838f item 1: sub-task-2 approach geometry (7-ep L2-aug, plain 8 cm; `k7/k11/k16/f16_task2.py` → `f16_task2.json`)
+
+Selection: trials that completed sub-task 1 and whose sub-task-2 Grasp object (obj2) was relocated.
+- ind: 300 / 500 (200 never completed sub-task 1).
+- rel: 145 (obj2 is moved only when it is the landmark, or in the 3-stage tasks where it is the only movable object).
+
+Measurement:
+- Approach point e = eef xy at the first close command after the gripper re-opened after sub-task 1 (`close`), else at the closest approach to obj2 (`closest`).
+- c = ((e − to2) · ô) / |o| with o = obj2's relocation; c_p uses the prompt demo's obj2 start.
+- "3-stage" = Open / Turnon + Grasp + Place (obj2 is the task's only movable object). "4-stage" = obj2 follows a moved sub-task-1 object.
+
+| ind 8 cm | n | c | c_p | abs(e − obj2) |
+|---|---|---|---|---|
+| **4-stage, obj2 never grasped (failure)** | **82** | **−0.66** | **−0.62** | 0.073 |
+| 4-stage, obj2 grasped, failure / success | 39 / 58 | −0.41 / −0.19 | −0.46 / −0.19 | 0.054 / 0.031 |
+| 3-stage, obj2 never grasped (failure) | 38 | −0.37 | −0.38 | 0.042 |
+| 3-stage, obj2 grasped, success | 70 | −0.11 | −0.10 | 0.031 |
+| all obj2-never-grasped, with a close / no close | 98 / 29 | −0.66 / −0.30 | −0.61 / −0.26 | 0.076 / 0.035 |
+
+| rel 8 cm (obj2 relocated) | n | c | c_p |
+|---|---|---|---|
+| 3-stage, never grasped / grasped success | 42 / 72 | −0.42 / −0.11 | −0.44 / −0.11 |
+| 4-stage (obj2 = landmark), all | 20 | −0.01 … −0.26 | |
+
+**Reading (your rule).**
+- For the 4-stage tasks, the sub-task-2 approach of the failures is at **c ≈ −0.66**: the policy closes about two thirds of the way back toward where obj2 sat in the prompt, 7.3 cm from obj2.
+- Compare the sub-task-1 approach at 7 ep: −0.16 (§6c).
+- **So the WHERE premise holds for the later key state:** "the policy goes toward the prompt's position" is true for obj2 at 7 ep, where it is mostly gone for obj1.
+- Even the 3-stage tasks' single object (grasped after a fixture stage) shows −0.37 on its failures. Its successes are at −0.11, like obj1.
+
+## 6g. 212838f item 3: data check (every stored aug episode's `aug_meta`, all 100 files of `canonical_aug100`, 11 375 episodes)
+
+| sub-task structure in `aug_meta.subtasks` (obj per sub-task) | episodes | relocated |
+|---|---|---|
+| 2 sub-tasks, both with a movable object | 9 762 | **sub-task 1's object only (100 %)** |
+| 3 parsed sub-tasks (the same object split twice + a 2nd object) | 26 | the 1st object only |
+| sub-task 1 without a detected object (fixture / grasp not detected), then a movable object | 1 580 + 5 + 2 | that first movable object |
+
+- **Confirmed: in no stored aug episode is a sub-task-2 object moved when sub-task 1 has its own movable object** (0 / 9 788).
+- The generator moves the **first** sub-task's object, plus its landmark in relational mode. The 1 587 "sub-task 2 moved" episodes are the fixture-first tasks, where that object is the first movable one; these are the 3-stage pattern.
+- **Held-out exposure:** 7 / 10 held-out Chain tasks are 4-stage (a movable sub-task-2 object that follows a moved sub-task-1 object in ind mode), and 3 / 10 are 3-stage (Open / Turnon first).
+
+Running (GPUs 0–3, one process each, 7-ep L2-aug, 500 each):
+- `ees_ind_0.08_fix` (the whole-episode pick-target shift of 30ad6bf; approach-stage reading only);
+- `plain_rel_0.12`, `plain_ind_0.12` (§6f);
+- `ees_staged_ind_0.08` (item 2, the stage-aware shift).
+- The staged EXEC-FIX `--ee-shift oracle_staged` is unit-tested: the obj1 shift until sub-task 1's last stage first turns True (latched), then the obj2 shift; for a 3-stage task 0 during the fixture stage, then the object's shift. One plan line per batch plus a line per switch.
