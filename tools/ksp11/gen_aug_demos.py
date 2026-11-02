@@ -13,6 +13,14 @@ Per source demo (spec points 1-4):
     (+ 0.10 m) and collision-free; --draws per distance); mode independent (object only) or relational (object + its
     landmark by the same Delta; skipped as a duplicate when the landmark is a fixture). Delta = 0 is the source demo itself
     (already in the pool; also replayed closed-loop as `replay0`, a controller-fidelity diagnostic, never stored).
+    Mode each (opt-in, brief M14; = the evaluation's independent mode): EVERY movable object (ls.movable_objects) moved
+    by its own Delta_n, |Delta_n| = the episode's distance; objects placed one after another (the sub-task objects in
+    sub-task order, then the other movable objects), each taking the first direction of its own seeded fan of 16 that
+    keeps it inside the same bounds, collision-free against the fixtures and the objects already placed, and the shifted
+    EE path within reach; the whole layout re-checked; up to --each-attempts joint draws, else no_collision_free_assignment.
+    A movable landmark gets its OWN Delta (the carry segment goes to its new place), fixtures 0. Record: delta / direction
+    = those of the first movable sub-task's object (as the other modes), + deltas / directions per moved object; demo
+    keys from 50 within the source's block of 100 (disjoint from the independent / relational keys 0..49).
  3. EE target trajectory = the source EE trajectory (replayed from the stored states) + an offset: approach segment of
     subtask k -> the current displacement of its object, carry segment -> that of its landmark (0 for a fixture); after
     release k the object's displacement becomes the carry offset. Each segment switch blends the offset linearly over
@@ -29,6 +37,7 @@ Per source demo (spec points 1-4):
 Outputs also OUT/_gen/<task>/stats.json (per episode: mode, distance, success, reason, ...) and --grid-png strips.
 
 usage: gen_aug_demos.py --bpp-root BPP --manifest M [M ...] --demos 5 --out ROOT [--workers 10] [--grids 3]
+       [--modes independent relational each] [--each-attempts 32]
 """
 from __future__ import annotations
 
@@ -46,6 +55,11 @@ CANON = '/data/guanchenhao/ts_bpp/data/canonical'
 HELDOUT_VIEW = 'libero_goal_chain_selected_view'
 POS_MAX, ROT_MAX = 0.05, 0.5
 DIRS = 16
+MODES = ('independent', 'relational', 'each')
+EACH_ATTEMPTS = 32          # mode each: joint direction draws per episode before no_collision_free_assignment
+# mode each: demo key / aug_name index = EACH_KEY_BASE + n within the source's block of 100 (the other modes use 0..49),
+# so an `each` root and an independent / relational root of the same tasks have disjoint episode UIDs  # FABLE-REVIEW
+EACH_KEY_BASE = 50
 
 
 def _paths(tools):
@@ -199,6 +213,66 @@ def choose_delta(env, ls, P, rng, dist, group, init_state, margin=0.10, feasible
     return None, None
 
 
+def radial_of(pos, base):
+    """Unit xy ray robot base -> pos (the reference of dir_class)."""
+    r = np.asarray(pos, float)[:2] - np.asarray(base, float)[:2]
+    return r / max(np.linalg.norm(r), 1e-9)
+
+
+def dir_class(d, radial):
+    """Delta direction w.r.t. an object's base -> object ray (`radial`, radial_of): toward / away / sideways."""
+    c = float(np.dot(d[:2] / max(np.linalg.norm(d[:2]), 1e-9), radial))
+    return 'away' if c > 0.7071 else ('toward' if c < -0.7071 else 'sideways')
+
+
+def each_order(subtasks, movable):
+    """Mode each: the relocation order = the sub-task objects in sub-task order, then the other movable objects
+    (ls.movable_objects order); every movable object exactly once."""
+    first = []
+    for st in subtasks:
+        if st['obj'] is not None and st['obj'] in movable and st['obj'] not in first:
+            first.append(st['obj'])
+    return first + [n for n in movable if n not in first]
+
+
+def choose_deltas(env, ls, P, rng, dist, objects, init_state, margin=0.10, feasible=None, attempts=EACH_ATTEMPTS):
+    """Mode each: one planar Delta_n (|Delta_n| = dist) per object of `objects`, placed in that order -> ({name: Delta
+    (3,)}, the sim state with every object moved) or (None, None) after `attempts` joint draws. Per object: its own fan
+    of DIRS directions from `rng` (P.displacement_candidates, as choose_delta), the first that keeps it inside the
+    initial-layout bounds (+ margin, as choose_delta), passes feasible({placed..., n: Delta}) (the reach check over the
+    joint offsets, objects not yet placed at 0; for the last object = the joint check) and is collision-free against
+    everything but the objects not yet placed (they move later: tried against the already placed ones); an object with
+    no such direction ends the draw. A full draw is kept iff the final layout is collision-free for every moved object
+    (re-checked: implied by the sequential checks when contacts are reported symmetrically)."""
+    movable = ls.movable_objects(env.inner)
+    env.set_state(init_state)
+    pos0 = {n: ls.object_pose(env.inner, n) for n in movable}
+    bounds = P.table_bounds(np.stack([pos0[n][0][:2] for n in movable]), margin)
+    objects = list(objects)
+    for _ in range(max(1, int(attempts))):
+        env.set_state(init_state)
+        deltas = {}
+        for i, n in enumerate(objects):
+            later = objects[i + 1:]
+            p, q = pos0[n]
+            for d in P.displacement_candidates(rng, dist, DIRS):
+                delta = np.array([d[0], d[1], 0.0])
+                new = p + np.array([d[0], d[1], 0.002])
+                if not P.in_bounds(new[:2], bounds):
+                    continue
+                if feasible is not None and not feasible({**deltas, n: delta}):
+                    continue
+                ls.set_object_pose(env.inner, n, new, q)
+                if not [h for h in ls.object_collisions(env.inner, n) if not any(h.startswith(m) for m in later)]:
+                    deltas[n] = delta
+                    break
+            else:
+                break                        # no direction left for n given the placed objects: a new joint draw
+        if len(deltas) == len(objects) and not any(ls.object_collisions(env.inner, n) for n in objects):
+            return deltas, env.inner.sim.get_state().flatten().copy()
+    return None, None
+
+
 def _fresh_obs(inner):
     for e in (inner, getattr(inner, 'env', None)):
         if e is not None and hasattr(e, '_get_observations'):
@@ -347,42 +421,61 @@ def job(spec):
     env.set_state(demo['states'][0])
     base = np.asarray(env.inner.sim.data.body_xpos[env.inner.sim.model.body_name2id('robot0_base')], float)
     src_reach = float(np.max(np.linalg.norm(src['E_pos'][:, :2] - base[:2], axis=1)))
-    radial = ls.object_pose(env.inner, st1['obj'])[0][:2] - base[:2]
-    radial = radial / max(np.linalg.norm(radial), 1e-9)
-
-    def dir_class(d):                  # Delta direction w.r.t. the robot base -> object ray: toward / away / sideways
-        c = float(np.dot(d[:2] / max(np.linalg.norm(d[:2]), 1e-9), radial))
-        return 'away' if c > 0.7071 else ('toward' if c < -0.7071 else 'sideways')
+    # every movable object's base -> object ray at the initial state (dir_class); the independent / relational records
+    # classify the shared Delta against st1's ray (as before), mode each every Delta_n against its own object's ray
+    radials = {nm: radial_of(ls.object_pose(env.inner, nm)[0], base) for nm in src['movable']}
+    radial = radials[st1['obj']]
     if spec.get('replay0_only'):
         env.env.close()
         return dict(spec=spec['demo_key'], task=spec['task'], results=res, seconds=round(time.time() - t0, 1)), []
+    def reach_ok(disp):                # the shifted EE path (per-object displacements disp) within the source's reach
+        o = offsets(T, src['subtasks'], disp, spec['transition'])
+        reach = np.linalg.norm(src['E_pos'][:, :2] + o[:, :2] - base[:2], axis=1)
+        return spec['reach_tol'] < 0 or float(np.max(reach)) <= src_reach + spec['reach_tol']
+    n_each = 0                         # mode each: its own key counter (EACH_KEY_BASE + n_each)
     for mode in spec['modes']:
         if mode == 'relational' and not st1['landmark']:
             res.append(dict(meta_common, mode=mode, distance=None, skipped='fixture landmark (= independent)'))
             continue
-        group = [st1['obj']] + ([st1['landmark']] if mode == 'relational' else [])
+        if mode == 'each':             # every movable object, sub-task objects first (each_order)
+            group = each_order(src['subtasks'], src['movable'])
+        else:
+            group = [st1['obj']] + ([st1['landmark']] if mode == 'relational' else [])
         for dist in spec['distances']:
             for draw in range(spec['draws']):
                 seed_i = int(hashlib.sha1(f"{spec['task']}|{spec['demo_key']}|{mode}|{dist}|{draw}".encode()).hexdigest()[:8], 16)
                 rng = np.random.default_rng(seed_i)
-                def feasible(d, group=group):
-                    o = offsets(T, src['subtasks'], {nm: d for nm in group}, spec['transition'])
-                    reach = np.linalg.norm(src['E_pos'][:, :2] + o[:, :2] - base[:2], axis=1)
-                    return spec['reach_tol'] < 0 or float(np.max(reach)) <= src_reach + spec['reach_tol']
-                delta, start = choose_delta(env, ls, P, rng, dist, group, demo['states'][0], feasible=feasible)
-                if delta is None:
-                    res.append(dict(meta_common, mode=mode, distance=dist, draw=draw, success=False,
-                                    reason='no_collision_free_direction'))
-                    continue
-                disp0 = {nm: delta for nm in group}
+                extra = {}
+                if mode == 'each':
+                    deltas, start = choose_deltas(env, ls, P, rng, dist, group, demo['states'][0], feasible=reach_ok,
+                                                  attempts=spec.get('each_attempts', EACH_ATTEMPTS))
+                    if deltas is None:
+                        res.append(dict(meta_common, mode=mode, distance=dist, draw=draw, success=False,
+                                        reason='no_collision_free_assignment'))
+                        continue
+                    delta, disp0 = deltas[st1['obj']], deltas
+                    extra = dict(deltas={nm: d.tolist() for nm, d in deltas.items()},
+                                 directions={nm: dir_class(d, radials[nm]) for nm, d in deltas.items()})
+                else:
+                    def feasible(d, group=group):
+                        return reach_ok({nm: d for nm in group})
+                    delta, start = choose_delta(env, ls, P, rng, dist, group, demo['states'][0], feasible=feasible)
+                    if delta is None:
+                        res.append(dict(meta_common, mode=mode, distance=dist, draw=draw, success=False,
+                                        reason='no_collision_free_direction'))
+                        continue
+                    disp0 = {nm: delta for nm in group}
+                # numeric demo key (the loaders parse int(demo_key[5:])): demo_<100000 + 100 * src + n>; the readable
+                # name <src>_augNN is kept as aug_name (manifest episode + HDF5 attrs); mode each: EACH_KEY_BASE + n_each
+                idx = EACH_KEY_BASE + n_each if mode == 'each' else n
+                if (mode == 'each' and idx >= 100) or (mode != 'each' and 'each' in spec['modes'] and idx >= EACH_KEY_BASE):
+                    raise ValueError(f'{spec["demo_key"]}: aug key index {idx} leaves its band (main checks the counts)')
+                key = f"demo_{100000 + 100 * int(spec['demo_key'][5:]) + idx}"
+                name = f"{spec['demo_key']}_aug{idx:02d}"
                 off = offsets(T, src['subtasks'], disp0, spec['transition'])
                 r, buf = rollout(env, ls, src, demo, start, off, spec['tail'], True, **kw)
-                # numeric demo key (the loaders parse int(demo_key[5:])): demo_<100000 + 100 * src + n>; the readable
-                # name <src>_augNN is kept as aug_name (manifest episode + HDF5 attrs)
-                key = f"demo_{100000 + 100 * int(spec['demo_key'][5:]) + n}"
-                name = f"{spec['demo_key']}_aug{n:02d}"
                 rec = dict(meta_common, mode=mode, distance=dist, draw=draw, delta=delta.tolist(), demo_key=key,
-                           aug_name=name, direction=dir_class(delta), relocated=group, **r)
+                           aug_name=name, direction=dir_class(delta, radial), relocated=group, **extra, **r)
                 res.append(rec)
                 if spec.get('keep_failed') and not r['success']:      # debug: frames of failed episodes
                     (tmp / 'failed').mkdir(exist_ok=True)
@@ -393,7 +486,10 @@ def job(spec):
                     np.savez_compressed(tmp / f'{key}.npz', **{k: np.stack(v) for k, v in buf.items()})
                     episodes.append(dict(key=key, file=str(tmp / f'{key}.npz'), xml=xml if isinstance(xml, str) else xml.decode(),
                                          seed=seed, meta=rec))
-                n += 1
+                if mode == 'each':
+                    n_each += 1
+                else:
+                    n += 1
     env.env.close()
     return dict(spec=spec['demo_key'], task=spec['task'], results=res, seconds=round(time.time() - t0, 1)), episodes
 
@@ -463,7 +559,11 @@ def main():
     ap.add_argument('--demos', type=int, default=5, help='first N train-role demos of each task (0 = all)')
     ap.add_argument('--distances', type=float, nargs='+', default=[0.03, 0.05, 0.08])
     ap.add_argument('--draws', type=int, default=2)
-    ap.add_argument('--modes', nargs='+', default=['independent', 'relational'])
+    ap.add_argument('--modes', nargs='+', default=['independent', 'relational'], choices=MODES,
+                    help='independent: the first movable sub-task object; relational: + its landmark by the same Delta; '
+                         'each (opt-in): every movable object by its own Delta (the evaluation independent mode)')
+    ap.add_argument('--each-attempts', type=int, default=EACH_ATTEMPTS,
+                    help='mode each: joint direction draws per episode before no_collision_free_assignment')
     ap.add_argument('--transition', type=int, default=10)
     ap.add_argument('--tail', type=int, default=30)
     ap.add_argument('--out', required=True)
@@ -478,6 +578,14 @@ def main():
     ap.add_argument('--keep-failed', action='store_true', help='debug: save frames + grids of failed episodes')
     ap.add_argument('--asset-marker', nargs='*', default=['/chiliocosm/assets/'])
     args = ap.parse_args()
+    if 'each' in args.modes:           # the key bands (EACH_KEY_BASE): <= 50 episodes per source and band
+        per = len(args.distances) * args.draws
+        n_each_modes = args.modes.count('each')
+        if n_each_modes * per > 100 - EACH_KEY_BASE or (len(args.modes) - n_each_modes) * per > EACH_KEY_BASE:
+            raise SystemExit(f'mode each: at most {EACH_KEY_BASE} episodes per source demo in each demo-key band (each / '
+                             f'the other modes); distances x draws = {per} per mode')
+        if args.each_attempts < 1:
+            raise SystemExit('mode each: --each-attempts must be >= 1')
     import multiprocessing as mp
     out = Path(args.out)
     gen = out / '_gen'
@@ -500,7 +608,7 @@ def main():
                               draws=args.draws, modes=args.modes, transition=args.transition, tail=args.tail,
                               tmp=str(gen / task / 'tmp'), keep_failed=args.keep_failed, gain=args.gain,
                               gate_tol=args.gate_tol, replay0_only=args.replay0_only,
-                              reach_tol=args.reach_tol))
+                              reach_tol=args.reach_tol, each_attempts=args.each_attempts))
     print(json.dumps(dict(tasks=len(tasks), source_demos=len(specs))), flush=True)
     results = []
     with mp.get_context('spawn').Pool(max(1, args.workers)) as pool:
