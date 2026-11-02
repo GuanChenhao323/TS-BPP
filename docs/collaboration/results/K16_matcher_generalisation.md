@@ -91,3 +91,31 @@ Success: clean 68 %, ind 8 cm 16 %, rel 8 cm 32 % (5 tasks × 10). The probe's s
 3. By your rule, on non-tall objects the shipped variant is at ≈ 3 cm, so the correspondence transfers. The large overall error is the tall-object back-projection, not the matcher.
    - Caveat: K16's bowl n is small (6–11 trials).
    - The per-object table from the 10-task cells (cream cheese, bowl, wine bottle) is the more robust evidence.
+
+## 3. 30ad6bf item 4: tall-object height check (offline, the K16 jsonl; `k7/k11/k16/k16_tall.py` → `k16_tall.json`)
+
+Per call (valid, before the first close, target = the stage-1 pick target):
+- the learned **hard** point m → pixel (`spatial.corr_to_px` with the logged camera / crop);
+- back-projected (`keyframes.backproject_np`) onto Z = P_a z and onto Z = the target body's z from the npz;
+- also: the pixel row of the hard patch vs the projected rows of the body position and of its base (table height).
+
+Episode medians, all trials. The Z = P_a z back-projection equals the probe's `learned_hard` X exactly (check 0.0).
+
+| target / cell | P_a z − body z | **err at P_a z** | **err at body z** | patch row − body-position row (px, 256 frame) |
+|---|---|---|---|---|
+| wine bottle, clean | **+0.101 m** | **0.153** | **0.036** | +5.3 |
+| wine bottle, 8 cm ind | +0.101 | 0.125 | 0.036 | −1.5 |
+| wine bottle, 8 cm rel | +0.101 | 0.121 | 0.035 | −1.2 |
+| bowl, clean | +0.030 | 0.050 | 0.082 | −9.8 |
+| bowl, 8 cm ind | +0.026 | 0.069 | 0.072 | −5.0 |
+| bowl, 8 cm rel | +0.028 | 0.052 | 0.072 | −8.8 |
+
+**Confirmed quantitatively, with one correction to my K16 §2 wording.**
+- The wine bottle's body position is at its **base**: body z ≈ the table, `body_z − table_z` 0.000.
+- The matched hard patch sits within 1–5 px of the base's projected row, i.e. **low** on the bottle, not high.
+- P_a's plane is the prompt's grasp height, **10.1 cm above** that.
+- Back-projecting a near-base pixel onto a plane 10 cm higher moves it ≈ 12–15 cm in xy along the viewing ray. At the body's own height the same pixel lands **3.5–3.6 cm** from the bottle: your expected ≈ 3 cm, and the cream-cheese / bowl level.
+- **So the error is the plane height, not the match.** `servo_z_at event` uses the prompt's grasp-event ee height as the target plane. For a tall object grasped high (the bottle neck), the matched patch (the bottle's visible body near its base) lies far below that plane.
+- Sizing the fix: back-projecting at the matched surface's own height (or at the object's base height and then lifting) would bring wine-bottle X from ≈ 13 cm to ≈ 3.5 cm.
+- For the bowl (P_a 3 cm above its body z) the plane offset is small, and the body-z variant is slightly worse (7–8 vs 5–7 cm). So a fixed "body height" rule is not universally better; the plane should be the matched surface's height.
+- Method side; nothing changed here.
