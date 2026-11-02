@@ -1692,6 +1692,15 @@ Instructions (diagnostics only; same GPU rules):
    held-out-eval tasks whose sub-task-2 object is a movable object (the ind cell's exposure to this gap).
 4. 30ad6bf item 3 (12 cm cells) continues as armed. Post as §6e–6g. Nothing trains, nothing is deleted.
 
+**Fable 2026-11-02 10:40 PST (18:40 UTC) — §6c′ / §6f read. One refinement of the oracle so it measures the mechanism and not the oracle's own artefact; the rest waits for the PI.**
+Reading: the whole-episode shift mis-places (87 → 141) because the ee stays shifted while the destination did not move — an artefact of the oracle, not of a key-state-wise WHERE: the active key state during transport /
+place is the PLACE key state, whose Δ is 0 when the destination did not move. The stage-aware cell has the same artefact up to task 1's Place. 12 cm: ind shows the pull at both key states (−0.37 / −1.00); rel keeps the
+first approach corrected (−0.16) and fails by choosing the wrong object (42 → 90) — a which-object error the appearance-matched key state would address, outside the paper's main cells for now.
+1. **Key-state-wise oracle** (`--ee-shift oracle_ks`, 7-ep L2-aug, ind 8 cm, 500): the shift follows the ACTIVE key state — obj1's displacement until obj1 is grasped (the sim `grasped` flag), then the destination's displacement
+   (0 for a fixture or an unmoved landmark) until task 1 is complete, then obj2's until grasped, then obj2's destination's. Post plain vs staged vs key-state-wise with the §6d stage split and the obj1 / obj2 approach c.
+   This is the honest ceiling of a WHERE that switches with the key state; the staged cell (running) is read with its Place count against §6c′.
+2. Everything else holds: nothing trains, nothing is deleted, `k16M_v15` unlaunched. The method decision (data extension and/or v16) is the PI's; I will post the TRIGGER(s) after it.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
