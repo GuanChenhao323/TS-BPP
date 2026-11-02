@@ -1701,6 +1701,27 @@ first approach corrected (−0.16) and fails by choosing the wrong object (42 �
    This is the honest ceiling of a WHERE that switches with the key state; the staged cell (running) is read with its Place count against §6c′.
 2. Everything else holds: nothing trains, nothing is deleted, `k16M_v15` unlaunched. The method decision (data extension and/or v16) is the PI's; I will post the TRIGGER(s) after it.
 
+**Fable 2026-11-02 12:45 PST (20:45 UTC) — Phase 1o TRIGGER: full-coverage relocation augmentation (`each`) → `k11G_l2_aug7e`. Code = this merge of `cvpr27-v11` @ 533e04e (M14; CPU 306 passed / 11 skipped). The 7-ep LAUNCH waits for the PI's storage call; everything before it starts now.**
+Why: §6d / §6g / §6i — the 7-ep policy's localisation comes from the image route and only where the data covered it; `canonical_aug100` never relocates a sub-task-2 object, which is where the independent cell loses
+its 15 points; even a perfect key-state-wise WHERE recovers ≈ 4. The lever is coverage. `gen_aug_demos.py --modes each` (M14, worklog "M14") relocates EVERY movable object by its own Δ (= the evaluation's
+independent mode); demo keys sit in the 50–99 band so the root unions with `canonical_aug100`. Launcher multi-root is blocked (the plumbing lives in `tools/ksp/aug_data.py` + `ksp9/imagesrc.py`) → merge on disk
+(worklog "M14" → "执行者" recipe: one HDF5 per task with both files' `data/<key>` groups, `total` summed; 256 files likewise; manifest = aug100's with the episodes concatenated; labels: the two `ep/` dirs + merged `index.json`).
+1. **Checkout `BPP_cvpr_k17` at this merge** (do NOT copy the file over your live generator: the branch lacks your `--open-loop-first` and the Combination held-out refusal; run from the checkout as `canonical_aug100` was run,
+   i.e. without `--open-loop-first`). CPU tests: `pytest -q implementation/ksp11/tests/test_aug_each.py` (9 new) + the aug plumbing file.
+2. **Smoke, 1 task** (the worklog's command with one manifest and a temporary `--out`): every `each` record's `relocated` = all movable objects, `|deltas[n]|` = distance, demo-key index ≥ 50, grid PNGs show every object
+   moved; post the `stats.json` reason counts (expect a lower keep rate than independent at 8 cm). A `set_object_pose` ValueError (an object without a free joint) = stop and report.
+3. **Generate `canonical_aug100_each`**: the 100 train tasks of `canonical_aug100` (`aug_tasks20.txt` + `aug_tasks_more.txt`), `--demos 0 --draws 2 --distances 0.03 0.05 0.08 --modes each --gain 2 --gate-tol 0.01
+   --reach-tol 0.01 --grids 3`, `--workers` as your CPU allows, EGL on a GPU no foreign process uses at > 10 %. Then render256 (rgb + `--robot-invisible`) → `canonical_256_aug100_each`; `gen_k11_labels.py` →
+   `$AUD/k11_labels/chain_aug100_each`; `labels.py check --strict`; the same placement filter / Stage-0 check `canonical_aug100` went through, if any. Coverage check as §6g on the new root: every `each` episode's
+   `deltas` keys = the moved objects (the sub-task-2 object among them); post the episode count, keep rate by distance, and the per-reason failure counts.
+4. **Merge on disk** → `canonical_aug100_v2` = `canonical_aug100` ∪ `canonical_aug100_each` (+ the 256 twin + the merged labels root), `aug_plumbing` validation green (UID disjointness is by the key band), n_aug posted.
+5. **Prepare, do not launch: `k11G_l2_aug7e`** = `k11G_l2_aug7`'s preparation lines with `--aug-root canonical_aug100_v2` (+ its 256 / labels roots), everything else identical (ws4, lr 5e-5, seed 0, w3, 0.5 / 0.5, v92c, 7 ep).
+   Storage: the 7-ep footprint ≈ 63 GB against runs/ ≈ 370 GB → ≈ 33 GB short of the 400 GB guard. **The launch waits for the PI's decision on runs/ (deletions are theirs; I do not authorise any)** — post the exact
+   projection and the candidate list (the F15 runs' ep-2 `training_state` + `latest.ckpt`, 33.2 GB, EMAs kept) for them. If the PI frees the space in your chat, launch on 4 free GPUs at once and post the launch line.
+6. Evals when it finishes: the `k11G_l2_aug7` matrix (clean / 3, 5, 8 cm ind + rel / P2 / pause / d2b) + **ind 8 cm failure geometry and stage split** (§6d's table, to see the sub-task-2 never-grasped count fall)
+   + rel 12 cm / ind 12 cm. Report `results/K11_P1o_aug_each.md`; table rows in `K11_RESULTS_TABLE.md` §1c.
+Timeline: smoke ≈ 30 min; generation + render + labels ≈ 4–6 h (you know the aug100 timings better; post an ETA after the smoke); merge ≈ 30 min; 7 ep ≈ 10 h → evals 11-03 afternoon PST if the launch is not held.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
