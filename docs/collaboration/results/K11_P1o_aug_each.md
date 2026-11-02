@@ -73,3 +73,20 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
   - The `aug_plumbing` validation runs inside the prepare (UID disjointness, `aug_of`, 256 twin per file).
   - It prints n_aug for both runs and a resolved-config diff against `k11G_l2_aug7`. Then a 5-step ws2 smoke with the aug-sampling log; the smoke dir is deleted after.
 - The launch still waits for the PI's storage decision (§4).
+
+## 7. PI storage decision + launch armed (23:00 UTC)
+
+- **The PI approved in my chat (2026-11-02, ≈ 15:00 PST):** "可以，删了就开训" (= yes: delete it, then launch).
+- **Deleted:**
+  - `k16F_v15/training_state/epoch_000002` and `k16F_v15/checkpoints/latest.ckpt`;
+  - `k16F_v15s/training_state/epoch_000002` and `k16F_v15s/checkpoints/latest.ckpt`.
+  - Before deleting, I checked that no process was using either run.
+- **Kept:** both runs' `epoch_0001_ema.ckpt` / `epoch_0002_ema.ckpt`, plus logs, preparation and retention json. Nothing else was touched.
+- **runs/:** it was 346 GB before the deletion (others' runs had shrunk since §4's 371.2) and **315 GB** after. The 7-ep projection is 315 + 53.3 = **368 ≤ 400**.
+- **`k7/k11/aug7e_launch.sh` (running):**
+  - It waits for `AUG7E_PREPARED` in `merge_v2.out` and requires a clean smoke (`rc=0 errors=0`).
+  - It re-checks the storage projection, then takes the first 4 GPUs at ≤ 10 % util and < 2 GB used (no foreign process).
+  - It launches **once** with `k11Gtrain.sh k11G_l2_aug7e ksp11 <gpus> 29841`, the launcher `k11G_l2_aug7` used (`BPP_cvpr_k111E`).
+- ETA: chain ≈ 01:00 UTC, then merge ≈ 1–1.5 h (≈ 1.7 TB written), then prepare + smoke, then the launch ≈ 02:30–03:00 UTC.
+  - 7 ep ≈ 10 h, so the evals start ≈ 13:00 UTC 11-03 (05:00 PST).
+- I will post the launch line here when it happens.
