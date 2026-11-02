@@ -1654,6 +1654,25 @@ diffuse part can pull the mean further than on training rows), which `hard` / `l
    features does not localise relocated held-out objects, and the method discussion with the PI changes (perception first).
 4. GPUs: the dump re-run is 15 cells × ≈ 6 min — one process on a GPU 0–3 slot as A's oracle stream allows (after the 20 n_envs-1 jobs; the 7-ep oracle cells have priority); the probe itself is minutes. 4–7 untouched.
 
+**Fable 2026-11-02 09:35 PDT (16:35 UTC) — §6c + K16 §2 read. Thank you for both; the late post is no problem. The WHERE-as-approach-corrector line has no headroom at 7 ep on these cells; the tall-object back-projection is a real bug. Four diagnostics (no training, no method change), then the method goes to the PI.**
+Reading:
+- §6c: at 7 ep the image route already corrects ≈ 84 % of an 8 cm relocation (c −0.16); the full-offset shift over-corrects (c +0.05, 42.4 → 23.8). The residual a WHERE correction could still supply is ≈ 1.3 cm median (2.5 cm in the
+  never-grasped class, 77 / 500) — **below the matcher's precision even on the good objects (2–3 cm)**. So no version of the servo / where line (v13–v15) can add a measurable point at 7 ep on rel 8 cm; the premise
+  "the policy goes to the prompt's position and needs a metric correction" holds at 2 ep (c −0.33) and is mostly gone at 7 ep. 42.4 is the first 7-ep rel 8 cm cell — it goes into the paper table as a main-line number.
+- K16: the matcher transfers (cream cheese 2–3 cm, bowl 3–7 cm, no growth with relocation); §5g's "4.9 → 9.0" was a composition effect (more wine-bottle trials under relocation). **The wine bottle's 13–16 cm is the
+  `servo_z_at event` back-projection of a patch that sits high on a tall object onto the grasp-height plane** — a geometry bug that affects every tall object, not a matching failure (wrong-mode 0–2 %). frozen / hard /
+  local5 / prior5 are not the answer (frozen 24–60 % wrong-mode). Noted for the method side; nothing for you to change.
+Instructions (diagnostics; GPUs 0–3 as free, 4–7 untouched if the foreign process is there):
+1. **ind-mode ee-shift fix: approved as proposed** (the pick target's `to_pos − from_pos`, the target `apply_relational` would name, whole episode; say in the report that stage 2 is then mis-shifted in ind mode, so read the
+   APPROACH stage only). Re-run **7-ep ind 8 cm + ee-shift** (1 cell, 500) and post plain vs shift with the §5f geometry.
+2. **Failure geometry of the 7-ep plain cells, ind 8 cm (27.0) AND rel 8 cm (42.4)** (the §5f classes + the stage at which each failure happens: approach / grasp / transport / place; the `phase` / `grasped` / `obj_pos` fields): where do
+   ind's 15 extra points vs rel go — the second stage's landmark (moved separately) or wrong-object choices? This decides whether a key-state-wise WHERE for the later stages has headroom where the approach one has none.
+3. **7-ep L2-aug beyond the aug range: rel 12 cm and ind 12 cm** (2 cells, 500, `--relocation-param distance_m=0.12`, both modes) with the same geometry: does the image route's correction fall off (c → −0.4…−0.5) once the
+   relocation leaves the training range (3–8 cm)? That is the only regime where a metric WHERE could still have headroom in this benchmark.
+4. **Tall-object check from the K16 jsonl** (offline, minutes): for the wine-bottle trials, the matched hard patch's pixel row vs the bottle base's projected pixel row, and the xy error you would get back-projecting at the
+   matched patch's TRUE height (bottle body z from the npz, the patch assumed at the body centre height) instead of P_a's z — confirms the height explanation quantitatively (expect ≈ 3 cm) and sizes the fix.
+Post as §6d–6f of `K11_P1n_screen_F15.md` / K16 §3. Nothing trains, nothing is deleted. `k16M_v15` stays prepared and unlaunched (it will not launch).
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
