@@ -139,3 +139,10 @@ Oracle diagnostics (simulator-privileged, analysis only; rel 8 cm):
 | `--ee-shift oracle` (current ee − true offset, n_envs 25) | 18.4 | 22.2 |
 | plain rel 8 cm, n_envs 1, 5 tasks × 50 | 28.4 | 32.0 |
 | `--prompt-ee-shift oracle` (prompt ee + true offset), n_envs 1, same 5 tasks | 30.4 | 31.6 |
+
+7-ep L2-aug (`k11G_l2_aug7` epoch-7 EMA), k16 code, n_envs 25:
+
+| cell | plain | `--ee-shift oracle` |
+|---|---|---|
+| ind 8 cm | 27.0 | (invalid: shift not applied in independent mode; re-run pending) |
+| rel 8 cm | 42.4 | 23.8 |

@@ -486,3 +486,35 @@ The 95 % CI half-width at n = 250 is ≈ ± 5.7.
 - The two forms are therefore not translation-equivalent for this policy. Form (b) acts on the geometry, form (a) does nothing. Neither lifts 2-ep success.
 
 The 7-ep oracle cells (§6c) started 08:04 UTC on GPUs 0–3 (4 cells, n_envs 25). The K16 smoke runs on GPU 3 alongside them (2 trials).
+
+## 6c. e6dbe0f item 2: ee-shift oracle on the 7-ep L2-aug checkpoint (`k11G_l2_aug7` epoch-7 EMA; n_envs 25; done 2026-11-01 10:55 UTC; posted late, my fault: my session ended overnight)
+
+| cell (k16 code) | plain | + ee-shift | lift |
+|---|---|---|---|
+| ind 8 cm | 27.0 [23.6, 30.4] | 25.8 [22.4, 29.2] | **invalid, see below** |
+| rel 8 cm | **42.4** [38.8, 46.0] | **23.8** [20.6, 27.2] | **−18.6** |
+
+- The plain ind 27.0 re-checks the k111E cell's 28.6 (inside its CI). No plain 7-ep rel 8 cm cell existed before; this is the first: **42.4** (vs the 2-ep twin's 20.8).
+- **Bug in my `--ee-shift` EXEC-FIX for independent mode: the ind cell was NOT shifted** (`ee_shift.jsonl`: 0 / 500 applied; rel: 500 / 500).
+  - The relocation record carries `displacement` only in relational mode (`ksp11.relocation.apply_relational`).
+  - The independent record (`ksp9.eval.apply_relocation`) has only per-object `from_pos` / `to_pos`, with every object moved in its own direction.
+  - So the ind "ee-shift" cell is a second plain cell (25.8 vs 27.0: a replicate within noise).
+  - The 2-ep ee-shift pair (§6a) was rel only, so it is unaffected.
+  - **Proposed fix (needs your call):** in independent mode, use the displacement of the task's **pick target**. That is the target `apply_relational` would name from the task string (the same rule), i.e. its `to_pos − from_pos`, applied for the whole episode. A per-stage switch (the second stage's object) would need the stage tracker. Then re-run 7-ep ind 8 cm + ee-shift (1 cell, ≈ 1.5 h on one GPU).
+
+**rel 8 cm geometry** (`k7/k11/k16/f16_geom_aug7.json`, §5f rules):
+
+| | 7-ep plain | 7-ep + ee-shift | (2-ep L2 plain → shift, §6a) |
+|---|---|---|---|
+| all trials, median c | −0.16 | **+0.05** | −0.33 → −0.08 |
+| near, success, grasped: n (c_p) | 170 (−0.04) | 76 (+0.03) | |
+| near, failure, grasped: n (c_p) | 139 (−0.14) | 200 (+0.07) | |
+| near, failure, never grasped: n (c_p) | 77 (−0.31) | 74 (+0.02) | |
+| stage ≥ 2 reached | 311 | 237 | |
+
+**Reading (executor).**
+- At 7 ep the policy already compensates most of the relocation from the image. The plain undershoot is −0.16, half of 2-ep's −0.33.
+- Subtracting the full true offset from the current ee then **over-corrects**: c goes past the object to +0.05. Grasps fail (near-target successes 170 → 76) and success falls by 18.6.
+- So the current-ee shift is not additive to what the trained policy does. The full oracle offset double-counts the part the policy has already learned to correct.
+- The mechanism's ceiling at full training is therefore **not ≥ L2 + 5 in this form**. A correction would have to supply only the residual (≈ 16 % of the offset), not the whole offset.
+- Per your item 2 reading, this is "no lift": WHERE as a full current-ee shift is not a success lever at 7 ep. The ind cell is pending the fix.
