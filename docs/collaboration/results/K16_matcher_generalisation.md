@@ -39,3 +39,55 @@ Runbook 1164a42 (Fable 00:30 PDT). Milestones are appended below as they happen.
 - A first look at one call (not a result): κ_a learned 0.008 vs frozen 0.064, and the frozen point lands in a different place than the learned one. The numbers come from the 3 cells.
 - Analysis script `k7/k11/k16/k16_an.py`, tested on the smoke files. It gives, per scene × variant: the median |X − obj_now| over far / near / all rows, κ_a, and the wrong-mode fraction (hard point > 2 patch spans of the 14-grid from the target's projected pixel, using the logged `corr_camera`). It reports both the first-close-at-target subset (as F15 §5g) and all trials.
 - The 3 cells start after the 7-ep oracle cells (≈ 09:30 UTC).
+
+## 2. Results (3 cells done 2026-11-01 12:08 UTC; posted late)
+
+Success: clean 68 %, ind 8 cm 16 %, rel 8 cm 32 % (5 tasks × 10). The probe's shipped X = trace to 5e-6 m in all 150 trials (`k7/k11/k16/k16_an.json`).
+
+**Overall** (first close at the target, as §5g; median over episodes of the per-episode median |X − obj_now|_xy, m):
+
+| variant | clean | ind 8 cm | rel 8 cm |
+|---|---|---|---|
+| **learned_aux soft (shipped)** | 0.140 | 0.123 | 0.111 |
+| learned hard / local5 / prior5 | 0.145 / 0.145 / 0.145 | 0.105 / 0.113 / 0.129 | 0.105 / 0.108 / 0.119 |
+| frozen soft / hard / local5 / prior5 | 0.046 / 0.060 / 0.041 / 0.038 | 0.098 / 0.102 / 0.089 / 0.084 | 0.097 / 0.111 / 0.119 / 0.095 |
+| κ_a learned / frozen | 0.016 / 0.097 | 0.013 / 0.052 | 0.016 / 0.052 |
+| wrong-mode learned / frozen | **0.03** / 0.22 | **0.01** / 0.43 | **0.03** / 0.48 |
+
+**These 5 tasks are not representative, and the error is object-specific.** Per target object on the full 10-task A cells (`f16_geom.json`, shipped X):
+
+| target (task) | clean | 8 cm ind | 8 cm rel |
+|---|---|---|---|
+| cream cheese (3 tasks) | 0.022–0.030 | 0.027–0.033 | 0.025–0.056 |
+| bowl (2–3 tasks) | 0.029–0.071 | 0.033–0.085 | 0.041–0.098 |
+| **wine bottle (3 tasks: top drawer → bottle, bottle in front of stove, bottle on rack)** | **0.148–0.161** | **0.129–0.160** | **0.127–0.156** |
+
+- **The matcher error does not grow with relocation within an object.**
+  - Cream cheese: 2–3 cm in clean, 3 cm at 8 cm ind, near the train rows' 2.7 cm.
+  - Wine bottle: 15 cm in clean and the same at 8 cm.
+- §5g's "4.9 → 9.0 cm with relocation" is a composition effect. The first-close-at-target subset holds a different object mix in each cell: the wine-bottle trials make up more of it under relocation.
+- 3 of K16's 5 tasks are wine-bottle tasks, which is why the overall numbers above are high.
+
+**Per object in K16** (first close at target):
+
+| variant | bowl clean / ind / rel (n 10 / 6 / 11) | wine bottle clean / ind / rel (n 29 / 27 / 27) |
+|---|---|---|
+| learned soft (shipped) | **0.034 / 0.029 / 0.060** | 0.159 / 0.133 / 0.138 |
+| learned hard | 0.044 / 0.069 / 0.041 | 0.153 / 0.124 / 0.126 |
+| learned prior5 | 0.037 / 0.097 / 0.052 | 0.154 / 0.129 / 0.130 |
+| frozen soft | 0.043 / 0.204 / 0.099 | 0.052 / 0.080 / 0.096 |
+| frozen prior5 | 0.041 / 0.196 / 0.112 | **0.038 / 0.083 / 0.093** |
+| wrong-mode learned / frozen | 0.10 / 0.17 · 0.00 / 0.60 · 0.09 / 0.50 | 0.00 / 0.24 · 0.02 / 0.39 · 0.01 / 0.47 |
+
+**Reading (executor).**
+1. **Wine bottle: the learned matcher finds the bottle in the image but the back-projected X is 13–16 cm off.**
+   - The wrong-mode fraction is 0–2 %: the hard point is within 2 patches of the bottle's projected body pixel.
+   - So this is a **geometry problem, not a matching problem.** The bottle is tall. The matched patch sits high on the bottle, while P_a's plane is the prompt's grasp height. A point high on a tall object, back-projected onto a plane at another height, lands far away in xy.
+   - The frozen path's points sit lower or differently on the bottle and happen to land closer (4–10 cm), but with 24–47 % wrong-mode.
+   - This needs a per-object height check (the patch's 3-D point vs P_a z). It is a candidate bug in the `servo_z_at event` back-projection for tall objects. Not method code I touch; flagged for you.
+2. **Non-tall objects:** learned_aux soft gives ≈ 3 cm in clean and 3–6 cm at 8 cm (bowl), and cream cheese is 2–3 cm on the full cells. This is the train-row level, and it does **not** degrade with relocation.
+   - frozen is worse (bowl 4–20 cm, wrong-mode 17–60 %).
+   - hard / local5 / prior5 do not beat soft.
+3. By your rule, on non-tall objects the shipped variant is at ≈ 3 cm, so the correspondence transfers. The large overall error is the tall-object back-projection, not the matcher.
+   - Caveat: K16's bowl n is small (6–11 trials).
+   - The per-object table from the 10-task cells (cream cheese, bowl, wine bottle) is the more robust evidence.
