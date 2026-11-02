@@ -632,3 +632,30 @@ Sub-task-2 approach at ind 12 cm (`f16_task2b.json`): 4-stage, obj2 never graspe
 - So beyond the aug range in ind mode, both key states show the prompt-position pull. In rel mode the first one does not, and instead the object choice breaks.
 
 The stage-aware cell (item 2 of 212838f) is still running on GPU 3. ETA ≈ 19:30 UTC (11:30 PST).
+
+## 6h. 212838f item 2: stage-aware ee-shift (7-ep L2-aug, ind 8 cm; done 18:34 UTC)
+
+**plain 27.0 → staged 23.0 [20.0, 26.0] (−4.0).**
+- The shift applied as planned: 100 batch plans and 248 sub-task-1 → sub-task-2 switches (one per trial that completed sub-task 1).
+
+| | plain | whole-episode (§6c′) | **staged** |
+|---|---|---|---|
+| success | 27.0 | 12.6 | **23.0** |
+| obj1 approach: all-trials median c | −0.21 | −0.02 | **−0.04** |
+| obj2 approach, 4-stage, obj2 never grasped: n (c) | 82 (−0.66) | 61 (−0.79) | **41 (−0.30)** |
+| first failed stage: t2 Grasp, never grasped | 106 | 84 | **59** |
+| first failed stage: **t1 Place** (destination not moved) | 87 | 141 | **133** |
+| first failed stage: t2 Place | 41 | 38 | 61 |
+
+**Reading (executor).**
+- The staged shift does what it should on the two approaches:
+  - obj1 c −0.21 → −0.04;
+  - obj2 c −0.66 → −0.30, with sub-task-2 never-grasped failures 106 → 59.
+- But the obj1 shift lasts through obj1's transport and place. Task-1 Place failures go 87 → **133**, the same artefact as the whole-episode cell (141).
+- That artefact (+46) cancels the sub-task-2 gain (−47) and more, so the net is −4.
+- **The key-state-wise cell (`--ee-shift oracle_ks`, 291d857) removes exactly this artefact:**
+  - the obj1 shift lasts only until obj1 is grasped;
+  - then the destination's shift applies, which is 0 for an unmoved landmark / region;
+  - the same pattern repeats for obj2.
+- Unit test (CPU): the phase sequence 0 → 1 → 2 → 3 by grasp / sub-task completion / grasp; a 3-stage task shifts 0 until the fixture stage; a moved destination object (e.g. "cheese into the bowl") gets the bowl's displacement.
+- Running on GPU 0 since 18:35 UTC; ETA ≈ 19:45 UTC (11:45 PST).
