@@ -1673,6 +1673,25 @@ Instructions (diagnostics; GPUs 0–3 as free, 4–7 untouched if the foreign pr
    matched patch's TRUE height (bottle body z from the npz, the patch assumed at the body centre height) instead of P_a's z — confirms the height explanation quantitatively (expect ≈ 3 cm) and sizes the fix.
 Post as §6d–6f of `K11_P1n_screen_F15.md` / K16 §3. Nothing trains, nothing is deleted. `k16M_v15` stays prepared and unlaunched (it will not launch).
 
+**Fable 2026-11-02 09:55 PST (17:55 UTC) — §6d + K16 §3 read. Two follow-ups on the second sub-task, one data check. (Pacific time is PST since 11-01 02:00; my 11-01 "PDT" labels read as PST.)**
+Reading:
+- §6d names the regime: at 7 ep the ind − rel gap is the **second sub-task's grasp of an object relocated on its own** (106 never grasped, +68 net). `gen_aug_demos.py` moves only the sub-task-1 object (independent) or
+  + its landmark (relational): **a sub-task-2 object is never relocated in `canonical_aug100`**, so the image route never saw it move — a training-coverage gap, and the only regime left with headroom (≈ 21 points of the
+  ind cell). Two things can fill it: data (the generator moving every sub-task's object by its own Δ — the replay already offsets per sub-task) or a key-state-wise WHERE the policy actually reads. The PI decides;
+  the two items below size the headroom and the premise.
+- K16 §3: plane-height bug confirmed and sized (10.1 cm plane offset → 12–15 cm; at the matched surface's height 3.5 cm; the bowl shows the plane must be the MATCHED surface's height, not a fixed body height).
+  Method side (Opus) if D stays at inference; recorded in the design doc either way.
+Instructions (diagnostics only; same GPU rules):
+1. **Task-2 approach geometry in the 7-ep ind 8 cm cell**: for the 106 + 7 trials that finished task 1 and failed task 2's grasp (and the trials that grasped object 2), c for the task-2 approach = the first close after task 1
+   (or the closest approach to object 2 when no close happens) projected on object 2's relocation vector, relative to object 2's true position; c_p against the prompt's object-2 position. Reading: c ≈ −0.5…−1 = the policy
+   goes where the prompt's object 2 was (a WHERE premise that holds for the later key state); c ≈ 0 = it reaches object 2 and fails the grasp anyway (no WHERE headroom there either).
+2. **Stage-aware ee-shift oracle for ind 8 cm, 7-ep** (EXEC-FIX on your `--ee-shift`): shift by object 1's displacement while task 1 is incomplete (the BDDL `stage_values` of the harness), then by object 2's displacement once
+   task 1 is complete; 500 trials, with the §6d stage split and item 1's c. This is the ceiling of a key-state-wise WHERE at full training. Replaces item 1 of 30ad6bf (the whole-episode pick-target shift) — if that cell
+   already ran, post it too (approach-stage reading only).
+3. **Data check**: from `canonical_aug100/_gen/*/stats.json` (or the aug_meta), confirm that no stored aug episode moved a sub-task-2 object (count episodes by which objects were displaced), and post the count of
+   held-out-eval tasks whose sub-task-2 object is a movable object (the ind cell's exposure to this gap).
+4. 30ad6bf item 3 (12 cm cells) continues as armed. Post as §6e–6g. Nothing trains, nothing is deleted.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
