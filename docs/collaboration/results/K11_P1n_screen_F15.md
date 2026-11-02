@@ -592,3 +592,43 @@ Running (GPUs 0–3, one process each, 7-ep L2-aug, 500 each):
 - `plain_rel_0.12`, `plain_ind_0.12` (§6f);
 - `ees_staged_ind_0.08` (item 2, the stage-aware shift).
 - The staged EXEC-FIX `--ee-shift oracle_staged` is unit-tested: the obj1 shift until sub-task 1's last stage first turns True (latched), then the obj2 shift; for a 3-stage task 0 during the fixture stage, then the object's shift. One plan line per batch plus a line per switch.
+
+## 6c′. 30ad6bf item 1 (re-run with the fix): 7-ep ind 8 cm + whole-episode pick-target ee-shift (done 18:21 UTC)
+
+The shift was applied in 500 / 500 trials. **Plain 27.0 → shifted 12.6 [10.0, 15.2] (−14.4).** Approach-stage reading only, as you asked:
+
+| | plain | whole-episode shift |
+|---|---|---|
+| all trials, median c (sub-task-1 object) | −0.21 | **−0.02** |
+| near, failure, never grasped: n (c) | 73 (−0.37) | 92 (+0.05) |
+| first failed stage: task 1 Place (destination not moved) | 87 | **141** |
+| first failed stage: task 2 Grasp, never grasped | 106 | 84 |
+| sub-task-2 approach, 4-stage, obj2 never grasped: c | −0.66 | −0.79 |
+
+- The shift fixes the sub-task-1 approach: c −0.21 → −0.02.
+- But it **keeps the ee shifted during transport and place**. The place destination did not move in ind mode, so the shifted ee mis-places: task-1 Place failures go 87 → 141.
+- In sub-task 2 the shift is obj1's offset, which is wrong for obj2, as you noted.
+- So the whole-episode form is not a fair ceiling, and the stage-aware cell has the same issue up to task 1's Place. Its obj1 shift holds until sub-task 1's last stage, the Place, turns True. I will read its task-1-Place count against these numbers.
+
+## 6f. 30ad6bf item 3: 7-ep L2-aug at 12 cm (beyond the 3–8 cm aug range; plain; done 18:21 UTC)
+
+| cell | success | all-trials median c | near, never grasped: n (c) | first failed stage, top 3 |
+|---|---|---|---|---|
+| rel 8 cm | 42.4 | −0.16 | 77 (−0.31) | t2 Grasp never 43 · t1 Grasp wrong 42 · t1 Place 35 |
+| **rel 12 cm** | **19.8** [16.8, 23.0] | **−0.16** | 91 (−0.39) | **t1 Grasp wrong object 90** · t2 Grasp never 53 · t1 Place 38 |
+| ind 8 cm | 27.0 | −0.21 | 73 (−0.37) | t2 Grasp never 106 · t1 Place 87 · t1 Grasp wrong 39 |
+| **ind 12 cm** | **6.2** [4.4, 8.2] | **−0.37** | 109 (−0.34) | **t2 Grasp never 103 · t1 Grasp never 102** · t1 Place 84 |
+
+Sub-task-2 approach at ind 12 cm (`f16_task2b.json`): 4-stage, obj2 never grasped, n 53, **c −1.00** (c_p −1.05, 12.5 cm from obj2). The policy goes all the way to the prompt's obj2 position. 3-stage: −0.59.
+
+**Reading (executor).**
+- **rel 12 cm: the image route still corrects the first approach (c −0.16, the same as at 8 cm), but the failures move to choosing the wrong object** (t1 Grasp wrong 42 → 90).
+  - At 12 cm the moved target can land closer to another object's prompt position. The policy then picks an object, just not the right one.
+  - That is a **which-object** error, not an undershoot.
+- **ind 12 cm: the correction does fall off.**
+  - The first approach goes from c −0.21 to −0.37.
+  - t1 "never grasped" goes from 37 to 102.
+  - Sub-task 2 goes fully to the prompt's position (−1.00).
+- So beyond the aug range in ind mode, both key states show the prompt-position pull. In rel mode the first one does not, and instead the object choice breaks.
+
+The stage-aware cell (item 2 of 212838f) is still running on GPU 3. ETA ≈ 19:30 UTC (11:30 PST).

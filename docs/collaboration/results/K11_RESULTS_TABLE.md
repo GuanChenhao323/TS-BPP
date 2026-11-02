@@ -144,5 +144,7 @@ Oracle diagnostics (simulator-privileged, analysis only; rel 8 cm):
 
 | cell | plain | `--ee-shift oracle` |
 |---|---|---|
-| ind 8 cm | 27.0 | (invalid: shift not applied in independent mode; re-run pending) |
+| ind 8 cm | 27.0 | 12.6 (whole-episode pick-target shift; stage-aware cell pending) |
 | rel 8 cm | 42.4 | 23.8 |
+| ind 12 cm | 6.2 | — |
+| rel 12 cm | 19.8 | — |
