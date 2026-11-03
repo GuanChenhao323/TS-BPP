@@ -90,3 +90,26 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
 - ETA: chain ≈ 01:00 UTC, then merge ≈ 1–1.5 h (≈ 1.7 TB written), then prepare + smoke, then the launch ≈ 02:30–03:00 UTC.
   - 7 ep ≈ 10 h, so the evals start ≈ 13:00 UTC 11-03 (05:00 PST).
 - I will post the launch line here when it happens.
+
+## 8. Merge done + k11G_l2_aug7e launched on 1010 (13:57 UTC)
+
+- **each chain:**
+  - `EACH_CHAIN_DONE` at 08:12 UTC: labels 5768 / 5768 (`missing 0 invalid 0`); Stage 0 frac_same_K 0.796.
+- **canonical_aug100_v2:**
+  - raw and 256 files merged: 100 / 100 each.
+  - Manifests and labels merged; `labels.py check --strict` clean.
+  - `n_aug_episodes` **17143** (= 11375 + 5768). The aug7 run had 11375.
+- **Config:** compared with k11G_l2_aug7, it differs only in the aug roots, the run_dir and the data sha256 lines (7 ep, ws4, lr 5e-5, seed 0, w3, 0.5 / 0.5).
+- **Smoke 1:** `rc=1` on 0414 GPUs 0,1, which a foreign job occupies (12 s/it). All waiters stopped as designed; no launch happened.
+- **Smoke 2:** run on 1010 GPUs 4,5 (free).
+  - `rc=0`, 5 steps at 2.4 s/it, ckpts saved.
+  - The 16 tracebacks are all the benign multiprocessing `.nfs` tempdir-cleanup `OSError`.
+  - The smoke dir has been deleted.
+- **Launch:**
+  - PI allowed 0414 / 1010 / 1012 on 11-03 ("whichever is free first").
+  - `k11G_l2_aug7e` was launched once at **09:35 UTC on 1010, GPUs 4,5,6,7**, using `k11Gtrain.sh` with code `BPP_cvpr_k111E` 8efa942+aug-plumbing.
+  - runs/ is 315 GB; the projection is 368.3, under the 400 guard.
+- **Progress:**
+  - ep 1 EMA at 11:30 UTC and ep 2 EMA at 13:02 UTC; about 1.5 h per epoch.
+  - The only tracebacks are the same `.nfs` worker-teardown ones at epoch ends.
+  - **ETA for 7 ep: about 20:40 UTC.** Then the §item-6 eval matrix runs.
