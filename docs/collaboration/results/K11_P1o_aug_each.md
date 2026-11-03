@@ -123,3 +123,13 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
   - `epoch_0001_ema.ckpt`, `epoch_0002_ema.ckpt`, `epoch_0003_ema.ckpt`;
   - `latest.ckpt` and `training_state/` (end of epoch 3), so the run can resume from epoch 3 on free cards.
 - **Not restarted:** nothing is queued now; this waits for the PI / Fable to decide.
+
+## 10. Resume queued on 0414 (15:47 UTC 11-03)
+
+- **PI (in my chat):** run it on 0414. People need 0414 now and some have reserved it, so I queue, and after 1 h I may use any cards that are free.
+- **`k7/k11/aug7e_resume0414.sh` (running on 0414):**
+  - It holds 1 h, until 16:47 UTC.
+  - Then every 2 min it looks for 4 GPUs at ≤ 10 % util and < 2 GB used.
+  - It takes the lock `aug7e_resume.lock` and checks the storage projection.
+  - It then resumes `k11G_l2_aug7e` (ws4, same code and env) **once** from `training_state/epoch_000003`; no retry.
+- **ETA:** 4 epochs remain, about 6 h after the start.
