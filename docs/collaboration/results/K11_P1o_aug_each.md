@@ -113,3 +113,13 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
   - ep 1 EMA at 11:30 UTC and ep 2 EMA at 13:02 UTC; about 1.5 h per epoch.
   - The only tracebacks are the same `.nfs` worker-teardown ones at epoch ends.
   - **ETA for 7 ep: about 20:40 UTC.** Then the §item-6 eval matrix runs.
+
+## 9. k11G_l2_aug7e stopped on 1010 (PI request, 15:44 UTC 11-03)
+
+- **Why:** the PI asked in my chat to kill the 1010 job and give the cards to others ("你把1010的kill了，让给别人").
+- **What I did:** killed every process of the run (4 workers plus the launcher). 1010 GPUs 4–7 are now back to 0 % and 4 MiB.
+- **Progress at the kill:** 3 of 7 epochs done, epoch 4 at about 75 %.
+- **Kept:**
+  - `epoch_0001_ema.ckpt`, `epoch_0002_ema.ckpt`, `epoch_0003_ema.ckpt`;
+  - `latest.ckpt` and `training_state/` (end of epoch 3), so the run can resume from epoch 3 on free cards.
+- **Not restarted:** nothing is queued now; this waits for the PI / Fable to decide.
