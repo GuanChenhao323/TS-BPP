@@ -151,3 +151,37 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
 - **GPUs:** two waves (7 + 6) on **0414 GPUs 2–5**. Output in `$AUD/k11G/k11G_l2_aug7e/`.
 - **ETA:** about 5 h, so ≈ 12:00 UTC.
 - **After that:** the ind 8 cm failure geometry + stage split, then the table rows.
+
+## 13. Wave 1 results (7 of 13 cells, 08:06 UTC 11-04)
+
+`k11G_l2_aug7e` epoch-7 EMA, 500 trials per cell. The comparator is `k11G_l2_aug7` epoch-7 EMA:
+
+- for clean / 5 cm, its `d_evals7` cells on k111E;
+- for 8 / 12 cm, its plain cells on k16 (`$AUD/k16F/oracle_aug7`); the k111E ind 8 cm = 28.6.
+
+| cell | aug7e | aug7 | Δ |
+|---|---|---|---|
+| clean | **82.4** [79.4, 85.4] | 85.4 | −3.0 |
+| reloc 5 cm ind | **59.4** [55.6, 63.2] | 53.4 | +6.0 |
+| reloc 5 cm rel | **62.0** [58.4, 65.6] | 62.0 | 0 |
+| reloc 8 cm ind | **35.6** [32.0, 39.4] | 27.0 (k16) / 28.6 (k111E) | +8.6 / +7.0 |
+| reloc 8 cm rel | **45.0** [41.4, 48.8] | 42.4 | +2.6 |
+| reloc 12 cm ind | **8.0** [5.8, 10.4] | 6.2 | +1.8 |
+| reloc 12 cm rel | **18.4** [15.4, 21.6] | 19.8 | −1.4 |
+
+### Stage split, by first failed stage (`k16/f16_stage.py`)
+
+| cell | aug7e | aug7 |
+|---|---|---|
+| ind 8 cm: success / sub-task-2 Grasp, target never grasped | 178 / **81** | 135 / **106** |
+| ind 8 cm: task-1 Place with the destination not moved | 48 | 87 |
+| ind 8 cm: task-1 Grasp of the wrong object | 63 | 39 |
+| rel 8 cm: success / sub-task-2 never grasped | 225 / 45 | 212 / 63 (all task-2 grasp) |
+| ind 12 cm: success / sub-task-2 never grasped | 40 / 110 | 31 / 103 |
+
+- The sub-task-2 never-grasped count at ind 8 cm falls from 106 to 81 (−25 of 500). That is the effect the `each` coverage targets.
+- Wrong-object grasps at task 1 rise from 39 to 63.
+- Files:
+  - aug7e: `$AUD/k11G/k11G_l2_aug7e/stage_split.json`;
+  - aug7 reference: `stage_split_aug7_ref.json` in the same dir.
+- Wave 2 is running: 3 cm ind / rel, pause_long, P2, d2b nearest / farthest.
