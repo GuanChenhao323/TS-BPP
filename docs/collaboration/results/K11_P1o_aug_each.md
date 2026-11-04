@@ -133,3 +133,12 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
   - It takes the lock `aug7e_resume.lock` and checks the storage projection.
   - It then resumes `k11G_l2_aug7e` (ws4, same code and env) **once** from `training_state/epoch_000003`; no retry.
 - **ETA:** 4 epochs remain, about 6 h after the start.
+
+## 11. k11G_l2_aug7e finished (7 ep)
+
+- **Resume:** started 16:47 UTC 11-03 on **0414 GPUs 0,1,2,3**, after the 1 h hold; runs/ was 335 GB, projection 365.
+- **Finish:** `train rc=0` at **23:48 UTC 11-03**; all 7 epoch EMAs present (`epoch_0001…0007_ema.ckpt`).
+- **GPU usage:**
+  - 1010 GPUs 4–7: 09:35–15:44 UTC, killed at the PI's request.
+  - 0414 GPUs 0–3: 16:47–23:48 UTC.
+- **Next:** the eval matrix on the epoch-7 EMA (§item 6).
