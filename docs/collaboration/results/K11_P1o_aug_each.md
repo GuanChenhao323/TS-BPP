@@ -142,3 +142,12 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
   - 1010 GPUs 4–7: 09:35–15:44 UTC, killed at the PI's request.
   - 0414 GPUs 0–3: 16:47–23:48 UTC.
 - **Next:** the eval matrix on the epoch-7 EMA (§item 6).
+
+## 12. Evals started (06:58 UTC 11-04)
+
+- **Script:** `k7/k11/e_evals7.sh` on the `k11G_l2_aug7e` epoch-7 EMA.
+  - Same settings as `d_evals7.sh` for `k11G_l2_aug7`: held-out Chain 10 × 50, seed 2, `r1_post_action`, `--n-envs 25`, /dev/shm BPP, `BPP_cvpr_k111E`.
+- **13 cells:** clean; reloc 3 / 5 / 8 / **12** cm, each ind + rel; pause_long; P2; d2b nearest / farthest.
+- **GPUs:** two waves (7 + 6) on **0414 GPUs 2–5**. Output in `$AUD/k11G/k11G_l2_aug7e/`.
+- **ETA:** about 5 h, so ≈ 12:00 UTC.
+- **After that:** the ind 8 cm failure geometry + stage split, then the table rows.
