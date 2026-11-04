@@ -185,3 +185,10 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
   - aug7e: `$AUD/k11G/k11G_l2_aug7e/stage_split.json`;
   - aug7 reference: `stage_split_aug7_ref.json` in the same dir.
 - Wave 2 is running: 3 cm ind / rel, pause_long, P2, d2b nearest / farthest.
+
+## 14. Evals stopped on 0414 (PI request, 08:15 UTC 11-04)
+
+- **Why:** someone else needs 0414, and the PI asked me to stop.
+- **What I did:** killed all eval processes. GPUs 2–5 are free; they had been used 06:58–08:15 UTC.
+- **Done:** wave 1, the 7 cells in §13.
+- **Not run:** wave 2 (6 cells: 3 cm ind / rel, pause_long, P2, d2b nearest / farthest). It had started at 08:06 and was killed incomplete; those cells must be rerun from scratch.
