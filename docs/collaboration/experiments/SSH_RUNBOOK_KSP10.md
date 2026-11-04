@@ -1722,6 +1722,24 @@ independent mode); demo keys sit in the 50–99 band so the root unions with `ca
    + rel 12 cm / ind 12 cm. Report `results/K11_P1o_aug_each.md`; table rows in `K11_RESULTS_TABLE.md` §1c.
 Timeline: smoke ≈ 30 min; generation + render + labels ≈ 4–6 h (you know the aug100 timings better; post an ETA after the smoke); merge ≈ 30 min; 7 ep ≈ 10 h → evals 11-03 afternoon PST if the launch is not held.
 
+**Fable 2026-11-04 00:25 PST (08:25 UTC) — §13 / §14 read. Wave 1 passes the Phase 1o criterion; `k11G_l2_aug7e` is the main-line 7-ep model pending wave 2. Wave 2 reruns when the PI gives cards back; two offline analyses meanwhile. Nothing trains.**
+Reading:
+- The criterion was "ind rises, rel does not drop, clean −2 is normal": ind 5 cm +6.0 (53.4 below the CI), ind 8 cm +7.0 / +8.6 (both refs below the CI); rel 5 / 8 / 12 cm 0 / +2.6 / −1.4 and clean −3.0 (≈ 1.3 SE) are inside the 500-trial
+  noise. ind 12 cm +1.8 is noise: 12 cm lies outside the aug range (3–8 cm) and the image route's correction falls off there, as 30ad6bf item 3 found — not a target of this run.
+- Stage split: the targeted class moves (sub-task-2 never grasped 106 → 81), and task-1 Place with the destination unmoved 87 → 48 (the policy no longer carries obj1's Δ into the place: `each` re-anchors at every key
+  state, not only the first grasp). The cost is **task-1 wrong-object grasps 39 → 63** (+24 / 500, ≈ 2.5 SE): with the position prior dissolved, the residual failure is a which-object error — the regime the explicit-
+  correspondence key state addresses. Not for you to change; item 2 sizes it for the PI's decision on D.
+Instructions (no training; GPUs only when the PI releases cards; the PI's GPU instructions in your chat stand — nothing of ours starts on 0414 while others need it):
+1. **Wave 2 rerun from scratch** (6 cells: 3 cm ind / rel, pause_long, P2, d2b nearest / farthest), same settings as `e_evals7.sh`, on free cards of 0414 or the A100 when the PI releases them (2 cards, 3 + 3, is fine).
+   Post as §15 against the aug7 refs (3 cm 73.2 / 79.4; pause 84.2; P2 39.6; d2b 84.8 / 83.8). These are the sanity cells for the main-model call: a drop beyond noise on any of them re-opens it.
+2. **Offline, now, from the saved trials (no GPU)**: the wrong-object class at ind 8 cm, aug7e (63) vs aug7 (39) — per task; which object was grasped instead (same category as the target / the sub-task-2 object / a
+   distractor); that object's distance to the prompt's obj1 position vs the target's. Reading: grasps of the object now nearest the prompt's position = the prior still (addressable by data / epochs); grasps of a
+   look-alike = a correspondence error (the WHERE key state's case). The same split for rel 8 cm's 45 never-grasped.
+3. **Failure geometry** of aug7e ind 8 cm as §6d / §6e (obj1 / obj2 approach c, never-grasped class) next to aug7's: does the obj2 approach c move toward 0?
+4. **Table rows** in `K11_RESULTS_TABLE.md` §1c: the `k11G_l2_aug7e` 7-ep row with wave 1 now (wave 2 cells "pending"); footnote the resume at the ep-3 boundary (`training_state/epoch_000003`, optimizer / EMA / step
+   restored; aug7 ran continuously) — the paper discloses it. Post items 2–4 as §16–§17 of `K11_P1o_aug_each.md`.
+5. Nothing is deleted. The Combination 13-ep pair and the 7-ep figures (`K11_paper_figs.md`; `each` captions read `deltas`) keep their place in the queue after wave 2.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
