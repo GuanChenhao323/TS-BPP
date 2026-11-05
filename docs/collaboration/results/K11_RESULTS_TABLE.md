@@ -95,8 +95,12 @@ BPP-aug w3 vs BPP 7 ep: clean −3.4, 3 cm −3.4, 5 cm +9.4, 8 cm +11.6, D2b �
 | BPP R1@256 | 61.4 | 59.4 | 51.6 | 47.0 | 84.4 / 77.6 / 70.2 | 10.6 / 10.4 / 11.2 |
 | M0_tempo | 73.0 | 67.4 | 60.0 | 49.6 | 82.2 / 78.8 / 70.8 | 11.8 / 11.8 / 12.4 |
 | L2 (v10) | 66.4 | 62.4 | 54.8 | 46.0 | 78.6 / 74.2 / 66.0 | 13.0 / 15.6 / 17.2 |
+| **L2-aug** `k11H_l2_aug_comb13` (2026-11-05) | 66.6 | 63.8 | 62.6 | **56.8** | 86.0 / 84.2 / 82.6 | 11.2 / 11.0 / 8.8 |
+| **M0-aug** `k11H_m0_aug_comb13` (2026-11-05) | 68.8 | 69.6 | 64.0 | **59.8** | 91.4 / 87.8 / 85.6 | 4.0 / 5.2 / 5.2 |
 
 `…cookie_box → wooden_cabinet` (two black bowls) is ≈ 0 for every model in every cell (wrong object 60–100 %) — K11_P2_relational_baselines.
+
+Aug pair (K11_comb13_aug): L2-aug − L2 = +0.2 / +1.4 / **+7.8** / **+10.8** (clean / 3 / 5 / 8 cm; SE_diff ≈ 3.0), M0-aug − M0_tempo = −4.2 / +2.2 / +4.0 / **+10.2**. M0-aug partly solves the two-black-bowls task (42–66 %); L2-aug does not (0–20 %, wrong object 72–96 %).
 
 ## 4. Correspondence probes (D3′ / D3″ / D3‴, frozen DINOv3, 224, world key, τ 0.05, α 8; p_hit within 1 patch, pooled 4 kinds)
 
