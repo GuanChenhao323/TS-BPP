@@ -149,6 +149,21 @@ v15 (brief M13, after Screen F14 - K14_servo_geom.md §10, CORE §7; every defau
     servo_dir delta: the shift's direction = the relocation (X - P_a)_xy (servo_features_v14(origin=P_a)), phi 6, the
         shift on the rows with a relocation; L_servo logged as goal's (train servo_weight 0: diagnostics only); train
         log + servo_delta_zero_frac. KSP11Policy checks config.check_encoder_train at construction.
+v17 (brief M15, CORE §7 2026-11-05 "where" rethink; every default = M13 bit for bit, no new module / parameter / buffer):
+    ee_frame anchor (servo_version v14, servo_shift off, where_cond off, readout_offset off): read() runs
+        _read_anchor - the localiser once (memoised for ksp10's read: _localize), the slow pathway and the v14 geometry on
+        the RAW ee (_slow_pre), then the current ee_pos token of BPP's tokenizer is re-framed on the rows with a valid
+        anchor: receding[ee_pos] (normalised) += normalizer scale (KSP11Policy._ee_obs_scale, _ee_scale per call) * (P_a -
+        X_a)_xy on every obs step (_ee_frame; ee' = ee - X_a + P_a), and ksp10's read tokenises that copy; X_a detached
+        unless ee_frame_grad on. Knockout 'ee_frame' (eval): the raw token. Train log (log steps) ee_frame_valid_frac,
+        ee_frame_shift_mean, ee_frame_shift_big_frac (+ with the label rows ee_frame_anchor_err, ee_frame_oracle_rows);
+        trace ksp11_ee_frame_valid (B,), ksp11_ee_frame_shift (B, 2) (the applied shift), ksp11_anchor_X / _P (B, 3),
+        ksp11_anchor_kind (B,), ksp11_ee_frame_applied.
+    servo_point p2p: the active candidate's point = matcher.corr_point(p2p_q(...), 'p2p') - ONE prompt patch (under the
+        projection of cand_pt[c] into the prompt key frame, keyframes.p2p_query_idx_np) matched against the current
+        frame's patches (the correspondence's unit tokens, softmax at corr_tau, no omega), its local5 window; rows without
+        a query patch or with a window mass < p2p_min_mass are invalid (_servo14_p2p). Diagnostics servo_cos_far_p2p /
+        servo_pt_err_p2p join the per-rule set.
 Spec: docs/collaboration/design/v11_spec.md; brief: docs/collaboration/experiments/KSP11_IMPLEMENTATION_BRIEF.md.
 Choices made by Opus are marked FABLE-REVIEW.
 """
@@ -166,13 +181,14 @@ import torch
 import torch.nn.functional as F
 
 from ksp9.policy import CachedWorld, log_due
+from ksp10 import config as C10
 from ksp10.policy import KSP10ObsEncoder, KSP10Policy
 
 from . import config as C
 from . import keyframes as KF
 from . import spatial as SP
 from .matcher import (Correspondence, SlowPathway, apply_servo_shift, backproject_plane, corr_point, corr_to_px,
-                      gate_loss, servo_active, servo_features, servo_features_v13, servo_features_v14,
+                      gate_loss, p2p_q, servo_active, servo_features, servo_features_v13, servo_features_v14,
                       servo_input_shift, servo_shift_v14, where_features_v15)
 
 KSP11_PREFIX = 'ksp11_'
@@ -193,8 +209,9 @@ SLOW_SEED_SALT = 0x5EED11                # FABLE-REVIEW: slow-path RNG stream = 
 # eval-only knockouts (encoder attribute ksp11_knockout; tools/ksp/eval_run.py --ksp11-knockout): v12 'servo' zeroes the
 # servo shift (servo_residual on only); v14 'corr' (servo_version v14 only): the servo's target point := the prompt's own
 # ee_pos at the active candidate's chunk (no correspondence: WHERE as the prompt knows it); v15 'where' (where_cond on
-# only): the where projection is not added to the cond (everything else, the shift included, unchanged)
-KNOCKOUTS = ('none', 'Z', 'R', 'both', 'servo', 'corr', 'where')
+# only): the where projection is not added to the cond (everything else, the shift included, unchanged); v17 'ee_frame'
+# (ee_frame anchor only): the current ee_pos token is NOT re-framed (the raw ee; the geometry and its trace unchanged)
+KNOCKOUTS = ('none', 'Z', 'R', 'both', 'servo', 'corr', 'where', 'ee_frame')
 PROMPT_EE_FIELD = 'prompt_ee_raw'        # v14: the ksp11_kf block field KSP11Policy._with_keyframes fills with the prompt's
                                          # RAW obs ee_pos (n, 3) before BPP's normaliser sees the prompt  # FABLE-REVIEW
 PROMPT_EE_TOL = 1e-3                     # m: training with labels - prompt ee_pos vs the block's ee_pos_chunks (brief M10)
@@ -437,6 +454,17 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         self.servo_dir = C.servo_dir(cfg)
         self._where_diag: Dict[str, Optional[float]] = {}
         self._act_scale = None                    # set by KSP11Policy per call (v14): the action normaliser's scale (A,)
+        # v17 (brief M15; plain attributes, no module / parameter / buffer: every default = the v15 encoder): the
+        # anchor-frame current ee_pos token and the point-to-point matcher rule
+        self.ee_frame_on = C.ee_frame_enabled(cfg)
+        self.ee_frame_grad = C.ee_frame_grad(cfg) == 'on'
+        self.p2p_min_mass = C.p2p_min_mass(cfg)
+        self._ee_scale = None                     # set by KSP11Policy per call (anchor): normalizer[EE_KEY]'s scale (3,)
+        self._loc_memo = None                     # _read_anchor: the localiser dict of THIS read (see _localize)
+        self._loc_memo_hits = 0
+        self._p2p_kf = None                       # the compiled prompt side of the running read (servo_point p2p)
+        self._p2p_cache = None
+        self._ee_frame_diag: Dict[str, Optional[float]] = {}
         self.corr_crop_box = None                 # v14: (side, offset) of the eval CenterCrop (the inverse of ee_coords)
         if self.servo14_on:
             self.corr_crop_box = SP.center_crop_box(self.corr_model_px, SP.CROP_RATIO, self.corr_crop)
@@ -1058,14 +1086,28 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
     # ------------------------------------------------------------------------------------------- read
     def read(self, receding: dict, comp: dict, *, mask: Optional[torch.Tensor] = None, need_weights: bool = False,
              average_attn_weights: bool = False, use_ema: bool = False, world=None, world_prev=None, has_prev=None):
+        """ksp10's read (the fast path, L2) -> the slow pathway (_slow_pre: the current frames, SlowPathway, the aux /
+        gate / servo parts) -> the cond concat, the knockouts, the where injection and the trace (_slow_post); the same
+        ops in the same order as before the brief-M15 split (ee_frame absolute: bit for bit). v17 ee_frame anchor:
+        _read_anchor (the slow pathway BEFORE ksp10's read, whose tokenizer then sees the re-framed current ee_pos)."""
+        kw = dict(mask=mask, need_weights=need_weights, average_attn_weights=average_attn_weights, use_ema=use_ema,
+                  world=world, world_prev=world_prev, has_prev=has_prev)
         # v11.2 Part B: the rows whose agentview tokens the tokenizer hook zeroes inside the parent's read (None: no
         # dropout this call; nothing drawn)
         drop = self._draw_obs_dropout(receding)
+        if self.slow and self.ee_frame_on:
+            return self._read_anchor(receding, comp, drop, kw)
+        out, meta, loc = self._parent_read(receding, comp, drop, kw)
+        if not self.slow:
+            return out, meta, loc
+        st = self._slow_pre(receding, comp, loc, int(out.shape[0]), out.device, need_weights)
+        return self._slow_post(out, meta, loc, st)
+
+    def _parent_read(self, receding: dict, comp: dict, drop, kw: dict):
+        """ksp10's read with the obs_dropout mask of this call installed for the tokenizer hook (v11.2 Part B)."""
         self._obs_drop_mask, self._obs_drop_hits = drop, 0
         try:
-            out, meta, loc = super().read(receding, comp, mask=mask, need_weights=need_weights,
-                                          average_attn_weights=average_attn_weights, use_ema=use_ema, world=world,
-                                          world_prev=world_prev, has_prev=has_prev)
+            out, meta, loc = super().read(receding, comp, **kw)
         finally:
             self._obs_drop_mask = None
         if drop is not None:                      # the hook must have rewritten exactly the one tokenizer call: a
@@ -1073,18 +1115,72 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                 raise RuntimeError(f'ksp11 obs_dropout: the tokenizer output was rewritten {self._obs_drop_hits} times '
                                    'in this read (expected 1: is the forward hook installed?)')
             self._obs_drop_diag = dict(obs_dropout_frac=float(drop.float().mean()) if drop.numel() else 0.0)
-        if not self.slow:
-            return out, meta, loc
+        return out, meta, loc
+
+    def _localize(self, receding: dict, comp: dict, mask, world, world_prev, has_prev, use_ema: bool) -> dict:
+        """brief M15: ksp10's localiser, or - inside _read_anchor's call of ksp10's read - the dict _read_anchor already
+        computed for THIS read (the memo; counted in _loc_memo_hits). The memo is exact: ksp10's read calls _localize
+        once with the same receding (the anchor edit changes ee_pos only, which the localiser never reads), mask, world
+        and use_ema; evaluating it twice would also advance the stateful parts (the eval phase history of _eval_static,
+        the comparator EMA under use_ema, pt_noise_sigma's generator)."""
+        memo = self._loc_memo
+        if memo is not None:
+            self._loc_memo_hits += 1
+            return memo
+        return super()._localize(receding, comp, mask, world, world_prev, has_prev, use_ema)
+
+    def _read_anchor(self, receding: dict, comp: dict, drop, kw: dict):
+        """v17 ee_frame anchor (brief M15): (i) the localiser ONCE (ksp10's own want_loc rule: query localisation or
+        evaluation with the world branch) -> p_t_used = ksp10's (pt_jitter 0: config.resolve requires it); (ii) the slow
+        pathway and the v14 geometry on the RAW ee (_slow_pre: X_a, P_a, valid); (iii) - (iv) the re-framed copy of
+        receding (_ee_frame: ee_pos = N(ee) + scale (P_a - X_a)_xy on the valid rows, every obs step); (v) ksp10's read
+        on that copy with the localiser memoised (_localize returns (i)'s dict; it must be hit exactly once, and the
+        p_t_used ksp10 derives from it must equal (i)'s); (vi) _slow_post as in read(). The 'ee_frame' knockout passes
+        receding unedited (everything else identical). Random streams: the obs_dropout draw and the slow pathway use the
+        slow stream in the same order as read(); the localiser draws nothing from the global stream unless world_augment
+        is on (then its draws come before the tokenizer's here, after them in read())."""
+        cfg10 = self.ksp10_cfg
+        if self.training and float(cfg10['pt_jitter']) > 0:
+            raise ValueError('ksp11 ee_frame anchor: pt_jitter > 0 is not supported (the slow pathway runs before '
+                             "ksp10's read draws the jitter)")
+        img = receding[self.world_key]
+        B, dev = int(img.shape[0]), img.device
+        want_loc = C10.query_localisation_needed(cfg10) or (self.world_branch and not self.training)
+        loc0 = pre = None
+        if want_loc:
+            loc0 = super()._localize(receding, comp, kw['mask'], kw['world'], kw['world_prev'], kw['has_prev'],
+                                     kw['use_ema'])
+            pre = dict(p_t_used=np.asarray(loc0['p_t'], np.float64).copy())          # = ksp10's (no jitter)
+        st = self._slow_pre(receding, comp, pre, B, dev, kw['need_weights'])
+        ef = self._ee_frame(st, receding)
+        rec = receding if st['ko'] == 'ee_frame' else ef['receding']
+        self._loc_memo, self._loc_memo_hits = loc0, 0
+        try:
+            out, meta, loc = self._parent_read(rec, comp, drop, kw)
+        finally:
+            self._loc_memo = None
+        if self._loc_memo_hits != int(want_loc) or (want_loc and loc is not loc0):
+            raise RuntimeError(f'ksp11 ee_frame anchor: the memoised localiser was used {self._loc_memo_hits} times in '
+                               f"ksp10's read (expected {int(want_loc)}: did ksp10's want_loc rule change?)")
+        if want_loc and not np.array_equal(np.asarray(loc['p_t_used'], np.float64), pre['p_t_used']):
+            raise RuntimeError("ksp11 ee_frame anchor: ksp10's p_t_used differs from the slow pathway's")
+        st['res']['ee_frame'] = dict(ef['trace'], applied=st['ko'] != 'ee_frame')
+        return self._slow_post(out, meta, loc, st)
+
+    def _slow_pre(self, receding: dict, comp: dict, loc: Optional[dict], B: int, dev, need_weights: bool) -> dict:
+        """The slow pathway of one read up to (and including) the servo (read()'s former lines, unchanged): p_t from
+        loc['p_t_used'], the end effector e, the current frames -> SlowPathway, the aux correspondence loss, the
+        knockout checks, the gate target, _servo. -> dict(kf, res, ko, log_now)."""
         kf = comp['kf']
         p_t = None
         if loc is not None and loc.get('p_t_used') is not None:
-            p_t = torch.as_tensor(np.asarray(loc['p_t_used'], np.float64), device=out.device, dtype=torch.float32)
+            p_t = torch.as_tensor(np.asarray(loc['p_t_used'], np.float64), device=dev, dtype=torch.float32)
         log_now = (not self.training) or bool(getattr(self, '_ksp11_log_step', True))
         want = bool(need_weights or log_now)
         # v11.2 Part A: the end effector of every current row (deterministic: labels / camera, no random number); v13:
         # whenever the offset readout or the servo reads it
-        ee = self._ee_point(int(out.shape[0]), out.device) if self.need_e else None
-        with self._slow_rng(out.device):
+        ee = self._ee_point(B, dev) if self.need_e else None
+        with self._slow_rng(dev):
             cur = dict(A=self._phi(receding[self.world_key][:, -1], self.world_key, is_prompt=False),
                        W=(self._phi(receding[self.wrist_key][:, -1], self.wrist_key, is_prompt=False)
                           if self.wrist_on else None))
@@ -1096,6 +1192,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         ko = getattr(self, 'ksp11_knockout', 'none')    # EXEC-FIX (Fable 90a2a23 item 4b): eval-only slot knockout
         if ko not in KNOCKOUTS:                          # v12: an unknown value is an error (was ignored)  # FABLE-REVIEW
             raise ValueError(f'ksp11_knockout must be one of {KNOCKOUTS}, got {ko!r}')
+        if ko == 'ee_frame' and not self.ee_frame_on:     # v17: the anchor-frame edit of the current ee token
+            raise ValueError("ksp11_knockout 'ee_frame': an ee_frame absolute checkpoint - nothing to knock out (the "
+                             'current ee_pos token is never re-framed)')
         if ko == 'servo' and not self.servo_on:
             raise ValueError("ksp11_knockout 'servo' needs a servo_residual on checkpoint")
         if ko == 'corr' and not self.servo14_on:          # v14: the target point without the correspondence
@@ -1109,7 +1208,17 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         if self.gate_mode == 'v12' and self._gate_loss_on:          # v12 Part B: the auxiliary gate target
             self._gate_target(kf, p_t, log_now)
         if self.servo_on:                                           # v12 Part D: phi and the shift W phi
-            res['servo'] = self._servo(res, p_t, zero=ko == 'servo', log_now=log_now, kf=kf, corr_ko=ko == 'corr')
+            self._p2p_kf, self._p2p_cache = kf, None               # brief M15 servo_point p2p: this read's prompt side
+            try:
+                res['servo'] = self._servo(res, p_t, zero=ko == 'servo', log_now=log_now, kf=kf, corr_ko=ko == 'corr')
+            finally:
+                self._p2p_kf = self._p2p_cache = None
+        return dict(kf=kf, res=res, ko=ko, log_now=log_now)
+
+    def _slow_post(self, out: torch.Tensor, meta: dict, loc, st: dict):
+        """read()'s former tail (unchanged): the Z / R knockouts, the cond concat, the v15 where injection, the trace /
+        train diagnostics -> (out, meta, loc)."""
+        kf, res, ko, log_now = st['kf'], st['res'], st['ko'], st['log_now']
         Z, R = res['Z'], res['R']
         if ko in ('Z', 'both'):
             Z = torch.zeros_like(Z)
@@ -1270,7 +1379,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         u = the relocation (X - P_a)_xy's unit, phi (6) + min(|X - P_a|_xy, 0.6), the shift on valid_shift (the rows
         with a relocation >= SERVO15_DELTA_EPS); L_servo and its keys as goal's (diagnostics only: train servo_weight 0).
         The dict also carries X (B, 3) float64 (the target with its graph), P_a (B, 3) float64 (NaN without an active
-        key state) and ee_raw (B, 3) float64 (the RAW proprioceptive ee the servo used) for the where features."""
+        key state) and ee_raw (B, 3) float64 (the RAW proprioceptive ee the servo used) for the where features.
+        brief M15: the same X / P_a / valid are the v17 anchor (_ee_frame); servo_point p2p's invalid rows (no query
+        patch, window mass < p2p_min_mass) come out invalid through a NaN point (_servo14_p2p)."""
         geo = self._servo14_geometry(res, kf, corr_ko=corr_ko)
         B, dev = geo['B'], geo['dev']
         X, ee, P_a, valid, closed, kap_a = geo['X'], geo['ee'], geo['P_a'], geo['valid'], geo['closed'], geo['kap_a']
@@ -1426,7 +1537,56 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             return dict(point=vA['m'], mass=torch.ones_like(vA['kappa']))
         q = vA['q']
         G = int(round(math.sqrt(int(q.shape[-1]))))
+        if rule == 'p2p':                         # brief M15: ONE prompt patch per candidate (_servo14_p2p)
+            return self._servo14_p2p(vA, G)
         return corr_point(q, self.ksp11_slow.corr.centres(G), G, rule, prior=prior, prior_r=KF.SERVO_PRIOR_R)
+
+    def _p2p_inputs(self, vA: dict) -> dict:
+        """brief M15 servo_point p2p: the query patch of every agentview explicit candidate of the running read =
+        keyframes.p2p_query_idx_np(cand_pt[c], corr_camera, the eval crop box, corr_camera's image size, BPP's image side,
+        G) - the patch of the PROMPT key frame (the robot-free world view under corr_key_view world: the same constant
+        camera) under the projection of the candidate's own point (servo_z_at event: a native candidate's event-step end
+        effector, i.e. the grasp / place point) - and that view's key unit tokens Kn (the correspondence's keys). Cached
+        per read (the configured rule and the diagnostics share it). -> dict(idx (C_e,) long, ok (C_e,) bool, Kn)."""
+        kf = self._p2p_kf
+        if kf is None:
+            raise RuntimeError('ksp11 servo_point p2p: no compiled prompt side for this read (read() sets it around _servo)')
+        c = self._p2p_cache
+        if c is not None and c['vA'] is vA:
+            return c['out']
+        cv = ((kf.get('corr') or {}).get('views') or [None, None])[0]
+        if cv is None or cv.get('keys') is None:
+            raise RuntimeError('ksp11 servo_point p2p: the prompt side has no agentview explicit key frames')
+        cand = np.asarray(vA['cand'], np.int64).reshape(-1)
+        if not np.array_equal(cand, np.asarray(cv['cand'], np.int64).reshape(-1)):
+            raise RuntimeError('ksp11 servo_point p2p: the current view and the key view list different candidates')
+        G = int(cv['keys']['grid'])
+        side, off = self.corr_crop_box
+        idx = KF.p2p_query_idx_np(np.asarray(kf['cand_pt'], np.float64)[cand], self.corr_camera_P, side, off,
+                                  self.corr_camera_size, self.corr_model_px, G)
+        dev = vA['q'].device
+        out = dict(idx=torch.as_tensor(idx, dtype=torch.long, device=dev),
+                   ok=torch.as_tensor(idx >= 0, dtype=torch.bool, device=dev), Kn=cv['keys']['Kn'])
+        self._p2p_cache = dict(vA=vA, out=out)
+        return out
+
+    def _servo14_p2p(self, vA: dict, G: int) -> Dict[str, torch.Tensor]:
+        """brief M15 servo_point p2p: q' = matcher.p2p_q(the current unit tokens vA['Qn'], the key unit tokens, the query
+        patches, the matcher's corr_tau) - the softmax over the current patches of ONE prompt patch's similarity (the same
+        features the dual softmax reads: the learned_aux adapter's or the frozen ones; no footprint omega; one-sided) ->
+        matcher.corr_point(q', ..., 'p2p') (= local5: the 5 x 5 window around its argmax, mass = the window mass) ->
+        dict(point, mass, idx, prior_ok, valid (B, C_e) = a query patch inside the grid and mass >= p2p_min_mass); the
+        point is NaN on the invalid rows, so _servo14_dir's back-projection marks them invalid (X = 0, ok False) wherever
+        the point is used - the geometry, the per-rule diagnostics and the oracle errors alike - with a zero gradient."""
+        inp = self._p2p_inputs(vA)
+        if vA.get('Qn') is None:
+            raise RuntimeError('ksp11 servo_point p2p: the correspondence did not return the current unit tokens (Qn)')
+        qp = p2p_q(vA['Qn'], inp['Kn'], inp['idx'], float(self.ksp11_slow.corr.tau))
+        out = corr_point(qp, self.ksp11_slow.corr.centres(G), G, 'p2p')
+        valid = inp['ok'][None, :] & (out['mass'] >= float(self.p2p_min_mass))
+        out['point'] = torch.where(valid[..., None], out['point'], torch.full_like(out['point'], float('nan')))
+        out.update(valid=valid, q=qp)
+        return out
 
     def _servo14_diag(self, head, s, s_head, t, g, feat, kap_a, closed, dims, zev_a=None,
                       pt: Optional[dict] = None) -> Dict[str, Optional[float]]:
@@ -1718,6 +1878,103 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                          where_oracle_rows=int(orc.sum()))
         return d
 
+    # ------------------------------------------------------------------------------------------- v17 ee_frame (M15)
+    def _ee_scale_vec(self, device) -> torch.Tensor:
+        """The ee_pos normaliser's per-dim linear coefficient (3,) float64 of this call (KSP11Policy._ee_obs_scale, set
+        per call); None (a direct encoder call, an unfitted normaliser) -> ones, warned once."""
+        s = self._ee_scale
+        if s is None:
+            _warn_once(self, 'ee_scale_none', f'ksp11 ee_frame anchor: no {EE_KEY} normaliser scale for this call '
+                                              '(KSP11Policy hands it over): the shift is taken as already normalised '
+                                              '(scale 1)')
+            return torch.ones(3, dtype=torch.float64, device=device)
+        s = torch.as_tensor(s, device=device).to(torch.float64).reshape(-1)
+        if int(s.numel()) != 3:
+            raise ValueError(f'ksp11 ee_frame anchor: an {EE_KEY} scale of {int(s.numel())} dims (expected 3)')
+        return s
+
+    def _ee_frame(self, st: dict, receding: dict) -> dict:
+        """v17 ee_frame anchor (brief M15; numpy twin keyframes.ee_frame_edit_np): from the v14 geometry of this read
+        (_servo14's X (B, 3) float64 on the plane z = P_a,z, with its graph; P_a (B, 3) float64, NaN without an active
+        key state; valid (B,)): X_a = X detached unless ee_frame_grad on; shift = P_a - X_a on the valid rows (z: |shift_z|
+        < EE_FRAME_Z_TOL is asserted, then forced to 0), 0 elsewhere; the COPY of receding with receding[EE_KEY]
+        (normalised, (B, n_obs_steps, 3)) replaced on the valid rows by N(ee) + scale * shift on every obs step (scale =
+        the normaliser's per-dim coefficient: the edit of the normalised token equals N(ee - X_a + P_a) in x / y) and kept
+        bit for bit on the invalid rows; the prompt side is untouched. Train diagnostics on log steps (_ee_frame_diag).
+        -> dict(receding, shift (B, 3) float64, trace (numpy pieces for _slow_trace)).                  # FABLE-REVIEW"""
+        res, kf = st['res'], st['kf']
+        sv = res.get('servo')
+        if sv is None or sv.get('X') is None:
+            raise RuntimeError('ksp11 ee_frame anchor: no v14 geometry in this read (servo_version v14 did not run)')
+        X = sv['X'] if self.ee_frame_grad else sv['X'].detach()
+        P_a = sv['P_a'].detach().to(torch.float64)
+        v = sv['valid'].to(torch.bool)
+        z = torch.zeros_like(P_a)
+        d = torch.where(v[:, None], P_a, z) - torch.where(v[:, None], X.to(torch.float64), z)
+        with torch.no_grad():
+            if bool(v.any()):
+                zerr = float(d.detach()[v][:, 2].abs().max())
+                if not zerr < KF.EE_FRAME_Z_TOL:
+                    raise RuntimeError(f'ksp11 ee_frame anchor: |P_a,z - X_a,z| = {zerr:.3g} m on a valid row (X_a must '
+                                       'lie on the plane z = P_a,z)')
+        shift = torch.cat([d[:, :2], torch.zeros_like(d[:, 2:])], -1)
+        r = receding.get(EE_KEY)
+        B = int(v.shape[0])
+        if r is None or r.dim() != 3 or int(r.shape[-1]) != 3 or int(r.shape[0]) != B:
+            raise ValueError(f'ksp11 ee_frame anchor: receding[{EE_KEY!r}] must be (B={B}, n_obs_steps, 3), got '
+                             f'{None if r is None else tuple(r.shape)}')
+        scale = self._ee_scale_vec(r.device)
+        new = torch.where(v[:, None, None], (r.to(torch.float64) + (shift * scale)[:, None, :]).to(r.dtype), r)
+        rec = dict(receding)
+        rec[EE_KEY] = new
+        with torch.no_grad():
+            vn = v.detach().cpu().numpy().astype(bool)
+            nan = np.full((B, 3), np.nan)
+            act = sv['active'].detach().cpu().numpy().astype(np.int64)
+            cand = np.asarray(sv['cand'], np.int64).reshape(-1)
+            kinds = kf['kinds'].detach().cpu().numpy().astype(np.int64) if torch.is_tensor(kf['kinds']) else \
+                np.asarray(kf['kinds'], np.int64)
+            kind = (np.where(act >= 0, kinds[cand[np.clip(act, 0, max(len(cand) - 1, 0))]], -1) if len(cand)
+                    else np.full(B, -1, np.int64))
+            trace = dict(valid=vn, shift=shift.detach()[:, :2].cpu().numpy(),
+                         X=np.where(vn[:, None], X.detach().to(torch.float64).cpu().numpy(), nan),
+                         P=P_a.cpu().numpy(), kind=kind)
+            if self.training and st['log_now']:
+                self._ee_frame_diag = self._ee_frame_diag_from(sv, kf, shift.detach(), v, X.detach())
+        return dict(receding=rec, shift=shift, trace=trace)
+
+    def _ee_frame_diag_from(self, sv: dict, kf: dict, shift: torch.Tensor, v: torch.Tensor, X: torch.Tensor
+                            ) -> Dict[str, Optional[float]]:
+        """brief M15 train-log diagnostics of ee_frame anchor (log steps, no_grad, NaN-safe; None where a statistic has
+        no row; trace.V17_LOG_KEYS / V17_ORACLE_LOG_KEYS):
+          ee_frame_valid_frac      the rows whose ee token was re-framed (a valid anchor);
+          ee_frame_shift_mean      the mean |shift_xy| = |P_a - X_a|_xy (m) over them;
+          ee_frame_shift_big_frac  their fraction with |shift_xy| > EE_FRAME_BIG (0.05 m);
+        + only with the training label rows (_corr_rows; the M12 / M13 oracle machinery, _oracle_point -> _servo14_dir):
+          ee_frame_anchor_err      the MEDIAN over the valid labelled rows (the oracle back-projection valid too) of
+                                   |X_a - X_oracle|_xy (m): X_oracle = the label pixel of a's object (the destination's
+                                   next-rest pixel under corr_dst_target next_rest) back-projected on the same plane z =
+                                   P_a,z - numerically where_delta_err's definition;
+          ee_frame_oracle_rows     the valid rows with a known, visible, finite label (int).          # FABLE-REVIEW"""
+        with torch.no_grad():
+            B = int(v.shape[0])
+            n = shift[:, :2].norm(dim=-1)
+
+            def mean(x, mask):
+                return float(x[mask].float().mean()) if bool(mask.any()) else None
+            d: Dict[str, Optional[float]] = dict(
+                ee_frame_valid_frac=float(v.float().mean()) if B else 0.0, ee_frame_shift_mean=mean(n, v),
+                ee_frame_shift_big_frac=mean((n > KF.EE_FRAME_BIG).float(), v))
+            if self._corr_rows is not None:
+                P_a = sv['P_a'].detach()
+                xo, lab = self._oracle_point(kf, sv['active'], B, P_a.device)
+                go = self._servo14_dir(xo, P_a, sv['ee_raw'])
+                orc = v & lab
+                err = (X.to(torch.float64) - go['X'])[:, :2].norm(dim=-1)[orc & go['ok']]
+                d.update(ee_frame_anchor_err=float(np.median(err.cpu().numpy())) if int(err.numel()) else None,
+                         ee_frame_oracle_rows=int(orc.sum()))
+        return d
+
     def _corr_current(self, receding: dict, kf: dict) -> dict:
         """The current frames (last history frame, raw: with the robot) at corr_input for the views that have explicit
         key frames (no forward for a view without any)."""
@@ -1783,6 +2040,13 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                 if sv.get('g') is not None:    # brief M13 servo_shift off: no head, no g
                     tr['ksp11_servo_g'] = sv['g'].detach().float().cpu().numpy()
                 tr['ksp11_servo_valid'] = v
+                ef = res.get('ee_frame')
+                if ef is not None:                # brief M15 ee_frame anchor: the anchor geometry and the applied shift
+                    tr.update(ksp11_ee_frame_valid=ef['valid'],
+                              ksp11_ee_frame_shift=(ef['shift'] if ef['applied'] else np.zeros_like(ef['shift'])
+                                                    ).astype(np.float32),
+                              ksp11_anchor_X=ef['X'].astype(np.float32), ksp11_anchor_P=ef['P'].astype(np.float32),
+                              ksp11_anchor_kind=ef['kind'].astype(np.int64), ksp11_ee_frame_applied=bool(ef['applied']))
                 if sv.get('where') is not None:   # brief M13 where_cond on: the relocation the cond sees (m)
                     wv = sv['where']
                     wvd = wv['valid'].detach().cpu().numpy().astype(bool)
@@ -1867,6 +2131,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         self._gate_out, self._servo_diag = None, {}          # v12 (stay empty with both switches off)
         self._servo_out = None                               # v13 (stays None with servo_version v12 / servo off)
         self._where_diag = {}                                # v15 (stays empty with where_cond off)
+        self._ee_frame_diag = {}                             # v17 (stays empty with ee_frame absolute)
         cond, diag = super().forward_train(nobs, **kw)
         diag.update(self._slow_diag)
         diag.update({f'ksp11_t_{k}': v for k, v in self._t_slow.items()})
@@ -1874,6 +2139,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         diag.update(self._ee_diag)
         diag.update(self._servo_diag)
         diag.update(self._where_diag)
+        diag.update(self._ee_frame_diag)
         return cond, diag
 
     def _trace(self, loc: dict, meta: dict, comp: dict) -> dict:
@@ -2193,6 +2459,8 @@ class KSP11Policy(KSP10Policy):
             enc._grip_raw = grip_width_of(obs_dict)
         if getattr(enc, 'servo14_on', False):             # v14: the action normaliser's linear scale (raw -> normalised)
             enc._act_scale = self._servo_action_scale()
+        if getattr(enc, 'ee_frame_on', False):            # v17: the ee_pos normaliser's linear scale (the token edit)
+            enc._ee_scale = self._ee_obs_scale()
         enc._servo_phi = enc._servo_shift = None          # v12: the shift of THIS call's read only
         try:
             return super().predict_action(obs_dict, **kw)
@@ -2201,6 +2469,7 @@ class KSP11Policy(KSP10Policy):
             enc._grip_raw = None
             enc._servo_phi = enc._servo_shift = None
             enc._act_scale = None
+            enc._ee_scale = None
 
     def _step_log(self, record: Dict) -> None:
         """KSP10Policy logs loss = L_diff; with the auxiliary correspondence loss of this step (corr: learned_aux +
@@ -2266,6 +2535,32 @@ class KSP11Policy(KSP10Policy):
                                         f'{[round(float(x), 5) for x in lin[:3]]}, offset {[round(float(x), 5) for x in n0[:3]]}')
         return lin.float()
 
+    def _ee_obs_scale(self) -> Optional[torch.Tensor]:
+        """v17 ee_frame anchor (brief M15; the twin of _servo_action_scale): the CURRENT obs ee_pos normaliser's per-dim
+        LINEAR coefficient (3,) float32 on the policy's device = N(1) - N(0) of normalizer[EE_KEY] (BPP's
+        LinearNormalizer: x scale + offset), checked to be per-dim affine on r = (1, 2, 3) (ValueError otherwise: a shift in
+        metres could not be carried into the normalised token). Logged once. A policy without a fitted EE_KEY field
+        (tests) -> None = scale 1 (warned once).                                                       # FABLE-REVIEW"""
+        try:
+            f = self.normalizer[EE_KEY]
+        except Exception as exc:                  # noqa: BLE001 - only the field lookup (an unfitted normaliser)
+            _warn_once(self, 'ee_scale_none', f'ksp11 ee_frame anchor: no {EE_KEY} normaliser ({type(exc).__name__}: '
+                                              f'{exc}): the anchor shift is taken as already normalised (scale 1)')
+            return None
+        with torch.no_grad():
+            dev = self.device
+            z, o = torch.zeros(1, 3, device=dev), torch.ones(1, 3, device=dev)
+            n0 = f.normalize(z).double().reshape(-1)
+            lin = f.normalize(o).double().reshape(-1) - n0
+            r = torch.arange(1, 4, device=dev, dtype=torch.float32).reshape(1, 3)
+            got = f.normalize(r).double().reshape(-1) - n0
+            if int(lin.numel()) != 3 or not torch.allclose(got, lin * r.double().reshape(-1), rtol=1e-4, atol=1e-5):
+                raise ValueError(f"ksp11 ee_frame anchor: normalizer[{EE_KEY!r}] is not a per-dim affine map (x scale + "
+                                 f'offset): N(1) - N(0) = {lin.tolist()}, N(r) - N(0) = {got.tolist()}')
+        _info_once(self, 'ee_scale', f'ksp11 ee_frame anchor: {EE_KEY} normaliser scale {[round(float(x), 5) for x in lin]}, '
+                                     f'offset {[round(float(x), 5) for x in n0]}')
+        return lin.float()
+
     def _servo13_target(self, batch) -> torch.Tensor:
         """v13 L_servo target (B, A) float32, no gradient: the mean over the action horizon of the SAME normalised action
         block the diffusion head models - BPP's compute_loss / ksp9 diffusion_loss nactions =
@@ -2286,7 +2581,7 @@ class KSP11Policy(KSP10Policy):
         rows = None
         ee_rows = ee_raw = None
         grip = grip_cmd = target = None
-        act_scale = None
+        act_scale = ee_scale = None
         if enc.slow:
             c = self.ksp9_train_cfg
             nxt = (self._ksp_step_host if self._ksp_step_host is not None else int(self.ksp_step.item())) + 1
@@ -2311,6 +2606,8 @@ class KSP11Policy(KSP10Policy):
                             else np.asarray(a, np.float64)[:, 0, -1])
             if getattr(enc, 'servo14_on', False):             # v14: the action normaliser's linear scale
                 act_scale = self._servo_action_scale()
+            if getattr(enc, 'ee_frame_on', False):            # v17: the ee_pos normaliser's linear scale
+                ee_scale = self._ee_obs_scale()
         if any(str(k).startswith(CORR_ROW_PREFIX) for k in batch):        # labels never reach BPP  # FABLE-REVIEW
             batch = {k: v for k, v in batch.items() if not str(k).startswith(CORR_ROW_PREFIX)}
         if any(str(k).startswith(EE_ROW_PREFIX) for k in batch):          # v11.2: nor the end-effector rows
@@ -2326,6 +2623,8 @@ class KSP11Policy(KSP10Policy):
         enc._servo_out = enc._servo_eps = None
         if getattr(enc, 'servo14_on', False):
             enc._act_scale = act_scale
+        if getattr(enc, 'ee_frame_on', False):
+            enc._ee_scale = ee_scale
         try:
             loss = super().compute_loss(batch)
         finally:
@@ -2337,6 +2636,8 @@ class KSP11Policy(KSP10Policy):
             enc._servo_eps = None
             if getattr(enc, 'servo14_on', False):
                 enc._act_scale = None
+            if getattr(enc, 'ee_frame_on', False):
+                enc._ee_scale = None
         out, enc._corr_out = enc._corr_out, None
         if out is not None:                           # spec §2.9: L = L_diff + lambda_corr L_corr (eval too)  # FABLE-REVIEW
             loss = loss + float(self.ksp11_train_cfg.get('corr_weight', C.DEFAULT_TRAIN11['corr_weight'])) * out['l_corr']

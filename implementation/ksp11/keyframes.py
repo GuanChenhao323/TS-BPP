@@ -44,7 +44,10 @@ servo_loss_np on the servo dims over the valid rows; v14 servo_z_at (brief M11) 
 (servo_cand_points: the event-step end effector of a native candidate under 'event', the chunk's otherwise), the training
 check of the block's ee_events against the labels (ee_events_label_err); v14 servo_point (brief M12) the point rule of
 the active candidate's correspondence that the servo back-projects (corr_point_np: soft / hard / local3 / local5 /
-prior5, numpy twin of matcher.corr_point).
+prior5, numpy twin of matcher.corr_point); v17 (brief M15) the point-to-point rule p2p (p2p_query_idx_np /
+p2p_query_patch_np: the prompt key frame's patch under a candidate's own point; p2p_q_np: that one patch's similarity
+distribution over the current frame; p2p_point_np) and the anchor-frame edit of the current ee_pos token
+(ee_frame_edit_np).
 """
 
 from __future__ import annotations
@@ -1224,8 +1227,11 @@ def corr_stats_np(q, grid: Optional[int] = None, heat_grid: int = HEAT_GRID) -> 
 # the patch centres of patch_centres(G) = the normalised corr coordinates x_n in [0, 1]^2 of the centre-cropped corr
 # input (x = column, y = row, origin top-left; spatial.ee_coords maps a pixel there, spatial.corr_to_px back) - NOT
 # [-1, 1]^2. One patch spans 1 / G (G = 14 at corr_input 224: 0.0714; G = 28 at 448: 0.0357).
-SERVO_POINT_RULES = ('soft', 'hard', 'local3', 'local5', 'prior5')
-SERVO_POINT_K = dict(local3=1, local5=2, prior5=2)        # window half-width k (patches): a (2k + 1) x (2k + 1) window
+# v17 (brief M15) 'p2p': the point-to-point rule - q is then NOT the dual-softmax mass but the softmax distribution of ONE
+# prompt patch (the one under the projection of the candidate's own point cand_pt) over the current patches (p2p_q_np /
+# matcher.p2p_q), and the point is the local5 window rule on it (corr_point_np(q, ..., 'p2p') = its 'local5' exactly)
+SERVO_POINT_RULES = ('soft', 'hard', 'local3', 'local5', 'prior5', 'p2p')
+SERVO_POINT_K = dict(local3=1, local5=2, prior5=2, p2p=2)  # window half-width k (patches): a (2k + 1) x (2k + 1) window
 SERVO_PRIOR_PATCHES = 3                                  # prior5: the disc radius in patch spans of the 14 x 14 grid ...
 SERVO_PRIOR_R = SERVO_PRIOR_PATCHES / GRID_FULL          # ... = 3 / 14 = 0.2142857 in the corr coordinates  # FABLE-REVIEW
 SERVO_WRONG_MODE_PATCHES = 2                             # diag: the argmax centre > 2 patch spans (2 / G) from the label
@@ -1245,7 +1251,8 @@ def corr_point_np(q, centres, grid, rule: str, prior=None, prior_r=None) -> Dict
               (kappa ~ 0) -> point = x_{u*}, mass 0;
       prior5  local5 with the argmax AND the window restricted to the disc D = {u : |x_u - prior| <= prior_r} (prior (B,
               C, 2) or broadcastable, in the corr coordinates; prior_r None = SERVO_PRIOR_R); a row whose disc is empty
-              (a non-finite prior, no centre within prior_r) -> local5 for that row, prior_ok False.
+              (a non-finite prior, no centre within prior_r) -> local5 for that row, prior_ok False;
+      p2p     (brief M15) local5 exactly - the caller passes the single-query distribution of p2p_q_np as q.
     float64; ties -> the first index (np.argmax = torch.argmax)."""
     if rule not in SERVO_POINT_RULES:
         raise ValueError(f'servo_point must be one of {SERVO_POINT_RULES}, got {rule!r}')
@@ -1289,6 +1296,98 @@ def corr_point_np(q, centres, grid, rule: str, prior=None, prior_r=None) -> Dict
     ok = mass > CORR_POINT_EPS
     point = np.where(ok[..., None], (w @ x) / np.maximum(mass, CORR_POINT_EPS)[..., None], x[idx])
     return dict(point=point, mass=np.where(ok, mass, 0.0), idx=idx, prior_ok=prior_ok)
+
+
+# ------------------------------------------------------------------------------------------------ v17 (brief M15)
+EE_FRAME_Z_TOL = 1e-6                  # m: |P_a,z - X_a,z| on a valid anchor row (X_a lies on the plane z = P_a,z)
+EE_FRAME_BIG = 0.05                    # m: the train log's ee_frame_shift_big_frac = valid rows with |shift_xy| > 5 cm
+
+
+def p2p_query_idx_np(points, camera, side: int, off: int, src: int, model: int, grid: int) -> np.ndarray:
+    """v17 servo_point p2p (numpy twin of KSP11ObsEncoder._p2p_query): world points (..., 3) (each explicit candidate's
+    cand_pt) -> the row-major patch index (...,) int64 on the grid x grid corr grid of the PROMPT key frame they project
+    into, -1 when the projection is invalid (non-finite, behind the camera) or falls outside the centre crop. The chain
+    is spatial.project_ee (pixel (u col, v row) of the camera's upright `src` frame) -> x_n = (px model / src - off) /
+    side (spatial.ee_coords: the corr coordinates [0, 1)^2 of the centre-cropped corr input, (side, off) =
+    spatial.center_crop_box) -> (row, col) = floor(x_n,y G), floor(x_n,x G) (spatial.patch_of_pixel's rule)."""
+    p = np.asarray(points, np.float64)
+    if p.shape[-1] != 3:
+        raise ValueError(f'p2p points must be (..., 3), got {p.shape}')
+    M = np.asarray(camera, np.float64)
+    if M.shape not in ((4, 4), (3, 4)):
+        raise ValueError(f'camera matrix must be (4, 4) or (3, 4), got {M.shape}')
+    h = np.concatenate([p, np.ones(p.shape[:-1] + (1,))], -1) @ M.T
+    with np.errstate(divide='ignore', invalid='ignore'):
+        uv = h[..., :2] / h[..., 2:3]
+        xn = (uv * (float(model) / float(src)) - float(off)) / float(side)
+        ok = (np.isfinite(xn).all(-1) & (h[..., 2] > 0) & (xn >= 0.0).all(-1) & (xn < 1.0).all(-1))
+    G = int(grid)
+    cr = np.clip(np.floor(np.where(ok[..., None], xn, 0.0) * G), 0, G - 1).astype(np.int64)
+    return np.where(ok, cr[..., 1] * G + cr[..., 0], -1).astype(np.int64)
+
+
+def p2p_query_patch_np(P, camera, side: int, off: int, src: int, model: int, grid: int = GRID_FULL):
+    """v17 servo_point p2p: ONE world point P (3,) -> (row, col) of the prompt key frame's patch under its projection, or
+    None (invalid / outside the grid). p2p_query_idx_np for a single point (grid: the corr grid side - brief M15 left it
+    out of the signature; 14 at corr_input 224)."""
+    u = int(p2p_query_idx_np(np.asarray(P, np.float64).reshape(3), camera, side, off, src, model, grid))
+    return None if u < 0 else (u // int(grid), u % int(grid))
+
+
+def p2p_q_np(Xc, Xk, idx, tau: float) -> np.ndarray:
+    """v17 servo_point p2p (numpy twin of matcher.p2p_q): Xc (B, N, d) current tokens, Xk (C, N_k, d) prompt key tokens
+    (both L2-normalised here, as dual_softmax_q_np), idx (C,) the query patch of each candidate (-1 = none) -> q (B, C, N)
+    = softmax_u(<Xc_u, Xk[c, idx_c]> / tau): ONE query patch's similarity distribution over the current patches (a row
+    that sums to 1; the footprint omega is not applied and there is no second softmax direction - a single query patch
+    has none); candidates with idx -1 -> an all-zero row (corr_point then gives mass 0)."""
+    def unit(x):
+        x = np.asarray(x, np.float64)
+        return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
+    Qn, Kn = unit(Xc), unit(Xk)
+    idx = np.asarray(idx, np.int64).reshape(-1)
+    B, N = Qn.shape[:2]
+    out = np.zeros((B, len(idx), N))
+    for c, u in enumerate(idx):
+        if u < 0:
+            continue
+        s = Qn @ Kn[c, u] / float(tau)                                  # (B, N)
+        s = np.exp(s - s.max(-1, keepdims=True))
+        out[:, c] = s / s.sum(-1, keepdims=True)
+    return out
+
+
+def p2p_point_np(q, centres, grid, query_ok, min_mass: float = 0.0) -> Dict[str, np.ndarray]:
+    """v17 servo_point p2p (numpy twin of KSP11ObsEncoder._servo14_p2p after p2p_q): corr_point_np(q, centres, grid,
+    'p2p') (= local5 on the single-query distribution) + valid (B, C) = the candidate has a query patch (query_ok (C,)
+    or (B, C)) and the window mass >= min_mass (p2p_min_mass); the point is NaN on the invalid entries (the encoder's
+    back-projection then marks them invalid)."""
+    o = corr_point_np(q, centres, grid, 'p2p')
+    qo = np.broadcast_to(np.asarray(query_ok, bool), o['mass'].shape)
+    valid = qo & (o['mass'] >= float(min_mass))
+    return dict(o, point=np.where(valid[..., None], o['point'], np.nan), valid=valid)
+
+
+def ee_frame_edit_np(ee_norm, X, P, valid, scale=None):
+    """v17 ee_frame anchor (numpy twin of KSP11ObsEncoder._ee_frame_edit): the normalised current ee_pos window ee_norm
+    (B, T, 3) (BPP's normaliser applied: N(ee) = ee scale + offset per dim), the anchor X_a (B, 3) (the v14 geometry's
+    back-projected point, on the plane z = P_a,z), the prompt's key-state end effector P_a (B, 3), valid (B,) (a valid
+    anchor), scale (3,) the normaliser's per-dim linear coefficient (None = 1) -> (edited (B, T, 3), shift (B, 3)):
+    shift = P_a - X_a on the valid rows with z forced to 0 (|shift_z| < EE_FRAME_Z_TOL is checked: ValueError), 0
+    elsewhere; edited = N(ee) + scale * shift on EVERY obs step of the valid rows (= N(ee - X_a + P_a) in x / y: the map
+    is affine), N(ee) bit for bit on the invalid rows."""
+    e = np.asarray(ee_norm, np.float64)
+    if e.ndim != 3 or e.shape[-1] != 3:
+        raise ValueError(f'ee_norm must be (B, T, 3), got {e.shape}')
+    v = np.asarray(valid, bool).reshape(-1)
+    Xa, Pa = np.asarray(X, np.float64).reshape(-1, 3), np.asarray(P, np.float64).reshape(-1, 3)
+    d = np.where(v[:, None], np.where(v[:, None], Pa, 0.0) - np.where(v[:, None], Xa, 0.0), 0.0)
+    if v.any() and not (np.abs(d[v, 2]) < EE_FRAME_Z_TOL).all():
+        raise ValueError(f'ee_frame anchor: |P_a,z - X_a,z| >= {EE_FRAME_Z_TOL} on a valid row (X_a must lie on the plane '
+                         f'z = P_a,z): {d[v, 2].tolist()}')
+    d[:, 2] = 0.0
+    s = np.ones(3) if scale is None else np.asarray(scale, np.float64).reshape(3)
+    out = np.where(v[:, None, None], e + (s * d)[:, None, :], e)
+    return out, d
 
 
 def aux_loss_np(q, target, eps: float = CORR_LOSS_EPS) -> float:
@@ -1613,4 +1712,6 @@ __all__ = ['KINDS', 'KIND_INDEX', 'EXPLICIT_KINDS', 'NATIVE_KINDS', 'PRIORITY', 
            'gate_targets_np', 'gate_loss_np', 'servo_features_np', 'servo_coef_np', 'SERVO_Z_AT', 'servo_cand_points',
            'ee_events_label_err', 'SERVO_POINT_RULES', 'SERVO_POINT_K', 'SERVO_PRIOR_PATCHES', 'SERVO_PRIOR_R',
            'SERVO_WRONG_MODE_PATCHES', 'CORR_POINT_EPS', 'corr_point_np', 'WHERE_DIM', 'WHERE_SCALE', 'WHERE_CLAMP',
-           'WHERE_BIG', 'SERVO15_PHI_DIM', 'SERVO15_DELTA_EPS', 'norm_exact_np', 'servo_delta_np', 'where_features_v15_np']
+           'WHERE_BIG', 'SERVO15_PHI_DIM', 'SERVO15_DELTA_EPS', 'norm_exact_np', 'servo_delta_np', 'where_features_v15_np',
+           'EE_FRAME_Z_TOL', 'EE_FRAME_BIG', 'p2p_query_idx_np', 'p2p_query_patch_np', 'p2p_q_np', 'p2p_point_np',
+           'ee_frame_edit_np']

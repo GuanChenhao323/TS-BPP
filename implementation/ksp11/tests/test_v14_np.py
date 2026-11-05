@@ -371,8 +371,8 @@ def test_corr_point_rules_on_a_hand_computed_4x4_grid():
     (the global argmax and the in-window patches outside the disc excluded), an empty disc (off-image / NaN prior) ->
     local5 with prior_ok False; the constants (rules, half-widths, SERVO_PRIOR_R = 3 patch spans of the 14 grid in the
     [0, 1]^2 corr coordinates)."""
-    assert KF.SERVO_POINT_RULES == ('soft', 'hard', 'local3', 'local5', 'prior5')
-    assert KF.SERVO_POINT_K == dict(local3=1, local5=2, prior5=2) and KF.CORR_POINT_EPS == 1e-8
+    assert KF.SERVO_POINT_RULES == ('soft', 'hard', 'local3', 'local5', 'prior5', 'p2p')       # brief M15: + p2p
+    assert KF.SERVO_POINT_K == dict(local3=1, local5=2, prior5=2, p2p=2) and KF.CORR_POINT_EPS == 1e-8
     assert KF.SERVO_PRIOR_R == 3 / 14 and abs(KF.SERVO_PRIOR_R - 0.2142857) < 1e-7 and KF.SERVO_WRONG_MODE_PATCHES == 2
     q, x = _q44(), KF.patch_centres(4)
     assert np.allclose(x[4 * 2 + 3], _x44(2, 3))                                    # x = column, y = row

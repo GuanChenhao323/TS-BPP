@@ -111,6 +111,12 @@ encoder:
   where_cond: "off"
   servo_shift: "on"
   servo_dir: goal
+  # v17 (brief M15; act with servo_version v14 only): ee_frame absolute = the current ee_pos token as is | anchor = that
+  # token in the active key state's anchor frame (ee - X_a + P_a); ee_frame_grad off = X_a detached | on; p2p_min_mass =
+  # the servo_point p2p window mass below which a row's anchor is invalid
+  ee_frame: absolute
+  ee_frame_grad: "off"
+  p2p_min_mass: 0.0
   # v9 Stage 0 / world branch / localiser exactly as ksp10_L2_B_pooled (v9 §15.6-§15.16)
   prompt_proprio: absolute
   world_proj: fixed
