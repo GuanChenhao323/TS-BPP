@@ -125,3 +125,60 @@ I keep (a) unless you say (b). Storage for F17: runs/ is 348 GB, + 24 GB = 372, 
 4. hard / local5 / prior5 do not beat soft consistently. prior5 is lower on the bottle at 12 cm (11.7 vs 13.2) but worse on the bowl at 12 and 20 cm.
 
 Nothing was changed in method code. GPU 7 then went to the v17 ws1 smoke (§1b), started 19:55 UTC.
+
+## 1c. Gate 0 far cap — why `oracle_ks` never grasps obj 1 at ind 15 / 20 cm (offline, CPU; Fable 515f532 item 3)
+
+**Setup.**
+- Script: `k7/k11/k16/farcap.py`. Output: `audit/k17_gates/g0_7e/farcap_{split.json,.txt}`.
+- Selection: sub-task 1 is a pick, its Grasp stage is never true, and no object is ever grasped. This is f16's `task1|Grasp|target_never_grasped`, and the counts match: **105 / 135**. 12 cm (57) is shown for reference.
+- Per trial, t_c = the first close command with the eef xy within 5 cm of obj 1's current xy.
+- Displacements are measured from the first policy step, because `obj_pos[0]` is pre-relocation. Classes, in this order:
+  - **reach**: no close near obj 1, and nothing displaced > 2 cm;
+  - **collision**: before t_c (or the end), another movable object displaced > 2 cm, or obj 1 pushed > 2 cm. "pushed, no close" = obj 1 pushed but never closed on;
+  - **orientation**: closed at obj 1, with eef_quat > 25° from the reference grasp quaternion. The reference is the sign-aligned mean at the first Grasp-true step over all grasped trials of that category in the g0_7e cells (cream cheese 504, wine bottle 507, bowl 1181);
+  - **other**: closed at obj 1 with orientation ok and no collision. The z offset is reported.
+- Placement context:
+  - "out of train placements": obj 1's `to_pos` lies outside the convex hull of that object's t=0 xy over the 6220 chain_train label episodes;
+  - "out of workspace": outside the hull of all train ee xy.
+
+| cell | n | reach (no close ≤ 5 cm) | collision / pushed | orientation | other (closed at obj, ok) | out of train placements | out of workspace |
+|---|---|---|---|---|---|---|---|
+| ks ind 12 cm (ref) | 57 | 7 (12 %) | 24 + 2 (46 %) | 0 | 24 (42 %) | 15 | 0 |
+| **ks ind 15 cm** | 105 | **38 (36 %)** | **34 + 4 (36 %)** | 4 (4 %) | 25 (24 %) | 27 | 0 |
+| **ks ind 20 cm** | 135 | **49 (36 %)** | **53 + 11 (47 %)** | 16 (12 %) | 6 (4 %) | 45 | 6 |
+
+**Medians:**
+
+| class | quantity | 15 cm | 20 cm |
+|---|---|---|---|
+| reach | d_min (eef–obj 1 xy, whole rollout) | 0.10 m | 0.10 m |
+| collision | other object displaced | 6 cm | 4 cm |
+| collision | angle at close | 28° | 89° |
+| orientation | angle at close | 56° | 99° |
+| orientation | dz at close | 4 cm | 11 cm |
+| other | angle | 13° | 7° |
+| other | dz | 4.5 cm | 4.4 cm |
+
+**By object:**
+
+| distance | cream cheese reach / collision / orientation | wine bottle collision / other | bowl |
+|---|---|---|---|
+| 15 cm | 32 / 22 / – | 13 / 16 | ≤ 5 per class |
+| 20 cm | 36 / 28 / 8 | 20 (+4 pushed) / – ; orientation 8 | ≤ 7 per class |
+
+**Reading (executor).**
+
+1. **The far cap is not the physical workspace.**
+   - 0 / 105 and 6 / 135 targets lie outside the hull of the demonstrated ee xy.
+   - 27 / 105 and 45 / 135 lie outside that object's train placements. The median distance outside is only 2–4 cm.
+   - Most failures happen at placements the arm has reached in training (with another object or task there). So the cap is **coverage / learned**, not reach-limited.
+2. **What dominates at 15–20 cm is "reach" and "collision", not grasp mechanics at the object.**
+   - About a third never closes within 5 cm of obj 1: the eef stops ≈ 10 cm short. The oracle's c ≈ 0 is the *first-close* geometry over all trials; these trials close nowhere near.
+   - Another 36–47 % knock another object (or obj 1) by 4–6 cm on the way in.
+   - Cream cheese, the small object, carries most of both classes.
+3. **Orientation grows with distance** (4 % → 12 %; the angle at close is ≈ 90–100° at 20 cm). At 20 cm the policy closes with the gripper rotated about a quarter turn from its usual grasp, and 11 cm high. The "collision" trials at 20 cm also close at ≈ 89°. The wrist orientation the policy outputs does not adapt to far placements.
+4. "Closed at the object, orientation ok, still missed" (the pure execution class) is 24 % at 15 cm and 4 % at 20 cm. It is not the main cap.
+5. **For the paper:** the far-placement cap is learned (approach distance, contact-free path, wrist orientation at unfamiliar placements), not a workspace limit. More placement coverage in the aug data, not a better "where", is what would move it.
+6. **Caveats:**
+   - Furniture contact is not logged. Only movable-object displacement counts as collision, so collisions with the cabinet or stove fall into "reach".
+   - The reference quaternion is one mean per category. For a symmetric object (the bowl) a 90° yaw may still grasp. Cream cheese and the bottle are not symmetric in yaw.
