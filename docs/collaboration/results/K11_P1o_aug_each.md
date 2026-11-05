@@ -355,3 +355,36 @@ Successes out of 50 per task.
 **3 cm rel −24 / 500 is spread across tasks:** six tasks are −2 to −9, two are +3 / +7, and two are 0. That fits noise, as the SE says.
 
 **§18 correction:** aug7 fired P2 in **383** / 500 trials (500 − 117 not triggered), not 386. Its triggered-only success is therefore 93 / 383 = **24.3 %**, and the aug7e − aug7 difference on the triggered subset is **−4.0**, about 1.4 SE. The rest of §18 is unchanged.
+
+## 19. e2f89aa item 1: P2 triggered-only for every 7-ep model (offline, no GPU)
+
+Script `k7/k11/k16/p1o_p2split.py`, same classes as §18. Outputs:
+- `$AUD/k11G/p2_triggered_all.json` (five aug models);
+- `$AUD/k11G/p2_triggered_L2_7ep.json`; its cell is `$AUD/k10_P2/chain_ep7/P2`, ksp10 path.
+
+Every model's saved trials have the trigger step, so nothing was skipped.
+
+"triggered" = P2 fired; it includes the few "fired but not applied (`no_collision_free_direction`)" trials. The class columns count triggered failures.
+
+| model | P2 overall | n triggered | success \| triggered | success \| not triggered | closed at old place¹ | grasped another task object later² | grasped displaced target, failed downstream |
+|---|---|---|---|---|---|---|---|
+| L2 7 ep (no aug) | 22.2 | 422 | **10.0** | 66 / 78 | 87 | 119 | 90 |
+| BPP-aug w3 | 31.8 | 399 | **18.3** | 85 / 101 | 92 | 101 | 85 |
+| M0-aug w3 | 30.6 | 405 | **18.5** | 77 / 95 | 91 | 91 | 88 |
+| L2-aug w1 | 33.4 | 399 | **20.8** | 84 / 101 | 96 | 96 | 68 |
+| L2-aug w3 | 39.6 | 383 | **24.3** | 103 / 117 | 87 | 72 | 81 |
+| L2-aug-each w3 (7e) | 31.4 | 414 | **20.3** | 69 / 86 | 78 | 120 | 77 |
+
+¹ The first close after the trigger is at c ≤ −0.5 and the target is not held: either nothing grasped, or another object nearest.
+² Includes the few "another object at the first close".
+
+**Reading:**
+
+- **Triggered-only ordering:** L2-aug w3 24.3, 7e 20.3, L2-aug w1 20.8, M0-aug 18.5, BPP-aug 18.3, L2 7 ep 10.0. Under the difference-SE convention the aug models are within about 1.5 SE of each other on this subset; the no-aug L2 is clearly below all of them.
+- **Successes without the jump:** 80–88 % of each model's untriggered trials succeed. The triggered fraction varies by 39 trials across models (383–422). This makes the overall P2 column compare different numbers of perturbations — up to about 7 points of difference.
+- **The failure classes are the same for every model:**
+  - the first close after a late 8 cm jump sits at the old place (c ≈ −1);
+  - then either nothing is grasped, or the next task object is.
+- No model re-acquires the displaced object inside the closing chunk; P2 successes are retries.
+
+From now on the table's P2 column reads **overall (triggered-only, n triggered)**.
