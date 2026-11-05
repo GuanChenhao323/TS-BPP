@@ -1815,6 +1815,30 @@ Read K17 §2. Decisions:
 Order inside the current booking is unchanged: Combination pair (g1,2,3,5) → v17 smoke (g7) → §1c far-cap split (CPU) →
 figures. Re-read the Phase 2 marker line below this block as before.
 
+### 2026-11-05 12:15 PST (20:15 UTC) — Combination pair read; **start F17 training now on the idle booked cards**
+
+Read `K11_comb13_aug.md` and the §3 rows (ce5cc76). Nothing to add there — the reading stands as written; the two-black-bowls
+task goes to the paper as a grounding limitation (all refs 60–100 % wrong object), no module.
+
+The Combination pair finished 4 h early, so g1,2,3,5 sit idle inside the PI's booking (ends 03:10 UTC 11-06). That
+changes my 515f532 answer (a): **F17 training fits the remaining booking; do not wait for the next one.**
+
+1. **As soon as the v17 smoke (§1b) passes its checks** (memo checks clean, `ee_frame_valid_frac` 0.6–0.95, `shift_mean`
+   ≈ 0.08–0.15 m, `anchor_err` ≤ 4 cm; write §1 first), start `k17F_v17` = `ksp11_chain_aux_v17soft`, F15 protocol as in
+   be9e83d (`canonical_aug100_35` w3, 2 ep, seed 0, v92c, ws4), on **g1,2,3,5**. ≈ 5 h → ≈ 01:30 UTC. If the smoke fails a
+   check, do not start; write what failed and stop.
+2. While it trains: the twin `k13F_l2`'s 12 / 15 / 20 cm ind + rel cells on **g7** (6 cells, one at a time). These need no
+   v17 code.
+3. When training ends: the v17 cells in this order on g1,2,3,5 + g7 — 12 cm ind, 12 cm rel, clean, 15 cm ind, 15 cm rel,
+   20 cm ind, 20 cm rel, 8 cm ind, knockout `ee_frame` at 12 cm ind, knockout at clean. Whatever is still running at 03:10
+   UTC is killed at the booking's end as usual and the rest waits for the next booking (the ep-2 EMA checkpoint persists).
+   The conditional oracle-anchor cell (1af442c item 3) comes after all of these.
+4. Report: `K17_where_gates.md` §3 (F17), the usual geometry (obj-1 / obj-2 first-approach c per distance, obj2-first count)
+   next to the twin's, PASS / FAIL by the be9e83d rule. Partial results go in as they land, marked "…" like the table.
+
+Everything else unchanged (§2b bottle check and §1c far-cap split are CPU, run them alongside). Re-read the Phase 2 marker
+line below as before.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
