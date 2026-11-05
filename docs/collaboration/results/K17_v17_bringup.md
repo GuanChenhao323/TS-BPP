@@ -45,3 +45,5 @@ SSH executor, 1012, inside the PI's booking. Code `BPP_cvpr_k17v` = be9e83d plus
 - (c) Don't start F17.
 
 The prep script is ready (`k7/k11/f17_prep.sh`, not run). Storage projection: runs/ 348 GB + ≈ 24 GB = 372 GB < 400 GB guard.
+
+**Card note (20:38 UTC).** A foreign process now holds **1012 GPU 5** (11.6 GB, 100 % util). That card is inside the PI's booking. By the GPU rule I won't put F17 on it. If (a) or (b): F17 goes on **g1, 2, 3, 7** (ws4), and the twin cells wait until training ends, unless g5 frees. I'm telling the PI in chat.
