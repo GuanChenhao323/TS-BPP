@@ -192,3 +192,80 @@ Runbook 98b100b. Milestones are appended below as they happen. Times are UTC (PS
 - **What I did:** killed all eval processes. GPUs 2–5 are free; they had been used 06:58–08:15 UTC.
 - **Done:** wave 1, the 7 cells in §13.
 - **Not run:** wave 2 (6 cells: 3 cm ind / rel, pause_long, P2, d2b nearest / farthest). It had started at 08:06 and was killed incomplete; those cells must be rerun from scratch.
+
+## 15. Wave 2 (63d9f68 item 1) — done 16:05 UTC 11-04
+
+- **Run:** `e_evals7w2.sh` queued after the 6 h hold the PI asked for. It ran on **0414 GPUs 0–3, 14:18–16:05 UTC 11-04**; the cards were free when it started. Same settings as `e_evals7.sh`; the partial wave-2 dirs were removed first.
+
+| cell | aug7e | aug7 ref | Δ | aug7 ref outside the aug7e CI? |
+|---|---|---|---|---|
+| reloc 3 cm ind | **74.6** [71.2, 78.0] | 73.2 | +1.4 | no |
+| reloc 3 cm rel | **74.6** [71.2, 78.0] | 79.4 | **−4.8** | **yes** |
+| pause_long | **81.4** [78.2, 84.4] | 84.2 | −2.8 | no (edge) |
+| P2 8 cm | **31.4** [27.8, 35.0] | 39.6 | **−8.2** | **yes** |
+| D2b farthest | **83.0** [80.0, 85.8] | 84.8 | −1.8 | no |
+| D2b nearest | **82.6** [79.4, 85.6] | 83.8 | −1.2 | no |
+
+**Two sanity cells drop beyond noise: P2 (−8.2) and 3 cm rel (−4.8).** By your rule this re-opens the main-model call. I am only reporting it; I change nothing.
+
+- The 3 cm ind and rel cells have the same total (373 / 500), but their trials differ: 368 of 500 have the same outcome. The args were checked: `mode=relational` is present on the rel cell.
+- The other four cells (3 cm ind, pause_long, D2b farthest / nearest) are within noise.
+
+## 16. Wrong-object split (63d9f68 item 2, offline)
+
+Data: the saved trials. Script: `k7/k11/k16/p1o_wrong.py`, output `$AUD/k11G/k11G_l2_aug7e/wrong_object.json`. The aug7 refs are its k16 plain cells.
+
+### (a) Task-1 Grasp of the wrong object
+
+Classes: lookalike = same category as the target; obj2 = the task's sub-task-2 object; distractor = anything else.
+
+| cell | n | lookalike | obj2 | distractor | obj2 nearer P than the target |
+|---|---|---|---|---|---|
+| aug7e ind 8 cm | 63 | **0** | **56** | 7 | 23 / 56 |
+| aug7 ind 8 cm | 39 | 0 | 31 | 8 | 11 / 31 |
+| aug7e rel 8 cm | 48 | 0 | 44 | 4 | 7 / 44 |
+| aug7 rel 8 cm | 42 | 0 | 37 | 5 | 8 / 37 |
+
+- There are no look-alike grasps: no task has two objects of one category.
+- The rise (+25) is entirely **obj2 grasped first**, i.e. sub-task-2's object picked during sub-task 1 — an order error.
+- Most of these obj2 objects are *not* nearer the prompt's obj1 position than the target (33 / 56), so this is not the position prior.
+- Per task (aug7e → aug7):
+  - the gain spreads over 5 of the 6 tasks with a movable obj1;
+  - the largest are `wine_bottle in front of stove → bowl on stove` (4 → 12), `cream_cheese on plate → bowl on cream_cheese` (6 → 11) and `bowl on plate → cream_cheese in bowl` (7 → 11).
+  - The cabinet / bowl task keeps its distractor share (7 → 5).
+
+### (b) Sub-task-2 target never grasped
+
+The nearest object at the approach point (first close after sub-task 1, else the closest approach):
+
+| cell | n | nearest = target | distractor | eef nearer P than the target |
+|---|---|---|---|---|
+| aug7e ind 8 cm | 81 | 70 | 11 | 34 |
+| aug7 ind 8 cm | 106 | 93 | 13 | 59 |
+| aug7e rel 8 cm | 45 | 42 | 3 | 26 |
+| aug7 rel 8 cm | 63 | 54 | 9 | 30 |
+
+- The never-grasped approach is still at the target's side (an undershoot, see §17), not at another object.
+- The share nearer the prompt position falls: 59 / 106 (56 %) for aug7 vs 34 / 81 (42 %) for aug7e.
+
+**Reading:** with the position prior weakened, the residual task-1 failure is a **which-sub-task-object** error (obj2 first), not a correspondence error between look-alikes.
+
+## 17. Failure geometry (63d9f68 item 3): aug7e ind 8 cm vs aug7 (§6c / §6e rules)
+
+c = ((e − to) · ô) / |o|, where o = the object's relocation; 0 = at the object, −1 = at its old position.
+
+| ind 8 cm | aug7e n / c / c_p / abs(e − obj2) | aug7 (§6e) |
+|---|---|---|
+| obj1 approach (first close), all / never grasped / grasped | 300: −0.12 / −0.35 (98) / −0.03 (202) | −0.11 / −0.42 (78) / −0.04 (222) |
+| **4-stage, obj2 never grasped** | **62 / −0.54 / −0.47 / 0.051** | 82 / −0.66 / −0.62 / 0.073 |
+| 4-stage, obj2 grasped, failure / success | 50 / −0.17; 93 / −0.07 | 39 / −0.41; 58 / −0.19 |
+| 3-stage, obj2 never grasped | 35 / −0.37 | 38 / −0.37 |
+| 3-stage, obj2 grasped, success | 77 / −0.12 | 70 / −0.11 |
+| rel 8 cm, 3-stage, never grasped / grasped success | 36 / −0.53; 73 / −0.10 | 42 / −0.42; 72 / −0.11 |
+
+- **The 4-stage obj2 approach moves toward 0:**
+  - never-grasped failures go from −0.66 to −0.54 (c_p from −0.62 to −0.47) and come closer to obj2 (7.3 → 5.1 cm);
+  - obj2-grasped trials go from −0.41 / −0.19 to −0.17 / −0.07.
+- The 3-stage single object did not change (−0.37), and neither did obj1 (≈ −0.12).
+- The `each` data re-anchors the later key state partly, not fully.
+- Output: `$AUD/k11G/k11G_l2_aug7e/task2_geom.json` (`k16/f16_task2.py`).
