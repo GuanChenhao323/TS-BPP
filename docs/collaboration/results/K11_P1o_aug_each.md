@@ -388,3 +388,21 @@ Every model's saved trials have the trigger step, so nothing was skipped.
 - No model re-acquires the displaced object inside the closing chunk; P2 successes are retries.
 
 From now on the table's P2 column reads **overall (triggered-only, n triggered)**.
+
+## 20. GPU work started on 1012 (the PI released GPUs 1, 2, 3, 5, 7 for 10 h from 17:10 UTC 11-05)
+
+- **The PI in my chat:** 1010 has been reclaimed by the CMU advisor; from now on only **1012 and 0414**. On 1012, GPUs **1, 2, 3, 5, 7** are booked for us for 10 h. GPUs 0, 4 and 6 carry foreign jobs and are not touched.
+- **1012 setup:** `/dev/shm/BPP_local` copied from `/home/guanchenhao/BPP`. The file-list md5 is identical to 0414's shm copy (7565 files).
+- **Gate 0** (`k7/k11/g0_7e.sh`, started 17:11 UTC):
+  - `k11G_l2_aug7e` epoch-7 EMA, `BPP_cvpr_k16` (the code with `--ee-shift oracle_ks`), `e_evals7` settings.
+  - 10 cells: plain 15 / 20 cm ind + rel, and `oracle_ks` 12 / 15 / 20 cm ind + rel. Two cells per GPU.
+  - The 12 cm plain cells exist on k111E (8.0 / 18.4); deltas at 12 cm cross code versions, as with 28.6 (k111E) vs 27.0 (k16) at 8 cm. Output `$AUD/k17_gates/g0_7e/`.
+- **Queued after `G0_DONE`** (`k7/k11/g1_comb.sh`):
+  - **Gate 1** on GPU 7: K16's recipe (`f16_k16.sh`) with A = `k16F_v15` ep-2 EMA and `--corr-probe`, the 5 tasks × 10 inits, 12 / 15 / 20 cm ind.
+    - **The `p2p` rule does not exist in the code**, so per your note I stop at the rules available: learned_aux / frozen × soft / hard / local5 / prior5.
+    - The probe hooks the policy's own matcher, so the frames come from A's rollouts, not 7e's (7e has no matcher). This is the same as K16.
+  - **Combination 13-ep pair** on GPUs 1, 2, 3, 5:
+    - first a 2-trial smoke per model;
+    - then `k11H_l2_aug_comb13` (ksp11) and `k11H_m0_aug_comb13` (ksp9), each on the epoch-13 EMA, with clean plus rel 3 / 5 / 8 cm;
+    - n_envs 25, `BPP_cvpr_k111E` (their training code).
+- **ETA:** Gate 0 ≈ 18:30–19:00 UTC; Gate 1 ≈ +1 h; the Combination pair ≈ +4–5 h (≈ 23:30–00:00 UTC). All of it is inside the 10 h booking.
