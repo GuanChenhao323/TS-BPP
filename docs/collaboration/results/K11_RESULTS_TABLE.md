@@ -60,8 +60,12 @@ missing tasks rerun with the same args (per-task union). Final report with the d
 |---|---|---|---|---|---|---|---|---|---|
 | BPP-aug w3 | 78.4 | 65.6 / 67.4 | 53.4 / 58.2 | 22.8 | 31.8 | 67.0 | 78.2 | 78.6 | K11_7ep_aug |
 | **L2-aug w3** | **85.4** | **73.2 / 79.4** | **53.4 / 62.0** | **28.6** | **39.6** | 84.2 | 84.8 | 83.8 | (this table) |
+| **L2-aug-each w3** (`k11G_l2_aug7e`)¹ | 82.4 | 74.6 / 74.6 | 59.4 / 62.0 | **35.6** | 31.4 | 81.4 | 83.0 | 82.6 | K11_P1o_aug_each §13 / §15 |
 | M0-aug w3 | 76.4 | 65.6 / 66.0 | 50.4 / 61.4 | 20.4 | 30.6 | 79.8 | 78.6 | 76.6 | K11_7ep_aug |
 | L2-aug w1 | 80.4 | 68.2 / 72.8 | 49.4 / 58.8 | 20.6 | 33.4 | 81.8 | 80.8 | 80.8 | K11_7ep_aug |
+
+¹ `canonical_aug100_v2` = aug100 ∪ `each` (17 143 aug episodes), otherwise identical to L2-aug w3. Trained 3 ep on 1010, then **resumed at the ep-3 boundary** (`training_state/epoch_000003`: optimizer / EMA / step restored) on 0414 after a PI-requested stop; L2-aug w3 ran continuously. Extra cells: reloc 8 cm rel 45.0 (L2-aug w3 42.4, k16), 12 cm ind / rel 8.0 / 18.4 (6.2 / 19.8). P2 −8.2 and 3 cm rel −4.8 vs L2-aug w3 are outside the 500-trial CI (K11_P1o_aug_each §15).
+
 
 Tempo matrix (privileged, 500 each; speed_0.5 / mixed / retry): **L2-aug w3 84.8 / 83.6 / 87.6**, BPP-aug w3 77.4 / 74.0 / 78.2,
 M0-aug w3 77.8 / 77.4 / 76.6. Direction split and per-task tables: K11_7ep_aug §3–4.
