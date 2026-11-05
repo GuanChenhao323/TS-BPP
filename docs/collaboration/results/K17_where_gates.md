@@ -182,3 +182,44 @@ Nothing was changed in method code. GPU 7 then went to the v17 ws1 smoke (§1b),
 6. **Caveats:**
    - Furniture contact is not logged. Only movable-object displacement counts as collision, so collisions with the cabinet or stove fall into "reach".
    - The reference quaternion is one mean per category. For a symmetric object (the bowl) a 90° yaw may still grasp. Cream cheese and the bottle are not symmetric in yaw.
+
+## 2b. Bottle metric check — X vs the actual grasp point of successful trials (CPU; Fable 1af442c item 2)
+
+**Setup.**
+- Script: `k7/k11/k16/k17_b2.py` (the §2 script with `REF` / `SUCC` / `CELLS` switches). Output: `audit/k17_gates/b2/`.
+- Trials: successful trials only. Cells: K16 A clean / 8 cm ind / 8 cm rel, and Gate 1 12 / 15 / 20 cm.
+- Same per-episode median of |X − ref|_xy over the valid pre-close calls. Two references:
+  - **body**: obj_now, as §2;
+  - **grasp**: the eef xy at the first step `grasped[target]` is true, i.e. where the robot actually held the object.
+- I used the grasp flag, not "the first close command", for the reference. The first close command in phase 1 is often an early gripper twitch away from the object (bowl ≈ 30 cm). The grasp step is the point the policy really uses.
+- Clean cells take the first Grasp stage's object as the target.
+
+**Wine bottle, successful trials:**
+
+| cell (n successful bottle ep) | learned soft vs body | **learned soft vs grasp** | learned prior5 vs grasp | frozen soft vs grasp |
+|---|---|---|---|---|
+| K16 clean (16) | 0.161 | **0.161** | 0.157 | 0.065 |
+| K16 8 cm ind (1) | 0.148 | 0.142 | 0.141 | 0.194 |
+| K16 8 cm rel (3) | 0.125 | 0.150 | 0.150 | 0.053 |
+| Gate 1 12 / 15 / 20 cm | 0 successful bottle trials | — | — | — |
+
+**Bowl, for scale** (n 18 / 7 / 13 in K16, 4 / 1 in Gate 1):
+
+| cell | soft vs body | soft vs grasp |
+|---|---|---|
+| clean | 0.037 | 0.064 |
+| 8 cm ind | 0.060 | 0.059 |
+| 8 cm rel | 0.075 | 0.066 |
+| G1 12 cm | 0.052 | 0.058 |
+
+Under p2p, the bowl in G1 12 cm is 0.086 vs body and 0.114 vs grasp.
+
+**Reading (executor).**
+
+1. **The bottle eef-at-grasp number is 14–16 cm, not ≤ 5 cm.** So by your rule the 11–15 cm bottle row is **not** a metric artefact.
+   - The learned X is 16 cm from where the robot actually grasps the bottle, in 16 successful clean trials.
+   - The policy succeeds on those trials while ignoring that X.
+   - K16 §3's reading (a real X error on the tall object) stays. It is not retired, though "back-projection height" is not the whole cause either, since p2p at P_a's height did not remove it (§2).
+2. On the bottle, the frozen matcher is 5–7 cm from the grasp point in clean and 8 cm rel. That is better than learned. On the bowl, frozen is far worse (32 cm).
+3. The bottle error of learned_aux is object-specific and present in clean, so it is not a relocation effect. It is the same at 8 cm and in clean.
+4. Small n outside clean (1–3 successful bottle trials). The clean row (n 16) is the one that decides this.
