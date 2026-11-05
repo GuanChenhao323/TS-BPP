@@ -22,7 +22,7 @@ K11_P1i_aug_pilot part 2): compare models at the cell level (500 trials, task-st
 | **V111C = Screen C** (v11.3, v112 + z_source off) | 2 ep, ws8 | **50.0** | 45.2 | — (Z off) | 45.0 | 15.6 | 46.6 | 48.0 | 47.0 | 37.2 | 22.8 | K11_P1f_screen_C |
 | BPP R1@256 | 7 ep | 81.8 | n/a | n/a | n/a | — | — | 82.2 | 83.2 | 69.0 | 44.0 | K10_P1d_spatial / d2b / d2c |
 | M0_tempo | 7 ep | 79.4 | n/a | n/a | n/a | — | — | 77.2 | 79.8 | 63.4 | 41.6 | K10_P1d |
-| L2 (v10) | 7 ep | 81.6 | n/a | n/a | n/a | 22.2 | — | 81.6 | 79.8 | 63.6 | 36.4 | K10_P1d |
+| L2 (v10) | 7 ep | 81.6 | n/a | n/a | n/a | 22.2 (10.0, 422) | — | 81.6 | 79.8 | 63.6 | 36.4 | K10_P1d |
 
 Relocation 8 cm (7 ep, D2c): BPP 11.2, M0 11.2, L2 9.0. Alive rule for the v11 screens: clean ≥ 57.2 AND H_event ≤ 0.7 · H_random
 (the 57.2 = the V11 ws8 reference 55.2 + 2 ≈ BPP 2 ep 57.6).
@@ -56,15 +56,16 @@ Originals + the 100-task relocation-aug set (11 375 episodes); aug task weight �
 L2 81.6 clean; reloc 8 cm BPP 11.2, L2 9.0; L2 P2 22.2). Hung cells (env worker in NFS D state) were killed and their
 missing tasks rerun with the same args (per-task union). Final report with the direction split: K11_7ep_aug (pending).
 
-| model | clean | reloc 3 cm ind / rel | reloc 5 cm ind / rel | reloc 8 cm ind | P2 8 cm | pause_long | D2b farthest | D2b nearest | report |
+| model | clean | reloc 3 cm ind / rel | reloc 5 cm ind / rel | reloc 8 cm ind | P2 8 cm overall (triggered-only, n triggered)² | pause_long | D2b farthest | D2b nearest | report |
 |---|---|---|---|---|---|---|---|---|---|
-| BPP-aug w3 | 78.4 | 65.6 / 67.4 | 53.4 / 58.2 | 22.8 | 31.8 | 67.0 | 78.2 | 78.6 | K11_7ep_aug |
-| **L2-aug w3** | **85.4** | **73.2 / 79.4** | **53.4 / 62.0** | **28.6** | **39.6** | 84.2 | 84.8 | 83.8 | (this table) |
-| **L2-aug-each w3** (`k11G_l2_aug7e`)¹ | 82.4 | 74.6 / 74.6 | 59.4 / 62.0 | **35.6** | 31.4 | 81.4 | 83.0 | 82.6 | K11_P1o_aug_each §13 / §15 |
-| M0-aug w3 | 76.4 | 65.6 / 66.0 | 50.4 / 61.4 | 20.4 | 30.6 | 79.8 | 78.6 | 76.6 | K11_7ep_aug |
-| L2-aug w1 | 80.4 | 68.2 / 72.8 | 49.4 / 58.8 | 20.6 | 33.4 | 81.8 | 80.8 | 80.8 | K11_7ep_aug |
+| BPP-aug w3 | 78.4 | 65.6 / 67.4 | 53.4 / 58.2 | 22.8 | 31.8 (18.3, 399) | 67.0 | 78.2 | 78.6 | K11_7ep_aug |
+| **L2-aug w3** | **85.4** | **73.2 / 79.4** | **53.4 / 62.0** | **28.6** | **39.6** (24.3, 383) | 84.2 | 84.8 | 83.8 | (this table) |
+| **L2-aug-each w3** (`k11G_l2_aug7e`)¹ | 82.4 | 74.6 / 74.6 | 59.4 / 62.0 | **35.6** | 31.4 (20.3, 414) | 81.4 | 83.0 | 82.6 | K11_P1o_aug_each §13 / §15 |
+| M0-aug w3 | 76.4 | 65.6 / 66.0 | 50.4 / 61.4 | 20.4 | 30.6 (18.5, 405) | 79.8 | 78.6 | 76.6 | K11_7ep_aug |
+| L2-aug w1 | 80.4 | 68.2 / 72.8 | 49.4 / 58.8 | 20.6 | 33.4 (20.8, 399) | 81.8 | 80.8 | 80.8 | K11_7ep_aug |
 
 ¹ `canonical_aug100_v2` = aug100 ∪ `each` (17 143 aug episodes), otherwise identical to L2-aug w3. Trained 3 ep on 1010, then **resumed at the ep-3 boundary** (`training_state/epoch_000003`: optimizer / EMA / step restored) on 0414 after a PI-requested stop; L2-aug w3 ran continuously. Extra cells: reloc 8 cm rel 45.0 (L2-aug w3 42.4, k16), 12 cm ind / rel 8.0 / 18.4 (6.2 / 19.8). P2 −8.2 and 3 cm rel −4.8 vs L2-aug w3 are outside the 500-trial CI (K11_P1o_aug_each §15).
+² P2 fires only when the EEF comes within 8 cm of the pick object; the overall cell mixes perturbed and unperturbed trials (80–88 % of untriggered trials succeed), so the triggered-only rate (and n triggered / 500) is the comparable number. Same rule for the L2 7-ep row in section 1. Differences between two 500-trial cells: SE_diff = √(p₁q₁/500 + p₂q₂/500) ≈ 2.4–3.0 points. Source: K11_P1o_aug_each §18–§19.
 
 
 Tempo matrix (privileged, 500 each; speed_0.5 / mixed / retry): **L2-aug w3 84.8 / 83.6 / 87.6**, BPP-aug w3 77.4 / 74.0 / 78.2,
