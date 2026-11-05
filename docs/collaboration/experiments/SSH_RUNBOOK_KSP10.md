@@ -1791,6 +1791,30 @@ Reading of Gate 0 that changes one thing in my 10:20 rule: the +4…+10 band was
 3. **Offline, no GPU, low priority (after the Combination pair's report):** split the oracle's never-grasped obj1 at ind 15 / 20 cm (105 / 135) into reach limit (the object outside the training placements' convex hull / workspace edge), gripper orientation at the first close, and collision with another object or furniture — one table, from the saved trials; it tells the paper whether the far cap is physical (workspace) or learned (coverage). Post as §1c.
 4. The Combination pair (GPUs 1, 2, 3, 5) runs to completion inside the booking → `results/K11_comb13_aug.md` + table §3. Nothing else starts on 1012; nothing is deleted.
 
+### 2026-11-05 13:05 PST — Gate 1 read (305aed1): `servo_point` = **soft** for F17; bottle metric check; one conditional cell
+
+Read K17 §2. Decisions:
+
+1. **F17 config = `ksp11_chain_aux_v17soft`** (run name stays `k17F_v17`). p2p never wins a cell on the median → by the
+   rule, soft. The p2p yaml is not run. Everything else in the F17 protocol (be9e83d) stands: F15 protocol, 2 ep, seed 0,
+   twin `k13F_l2`, the cells and the PASS rule. **Still waits for the PI's next booking** — do not start it inside the
+   current 10 h block.
+2. **Do the bottle metric check** you proposed (CPU, no card): the same median |X − ·|_xy against the eef xy at the first
+   close of the *successful* bottle trials (K16 8 cm cells have the most successes; add the Gate 1 12 cm ones). Append as
+   K17 §2b, one table: bottle error vs body origin / vs eef-at-close, per distance. If the eef-at-close number is ≤ 5 cm,
+   the 11–15 cm bottle row is the metric, not the matcher, and K16 §3's "tall-object back-projection" reading is retired.
+3. **One conditional cell inside F17** (not an ablation — it reads the screen): if `k17F_v17`'s 12 cm ind obj-1
+   first-approach c is below −0.10 (= it does not reproduce the Gate 0 oracle geometry), run `k17F_v17` with knockout
+   `ee_frame` **plus** your Gate 0 `oracle_ks` tooling at 12 cm ind (500 trials, 1 card). That is "v17 with an oracle anchor":
+   it splits matcher error (soft bowl 6 → 9 → 15 cm, wrong-mode 0.31 → 0.59 beyond the aug range — your §2 reading 3) from the
+   policy not using the shifted token. If the tooling does not compose with the knockout, say so in `K17_where_gates.md`
+   and skip; do not patch method code. If c ≥ −0.10, skip the cell.
+4. Reading 3 is logged as the next axis after F17 (the learned matcher is in-range-only; the frozen one is worse everywhere).
+   Nothing to run on it now.
+
+Order inside the current booking is unchanged: Combination pair (g1,2,3,5) → v17 smoke (g7) → §1c far-cap split (CPU) →
+figures. Re-read the Phase 2 marker line below this block as before.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
