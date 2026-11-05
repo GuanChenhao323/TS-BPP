@@ -100,6 +100,16 @@ of the active key state from the prompt to the current scene; the gain head's ph
 servo_shift on and train servo_weight 0 - the chunk mean L_servo regresses is not the relocation's target). At their
 defaults the three keys are ignored outside v14; any other value outside v14 is an error naming the key. The
 encoder x train rules (delta / servo_weight, servo_shift off / servo_lr_scale) are check_encoder_train.
+
+v17 (CORE §7 2026-11-05 "where" rethink, brief M15; V17_KEYS; every key at its default = M13 bit for bit): the WHERE as a
+change of the COORDINATE FRAME of the one input the policy is known to read (oracle (b'): the current raw ee_pos), not a
+new channel. ee_frame absolute (default) | anchor: the current end effector token is formed from ee' = ee - X_a + P_a (X_a =
+the v14 geometry's point of the active key state, P_a = the prompt's own end effector there); rows without a valid anchor
+keep the raw ee. Needs servo_residual on, servo_version v14, servo_shift off, where_cond off, readout_offset off and
+pt_jitter 0; check_encoder_train adds train servo_weight 0 / servo_lr_scale 1. ee_frame_grad off (default: X_a detached) |
+on. servo_point gains 'p2p' (the point-to-point matcher rule: ONE prompt patch, the one under the projection of the
+candidate's own point, matched against the current frame; window mass < p2p_min_mass in [0, 1] -> invalid). At their
+defaults the three keys are ignored outside v14; any other value outside v14 is an error naming the key.
 """
 
 from __future__ import annotations
@@ -234,6 +244,15 @@ V11_SWITCHES: Dict = dict(
     servo_dir='goal',              # v15: the shift's direction - 'goal' = (X - ee)_xy (v14) | 'delta' = (X - P_a)_xy, the
                                    # relocation of the active key state prompt -> current (needs servo_shift on, v14 and
                                    # train servo_weight 0)
+    # ---- v17 (CORE §7 2026-11-05 "where" rethink, brief M15; module docstring). Every key at its default = M13 exactly
+    ee_frame='absolute',           # v17: the CURRENT proprioceptive ee_pos token of BPP's tokenizer - 'absolute' (today) |
+                                   # 'anchor' = expressed in the active key state's anchor frame, ee' = ee - X_a + P_a
+                                   # (X_a = the v14 geometry's back-projected point, P_a = the prompt's own key-state end
+                                   # effector cand_pt[a]); needs servo_residual on, servo_version v14, servo_shift off,
+                                   # where_cond off, readout_offset off
+    ee_frame_grad='off',           # v17 anchor: 'off' = X_a detached before it touches the token | 'on' = L_diff reaches
+                                   # the matcher / adapter through X_a (frozen DINO stays frozen)
+    p2p_min_mass=0.0,              # v17 servo_point p2p: a window mass below it -> the row's anchor is invalid (raw ee)
 )
 V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
              'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
@@ -247,6 +266,9 @@ V14_KEYS = ('servo_dims', 'servo_rot', 'servo_z_at',      # v14 encoder keys (se
             'servo_point')                                 # servo_z_at; M12: servo_point)
 V15_KEYS = ('where_cond', 'servo_shift', 'servo_dir')      # v15 encoder keys (brief M13; act under servo_version v14 only)
 V15_DEFAULTS = dict(where_cond='off', servo_shift='on', servo_dir='goal')   # = M12's v14 (and ignored outside v14)
+V17_KEYS = ('ee_frame', 'ee_frame_grad', 'p2p_min_mass')    # v17 encoder keys (brief M15; act under servo_version v14
+                                                           # only; servo_point gains 'p2p')
+V17_DEFAULTS = dict(ee_frame='absolute', ee_frame_grad='off', p2p_min_mass=0.0)   # = M13 (and ignored outside v14)
 SERVO_GATED_VERSIONS = ('v13', 'v14')                      # the phase-gated servo heads (v13's phase rule / next pointer)
 
 SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=('grasp_release', 'none', 'all'),
@@ -263,8 +285,9 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        kf_select=('argmax', 'next'), matcher=('on', 'off'), servo_version=('v12', 'v13', 'v14'),
                        servo_apply=('output', 'input'), servo_dims=('xy', 'xyz'), servo_rot=('learned', 'off'),
                        servo_z_at=('chunk', 'event'),
-                       servo_point=('soft', 'hard', 'local3', 'local5', 'prior5'),   # = keyframes.SERVO_POINT_RULES
-                       where_cond=('off', 'on'), servo_shift=('on', 'off'), servo_dir=('goal', 'delta'))   # v15
+                       servo_point=('soft', 'hard', 'local3', 'local5', 'prior5', 'p2p'),   # = keyframes.SERVO_POINT_RULES
+                       where_cond=('off', 'on'), servo_shift=('on', 'off'), servo_dir=('goal', 'delta'),   # v15
+                       ee_frame=('absolute', 'anchor'), ee_frame_grad=('off', 'on'))                       # v17
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -506,6 +529,28 @@ def resolve(user: Optional[dict] = None) -> dict:
         # the z_source / explicit_readout rule above, with the v14 servo neither shifting nor conditioning   # FABLE-REVIEW
         raise ValueError('ksp11.servo_shift off with where_cond off, z_source off and explicit_readout off leaves the slow '
                          'pathway without any output (no shift, Z = 0, R = 0, no where cond)')
+    # ---- v17 (brief M15): p2p_min_mass a number in [0, 1] (validated whatever servo_version: a typo never waits); the
+    # three keys act on the v14 geometry only (a non-default value outside v14 is an error naming the key, as v15's);
+    # ee_frame anchor is tested ALONE: any other v14 output switch on is an error, never a silent combination
+    mm = _real(base, 'p2p_min_mass')
+    if not 0.0 <= mm <= 1.0:
+        raise ValueError(f"ksp11.p2p_min_mass must be in [0, 1] (a window mass), got {base['p2p_min_mass']!r}")
+    base['p2p_min_mass'] = mm
+    if not v14:
+        for key in V17_KEYS:
+            if base[key] != V17_DEFAULTS[key]:
+                raise ValueError(f"ksp11.{key} {base[key]!r} needs servo_residual on and servo_version v14 (the v14 "
+                                 f"geometry of the active key state), got servo_residual {base['servo_residual']!r} / "
+                                 f"servo_version {base['servo_version']!r}")
+    if base['ee_frame'] == 'anchor':
+        for key, want in (('servo_shift', 'off'), ('where_cond', 'off'), ('readout_offset', 'off')):
+            if base[key] != want:
+                raise ValueError(f"ksp11.ee_frame anchor is tested alone: it needs {key} {want!r}, got {key} "
+                                 f'{base[key]!r} (combining v17 with the v14 shift / the v15 where cond / the offset '
+                                 'readout is not supported)')
+        if float(base['pt_jitter']) != 0.0:                                                       # FABLE-REVIEW
+            raise ValueError(f"ksp11.ee_frame anchor needs pt_jitter 0 (the slow pathway runs BEFORE ksp10's read and "
+                             f"cannot see the jitter ksp10 draws there), got pt_jitter {base['pt_jitter']!r}")
     # ---- v13 Part B: the progress-indexed selection replaces the slot rule of the v11.1 explicit path; gate_mode v12 is
     # another slot rule (soft selection + the gate target), so the two cannot be combined              # FABLE-REVIEW
     if base['kf_select'] == 'next':
@@ -684,12 +729,36 @@ def servo_shift_enabled(cfg: dict) -> bool:
     return servo14_enabled(cfg) and servo_shift(cfg) == 'on'
 
 
+def ee_frame(cfg: dict) -> str:
+    """v17 (brief M15): 'absolute' (the raw current ee_pos token, M13) | 'anchor' (ee' = ee - X_a + P_a: the current end
+    effector in the active key state's anchor frame); a dict without the key -> absolute. Acts under v14 only."""
+    return str(cfg.get('ee_frame', V17_DEFAULTS['ee_frame']))
+
+
+def ee_frame_grad(cfg: dict) -> str:
+    """v17 (brief M15): 'off' (X_a detached before the token edit) | 'on' (L_diff reaches the matcher / adapter through
+    X_a); a dict without the key -> off."""
+    return str(cfg.get('ee_frame_grad', V17_DEFAULTS['ee_frame_grad']))
+
+
+def p2p_min_mass(cfg: dict) -> float:
+    """v17 (brief M15): the servo_point p2p window mass below which a row's anchor is invalid; a dict without the key ->
+    0.0."""
+    return float(cfg.get('p2p_min_mass', V17_DEFAULTS['p2p_min_mass']))
+
+
+def ee_frame_enabled(cfg: dict) -> bool:
+    """v17: the current ee_pos token is edited into the anchor frame (ee_frame anchor under the v14 metric servo)."""
+    return servo14_enabled(cfg) and ee_frame(cfg) == 'anchor'
+
+
 def check_encoder_train(enc: dict, train: dict) -> None:
     """v15 (brief M13): the rules between a RESOLVED encoder config and a RESOLVED v11 train config (resolve /
     resolve_train; KSP11Policy and the launcher's check_run_config call it): under the v14 servo, servo_dir delta needs
     train servo_weight 0 (L_servo regresses the chunk mean, which is not the relocation's target: its gain is learned by
     L_diff alone - a non-zero weight is an error, never silently ignored), and servo_shift off needs train servo_lr_scale
-    1 (there is no gain head whose learning rate it could scale). A train dict without the key takes DEFAULT_TRAIN11."""
+    1 (there is no gain head whose learning rate it could scale). brief M15: ee_frame anchor needs train servo_weight 0 and
+    servo_lr_scale 1.0 (no head exists). A train dict without the key takes DEFAULT_TRAIN11."""
     if not servo14_enabled(enc):
         return
     w = float(train.get('servo_weight', DEFAULT_TRAIN11['servo_weight']))
@@ -697,6 +766,9 @@ def check_encoder_train(enc: dict, train: dict) -> None:
         raise ValueError(f'ksp11 servo_dir delta needs train servo_weight 0 (L_servo regresses the chunk mean, not the '
                          f"relocation's target: the delta shift's gain is learned by L_diff alone), got servo_weight {w:g}")
     ls = float(train.get('servo_lr_scale', DEFAULT_TRAIN11['servo_lr_scale']))
+    if ee_frame(enc) == 'anchor' and (w != 0.0 or ls != 1.0):       # brief M15: no gain head exists (servo_shift off)
+        raise ValueError(f'ksp11 ee_frame anchor builds no gain head (servo_shift off, no L_servo term): it needs train '
+                         f'servo_weight 0 and servo_lr_scale 1.0, got servo_weight {w:g} / servo_lr_scale {ls:g}')
     if servo_shift(enc) == 'off' and ls != 1.0:
         raise ValueError(f'ksp11 servo_shift off builds no gain head: train servo_lr_scale must be 1.0 (nothing to scale), '
                          f'got servo_lr_scale {ls:g}')
@@ -777,7 +849,8 @@ __all__ = ['L2_SWITCHES', 'V11_SWITCHES', 'V11B_KEYS', 'V11_1_VALUES', 'V112_KEY
            'resolve', 'resolve_train', 'split_train', 'slow_enabled', 'corr_enabled', 'corr_aux', 'offset_enabled',
            'z_source', 'gate_mode', 'servo_enabled', 'servo_version', 'servo13_enabled', 'servo14_enabled',
            'servo_gated_enabled', 'servo_dims', 'servo_rot', 'servo_z_at', 'servo_point', 'where_cond', 'servo_shift',
-           'servo_dir', 'where_enabled', 'servo_shift_enabled', 'check_encoder_train', 'servo_apply', 'ee_needed',
+           'servo_dir', 'where_enabled', 'servo_shift_enabled', 'V17_KEYS', 'V17_DEFAULTS', 'ee_frame', 'ee_frame_grad',
+           'p2p_min_mass', 'ee_frame_enabled', 'check_encoder_train', 'servo_apply', 'ee_needed',
            'kf_select',
            'matcher_enabled', 'corr_grid', 'corr_pixels', 'n_slow_tokens', 'wrist_view', 'gates_learnable',
            'cand_gate_enabled', 'zero_init_new_cond', 'switches']

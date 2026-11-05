@@ -23,6 +23,9 @@ v15 (brief M13) where_cond on: + ksp11_where_delta (B, 2) = the active key state
 rows) and ksp11_where_valid (B,) (stacked as where_delta / where_valid; summary where_valid_frac / where_delta_mean);
 servo_shift off: no ksp11_servo_g. Train-log columns V15_LOG_KEYS, V15_ORACLE_LOG_KEYS (label rows only),
 V15_DELTA_LOG_KEYS (servo_dir delta); V14_HEAD_LOG_KEYS = the v14 columns absent under servo_shift off.
+v17 (brief M15) ee_frame anchor: V17_TRACE_KEYS (stacked as ee_frame_valid / ee_frame_shift / anchor_X / anchor_P /
+anchor_kind; summary ee_frame_valid_frac / ee_frame_shift_mean); train-log V17_LOG_KEYS, V17_ORACLE_LOG_KEYS (label rows
+only); servo_point p2p joins SERVO_POINT_RULES (servo_cos_far_p2p, servo_pt_err_p2p).
 summarize_trace11(t, rows, b) -> npz-ready arrays of env b (written as ksp11_<key>); trace_summary11(arr, ...) -> the
 JSON `ksp11_summary` of one trial (gates, per-kind mean g / kappa / attention mass incl. random, m statistics, budget
 frequency, candidate / transit-run counts, inserted-chunk statistics when prompt_inserted_chunks is known: a candidate is
@@ -69,7 +72,10 @@ def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[st
                     ('servo_target', np.float32), ('servo_u', np.float32),      # v14 servo: (B, 3) / (B, 2)
                     ('servo_dist', np.float32), ('servo_dz', np.float32),       # (B,) / (B,)
                     ('servo_g', np.float32), ('servo_valid', bool),             # (B, n_out) / (B,)
-                    ('where_delta', np.float32), ('where_valid', bool)):        # v15 where_cond: (B, 2) m / (B,)
+                    ('where_delta', np.float32), ('where_valid', bool),         # v15 where_cond: (B, 2) m / (B,)
+                    ('ee_frame_valid', bool), ('ee_frame_shift', np.float32),   # v17 ee_frame anchor: (B,) / (B, 2) m
+                    ('anchor_X', np.float32), ('anchor_P', np.float32),         # (B, 3) / (B, 3)
+                    ('anchor_kind', np.int16)):                                 # (B,)
         k = 'ksp11_' + key
         if all(r.get(k) is not None for r in rows):
             out[key] = np.stack([np.asarray(_row(r[k], b), dt) for r in rows])
@@ -151,6 +157,13 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
     if 'where_delta' in arr:                                               # v15: |X - P_a|_xy the cond saw (m)
         wd = np.asarray(arr['where_delta'], np.float64)
         out['where_delta_mean'] = _finite_mean(np.linalg.norm(wd, axis=-1)) if wd.size else None
+    if 'ee_frame_valid' in arr:                                            # v17: rows whose ee token was re-framed
+        ev = np.asarray(arr['ee_frame_valid'], bool)
+        out['ee_frame_valid_frac'] = round(float(np.mean(ev)), 5) if ev.size else None
+    if 'ee_frame_shift' in arr:                                            # v17: |P_a - X_a|_xy applied (m)
+        es = np.asarray(arr['ee_frame_shift'], np.float64)
+        ok = np.asarray(arr['ee_frame_valid'], bool) if 'ee_frame_valid' in arr else np.ones(es.shape[:-1], bool)
+        out['ee_frame_shift_mean'] = _finite_mean(np.linalg.norm(es, axis=-1)[ok]) if es.size else None
     if inserted is not None:
         ins = np.asarray(inserted, bool).reshape(-1)
         ch = np.asarray(arr['chunk'], np.int64)
@@ -169,7 +182,8 @@ V12_LOG_KEYS = ('l_gate', 'g_active_mean', 'g_inactive_mean', 'gate_active_frac'
                 'servo_phi_valid_frac')                  # v12 (brief M6) train-log columns without the ksp11_ prefix
 V13_LOG_KEYS = ('l_servo', 'l_servo_zero', 'l_servo_const', 'servo_gain', 'servo_weight', 'servo13_W_norm',
                 'servo_closed_frac', 'servo_closed_cmd_agree', 'servo_eps_rms')    # v13 (brief M7) train-log columns
-SERVO_POINT_RULES = ('soft', 'hard', 'local3', 'local5', 'prior5')     # = keyframes.SERVO_POINT_RULES (numpy-only module)
+SERVO_POINT_RULES = ('soft', 'hard', 'local3', 'local5', 'prior5', 'p2p')   # = keyframes.SERVO_POINT_RULES (numpy-only;
+                                                                             # brief M15: + p2p)
 V14_LOG_KEYS = ('servo14_W_norm', 'servo_theta_deg', 'servo_valid_frac', 'servo_dist_mean', 'servo_frac_far',
                 'servo_cos_far', 'servo_cos_near', 'servo_ratio_far', 'servo_g_far', 'servo_g_near',
                 'servo_kappa_mean',                       # v14 (brief M10) train-log columns (+ the v13 l_servo* ones)
@@ -189,6 +203,14 @@ V15_LOG_KEYS = ('where_W_norm', 'where_inj_rms', 'where_cond_rms', 'where_valid_
 V15_ORACLE_LOG_KEYS = ('where_delta_err', 'where_oracle_rows')
 V15_DELTA_LOG_KEYS = ('servo_delta_zero_frac',)
 V15_TRACE_KEYS = ('ksp11_where_delta', 'ksp11_where_valid')        # where_cond on: (B, 2) m (NaN invalid) / (B,)
+# brief M15 (v17) ee_frame anchor: on every training log step; + with the training label rows (the M12 / M13 oracle)
+V17_LOG_KEYS = ('ee_frame_valid_frac', 'ee_frame_shift_mean', 'ee_frame_shift_big_frac')
+V17_ORACLE_LOG_KEYS = ('ee_frame_anchor_err', 'ee_frame_oracle_rows')
+# ee_frame anchor (eval and train log steps): (B,) bool / (B, 2) m the APPLIED shift_xy (0 on invalid rows and under the
+# 'ee_frame' knockout, see ksp11_ee_frame_applied) / (B, 3) X_a and (B, 3) P_a (NaN on invalid rows / without an active
+# key state) / (B,) the active candidate's kind index (keyframes.KINDS; -1 none) / () bool the edit was applied
+V17_TRACE_KEYS = ('ksp11_ee_frame_valid', 'ksp11_ee_frame_shift', 'ksp11_anchor_X', 'ksp11_anchor_P', 'ksp11_anchor_kind',
+                  'ksp11_ee_frame_applied')
 
 
 def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:
@@ -196,7 +218,7 @@ def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:
     v15 V15_LOG_KEYS / V15_ORACLE_LOG_KEYS / V15_DELTA_LOG_KEYS) of a train log (ksp11_train_log.rank0.jsonl rows) ->
     {column: values} (figure 1 over training)."""
     keys = set(V12_LOG_KEYS + V13_LOG_KEYS + V14_LOG_KEYS + V14_ORACLE_LOG_KEYS + V15_LOG_KEYS + V15_ORACLE_LOG_KEYS
-               + V15_DELTA_LOG_KEYS)
+               + V15_DELTA_LOG_KEYS + V17_LOG_KEYS + V17_ORACLE_LOG_KEYS)
     cols: Dict[str, list] = {}
     for r in records:
         for k, v in r.items():
@@ -207,4 +229,5 @@ def train_log_rows(records: Sequence[dict]) -> Dict[str, list]:
 
 __all__ = ['KIND_NAMES', 'V12_LOG_KEYS', 'V13_LOG_KEYS', 'V14_LOG_KEYS', 'SERVO_POINT_RULES', 'V14_ORACLE_LOG_KEYS',
            'V14_HEAD_LOG_KEYS', 'V15_LOG_KEYS', 'V15_ORACLE_LOG_KEYS', 'V15_DELTA_LOG_KEYS', 'V15_TRACE_KEYS',
+           'V17_LOG_KEYS', 'V17_ORACLE_LOG_KEYS', 'V17_TRACE_KEYS',
            'summarize_trace11', 'trace_summary11', 'train_log_rows']

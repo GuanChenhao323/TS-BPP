@@ -477,7 +477,8 @@ def test_v14_servo_point_default_validation_and_ignored_outside_v14():
     from ksp11 import keyframes as KF
     cfg = C.resolve({})
     assert cfg['servo_point'] == 'soft' == C.DEFAULT_KSP11['servo_point'] and C.servo_point(cfg) == 'soft'
-    assert C.SWITCH_VALUES11['servo_point'] == KF.SERVO_POINT_RULES == ('soft', 'hard', 'local3', 'local5', 'prior5')
+    assert C.SWITCH_VALUES11['servo_point'] == KF.SERVO_POINT_RULES == ('soft', 'hard', 'local3', 'local5', 'prior5',
+                                                                        'p2p')                  # brief M15: + p2p
     assert 'servo_point' in C.switches(cfg) and 'servo_point' in C.V14_KEYS
     assert C.servo_point({k: v for k, v in cfg.items() if k != 'servo_point'}) == 'soft'          # a pre-M12 dict
     assert C.resolve(dict(servo_point='soft')) == cfg
@@ -572,3 +573,70 @@ def test_v15_defaults_validation_and_the_cross_key_rules():
         C.check_encoder_train(a, C.resolve_train(dict(servo_weight=0.0, servo_lr_scale=20.0)))
     for enc in (cfg, C.resolve(V13), C.resolve(dict(slow='off'))):                    # not v14: never refused
         C.check_encoder_train(enc, C.resolve_train(dict(servo_weight=2.0, servo_lr_scale=20.0)))
+
+
+V17 = dict(V14, servo_shift='off', ee_frame='anchor', servo_point='p2p', servo_z_at='event')   # brief M15 (v17 yaml)
+
+
+def test_v17_defaults_validation_and_the_cross_key_rules():
+    """brief M15: ee_frame absolute / ee_frame_grad off / p2p_min_mass 0.0 by default (a dict without them reads the
+    same; the pinned defaults = the defaults, nothing moves under v12 / v13 / v14 / off); at their defaults ignored
+    outside servo_version v14, any other value there an error naming the key; ee_frame anchor is tested alone (servo_shift
+    on, where_cond on, readout_offset on are errors naming the key), and needs pt_jitter 0; p2p_min_mass a number in
+    [0, 1]; servo_point p2p accepted (ignored outside v14); check_encoder_train: anchor needs train servo_weight 0 and
+    servo_lr_scale 1.0 (both named), the v17 yaml's values pass; every bad value refused naming the key."""
+    cfg = C.resolve({})
+    assert C.V17_KEYS == ('ee_frame', 'ee_frame_grad', 'p2p_min_mass') and set(C.V17_KEYS) <= set(C.V11_SWITCHES)
+    assert set(C.V17_KEYS) <= set(C.switches(cfg))
+    assert not set(C.V17_KEYS) & (set(C.V15_KEYS) | set(C.V14_KEYS) | set(C.V13_KEYS))
+    assert {k: cfg[k] for k in C.V17_KEYS} == C.V17_DEFAULTS == dict(ee_frame='absolute', ee_frame_grad='off',
+                                                                     p2p_min_mass=0.0)
+    assert (C.SWITCH_VALUES11['ee_frame'], C.SWITCH_VALUES11['ee_frame_grad']) == (('absolute', 'anchor'), ('off', 'on'))
+    old = {k: v for k, v in cfg.items() if k not in C.V17_KEYS}                       # a pre-v17 (M13) dict
+    assert (C.ee_frame(old), C.ee_frame_grad(old), C.p2p_min_mass(old)) == ('absolute', 'off', 0.0)
+    assert not C.ee_frame_enabled(old) and C.resolve(dict(C.V17_DEFAULTS)) == cfg
+    for extra in ({}, dict(V13), dict(V14), dict(V15A), dict(readout_offset='on', corr_camera='/x.npz',
+                                                             servo_residual='on')):
+        assert C.resolve(dict(extra, **C.V17_DEFAULTS)) == C.resolve(extra)            # the defaults: nothing moves
+        assert not C.ee_frame_enabled(C.resolve(extra))
+    a = C.resolve(V17)
+    assert C.ee_frame_enabled(a) and C.servo14_enabled(a) and not C.servo_shift_enabled(a) and not C.where_enabled(a)
+    assert C.servo_point(a) == 'p2p' and C.ee_frame_grad(a) == 'off' and C.p2p_min_mass(a) == 0.0 and C.resolve(a) == a
+    assert C.n_slow_tokens(a) == C.n_slow_tokens(cfg)                                   # the same cond layout
+    g = C.resolve(dict(V17, ee_frame_grad='on', p2p_min_mass=0.25))
+    assert C.ee_frame_grad(g) == 'on' and C.p2p_min_mass(g) == 0.25 and isinstance(g['p2p_min_mass'], float)
+    assert C.resolve(dict(V17, p2p_min_mass=1))['p2p_min_mass'] == 1.0
+    for rule in ('soft', 'local5', 'prior5'):                                         # any point rule under anchor
+        assert C.ee_frame_enabled(C.resolve(dict(V17, servo_point=rule)))
+    assert C.resolve(dict(V13, servo_point='p2p'))['servo_point'] == 'p2p'            # ignored outside v14 (as M12)
+    # p2p_min_mass / ee_frame_grad also act alone under v14 (the p2p rule without the anchor frame)
+    assert not C.ee_frame_enabled(C.resolve(dict(V14, servo_point='p2p', p2p_min_mass=0.3)))
+    # outside v14: any non-default value is an error naming the key
+    for extra in ({}, dict(V13), dict(readout_offset='on', corr_camera='/x.npz', servo_residual='on'),
+                  dict(V14, servo_residual='off'), dict(V14, corr='learned')):
+        for k, val in (('ee_frame', 'anchor'), ('ee_frame_grad', 'on'), ('p2p_min_mass', 0.1)):
+            with pytest.raises(ValueError, match=rf'{k} .*needs servo_residual on and servo_version v14'):
+                C.resolve(dict(extra, **{k: val}))
+    # anchor is tested alone
+    for k, val in (('servo_shift', 'on'), ('where_cond', 'on'), ('readout_offset', 'on')):
+        with pytest.raises(ValueError, match=rf'ee_frame anchor is tested alone: it needs {k}'):
+            C.resolve(dict(V17, **{k: val}))
+    with pytest.raises(ValueError, match='ee_frame anchor needs pt_jitter 0'):
+        C.resolve(dict(V17, pt_jitter=0.1))
+    assert C.resolve(dict(V14, pt_jitter=0.1))['pt_jitter'] == 0.1                    # absolute: as before
+    for k, bad in (('ee_frame', 'relative'), ('ee_frame', 'Anchor'), ('ee_frame', None), ('ee_frame_grad', True),
+                   ('ee_frame_grad', 'yes'), ('p2p_min_mass', -0.1), ('p2p_min_mass', 1.5), ('p2p_min_mass', 'x'),
+                   ('p2p_min_mass', True), ('p2p_min_mass', float('nan')), ('servo_point', 'P2P')):
+        with pytest.raises(ValueError, match=k):
+            C.resolve(dict(V17, **{k: bad}))
+    # the encoder x train rules
+    t0 = C.resolve_train(dict(servo_weight=0.0))
+    C.check_encoder_train(a, t0)
+    with pytest.raises(ValueError, match='ee_frame anchor .*servo_weight 0 and servo_lr_scale 1.0'):
+        C.check_encoder_train(a, C.resolve_train({}))                                  # the default weight 1.0
+    with pytest.raises(ValueError, match='ee_frame anchor .*servo_lr_scale 20'):
+        C.check_encoder_train(a, C.resolve_train(dict(servo_weight=0.0, servo_lr_scale=20.0)))
+    with pytest.raises(ValueError, match='ee_frame anchor'):
+        C.check_encoder_train(a, {})                                                  # a train dict without the key
+    C.check_encoder_train(C.resolve(dict(V14, servo_point='p2p')), C.resolve_train({}))   # p2p alone: v14's rules
+    C.check_encoder_train(C.resolve(V15A), C.resolve_train(dict(servo_weight=1.0)))  # v15 A unchanged
