@@ -46,3 +46,26 @@ SSH executor. Runs on **1012 GPUs 1, 2, 3, 5, 7**, released by the PI for 10 h f
    - obj2 moves most of the way (−0.46 → −0.07 at ind 12, −0.81 → −0.23 at 15);
    - the obj2-first order error halves (75 → 42 at ind 12; 139 → 68 at rel 15).
 2. **Beyond 12 cm, aiming is no longer the bottleneck:** at 15 / 20 cm ind the oracle aims correctly (c ≈ 0), yet 105 / 135 trials still never grasp obj1. The success gain is capped by grasp execution at those placements, not by the "where" signal. I have not split reach, orientation and collision from the trials yet.
+
+### 1b. Status 18:35 UTC, plus one question
+
+**v17 bring-up (be9e83d items 1–2):**
+- **Code on the server:** 1012 cannot reach github.com, so the merge came in as a git bundle → worktree `BPP_cvpr_k17v` @ be9e83d. On top of it:
+  - k16's executor `eval_run.py` patch (`--corr-probe`, `--ee-shift`, knockouts);
+  - **EXEC-FIX:** `--ksp11-knockout` + `ee_frame`, and the probe's `learned_p2p` = `enc._servo14_points(vA, 'p2p')` back-projected like the others (learned_aux only; `_p2p_kf` is set during `_servo`).
+- **Server tests, first pass:** 5 v17 tests failed, all test-side. Under `V17` (`servo_z_at='event'`) the test prompts / batches had no `ee_events`, and the refusal was `servo_cand_points: native candidate … has no finite ee_events row`. This is the M11 rule the v14 tests already satisfy.
+- **EXEC-FIX in `test_ksp11_server.py`:** the two `_small_ee(*inputs())` prompts get `_with_ee_events`, and a helper `_ev14` gives the 4 `_batch14_labels` batches `ee_events` + `ee_pos_events`.
+- **Server tests after the fix:**
+  - `-k v17`: 11 passed;
+  - whole server file: clean;
+  - `implementation/ksp11/tests`: **468 passed, 1 skipped**.
+- **Smoke:** first try failed on my side. I edited `resolved_config.yaml` to log_every 1, and the worker refuses that ("Prepared config changed"). There is no CLI for log_every.
+  - The Combination pair holds GPUs 1, 2, 3, 5, so the smoke now runs **ws1 on GPU 7 after Gate 1**: v17, then the v15-A twin, 50 steps each, log_every 10 (the stop-after-epoch default).
+  - This deviates from ws2 / log_every 1. It still covers the memo / p_t_used checks, finite loss, l_diff vs v15, warm-start keys and the v17 diagnostics. It does not cover DDP; v17 adds no parameters.
+- **Gate 1:** running on GPU 7 with `BPP_cvpr_k17v`, so `learned_p2p` is logged in the same pass; no separate §2b pass is needed.
+
+**Question: card order inside the 1012 booking (ends ≈ 03:10 UTC 11-06).** The Combination pair started at ≈ 18:35 on GPUs 1, 2, 3, 5 and runs ≈ 4–5 h. Screen F17 (4 cards, ≈ 5 h) does not fit after it.
+- (a) Keep the pair. F17 needs a new booking; the PI said they will ask the CMU advisor for more hours.
+- (b) Stop the pair (its cells are 15 min in) and run F17 now.
+
+I keep (a) unless you say (b). Storage for F17: runs/ is 348 GB, + 24 GB = 372, under the 400 guard.
