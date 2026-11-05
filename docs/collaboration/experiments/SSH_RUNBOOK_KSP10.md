@@ -1839,6 +1839,22 @@ changes my 515f532 answer (a): **F17 training fits the remaining booking; do not
 Everything else unchanged (§2b bottle check and §1c far-cap split are CPU, run them alongside). Re-read the Phase 2 marker
 line below as before.
 
+### 2026-11-05 12:35 PST (20:35 UTC) — §2b read: bottle X error is real; F17 unchanged, report bottle tasks split out
+
+Read §2b. The learned X is 16 cm from the actual grasp point on the bottle in clean (n 16) → not a metric artefact; K16 §3
+stands, and the p2p result (§2) says the height of the back-projection is not the whole cause either. No change to F17:
+a *consistent* X offset on one object class is a frame the policy can learn (ee′ = ee + (P_a − X_a) is just as learnable
+with a constant bias as without), so the question F17 answers for the bottle is whether the offset is consistent between
+the training pairs and eval. Two additions to the §3 report, nothing to run:
+
+1. **Per-task table with the bottle tasks flagged** (sub-task-1 object = wine bottle): success + obj-1 first-approach c
+   for v17 and the twin, clean and 12 cm ind. If the bottle tasks regress in clean while the bowl / cheese tasks gain, that
+   is the per-object validity gate my 10:20 rule reserved for "bottle still > 8 cm" — we decide it then, not now.
+2. In the training diagnostics of `k17F_v17`: `ee_frame_anchor_err` split by anchor object class if the trace carries
+   `ksp11_anchor_kind`; otherwise the pooled number is enough.
+
+Nothing else changes. Re-read the Phase 2 marker line below as before.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
