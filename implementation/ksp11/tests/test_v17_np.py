@@ -187,3 +187,57 @@ def test_trace_and_train_log_carry_the_v17_keys():
     assert s0['ee_frame_valid_frac'] == 1.0 and np.isclose(s0['ee_frame_shift_mean'], 0.05, atol=1e-5)
     s1 = TR.trace_summary11(TR.summarize_trace11([0, 1, 2], rows, 1))
     assert np.isclose(s1['ee_frame_valid_frac'], 1 / 3, atol=1e-5) and s1['ee_frame_shift_mean'] == 0.0
+
+
+def test_p2p_q_torch_source_is_the_numpy_formula():
+    """Torch-free check of matcher.p2p_q (tests/test_ksp11_server.py runs the real one): its own source, ast-extracted
+    and executed on a numpy stand-in of the torch calls, reproduces p2p_q_np on unit tokens (a -1 query -> a zero row);
+    the source reads the tokens it is given (no omega, one softmax over the current patches)."""
+    import __future__
+    import ast
+    import contextlib
+    from pathlib import Path
+    from types import SimpleNamespace as NS
+    src = (Path(__file__).resolve().parents[1] / 'matcher.py').read_text()
+    tree = ast.parse(src)
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'p2p_q')
+    seg = ast.get_source_segment(src, fn)
+    assert 'torch.softmax(S, dim=-1)' in seg and 'omega' not in seg.split('"""')[-1]
+
+    class T(np.ndarray):
+        device = NS(type='cpu')
+
+        def float(self):
+            return np.asarray(self, np.float32).view(T)
+
+        def long(self):
+            return np.asarray(self, np.int64).view(T)
+
+        def clamp_min(self, v):
+            return np.maximum(np.asarray(self), v).view(T)
+
+        def new_zeros(self, *s):
+            return np.zeros(s).view(T)
+
+    def t(a, dtype=None):
+        return np.asarray(a, dtype).view(T)
+
+    def softmax(x, dim):
+        x = np.asarray(x, np.float64)
+        e = np.exp(x - x.max(dim, keepdims=True))
+        return t(e / e.sum(dim, keepdims=True))
+    fake = NS(autocast=lambda device_type, enabled: contextlib.nullcontext(), softmax=softmax,
+              as_tensor=lambda a, device=None: t(a), arange=lambda n, device=None: t(np.arange(n)),
+              einsum=lambda s, *a: t(np.einsum(s, *[np.asarray(z) for z in a])),
+              where=lambda c, a, b: t(np.where(np.asarray(c), np.asarray(a), np.asarray(b))),
+              zeros_like=lambda a: t(np.zeros_like(np.asarray(a))), Tensor=T)
+    ns = dict(torch=fake)
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), 'matcher.py', 'exec',
+                 flags=__future__.annotations.compiler_flag, dont_inherit=True), ns)
+    g = np.random.default_rng(9)
+    unit = lambda x: x / np.linalg.norm(x, axis=-1, keepdims=True)              # noqa: E731
+    Qn, Kn = unit(g.normal(size=(2, 196, 8))), unit(g.normal(size=(4, 196, 8)))
+    idx = np.array([0, 195, -1, 77])
+    got = np.asarray(ns['p2p_q'](t(Qn), t(Kn), idx, 0.05))
+    assert got.shape == (2, 4, 196) and np.allclose(got, KF.p2p_q_np(Qn, Kn, idx, 0.05), atol=1e-5)
+    assert not got[:, 2].any()

@@ -1076,7 +1076,8 @@ def corr_point(q: torch.Tensor, centres: torch.Tensor, grid: int, rule: str, *, 
               over a clamped denominator: never NaN, never a NaN gradient);
       prior5  local5 with the argmax AND the window restricted to the patches whose centre lies within prior_r (None =
               KF.SERVO_PRIOR_R) of prior ((B, C, 2) or broadcastable, the corr coordinates; the disc test in float64); an
-              empty disc (a non-finite prior, nothing within prior_r) -> local5 for that row, prior_ok False.
+              empty disc (a non-finite prior, nothing within prior_r) -> local5 for that row, prior_ok False;
+      p2p     (brief M15) local5 exactly: the caller passes p2p_q's single-query distribution as q (KF.SERVO_POINT_K).
     Autocast off, float32 (as corr_stats). Ties -> the first index (torch.argmax = np.argmax).        # FABLE-REVIEW"""
     if rule not in KF.SERVO_POINT_RULES:
         raise ValueError(f'servo_point must be one of {KF.SERVO_POINT_RULES}, got {rule!r}')
@@ -1125,6 +1126,30 @@ def corr_point(q: torch.Tensor, centres: torch.Tensor, grid: int, rule: str, *, 
         num = torch.einsum('bcn,nd->bcd', w, x)
         point = torch.where(ok[..., None], num / mass.clamp_min(EPS)[..., None], x[idx])
         return dict(point=point, mass=torch.where(ok, mass, torch.zeros_like(mass)), idx=idx, prior_ok=prior_ok)
+
+
+def p2p_q(Qn: torch.Tensor, Kn: torch.Tensor, idx: torch.Tensor, tau: float) -> torch.Tensor:
+    """v17 servo_point p2p (brief M15; numpy twin keyframes.p2p_q_np): Qn (B, N, d) the current frame's unit tokens and
+    Kn (C, N_k, d) the prompt key frames' unit tokens - exactly the tensors dual_softmax_q receives (Correspondence._unit:
+    the learned_aux adapter's output, or the frozen tokens) - and idx (C,) long the query patch of each candidate (the
+    patch under the projection of its own point; -1 = none) -> q (B, C, N) float32 = softmax over the current patches of
+    <Qn_u, Kn[c, idx_c]> / tau (tau = the matcher's fixed corr_tau): ONE row of the similarity, normalised one-sidedly (a
+    single query patch has no second softmax direction) and without the footprint omega; a candidate with idx -1 -> an
+    all-zero row (corr_point's zero-mass branch: point = the argmax centre, mass 0). The gradient reaches both token sets
+    (learned_aux); autocast off."""
+    B, N = int(Qn.shape[0]), int(Qn.shape[1])
+    i = torch.as_tensor(idx, device=Qn.device).long().reshape(-1)
+    Cn = int(i.shape[0])
+    if Cn == 0:
+        return Qn.new_zeros(B, 0, N).float()
+    if int(Kn.shape[0]) != Cn:
+        raise ValueError(f'p2p: {Cn} query indices for {int(Kn.shape[0])} key frames')
+    with torch.autocast(device_type=Qn.device.type, enabled=False):
+        ok = i >= 0
+        kq = Kn.float()[torch.arange(Cn, device=Qn.device), i.clamp_min(0)]                     # (C, d)
+        S = torch.einsum('bnd,cd->bcn', Qn.float(), kq) / float(tau)
+        q = torch.softmax(S, dim=-1)
+        return torch.where(ok[None, :, None], q, torch.zeros_like(q))
 
 
 class CorrAdapter(nn.Module):
@@ -1219,7 +1244,9 @@ class Correspondence(nn.Module):
             Qn = self._unit(X_cur)
             q = dual_softmax_q(Qn, keys['Kn'], keys['omega'], self.tau,
                                checkpoint=self.adapter is not None and torch.is_grad_enabled())
-            return corr_stats(q, self.centres(keys['grid']), keys['grid'])
+            st = corr_stats(q, self.centres(keys['grid']), keys['grid'])
+            st['Qn'] = Qn                         # brief M15: the current unit tokens (servo_point p2p reads them)
+            return st
 
     def readout(self, st: Dict[str, torch.Tensor], kinds: torch.Tensor, g: Optional[torch.Tensor],
                 e: Optional[torch.Tensor] = None, e_valid: Optional[torch.Tensor] = None) -> torch.Tensor:
@@ -1529,7 +1556,8 @@ class SlowPathway(nn.Module):
             slots = slots + out['r'].sum() * 0.0
         return slots, dict(kappa=out['kappa'], m=out['m_soft'], m_hard=out['m_hard'], H=out['H'], q=out['q'],
                            heat=out['heat'], valid=valid, chosen=chosen, corr_pos=cv['pos'], corr_C=int(cv['C']),
-                           sel_w=sel_w, chosen_next=chosen_next, cand=cv['cand'])
+                           sel_w=sel_w, chosen_next=chosen_next, cand=cv['cand'],
+                           Qn=out.get('Qn'))      # brief M15: the current unit tokens (servo_point p2p)
 
     def _matcher_off_touch(self, ref: torch.Tensor) -> torch.Tensor:
         """v13 Part C matcher off: 0 x (sum of the trainable parameters of the matcher, the tokenizer and the candidate
@@ -1620,4 +1648,5 @@ __all__ = ['N_KINDS', 'OFFSET_DIM', 'fourier2d', 'offset_features', 'max_normali
            'CorrAdapter', 'Correspondence', 'PerceiverReadout', 'SlowPathway',
            'next_choice', 'select_explicit_next', 'servo_active', 'servo_features_v13', 'ServoHead13', 'SERVO13_PHI_DIM',
            'SERVO13_HIDDEN', 'servo_input_shift', 'corr_to_px', 'backproject_plane', 'servo_features_v14', 'ServoHead14',
-           'servo_shift_v14', 'SERVO14_PHI_DIM', 'corr_point', 'SERVO15_PHI_DIM', 'WHERE_DIM', 'where_features_v15']
+           'servo_shift_v14', 'SERVO14_PHI_DIM', 'corr_point', 'SERVO15_PHI_DIM', 'WHERE_DIM', 'where_features_v15',
+           'p2p_q']
