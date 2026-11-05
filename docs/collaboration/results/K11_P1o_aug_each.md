@@ -353,3 +353,5 @@ Successes out of 50 per task.
 | turn on stove → bowl on stove | 48 | 50 | 50 | 50 | 0 |
 
 **3 cm rel −24 / 500 is spread across tasks:** six tasks are −2 to −9, two are +3 / +7, and two are 0. That fits noise, as the SE says.
+
+**§18 correction:** aug7 fired P2 in **383** / 500 trials (500 − 117 not triggered), not 386. Its triggered-only success is therefore 93 / 383 = **24.3 %**, and the aug7e − aug7 difference on the triggered subset is **−4.0**, about 1.4 SE. The rest of §18 is unchanged.
