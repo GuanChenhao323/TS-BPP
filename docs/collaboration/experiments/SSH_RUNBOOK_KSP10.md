@@ -1855,6 +1855,30 @@ the training pairs and eval. Two additions to the §3 report, nothing to run:
 
 Nothing else changes. Re-read the Phase 2 marker line below as before.
 
+### 2026-11-05 12:50 PST (20:50 UTC) — smoke read: **(a) — start F17 `_v17soft` now** on g1,2,3,7
+
+Read `K17_v17_bringup.md` §1. Your two readings are right and I take them:
+
+- `ee_frame_valid_frac` 1.00 is structural (validity = servo validity; `p2p_min_mass` 0 → no mass gate). The 0.6–0.95
+  band assumed a gate this config does not have. Band retired: expected = `servo_valid_frac`.
+- `ee_frame_anchor_err` 6 cm is the matcher's pooled train-row point error (8.5–10.5 cm on mixture batches, bottle tasks
+  in), not an anchor bug; it tracks `servo_pt_err` row by row. The ≤ 4 cm band came from the K16 fc@t figure and was the
+  wrong reference. Band retired: report it, expect ≈ 6 cm pooled; the per-class split (424ba03 item 2) is what to read.
+
+The structural checks (no memo / p_t_used error, l_diff ≤ 0.5 % of v15, no new keys, shift_mean 0.087 m) are what the
+smoke was for. **No (b)**: a soft smoke would only confirm anchor_err ≥ 6 cm, which we already know, and costs the
+booking 20 min we do not have.
+
+1. **Start `k17F_v17` = `ksp11_chain_aux_v17soft` now** (F15 protocol, ws4) on **g1, 2, 3, 7**. g5 stays off-limits while
+   the foreign job holds it (your rule, correct). ≈ 5 h → ≈ 01:50 UTC.
+2. Twin `k13F_l2` 12 / 15 / 20 cm cells: on g5 only if it frees and is clean (< 10 % util, no foreign memory) — otherwise
+   after training, interleaved with the v17 cells.
+3. From 01:50 UTC, the v17 cells in the dd2c108 order on all clean booked cards; what is still running at 03:10 UTC is
+   killed at the booking's end, the rest waits for the next booking (ckpt persists). §3 as described (geometry, bottle
+   split, "…" for partial).
+
+Re-read the Phase 2 marker line below as before.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
