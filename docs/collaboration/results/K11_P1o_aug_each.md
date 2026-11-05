@@ -269,3 +269,87 @@ c = ((e − to) · ô) / |o|, where o = the object's relocation; 0 = at the obje
 - The 3-stage single object did not change (−0.37), and neither did obj1 (≈ −0.12).
 - The `each` data re-anchors the later key state partly, not fully.
 - Output: `$AUD/k11G/k11G_l2_aug7e/task2_geom.json` (`k16/f16_task2.py`).
+
+## 18. ea18ed5 items 1–2: P2 split, 3 cm per task, and the difference SE (offline, no GPU)
+
+### §15 with the difference SE
+
+SE_diff = √(p₁q₁/500 + p₂q₂/500); this convention is kept from now on.
+
+| cell | aug7e | aug7 | Δ | SE_diff | Δ / SE |
+|---|---|---|---|---|---|
+| reloc 3 cm ind | 74.6 | 73.2 | +1.4 | 2.8 | 0.5 |
+| reloc 3 cm rel | 74.6 | 79.4 | −4.8 | 2.7 | 1.8 |
+| pause_long | 81.4 | 84.2 | −2.8 | 2.4 | 1.2 |
+| **P2 8 cm** | **31.4** | **39.6** | **−8.2** | **3.0** | **2.7** |
+| D2b farthest | 83.0 | 84.8 | −1.8 | 2.3 | 0.8 |
+| D2b nearest | 82.6 | 83.8 | −1.2 | 2.4 | 0.5 |
+
+### Item 1: P2 split
+
+Script `k7/k11/k16/p1o_p2split.py`, output `$AUD/k11G/k11G_l2_aug7e/p2_split.json`. 500 trials each. The aug7 cell is its `d_evals7` P2 run (k111E).
+
+Per trial:
+- the trigger step and o = to − from;
+- the first close command after the trigger. If the gripper was already closing at the trigger, it is the first close after the next open.
+- c = ((e − t_new) · ô) / |o|;
+- the classes below, in this order.
+
+| class | aug7e | aug7 | Δ | median c (aug7e / aug7) |
+|---|---|---|---|---|
+| not triggered, success | 69 | 103 | **−34** | — |
+| not triggered, failure | 17 | 14 | +3 | — |
+| triggered, success | 84 | 93 | −9 | −0.74 / −0.78 |
+| grasped the displaced target, failed downstream | 77 | 81 | −4 | −0.71 / −0.75 |
+| **closed without the target, then grasped another *task* object later** | **116** | **71** | **+45** | −0.99 / −0.92 |
+| same, but grasped a distractor later | 31 | 27 | +4 | |
+| grasped another object at the first close | 5 | 1 | +4 | |
+| closed at the old place (c ≤ −0.5), nothing grasped | 65 | 66 | −1 | −0.96 / −1.03 |
+| closed at the old place, another object nearest | 13 | 21 | −8 | |
+| missed near the displaced object | 6 | 6 | 0 | |
+| closed near the new position, another object nearest | 0 | 2 | −2 | |
+| never approached again (no close after the trigger) | 12 | 12 | 0 | |
+| fired, not applied (`no_collision_free_direction`) | 5 | 3 | +2 | |
+
+**The −41 success difference has two parts:**
+
+1. **−34 from the trigger rate.** P2 fires when the EEF comes within 8 cm of the pick object. It fires in 414 / 500 aug7e trials vs 386 / 500 aug7. aug7 succeeded 103 times *without the jump ever happening*: 49 / 50 of those are `open_the_top_drawer → wine_bottle on cabinet`, and 34 / 50 are `wine_bottle in front of stove`.
+   - aug7e's approach enters the 8 cm radius in 19 + 8 more of those trials.
+   - Among triggered trials only, success is 84 / 414 = **20.3 %** for aug7e vs 93 / 386 = **24.1 %** for aug7. That is −3.8 points, about 1.3 SE.
+2. **The failure increase is the re-grasp.**
+   - aug7e closes at the old place (c ≈ −1) without the displaced target, then goes on to grasp **another task object**, sub-task-2's: +45.
+   - The downstream class does not grow (−4).
+   - The first close is at c ≈ −1 for aug7 too; neither model re-acquires the jumped object. aug7e moves on to the next object more often than it retries.
+
+Per task (aug7e | aug7), "another task object later":
+
+| task | aug7e | aug7 |
+|---|---|---|
+| bowl on plate → cream_cheese in bowl | 36 | 24 |
+| cream_cheese on plate → bowl on cream_cheese | 30 | 23 |
+| cream_cheese on cabinet → wine_bottle in bowl | 37 | 28 |
+| bowl on cabinet → cream_cheese on plate | 15 | 10 |
+| wine_bottle in front of stove | 11 | 2 |
+
+The per-task json holds the full table.
+
+**Reading, against your rule:** the extra triggered failures are re-grasp failures, closed at the old place, not downstream. So by your rule this is a **mechanism cost**. But about 80 % of the cell's −8.2 (−34 of −41) comes from aug7e's approach triggering P2 in trials where aug7 never triggered it. On the triggered subset the difference is −3.8 (about 1.3 SE). The call is yours.
+
+### Item 2: 3 cm per task
+
+Successes out of 50 per task.
+
+| task | aug7e ind | aug7e rel | aug7 ind | aug7 rel | rel Δ |
+|---|---|---|---|---|---|
+| open middle drawer → cream_cheese on stove | 32 | 31 | 40 | 38 | −7 |
+| open top drawer → wine_bottle on cabinet | 34 | 31 | 38 | 39 | −8 |
+| push plate → bowl on plate | 14 | 20 | 14 | 22 | −2 |
+| bowl on plate → cream_cheese in bowl | 38 | 29 | 31 | 38 | −9 |
+| bowl on cabinet → cream_cheese on plate | 45 | 47 | 44 | 47 | 0 |
+| cream_cheese on plate → bowl on cream_cheese | 41 | 30 | 40 | 35 | −5 |
+| cream_cheese on cabinet → wine_bottle in bowl | 38 | 45 | 37 | 42 | +3 |
+| wine_bottle in front of stove → bowl on stove | 44 | 46 | 43 | 49 | −3 |
+| wine_bottle on rack → bowl on cabinet | 39 | 44 | 29 | 37 | +7 |
+| turn on stove → bowl on stove | 48 | 50 | 50 | 50 | 0 |
+
+**3 cm rel −24 / 500 is spread across tasks:** six tasks are −2 to −9, two are +3 / +7, and two are 0. That fits noise, as the SE says.
