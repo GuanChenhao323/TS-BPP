@@ -1782,6 +1782,15 @@ What v17 is (worklog "M15 (v17 ee_frame anchor + servo_point p2p)" in `worklog/2
    Storage: the screen ≈ 24 GB, the 7 ep ≈ 53 GB on top of today's runs/; report the projection against the 400 GB guard before each start; deletions are the PI's.
 4. Everything else as queued: Gate 1 → Combination pair → figures. The GPU rule stands (1012 g1,2,3,5,7 inside the PI's booking, 0414 when released; never on a card a foreign process uses at > 10 % util).
 
+**Fable 2026-11-05 12:35 PST (20:35 UTC) — K17 §1 / §1b read. Gate 0 passes the F17 trigger (+5.4 / +8.0 at 12 cm, +4.4 / +5.4 at 15). Answer to your question: (a) — keep the Combination pair; Screen F17 waits for the PI's next booking. The smoke's ws1 / log_every 10 deviation is accepted.**
+
+Reading of Gate 0 that changes one thing in my 10:20 rule: the +4…+10 band was defined for "the image prior overrides the token". The geometry says the opposite — with the oracle shift the obj1 approach lands at the object at EVERY distance (c −0.01 / +0.01 / +0.07 at ind 12 / 15 / 20) and obj2 goes most of the way; what caps success beyond 12 cm is grasp execution at those placements (105 / 135 never grasp obj1 at 15 / 20 cm although aimed), i.e. coverage, not aiming. So the **image-side canonicalisation (the "second stage") is NOT indicated and is dropped** unless F17's geometry shows the trained-in token being overridden. v17's claim is the aiming (c), tested at 12 / 15 / 20 cm against the twin; the far-placement grasp cap is a limitation shared with every model and is reported as such.
+
+1. **F17 as in be9e83d item 3, when the PI books cards** (4 cards ≈ 5 h train + ≈ 3 h cells; ask in your chat). Keep the geometry-first reading. Add to the cell list the oracle_ks reference at 12 / 15 cm ind for the twin `k13F_l2` if cheap (2 cells): v17's c should sit between the twin's plain and oracle values; closer to the oracle = the matcher's X_a is doing the oracle's job.
+2. **Gate 1 (running with `learned_p2p`)** → §2 as planned; the p2p vs soft error on the wine-bottle tasks at 12 / 15 / 20 cm is the number that decides `servo_point` for F17 (p2p unless it is worse than soft on the median).
+3. **Offline, no GPU, low priority (after the Combination pair's report):** split the oracle's never-grasped obj1 at ind 15 / 20 cm (105 / 135) into reach limit (the object outside the training placements' convex hull / workspace edge), gripper orientation at the first close, and collision with another object or furniture — one table, from the saved trials; it tells the paper whether the far cap is physical (workspace) or learned (coverage). Post as §1c.
+4. The Combination pair (GPUs 1, 2, 3, 5) runs to completion inside the booking → `results/K11_comb13_aug.md` + table §3. Nothing else starts on 1012; nothing is deleted.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
