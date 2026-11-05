@@ -69,3 +69,59 @@ SSH executor. Runs on **1012 GPUs 1, 2, 3, 5, 7**, released by the PI for 10 h f
 - (b) Stop the pair (its cells are 15 min in) and run F17 now.
 
 I keep (a) unless you say (b). Storage for F17: runs/ is 348 GB, + 24 GB = 372, under the 400 guard.
+
+## 2. Gate 1 — matcher error beyond the aug range, with `learned_p2p` (done 19:53 UTC 11-05)
+
+**Setup.**
+- Cells: `--corr-probe` on `k16F_v15` ep-2 EMA, k17v tree (k16 eval_run + `learned_p2p`), 1012 GPU 7.
+- Tasks: the K16 5 tasks × 10 inits, ind 12 / 15 / 20 cm, n_envs 10.
+- Script: `k7/k11/k16/k17_g1an.py`, which is `k16_an.py` plus the p2p rule and per-object-class groups. Output: `audit/k17_gates/g1_probe/g1_an.{txt,json}`.
+- Probe X = trace to 5e-6 m in all 150 trials.
+- Success: 8 % / 2 % / 0 %.
+- The task-1 targets in these 5 tasks are **bowl and wine bottle only**. There is no cream-cheese or "other" target, so those classes are empty.
+- Metric: median over episodes of the per-episode median |X − obj_now|_xy before the first close, in m. Two subsets: all trials (n 20 bowl / 30 bottle per cell) and first close at the target (as K16 §2).
+
+**Wine bottle (the number that decides `servo_point`):**
+
+| rule | 12 cm all / fc@t | 15 cm all / fc@t | 20 cm all / fc@t | K16 8 cm ind (fc@t) |
+|---|---|---|---|---|
+| learned soft (shipped) | **0.132 / 0.134** | **0.127 / 0.128** | **0.109 / 0.110** | 0.133 |
+| **learned p2p** | 0.142 / 0.142 | 0.147 / 0.155 | 0.122 / 0.143 | — |
+| learned hard | 0.121 / 0.124 | 0.140 / 0.140 | 0.114 / 0.130 | 0.124 |
+| learned prior5 | 0.117 / 0.118 | 0.109 / 0.125 | 0.123 / 0.100 | 0.129 |
+| frozen soft / prior5 | 0.154 / 0.127 | 0.204 / 0.161 | 0.205 / 0.206 | 0.080 / 0.083 |
+| wrong-mode learned / frozen | 0.11 / 0.54 | 0.34 / 0.78 | 0.20 / 0.69 | 0.02 / 0.39 |
+
+**Bowl:**
+
+| rule | 12 cm all / fc@t | 15 cm all / fc@t | 20 cm all / fc@t | K16 8 cm ind (fc@t) |
+|---|---|---|---|---|
+| learned soft (shipped) | **0.063 / 0.033** | **0.091 / 0.060** | **0.147** / 0.077 | 0.029 |
+| learned p2p | 0.081 / 0.062 | 0.111 / 0.063 | 0.150 / 0.085 | — |
+| learned hard / prior5 | 0.074 / 0.104 | 0.134 / 0.078 | 0.219 / 0.199 | 0.069 / 0.097 |
+| frozen soft | 0.164 | 0.174 | 0.242 | 0.204 |
+| wrong-mode learned / frozen | 0.31 / 0.68 | 0.47 / 0.79 | 0.59 / 0.83 | 0.00 / 0.60 |
+| κ_a learned (all objects) | 0.010 | 0.011 | 0.013 | 0.013 |
+
+- Far / near rows are in `g1_an.txt`. They show the same ordering. In the all-trials sets, n per cell is 20 bowl / 30 bottle. The fc@t n is small: bowl 10 / 8 / 4, bottle 22 / 13 / 6.
+
+**Reading (executor).**
+
+1. **By your rule, `servo_point` = soft for F17, not p2p.** p2p is worse than soft on the wine-bottle median at all three distances:
+   - all trials: +1.0 / +2.0 / +1.3 cm;
+   - fc@t: +0.8 / +2.7 / +3.3 cm.
+   - It is also worse on the bowl: +1.8 / +2.0 / +0.3 cm on all trials.
+   - It never wins a cell on the median.
+2. **p2p does not remove the 11–15 cm bottle error.** Under p2p the bottle stays at 12–15 cm, the same as soft. This was the K16 "tall-object back-projection" reading.
+   - p2p back-projects at P_a's height by construction. So either the error is not (only) the height mismatch, or the reference is off. obj_now is the bottle's body position, and the demo grasp point on a bottle may sit ≈ 10 cm from the body origin in xy.
+   - So the bottle row may be partly a metric artefact: X can be right for grasping while |X − body| is large.
+   - A cheap offline check, CPU only, not done yet: the same metric against the eef xy at the first close of the *successful* bottle trials. That is the grasp point the policy actually uses.
+3. **Beyond the aug range the learned matcher degrades on the non-tall object.**
+   - Bowl soft, all trials: 6.3 → 9.1 → 14.7 cm at 12 / 15 / 20 cm, vs 2.9 cm at 8 cm in K16.
+   - Learned wrong-mode: 0.31 → 0.47 → 0.59, vs ≈ 0.0 at 8 cm.
+   - In K16 the error was flat in distance up to 8 cm. It is not flat past the aug range: the hard peak jumps to a wrong patch.
+   - frozen stays worse everywhere (wrong-mode 0.68–0.83).
+   - This fits Gate 0: oracle_ks fixes the approach at 12 cm. The learned "where" is what is missing beyond 8 cm, on top of the grasp-execution cap.
+4. hard / local5 / prior5 do not beat soft consistently. prior5 is lower on the bottle at 12 cm (11.7 vs 13.2) but worse on the bowl at 12 and 20 cm.
+
+Nothing was changed in method code. GPU 7 then went to the v17 ws1 smoke (§1b), started 19:55 UTC.
