@@ -4935,3 +4935,432 @@ def test_v15_corr_knockout_gives_a_zero_relocation_and_the_trace_keys(tmp_path):
                                                                                     abs=1e-5)
     prompt, obs = _small_ee(*inputs())
     assert not torch.equal(_direct_cond(enc, prompt, obs), _direct_cond(enc, prompt, obs, ko='corr'))
+
+
+# ------------------------------------------------------------------- v17 ee_frame anchor / servo_point p2p (brief M15)
+from ksp11.matcher import p2p_q  # noqa: E402
+from ksp11.policy import EE_KEY  # noqa: E402
+
+# M13's read() (5c35aed, verbatim; only super().read -> KSP10ObsEncoder.read(self, ...): the code is exec'd outside the
+# class body) - the reference of the brief-M15 split into _parent_read / _slow_pre / _slow_post
+M13_READ_SRC = r'''
+def read(self, receding: dict, comp: dict, *, mask: Optional[torch.Tensor] = None, need_weights: bool = False,
+         average_attn_weights: bool = False, use_ema: bool = False, world=None, world_prev=None, has_prev=None):
+    # v11.2 Part B: the rows whose agentview tokens the tokenizer hook zeroes inside the parent's read (None: no
+    # dropout this call; nothing drawn)
+    drop = self._draw_obs_dropout(receding)
+    self._obs_drop_mask, self._obs_drop_hits = drop, 0
+    try:
+        out, meta, loc = KSP10ObsEncoder.read(self, receding, comp, mask=mask, need_weights=need_weights,
+                                      average_attn_weights=average_attn_weights, use_ema=use_ema, world=world,
+                                      world_prev=world_prev, has_prev=has_prev)
+    finally:
+        self._obs_drop_mask = None
+    if drop is not None:                      # the hook must have rewritten exactly the one tokenizer call: a
+        if self._obs_drop_hits != 1:          # dropout that silently did not happen is an error   # FABLE-REVIEW
+            raise RuntimeError(f'ksp11 obs_dropout: the tokenizer output was rewritten {self._obs_drop_hits} times '
+                               'in this read (expected 1: is the forward hook installed?)')
+        self._obs_drop_diag = dict(obs_dropout_frac=float(drop.float().mean()) if drop.numel() else 0.0)
+    if not self.slow:
+        return out, meta, loc
+    kf = comp['kf']
+    p_t = None
+    if loc is not None and loc.get('p_t_used') is not None:
+        p_t = torch.as_tensor(np.asarray(loc['p_t_used'], np.float64), device=out.device, dtype=torch.float32)
+    log_now = (not self.training) or bool(getattr(self, '_ksp11_log_step', True))
+    want = bool(need_weights or log_now)
+    # v11.2 Part A: the end effector of every current row (deterministic: labels / camera, no random number); v13:
+    # whenever the offset readout or the servo reads it
+    ee = self._ee_point(int(out.shape[0]), out.device) if self.need_e else None
+    with self._slow_rng(out.device):
+        cur = dict(A=self._phi(receding[self.world_key][:, -1], self.world_key, is_prompt=False),
+                   W=(self._phi(receding[self.wrist_key][:, -1], self.wrist_key, is_prompt=False)
+                      if self.wrist_on else None))
+        cur_corr = self._corr_current(receding, kf) if self.corr_on else None
+        res = self.ksp11_slow(kf, cur, p_t, want_weights=want, timer=self._timed, cur_corr=cur_corr, ee=ee)
+    res['ee'] = ee
+    if self.corr_aux and self._corr_rows is not None:
+        self._corr_aux(kf, res)
+    ko = getattr(self, 'ksp11_knockout', 'none')    # EXEC-FIX (Fable 90a2a23 item 4b): eval-only slot knockout
+    if ko not in KNOCKOUTS:                          # v12: an unknown value is an error (was ignored)  # FABLE-REVIEW
+        raise ValueError(f'ksp11_knockout must be one of {KNOCKOUTS}, got {ko!r}')
+    if ko == 'servo' and not self.servo_on:
+        raise ValueError("ksp11_knockout 'servo' needs a servo_residual on checkpoint")
+    if ko == 'corr' and not self.servo14_on:          # v14: the target point without the correspondence
+        raise ValueError("ksp11_knockout 'corr' needs a servo_version v14 checkpoint (the metric servo's target point)")
+    if ko == 'servo' and not self.servo_shift_on:     # v15: no gain head, the shift is 0 already
+        raise ValueError("ksp11_knockout 'servo': servo_shift off: nothing to knock out (no gain head, the U-Net input "
+                         'is never shifted)')
+    if ko == 'where' and not self.where_on:           # v15: the where projection on the U-Net cond
+        raise ValueError("ksp11_knockout 'where' needs a where_cond on checkpoint (the where projection of the U-Net "
+                         'global cond)')
+    if self.gate_mode == 'v12' and self._gate_loss_on:          # v12 Part B: the auxiliary gate target
+        self._gate_target(kf, p_t, log_now)
+    if self.servo_on:                                           # v12 Part D: phi and the shift W phi
+        res['servo'] = self._servo(res, p_t, zero=ko == 'servo', log_now=log_now, kf=kf, corr_ko=ko == 'corr')
+    Z, R = res['Z'], res['R']
+    if ko in ('Z', 'both'):
+        Z = torch.zeros_like(Z)
+    if ko in ('R', 'both'):
+        R = torch.zeros_like(R)
+    out = torch.cat([out, Z.reshape(Z.shape[0], -1).to(out.dtype), R.reshape(R.shape[0], -1).to(out.dtype)], 1)
+    if self.where_on:                             # v15: the where conditioning, after the concat and the knockouts
+        out = self._where_inject(out, res['servo'], kf, knocked=ko == 'where', log_now=log_now)
+    if log_now:                                   # flat ksp11_* keys in meta (and in the eval trace)
+        tr = self._slow_trace(kf, res)
+        meta.update(tr)
+        if self.training:
+            self._slow_diag = self._slow_diag_from(kf, tr)
+    return out, meta, loc
+
+'''
+V17 = dict(where_cond='off', servo_shift='off', ee_frame='anchor', servo_z_at='event')    # ksp11_chain_aux_v17 (+ rule)
+
+
+def _m13_read_bind(enc):
+    """Bind M13's read (M13_READ_SRC, executed in ksp11.policy's namespace) onto enc. The one added line hands the
+    running read's prompt side to the p2p diagnostics (brief M15's _slow_pre does it around _servo; M13's read predates
+    the p2p rule, whose servo_cos_far_p2p / servo_pt_err_p2p keys the shared diagnostics now compute for every v14
+    config) - it changes no tensor."""
+    import __future__
+    import types
+    import ksp11.policy as PM
+    ns = dict(vars(PM))
+    src = M13_READ_SRC.replace("    if self.servo_on:", "    self._p2p_kf, self._p2p_cache = kf, None\n    if self.servo_on:", 1)
+    assert src != M13_READ_SRC
+    exec(compile(src, 'policy.py@5c35aed', 'exec', flags=__future__.annotations.compiler_flag,
+                 dont_inherit=True), ns)
+    enc.read = types.MethodType(ns['read'], enc)
+    return enc
+
+
+def _tok_spy(enc):
+    """A forward pre-hook on BPP's tokenizer recording the receding ee_pos it is called with -> (list, handle)."""
+    seen = []
+
+    def hook(module, args):
+        if args and isinstance(args[0], dict) and EE_KEY in args[0]:
+            seen.append(args[0][EE_KEY].detach().clone())
+    return seen, enc.obs_encoder.register_forward_pre_hook(hook)
+
+
+@pytest.mark.parametrize('which', ['chain', 'v14aux', 'v15A'])
+def test_v17_defaults_are_m13_bit_for_bit(tmp_path, which):
+    """brief M15 (b): ee_frame absolute (absent, and the three V17 keys pinned at their defaults) = M13 exactly - against
+    an identical encoder running M13's own read() (M13_READ_SRC): the training loss, EVERY parameter gradient, every
+    log-record key / value (the wall-clock keys aside; no ee_frame_* key), predict_action's actions, every trace key (no
+    V17_TRACE_KEYS) and the direct eval cond torch.equal; no ksp11_* state change; the global RNG stream after
+    construction equal - on the ksp11_chain defaults, the v14 screen's learned_aux switches (servo_point soft, a non-zero
+    head, label rows) and v15 A (where_cond on, servo_shift off)."""
+    if which == 'chain':
+        cfg, P = {}, None
+    else:
+        cfg, P = _v14aux(tmp_path, **(V15_A if which == 'v15A' else {}))
+    runs = []
+    for ref, extra in ((True, {}), (False, {}), (False, dict(C11.V17_DEFAULTS))):
+        enc = build(KSP11ObsEncoder, dict(cfg, **extra))
+        rng = torch.get_rng_state()
+        assert not enc.ee_frame_on and enc._loc_memo is None
+        if ref:
+            _m13_read_bind(enc)
+        pol = _policy(enc, dict(total_train_steps=100, servo_weight=0.0 if which == 'v15A' else 1.0))
+        if which == 'v14aux':
+            _set_head14(enc.ksp11_slow.servo14, theta=0.2)
+        if which == 'v15A':
+            with torch.no_grad():
+                enc.ksp11_slow.where.weight.copy_(0.1 * torch.randn(enc.ksp11_slow.where.weight.shape,
+                                                                    generator=torch.Generator().manual_seed(4)))
+        if which == 'chain':
+            pol.train()
+            pol.ksp_step.fill_(50)
+            pol._ksp_step_host = None
+            recs = []
+            pol._log = recs.append
+            torch.manual_seed(3)
+            loss = pol.compute_loss(_batch(src_in_block=False))
+            rec = [r for r in recs if 'l_diff' in r][-1]
+            prompt, obs = inputs()
+        else:
+            loss, rec, _, _ = _train_step(pol, _batch14_labels(P, shift_x=0.5))
+            prompt, obs = _small_ee(*inputs())
+        loss.backward()
+        grads = {n: (None if p.grad is None else p.grad.detach().clone()) for n, p in pol.named_parameters()}
+        pol.eval()
+        enc.current_world_img = worlds(B, 1).float() / 255.0
+        with torch.inference_mode():
+            pol.prompt(prompt)
+            torch.manual_seed(0)
+            act = pol.predict_action(dict(obs))['action']
+        tr = dict(enc.trace)
+        cond = _direct_cond(enc, prompt, obs) if which != 'chain' else None
+        runs.append(dict(loss=loss.detach(), rec=rec, grads=grads, act=act, tr=tr, rng=rng, cond=cond,
+                         sd=pol.state_dict()))
+    a = runs[0]
+    assert not [k for k in a['rec'] if k.startswith('ee_frame_')] and not set(TR.V17_TRACE_KEYS) & set(a['tr'])
+    for b in runs[1:]:
+        assert torch.equal(a['loss'], b['loss']) and torch.equal(a['act'], b['act']) and torch.equal(a['rng'], b['rng'])
+        assert (a['cond'] is None and b['cond'] is None) or torch.equal(a['cond'], b['cond'])
+        ka = {k for k in a['rec'] if not _timing(k)}
+        assert ka == {k for k in b['rec'] if not _timing(k)}
+        bad = [k for k in ka if not _same(a['rec'][k], b['rec'][k])]
+        assert not bad, bad
+        assert list(a['grads']) == list(b['grads'])
+        for n in a['grads']:
+            ga, gb = a['grads'][n], b['grads'][n]
+            assert (ga is None) == (gb is None) and (ga is None or torch.equal(ga, gb)), n
+        assert set(a['tr']) == set(b['tr'])
+        for k in a['tr']:
+            assert _same(a['tr'][k], b['tr'][k]), k
+        assert list(a['sd']) == list(b['sd']) and all(_sd_eq(a['sd'][k], b['sd'][k]) for k in a['sd'])
+
+
+def _anchor_pair(tmp_path, rule='soft', **extra):
+    """(anchor encoder, absolute twin) on the v17 switches (learned_aux, servo_apply input, servo_shift off), identical
+    weights (v17 adds no parameter), each in a policy whose ee_pos normaliser is x -> 0.5 x + 0.1."""
+    cfg, P = _v14aux(tmp_path, servo_point=rule, **V17, **extra)
+    out = []
+    for frame in ('anchor', 'absolute'):
+        enc = build(KSP11ObsEncoder, dict(cfg, ee_frame=frame))
+        pol = _policy(enc, dict(total_train_steps=100, servo_weight=0.0), norm=False)
+        pol.set_normalizer(_scaled_ee_normalizer())
+        out.append((pol, enc))
+    (pa, ea), (pb, eb) = out
+    sa, sb = pa.state_dict(), pb.state_dict()
+    assert list(sa) == list(sb) and all(_sd_eq(sa[k], sb[k]) for k in sa)
+    return out, P
+
+
+def test_v17_anchor_frame_edit_memo_knockout_and_trace(tmp_path, monkeypatch):
+    """brief M15 (a), (c), (e) on predict_action (eval): the tokenizer sees receding ee_pos = N(ee) + 0.5 (P_a - X_a)_xy
+    on the rows with a valid anchor (every obs step the same shift, z untouched; = keyframes.ee_frame_edit_np of the
+    trace's X_a / P_a) and N(ee) bit for bit elsewhere; ksp10's _localize runs ONCE per read (counted on the class) and
+    the localisation (every non-ksp11 trace key) equals the absolute twin's; the 'ee_frame' knockout restores the raw
+    token and gives exactly the absolute twin's actions and cond; 'ee_frame' on the absolute twin raises; the trace
+    carries V17_TRACE_KEYS (shape / kind / applied flag), the absolute twin none; _ee_scale is cleared after the call."""
+    (pa, ea), (pb, eb) = _anchor_pair(tmp_path)[0]
+    calls = []
+    orig = KSP10ObsEncoder._localize
+
+    def counted(self, *a, **k):
+        calls.append(self)
+        return orig(self, *a, **k)
+    monkeypatch.setattr(KSP10ObsEncoder, '_localize', counted)
+    prompt, obs = _small_ee(*inputs())
+    obs['ee_pos'][..., 0] += 0.05                                   # relocate the current end effectors a little
+    res = {}
+    for name, pol, enc, ko in (('anchor', pa, ea, 'none'), ('ko', pa, ea, 'ee_frame'), ('abs', pb, eb, 'none')):
+        seen, h = _tok_spy(enc)
+        pol.eval()
+        enc.current_world_img = worlds(B, 1).float() / 255.0
+        enc.ksp11_knockout = ko
+        try:
+            with torch.inference_mode():
+                pol.prompt(prompt)
+                calls.clear()
+                seen.clear()
+                torch.manual_seed(0)
+                act = pol.predict_action(dict(obs))['action']
+        finally:
+            h.remove()
+            enc.ksp11_knockout = 'none'
+        assert [c for c in calls if c is enc] == [enc], name                     # (c) the localiser ran once
+        assert len(seen) == 1, name                                               # one tokenizer call
+        assert enc._ee_scale is None and enc._loc_memo is None
+        res[name] = dict(act=act, tok=seen[-1], tr=dict(enc.trace), cond=_direct_cond(enc, prompt, obs, ko=ko))
+    N = 0.5 * obs['ee_pos'].double() + 0.1                                       # the normalised receding ee_pos
+    tr = res['anchor']['tr']
+    assert set(TR.V17_TRACE_KEYS) <= set(tr) and not set(TR.V17_TRACE_KEYS) & set(res['abs']['tr'])
+    v = np.asarray(tr['ksp11_ee_frame_valid'], bool)
+    X, Pa = np.asarray(tr['ksp11_anchor_X'], np.float64), np.asarray(tr['ksp11_anchor_P'], np.float64)
+    assert v.shape == (B,) and X.shape == Pa.shape == (B, 3) and v.any() and bool(tr['ksp11_ee_frame_applied'])
+    assert np.array_equal(v, np.asarray(tr['ksp11_servo_valid'], bool)) and np.isnan(X[~v]).all()
+    act_i = np.asarray(tr['ksp11_servo_active'])
+    kinds = np.asarray(tr['ksp11_kind'])
+    assert np.array_equal(np.asarray(tr['ksp11_anchor_kind']), np.where(act_i >= 0, kinds[np.maximum(act_i, 0)], -1))
+    sh = np.asarray(tr['ksp11_ee_frame_shift'], np.float64)
+    assert sh.shape == (B, 2) and np.allclose(sh[v], (Pa - X)[v][:, :2], atol=1e-6) and not sh[~v].any()
+    assert np.abs(sh[v]).max() > 1e-3
+    want, _ = KF.ee_frame_edit_np(N.numpy(), np.where(v[:, None], X, 0.0), np.where(v[:, None], Pa, 0.0), v,
+                                  np.full(3, 0.5))
+    tok = res['anchor']['tok'].double()
+    assert np.allclose(tok.numpy(), want, atol=1e-6)                             # (a) the edit, every obs step
+    assert torch.equal(res['anchor']['tok'][torch.as_tensor(~v)], res['abs']['tok'][torch.as_tensor(~v)])
+    assert torch.equal(res['anchor']['tok'][..., 2], res['abs']['tok'][..., 2])  # z untouched
+    d = (res['anchor']['tok'] - res['abs']['tok']).double()
+    assert torch.allclose(d[:, 0], d[:, 1], atol=1e-6)                           # the same shift on every obs step
+    # (e) the knockout: the raw token, the absolute twin's actions and cond exactly; the trace's flag
+    assert torch.equal(res['ko']['tok'], res['abs']['tok']) and torch.equal(res['ko']['act'], res['abs']['act'])
+    assert torch.equal(res['ko']['cond'], res['abs']['cond']) and not torch.equal(res['anchor']['cond'], res['abs']['cond'])
+    assert not bool(res['ko']['tr']['ksp11_ee_frame_applied']) and not np.asarray(res['ko']['tr']['ksp11_ee_frame_shift']).any()
+    # (c) the memoised localisation = the un-memoised one (the absolute twin's every non-ksp11 trace key)
+    for k in res['abs']['tr']:
+        if not str(k).startswith('ksp11_'):
+            assert _same(res['anchor']['tr'][k], res['abs']['tr'][k]), k
+    with pytest.raises(ValueError, match="'ee_frame': an ee_frame absolute checkpoint - nothing to knock out"):
+        _direct_cond(eb, prompt, obs, ko='ee_frame')
+
+
+def test_v17_anchor_training_step_diagnostics_and_the_gradient_switch(tmp_path):
+    """brief M15 training (learned_aux, label rows, far rows): the log record carries V17_LOG_KEYS (valid fraction =
+    servo_valid_frac, the mean |shift_xy| > 0) and V17_ORACLE_LOG_KEYS (ee_frame_anchor_err = the median |X_a -
+    X_oracle|_xy recomputed from the label rows, oracle rows > 0), no l_servo* / where_* key, servo_shift_rms 0; the
+    loss is finite and every trainable parameter is reached (DDP); ee_frame_grad off vs on: the same loss (the forward
+    is identical), but on adds an L_diff path through X_a into the correspondence adapter (its gradient differs); the
+    absolute twin's loss differs (the token moved); a pt_jitter config is refused at resolve; the policy refuses a
+    non-zero servo_weight under anchor."""
+    (pa, ea), (pb, eb) = _anchor_pair(tmp_path)[0]
+    cfg, P = _v14aux(tmp_path, servo_point='soft', **V17)
+    losses, ad = {}, {}
+    for name, grad in (('off', 'off'), ('on', 'on')):
+        enc = build(KSP11ObsEncoder, dict(cfg, ee_frame_grad=grad))
+        assert enc.ee_frame_on and enc.ee_frame_grad == (grad == 'on')
+        pol = _policy(enc, dict(total_train_steps=100, servo_weight=0.0, corr_weight=0.0), norm=False)
+        pol.set_normalizer(_scaled_ee_normalizer())
+        batch = _batch14_labels(P, shift_x=0.5)
+        loss, rec, out, kf = _train_step(pol, batch)
+        loss.backward()
+        losses[name] = loss.detach()
+        ad[name] = {n: p.grad.detach().clone() for n, p in enc.named_parameters()
+                    if n.startswith('ksp11_slow.corr.adapter.') and p.grad is not None}
+        assert set(TR.V17_LOG_KEYS) <= set(rec) and set(TR.V17_ORACLE_LOG_KEYS) <= set(rec)
+        assert not [k for k in rec if k.startswith(('l_servo', 'where_'))] and rec['servo_shift_rms'] == 0.0
+        assert rec['ee_frame_valid_frac'] == pytest.approx(rec['servo_valid_frac'], abs=1e-9) and rec['ee_frame_valid_frac'] > 0
+        assert rec['ee_frame_shift_mean'] > 0 and 0.0 <= rec['ee_frame_shift_big_frac'] <= 1.0
+        assert rec['ee_frame_oracle_rows'] > 0 and np.isfinite(rec['ee_frame_anchor_err'])
+        # the oracle error by hand: the label pixel of the active candidate's object -> ee_coords -> corr_to_px ->
+        # backproject_plane at cand_pt[a]'s height; |X_a - X_o|_xy on the valid labelled rows
+        a_e = out['active'].cpu().numpy()
+        cand = np.asarray(out['cand'], np.int64)
+        # kf['corr']['obj'] / ['dst'] are indexed like the explicit candidates (the active index a, as _oracle_point)
+        obj = np.asarray(kf['corr']['obj'], np.int64)[np.maximum(a_e, 0)]
+        dst = np.asarray(kf['corr']['dst'], bool)[np.maximum(a_e, 0)]
+        oi = np.clip(obj, 0, None)
+        lp = np.where(dst[:, None], batch['ksp11_corr_px_dst'].double().numpy()[np.arange(B), oi],
+                      batch['ksp11_corr_px'].double().numpy()[np.arange(B), oi])
+        lv = np.where(dst, batch['ksp11_corr_vis_dst'].numpy()[np.arange(B), oi],
+                      batch['ksp11_corr_vis'].numpy()[np.arange(B), oi]).astype(bool)
+        xn, _ = SP.ee_coords(lp, 224, src=SP.LABEL_FRAME, crop_size=enc.corr_crop, model=enc.corr_model_px)
+        z = np.asarray(kf['cand_pt'], np.float64)[cand[np.maximum(a_e, 0)], 2]
+        pxo = SP.corr_to_px(xn, 224, crop_size=enc.corr_crop, src=enc.corr_camera_size, model=enc.corr_model_px)
+        Xo, oko = SP.backproject_plane(pxo, z, P, ref=batch['obs']['ee_pos'][:, -1].double().numpy())
+        known = (obj >= 0) & (obj < batch['ksp11_corr_px'].shape[1])
+        vm = out['valid'].cpu().numpy() & (a_e >= 0) & known & lv & np.isfinite(xn).all(-1)
+        okp = vm & oko
+        err = np.linalg.norm((out['X'].detach().double().cpu().numpy() - Xo)[:, :2], axis=1)[okp]
+        assert rec['ee_frame_oracle_rows'] == int(vm.sum()) and okp.any()
+        assert rec['ee_frame_anchor_err'] == pytest.approx(float(np.median(err)), abs=1e-6)
+        unused = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+        assert not unused, unused[:5]
+    assert torch.equal(losses['off'], losses['on'])
+    assert ad['off'].keys() == ad['on'].keys() and ad['on']
+    assert any(not torch.equal(ad['off'][n], ad['on'][n]) for n in ad['on'])
+    lb, _, _, _ = _train_step(pb, _batch14_labels(P, shift_x=0.5))
+    la, _, _, _ = _train_step(pa, _batch14_labels(P, shift_x=0.5))
+    assert not torch.equal(la.detach(), lb.detach())
+    with pytest.raises(ValueError, match='pt_jitter'):
+        build(KSP11ObsEncoder, dict(cfg, pt_jitter=0.1))
+    with pytest.raises(ValueError, match='ee_frame anchor'):
+        _policy(build(KSP11ObsEncoder, cfg), dict(total_train_steps=100, servo_weight=1.0))
+
+
+def test_v17_ee_obs_scale_is_the_normalisers_linear_coefficient(tmp_path):
+    """KSP11Policy._ee_obs_scale = normalizer['ee_pos']'s per-dim coefficient (0.5 for x -> 0.5 x + 0.1; 1 for the
+    identity), None (+ a warning) without a fitted field; compute_loss / predict_action hand it to the encoder for the
+    call only."""
+    (pa, ea), _ = _anchor_pair(tmp_path)[0]
+    assert torch.allclose(pa._ee_obs_scale().cpu(), torch.full((3,), 0.5))
+    cfg, _ = _v14aux(tmp_path, servo_point='soft', **V17)
+    pid = _policy(build(KSP11ObsEncoder, cfg), dict(total_train_steps=100, servo_weight=0.0))
+    assert torch.allclose(pid._ee_obs_scale().cpu(), torch.ones(3))
+    pnone = _policy(build(KSP11ObsEncoder, cfg), dict(total_train_steps=100, servo_weight=0.0), norm=False)
+    with pytest.warns(UserWarning, match='ee_frame anchor'):
+        assert pnone._ee_obs_scale() is None
+    seen = []
+    orig = ea._ee_frame
+    ea._ee_frame = lambda st, rec: seen.append(None if ea._ee_scale is None else ea._ee_scale.clone()) or orig(st, rec)
+    prompt, obs = _small_ee(*inputs())
+    pa.eval()
+    ea.current_world_img = worlds(B, 1).float() / 255.0
+    with torch.inference_mode():
+        pa.prompt(prompt)
+        pa.predict_action(dict(obs))
+    del ea._ee_frame
+    assert len(seen) == 1 and torch.allclose(seen[0].cpu(), torch.full((3,), 0.5)) and ea._ee_scale is None
+
+
+def test_v17_p2p_q_matches_the_numpy_twin_with_a_finite_graph():
+    """matcher.p2p_q = keyframes.p2p_q_np (random unit tokens, a -1 query -> a zero row; float32 under a bf16 autocast);
+    the gradient reaches both token sets, finite, and is exactly 0 on the -1 candidate's key tokens; corr_point 'p2p' on
+    it = local5 = p2p_point_np's point / mass."""
+    g = torch.Generator().manual_seed(2)
+    Qn = F.normalize(torch.randn(2, 196, 16, generator=g), dim=-1).requires_grad_(True)
+    Kn = F.normalize(torch.randn(3, 196, 16, generator=g), dim=-1).requires_grad_(True)
+    idx = torch.tensor([5, 190, -1])
+    with torch.autocast(device_type='cpu', dtype=torch.bfloat16):
+        q = p2p_q(Qn, Kn, idx, 0.05)
+    want = KF.p2p_q_np(Qn.detach().double().numpy(), Kn.detach().double().numpy(), idx.numpy(), 0.05)
+    assert q.dtype == torch.float32 and q.shape == (2, 3, 196) and np.allclose(q.detach().numpy(), want, atol=1e-5)
+    x = torch.as_tensor(KF.patch_centres(14), dtype=torch.float32)
+    out = corr_point(q, x, 14, 'p2p')
+    o_np = KF.p2p_point_np(want, KF.patch_centres(14), 14, idx.numpy() >= 0)
+    ok = o_np['valid']
+    assert np.allclose(out['point'].detach().numpy()[ok], o_np['point'][ok], atol=1e-5)
+    assert np.allclose(out['mass'].detach().numpy(), o_np['mass'], atol=1e-5)
+    out['point'][:, :2].sum().backward()
+    assert torch.isfinite(Qn.grad).all() and torch.isfinite(Kn.grad).all() and float(Qn.grad.abs().max()) > 0
+    assert float(Kn.grad[2].abs().max()) == 0.0 and float(Kn.grad[0, 5].abs().max()) > 0
+    assert float(Kn.grad[0, :5].abs().max()) == 0.0                         # only the query patch of a key frame
+
+
+@pytest.mark.parametrize('min_mass', [0.0, 1.0])
+def test_v17_servo_point_p2p_targets_and_validity(tmp_path, min_mass):
+    """servo_point p2p in the encoder (v17 switches, a training step): the active candidate's target = the numpy chain
+    from the step's own tensors - query patches keyframes.p2p_query_idx_np(cand_pt) on the prompt key grid, q' =
+    p2p_q_np(vA['Qn'], the key view's Kn, corr_tau), point = p2p_point_np, -> corr_to_px -> backproject_plane at
+    cand_pt[a]'s height - on every valid row; the validity = the geometry's AND the p2p rule's (p2p_min_mass 1.0: no
+    window ever holds the whole mass -> no valid anchor, the token is the raw one: ee_frame_valid_frac 0); the train log
+    carries servo_cos_far_p2p / servo_pt_err_p2p; servo_pt_mass_mean is the p2p window mass."""
+    cfg, P = _v14aux(tmp_path, servo_point='p2p', p2p_min_mass=min_mass, **V17)
+    enc = build(KSP11ObsEncoder, cfg)
+    pol = _policy(enc, dict(total_train_steps=100, servo_weight=0.0))
+    seen = {}
+    o14 = enc._servo14
+    enc._servo14 = lambda res, kf, **k: seen.update(res=res, kf=kf, out=o14(res, kf, **k)) or seen['out']
+    pol.train()
+    pol.ksp_step.fill_(50)
+    recs = []
+    pol._log = recs.append
+    batch = _batch14_labels(P, shift_x=0.5)
+    torch.manual_seed(3)
+    assert torch.isfinite(pol.compute_loss(batch))
+    del enc._servo14
+    rec = [r for r in recs if 'l_diff' in r][-1]
+    assert {'servo_cos_far_p2p', 'servo_pt_err_p2p'} <= set(rec) and 'servo_pt_mass_mean' in rec
+    out, kf, vA = seen['out'], seen['kf'], seen['res']['views'][0]
+    cv = kf['corr']['views'][0]
+    cand = np.asarray(out['cand'], np.int64)
+    G = int(cv['keys']['grid'])
+    side, off = enc.corr_crop_box
+    idx = KF.p2p_query_idx_np(np.asarray(kf['cand_pt'], np.float64)[cand], enc.corr_camera_P, side, off,
+                              enc.corr_camera_size, enc.corr_model_px, G)
+    qn = KF.p2p_q_np(vA['Qn'].detach().double().numpy(), cv['keys']['Kn'].detach().double().numpy(), idx,
+                     float(enc.ksp11_slow.corr.tau))
+    o = KF.p2p_point_np(qn, KF.patch_centres(G), G, idx >= 0, min_mass)
+    a_e = out['active'].cpu().numpy()
+    a0 = np.maximum(a_e, 0)
+    pt = o['point'][np.arange(B), a0]
+    ok_p = o['valid'][np.arange(B), a0] & (a_e >= 0)
+    z = np.asarray(kf['cand_pt'], np.float64)[cand[a0], 2]
+    px = SP.corr_to_px(np.where(ok_p[:, None], pt, np.nan), 224, crop_size=enc.corr_crop, src=enc.corr_camera_size,
+                       model=enc.corr_model_px)
+    Xw, okw = SP.backproject_plane(px, z, P, ref=batch['obs']['ee_pos'][:, -1].double().numpy())
+    v = out['valid'].cpu().numpy()
+    assert np.array_equal(v, ok_p & okw)
+    X = out['X'].detach().double().cpu().numpy()
+    assert np.allclose(X[v], Xw[v], atol=1e-4)
+    if min_mass >= 1.0:
+        assert not v.any() and rec['ee_frame_valid_frac'] == 0.0 and rec['ee_frame_shift_mean'] is None
+    else:
+        assert v.any() and (idx >= 0).any()
+        mm = o['mass'][np.arange(B), a0]
+        assert rec['servo_pt_mass_mean'] == pytest.approx(float(mm[v].mean()), abs=1e-5)
