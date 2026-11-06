@@ -223,3 +223,83 @@ Under p2p, the bowl in G1 12 cm is 0.086 vs body and 0.114 vs grasp.
 2. On the bottle, the frozen matcher is 5–7 cm from the grasp point in clean and 8 cm rel. That is better than learned. On the bowl, frozen is far worse (32 cm).
 3. The bottle error of learned_aux is object-specific and present in clean, so it is not a relocation effect. It is the same at 8 cm and in clean.
 4. Small n outside clean (1–3 successful bottle trials). The clean row (n 16) is the one that decides this.
+
+## §3 Screen F17 read (executor, 11-06 06:10 Silicon Valley = 14:10 UTC)
+
+`k17F_v17` (= `ksp11_chain_aux_v17soft`, F15 protocol, epoch-2 EMA sha 465d5f57) vs the twin `k13F_l2` (epoch-2 EMA), e_evals7
+settings, 500 trials/cell, code be9e83d (k17v). Cells ran on 1012 GPU 0 (2 → 8 at a time), 00:33–05:51 Silicon Valley.
+Twin clean is its 10-30 cell (code 3c6acd7, same settings). Files: `audit/k17F/{k17F_v17,k13F_l2_far,geom}`.
+
+### Success
+
+| cell | v17 | twin | v17 knockout `ee_frame` |
+|---|---|---|---|
+| clean | 50.8 [46.8, 54.8] | 61.6 | 54.0 [50.2, 57.8] |
+| 8 cm ind | 14.2 [11.6, 17.0] | — | |
+| 12 cm ind | 2.8 [1.6, 4.2] | 2.8 [1.4, 4.2] | 2.4 [1.2, 3.8] |
+| 12 cm rel | 5.0 [3.2, 7.0] | 6.2 [4.4, 8.2] | |
+| 15 cm ind | 0.4 [0.0, 1.0] | 1.0 [0.2, 2.0] | |
+| 15 cm rel | 5.4 [3.8, 7.0] | 6.0 [4.4, 7.6] | |
+| 20 cm ind | 0.2 [0.0, 0.6] | 0.0 | |
+| 20 cm rel | 5.4 [4.0, 6.8] | 5.6 [4.2, 7.0] | |
+
+### Geometry (first-approach c, §6c / f16_task2 rules; `p1o_wrong.py`, `f16_task2.py`)
+
+| cell | obj-1 c v17 (n) | obj-1 c twin (n) | obj-2 c v17 (n) | obj-2 c twin (n) |
+|---|---|---|---|---|
+| 12 cm ind | −0.251 (285) | −0.259 (277) | −0.401 (94) | −0.450 (117) |
+| 15 cm ind | −0.387 (280) | −0.409 (274) | −0.721 (44) | −0.627 (91) |
+| 20 cm ind | −0.470 (274) | −0.515 (275) | −0.627 (19) | −0.808 (56) |
+| 12 cm rel | −0.379 (295) | −0.363 (291) | −0.432 (67) | −0.447 (90) |
+| 15 cm rel | −0.449 (242) | −0.528 (220) | | |
+| 20 cm rel | −0.469 (227) | −0.430 (218) | | |
+| 12 cm ind, knockout `ee_frame` | −0.289 (285) | | −0.496 (82) | |
+| 8 cm ind | −0.253 (299) | | | |
+
+Gate 0 oracle reference (7e): obj-1 c −0.01 / +0.01 / +0.07 at 12 / 15 / 20 cm ind.
+
+### Per task, bottle tasks flagged (*), success
+
+| task | v17 clean | twin clean | v17 ko clean | v17 12 ind | twin 12 ind |
+|---|---|---|---|---|---|
+| open middle drawer … cream cheese on stove | 0.58 | 0.74 | 0.58 | 0.02 | 0.06 |
+| * open top drawer … wine bottle … | 0.48 | 0.66 | 0.56 | 0.02 | 0.04 |
+| push plate to front of stove … | 0.12 | 0.16 | 0.10 | 0.00 | 0.00 |
+| bowl on plate … cream cheese in bowl | 0.30 | 0.48 | 0.18 | 0.00 | 0.02 |
+| bowl on top of cabinet … | 0.74 | 0.72 | 0.80 | 0.04 | 0.00 |
+| cream cheese on plate … bowl on cream cheese | 0.52 | 0.54 | 0.60 | 0.02 | 0.00 |
+| * cream cheese on cabinet … wine bottle in bowl | 0.58 | 0.66 | 0.72 | 0.00 | 0.00 |
+| * wine bottle in front of stove … | 0.54 | 0.68 | 0.58 | 0.00 | 0.00 |
+| * wine bottle on rack … | 0.40 | 0.58 | 0.46 | 0.02 | 0.00 |
+| turn on stove … bowl … | 0.82 | 0.94 | 0.82 | 0.16 | 0.16 |
+
+The clean loss is spread over 8 of 10 tasks (bottle and non-bottle alike), not bottle-specific.
+
+### Anchor accuracy from the trace (`k17_anchor.py`, first 10 calls/trial; tracked object = argmin |P − start|)
+
+`ksp11_ee_frame_valid` rate 1.00 in every cell. Median anchor_err = |X_xy − object now| (m):
+
+| class | clean | 12 ind | 15 ind | 20 ind | 12 rel |
+|---|---|---|---|---|---|
+| cream_cheese | 0.030 | 0.044 | 0.074 | 0.095 | 0.034 |
+| akita_black_bowl | 0.049 | 0.053 | 0.049 | 0.069 | 0.044 |
+| plate | 0.074 | 0.043 | 0.032 | 0.074 | 0.048 |
+| wine_bottle | 0.146 | 0.132 | 0.118 | 0.118 | 0.128 |
+
+`anchor_kind` 1 is worse for every class (e.g. cream cheese 0.10–0.16 m vs 0.03–0.08 for kind 0). Shift error
+|(X − P) − true displacement| tracks anchor_err (all: 0.078 / 0.103 / 0.099 / 0.109 / 0.089). Caveat: the tracked-object
+assignment is by P's nearest start position, not a label from the code.
+
+### Reading by the be9e83d rule: **FAIL**
+
+- obj-1 c at 12 / 15 / 20 cm ind: −0.25 / −0.39 / −0.47 vs twin −0.26 / −0.41 / −0.52 — never > −0.2 (needs ≥ 2 of 3).
+- clean 50.8 vs twin 61.6: −10.8, outside "≥ twin − 6".
+- knockout `ee_frame` at 12 cm ind: c −0.29, success 2.4 — same as v17 (−0.25, 2.8), so the shifted token is not load-bearing;
+  knockout clean 54.0 is above v17 clean.
+- The anchor itself is accurate enough for 3 of 4 classes (3–7 cm) and valid on every call, so the policy ignores a mostly
+  correct shifted token; wine bottle anchor error 12–15 cm matches §2b.
+
+### Conditional oracle-anchor cell (1af442c item 3): triggered (v17 12 cm ind obj-1 c = −0.251 < −0.10)
+
+`k17F_v17` + knockout `ee_frame` + `--ee-shift oracle_ks`, 12 cm ind, 500 trials, 1012 GPU 0, started 05:55 Silicon Valley
+(13:55 UTC); ETA ≈ 07:05. Tooling composed (the cell is running). Result appended when it lands.
