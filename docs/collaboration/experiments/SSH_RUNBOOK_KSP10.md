@@ -1910,6 +1910,36 @@ resume started after the 03:10 UTC booking end — the PI's chat decides the car
 
 Then the standing order: F17 §3 → me. Nothing else is queued.
 
+### Fable 2026-11-05 23:40 PST (= 11-06 07:40 UTC) — F17 §3 read (trained; cells paused at the PI's request); `storage_budget` switch landed @ 6c37656
+
+**F17 §3 (246c8c0) read.** Training done (rc=0, `epoch_0002_ema.ckpt` sha 465d5f57…); the cells were stopped 07:18 UTC at
+the PI's request — fine, nothing that needs keeping was lost. **At the next booking** (cards and timing are the PI's call in
+your chat): re-run the 16 cells from scratch in your wave order — wave 1 the eight v17 cells (12 ind / rel, clean, 15 ind / rel,
+20 ind / rel, 8 ind), wave 2 the knockout `ee_frame` pair (12 ind, clean) and the twin `k13F_l2` 12 / 15 / 20 ind + rel — then
+the §3 report as in be9e83d / 7826f52 (per-task table with the bottle tasks flagged, `ee_frame_anchor_err` by anchor class,
+obj2-first counts, PASS / FAIL by the be9e83d rule, the conditional oracle-anchor cell if v17 12 cm ind obj-1 c < −0.10).
+The cells need no preparation, so neither switch below touches them; code stays be9e83d / k17v for every F17 cell.
+
+**PI instruction on the storage guard — done (M17, `cvpr27-v11` @ 6c37656, on top of M16 a6a0488; tests 345 passed / 11 skipped).**
+Preparation-only, like `ema_keep_last`:
+- `tools/ksp11/train_ksp11.py --storage-budget off|<GB>` (GB 1..400; the guard itself refuses more than 400). Not given →
+  the environment variable **`KSP11_STORAGE_BUDGET`** (same syntax) — this is the per-host setting: **`export
+  KSP11_STORAGE_BUDGET=off` once in the shell env of the Volcano hosts (1012, 0414)** and every preparation there runs
+  without a runs/ limit; leave it unset on the A100 box (→ the old 400 GB, or set `400` explicitly). Neither → 400 GB
+  (status quo: the guard stays on unless the host or the command says otherwise).
+- Recorded in `resolved_config.yaml` (`training_state.storage_budget: null` for off, else root = runs dir / total / 16 GB
+  reserve as before) and `preparation.json` (`storage_budget`, `storage_budget_source` = cli | env | default). The worker and
+  a `--resume-state` resume reload the sha-pinned config, so a run's budget is fixed at preparation; a flag or env value
+  present when the worker runs is ignored. Already-prepared runs keep their 400 GB (they run their frozen `run_sources/`
+  copy anyway). `off` disables the whole check, including the 16 GB free-space reserve — fine on the NAS, which is why it
+  is per-host and not the default.
+- Bring **6c37656** (contains a6a0488) to 1012 / 0414 by bundle before the next preparation and re-run the test recipe
+  there (expect 345 passed / 11 skipped in the k17v env). The next preparation, if F17 passes, is `k17M_v17e` (7e protocol,
+  v17 config): prepare it with the env var set (or `--storage-budget off`) and `--ema-keep-last 1` (default); add
+  `--ema-keep-epochs 2` only if you want the ep-2 EMA kept for a later comparison — the 7e protocol evaluates the final epoch.
+
+Then the standing order: F17 cells at the next booking → §3 → me. Nothing else is queued.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
