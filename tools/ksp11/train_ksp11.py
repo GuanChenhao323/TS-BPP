@@ -20,6 +20,11 @@ M16 EMA keep: --ema-keep-last N|all (default 1) and --ema-keep-epochs E1,E2 (def
 cfg.ksp11_ema_keep_last / cfg.ksp11_ema_keep_epochs in resolved_config.yaml (+ preparation.json). The worker (and a
 --resume-state resume) reloads that sha-pinned file, so the prepared values apply after a resume too; the flags given to
 --worker are ignored. Both keys are part of the epoch_resume configuration identity (fixed for the life of a run).
+M17 storage budget: --storage-budget off|GB (1..400), else $KSP11_STORAGE_BUDGET (same syntax; the per-host setting,
+e.g. off on the Volcano NAS hosts), else 400 (default: the guard stays on) is a PREPARATION setting ->
+cfg.training_state.storage_budget (None for off = no tsbpp.epoch_resume.check_state_storage_budget check; else
+root=runs dir, total=GB*1e9, reserve=16 GB) + preparation.json storage_budget / storage_budget_source. The worker (and a
+--resume-state resume) reloads the sha-pinned resolved_config.yaml, so the prepared budget holds for the run's life.
 
 Usage (preparation, CPU):
   python tools/ksp11/train_ksp11.py --config ksp11_chain --suite chain --out RUN_DIR \
@@ -66,6 +71,9 @@ KSP11_WORKSPACE = 'ksp11.workspace.KSP11TrainPolicyWorkspace'
 KSP11_POLICY = 'ksp11.policy.KSP11Policy'
 KSP11_ENCODER = 'ksp11.policy.KSP11ObsEncoder'
 WEIGHTS_ENV = 'KSP11_SPATIAL_WEIGHTS'
+STORAGE_BUDGET_ENV = 'KSP11_STORAGE_BUDGET'
+STORAGE_BUDGET_DEFAULT_GB = 400
+STORAGE_BUDGET_RESERVE_BYTES = 16_000_000_000
 # = ksp11.spatial.WEIGHT_FILES (that module imports torch; the launcher must not)
 WEIGHT_FILES = ('model.safetensors', 'pytorch_model.bin', 'open_clip_pytorch_model.bin')
 BACKBONE_FAMILY = dict(dinov3_b16='dinov3', dinov2_b14='dinov2')
@@ -344,9 +352,12 @@ def prepare(args):
         ema_keep_epochs = list(getattr(args, 'ema_keep_epochs', None) or [])
         cfg.ksp11_ema_keep_last = ema_keep_last
         cfg.ksp11_ema_keep_epochs = ema_keep_epochs
+        # M17: per-host / CLI storage budget (runs dir only; datasets on the NAS exceed 400 GB); 'off' -> None = no check
+        storage_budget_spec, storage_budget_source = resolve_storage_budget(
+            getattr(args, 'storage_budget', None), os.environ.get(STORAGE_BUDGET_ENV))
         cfg.training_state = dict(from_state=None, stop_after_epoch=args.stop_after_epoch, save_every=1,
-            save_final=True, keep_last=1, storage_budget=dict(root=str(args.out.parent),   # runs dir only (datasets on the NAS exceed 400 GB)
-                total_bytes=400_000_000_000, reserve_bytes=16_000_000_000),
+            save_final=True, keep_last=1,
+            storage_budget=storage_budget_entry(storage_budget_spec, args.out.parent),
             protocol=dict(selection_sha256=hashlib.sha256(json.dumps(selected, sort_keys=True, default=str).encode()).hexdigest(),
                           causal_sidecar_sha256=selected['causal_sidecar_sha256'],
                           official_config_tree_sha256=official.provenance['config_tree_sha256'],
@@ -393,6 +404,7 @@ def prepare(args):
         init_checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None,
         spatial_weights=weights or None, labels=labels or None, corr_camera=camera or None,
         ema_keep_last=ema_keep_last, ema_keep_epochs=ema_keep_epochs,
+        storage_budget=storage_budget_spec, storage_budget_source=storage_budget_source,
         task_count=len(selected['task_uids']),
         notes=['From the Stage 0 run (ksp11_bpp_regression: from scratch); R1 low-data protocol, official '
                'epochs/optimizer/seed', 'Checkpoint selection: per-epoch EMA, offline by unseen_test_mean_score',
@@ -437,6 +449,39 @@ def parse_ema_keep_epochs(value):
     return sorted(set(out))
 
 
+def parse_storage_budget(value):
+    """--storage-budget / $KSP11_STORAGE_BUDGET: 'off' (any case) -> 'off'; else an int of GB in 1..400 (the guard
+    itself refuses a limit above 400 GB, so it is refused here at preparation time)."""
+    s = str(value).strip()
+    if s.lower() == 'off':
+        return 'off'
+    try:
+        n = int(s)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"storage budget must be 'off' or an int of GB in 1..400, got {value!r}") from None
+    if not 1 <= n <= STORAGE_BUDGET_DEFAULT_GB:
+        raise argparse.ArgumentTypeError(f"storage budget must be 'off' or an int of GB in 1..400, got {value!r}")
+    return n
+
+
+def resolve_storage_budget(cli_value, env_value):
+    """-> (spec, source): the CLI value (already parsed or raw) -> 'cli'; else a non-empty $KSP11_STORAGE_BUDGET -> 'env';
+    else 400 -> 'default'. An invalid env (or raw CLI) value raises argparse.ArgumentTypeError."""
+    if cli_value is not None:
+        return parse_storage_budget(cli_value), 'cli'
+    if env_value is not None and str(env_value).strip():
+        return parse_storage_budget(env_value), 'env'
+    return STORAGE_BUDGET_DEFAULT_GB, 'default'
+
+
+def storage_budget_entry(spec, runs_root):
+    """cfg.training_state.storage_budget for a resolved spec: None for 'off' (check_state_storage_budget skips), else
+    the runs-dir budget of spec GB with the 16 GB reserve."""
+    if spec == 'off':
+        return None
+    return dict(root=str(runs_root), total_bytes=int(spec) * 1_000_000_000, reserve_bytes=STORAGE_BUDGET_RESERVE_BYTES)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--out', type=Path, required=True)
@@ -473,6 +518,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--ema-keep-epochs', type=parse_ema_keep_epochs, default='',
                         help='M16 (preparation only): comma-separated epochs whose EMA is always kept (e.g. 2,7) -> '
                              'cfg.ksp11_ema_keep_epochs')
+    parser.add_argument('--storage-budget', type=parse_storage_budget, default=None,
+                        help=f"M17 (preparation only): runs-dir budget for the complete-state save, 'off' or GB in "
+                             f"1..400 (default: ${STORAGE_BUDGET_ENV}, else {STORAGE_BUDGET_DEFAULT_GB}) -> "
+                             'cfg.training_state.storage_budget')
     return parser
 
 
