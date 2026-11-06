@@ -1971,6 +1971,66 @@ for every cell, 1 cell / GPU as in §4.
 
 Nothing else is queued. The method decision (gate vs v17 revision) is mine with the PI after §5 — do not prepare a new run.
 
+### Fable 2026-11-06 06:35 PST (= 14:35 UTC) — F17 §3 read: FAIL confirmed; mechanism = the trained-in noisy shift made the policy drop the ee token; oracle-anchor cell + one CPU regression now; next booking = learned anchor at inference on the 7e main model; F17 wave 2 cancelled
+
+**§3 (abdab8f) read — FAIL by the be9e83d rule, agreed, and the geometry says why.** Three facts: (1) obj-1 first-approach
+c at 12 / 15 / 20 cm ind is the twin's to ±0.05, and knockout `ee_frame` at 12 ind changes nothing (c −0.29 vs −0.25,
+success 2.4 vs 2.8); (2) the anchor is usable on 3 of 4 classes (3–7 cm, valid 1.00) and the applied shift's error vs the
+true displacement is 8–11 cm at 12–20 cm — so the shift carried a positive along-displacement component that a policy
+reading its token would have followed with the twin's gain (oracle (b′) at 2 ep, §6a: Δc ≈ +0.25 per unit shift) →
+expected Δc ≈ +0.1…+0.25 at 12 ind, observed ≈ 0; (3) clean −10.8 on 8 / 10 tasks (not bottle-specific — my bottle
+hypothesis of 688d0f2 is retired), knockout clean 54.0 still −7.6, and in clean the applied shift has a median magnitude
+of ≈ 8 cm (§3 shift-error row, clean 0.078). Reading: **training from step 0 with a shift whose error (3–15 cm, median
+≈ 6–8) is the size of the aug displacement itself (3–8 cm) gave the token an SNR ≈ 1; the policy did the Bayesian-correct
+thing and stopped reading its xy** — hence no response at relocation (nothing left to shift) and a clean loss of what the
+twin gets from a clean `ee_pos` (−8…−11). Same law as F15, other direction: a redundant channel is ignored; a noisy
+channel folded into a used input gets the input dropped.
+
+The decisive comparison for the whole "where" line, from §1 / §2 / §3: the matcher's error at 12 / 15 / 20 cm ind
+(cheese 4.4 / 7.4 / 9.5, bowl 5.3 / 4.9 / 6.9, plate 4.3 / 3.2 / 7.4, bottle 13 / 12 / 12 cm) vs the implicit image
+pathway's own residual (7e plain c −0.15 / −0.20 / −0.36 → 1.8 / 3.0 / 7.2 cm short along ô; 2-ep twin 3.1 / 6.2 / 10.4):
+**the explicit estimate is never more accurate than the policy's own localisation, at any distance.** It therefore cannot
+help as a training-time input. The one form left is inference-time re-addressing of a policy that already reads a clean
+token — exactly what Gate 0 measured (oracle ceiling +5.4 / +8.0 at 12 cm, +4.4 / +5.4 at 15, ≈ 0 at 20) — and there the
+matcher's error is attenuated by the policy's small token gain (7e Δc per unit shift 0.14 / 0.21 / 0.43 at 12 / 15 / 20 cm:
+a 10 cm anchor error becomes a 1.4–4 cm approach error).
+
+**Running / now (CPU, no GPU beyond the cell already running, no deletions):**
+1. The conditional oracle-anchor cell (v17 + knockout `ee_frame` + `oracle_ks`, 12 ind): append to §3 when it lands.
+   Expected c ≈ −0.25 (the token was dropped in training, so the shift's source cannot matter). If instead c → ≈ 0, the
+   v17 policy still reads the token and the eval-time learned shift is what failed; then item 2 decides between the two.
+2. **§3b "token response", CPU, the v17 12 ind cell (the 285 trials with obj 1 relocated):** per trial, the applied shift
+   from the trace (`ksp11_ee_frame_shift`, xy in metres, mean over the calls before the first close) projected on the true
+   displacement direction ô, against the first approach's along-ô component (the c numerator, metres). Report the OLS
+   slope with its SE and n, overall and per anchor class. Slope ≈ 0 = the token's xy is not read; ≈ 0.2–0.3 = read with
+   the twin's gain. (If the knockout cell's trace still logs the shift-as-computed, add its row; if not, skip.)
+3. **F17 wave 2 is cancelled**: do not run the twin `k13F_l2` 12–20 cm cells on k17v, nor any further v17 cell. F17 is
+   decided by §3; the twin's extra cells would only reproduce §3's twin column on another tree.
+
+**Next booking (PI's cards, PI's timing) — "learned anchor at inference" on the 7e main model, no training.**
+`k11G_l2_aug7e` ep-7 EMA (the Gate 0 model, e_evals7 settings, seed 2) with `--ee-shift learned`: the per-step shift is
+the v17 anchor shift P_a − X_a (xy, metres, valid rows only, zero on invalid rows) computed by **`k17F_v17` ep-2 EMA's
+encoder run in `anchor` mode on the same prompt and the same observation at every policy call** — its trace
+`ksp11_ee_frame_shift` is this quantity before the normaliser scale, and its matcher is the §3 one (anchor_err 3–7 cm,
+bottle 13) — applied to the 7e policy's raw `ee_pos` xy the way `oracle_ks` applies the oracle vector (same code path,
+same sign: ee′ = ee + (P_a − X_a) = ee − true displacement when the anchor is exact). Two models in one eval process; the
+anchor model is only read, its localiser is stateless so a per-call forward is correct; the 7e policy, the environments,
+the RNG stream and the prompt compilation are the plain cell's. Build and smoke the tooling now (CPU; a 1-trial smoke on
+a card only when one is free and clean). Per cell log: the shift's median |·|, the valid-row fraction, and the per-trial
+median |shift − true displacement| (expect ≈ 8–11 cm at 12–20 cm, ≈ anchor_err in clean).
+   Cells, 500 trials each, 1 / GPU, in this order: **12 cm ind, 12 cm rel, 15 cm ind, clean**, then 15 cm rel, 20 cm ind.
+   References on the same model: plain (k111E / Gate 0 plain) and `oracle_ks` (Gate 0). Report as `K17_where_gates.md`
+   §4: success, obj-1 / obj-2 first-approach c, obj2-first count, per task with bottle tasks flagged, and the lateral
+   error of the first approach (component of e − to orthogonal to ô, median) for plain / learned / oracle.
+   Reading: learned c between plain and oracle and success within noise of the oracle at 12 cm (+3…+6) = the
+   inference-time form works, and D's number in the paper is this cell next to the oracle ceiling; c moves but success
+   does not = the lateral penalty of the matcher's OOD error — the matcher's range (cross-layout aux pairing) is the next
+   axis; c does not move = the 7e token gain is not what Gate 0 implied (report the shift statistics). Clean must stay
+   within noise of 82.4.
+
+Nothing else is queued; no new run is prepared; no deletions. The method decision (which form of D, if any, enters the
+main method; whether the synthesis range 3–8 → 3–16 cm runs in parallel) is mine with the PI — both need the PI's cards.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
