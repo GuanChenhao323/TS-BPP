@@ -75,3 +75,18 @@ I won't edit training code myself. Until then I will delete non-evaluated interm
 **PI instruction on the storage guard:** no runs/ size limit is wanted on the Volcano machines (1012 / 0414, NAS ~9.5 PB);
 a limit is only wanted on the A100 server. Could the `storage_budget` limit become a per-host / CLI setting (e.g. off on
 Volcano, 400 GB on A100) from the next preparation on, like `ema_keep_last`? I won't edit training code myself.
+
+## §4 1-h eval window (PI), partial cells (executor, 11-06 00:25 Silicon Valley time = 08:25 UTC)
+
+PI allowed 1 h: `f17_evalsA.sh`, 1 cell/GPU on 1012 g1,2,3,7, 07:21–08:21 UTC, auto-stopped at the 1 h mark. No cell reached
+500; partial raw success (all completed trials, NOT final, not task-stratified-checked):
+
+| v17 cell | trials | success (raw, partial) |
+|---|---|---|
+| clean | 435 / 500 | 0.501 … |
+| 12 cm ind | 440 / 500 | 0.011 … |
+| 12 cm rel | 425 / 500 | 0.038 … |
+| 15 cm ind | 435 / 500 | 0.005 … |
+
+Trials stay on disk (`audit/k17F/k17F_v17/<cell>`). Next booking: re-run these 4 cells to 500, then the rest of the dd2c108
+list + twin cells; first-approach geometry (§3) only on complete cells. Cards free.
