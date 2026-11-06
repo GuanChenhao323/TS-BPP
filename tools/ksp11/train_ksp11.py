@@ -16,6 +16,10 @@ else the yaml's corr_camera against the working directory -> its absolute path i
 preparation.json and the training-state protocol (tools/ksp11/labels.py camera --root LABELS --out FILE writes it).
 v13 (ksp11_chain_aux_v13 / _R0): the camera is pinned whenever the encoder needs the end effector (readout_offset on OR
 servo_residual on); the v13 yamls keep readout_offset off and ship the same relative placeholder.
+M16 EMA keep: --ema-keep-last N|all (default 1) and --ema-keep-epochs E1,E2 (default none) are PREPARATION flags ->
+cfg.ksp11_ema_keep_last / cfg.ksp11_ema_keep_epochs in resolved_config.yaml (+ preparation.json). The worker (and a
+--resume-state resume) reloads that sha-pinned file, so the prepared values apply after a resume too; the flags given to
+--worker are ignored. Both keys are part of the epoch_resume configuration identity (fixed for the life of a run).
 
 Usage (preparation, CPU):
   python tools/ksp11/train_ksp11.py --config ksp11_chain --suite chain --out RUN_DIR \
@@ -335,6 +339,11 @@ def prepare(args):
         cfg.ksp9_data = data9
         cfg.ksp9_init = dict(checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None)
         cfg.ksp9_save_epoch_ema = True
+        # M16: prune the older per-epoch EMA files once the newest is written (ksp11.workspace.prune_epoch_ema)
+        ema_keep_last = getattr(args, 'ema_keep_last', 1)
+        ema_keep_epochs = list(getattr(args, 'ema_keep_epochs', None) or [])
+        cfg.ksp11_ema_keep_last = ema_keep_last
+        cfg.ksp11_ema_keep_epochs = ema_keep_epochs
         cfg.training_state = dict(from_state=None, stop_after_epoch=args.stop_after_epoch, save_every=1,
             save_final=True, keep_last=1, storage_budget=dict(root=str(args.out.parent),   # runs dir only (datasets on the NAS exceed 400 GB)
                 total_bytes=400_000_000_000, reserve_bytes=16_000_000_000),
@@ -383,6 +392,7 @@ def prepare(args):
         lr=float(cfg.optimizer.lr), seed=args.seed, encoder=encoder, train=train, data=run['data'],
         init_checkpoint=str(args.init_checkpoint) if args.init_checkpoint else None,
         spatial_weights=weights or None, labels=labels or None, corr_camera=camera or None,
+        ema_keep_last=ema_keep_last, ema_keep_epochs=ema_keep_epochs,
         task_count=len(selected['task_uids']),
         notes=['From the Stage 0 run (ksp11_bpp_regression: from scratch); R1 low-data protocol, official '
                'epochs/optimizer/seed', 'Checkpoint selection: per-epoch EMA, offline by unseen_test_mean_score',
@@ -394,6 +404,37 @@ def prepare(args):
                           **({'aug': dict(counts=aug['counts'], n_aug_episodes=aug['n_aug_episodes'],
                                           aug_query_frac=aug['aug_query_frac'],
                                           aug_prompt_frac=aug['aug_prompt_frac'])} if aug else {})), indent=2))
+
+
+def parse_ema_keep_last(value):
+    """--ema-keep-last: a positive int, or 'all' -> None (keep every per-epoch EMA, the pre-M16 behaviour)."""
+    s = str(value).strip().lower()
+    if s == 'all':
+        return None
+    try:
+        n = int(s)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"--ema-keep-last must be a positive int or 'all', got {value!r}") from None
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"--ema-keep-last must be a positive int or 'all', got {value!r}")
+    return n
+
+
+def parse_ema_keep_epochs(value):
+    """--ema-keep-epochs: comma-separated epoch numbers always kept ('2,7' -> [2, 7]; '' -> [])."""
+    out = []
+    for part in str(value or '').split(','):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            n = int(part)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f'--ema-keep-epochs must be comma-separated ints, got {value!r}') from None
+        if n < 0:
+            raise argparse.ArgumentTypeError(f'--ema-keep-epochs: negative epoch {n}')
+        out.append(n)
+    return sorted(set(out))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -426,6 +467,12 @@ def build_parser() -> argparse.ArgumentParser:
                              '--root LABELS --out FILE) -> encoder corr_camera (absolute path + sha256 pinned); default: '
                              "the yaml's corr_camera against the working directory")
     _aug.add_aug_arguments(parser, labels=True)   # EXEC-FIX aug plumbing (Fable 2026-10-20 b)
+    parser.add_argument('--ema-keep-last', type=parse_ema_keep_last, default='1',
+                        help="M16 (preparation only): keep the N newest per-epoch EMA checkpoints, prune the older ones "
+                             "once the newest is written; 'all' keeps every epoch (default 1) -> cfg.ksp11_ema_keep_last")
+    parser.add_argument('--ema-keep-epochs', type=parse_ema_keep_epochs, default='',
+                        help='M16 (preparation only): comma-separated epochs whose EMA is always kept (e.g. 2,7) -> '
+                             'cfg.ksp11_ema_keep_epochs')
     return parser
 
 

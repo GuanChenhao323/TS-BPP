@@ -13,6 +13,10 @@ Data config (KSP11Dataset.data_config, set in run()): ksp9.data.DEFAULT_DATA9 up
 'ksp11' = ksp11.data.ksp11_data_entry of the resolved encoder config (cfg.model.obs_encoder.ksp11: kf_grip_delta,
 kf_random, kf_wrist, world_key, wrist_key, n_kf_max, slow; v11.1b kf_event_rule, kf_grip_open_frac, kf_grip_min_dwell,
 corr_rest_window, corr_rest_eps) - one source of truth for the event detection the encoder's candidate builder expects.
+
+EMA keep (M16, storage hygiene, no method change): after ksp9 has written checkpoints/epoch_XXXX_ema.ckpt, the main
+process prunes the older per-epoch EMA files (prune_epoch_ema) when cfg.ksp11_ema_keep_last is not None, keeping the
+cfg.ksp11_ema_keep_last newest epochs plus cfg.ksp11_ema_keep_epochs; receipt checkpoints/ema_prune_receipt.json.
 """
 
 from __future__ import annotations
@@ -68,6 +72,64 @@ def warm_start_ksp11(policy, checkpoint) -> dict:
                 source_stage=OmegaConf.select(payload['cfg'], 'model.ksp9_train.stage', default=None))
 
 
+EMA_NAME_PATTERN = r'epoch_(\d{4})_ema\.ckpt'
+EMA_PRUNE_RECEIPT = 'ema_prune_receipt.json'
+
+
+def prune_epoch_ema(checkpoints_dir, *, newest_epoch, keep_last, keep_epochs=()) -> dict:
+    """M16 storage hygiene: delete the older per-epoch EMA checkpoints of checkpoints_dir once the newest is written.
+
+    Only files named exactly epoch_NNNN_ema.ckpt directly in checkpoints_dir are considered (never .tmp<pid> partials,
+    latest.ckpt, training_state/ or anything outside the directory). Safety gate: epoch_{newest_epoch:04d}_ema.ckpt must
+    exist with size > 0, else nothing is deleted (reason 'newest EMA missing'). keep_last None = keep all (no-op);
+    an int >= 1 keeps the keep_last highest epoch numbers; keep_epochs are always kept, and so is newest_epoch itself.
+    The receipt checkpoints_dir/ema_prune_receipt.json is (over)written on EVERY call, including the keep_last None
+    no-op and the safety-gate refusal; the returned dict is the receipt."""
+    import datetime
+    import json
+    import re
+    from pathlib import Path
+
+    if keep_last is not None and (isinstance(keep_last, bool) or not isinstance(keep_last, int) or keep_last < 1):
+        raise ValueError(f'keep_last must be None or an int >= 1, got {keep_last!r}')
+    keep_epochs = list(keep_epochs or ())
+    for e in keep_epochs:
+        if isinstance(e, bool) or not isinstance(e, int):
+            raise ValueError(f'keep_epochs must be ints, got {e!r}')
+    if isinstance(newest_epoch, bool) or not isinstance(newest_epoch, int):
+        raise ValueError(f'newest_epoch must be an int, got {newest_epoch!r}')
+    keep_epochs = sorted(set(keep_epochs))
+    d = Path(checkpoints_dir)
+    pattern = re.compile(EMA_NAME_PATTERN)
+    present = {}
+    if d.is_dir():
+        for p in d.iterdir():
+            m = pattern.fullmatch(p.name)
+            if m and p.is_file() and not p.is_symlink():
+                present[int(m.group(1))] = p
+    newest = d / f'epoch_{int(newest_epoch):04d}_ema.ckpt'
+    deleted, reason = [], None
+    if keep_last is None:
+        kept, reason = sorted(present), 'keep_last None: keep all'
+    elif not (newest.is_file() and newest.stat().st_size > 0):
+        kept, reason = sorted(present), 'newest EMA missing'
+    else:
+        keep = set(sorted(present, reverse=True)[:keep_last]) | set(keep_epochs) | {int(newest_epoch)}
+        kept = sorted(e for e in present if e in keep)
+        for e in sorted(present):
+            if e not in keep:
+                present[e].unlink()
+                deleted.append(e)
+    receipt = dict(newest_epoch=int(newest_epoch), keep_last=keep_last, keep_epochs=keep_epochs, kept=kept,
+                   deleted=deleted, reason=reason,
+                   utc=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'))
+    if d.is_dir():
+        tmp = d / (EMA_PRUNE_RECEIPT + '.tmp')
+        tmp.write_text(json.dumps(receipt, indent=2) + '\n')
+        tmp.replace(d / EMA_PRUNE_RECEIPT)
+    return receipt
+
+
 def data_config(cfg) -> dict:
     """KSP11Dataset.data_config of a run config (see the module docstring)."""
     data = dict(DEFAULT_DATA9)
@@ -94,6 +156,25 @@ class KSP11TrainPolicyWorkspace(KSP9TrainPolicyWorkspace):
         if init and not OmegaConf.select(cfg, 'training_state.from_state'):
             self.ksp_warm_start_report = warm_start_ksp11(self.model, init)
 
+    def on_training_epoch_end(self, *, accelerator, ema_model, checkpoint_managers):
+        """ksp9's per-epoch EMA save, then (M16, cfg.ksp11_ema_keep_last not None, main process only) prune_epoch_ema
+        on checkpoints/. Pruning never fails training: any exception is logged as a warning. No barrier: the other
+        ranks never read the EMA files."""
+        stop = super().on_training_epoch_end(accelerator=accelerator, ema_model=ema_model,
+                                             checkpoint_managers=checkpoint_managers)
+        keep_last = OmegaConf.select(self.cfg, 'ksp11_ema_keep_last', default=None)
+        if (accelerator.is_main_process and bool(OmegaConf.select(self.cfg, 'ksp9_save_epoch_ema', default=True))
+                and keep_last is not None):
+            try:
+                from pathlib import Path
+                keep_epochs = OmegaConf.select(self.cfg, 'ksp11_ema_keep_epochs', default=[]) or []
+                prune_epoch_ema(Path(self.output_dir) / 'checkpoints', newest_epoch=int(self.epoch),
+                                keep_last=int(keep_last), keep_epochs=[int(e) for e in keep_epochs])
+            except Exception as exc:                   # noqa: BLE001 - storage hygiene must never stop training
+                import logging
+                logging.getLogger(__name__).warning('ksp11 EMA prune failed (training continues): %r', exc)
+        return stop
+
     def run(self):
         import os
         from .data import KSP11Dataset                  # ksp11.data (the v11 batches)
@@ -114,4 +195,4 @@ class KSP11TrainPolicyWorkspace(KSP9TrainPolicyWorkspace):
                 policy.remove_profile_hooks()
 
 
-__all__ = ['KSP11TrainPolicyWorkspace', 'warm_start_ksp11', 'data_config']
+__all__ = ['KSP11TrainPolicyWorkspace', 'warm_start_ksp11', 'data_config', 'prune_epoch_ema']
