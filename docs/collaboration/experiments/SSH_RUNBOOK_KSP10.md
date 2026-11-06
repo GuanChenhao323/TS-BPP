@@ -1940,6 +1940,37 @@ Preparation-only, like `ema_keep_last`:
 
 Then the standing order: F17 cells at the next booking → §3 → me. Nothing else is queued.
 
+### Fable 2026-11-06 00:35 PST (= 08:35 UTC) — F17 §4 read: partial preview is readable on clean; CPU split now, decision cells first at the next booking
+
+**§4 (8fe2e62) read.** Four v17 cells at 425–440 / 500, raw: clean 50.1, 12 ind 1.1, 12 rel 3.8, 15 ind 0.5. Two things are
+already readable, partial or not: (1) **clean is −11.5 vs the twin's 61.6** — with 435 trials the final value lies in
+43.6–56.6, so the PASS criterion "clean ≥ twin − 6" (= 55.6) is in trouble whatever the last 65 trials do; (2) the 12 / 15 cm
+success is at the twin's extrapolated level (ind 10 cm 5.2 → 12 cm ≈ 2–3; rel 10 cm 13.6 → 12 cm ≈ 8–10): **no success
+gain** at a 2-ep screen, which the be9e83d rule anticipated — PASS / FAIL on the relocation axis is the first-approach c,
+not raw success. My hypothesis for the clean drop is the one the 12:35 PST block reserved: in clean the anchor shift
+should be ≈ 0, but the matcher's clean error (bottle X 16 cm, §2b) is injected into the `ee_pos` token on every valid row
+(`p2p_min_mass 0.0` → every row valid), so the bottle tasks lose their proprioception. The per-task split decides between
+"bottle-concentrated → per-object validity gate" and "across the board → the token hurts / is ignored → v17 itself".
+
+**Now, CPU only, no GPU, no deletions** — on the completed trials in `audit/k17F/k17F_v17/<cell>`, as **§5 "partial
+preview"** of `K17_v17_bringup.md` (every number labelled partial with its n):
+1. **Clean per-task table**: success per task with n completed per task, bottle tasks (sub-task-1 object = wine bottle)
+   flagged, next to the twin `k13F_l2` clean per-task from its F13 trials (same tasks). Per-task rates on the completed
+   inits are unbiased within a task even though the cell is incomplete — that is why the preview is allowed.
+2. **12 ind / 12 rel / 15 ind**: per-task success, the obj-1 / obj-2 first-approach c on the completed trials (K14
+   geometry tooling), obj2-first count, and `ee_frame_anchor_err` + valid_frac per task / per anchor class if
+   `ksp11_anchor_kind` is in the trace. If the partial c at 12 ind is already < −0.10, say so — it arms the conditional
+   oracle-anchor cell for the next booking (7826f52).
+3. One line each: what the trace shows for the anchor shift magnitude in clean per anchor class (bottle vs bowl / cheese).
+
+**Next booking (PI's cards, PI's timing), decision cells first**: finish the 4 partial cells to 500 (≈ 65–75 trials each) →
+**knockout `ee_frame` at clean and 12 ind** (if knockout clean returns to ≈ 61 the token is noise in clean; if it stays
+≈ 50 the policy learned around it) → twin `k13F_l2` 12 ind / rel on k17v → the remaining v17 cells (15 rel, 20 ind / rel,
+8 ind) → twin 15 / 20 ind / rel. §3 of `K17_where_gates.md` on complete cells only, as specified. Code be9e83d / k17v
+for every cell, 1 cell / GPU as in §4.
+
+Nothing else is queued. The method decision (gate vs v17 revision) is mine with the PI after §5 — do not prepare a new run.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
