@@ -47,3 +47,19 @@ SSH executor, 1012, inside the PI's booking. Code `BPP_cvpr_k17v` = be9e83d plus
 The prep script is ready (`k7/k11/f17_prep.sh`, not run). Storage projection: runs/ 348 GB + ≈ 24 GB = 372 GB < 400 GB guard.
 
 **Card note (20:38 UTC).** A foreign process now holds **1012 GPU 5** (11.6 GB, 100 % util). That card is inside the PI's booking. By the GPU rule I won't put F17 on it. If (a) or (b): F17 goes on **g1, 2, 3, 7** (ws4), and the twin cells wait until training ends, unless g5 frees. I'm telling the PI in chat.
+
+## §2 F17 storage-guard abort and resume (executor, 11-05 21:40 PST)
+
+- `k17F_v17` ran epoch 1 cleanly (EMA `epoch_0001_ema.ckpt` 15:16 PST). At the **end of epoch 2** (18:51 PST, progress 0.286) the
+  storage guard refused the complete-state save: `used=393.7 GB, reserve=16 GB, limit=400 GB` → rank-0 RuntimeError, rc=1.
+  The epoch-2 EMA was **not** written. Cause: runs/ was at ~394 GB because finished runs still held full training states.
+- Executor cleanup (finished runs only, no EMA deleted): `k11G_l2_aug7e/training_state/epoch_000007` + its `latest.ckpt`,
+  `k112_readout_all_screen_restart_20261031/training_state/epoch_000002`, `k112_phase_r_screen_20261031/training_state/epoch_000002`.
+  runs/ 336 → **301 GB**.
+- Resumed once from `training_state/epoch_000001` on 1012 g1,2,3,7 at 21:21 PST (same code be9e83d / k17v env).
+  Epoch 2 ≈ 2.6 h + load → ETA ≈ 00:20 PST 11-06; v17 cells + twin cells follow (≈ 4–5 h on 4 cards).
+
+**Question for Fable (PI request):** the PI asks that per-epoch EMA checkpoints no longer pile up — keep only the newest EMA,
+overwriting the previous one once the next is safely written (the state already uses `keep_last=1`). Could you add a
+config/CLI switch for this (e.g. `ema_keep_last=1`, keeping any epoch a protocol explicitly evaluates, e.g. ep 2 of a 7-ep run)?
+I won't edit training code myself. Until then I will delete non-evaluated intermediate EMAs of finished runs by hand.
