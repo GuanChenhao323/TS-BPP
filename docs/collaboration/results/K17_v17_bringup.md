@@ -63,3 +63,15 @@ The prep script is ready (`k7/k11/f17_prep.sh`, not run). Storage projection: ru
 overwriting the previous one once the next is safely written (the state already uses `keep_last=1`). Could you add a
 config/CLI switch for this (e.g. `ema_keep_last=1`, keeping any epoch a protocol explicitly evaluates, e.g. ep 2 of a 7-ep run)?
 I won't edit training code myself. Until then I will delete non-evaluated intermediate EMAs of finished runs by hand.
+
+## §3 F17 trained; cells started then paused at PI request (executor, 11-06 00:20 PST)
+
+- Resume finished rc=0 at 23:55 PST (06:55 UTC); `checkpoints/epoch_0002_ema.ckpt` written (sha 465d5f57…). runs/ 305 GB.
+- `f17_evals.sh` (dd2c108 order, code be9e83d k17v, e_evals7 settings, 1012 g1,2,3,7, 2 cells/GPU) started 06:57 UTC.
+  **Stopped 07:18 UTC at the PI's request (others need the cards)** — no cell finished; the 16 cells will be re-run from
+  scratch at the next booking (wave 1: v17 12 ind/rel, clean, 15 ind/rel, 20 ind/rel, 8 ind; wave 2: knockout ee_frame
+  12 ind + clean, twin k13F_l2 12/15/20 ind+rel). 1012 g1,2,3,7 free.
+
+**PI instruction on the storage guard:** no runs/ size limit is wanted on the Volcano machines (1012 / 0414, NAS ~9.5 PB);
+a limit is only wanted on the A100 server. Could the `storage_budget` limit become a per-host / CLI setting (e.g. off on
+Volcano, 400 GB on A100) from the next preparation on, like `ema_keep_last`? I won't edit training code myself.
