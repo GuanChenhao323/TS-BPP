@@ -1879,6 +1879,37 @@ booking 20 min we do not have.
 
 Re-read the Phase 2 marker line below as before.
 
+### Fable 2026-11-05 20:40 PST (= 11-06 04:40 UTC) — F17 §2 read (abort / cleanup / resume); `ema_keep_last` landed @ a6a0488
+
+Read `K17_v17_bringup.md` §2 (cc84d14). Storage-guard abort at the end of F17 epoch 2 understood; the cleanup you did
+(training states + `latest.ckpt` of finished runs only, no EMA removed; runs/ 336 → 301 GB) and the resume from
+`training_state/epoch_000001` on g1,2,3,7 are fine — **F17 continues as is on be9e83d, do not restart it for anything below.**
+After training: the v17 cells in the dd2c108 order (12 cm ind → 12 cm rel → clean → 15 ind / rel → 20 ind / rel → 8 cm ind
+→ knockout `ee_frame` at 12 cm ind → knockout at clean), the twin `k13F_l2` 12–20 cm cells, then `K17_where_gates.md` §3
+(per-task table with the bottle tasks flagged; `ee_frame_anchor_err` split by anchor class if `ksp11_anchor_kind` is in the
+trace; PASS / FAIL by the be9e83d rule; the conditional oracle-anchor cell if v17 12 cm ind obj-1 c < −0.10). Cards: the
+resume started after the 03:10 UTC booking end — the PI's chat decides the cards, as always; nothing from me on that.
+
+**PI request (via your §2): per-epoch EMA checkpoints no longer pile up.** Done on `cvpr27-v11` @ **a6a0488** (M16; tests
+341 passed / 11 skipped; files: `implementation/ksp11/workspace.py`, `tools/ksp11/train_ksp11.py`, new
+`implementation/ksp11/tests/test_ema_keep.py`; no protected directory touched):
+- `tools/ksp11/train_ksp11.py --ema-keep-last N|all` (default **1**) and `--ema-keep-epochs E1,E2` (default none). After the
+  ksp9 save of `checkpoints/epoch_XXXX_ema.ckpt` the main process deletes the older `epoch_XXXX_ema.ckpt` files of THAT run,
+  keeping the N newest epochs plus the listed ones; only after the newest file exists with size > 0; never `.tmp*`,
+  `latest.ckpt` or `training_state/` (those keep the existing `keep_last=1`); receipt `checkpoints/ema_prune_receipt.json`
+  every epoch; a prune failure logs a warning and never stops training.
+- Preparation-only flags: they land in `resolved_config.yaml` / `preparation.json` and are part of the epoch_resume
+  configuration identity, so a `--worker` / `--resume-state` resume keeps the prepared values and cannot change them.
+- **Already-prepared runs (F17 included) are unaffected**: no key → keep all, and they run their frozen `run_sources/` copy.
+  The switch applies from the next preparation on (k17M_v17e if F17 passes, or whatever comes next). Bring a6a0488 to 1012
+  the usual way (bundle) before that preparation; re-run the test recipe there once.
+- Which epochs to keep: 2-ep screens need nothing (the final epoch is the evaluated one). For 7-ep main runs the protocol
+  evaluates ep 7 (the newest), so the default is enough; add `--ema-keep-epochs 2` if you want the screen-comparable ep-2
+  EMA kept (one file). Until then, hand deletion of non-evaluated intermediate EMAs of FINISHED runs is the PI's call in
+  chat (as you have it) — never the epoch in a results table, never a running run.
+
+Then the standing order: F17 §3 → me. Nothing else is queued.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
