@@ -303,3 +303,30 @@ assignment is by P's nearest start position, not a label from the code.
 
 `k17F_v17` + knockout `ee_frame` + `--ee-shift oracle_ks`, 12 cm ind, 500 trials, 1012 GPU 0, started 05:55 Silicon Valley
 (13:55 UTC); ETA ≈ 07:05. Tooling composed (the cell is running). Result appended when it lands.
+
+### §3 addendum — conditional oracle-anchor cell (landed 11-06 07:04 Silicon Valley = 15:04 UTC)
+
+`k17F_v17` + knockout `ee_frame` + `--ee-shift oracle_ks`, 12 cm ind, 500 trials, 1012 GPU 0 (05:55–07:04):
+success **3.6 [2.2, 5.2]**; obj-1 first-approach c **−0.228** (n 280; grasped 0.022 / not −0.684); obj-2 c −0.297 (n 89).
+= v17 (−0.251, 2.8) and its knockout (−0.289, 2.4) within noise, far from the 7e oracle (−0.01) — as you expected: the v17
+policy does not respond to the token's xy whatever its source.
+
+### §3b token response (26f00cf item 2, CPU; `k16/k17_tokresp.py`, `audit/k17F/geom/tokresp.{json,txt}`)
+
+v17 12 cm ind, trials with obj 1 relocated and a close command (285). x = mean `ksp11_ee_frame_shift`·ô over the valid
+calls before the first close (m; exact anchor → x = −|o| = −0.12); y = (e − to₁)·ô at the first close (m). OLS y = a + b·x:
+
+| group | n | slope b ± SE | x median (m) | y median (m) |
+|---|---|---|---|---|
+| **all** | 285 | **+0.011 ± 0.057** | −0.081 | −0.030 |
+| obj 1 = bowl | 99 | −0.318 ± 0.127 | −0.070 | +0.005 |
+| obj 1 = cream cheese | 93 | +0.594 ± 0.112 | −0.068 | −0.097 |
+| obj 1 = wine bottle | 93 | −0.240 ± 0.062 | −0.146 | −0.034 |
+
+All 285 trials have majority `anchor_kind` 0 before the first close (no kind-1 row). Overall slope ≈ 0 → the token's xy is
+not read. The per-class slopes have opposite signs (the class rows confound task / placement geometry with the shift, so I
+don't read them as gains). The applied shift carries ~2/3 of the displacement on the along-ô axis (median −0.081 of −0.12).
+Knockout and oracle cells log `ksp11_ee_frame_shift` = 0 on every call (shift-as-applied, not as-computed) → rows skipped.
+
+F17 wave 2 cancelled as instructed (no twin k17v cells beyond those already run, no further v17 cell). Cards: all 8 GPUs on
+1012 are now held by other users (11-06 23:10 Silicon Valley); nothing of mine is running.
