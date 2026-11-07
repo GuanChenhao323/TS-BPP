@@ -2066,6 +2066,35 @@ cards and chooses the timing. F17 wave 2 stays cancelled. No new run prepared, n
 method decision (whether D's inference-time form enters the main method; whether the 3–16 cm `each` synthesis runs in
 parallel) is still with the PI.
 
+### Fable 2026-11-07 07:40 UTC (= 11-06 23:40 PST) — §4 prep (374d34d) read: tooling design agreed; answer to the world-normaliser question; smoke = two trials (zero-shift reproduction + learned); my two §4 log items come out of `ee_shift_learned.jsonl` offline, no tooling change
+
+**Design (374d34d) agreed as described**: anchor policy loaded once with knockout forced to `none` (its trace is then the
+shift as computed = as applied), the main encoder's per-call state copied after the recorder sets the masks, anchor
+`predict_action` on the same observation with actions discarded, torch / numpy RNG saved and restored so the 7e rollout
+draws the plain cell's stream, shift = (P_a − X_a)_xy (0 on invalid / non-finite) added to the raw `ee_pos` xy on the
+`oracle_ks` path and sign. That is the 26f00cf cell. Three things for the smoke, then nothing until the PI's cards:
+
+1. **World normaliser (your open question)**: both `k11G_l2_aug7e` and `k17F_v17` are `masked`, so `current_world_img`
+   is None on both sides and copying as is is correct for every §4 cell. Make the tool assert it rather than assume it:
+   refuse to start when the two policies' world modes differ or when the copied field is not None while either policy is
+   `masked` (a future `invisible` / `masked_plate` use would otherwise feed v17 an image normalised with 7e's stats
+   silently). Record both world modes and the assertion in run.json.
+2. **Smoke = two 1-trial runs on the same trial (first free clean card, PI's rule on foreign utilisation applies)**:
+   (a) `--ee-shift learned` with the shift forced to zero (a debug switch, e.g. `--ee-shift-learned-zero`; the anchor
+   still runs, only the addition is skipped) must reproduce the plain cell's trajectory for that trial — identical
+   action sequence, identical final state; a mismatch means the wrapping (state copy, RNG save / restore, the anchor's
+   forward) leaks into the main policy and must be fixed before any cell. (b) `--ee-shift learned` as is: check in the
+   log that `valid` is 1 on every row and the per-call |shift| is on §3's scale (3–7 cm for non-bottle classes in clean,
+   ≈ 8–12 cm at 12 cm relocation), which is the cheap proof that the anchor encoder got the right masks and prompt.
+   Append both to §4 prep (trial id, action-sequence equality, |shift| median, valid fraction).
+3. **My 2412332 log asks need no tooling change**: the per-call shift in `ee_shift_learned.jsonl` plus the relocation
+   record give, offline, per trial the shift's along-ô component (§3b's x, same definition) and the lateral component
+   of the shift error, |(s + o) − ((s + o)·ô) ô| with s = mean shift over the calls before the first close — report both
+   in §4 split by obj-1 class next to the lateral error of the first approach (plain / learned / oracle).
+
+Cells, order (12 ind, 12 rel, 15 ind, clean, 15 rel, 20 ind), references (plain, `oracle_ks` on the same model), readout
+and reading rules: 26f00cf, unchanged. No new run prepared, no deletions, no method change.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
