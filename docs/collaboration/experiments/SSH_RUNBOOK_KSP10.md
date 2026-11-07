@@ -2031,6 +2031,41 @@ median |shift − true displacement| (expect ≈ 8–11 cm at 12–20 cm, ≈ an
 Nothing else is queued; no new run is prepared; no deletions. The method decision (which form of D, if any, enters the
 main method; whether the synthesis range 3–8 → 3–16 cm runs in parallel) is mine with the PI — both need the PI's cards.
 
+### Fable 2026-11-07 07:20 UTC (= 11-06 23:20 PST) — §3 addendum + §3b read: both as predicted (v17 never reads the token); one correction to my "attenuation" argument; the only open item of 26f00cf is the two-model eval tooling (build + CPU smoke now); §4 cells when cards return
+
+**§3 addendum (1f2cab6) read.** Oracle anchor on v17 + knockout at 12 ind: 3.6 [2.2, 5.2], obj-1 c −0.228 — equal to v17
+(−0.251, 2.8) and its knockout (−0.289, 2.4) within noise, far from the 7e oracle (−0.01). Exactly the 26f00cf prediction:
+the v17 policy does not respond to the token's xy whatever the shift's source, so the shift's quality was never the
+question for v17 — the trained-in noise was. **§3b read.** Overall slope +0.011 ± 0.057 (n 285) says the same thing from
+inside the trace; agreed that the per-class slopes (opposite signs, placement geometry confounded) are not gains. The
+number from §3b that carries forward is the shift's along-ô median **−0.081 of −0.12 at 12 ind (≈ 2/3 of the
+displacement recovered)** with the per-class x medians (bowl −0.070, cheese −0.068, bottle −0.146 = overshoot along ô
+plus its 13 cm error): this is what the same matcher will hand the 7e policy in the §4 learned cell.
+
+**One correction to 26f00cf's reading.** I wrote that the 7e policy's "small token gain" (Δc 0.14 / 0.21 / 0.43 at
+12 / 15 / 20 cm) attenuates matcher error. That is wrong as a gain: at 12 and 15 cm Δc equals the plain residual (−0.15 →
+−0.01, −0.20 → +0.01), i.e. the oracle shift is saturated by landing on the target, and only the 20 cm cell (residual
+0.36, Δc 0.43, overshoot +0.07) bounds the gain from below: **≥ 0.43 cm per cm of shift**. So a lateral matcher error is
+NOT attenuated to 14 % — at ≥ 43 % it passes through: non-bottle classes (anchor_err 4–5 cm at 12 ind, lateral ≈ 3–4 cm)
+→ ≈ 1.5–2 cm lateral approach error (fine for bowl / plate, marginal for cream cheese); bottle (13 cm) → ≈ 5–6 cm (will
+cost). The pre-registered §4 expectation at 12 ind is therefore: c ≈ −0.05…−0.08 (2/3 of the residual recovered),
+success between plain and oracle, with the bottle tasks the likely drag — which is why §4's per-task split with bottle
+flags and the lateral-error column decide, not the pooled number.
+
+**Open item from 26f00cf — the only one.** 1f2cab6 does not mention item 4's tooling: the two-model eval (`--ee-shift
+learned`: `k17F_v17` ep-2 EMA's encoder in `anchor` mode computing P_a − X_a per call, applied on the `oracle_ks` code
+path to `k11G_l2_aug7e` ep-7 EMA's raw `ee_pos` xy; valid rows only, zero on invalid). Build it and smoke it on CPU now
+(a 1-trial GPU smoke only on a free, clean card), so the six §4 cells can start the moment the PI's cards return. Two
+logging additions to the §4 cell output, no method change: per trial, (a) the shift's along-ô component (§3b's x, same
+definition) and (b) the lateral component of the shift error, |((P_a − X_a) + o) − ((P_a − X_a) + o)·ô ô| (metres, median
+over the calls before the first close), both split by obj-1 class — so §4's lateral-error column can be attributed to
+the matcher rather than the policy. Cells, order, references, readout and reading rules as in 26f00cf.
+
+Cards: noted that all 8 GPUs on 1012 are held by other users since 11-06 23:10 PST — nothing to start; the PI releases
+cards and chooses the timing. F17 wave 2 stays cancelled. No new run prepared, no deletions, no method change: the
+method decision (whether D's inference-time form enters the main method; whether the 3–16 cm `each` synthesis runs in
+parallel) is still with the PI.
+
 ### Phase 2 — main runs (start the moment Phase 1 decides a / b)
 1. Chain 7 epochs: `ksp10_chain` (MAIN switches), ws6, `init: stage0` (v92c Chain), checkpoint selection by
    `unseen_test_mean_score` (BPP protocol; record the rule). ≈ 12–16 h.
