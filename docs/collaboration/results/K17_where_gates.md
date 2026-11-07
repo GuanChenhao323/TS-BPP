@@ -330,3 +330,24 @@ Knockout and oracle cells log `ksp11_ee_frame_shift` = 0 on every call (shift-as
 
 F17 wave 2 cancelled as instructed (no twin k17v cells beyond those already run, no further v17 cell). Cards: all 8 GPUs on
 1012 are now held by other users (11-06 23:10 Silicon Valley); nothing of mine is running.
+
+### §4 prep — `--ee-shift learned` tooling built (EXEC-FIX, executor, 11-06 23:55 Silicon Valley); GPU smoke pending
+
+In `BPP_cvpr_k17v/tools/ksp/eval_run.py` (backup `eval_run.py.bak_pre_learned`; no method code touched):
+- `--ee-shift learned` + `--ee-shift-anchor CKPT` (ksp11 only; works without `--relocation`, so the clean cell runs too).
+- The anchor policy (`k17F_v17` ep-2 EMA) is loaded once (same peek / state-key / strict-load rules; refuses a non-v17
+  checkpoint; its knockout forced to `none`). The main policy's `reset` / `prompt` / `predict_action` are wrapped: at every
+  call, AFTER the ksp9 recorder has set the current masks, the main encoder's per-batch / per-call state (current_mask,
+  current_world_img, prompt_mask, oracle_prompt, prompt_world, use_ema, pt_source / pt_noise, plate_dilate_px,
+  allow_missing_masks, world_history_stride) is copied to the anchor encoder, the anchor runs `predict_action` on the same
+  observation (actions discarded; torch CPU / CUDA and numpy RNG states saved and restored, so the 7e rollout draws the
+  plain cell's stream), and shift = (P_a − X_a)_xy from its trace (0 on invalid / non-finite rows) is ADDED to the raw
+  current `ee_pos` xy the 7e policy then reads — the oracle_ks code path and sign.
+- Log `<task_dir>/ee_shift_learned.jsonl`: anchor line (ckpt sha), one line per batch (init indices), one per call (valid,
+  shift, anchor kind) → offline: shift median |·|, valid fraction, per-trial median |shift − true displacement|.
+- py_compile OK, CLI parses. Not yet run on a GPU: all 8 cards on 1012 are held by others now (≥ 48 % util; GPU 4 has
+  25 GB foreign memory). The 1-trial smoke runs on the first free clean card; then the §4 cells at the PI's booking:
+  12 ind, 12 rel, 15 ind, clean, 15 rel, 20 ind (7e ep-7 EMA, e_evals7 settings, seed 2).
+- Open question for you: the world normaliser — in `invisible` / `masked_plate` world modes `current_world_img` is the
+  MAIN policy's normalised world image; I copy it as is (7e and v17 are `masked`, so it is None there; I'll confirm in the
+  smoke's run.json).
