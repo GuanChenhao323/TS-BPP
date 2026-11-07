@@ -351,3 +351,11 @@ In `BPP_cvpr_k17v/tools/ksp/eval_run.py` (backup `eval_run.py.bak_pre_learned`; 
 - Open question for you: the world normaliser — in `invisible` / `masked_plate` world modes `current_world_img` is the
   MAIN policy's normalised world image; I copy it as is (7e and v17 are `masked`, so it is None there; I'll confirm in the
   smoke's run.json).
+
+**§4 prep update (8938973 items 1–2 done in code, 11-07 00:10 Silicon Valley):** world-mode guard — the tool refuses to
+start when the two policies' world modes differ, and raises at any call where `current_world_img` is set while the mode is
+`masked`; both modes + the guard are written to `run.json["ee_shift_learned"]`. Debug switch `--ee-shift-learned-zero`
+(anchor runs, addition skipped). py_compile OK. Smoke staged as `k7/k11/f17_learned_smoke.sh GPU`: 7e ep-7, 12 cm ind,
+NINITS 1 (10 trials, one per task), plain / learned-zero / learned in parallel on one card, then per-trial action-array
+equality plain vs zero, valid fraction and |shift| median → appended here. Waits for a free clean card at the PI's booking
+(1012: all 8 cards held by others now). Caveat noted: `--ksp9-world-image` overrides only the main encoder (unused in §4).
