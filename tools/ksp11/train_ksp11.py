@@ -343,7 +343,9 @@ def prepare(args):
     for sub in ('tsbpp', 'ksp', 'ksp7', 'ksp9', 'ksp10', 'ksp11'):
         shutil.copytree(REPO / 'implementation' / sub, frozen / 'implementation' / sub, ignore=ignore)
     (frozen / 'tools').mkdir()
-    shutil.copy2(REPO / 'tools/train_bpp_formal.py', frozen / 'tools/train_bpp_formal.py')
+    # Evaluation imports these helpers at runtime; pin them with the training snapshot as well.
+    for name in ('train_bpp_formal.py', 'evaluate_author_bpp.py', 'check_native_policy.py'):
+        shutil.copy2(REPO / 'tools' / name, frozen / 'tools' / name)
     for sub in ('ksp', 'ksp9', 'ksp10', 'ksp11'):
         shutil.copytree(REPO / 'tools' / sub, frozen / 'tools' / sub, ignore=ignore)
     receipts = {str(p.relative_to(frozen)): sha(p) for p in sorted(frozen.rglob('*.py'))}

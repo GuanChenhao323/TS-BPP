@@ -12,6 +12,7 @@ import copy
 import hashlib
 import json
 import platform
+import re
 import subprocess
 import sys
 from importlib.metadata import PackageNotFoundError, version
@@ -197,8 +198,11 @@ def check(args):
                     errors.append('Evaluation/' + '/'.join(keys) + ': value changed')
             except KeyError:
                 errors.append('Evaluation missing locked field: ' + '/'.join(keys))
-        if not str(record.get('checkpoint', '')).endswith('/epoch_0002_ema.ckpt'):
-            errors.append('Evaluation must use the predetermined epoch_0002_ema.ckpt')
+        checkpoint_name = variant.get('eval_checkpoint_name', 'epoch_0002_ema.ckpt')
+        if not isinstance(checkpoint_name, str) or not re.fullmatch(r'epoch_\d{4}_ema\.ckpt', checkpoint_name):
+            errors.append('Invalid registered evaluation checkpoint name')
+        elif Path(record.get('checkpoint', '')).name != checkpoint_name:
+            errors.append('Evaluation must use the predetermined ' + checkpoint_name)
         if not record.get('checkpoint_sha256') or record.get('status') != 'success':
             errors.append('Evaluation must have a checkpoint hash and success status')
         if not args.eval_trials:
