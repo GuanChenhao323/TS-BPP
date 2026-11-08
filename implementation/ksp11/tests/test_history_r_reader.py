@@ -86,6 +86,48 @@ def test_query_history_reads_query_segments_and_preserves_exact_current(monkeypa
             assert float(history['obs']['ee_pos'][b, j, 0]) == indices[j] + seg * 100
 
 
+def test_rollout_history_matches_vector_buffer_dtype_before_preprocessing():
+    torch = pytest.importorskip('torch')
+    pytest.importorskip('dill')
+    from types import SimpleNamespace as NS
+    from ksp11.eval import _attach_history
+    from ksp11.history import HISTORY_KEY
+    current = {
+        'image': np.full((1, 2, 2, 2, 3), 127, dtype=np.float32),
+        'pose': np.full((1, 2, 3), .1, dtype=np.float32)}
+    raw_row = dict(obs={
+        'image': np.full((4, 2, 2, 3), 127, dtype=np.uint8),
+        'pose': np.full((4, 3), .1, dtype=np.float64)},
+        valid=np.ones(4, bool), offsets=np.array([-1., -.7, -.35, 0.], np.float32))
+    calls = []
+
+    class Env:
+        def call_each(self, method, args_list):
+            calls.append(method)
+            return [None] if len(calls) == 1 else [raw_row]
+
+    seen = []
+
+    def prepare(obs, device, horizons=None):
+        seen.append({k: value.dtype for k, value in obs.items()})
+        # Same batch-independent operations as the native image preparation.
+        image = torch.from_numpy((obs['image'] / 255).transpose(0, 1, 4, 2, 3))
+        b, t = image.shape[:2]
+        image = torch.nn.functional.interpolate(image.reshape(b * t, 3, 2, 2),
+                                                size=(5, 5), mode='bilinear', align_corners=False)
+        return dict(rgb=image.reshape(b, t, 3, 5, 5), xyz=torch.from_numpy(obs['pose']))
+
+    runner = NS(env=Env(), env_fns=[None], runner_key_to_obs_key={'image': 'rgb', 'pose': 'xyz'},
+                key_horizon={'rgb': 2, 'xyz': 2})
+    engine = NS(runner=runner, _prepare_obs=prepare)
+    _attach_history(engine, None, dict(r_history_frames=4, r_history_seconds=1., r_history_dt=.05))
+    result = engine._prepare_obs(current, torch.device('cpu'))
+    assert seen[0] == seen[1] == {'image': np.dtype('float32'), 'pose': np.dtype('float32')}
+    for key in ('rgb', 'xyz'):
+        torch.testing.assert_close(result[key][:, -1], result[HISTORY_KEY]['obs'][key][:, -1],
+                                   rtol=0, atol=0)
+
+
 def test_event_order_uses_native_offset_not_kind_priority():
     cands = [
         dict(kind='release', chunk=3, step=79, is_native=True),

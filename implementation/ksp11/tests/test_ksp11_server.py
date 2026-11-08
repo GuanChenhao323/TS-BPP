@@ -2229,3 +2229,61 @@ def test_short_history_resume_restores_each_independent_rng_stream(tmp_path):
     assert torch.equal(draw(False), expected_slow)
     assert torch.equal(draw(True), expected_history)
     assert torch.equal(global_rng, torch.get_rng_state())
+
+
+def test_short_history_native_rotation_and_initial_padding(monkeypatch):
+    from types import SimpleNamespace as NS
+    from behavior_prompting.train_network.model.common.rotation_transformer import RotationTransformer
+    from ksp.eval.libero_rollout import RolloutEngine
+    from ksp11.history import HISTORY_KEY
+    generator = np.random.default_rng(4)
+    mapping = {'image_a': 'agentview_rgb', 'image_w': 'eye_in_hand_rgb', 'pos': 'ee_pos',
+               'quat': 'ee_ori', 'grip': 'gripper_states'}
+    raw = dict(image_a=generator.integers(0, 256, (8, 10, 3), dtype=np.uint8),
+               image_w=generator.integers(0, 256, (8, 10, 3), dtype=np.uint8),
+               pos=np.array([.11, .22, .33], np.float64),
+               quat=np.array([.1, .2, .3, np.sqrt(.86)], np.float64),
+               grip=np.array([.02, -.02], np.float64))
+    current = {k: np.stack([value, value])[None].astype(np.float32) for k, value in raw.items()}
+    row = dict(obs={k: np.stack([np.zeros_like(value)] * 3 + [value]) for k, value in raw.items()},
+               valid=np.array([False, False, False, True]), offsets=np.zeros(4, np.float32))
+
+    class Env:
+        count = 0
+
+        def call_each(self, name, args_list):
+            self.count += 1
+            return [None] if self.count == 1 else [row]
+
+    runner = NS(env=Env(), env_fns=[None], runner_key_to_obs_key=mapping,
+                obs_key_to_runner_key={v: k for k, v in mapping.items()},
+                sim_rgb_keys=['agentview_rgb', 'eye_in_hand_rgb'],
+                key_horizon={k: 2 for k in mapping.values()},
+                rotation_transformer_quatwxyz_to_rot6d=RotationTransformer(
+                    from_rep='quaternion', to_rep='rotation_6d'))
+    engine = object.__new__(RolloutEngine)
+    engine.runner = runner
+    E11._attach_history(engine, None, dict(r_history_frames=4, r_history_seconds=1., r_history_dt=.05))
+    prepared = engine._prepare_obs(current, torch.device('cpu'))
+    history = prepared.pop(HISTORY_KEY)
+    for key in prepared:
+        torch.testing.assert_close(history['obs'][key][:, -1], prepared[key][:, -1], rtol=0, atol=0)
+    assert torch.isfinite(history['obs']['ee_ori'][history['valid']]).all()
+    enc = build(KSP11ObsEncoder, dict(r_selection='short_history', r_reader_dim=32,
+                                      r_history_layers=1))
+    pol = _policy(enc).eval()
+    enc._r_history = pol._normalize_history(history)
+    observed = []
+
+    def inspect_inputs(module, args):
+        observed.append(args[0])
+        assert all(x.shape[:2] == (1, 1) and torch.isfinite(x).all() for x in args[0].values())
+
+    handle = enc.obs_encoder.receding_obs_encoder.register_forward_pre_hook(inspect_inputs)
+    try:
+        with torch.no_grad():
+            state = enc._history_state()
+    finally:
+        handle.remove()
+        enc._r_history = None
+    assert len(observed) == 1 and state.shape == (1, 32) and torch.isfinite(state).all()

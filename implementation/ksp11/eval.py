@@ -593,7 +593,11 @@ def _attach_history(engine, policy, cfg):
     def prepare_with_history(obs, device):
         current = native_prepare(obs, device)
         rows = runner.env.call_each('run_dill_function', args_list=[(dill.dumps(_env_history),)] * n)
-        raw = {k: np.stack([row['obs'][k] for row in rows]) for k in rows[0]['obs']}
+        # VectorEnv casts current observations to their observation-space dtype.
+        # call_each bypasses that shared buffer; match it BEFORE RGB division,
+        # resize and quaternion conversion, rather than relying on the normalizer.
+        raw = {k: np.stack([row['obs'][k] for row in rows]).astype(np.asarray(obs[k]).dtype, copy=False)
+               for k in rows[0]['obs']}
         horizons = {k: int(cfg['r_history_frames']) for k in runner.key_horizon}
         historical = native_prepare(raw, device, horizons=horizons)
         current[HISTORY_KEY] = dict(
