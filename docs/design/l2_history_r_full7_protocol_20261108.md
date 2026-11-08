@@ -1,6 +1,6 @@
 ---
 title: 0414 串行提交：L2 + 短历史 R，7 epoch + clean/5cm 评测
-status: preparing_queue
+status: queued_waiting_predecessor
 method_commit: f2717ce
 date: 2026-11-08
 ---
@@ -45,3 +45,5 @@ date: 2026-11-08
 代码通过已提交 Git bundle 导入 NAS 仓库，再放到新的独立 checkout；不在旧 checkout 执行 pull/reset。训练入口继续生成并验证冻结源码。现有运行的配置和源码哈希在部署前后复核。数据、权重、Python 环境只读复用。
 
 队列通过服务器端独立会话运行，日志与原子状态文件存放在新实验目录。关闭本地终端或当前聊天不影响排队。该队列只负责前驱等待、新训练和两项评测，不修改前驱的停止条件或评测安排。
+
+提交回执：[submission.json](../../log/2026-11-08/l2_history_r_full7/submission.json)。部署提交 `712303e`，队列 PID `603891`；提交时处于 `waiting_predecessor`。
