@@ -2172,7 +2172,7 @@ def test_short_history_predict_requires_real_history_and_clears_context():
     pol = _policy(enc).eval()
     prompt, obs = inputs()
     pol.prompt(prompt)
-    with pytest.raises(ValueError, match='ksp11_history'):
+    with torch.inference_mode(), pytest.raises(ValueError, match='ksp11_history'):
         pol.predict_action(dict(obs))
     assert enc._r_history is None
     with torch.inference_mode():
