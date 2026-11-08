@@ -1,0 +1,74 @@
+s..s...........................s........................................ [ 61%]
+.............................................                            [100%]
+=============================== warnings summary ===============================
+test_ksp11_server.py::test_correspondence_adapter_is_the_identity_at_init
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/tests/test_ksp11_server.py:578: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:835.)
+    assert all(float(lin.weight.abs().max()) == 0.0 for lin in (la.adapter.attn.out_proj, la.adapter.ffn.fc2))
+
+test_ksp11_server.py: 58 warnings
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold', 'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_event_rule': 'v11_1', 'kf_grip_open_frac': 0.5, 'kf_grip_min_dwell': 10, 'footprint_rule': 'v11_1c', 'footprint_tau_hold': 2.0, 'corr_dst_frame': 'run_start', 'corr_dst_target': 'next_rest', 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+test_ksp11_server.py: 10 warnings
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold', 'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_event_rule': 'v11_1', 'kf_grip_open_frac': 0.5, 'kf_grip_min_dwell': 10, 'footprint_rule': 'v11_0', 'footprint_tau_hold': 2.0, 'corr_dst_frame': 'event', 'corr_dst_target': 'current', 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+test_ksp11_server.py: 16 warnings
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11 corr labels: no CenterCrop in the eval transform of agentview_rgb: label pixels map onto the full 224 px frame
+    warnings.warn(msg)
+
+test_ksp11_server.py::test_forward_train_reaches_every_parameter_and_logs_the_diagnostics[zero_weight-learned_aux]
+test_ksp11_server.py::test_learned_aux_loss_from_the_label_rows_and_its_log
+test_ksp11_server.py::test_p7_holds_with_the_adapter_and_without_labels
+test_ksp11_server.py::test_corr_rows_need_the_next_rest_rows_under_next_rest
+test_ksp11_server.py::test_readout_offset_policy_hands_over_the_raw_ee_pos_and_the_label_rows
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11 corr: learned_aux but the batch has no ksp11_corr_px / ksp11_corr_vis: no auxiliary correspondence loss on such batches (labels root not set?)
+    warnings.warn(msg)
+
+test_ksp11_server.py::test_ablation_variants_build_and_read[dst_event]
+test_ksp11_server.py::test_corr_compile_world_view_key_frames_footprints_and_cache
+test_ksp11_server.py::test_corr_dst_frame_run_start_takes_the_prompt_frame_before_the_arrival
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_event_rule': 'v11_1', 'kf_grip_open_frac': 0.5, 'kf_grip_min_dwell': 10, 'footprint_rule': 'v11_1c', 'footprint_tau_hold': 2.0, 'corr_dst_target': 'next_rest', 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+test_ksp11_server.py::test_ablation_variants_build_and_read[event_v110]
+test_ksp11_server.py::test_block_event_rule_must_be_the_encoders
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold', 'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_grip_open_frac': 0.5, 'kf_grip_min_dwell': 10, 'footprint_rule': 'v11_1c', 'footprint_tau_hold': 2.0, 'corr_dst_frame': 'run_start', 'corr_dst_target': 'next_rest', 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+test_ksp11_server.py::test_ablation_variants_build_and_read[footprint_v111]
+test_ksp11_server.py::test_footprint_rule_reaches_the_footprints[v11_1b]
+test_ksp11_server.py::test_footprint_rule_reaches_the_footprints[v11_1]
+test_ksp11_server.py::test_footprint_rule_reaches_the_footprints[v11_0]
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_tau_hold', 'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_event_rule': 'v11_1', 'kf_grip_open_frac': 0.5, 'kf_grip_min_dwell': 10, 'footprint_tau_hold': 2.0, 'corr_dst_frame': 'run_start', 'corr_dst_target': 'next_rest', 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+test_ksp11_server.py::test_ablation_variants_build_and_read[v11_1_values]
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_tau_hold', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_grip_open_frac': 0.5, 'kf_grip_min_dwell': 10, 'footprint_tau_hold': 2.0, 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+test_ksp11_server.py::test_warm_start_from_an_l2_like_checkpoint
+  /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/gym/envs/registration.py:250: DeprecationWarning: SelectableGroups dict interface is deprecated. Use select.
+    for plugin in metadata.entry_points().get(entry_point, []):
+
+test_ksp11_server.py::test_warm_start_from_an_l2_like_checkpoint
+  /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/skimage/util/dtype.py:27: DeprecationWarning: `np.bool8` is a deprecated alias for `np.bool_`.  (Deprecated NumPy 1.24)
+    np.bool8: (False, True),
+
+test_ksp11_server.py::test_corr_targets_inside_the_encoder_match_the_pure_rule
+test_ksp11_server.py::test_corr_aux_destination_targets_from_the_next_rest_rows
+test_ksp11_server.py::test_corr_rows_need_the_next_rest_rows_under_next_rest
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold', 'corr_dst_frame', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_event_rule': 'v11_1', 'kf_grip_open_frac': 0.5, 'kf_grip_min_dwell': 10, 'footprint_rule': 'v11_1c', 'footprint_tau_hold': 2.0, 'corr_dst_frame': 'run_start', 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+test_ksp11_server.py::test_corr_dst_frame_run_start_takes_the_prompt_frame_before_the_arrival
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_event_rule': 'v11_1', 'kf_grip_open_frac': 0.5, 'kf_grip_min_dwell': 10, 'footprint_rule': 'v11_0', 'footprint_tau_hold': 2.0, 'corr_dst_target': 'current', 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+test_ksp11_server.py::test_block_event_rule_must_be_the_encoders
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_event_rule', 'kf_grip_open_frac', 'footprint_rule', 'footprint_tau_hold', 'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_event_rule': 'v11_1', 'kf_grip_open_frac': 0.5, 'footprint_rule': 'v11_1c', 'footprint_tau_hold': 2.0, 'corr_dst_frame': 'run_start', 'corr_dst_target': 'next_rest', 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+114 passed, 3 skipped, 107 warnings in 319.37s (0:05:19)

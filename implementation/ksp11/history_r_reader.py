@@ -34,7 +34,8 @@ class ShortHistoryRReader(nn.Module):
         d = int(cfg['r_reader_dim'])
         heads = int(cfg['r_reader_heads'])
         self.dim, self.value_dim, self.n_modalities = d, int(d_model), int(n_modalities)
-        self.n_slots = int(cfg['explicit_max']) - 1
+        self.random_summary = cfg.get('r_only', 'off') != 'on'
+        self.n_slots = int(cfg['explicit_max']) - int(self.random_summary)
         self.history_norm = nn.ModuleList([nn.LayerNorm(d_model) for _ in range(n_modalities)])
         self.history_proj = nn.ModuleList([nn.Linear(d_model, d) for _ in range(n_modalities)])
         self.modality = nn.Embedding(n_modalities, d)
@@ -105,6 +106,8 @@ class ShortHistoryRReader(nn.Module):
         event = torch.zeros_like(kinds, dtype=torch.bool)
         for kind in KF.EXPLICIT_KINDS:
             event |= kinds == KF.type_index(kind)
+        if not self.random_summary and not bool(event.all()):
+            raise ValueError('R-only memory requires structural events only (no random/first/last)')
         rows = torch.nonzero(event).flatten()
         ids = candidate_ids[rows]
         if not len(rows):
@@ -139,6 +142,16 @@ class ShortHistoryRReader(nn.Module):
             logits = torch.einsum('bsd,bcd->bsc', queries.float(), keys.float()) / math.sqrt(self.dim)
             weights = logits.masked_fill(~allowed[:, None], -torch.inf).softmax(-1)
             slots = torch.einsum('bsc,bcd->bsd', weights, values.float()).to(r.dtype)
+        if not self.random_summary:
+            if bool((kinds == KF.type_index('random')).any()):
+                raise ValueError('R-only read received a random candidate')
+            slots = slots + self.zero_touch().to(slots.dtype)
+            best = weights.argmax(-1)
+            chosen = (rows[best.clamp_max(len(rows) - 1)].masked_fill(best == len(rows), -1)
+                      if len(rows) else torch.full_like(best, -1))
+            return slots, dict(valid=valid.any(-1, keepdim=True).expand(-1, self.n_slots), chosen=chosen,
+                               r_weights=weights, r_candidate_ids=memory['candidate_ids'],
+                               r_order=memory['order'], r_candidate_valid=valid)
         random_rows = torch.nonzero(kinds == KF.type_index('random')).flatten()
         if len(random_rows):
             w = kappa[:, random_rows].to(r.dtype)

@@ -1,0 +1,21 @@
+{
+  "status": "failed",
+  "engineering_only": true,
+  "optimizer_updates": 3,
+  "formal_epochs": 7,
+  "formal_training_started": false,
+  "full_dataset_training": false,
+  "schedule_tested": false,
+  "source_manifest_sha256": "58fa6277c4b79f6f2262aea8f1bb205dcfaa7e3cdf5f3bbefb7dac8c167f2cbf",
+  "config_sha256": "46f5a886c203c63847ea9f7586b597b28f69ca127055db1228cb72b63494d28f",
+  "batch_size": 8,
+  "batch_sha256": "3ef7e8590bdc7589ba06f11fa0ea61756b1f726dd41280bc8e1d86d3d9805209",
+  "common_normalizer_tensors": 72,
+  "cond_layout": {
+    "l2": 16896,
+    "slow": 0,
+    "explicit": 6144
+  },
+  "spatial_weights_loaded": true,
+  "error": "RuntimeError: KSP10 needs ksp_total_train_steps (set by the workspace or ksp10_train)"
+}

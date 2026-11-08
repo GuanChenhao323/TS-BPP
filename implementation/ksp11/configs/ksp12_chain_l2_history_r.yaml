@@ -1,0 +1,98 @@
+# L2 + event-only spatial R. No Z, random candidates, static gate or observation dropout.
+# Full seven-epoch schedule; screening stops are execution parameters, not compressed schedules.
+name: ksp12_chain_l2_history_r
+suite: chain
+stage: 1
+encoder:
+  mem_split: pooled
+  events: 'off'
+  u_pe: 'off'
+  dup_norm: 'on'
+  rope: task
+  prompt_pe: none
+  query_world_token: 'on'
+  query_coord_token: 'on'
+  prompt_self_layers: 0
+  bias: 'off'
+  pt_jitter: 0.0
+  dup_pos_tol_m: 0.001
+  slow: 'on'
+  kf_candidates: events
+  kf_random: 0
+  kf_wrist: grasp_release
+  spatial_backbone: dinov3_b16
+  spatial_input: 224
+  spatial_weights: ''
+  patch_budget: 2048
+  matcher_layers: 2
+  matcher_dim: 384
+  matcher_rope: 'on'
+  footprint_prior: 'on'
+  explicit_readout: 'on'
+  perceiver_queries: 4
+  gate_init: zero_weight
+  cand_gate: 'off'
+  dual_softmax_tau: 0.1
+  corr: learned_aux
+  corr_input: 224
+  corr_key_view: world
+  corr_tau: 0.05
+  corr_alpha: 8.0
+  corr_omega: soft
+  corr_hard_thr: 0.25
+  matcher_init: zero_residual
+  readout_gate_input: 'off'
+  kf_event_rule: v11_1
+  kf_grip_open_frac: 0.5
+  kf_grip_min_dwell: 10
+  footprint_rule: v11_1c
+  footprint_tau_hold: 2.0
+  corr_dst_frame: run_start
+  corr_dst_target: next_rest
+  corr_rest_window: 20
+  corr_rest_eps: 0.002
+  readout_offset: 'on'
+  corr_camera: labels/cam_agentview.npz
+  z_source: 'off'
+  prompt_proprio: absolute
+  world_proj: fixed
+  world_vit: frozen_copy
+  patch_space: full
+  localizer_proj_dim: 16
+  hsmm_trainable_stage1: 'off'
+  extractor: plateau
+  localizer: geometric
+  localizer_phase: static_only
+  localizer_metric: task_weighted
+  world_augment: 'off'
+  distance: continuous
+  world_image: invisible
+  r_selection: short_history
+  r_history_frames: 4
+  r_history_seconds: 1.0
+  r_history_dt: 0.05
+  r_reader_dim: 256
+  r_reader_heads: 4
+  r_history_layers: 2
+  r_candidate_layers: 1
+  r_only: 'on'
+  explicit_max: 4
+train:
+  stage: 1
+  stage1_event_losses: 'off'
+  obs_dropout: 0.0
+data:
+  image_root_map:
+    from: /data/guanchenhao/ts_bpp/data/canonical
+    to: /data/guanchenhao/ts_bpp/data/canonical_256
+  aug:
+    p_aug: 0.5
+  partner: false
+  partner_diag_prob: 0.05
+  masks: true
+  query_masks: true
+  world_image: invisible
+  world_source: online
+training:
+  num_epochs: 7
+init: stage0

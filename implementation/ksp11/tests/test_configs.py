@@ -47,7 +47,8 @@ COPIES = {
     # Screen D "ours" (Fable 2026-10-20) = ksp11_chain_aux_v112 with obs_dropout 0.0 (the augmented data forces R)
     'ksp11_chain_aux_v11D': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera'},
 }
-EXPECTED = {MAIN, 'ksp11_bpp_regression', 'ksp12_chain_short_history', *COPIES}
+EXPECTED = {MAIN, 'ksp11_bpp_regression', 'ksp12_chain_short_history',
+            'ksp12_chain_l2_history_r', 'ksp12_chain_l2_current_r', *COPIES}
 MISSING = object()
 
 

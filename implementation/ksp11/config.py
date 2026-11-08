@@ -133,6 +133,7 @@ V11_SWITCHES: Dict = dict(
     z_source='current',            # Perceiver Z from: 'current' = the current frame's matcher outputs Qp (v11.0 - v11.2) |
                                    # 'prompt' = the prompt's key-frame tokens only (blind to the current frame) | 'off' = 0
     r_selection='hard',            # legacy per-kind argmax | short_history cross-kind spatial reader
+    r_only='off',                  # on: L2 + four event slots per view, no Z/random/gate
     r_history_frames=4,
     r_history_seconds=1.0,
     r_history_dt=0.05,             # LIBERO control period; shared by replay and rollout history clocks
@@ -157,7 +158,7 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        kf_event_rule=('v11_1', 'v11_0'), footprint_rule=('v11_1c', 'v11_1b', 'v11_1', 'v11_0'),
                        corr_dst_frame=('run_start', 'event'), corr_dst_target=('next_rest', 'current'),
                        readout_offset=('off', 'on'), z_source=('current', 'prompt', 'off'),
-                       r_selection=('hard', 'short_history'))
+                       r_selection=('hard', 'short_history'), r_only=('off', 'on'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -267,9 +268,16 @@ def resolve(user: Optional[dict] = None) -> dict:
     head = int(base['matcher_dim']) // int(base['matcher_heads'])
     if int(base['matcher_d_rope']) % 2 or int(base['matcher_d_rope']) > head:
         raise ValueError(f'ksp11.matcher_d_rope must be even and <= the matcher head dim ({head})')
-    if int(base['explicit_max']) != N_EXPLICIT_KINDS + 1:
-        raise ValueError(f'ksp11.explicit_max is structural (grasp / release / transit_start / transit_end + one '
-                         f'random summary = {N_EXPLICIT_KINDS + 1}), got {base["explicit_max"]}')
+    expected_slots = N_EXPLICIT_KINDS if r_only(base) else N_EXPLICIT_KINDS + 1
+    if int(base['explicit_max']) != expected_slots:
+        raise ValueError(f'ksp11.explicit_max must be {expected_slots} for r_only={base["r_only"]}')
+    if r_only(base):
+        required = dict(slow='on', explicit_readout='on', r_selection='short_history',
+                        kf_random=0, z_source='off', cand_gate='off', readout_gate_input='off',
+                        gate_init='zero_weight')
+        bad = [key for key, value in required.items() if base[key] != value]
+        if bad or base['corr'] not in ('frozen', 'learned_aux'):
+            raise ValueError(f'r_only requires {required}, corr frozen | learned_aux; conflicting keys: {bad}')
     if not float(base['dual_softmax_tau']) > 0 or not float(base['kf_grip_delta']) > 0:
         raise ValueError('ksp11.dual_softmax_tau and kf_grip_delta must be > 0')
     # ---- v11.1 (spec §2.9): validated as given, then corr: learned forces the v11.0 values
@@ -369,6 +377,10 @@ def slow_enabled(cfg: dict) -> bool:
     return cfg['slow'] == 'on'
 
 
+def r_only(cfg: dict) -> bool:
+    return cfg.get('r_only', 'off') == 'on'
+
+
 def corr_enabled(cfg: dict) -> bool:
     """The v11.1 explicit path (spec §2.9: frozen Phi tokens at corr_input -> fixed dual softmax -> explicit slots) is
     built: slow on, explicit_readout on, corr frozen | learned_aux (corr: learned = the v11.0 DualSoftmaxReadout)."""
@@ -407,7 +419,8 @@ def corr_pixels(backbone: str, corr_input: int) -> int:
 
 def n_slow_tokens(cfg: dict) -> int:
     """Extra U-Net cond tokens: K_s Perceiver tokens + 2 views x explicit_max explicit slots (0 with slow off)."""
-    return int(cfg['perceiver_queries']) + 2 * int(cfg['explicit_max']) if slow_enabled(cfg) else 0
+    z = 0 if r_only(cfg) else int(cfg['perceiver_queries'])
+    return z + 2 * int(cfg['explicit_max']) if slow_enabled(cfg) else 0
 
 
 def wrist_view(cfg: dict) -> bool:

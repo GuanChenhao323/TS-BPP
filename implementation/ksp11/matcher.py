@@ -780,11 +780,17 @@ class SlowPathway(nn.Module):
         Xc = None if cur_corr is None else cur_corr.get(key)
         if cv is None or cv['C'] == 0 or Xc is None:
             slots = ref.new_zeros(B, self.n_slots, self.d_model) + self._corr_touch(ref)
+            info = dict(corr_C=0 if cv is None else int(cv['C']), corr_pos=None if cv is None else cv['pos'])
             if self.history_reader is not None:
                 slots = slots + self.history_reader.zero_touch().to(slots.dtype)
-            return slots, dict(corr_C=0 if cv is None else int(cv['C']),
-                               corr_pos=None if cv is None else cv['pos'])
-        g_v = kf['g'][cv['cand_t']]
+                if C.r_only(self.cfg):
+                    info.update(valid=torch.zeros(B, self.n_slots, dtype=torch.bool, device=ref.device),
+                                r_weights=torch.ones(B, self.n_slots, 1, dtype=torch.float32, device=ref.device),
+                                r_candidate_ids=torch.empty(0, dtype=torch.long, device=ref.device),
+                                r_order=torch.empty(0, dtype=torch.long, device=ref.device),
+                                r_candidate_valid=torch.zeros(B, 0, dtype=torch.bool, device=ref.device))
+            return slots, info
+        g_v = None if C.r_only(self.cfg) else kf['g'][cv['cand_t']]
         e, e_valid = (None, None) if ee is None else ee
         with timed('corr'):
             out = self.corr(Xc, cv['keys'], g_v, e, e_valid)
@@ -873,7 +879,42 @@ class SlowPathway(nn.Module):
         return dict(Z=g1.to(Z.dtype) * Z, R=g2.to(Z.dtype) * R, views=views, gammas=(g1, g2))
 
 
-__all__ = ['N_KINDS', 'OFFSET_DIM', 'fourier2d', 'offset_features', 'max_normalise', 'KeyFrameTokenizer', 'CandidateGate',
+class ROnlyPathway(SlowPathway):
+    """Independent Correspondence + history reader; no Z modules or candidate gate.
+
+    Reuse only the explicit correspondence helpers; legacy modes retain their exact modules.
+    """
+
+    def __init__(self, cfg: dict, d_feat: int, d_model: int):
+        nn.Module.__init__(self)
+        self.cfg = dict(cfg)
+        self.d_model = int(d_model)
+        self.n_slots = int(cfg['explicit_max'])
+        self.footprint = cfg['footprint_prior'] == 'on'
+        self.z_source, self.readout = 'off', None
+        self.corr = Correspondence(d_feat, d_model, mode=cfg['corr'], tau=float(cfg['corr_tau']),
+                                  alpha=float(cfg['corr_alpha']) if self.footprint else 0.0,
+                                  omega=cfg['corr_omega'], hard_thr=float(cfg['corr_hard_thr']),
+                                  gate_input=False, heads=int(cfg['matcher_heads']),
+                                  offset=cfg['readout_offset'] == 'on')
+        from .history_r_reader import ShortHistoryRReader
+        self.history_reader = ShortHistoryRReader(cfg, d_model, d_feat)
+
+    def forward(self, kf, cur_corr, history_state, *, reference, timer=None, ee=None):
+        timed = timer if timer is not None else (lambda name: contextlib.nullcontext())
+        B = int(reference.shape[0])
+        views = []
+        for v, key in ((0, 'A'), (1, 'W')):
+            slots, info = self._corr_slots(kf, v, key, cur_corr, B, reference, timed,
+                                          ee=ee if v == 0 else None, history_state=history_state)
+            views.append(dict(info, slots=slots, mass=None))
+        R = torch.cat([view['slots'].to(reference.dtype) for view in views], dim=1)
+        # Empty Z has zero width. These constants are trace metadata, not learned gates.
+        return dict(Z=reference.new_zeros(B, 0, self.d_model), R=R, views=views,
+                    gammas=(reference.new_zeros(()), reference.new_ones(())))
+
+
+__all__ = ['ROnlyPathway', 'N_KINDS', 'OFFSET_DIM', 'fourier2d', 'offset_features', 'max_normalise', 'KeyFrameTokenizer', 'CandidateGate',
            'attention_mass',
            'MatcherBlock', 'Matcher', 'residual_outputs', 'zero_residual_',
            'select_explicit', 'DualSoftmaxReadout', 'omega_from_footprint', 'dual_softmax_q', 'corr_stats',

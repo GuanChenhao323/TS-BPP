@@ -1,0 +1,22 @@
+..........                                                               [100%]
+=============================== warnings summary ===============================
+test_ksp11_server.py::test_short_history_shared_initialization_fast_Z_and_random_regression
+test_ksp11_server.py::test_short_history_policy_training_gradient_and_checkpoint_roundtrip
+test_ksp11_server.py::test_r_only_native_train_trace_checkpoint_and_predict
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11 corr labels: no CenterCrop in the eval transform of agentview_rgb: label pixels map onto the full 224 px frame
+    warnings.warn(msg)
+
+test_ksp11_server.py: 10 warnings
+  /data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source/implementation/ksp11/policy.py:114: UserWarning: ksp11: the encoder config does not set ['kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold', 'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps']: the v11.1b defaults apply ({'kf_event_rule': 'v11_1', 'kf_grip_open_frac': 0.5, 'kf_grip_min_dwell': 10, 'footprint_rule': 'v11_1c', 'footprint_tau_hold': 2.0, 'corr_dst_frame': 'run_start', 'corr_dst_target': 'next_rest', 'corr_rest_window': 20, 'corr_rest_eps': 0.002}). A checkpoint trained before v11.1b used {'kf_event_rule': 'v11_0', 'footprint_rule': 'v11_1', 'corr_dst_frame': 'event', 'corr_dst_target': 'current'}: evaluate it from its frozen run sources (run_sources/<run>/tools/ksp/eval_run.py) or pin those values
+    warnings.warn(msg)
+
+test_ksp11_server.py::test_short_history_resume_restores_each_independent_rng_stream
+  /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/gym/envs/registration.py:250: DeprecationWarning: SelectableGroups dict interface is deprecated. Use select.
+    for plugin in metadata.entry_points().get(entry_point, []):
+
+test_ksp11_server.py::test_short_history_resume_restores_each_independent_rng_stream
+  /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/skimage/util/dtype.py:27: DeprecationWarning: `np.bool8` is a deprecated alias for `np.bool_`.  (Deprecated NumPy 1.24)
+    np.bool8: (False, True),
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+10 passed, 108 deselected, 15 warnings in 52.92s

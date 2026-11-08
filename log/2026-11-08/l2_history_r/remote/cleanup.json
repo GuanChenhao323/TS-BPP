@@ -1,0 +1,12 @@
+{
+  "user_authorized": true,
+  "deleted_generated_weights": [
+    {
+      "path": "/data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/checkpoints/smoke_final.ckpt",
+      "sha256": "3f9bae0ba32c7423e5e80a5d952db09d06ac1dbf38f841fe6c6ef29b5b1a8546",
+      "bytes": 11675049579
+    }
+  ],
+  "remaining_generated_weights": [],
+  "preserved": "Stage 0 and DINO input weights, data batch, normalizers, configs, logs and traces"
+}

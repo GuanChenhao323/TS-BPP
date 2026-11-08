@@ -1,0 +1,53 @@
+{
+  "captured_at_utc": "2026-10-31T01:27:59.373279+00:00",
+  "scope": "Hashes, counts and environment metadata only; no source contents, normalizer bytes or evaluation sample identifiers exported.",
+  "source_root": "/mnt/data/gch/home_guanchenhao/BPP_cvpr_k111e/run_sources/k112_screen_B_rep1",
+  "source_files_checked": 182,
+  "source_mismatches": [],
+  "native_workspace": {
+    "path": "/home/guanchenhao/BPP/behavior_prompting/train_network/workspace/train_policy_workspace.py",
+    "sha256": "a876d9074a218a37408f5d9812ab2abd53aad4d50747c2f763c2af7ee0ecddf9",
+    "recorded_sha256": "a876d9074a218a37408f5d9812ab2abd53aad4d50747c2f763c2af7ee0ecddf9"
+  },
+  "reference_files": {
+    "resolved_config.yaml": {
+      "remote_path": "/mnt/data/gch/data_guanchenhao/ts_bpp/runs/k112_screen_B_rep1/resolved_config.yaml",
+      "sha256": "5751d7542f306df7a1a37eb7e2cf1b395cce53be7fc752e98e9c68fd241455d5",
+      "bytes": 1274282
+    },
+    "selection.json": {
+      "remote_path": "/mnt/data/gch/data_guanchenhao/ts_bpp/runs/k112_screen_B_rep1/selection.json",
+      "sha256": "23f64dc1bf38ca0da30d5e653500cecdeb85bd974a81677b9747faad7eaee243",
+      "bytes": 1687960
+    },
+    "normalizer.pkl": {
+      "remote_path": "/mnt/data/gch/data_guanchenhao/ts_bpp/runs/k112_screen_B_rep1/normalizer.pkl",
+      "sha256": "7a8c9045643c4912a3560c00b6df80660e1447c3a226f194d308e362d90c1542",
+      "bytes": 27079
+    }
+  },
+  "evaluation_pairing": {
+    "count": 500,
+    "unique_count": 500,
+    "sha256": "9914e50e2b50395c60a07a31ea6e204fec83c73b16fc284a77dd8ba8bfc9731c",
+    "algorithm": "Sort records by task_uid, init_index, prompt_episode_uid; retain task_uid, init_index, prompt_episode_uid, prompt_index; UTF-8 JSON sort_keys=True, ensure_ascii=False, separators=(comma,colon)."
+  },
+  "environment_observed": {
+    "python": "3.10.20",
+    "packages": {
+      "torch": "2.8.0",
+      "timm": "1.0.20",
+      "transformers": "4.57.1",
+      "diffusers": "0.35.1",
+      "accelerate": "1.10.1",
+      "omegaconf": "2.3.1",
+      "numpy": "1.26.4",
+      "scipy": "1.15.3",
+      "mujoco": "3.3.0",
+      "robosuite": "1.4.0",
+      "h5py": "3.16.0",
+      "PyYAML": "6.0.3"
+    },
+    "scope": "Current reference environment; a runtime pin for future paired runs, not a historical package receipt."
+  }
+}

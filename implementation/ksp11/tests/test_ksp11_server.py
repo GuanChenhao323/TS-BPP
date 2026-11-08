@@ -2287,3 +2287,102 @@ def test_short_history_native_rotation_and_initial_padding(monkeypatch):
         handle.remove()
         enc._r_history = None
     assert len(observed) == 1 and state.shape == (1, 32) and torch.isfinite(state).all()
+
+
+# R-only: exact native L2 initialization plus eight event slots, no retired modules.
+def r_only_cfg(**kw):
+    return dict(r_only='on', r_selection='short_history', explicit_max=4, kf_random=0,
+                z_source='off', cand_gate='off', r_reader_dim=32, r_history_layers=1, **kw)
+
+
+def test_r_only_native_l2_initialization_and_rng():
+    l2 = _policy(build(KSP10ObsEncoder, l2_view()))
+    rng = torch.get_rng_state().clone()
+    new = _policy(build(KSP11ObsEncoder, r_only_cfg()))
+    assert torch.equal(rng, torch.get_rng_state())
+    actual = new.state_dict()
+    for name, value in l2.state_dict().items():
+        other = actual[name]
+        if not torch.is_tensor(value):
+            assert other == value, name
+            continue
+        if other.shape != value.shape:
+            assert name.startswith('model.') and name.endswith('cond_encoder.1.weight'), name
+            assert other.shape[1] == value.shape[1] + 8 * D
+            torch.testing.assert_close(other[:, :value.shape[1]], value, rtol=0, atol=0)
+            assert not other[:, value.shape[1]:].any()
+        else:
+            torch.testing.assert_close(other, value, rtol=0, atol=0)
+    assert new.obs_feature_dim == 30 * D
+    assert new.cond_layout() == dict(l2=22*D, slow=0, explicit=8*D)
+    batch = _batch()
+    batch['ksp11_history'] = short_history({k:v for k,v in batch['obs'].items() if k!='prompt'})
+    l2.train(); new.train()
+    torch.manual_seed(91)
+    loss_l2 = l2.compute_loss(batch)
+    rng = torch.get_rng_state().clone()
+    torch.manual_seed(91)
+    loss_new = new.compute_loss(batch)
+    torch.testing.assert_close(loss_new, loss_l2, rtol=1e-5, atol=1e-6)
+    assert torch.equal(rng, torch.get_rng_state())
+
+
+def test_r_only_native_train_trace_checkpoint_and_predict(tmp_path):
+    import copy
+    from ksp11.trace import summarize_trace11, trace_summary11
+    cfg = r_only_cfg(corr='learned_aux', readout_offset='on', corr_camera=str(camera_npz(tmp_path)[0]))
+    enc = build(KSP11ObsEncoder, cfg)
+    pol = _policy(enc, dict(total_train_steps=100, obs_dropout=0.0)).train()
+    pol.ksp_step.fill_(50)
+    assert not enc.obs_dropout_installed
+    assert set(dict(enc.ksp11_slow.named_children())) == {'corr', 'history_reader'}
+    batch = _batch(labels=True)
+    batch['ksp11_history'] = short_history({k:v for k,v in batch['obs'].items() if k!='prompt'})
+    optimizer = torch.optim.Adam(pol.parameters(), lr=1e-3)
+    for _ in range(2):
+        optimizer.zero_grad(set_to_none=True)
+        loss = pol.compute_loss(batch)
+        assert torch.isfinite(loss)
+        loss.backward()
+        missing = [n for n,p in pol.named_parameters() if p.requires_grad and p.grad is None]
+        assert not missing, missing
+        optimizer.step()
+    assert enc.ksp11_slow.history_reader.q_proj.weight.grad.abs().sum()>0
+    twin = copy.deepcopy(pol)
+    twin.load_state_dict(pol.state_dict(), strict=True)
+    twin.eval()
+    _eval(twin.obs_encoder)  # synthetic fixture supplies no renderer mask
+    prompt, obs = inputs()
+    with torch.inference_mode():
+        twin.prompt(prompt)
+        pred = twin.predict_action(dict(obs, ksp11_history=short_history(obs)))
+    assert torch.isfinite(pred['action']).all()
+    kinds = twin.obs_encoder.trace['ksp11_kind']
+    assert set(kinds.tolist()) <= set(KF.type_index(k) for k in KF.EXPLICIT_KINDS)
+    assert twin.obs_encoder.trace['ksp11_valid'].shape == (B,4)
+    arrays = summarize_trace11([0], [twin.obs_encoder.trace], 0)
+    assert arrays['r_only'][0] and arrays['r_weights'].shape[1]==4
+    assert trace_summary11(arrays)['r_only']
+
+
+def test_r_only_rejects_observation_dropout():
+    with pytest.raises(ValueError, match='obs_dropout=0'):
+        _policy(build(KSP11ObsEncoder, r_only_cfg()), dict(obs_dropout=.3))
+
+
+def test_r_only_empty_wrist_retains_four_invalid_slots_and_null_trace():
+    from ksp11.trace import summarize_trace11
+    enc = _eval(build(KSP11ObsEncoder, r_only_cfg(kf_wrist='none')))
+    prompt, obs = inputs()
+    enc._r_history = short_history(obs)
+    with torch.no_grad():
+        enc.prompt(prompt)
+        output, _ = enc(obs, need_weights=True)
+    assert output.shape == (B,30*D)
+    assert not output[:, -4*D:].any()
+    assert enc.trace['ksp11_valid_w'].shape == (B,4)
+    assert not enc.trace['ksp11_valid_w'].any()
+    assert (enc.trace['ksp11_r_weights_w'] == 1).all()
+    arrays = summarize_trace11([0],[enc.trace],0)
+    assert arrays['r_weights_w'].shape == (1,4,1)
+    assert arrays['r_candidate_ids_w'].size == 0

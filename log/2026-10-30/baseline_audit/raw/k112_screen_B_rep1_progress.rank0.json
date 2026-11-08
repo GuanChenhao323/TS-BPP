@@ -1,0 +1,24 @@
+{
+  "status": "stopped_after_epoch",
+  "started_utc": "2026-10-28T16:37:39.807143+00:00",
+  "pid": 3721006,
+  "rank": 0,
+  "world_size": 8,
+  "variant": "ksp11_chain_aux_v112",
+  "epochs": 7,
+  "completed_epochs": 2,
+  "config_sha256": "5751d7542f306df7a1a37eb7e2cf1b395cce53be7fc752e98e9c68fd241455d5",
+  "command": [
+    "tools/ksp11/train_ksp11.py",
+    "--worker",
+    "--out",
+    "/data/guanchenhao/ts_bpp/runs/k112_screen_B_rep1"
+  ],
+  "torch": "2.8.0+cu128",
+  "updated_utc": "2026-10-28T19:04:55.138886+00:00",
+  "gradient_steps": 6532,
+  "global_step": 6515,
+  "observed_loss": 2.5034894943237305,
+  "peak_cuda_allocated_bytes": 54657201664,
+  "finished_utc": "2026-10-28T19:07:21.759114+00:00"
+}

@@ -1,0 +1,14 @@
+{
+  "variant": "ksp12_chain_l2_history_r",
+  "suite": "chain",
+  "family": "ksp11",
+  "world_size": 1,
+  "epochs": 7,
+  "lr": 5e-05,
+  "seed": 0,
+  "task_count": 1,
+  "init_checkpoint": "/data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/inputs/stage0.ckpt",
+  "bpp_root": "/home/guanchenhao/BPP",
+  "source_root": "/data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/source",
+  "config_sha256": "d2ade411bb1667de66a6f9ce19d7926fed92ccc882aa03a33efa77e06c25b0e9"
+}

@@ -1,0 +1,134 @@
+{
+  "label": "clean",
+  "n_planned": 500,
+  "n_applicable": 500,
+  "n_not_applicable": 0,
+  "not_applicable_reasons": {},
+  "pair_keys": [
+    "task_uid",
+    "init_index",
+    "prompt_episode_uid"
+  ],
+  "overall": {
+    "mean": 0.486,
+    "lo": 0.446,
+    "hi": 0.526,
+    "n": 500,
+    "n_boot": 10000,
+    "stratified": true,
+    "successes": 243,
+    "trials": 500
+  },
+  "overall_strict": {
+    "mean": 0.486,
+    "lo": 0.446,
+    "hi": 0.526,
+    "n": 500,
+    "n_boot": 10000,
+    "stratified": true,
+    "successes": 243,
+    "trials": 500
+  },
+  "per_task": {
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_middle_drawer_of_the_cabinet_and_then_put_the_cream_cheese_on_the_stove_demo.hdf5": {
+      "mean": 0.54,
+      "lo": 0.4,
+      "hi": 0.68,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 27,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/open_the_top_drawer_and_then_put_the_wine_bottle_on_top_of_the_cabinet_demo.hdf5": {
+      "mean": 0.48,
+      "lo": 0.34,
+      "hi": 0.62,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 24,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/push_the_plate_to_the_front_of_the_stove_and_then_put_the_bowl_on_the_plate_demo.hdf5": {
+      "mean": 0.12,
+      "lo": 0.04,
+      "hi": 0.22,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 6,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_the_plate_and_then_put_the_cream_cheese_in_the_bowl_demo.hdf5": {
+      "mean": 0.28,
+      "lo": 0.16,
+      "hi": 0.4,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 14,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_bowl_on_top_of_the_cabinet_and_then_put_the_cream_cheese_on_the_plate_demo.hdf5": {
+      "mean": 0.68,
+      "lo": 0.54,
+      "hi": 0.8,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 34,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_the_plate_and_then_put_the_bowl_on_the_cream_cheese_demo.hdf5": {
+      "mean": 0.6,
+      "lo": 0.46,
+      "hi": 0.74,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 30,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_cream_cheese_on_top_of_the_cabinet_and_then_put_the_wine_bottle_in_the_bowl_demo.hdf5": {
+      "mean": 0.58,
+      "lo": 0.44,
+      "hi": 0.72,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 29,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_in_front_of_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+      "mean": 0.46,
+      "lo": 0.32,
+      "hi": 0.6,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 23,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/put_the_wine_bottle_on_the_rack_and_then_put_the_bowl_on_top_of_the_cabinet_demo.hdf5": {
+      "mean": 0.32,
+      "lo": 0.2,
+      "hi": 0.46,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 16,
+      "trials": 50
+    },
+    "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_selected_view/turn_on_the_stove_and_then_put_the_bowl_on_the_stove_demo.hdf5": {
+      "mean": 0.8,
+      "lo": 0.68,
+      "hi": 0.9,
+      "n": 50,
+      "n_boot": 10000,
+      "stratified": false,
+      "successes": 40,
+      "trials": 50
+    }
+  }
+}

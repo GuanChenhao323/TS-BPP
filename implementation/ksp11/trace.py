@@ -41,6 +41,8 @@ def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[st
     out['kind'] = np.asarray(r0['ksp11_kind'], np.int16)
     out['chunk'] = np.asarray(r0['ksp11_chunk'], np.int32)
     out['g'] = np.asarray(r0['ksp11_g'], np.float32)
+    if r0.get('ksp11_r_only'):
+        out['r_only'] = np.asarray([True])  # g is NaN: no candidate gate exists
     out['budget'] = np.asarray([bool(r0['ksp11_budget'])])
     out['n_transit'] = np.asarray([int(r0['ksp11_n_transit'])], np.int32)
     out['n_events'] = np.asarray([int(r0.get('ksp11_n_events', 0))], np.int32)
@@ -90,6 +92,8 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
                gates_last=[round(float(x), 6) for x in arr['gates'][-1]],
                count_by_kind={name: int((kinds == j).sum()) for j, name in enumerate(KIND_NAMES)},
                g_by_kind=_mean_by_kind(g, kinds))
+    if 'r_only' in arr:
+        out['r_only'] = bool(np.asarray(arr['r_only'])[0])
     if 'kappa' in arr:
         kap = np.asarray(arr['kappa'], np.float64)                         # (calls, C)
         out['kappa_by_kind'] = _mean_by_kind(kap, kinds)

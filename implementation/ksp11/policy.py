@@ -85,7 +85,7 @@ from ksp10.policy import KSP10ObsEncoder, KSP10Policy
 from . import config as C
 from . import keyframes as KF
 from . import spatial as SP
-from .matcher import Correspondence, SlowPathway
+from .matcher import Correspondence, ROnlyPathway, SlowPathway
 from .history import HISTORY_KEY
 
 KSP11_PREFIX = 'ksp11_'
@@ -211,6 +211,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         super().__init__(shape_meta=shape_meta, obs_encoder=obs_encoder, ksp10=C.ksp10_view(cfg), **kwargs)
         self.ksp11_cfg = cfg
         self.slow = C.slow_enabled(cfg)
+        self.r_only = C.r_only(cfg)
         self.wrist_key = cfg['ego_key']           # the wrist camera of shape_meta (ksp10's ego_key)  # FABLE-REVIEW
         self.wrist_on = C.wrist_view(cfg)
         self.n_slow = C.n_slow_tokens(cfg)
@@ -294,10 +295,13 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                     raise ValueError(f'ksp11: camera {key!r} is not a prompt camera {self.rgb_keys}')
             if self.wrist_key == self.world_key:
                 raise ValueError('ksp11: the wrist camera (ego_key) must differ from the world camera')
-            self.ksp11_spatial = SP.FrozenSpatialBackbone(cfg['spatial_backbone'], cfg['spatial_weights'],
-                                                          int(cfg['spatial_input']))
-            H = int(self.prompt_with_obs_decoder.layers[0].self_attn.num_heads)
-            self.ksp11_slow = SlowPathway(cfg, self.ksp11_spatial.dim, D, perceiver_heads=H, dropout=self.p_drop)
+            # Isolate all new modules so the subsequent native U-Net sees L2's RNG stream.
+            with torch.random.fork_rng(devices=[]) if self.r_only else contextlib.nullcontext():
+                self.ksp11_spatial = SP.FrozenSpatialBackbone(cfg['spatial_backbone'], cfg['spatial_weights'],
+                                                              int(cfg['spatial_input']))
+                H = int(self.prompt_with_obs_decoder.layers[0].self_attn.num_heads)
+                self.ksp11_slow = (ROnlyPathway(cfg, self.ksp11_spatial.dim, D) if self.r_only else
+                                  SlowPathway(cfg, self.ksp11_spatial.dim, D, perceiver_heads=H, dropout=self.p_drop))
             if self.corr_on and self.corr_px != self.ksp11_spatial.input_size and not self.ksp11_spatial.dynamic:
                 raise ValueError(f'ksp11 corr_input {self.corr_input}: the frozen backbone cannot run at '
                                  f'{self.corr_px} px (no timm dynamic_img_size)')
@@ -332,7 +336,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         D = int(self.n_emb_ksp9)
         if not self.slow:
             return dict(l2=self.l2_dim, slow=0, explicit=0)
-        return dict(l2=self.l2_dim, slow=int(self.ksp11_cfg['perceiver_queries']) * D,
+        return dict(l2=self.l2_dim, slow=0 if self.r_only else int(self.ksp11_cfg['perceiver_queries']) * D,
                     explicit=2 * int(self.ksp11_cfg['explicit_max']) * D)
 
     def set_stage(self, stage: int) -> None:
@@ -533,6 +537,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                                  'evaluation: sha256(prompt uid))')
             rng = KF.rng_from_seed(blk['seed'])
         cands = KF.candidates(n, self.chunk_n, phase, kk, rho, events, src_map, rng, int(cfg['kf_random']))
+        if self.r_only:
+            cands = [c for c in cands if c['kind'] in KF.EXPLICIT_KINDS]
         Cn = len(cands)
         kinds = torch.as_tensor(KF.kinds_array(cands), device=dev)
         chunks = np.asarray([c['chunk'] for c in cands], np.int64)
@@ -560,6 +566,20 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                     if cfg['kf_wrist'] == 'all' or c['kind'] in KF.NATIVE_KINDS]
         else:
             wsel = []
+        if self.r_only:
+            Wp = comp.get('Wp')
+            changes = KF.patch_change_norms(Wp.detach().float().cpu().numpy()) if Wp is not None else None
+            footprint = KF.footprints(changes, cands, phase, n_patches=KF.GRID_FULL ** 2,
+                                      mode=self.footprint_rule, tau_hold=self.footprint_tau_hold)
+            corr = self._compile_corr(prompt, blk, cands, kinds, footprint, wsel, phase, rows, frames, hw, n, dev)
+            info = dict(C=Cn, C_wrist=len(wsel), budget=False, grid=self.corr_grid,
+                        n_transit=len(KF.transit_runs(phase)), n_events=int(blk['n_events']),
+                        tokens=(Cn + len(wsel)) * self.corr_grid ** 2,
+                        kinds=[c['kind'] for c in cands], chunks=chunks.tolist(), p=p_c.tolist(),
+                        native_steps=[c['step'] for c in cands], z_source='off', r_only=True, r_slots_per_view=4)
+            info.update(corr['info'])
+            return dict(kinds=kinds, chunks=chunks, cands=cands, info=info, corr=corr,
+                        wrist_idx=torch.as_tensor(wsel, dtype=torch.long, device=dev))
         pool = KF.budget(Cn + len(wsel), int(cfg['patch_budget']))
         grid = int(cfg['patch_pool_grid']) if pool else KF.GRID_FULL
         XA_full = self._phi(frames(self.world_key, list(range(Cn))), self.world_key)        # (C, 196, d)
@@ -875,12 +895,16 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             with self._slow_rng(out.device, history=True), self._timed('history'):
                 history_state = self._history_state(drop)
         with self._slow_rng(out.device):
-            cur = dict(A=self._phi(receding[self.world_key][:, -1], self.world_key, is_prompt=False),
-                       W=(self._phi(receding[self.wrist_key][:, -1], self.wrist_key, is_prompt=False)
-                          if self.wrist_on else None))
-            cur_corr = self._corr_current(receding, kf) if self.corr_on else None
-            res = self.ksp11_slow(kf, cur, p_t, want_weights=want, timer=self._timed, cur_corr=cur_corr, ee=ee,
-                                  history_state=history_state)
+            if self.r_only:
+                res = self.ksp11_slow(kf, self._corr_current(receding, kf), history_state,
+                                      reference=out, timer=self._timed, ee=ee)
+            else:
+                cur = dict(A=self._phi(receding[self.world_key][:, -1], self.world_key, is_prompt=False),
+                           W=(self._phi(receding[self.wrist_key][:, -1], self.wrist_key, is_prompt=False)
+                              if self.wrist_on else None))
+                cur_corr = self._corr_current(receding, kf) if self.corr_on else None
+                res = self.ksp11_slow(kf, cur, p_t, want_weights=want, timer=self._timed, cur_corr=cur_corr, ee=ee,
+                                      history_state=history_state)
         res['ee'] = ee
         if self.corr_aux and self._corr_rows is not None:
             self._corr_aux(kf, res)
@@ -943,8 +967,11 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         g1, g2 = res['gammas']
         vA, vW = res['views']
         tr = dict(ksp11_gates=np.asarray([float(g1), float(g2)], np.float32),
-                  ksp11_a=np.asarray([float(self.ksp11_slow.a_1), float(self.ksp11_slow.a_2)], np.float32),
-                  ksp11_g=kf['g'].detach().float().cpu().numpy(), ksp11_kind=kf['kinds'].detach().cpu().numpy(),
+                  ksp11_a=np.asarray([float(g1), float(g2)] if self.r_only else
+                                     [float(self.ksp11_slow.a_1), float(self.ksp11_slow.a_2)], np.float32),
+                  ksp11_g=(np.full(len(kf['kinds']), np.nan, np.float32) if self.r_only else
+                           kf['g'].detach().float().cpu().numpy()),
+                  ksp11_r_only=self.r_only, ksp11_kind=kf['kinds'].detach().cpu().numpy(),
                   ksp11_chunk=np.asarray(kf['chunks'], np.int64), ksp11_budget=bool(kf['info']['budget']),
                   ksp11_n_transit=int(kf['info']['n_transit']), ksp11_n_events=int(kf['info']['n_events']))
         if res.get('ee') is not None:  # v11.2 readout_offset: the end effector the offsets were taken from  # FABLE-REVIEW
@@ -967,11 +994,13 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                     tr['ksp11_m_hard' + suffix] = _scatter(v['m_hard'], pos, n_view[i])
                     tr['ksp11_H' + suffix] = _scatter(v['H'], pos, n_view[i])
                     tr['ksp11_valid' + suffix] = v['valid'].detach().cpu().numpy()
-                elif suffix == '':              # no explicit candidate: the contract keys stay (all NaN)
-                    nan = np.full((B, n_view[0]), np.nan, np.float32)
-                    tr.update(ksp11_kappa=nan, ksp11_m=np.full((B, n_view[0], 2), np.nan, np.float32),
-                              ksp11_m_hard=np.full((B, n_view[0], 2), np.nan, np.float32), ksp11_H=nan.copy(),
-                              ksp11_valid=np.zeros((B, self.ksp11_slow.n_slots), bool))
+                elif suffix == '' or self.r_only:  # empty R-only views retain four invalid slots in the trace
+                    nan = np.full((B, n_view[i]), np.nan, np.float32)
+                    tr['ksp11_kappa' + suffix] = nan
+                    tr['ksp11_m' + suffix] = np.full((B, n_view[i], 2), np.nan, np.float32)
+                    tr['ksp11_m_hard' + suffix] = np.full((B, n_view[i], 2), np.nan, np.float32)
+                    tr['ksp11_H' + suffix] = nan.copy()
+                    tr['ksp11_valid' + suffix] = np.zeros((B, self.ksp11_slow.n_slots), bool)
             elif v.get('kappa') is not None:
                 tr['ksp11_kappa' + suffix] = v['kappa'].detach().float().cpu().numpy()
                 tr['ksp11_m' + suffix] = v['m'].detach().float().cpu().numpy()
@@ -1002,7 +1031,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             sel = kinds == j
             if not sel.any():
                 continue
-            d[f'ksp11_g_{name}'] = float(tr['ksp11_g'][sel].mean())
+            if not self.r_only:
+                d[f'ksp11_g_{name}'] = float(tr['ksp11_g'][sel].mean())
             for key, col in (('ksp11_kappa', 'kappa'), ('ksp11_H', 'H')):
                 if key in tr:
                     vals = np.asarray(tr[key])[:, sel]
@@ -1105,11 +1135,50 @@ def zero_new_cond_columns(unet, extra: int) -> int:
     return n
 
 
+def expand_l2_cond_columns(unet, extra: int) -> None:
+    """Keep every native L2 weight/bias and its RNG consumption; append zero R columns."""
+    count = 0
+    for name, layer in list(unet.named_modules()):
+        if not name.endswith('cond_encoder.1') or not isinstance(layer, torch.nn.Linear):
+            continue
+        devices = [layer.weight.device.index] if layer.weight.is_cuda else []
+        with torch.random.fork_rng(devices=devices):
+            widened = torch.nn.Linear(layer.in_features + extra, layer.out_features,
+                                      bias=layer.bias is not None, device=layer.weight.device, dtype=layer.weight.dtype)
+        with torch.no_grad():
+            widened.weight.zero_()
+            widened.weight[:, :layer.in_features].copy_(layer.weight)
+            if layer.bias is not None:
+                widened.bias.copy_(layer.bias)
+        parent, leaf = name.rsplit('.', 1)
+        unet.get_submodule(parent)._modules[leaf] = widened
+        count += 1
+    if not count:
+        raise ValueError('R-only requires native U-Net cond_encoder.1 Linear layers')
+
+
 class KSP11Policy(KSP10Policy):
     def __init__(self, *args, ksp11_train: Optional[dict] = None, ksp10_train: Optional[dict] = None, **kwargs):
         train = ksp11_train if ksp11_train is not None else ksp10_train
         train10, train11 = C.split_train(C.resolve_train(train))      # KSP10Policy validates its own keys only
-        super().__init__(*args, ksp10_train=train10, **kwargs)
+        encoder = kwargs.get('obs_encoder')
+        if encoder is None:
+            encoder = next((a for a in args if isinstance(a, KSP11ObsEncoder)), None)
+        only = encoder is not None and encoder.r_only
+        if only and float(train11.get('obs_dropout', 0.0)) != 0.0:
+            raise ValueError('R-only requires obs_dropout=0 to preserve the L2 observation path')
+        extra_tokens = encoder.n_slow if only else 0
+        if only:
+            encoder.n_slow = 0
+        try:
+            super().__init__(*args, ksp10_train=train10, **kwargs)
+        finally:
+            if only:
+                encoder.n_slow = extra_tokens
+        if only:
+            extra = extra_tokens * int(encoder.n_emb_ksp9)
+            expand_l2_cond_columns(self.model, extra)
+            self.obs_feature_dim += extra
         self.ksp11_train_cfg = train11
         if not isinstance(self.obs_encoder, KSP11ObsEncoder):
             raise ValueError('KSP11Policy needs a KSP11ObsEncoder')
