@@ -568,6 +568,42 @@ def peek_checkpoint(checkpoint) -> dict:
     return dict(target=target, state_dicts=keys)
 
 
+def _env_configure_history(env, frames, seconds, dt, keys):
+    env.env.env.configure_short_history(frames, seconds, dt, keys)
+
+
+def _env_history(env):
+    return env.env.env.get_short_history()
+
+
+def _attach_history(engine, policy, cfg):
+    """Capture every executed control-step observation, not just policy calls."""
+    import functools
+    import dill
+    import torch
+    from .history import HISTORY_KEY
+    runner = engine.runner
+    n = len(runner.env_fns)
+    fn = functools.partial(_env_configure_history, frames=int(cfg['r_history_frames']),
+                           seconds=float(cfg['r_history_seconds']), dt=float(cfg['r_history_dt']),
+                           keys=tuple(runner.runner_key_to_obs_key))
+    runner.env.call_each('run_dill_function', args_list=[(dill.dumps(fn),)] * n)
+    native_prepare = engine._prepare_obs
+
+    def prepare_with_history(obs, device):
+        current = native_prepare(obs, device)
+        rows = runner.env.call_each('run_dill_function', args_list=[(dill.dumps(_env_history),)] * n)
+        raw = {k: np.stack([row['obs'][k] for row in rows]) for k in rows[0]['obs']}
+        horizons = {k: int(cfg['r_history_frames']) for k in runner.key_horizon}
+        historical = native_prepare(raw, device, horizons=horizons)
+        current[HISTORY_KEY] = dict(
+            obs=historical, valid=torch.as_tensor(np.stack([row['valid'] for row in rows]), device=device),
+            offsets=torch.as_tensor(np.stack([row['offsets'] for row in rows]), device=device))
+        return current
+
+    engine._prepare_obs = prepare_with_history
+
+
 def make_engine(runner, policy, **kwargs):
     """The ksp10 rollout engine (ksp9 recorder: world view per control step, v9 trace; + res['ksp10']) + res['ksp11'] =
     summarize_trace11(t, rows, b) per trial (mirror of ksp10.eval.make_engine).
@@ -579,6 +615,8 @@ def make_engine(runner, policy, **kwargs):
     if isinstance(cfg, dict) and 'kf_event_rule' in cfg:
         set_eval_events(C.event_config(cfg))
     engine = k10e.make_engine(runner, policy, **kwargs)
+    if isinstance(cfg, dict) and cfg.get('r_selection') == 'short_history':
+        _attach_history(engine, policy, cfg)
     inner = engine.run_batch
 
     def run_batch(init_indices, prompt_batch, trial_cfgs, **kw):

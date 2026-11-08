@@ -54,6 +54,20 @@ def instrumented_env_class():
             self._phase, self._t = 0, -1
             self._spec = self._perturber = self._ops = None
             self._anchor = None
+            self._short_history = None
+            self._short_history_last_obs = None
+
+        def configure_short_history(self, frames, seconds, dt, keys):
+            from ksp11.history import ObservationHistory
+            frequency = getattr(self.env, 'control_freq', None)
+            if frequency is not None and not np.isclose(float(dt), 1.0 / float(frequency)):
+                raise ValueError('short-history dt differs from the environment control period')
+            self._short_history = ObservationHistory(frames, seconds, dt, keys)
+
+        def get_short_history(self):
+            if self._short_history is None:
+                raise ValueError('short history was not configured')
+            return self._short_history.sample()
 
         def configure_trial(self, cfg: Optional[dict]) -> None:
             self._trial = None if cfg is None else dict(cfg)
@@ -61,6 +75,9 @@ def instrumented_env_class():
 
         def reset(self):
             obs = super().reset()
+            if getattr(self, '_short_history', None) is not None:
+                self._short_history.reset()
+                self._short_history_last_obs = obs
             self._rows, self._phase, self._t = [], 0, -1
             self._spec = self._perturber = self._ops = self._anchor = None
             if self._trial is not None:
@@ -79,6 +96,8 @@ def instrumented_env_class():
 
         def begin_policy_phase(self) -> None:
             self._phase, self._t = 1, 0
+            if self._short_history is not None:
+                self._short_history.reset(self._short_history_last_obs)
 
         def step(self, action):
             action = np.array(action, dtype=np.float64, copy=True)
@@ -96,6 +115,10 @@ def instrumented_env_class():
                 self._record(obs, action, reward, active)
             if self._phase == 1:
                 self._t += 1
+            if self._short_history is not None:
+                self._short_history_last_obs = obs
+                if self._phase == 1:
+                    self._short_history.append(self._t, obs)
             return obs, reward, done, info
 
         def _record(self, obs, action, reward, active) -> None:
@@ -521,7 +544,7 @@ class RolloutEngine:
         if runner.prompt_sample_mode != "pair":
             raise NotImplementedError("only pair prompting is supported")
 
-    def _prepare_obs(self, obs, device):
+    def _prepare_obs(self, obs, device, horizons=None):
         """Copy of LiberoImageRunner.run.prepare_obs_dict (policy part; no goal image, no language)."""
         import torch
         import torch.nn.functional as F
@@ -538,7 +561,7 @@ class RolloutEngine:
             vis["ee_ori"] = r.rotation_transformer_quatwxyz_to_rot6d.forward(quat_wxyz)
         pod = dict_apply(vis, lambda x: torch.from_numpy(x).to(device=device))
         for k in pod.keys():
-            pod[k] = pod[k][:, -r.key_horizon[k]:]
+            pod[k] = pod[k][:, -(r.key_horizon[k] if horizons is None else horizons[k]):]
         for rgb_key in r.sim_rgb_keys:
             B, T, C, H, W = pod[rgb_key].shape
             pod[rgb_key] = F.interpolate(pod[rgb_key].reshape(B * T, C, H, W), size=(224, 224), mode="bilinear",

@@ -1,0 +1,25 @@
+{
+  "reference": "k112_screen_B_rep1",
+  "local_before_change": "deabbae",
+  "diff_sha256": "ebc05329c6f3f9b81b00ddf922cebc267c21b51ea0789c8a96bdb7c4e8bd451e",
+  "conclusion": "Inherited changes are explicit z_source variants (current remains the reference path), optional relocation-augmentation plumbing (inactive without aug_*), and ancillary tools. No augmentation pool is enabled for this run. Source hashes will be fully enumerated in the candidate registration.",
+  "conditions": {
+    "z_source": "current",
+    "aug_root": null,
+    "aug_query_frac": null,
+    "aug_prompt_frac": null,
+    "kf_random": 2
+  },
+  "runtime_verified": {
+    "python": "3.10.20",
+    "torch": "2.8.0",
+    "timm": "1.0.20",
+    "diffusers": "0.35.1",
+    "accelerate": "1.10.1",
+    "native_workspace_sha256": "a876d9074a218a37408f5d9812ab2abd53aad4d50747c2f763c2af7ee0ecddf9",
+    "normalizer_sha256": "7a8c9045643c4912a3560c00b6df80660e1447c3a226f194d308e362d90c1542",
+    "selection_sha256": "23f64dc1bf38ca0da30d5e653500cecdeb85bd974a81677b9747faad7eaee243"
+  },
+  "diff_file": "inherited_source.diff.gz",
+  "diff_sha256_scope": "uncompressed UTF-8 unified diff"
+}

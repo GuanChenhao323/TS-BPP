@@ -86,6 +86,7 @@ from . import config as C
 from . import keyframes as KF
 from . import spatial as SP
 from .matcher import Correspondence, SlowPathway
+from .history import HISTORY_KEY
 
 KSP11_PREFIX = 'ksp11_'
 KF_META = 'ksp11_kf'                     # prompt metadata key of the key-frame block (keyframes.pack_events)
@@ -97,7 +98,8 @@ CORR_ROW_PREFIX = 'ksp11_corr_'          # every batch key with this prefix is c
 EE_PX, EE_VIS = 'ksp11_ee_px', 'ksp11_ee_vis'          # v11.2 label rows (ksp11.data): (B, 2) / (B,)
 EE_ROW_PREFIX = 'ksp11_ee_'              # v11.2: consumed here as well (never reaches BPP code)
 EE_KEY = 'ee_pos'                        # v11.2: the proprioceptive end-effector position (BPP LIBERO obs key)  # FABLE-REVIEW
-NO_DECAY_NAMES = ('a_1', 'a_2', 'log_tau', 'alpha', 'beta', 'queries')
+NO_DECAY_NAMES = ('a_1', 'a_2', 'log_tau', 'alpha', 'beta', 'queries',
+                  'state_token', 'slot_queries', 'null_key')
 KIND_NAMES = KF.KINDS[:-1]               # without 'query'
 SLOW_SEED_SALT = 0x5EED11                # FABLE-REVIEW: slow-path RNG stream = initial_seed + salt + 7919 rank
 
@@ -219,6 +221,10 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         self.ksp11_spatial = None
         self.ksp11_slow = None
         self._slow_rng_state = None
+        self._history_rng_state = None
+        self._r_history = None
+        self.history_r = cfg['r_selection'] == 'short_history'
+        self._export_chunk_tokens = self.history_r
         self._t_slow: Dict[str, float] = {}
         self._slow_diag: Dict[str, float] = {}
         self._ksp11_log_step = True
@@ -338,7 +344,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             sp.eval()
 
     @contextlib.contextmanager
-    def _slow_rng(self, device):
+    def _slow_rng(self, device, *, history: bool = False):
         """Training: an independent persistent random stream for the slow path (augmentation of the key / current
         frames, dropout); the caller's CPU / CUDA RNG states are restored, so the fast path and the diffusion loss draw
         exactly L2's random numbers. Evaluation: nothing in the slow path is random (eval transform, no dropout) -> no
@@ -349,9 +355,11 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         device = torch.device(device)
         cuda = device.type == 'cuda'
         with torch.random.fork_rng(devices=[device] if cuda else []):
-            st = self._slow_rng_state
+            state_key = '_history_rng_state' if history else '_slow_rng_state'
+            st = getattr(self, state_key)
             if st is None or (cuda and st[1] is None):
-                seed = (int(torch.initial_seed()) + SLOW_SEED_SALT + 7919 * _rank()) % (2 ** 63)
+                seed = (int(torch.initial_seed()) + SLOW_SEED_SALT + 7919 * _rank()
+                        + (0x485253 if history else 0)) % (2 ** 63)
                 torch.default_generator.manual_seed(seed)             # this device only (not torch.manual_seed)
                 if cuda:
                     with torch.cuda.device(device):
@@ -363,8 +371,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             try:
                 yield
             finally:
-                self._slow_rng_state = (torch.get_rng_state(),
-                                        torch.cuda.get_rng_state(device) if cuda else None)
+                setattr(self, state_key, (torch.get_rng_state(),
+                                         torch.cuda.get_rng_state(device) if cuda else None))
 
     @contextlib.contextmanager
     def _timed(self, name: str):
@@ -459,7 +467,49 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             dev = prompt['obs'][self.world_key].device
             with self._slow_rng(dev):
                 comp['kf'] = self._compile_keyframes(prompt, comp)
+                if self.history_r:
+                    self._compile_r_memory(comp)
         return comp
+
+    def _compile_r_memory(self, comp: dict) -> None:
+        kf = comp['kf']
+        h = comp['chunk_tokens']
+        orders = torch.as_tensor(KF.structural_event_order(kf['cands'], self.chunk_n),
+                                  device=h.device, dtype=torch.long)
+        chunks = torch.as_tensor(kf['chunks'], device=h.device, dtype=torch.long)
+        memory = []
+        for view, cv in enumerate(kf['corr']['views']):
+            ids = cv['cand_t']
+            memory.append(self.ksp11_slow.history_reader.compile_memory(
+                h[chunks[ids]], cv['region'], cv['kinds'], ids, orders[ids], view))
+        kf['r_memory'] = memory
+        kf['info'].update(r_selection='short_history', r_history_frames=self.ksp11_cfg['r_history_frames'],
+                          r_history_seconds=self.ksp11_cfg['r_history_seconds'],
+                          r_event_order=orders.detach().cpu().tolist())
+
+    def _history_state(self, drop=None):
+        history = self._r_history
+        if history is None:
+            raise ValueError('short_history R needs ksp11_history observations, offsets and valid mask')
+        tok = self.obs_encoder
+        encoder = tok.receding_obs_encoder
+        names = list(encoder.get_obs_names(rgb_keys=tok.current_obs_rgb_keys,
+                                           low_dim_keys=tok.current_obs_low_dim_keys))
+        valid = history['valid'].bool()
+        B, L = valid.shape
+        # One native encoder call gives the whole window consistent augmentation;
+        # no fake padding frame enters the visual backbone.
+        selected = {key: history['obs'][key][valid].unsqueeze(1) for key in names}
+        with torch.no_grad():
+            packed, _ = encoder(selected, rgb_keys=tok.current_obs_rgb_keys,
+                                 low_dim_keys=tok.current_obs_low_dim_keys)
+        if packed.shape[1:] != (1, len(names), int(self.n_emb_ksp9)):
+            raise ValueError('short_history requires native per-frame modality tokens')
+        features = packed.new_zeros(B, L, len(names), int(self.n_emb_ksp9))
+        features[valid] = packed[:, 0]
+        if drop is not None:
+            features[drop, :, names.index(self.world_key)] = 0
+        return self.ksp11_slow.history_reader.encode_history(features, history['offsets'], valid)
 
     def _compile_keyframes(self, prompt: dict, comp: dict) -> dict:
         """The prompt side of the slow pathway (spec §2.1, §2.2, §2.6, §3.2) -> comp['kf']."""
@@ -820,12 +870,17 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         want = bool(need_weights or log_now)
         # v11.2 Part A: the end effector of every current row (deterministic: labels / camera, no random number)
         ee = self._ee_point(int(out.shape[0]), out.device) if self.readout_offset else None
+        history_state = None
+        if self.history_r:
+            with self._slow_rng(out.device, history=True), self._timed('history'):
+                history_state = self._history_state(drop)
         with self._slow_rng(out.device):
             cur = dict(A=self._phi(receding[self.world_key][:, -1], self.world_key, is_prompt=False),
                        W=(self._phi(receding[self.wrist_key][:, -1], self.wrist_key, is_prompt=False)
                           if self.wrist_on else None))
             cur_corr = self._corr_current(receding, kf) if self.corr_on else None
-            res = self.ksp11_slow(kf, cur, p_t, want_weights=want, timer=self._timed, cur_corr=cur_corr, ee=ee)
+            res = self.ksp11_slow(kf, cur, p_t, want_weights=want, timer=self._timed, cur_corr=cur_corr, ee=ee,
+                                  history_state=history_state)
         res['ee'] = ee
         if self.corr_aux and self._corr_rows is not None:
             self._corr_aux(kf, res)
@@ -899,6 +954,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         for i, (v, suffix) in enumerate(((vA, ''), (vW, '_w'))):
             if v is None:
                 continue
+            for name in ('r_weights', 'r_candidate_ids', 'r_order', 'r_candidate_valid'):
+                if v.get(name) is not None:
+                    tr['ksp11_' + name + suffix] = v[name].detach().cpu().numpy()
             if self.corr_on:                    # v11.1: (B, C_e) -> aligned with the view's frames, NaN elsewhere  # FABLE-REVIEW
                 B = int(v['slots'].shape[0])
                 pos = v.get('corr_pos')
@@ -924,6 +982,9 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                 kinds = tr['ksp11_kind']
                 tr['ksp11_attn_kind'] = np.stack([per_c[:, kinds == j].sum(1) for j in range(len(KIND_NAMES))],
                                                  1).astype(np.float32)
+        if self.history_r and self._r_history is not None:
+            tr['ksp11_history_valid'] = self._r_history['valid'].detach().cpu().numpy()
+            tr['ksp11_history_offsets'] = self._r_history['offsets'].detach().float().cpu().numpy()
         return tr
 
     def _slow_diag_from(self, kf: dict, tr: dict) -> Dict[str, float]:
@@ -954,6 +1015,14 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
             used = info.get('corr_key_view_used') or []
             d.update(ksp11_C_corr=float(info['corr_C']), ksp11_C_corr_wrist=float(info['corr_C_wrist']),
                      ksp11_corr_world_frac=float(np.mean([u == 'world' for u in used])) if used else 0.0)
+        for suffix in ('', '_w'):
+            weights = tr.get('ksp11_r_weights' + suffix)
+            if weights is not None:
+                d['ksp11_r_null_mass' + suffix] = float(weights[..., -1].mean())
+                d['ksp11_r_entropy' + suffix] = float(
+                    -(weights * np.log(np.maximum(weights, 1e-12))).sum(-1).mean())
+        if 'ksp11_history_valid' in tr:
+            d['ksp11_history_frames'] = float(tr['ksp11_history_valid'].sum(-1).mean())
         return d
 
     # ------------------------------------------------------------------------------------------- training / eval
@@ -1058,6 +1127,18 @@ class KSP11Policy(KSP10Policy):
     def cond_layout(self) -> dict:
         return self.obs_encoder.cond_layout()
 
+    def _normalize_history(self, history):
+        if history is None:
+            return None
+        return dict(obs=self.normalizer.normalize(history['obs']),
+                    valid=history['valid'], offsets=history['offsets'])
+
+    def reset(self, action_exec_horizon=None):
+        enc = getattr(self, 'obs_encoder', None)
+        if enc is not None:
+            enc._r_history = None
+        return super().reset(action_exec_horizon=action_exec_horizon)
+
     def _log(self, record: Dict) -> None:
         import json
         c = self.ksp9_train_cfg
@@ -1152,13 +1233,16 @@ class KSP11Policy(KSP10Policy):
         enc = self.obs_encoder
         kw = dict(fixed_action_prefix=fixed_action_prefix, need_weights=need_weights,
                   average_attn_weights=average_attn_weights)
-        if not getattr(enc, 'readout_offset', False):
-            return super().predict_action(obs_dict, **kw)
-        enc._ee_raw = ee_raw_of(obs_dict)
+        history = obs_dict.get(HISTORY_KEY)
+        if HISTORY_KEY in obs_dict:
+            obs_dict = {k: v for k, v in obs_dict.items() if k != HISTORY_KEY}
+        enc._r_history = self._normalize_history(history) if enc.history_r else None
+        enc._ee_raw = ee_raw_of(obs_dict) if enc.readout_offset else None
         try:
             return super().predict_action(obs_dict, **kw)
         finally:
             enc._ee_raw = None
+            enc._r_history = None
 
     def _step_log(self, record: Dict) -> None:
         """KSP10Policy logs loss = L_diff; with the auxiliary correspondence loss of this step (corr: learned_aux +
@@ -1176,6 +1260,9 @@ class KSP11Policy(KSP10Policy):
 
     def compute_loss(self, batch):
         enc = self.obs_encoder
+        history = batch.get(HISTORY_KEY)
+        if HISTORY_KEY in batch:
+            batch = {k: v for k, v in batch.items() if k != HISTORY_KEY}
         rows = None
         ee_rows = ee_raw = None
         if enc.slow:
@@ -1197,11 +1284,13 @@ class KSP11Policy(KSP10Policy):
             batch = {k: v for k, v in batch.items() if not str(k).startswith(EE_ROW_PREFIX)}
         enc._corr_rows, enc._corr_out = rows, None
         enc._ee_rows, enc._ee_raw = ee_rows, ee_raw
+        enc._r_history = self._normalize_history(history) if enc.history_r else None
         try:
             loss = super().compute_loss(batch)
         finally:
             enc._corr_rows = None
             enc._ee_rows = enc._ee_raw = None
+            enc._r_history = None
         out, enc._corr_out = enc._corr_out, None
         if out is not None:                           # spec §2.9: L = L_diff + lambda_corr L_corr (eval too)  # FABLE-REVIEW
             loss = loss + float(self.ksp11_train_cfg.get('corr_weight', C.DEFAULT_TRAIN11['corr_weight'])) * out['l_corr']

@@ -1,7 +1,7 @@
 ---
 title: 短历史条件下的关键帧空间证据读取
 date: 2026-11-07
-status: design_only
+status: implemented_pending_server_validation
 branch: cvpr-v12
 code_reference_commit: aef2fa1
 template: docs/template.md
@@ -9,13 +9,13 @@ template_source_branch: codex/v113-paired-relation
 template_source_commit: 4dcbcd3039f889b955c03c3e99b95bf6a71f6f1a
 template_import_commit: b688628
 reference_run: k112_screen_B_rep1
-implementation_status: not_implemented
+implementation_status: implemented
 experiment_status: not_run
 ---
 
 # 短历史条件下的关键帧空间证据读取
 
-> 按 [实施模板](../template.md) 编写。本文规定拟议算法与接口；本次仅合入模板、撰写文档，未修改方法代码，未登记或启动新实验。文中的网络尺寸是设计起点，待定参数见第 2.10 节。
+> 按 [实施模板](../template.md) 编写。算法已按本文实现，默认关闭；本轮先做代码审查和工程试跑，效果筛选与正式训练另按实验协议执行。训练入口沿用 tools/ksp11/train_ksp11.py，独立预检不接入训练入口。
 
 ## insight
 
@@ -69,9 +69,9 @@ experiment_status: not_run
 
 **历史来源。**历史来自当前执行轨迹，与 behavior prompt 的示范轨迹分开。只读取同一 episode、最近一次 reset 之后、截至 \(t\) 已经可用的观测。当前策略原有的两帧输入仍按原接口提供；新增历史从单独的数据字段／推理缓存进入读取器，不能直接扩大原两帧接口后改变 c 的输入宽度。
 
-**采样。**在 \([t-T_{\rm win},t]\) 内设置 \(L\) 个按时间均匀分布的目标锚点，并包含最新观测。对每个锚点取不晚于它的最近真实观测；超出窗口或重复指向已选观测的槽位标为无效。模型接收实际观测时间差，不能把目标锚点时间冒充采集时间。四个时刻是首版建议，\(T_{\rm win}\) 尚待依据数据冻结。
+**采样。**在 \([t-T_{\rm win},t]\) 内设置 \(L\) 个按时间均匀分布的目标锚点，并包含最新观测。对每个锚点取不晚于它的最近真实观测；超出窗口或重复指向已选观测的槽位标为无效，并优先保留最新槽。模型接收实际观测时间差，不能把目标锚点时间冒充采集时间。工程默认是四个时刻、回看一秒，按 LIBERO 20 Hz 控制周期计时；一帧配置只取当前观测，可用作 current-only 对照。
 
-**特征。**复用现有 receding_obs_encoder，得到每个时刻、每个模态的 768 维特征 \(f_{\ell,m}\)。两路 RGB 使用已有视觉编码器，三种本体信息使用已有低维投影。重合的当前帧优先复用同一次编码结果。
+**特征。**复用现有 receding_obs_encoder，得到每个时刻、每个模态的 768 维特征 \(f_{\ell,m}\)。两路 RGB 使用已有视觉编码器，三种本体信息使用已有低维投影。本版对窗口内全部真实帧做一次独立的整批编码，以保持窗口内增强一致；其随机流独立于原快／慢通路。
 
 \[
 x_{\ell,m}
@@ -275,7 +275,11 @@ vec 将槽位展平，concat 沿条件维拼接。保留十槽使 diffusion 条�
 
 推理的历史缓存只接收已经观测到的帧；episode reset、手动 reset、策略权重／normalizer 更换时清空。评测模式和模型参数固定时可以缓存历史帧的共享特征，避免反复做图像编码。
 
+当前评估每 12 个控制步才调用一次策略，所以历史在环境的每个控制步采集；settling 阶段结束后清空并从首个策略观测开始计时。环境 ring 保存原始观测，新评估接线用原生图像与 quaternion→rot6d 转换，再交给策略 normalizer。直接调用新策略时，调用者通过 ksp11_history 显式提供观测、valid 和 offsets，缺失历史不回退为伪造的重复帧。当前实现缓存原始帧，共享特征缓存留作性能优化。
+
 训练每个 forward 重建新模块参与的 prompt 描述，保留本次计算图；不能跨 optimizer step 缓存带梯度的 \(s_i^v\)。训练历史来自查询 episode 的真实过去，与推理使用同一时间语义，遵守现有 r1_post_action 的观测／动作对齐。
+
+独立的慢通路和历史 RNG 状态通过现有 workspace_metadata 写入每个 rank 的完整训练状态。恢复时加载对应 rank 的两个随机流；模型权重文件单独保存不代表具备精确续训所需的随机状态。
 
 ### 2.9 验证什么、不能据此声称什么
 
@@ -300,8 +304,8 @@ vec 将槽位展平，concat 沿条件维拼接。保留十槽使 diffusion 条�
 |---|---|
 | 读取维度／value 维度 | 256／768 |
 | 历史模态 | 两路图像、末端位置、末端姿态、夹爪状态 |
-| 历史时刻数 \(L\) | 建议 4，包含当前；实验前冻结 |
-| 最大回看时长 \(T_{\rm win}\) | 待根据可观测抓取过程与输入时钟确定；尚无默认实验值 |
+| 历史时刻数 \(L\) | 工程默认 4，包含当前，可配置 |
+| 最大回看时长 \(T_{\rm win}\) | 工程默认 1.0 秒；控制周期 0.05 秒，可配置 |
 | HistEnc／CandEnc | 2 层／1 层；各 4 heads，FFN 1024，GELU，pre-norm，新增 dropout=0 |
 | MLP_K | 1024→256→256；GELU，末尾 LayerNorm |
 | 动态槽／random 槽 | 每视角 4／1，random 规则沿用基线 |
@@ -313,7 +317,7 @@ vec 将槽位展平，concat 沿条件维拼接。保留十槽使 diffusion 条�
 
 ## 伪代码
 
-以下采用 PyTorch 风格，省略原 a/c/Z 与 Correspondence 内部计算。辅助函数是拟议接口，尚未在当前代码中实现。所有 gather 均按共享候选 ID；padding mask 中 True 表示不可读。
+以下采用 PyTorch 风格，省略原 a/c/Z 与 Correspondence 内部计算。它描述算法合同；实际接口以 history_r_reader.py、history.py 与 policy.py 的实现为准。所有 gather 均按共享候选 ID；padding mask 中 True 表示不可读。
 
 ~~~python
 EVENT_KINDS = {"grasp", "release", "transit_start", "transit_end"}
@@ -429,7 +433,7 @@ def policy_condition(current_obs, history, base_comp, memory, modules):
 
 ## 改动的文件
 
-本次已发生的文件变化仅包括模板提交与本文：
+文档与模板：
 
 ~~~text
 TS-BPP/
@@ -440,22 +444,25 @@ TS-BPP/
         └── short_history_r_attention.md  [本次新增：算法设计]
 ~~~
 
-后续实现预计涉及以下位置；这些代码改动尚未执行，新增文件名为建议：
+算法实现与接线：
 
 ~~~text
 TS-BPP/
 ├── implementation/
 │   ├── ksp10/
-│   │   └── policy.py               [计划接线：导出已有 chunk／观测 token，避免重复编码]
+│   │   └── policy.py               [已接线：按开关导出已有 chunk token]
 │   ├── ksp11/
-│   │   ├── history_r_reader.py     [计划新增：历史 Q、静态描述、动态 K、多槽读取]
-│   │   ├── keyframes.py            [计划新增元数据 helper：事件锚点与顺序；保留候选生成]
-│   │   ├── policy.py               [计划接线：语义／对应帧映射、prompt 缓存、历史入口]
-│   │   ├── matcher.py              [计划接线：导出全部 r，接入读出器；复用 Correspondence]
-│   │   ├── config.py               [计划新增：读取器开关、尺寸、窗口与梯度边界配置]
-│   │   ├── data.py                 [计划扩展：查询轨迹历史与有效性／时间字段]
-│   │   ├── eval.py                 [计划扩展：历史缓存、reset、逐槽 trace]
-│   │   └── tests/                 [计划验证：ID、时间、空集合、梯度与条件宽度]
+│   │   ├── history_r_reader.py     [新增：历史 Q、静态描述、动态 K、多槽读取]
+│   │   ├── history.py              [新增：训练／推理共用时间采样与环境 ring]
+│   │   ├── keyframes.py            [新增元数据 helper：事件锚点与顺序；保留候选生成]
+│   │   ├── policy.py               [接线：语义／对应帧映射、prompt 缓存、历史入口]
+│   │   ├── matcher.py              [接线：导出全部 r，接入读出器；复用 Correspondence]
+│   │   ├── config.py               [新增：读取器开关、尺寸和窗口配置]
+│   │   ├── data.py                 [扩展：查询轨迹历史与有效性／时间字段]
+│   │   ├── eval.py                 [扩展：原生评估历史输入]
+│   │   ├── trace.py                [扩展：逐槽权重、候选身份、历史时间落盘]
+│   │   ├── workspace.py            [扩展：per-rank 独立 RNG 保存／恢复]
+│   │   └── tests/                  [验证：ID、时间、空集合、梯度与条件宽度]
 │   ├── tsbpp/
 │   │   ├── causal_history.py       [参考／适配：真实时间、episode 与可用性约束]
 │   │   ├── history_features.py     [参考／适配：原观测编码器与历史有效性处理]
@@ -469,3 +476,5 @@ TS-BPP/
 复用依据可在 [chunk 编译与当前 token 入口](../../implementation/ksp10/policy.py)、[候选与对应帧编译](../../implementation/ksp11/policy.py)、[Correspondence 与旧 R 筛选](../../implementation/ksp11/matcher.py) 中核对。既有历史模块采用另一套显式时钟／动作字段接口，适配时只接入本方案规定的观测字段，不因复用 helper 自动引入已执行动作。
 
 模板来源为 codex/v113-paired-relation 的 4dcbcd3；本次通过 cherry-pick 合入 cvpr-v12，生成 b688628。新文档描述的是本次讨论的短历史方案，未合入该来源分支上的方法实现或实验结果。
+
+控制步采集另外接入 implementation/ksp/eval/libero_rollout.py。现有训练入口未修改；新配置为 implementation/ksp11/configs/ksp12_chain_short_history.yaml。

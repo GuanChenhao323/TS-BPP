@@ -132,6 +132,14 @@ V11_SWITCHES: Dict = dict(
     # ---- v11.3 (brief M4; module docstring). current = v11.2 exactly
     z_source='current',            # Perceiver Z from: 'current' = the current frame's matcher outputs Qp (v11.0 - v11.2) |
                                    # 'prompt' = the prompt's key-frame tokens only (blind to the current frame) | 'off' = 0
+    r_selection='hard',            # legacy per-kind argmax | short_history cross-kind spatial reader
+    r_history_frames=4,
+    r_history_seconds=1.0,
+    r_history_dt=0.05,             # LIBERO control period; shared by replay and rollout history clocks
+    r_reader_dim=256,
+    r_reader_heads=4,
+    r_history_layers=2,
+    r_candidate_layers=1,
 )
 V11B_KEYS = ('kf_event_rule', 'kf_grip_open_frac', 'kf_grip_min_dwell', 'footprint_rule', 'footprint_tau_hold',
              'corr_dst_frame', 'corr_dst_target', 'corr_rest_window', 'corr_rest_eps')
@@ -148,7 +156,8 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        readout_gate_input=('off', 'on'),
                        kf_event_rule=('v11_1', 'v11_0'), footprint_rule=('v11_1c', 'v11_1b', 'v11_1', 'v11_0'),
                        corr_dst_frame=('run_start', 'event'), corr_dst_target=('next_rest', 'current'),
-                       readout_offset=('off', 'on'), z_source=('current', 'prompt', 'off'))
+                       readout_offset=('off', 'on'), z_source=('current', 'prompt', 'off'),
+                       r_selection=('hard', 'short_history'))
 
 SPATIAL_INPUT = dict(dinov3_b16=224, dinov2_b14=196)       # §1.2: both give 14 x 14 = 196 patches
 SPATIAL_GRID = 14
@@ -286,6 +295,14 @@ def resolve(user: Optional[dict] = None) -> dict:
         raise ValueError(f'ksp11.corr_rest_eps must be > 0 (m per native step), got {base["corr_rest_eps"]!r}')
     base.update(kf_grip_open_frac=frac, kf_grip_min_dwell=_integer(base, 'kf_grip_min_dwell', 0),
                 footprint_tau_hold=tau_hold, corr_rest_window=_integer(base, 'corr_rest_window', 1), corr_rest_eps=eps)
+    for key in ('r_history_frames', 'r_reader_dim', 'r_reader_heads', 'r_history_layers', 'r_candidate_layers'):
+        base[key] = _integer(base, key, 1)
+    for key in ('r_history_seconds', 'r_history_dt'):
+        base[key] = _real(base, key)
+        if base[key] <= 0:
+            raise ValueError(f'ksp11.{key} must be positive')
+    if base['r_reader_dim'] % 2 or base['r_reader_dim'] % base['r_reader_heads']:
+        raise ValueError('r_reader_dim must be even and divisible by r_reader_heads')
     base['corr_input'] = int(base['corr_input'])
     # ---- v11.2: corr_camera is None or a path string (its file is opened by the encoder, not here: resolve() stays
     # pure - the launcher / workspace / eval resolve configs on machines that may not hold the file)   # FABLE-REVIEW
@@ -311,6 +328,9 @@ def resolve(user: Optional[dict] = None) -> dict:
             raise ValueError('ksp11.readout_offset on needs the v11.1 explicit path (slow on, explicit_readout on, '
                              'corr frozen | learned_aux)')
     view = C10.resolve(ksp10_view(base))
+    if base['r_selection'] == 'short_history' and (
+            not corr_enabled(base) or base['mem_split'] != 'pooled'):
+        raise ValueError('short_history R needs pooled prompt tokens and the explicit Correspondence path')
     if base['slow'] == 'on':
         if not C10.world_branch_needed(view):
             raise ValueError('ksp11 slow pathway needs the world branch (Stage 0 phases / k / rho for the transit '

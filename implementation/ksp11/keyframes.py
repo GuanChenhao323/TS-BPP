@@ -309,6 +309,24 @@ def count_kinds(cands: Sequence[dict]) -> Dict[str, int]:
     return out
 
 
+def structural_event_order(cands: Sequence[dict], chunk_n: int) -> np.ndarray:
+    """Shared event ordinals; unaffected by random candidates or camera subsets.
+
+    The legacy candidate list sorts same-chunk rows by type priority. Derive
+    actual anchors from the augmented chunk and native within-chunk offset.
+    Candidates at one anchor share an ordinal. Non-events carry -1.
+    """
+    anchors = {}
+    for i, c in enumerate(cands):
+        if c['kind'] not in EXPLICIT_KINDS:
+            continue
+        offset = int(c['step']) % int(chunk_n) if c.get('is_native') else 0
+        anchors[i] = (int(c['chunk']), offset)
+    ranks = {anchor: j for j, anchor in enumerate(sorted(set(anchors.values())))}
+    return np.asarray([ranks[anchors[i]] if i in anchors else -1 for i in range(len(cands))],
+                      dtype=np.int64)
+
+
 # ------------------------------------------------------------------------------------------------ footprints
 def patch_change_norms(Wp) -> np.ndarray:
     """(n, P, c) patch features of the world branch -> (n - 1, P) |Ep_{i+1} - Ep_i| per patch (numpy)."""

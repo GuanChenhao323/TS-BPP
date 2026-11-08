@@ -248,6 +248,16 @@ def inputs(n=N_CHUNKS, b=B, seed=0, world=True, kf=True, **kfkw):
     return prompt, obs
 
 
+def short_history(obs):
+    """Four observed test anchors; exact latest frame matches current input."""
+    b = next(iter(obs.values())).shape[0]
+    history = {k: value[:, :1].expand(b, 4, *value.shape[2:]).clone() for k, value in obs.items()}
+    for k, value in obs.items():
+        history[k][:, -1] = value[:, -1]
+    return dict(obs=history, offsets=torch.tensor([[-1., -.7, -.35, 0.]]).expand(b, -1).clone(),
+                valid=torch.ones(b, 4, dtype=torch.bool))
+
+
 def _eval(enc):
     enc.eval()
     enc.current_world_img = worlds(B, 1).float() / 255.0
@@ -2096,3 +2106,126 @@ def test_z_source_encoder_layout_trace_and_training_step(z):
     assert keys_z == keys and not [k for k in keys_z if 'z_source' in str(k)]   # the train log gets nothing new
     lr = build(KSP11ObsEncoder, dict(corr='learned', z_source=z))
     assert lr.ksp11_slow.z_source == 'current' and lr.ksp11_cfg['z_source'] == 'current'
+
+
+def test_short_history_shared_initialization_fast_Z_and_random_regression():
+    cfg = dict(corr='learned_aux', gate_init='zero_weight')
+    legacy = _eval(build(KSP11ObsEncoder, cfg))
+    new = _eval(build(KSP11ObsEncoder, dict(cfg, r_selection='short_history',
+                                           r_reader_dim=32, r_history_layers=1)))
+    for name, value in legacy.state_dict().items():
+        assert torch.equal(value, new.state_dict()[name]), name
+    prompt, obs = inputs()
+    new._r_history = short_history(obs)
+    with torch.no_grad():
+        legacy.prompt(prompt)
+        new.prompt(prompt)
+        old, _ = legacy(obs, need_weights=True)
+        actual, _ = new(obs, need_weights=True)
+    width = legacy.cond_layout()['l2'] + legacy.cond_layout()['slow']
+    torch.testing.assert_close(actual[:, :width], old[:, :width], rtol=0, atol=0)
+    old_r, new_r = old[:, width:].reshape(B, 2, 5, D), actual[:, width:].reshape(B, 2, 5, D)
+    torch.testing.assert_close(old_r[:, :, -1], new_r[:, :, -1], rtol=0, atol=0)
+    assert actual.shape == old.shape and 'ksp11_r_weights' in new.trace
+    mem = new._cache['kf']['r_memory'][0]
+    ids = mem['candidate_ids'].tolist()
+    cands = new._cache['kf']['cands']
+    assert all(cands[i]['kind'] in KF.EXPLICIT_KINDS for i in ids)
+    assert len(ids) == sum(c['kind'] in KF.EXPLICIT_KINDS for c in cands)
+    np.testing.assert_allclose(new.trace['ksp11_r_weights'].sum(-1), 1., atol=1e-6)
+
+
+def test_short_history_policy_training_gradient_and_checkpoint_roundtrip():
+    import copy
+    enc = build(KSP11ObsEncoder, dict(corr='learned_aux', r_selection='short_history',
+                                      r_reader_dim=32, r_history_layers=1))
+    pol = _policy(enc, dict(total_train_steps=100, obs_dropout=0.3)).train()
+    pol.ksp_step.fill_(50)
+    batch = _batch(labels=True)
+    batch['ksp11_history'] = short_history({k: v for k, v in batch['obs'].items() if k != 'prompt'})
+    optimizer = torch.optim.Adam(pol.parameters(), lr=1e-3)
+    for _ in range(2):
+        optimizer.zero_grad(set_to_none=True)
+        loss = pol.compute_loss(batch)
+        assert torch.isfinite(loss)
+        assert enc._r_history is None
+        loss.backward()
+        missing = [n for n, p in pol.named_parameters() if p.requires_grad and p.grad is None]
+        assert not missing, missing[:10]
+        optimizer.step()
+    reader = enc.ksp11_slow.history_reader
+    assert reader.q_proj.weight.grad.abs().sum() > 0
+    assert reader.history_encoder.layers[0].self_attn.in_proj_weight.grad.abs().sum() > 0
+    groups = enc.get_optim_groups(lr=1e-4, weight_decay=1e-6)
+    grouped = [id(p) for group in groups for p in group['params']]
+    assert len(grouped) == len(set(grouped))
+    assert all(id(p) in grouped for p in reader.parameters())
+    twin = copy.deepcopy(pol)
+    twin.load_state_dict(pol.state_dict(), strict=True)
+    twin.reset()
+    assert twin.obs_encoder._r_history is None
+
+
+def test_short_history_predict_requires_real_history_and_clears_context():
+    enc = _eval(build(KSP11ObsEncoder, dict(r_selection='short_history',
+                                           r_reader_dim=32, r_history_layers=1)))
+    pol = _policy(enc).eval()
+    prompt, obs = inputs()
+    pol.prompt(prompt)
+    with pytest.raises(ValueError, match='ksp11_history'):
+        pol.predict_action(dict(obs))
+    assert enc._r_history is None
+    with torch.inference_mode():
+        result = pol.predict_action(dict(obs, ksp11_history=short_history(obs)))
+    assert torch.isfinite(result['action']).all()
+    assert enc._r_history is None
+    assert enc.trace['ksp11_history_valid'].shape == (B, 4)
+
+
+def test_short_history_corr_slots_do_not_reintroduce_masked_nan(monkeypatch):
+    enc = _eval(build(KSP11ObsEncoder, dict(r_selection='short_history', r_reader_dim=32,
+                                           r_history_layers=1)))
+    prompt, obs = inputs()
+    enc._r_history = short_history(obs)
+    original = enc.ksp11_slow.corr.readout
+
+    def corrupted(st, kinds, g, e=None, e_valid=None):
+        r = original(st, kinds, g, e, e_valid)
+        event = kinds == KF.type_index('grasp')
+        return r.masked_fill(event[None, :, None], float('nan'))
+
+    monkeypatch.setattr(enc.ksp11_slow.corr, 'readout', corrupted)
+    with torch.no_grad():
+        enc.prompt(prompt)
+        out, _ = enc(obs)
+    assert torch.isfinite(out).all()
+
+
+def test_short_history_resume_restores_each_independent_rng_stream(tmp_path):
+    from types import SimpleNamespace
+    from ksp11.workspace import KSP11TrainPolicyWorkspace
+    enc = build(KSP11ObsEncoder, dict(r_selection='short_history', r_reader_dim=32,
+                                      r_history_layers=1)).train()
+    workspace = object.__new__(KSP11TrainPolicyWorkspace)
+    workspace.model = SimpleNamespace(obs_encoder=enc)
+    accelerator = SimpleNamespace(unwrap_model=lambda model: model)
+
+    def draw(history):
+        with enc._slow_rng(torch.device('cpu'), history=history):
+            return torch.rand(9)
+
+    draw(False)
+    draw(True)
+    global_rng = torch.get_rng_state().clone()
+    metadata = workspace.training_state_metadata(accelerator=accelerator)
+    expected_slow, expected_history = draw(False), draw(True)
+    assert torch.equal(global_rng, torch.get_rng_state())
+    path = tmp_path / 'rng_rank_0.pt'
+    torch.save({'training_progress': {'workspace_metadata': metadata}}, path)
+    enc._slow_rng_state = enc._history_rng_state = None
+    loaded = torch.load(path, map_location='cpu', weights_only=False)
+    workspace.load_training_state_metadata(loaded['training_progress']['workspace_metadata'],
+                                            accelerator=accelerator)
+    assert torch.equal(draw(False), expected_slow)
+    assert torch.equal(draw(True), expected_history)
+    assert torch.equal(global_rng, torch.get_rng_state())

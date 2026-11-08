@@ -45,10 +45,16 @@ def summarize_trace11(t: Sequence[int], rows: Sequence[dict], b: int) -> Dict[st
     out['n_transit'] = np.asarray([int(r0['ksp11_n_transit'])], np.int32)
     out['n_events'] = np.asarray([int(r0.get('ksp11_n_events', 0))], np.int32)
     out['gates'] = np.stack([np.asarray(r['ksp11_gates'], np.float32) for r in rows])          # (calls, 2)
+    for key in ('r_candidate_ids', 'r_order', 'r_candidate_ids_w', 'r_order_w'):
+        if r0.get('ksp11_' + key) is not None:
+            out[key] = np.asarray(r0['ksp11_' + key], np.int32)
     for key, dt in (('kappa', np.float32), ('m', np.float32), ('kappa_w', np.float32), ('m_w', np.float32),
                     ('m_hard', np.float32), ('H', np.float32), ('m_hard_w', np.float32), ('H_w', np.float32),
                     ('attn_kind', np.float32), ('valid', bool), ('valid_w', bool),
-                    ('e', np.float32), ('e_valid', bool)):          # v11.2 readout_offset: the end effector (B, 2)
+                    ('e', np.float32), ('e_valid', bool),
+                    ('r_weights', np.float32), ('r_weights_w', np.float32),
+                    ('r_candidate_valid', bool), ('r_candidate_valid_w', bool),
+                    ('history_valid', bool), ('history_offsets', np.float32)):
         k = 'ksp11_' + key
         if all(r.get(k) is not None for r in rows):
             out[key] = np.stack([np.asarray(_row(r[k], b), dt) for r in rows])
@@ -109,6 +115,15 @@ def trace_summary11(arr: Dict[str, np.ndarray], *, inserted=None) -> dict:
     if 'attn_kind' in arr:
         at = np.asarray(arr['attn_kind'], np.float64)                      # (calls, 7)
         out['attn_mass_by_kind'] = {name: round(float(at[:, j].mean()), 5) for j, name in enumerate(KIND_NAMES)}
+    for suffix in ('', '_w'):
+        key = 'r_weights' + suffix
+        if key in arr:
+            weights = np.asarray(arr[key], np.float64)
+            out['r_null_mass' + suffix] = _finite_mean(weights[..., -1])
+            out['r_entropy' + suffix] = _finite_mean(
+                -(weights * np.log(np.maximum(weights, 1e-12))).sum(-1))
+    if 'history_valid' in arr:
+        out['history_frames_mean'] = _finite_mean(np.asarray(arr['history_valid']).sum(-1))
     if inserted is not None:
         ins = np.asarray(inserted, bool).reshape(-1)
         ch = np.asarray(arr['chunk'], np.int64)

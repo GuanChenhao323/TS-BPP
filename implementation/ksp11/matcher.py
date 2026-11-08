@@ -681,6 +681,12 @@ class SlowPathway(nn.Module):
             self.register_buffer('a_1', torch.ones(()))
             self.register_buffer('a_2', torch.ones(()) if self.explicit else torch.zeros(()))
             self.gated = False
+        self.history_reader = None
+        if cfg.get('r_selection', 'hard') == 'short_history':
+            from .history_r_reader import ShortHistoryRReader
+            with torch.random.fork_rng(devices=[]):
+                torch.default_generator.manual_seed((torch.initial_seed() + 0x485253) % (2 ** 63))
+                self.history_reader = ShortHistoryRReader(cfg, self.d_model, d_feat)
 
     # ------------------------------------------------------------------------------------------- gates
     def gammas(self):
@@ -724,6 +730,9 @@ class SlowPathway(nn.Module):
         if F_hat is not None and tuple(F_hat.shape) != (Ce, N):
             raise ValueError(f'footprints {tuple(F_hat.shape)} for {Ce} key frames of {N} tokens')
         out['keys'] = self.corr.keys(X, F_hat, kinds) if Ce > 0 else None
+        if self.history_reader is not None:
+            out['region'] = ((X.detach().float() * out['keys']['omega'][..., None]).sum(1)
+                             if Ce else X.new_zeros((0, X.shape[-1])))
         return out
 
     def _corr_touch(self, ref: torch.Tensor) -> torch.Tensor:
@@ -760,7 +769,8 @@ class SlowPathway(nn.Module):
         # parameters stay in the optimiser: AdamW weight decay shrinks them, they are never read)       # FABLE-REVIEW
         return ref.new_zeros(B, K_s, self.d_model) + attach + self._touch(self.perceiver, ref)
 
-    def _corr_slots(self, kf: dict, v: int, key: str, cur_corr, B: int, ref: torch.Tensor, timed, ee=None):
+    def _corr_slots(self, kf: dict, v: int, key: str, cur_corr, B: int, ref: torch.Tensor, timed, ee=None,
+                    history_state=None):
         """v11.1 explicit slots of view v: Correspondence on the frozen tokens at corr_input (cur_corr[key]) against the
         view's explicit key frames (kf['corr']['views'][v]); slots by select_explicit (kappa g per kind, the random
         summary kappa-weighted). v11.2 ee = (e (B, 2), e_valid (B,)) of the end effector (agentview only; None = no
@@ -770,21 +780,37 @@ class SlowPathway(nn.Module):
         Xc = None if cur_corr is None else cur_corr.get(key)
         if cv is None or cv['C'] == 0 or Xc is None:
             slots = ref.new_zeros(B, self.n_slots, self.d_model) + self._corr_touch(ref)
+            if self.history_reader is not None:
+                slots = slots + self.history_reader.zero_touch().to(slots.dtype)
             return slots, dict(corr_C=0 if cv is None else int(cv['C']),
                                corr_pos=None if cv is None else cv['pos'])
         g_v = kf['g'][cv['cand_t']]
         e, e_valid = (None, None) if ee is None else ee
         with timed('corr'):
             out = self.corr(Xc, cv['keys'], g_v, e, e_valid)
-            slots, valid, chosen = select_explicit(cv['kinds'], out['kappa'], g_v, out['r'])
+            extra = {}
+            if self.history_reader is None:
+                slots, valid, chosen = select_explicit(cv['kinds'], out['kappa'], g_v, out['r'])
+            else:
+                if history_state is None:
+                    raise ValueError('short_history R requires the current history state')
+                slots, extra = self.history_reader.read_view(
+                    history_state, kf['r_memory'][v], out['r'], out['kappa'], cv['kinds'], v)
+                valid, chosen = extra.pop('valid'), extra.pop('chosen')
             # every correspondence parameter stays in the graph even when no slot selects a candidate (DDP)
-            slots = slots + out['r'].sum() * 0.0
+            if self.history_reader is None:
+                slots = slots + out['r'].sum() * 0.0
+            else:
+                finite_r = out['r'].masked_fill(~torch.isfinite(out['r']), 0)
+                slots = slots + (finite_r * 0.0).sum()
         return slots, dict(kappa=out['kappa'], m=out['m_soft'], m_hard=out['m_hard'], H=out['H'], q=out['q'],
-                           heat=out['heat'], valid=valid, chosen=chosen, corr_pos=cv['pos'], corr_C=int(cv['C']))
+                           heat=out['heat'], valid=valid, chosen=chosen, corr_pos=cv['pos'], corr_C=int(cv['C']),
+                           **extra)
 
     # ------------------------------------------------------------------------------------------- current side
     def forward(self, kf: dict, cur: Dict[str, Optional[torch.Tensor]], p_t, *, want_weights: bool = False,
-                timer=None, cur_corr: Optional[Dict[str, Optional[torch.Tensor]]] = None, ee=None) -> dict:
+                timer=None, cur_corr: Optional[Dict[str, Optional[torch.Tensor]]] = None, ee=None,
+                history_state=None) -> dict:
         """kf = the compiled prompt side (KSP11ObsEncoder._compile_keyframes): views [agentview, wrist] of prompt_view
         dicts + g (C,), wrist_idx (C_W,) candidate index of every wrist frame (+ corr: the corr_view dicts of the v11.1
         explicit path); cur = dict(A=(B, 196, d_feat), W=(B, 196, d_feat) or None) frozen Phi tokens of the current
@@ -818,7 +844,8 @@ class SlowPathway(nn.Module):
             info = dict(C=pv['C'], N_p=pv['N_p'], mass=mass, kappa=None, m=None, valid=None, chosen=None)
             B = int(Qp.shape[0])
             if self.corr is not None:                           # v11.1 explicit path (corr frozen / learned_aux)
-                slots, cinfo = self._corr_slots(kf, v, key, cur_corr, B, Qp, timed, ee=ee if v == 0 else None)
+                slots, cinfo = self._corr_slots(kf, v, key, cur_corr, B, Qp, timed, ee=ee if v == 0 else None,
+                                               history_state=history_state)
                 info.update(cinfo)
             elif self.explicit and pv['C'] > 0:                 # v11.0 (corr: learned), unchanged
                 g_v = kf['g'] if v == 0 else kf['g'][kf['wrist_idx']]

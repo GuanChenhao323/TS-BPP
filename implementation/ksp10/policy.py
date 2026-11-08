@@ -363,6 +363,8 @@ class KSP10ObsEncoder(KSP9ObsEncoder):
                             event_p=[p_e] if p_e is not None else None,
                             chunk_padding=[self._chunk_padding(prompt, n)])
         comp['mem'] = mem
+        if getattr(self, '_export_chunk_tokens', False):
+            comp['chunk_tokens'] = chunk_k
         comp['ksp10'] = info
         comp['n'] = n
         return comp

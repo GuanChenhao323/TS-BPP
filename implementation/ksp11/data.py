@@ -71,6 +71,7 @@ import numpy as np
 
 from . import config as C
 from . import keyframes as KF
+from .history import HISTORY_KEY, history_steps
 from .eval import KF_META, WIDTH_KEY, block_seed, keyframe_block, labels_module
 
 try:                                    # server: torch + behavior_prompting (the dataset class below)
@@ -98,7 +99,10 @@ def ksp11_data_entry(enc: dict) -> dict:
                 world_key=enc['world_key'], wrist_key=enc['ego_key'], n_kf_max=int(KF.N_KF_MAX), slow=enc['slow'],
                 kf_event_rule=str(enc['kf_event_rule']), kf_grip_open_frac=float(enc['kf_grip_open_frac']),
                 kf_grip_min_dwell=int(enc['kf_grip_min_dwell']), corr_rest_window=int(enc['corr_rest_window']),
-                corr_rest_eps=float(enc['corr_rest_eps']))
+                corr_rest_eps=float(enc['corr_rest_eps']), r_selection=enc.get('r_selection', 'hard'),
+                r_history_frames=int(enc.get('r_history_frames', 4)),
+                r_history_seconds=float(enc.get('r_history_seconds', 1.0)),
+                r_history_dt=float(enc.get('r_history_dt', 0.05)))
 
 
 def ksp11_data_defaults() -> dict:
@@ -305,6 +309,44 @@ def query_rows(ds, query_index) -> np.ndarray:
     return np.asarray([ds._query_indices[int(r)][:3] for r in rows], np.int64).reshape(-1, 3)
 
 
+def query_history(ds, batch: dict, trip: np.ndarray, prompt_index: int) -> dict:
+    """Read only actual past query observations through the existing replay decoder.
+
+    Group source reads by replay segment; use the shared prompt decoder solely
+    for RGB orientation/resize and low-dimensional conversion, never its demo.
+    """
+    import torch
+    cfg = ds.cfg11
+    frames = int(cfg['r_history_frames'])
+    keys = (cfg['world_key'], cfg['wrist_key'], 'ee_pos', 'ee_ori', 'gripper_states')
+    lengths = ds.dataset.replay_buffer.task_lengths
+    plans, masks, offsets = [], [], []
+    for t, _, seg in trip:
+        cur = min(int(t) + int(ds.cfg9.get('query_frame_offset', 0)), int(lengths[int(seg)]) - 1)
+        indices, valid, times = history_steps(cur, frames, cfg['r_history_seconds'], cfg['r_history_dt'])
+        plans.append(indices)
+        masks.append(valid)
+        offsets.append(times)
+    plans, masks = np.stack(plans), np.stack(masks)
+    obs = {key: np.zeros((len(trip), frames, *batch['obs'][key].shape[2:]), np.float32) for key in keys}
+    for seg in np.unique(trip[:, 2]):
+        rows = np.flatnonzero(trip[:, 2] == seg)
+        wanted = np.unique(plans[rows][masks[rows]])
+        raw = native_raw_frames(ds.prompt_dataset.sampler, int(seg), wanted)
+        decoded = decode_like_prompt(ds.prompt_dataset, prompt_index, {key: raw[key] for key in keys})
+        for row in rows:
+            cols = np.flatnonzero(masks[row])
+            source = np.searchsorted(wanted, plans[row, cols])
+            for key in keys:
+                obs[key][row, cols] = decoded[key][source]
+    # Reuse the exact current input of this batch; prior frames use the same decoder.
+    for key in keys:
+        current = batch['obs'][key][:, -1]
+        obs[key][:, -1] = current.numpy() if hasattr(current, 'numpy') else np.asarray(current)
+    return dict(obs={key: torch.as_tensor(value) for key, value in obs.items()},
+                valid=torch.as_tensor(masks), offsets=torch.as_tensor(np.stack(offsets)))
+
+
 def query_label_step(t: int, seg: int, uid: str, lengths, offset: int, stored: Optional[Callable]) -> int:
     """The STORED label frame of a query row's LAST current frame: logical min(t + offset, segment length - 1) (ksp9's
     rule for the query world images) through stored(uid, [logical]) (None = identity). One rule for every label row
@@ -460,13 +502,17 @@ if _KSP9Dataset is not None:
                                          world_reader=self.ksp11_world_reader, labels=labels,
                                          stored=self.ksp11_stored_index)
                 prompt['metadata'][KF_META] = {k: torch.as_tensor(v) for k, v in blk.items()}
-                self._ksp11_item = dict(uid=uid, names=None if labels is None else list(labels.names))
+                self._ksp11_item = dict(uid=uid, names=None if labels is None else list(labels.names),
+                                       prompt_index=int(prompt_index))
             return prompt, frames, rec
 
         def __getitem__(self, idx):
             """ksp9's batch + (labels) ksp11_corr_px / ksp11_corr_vis of its query rows (module docstring)."""
             self._ksp11_item = None
             batch = super().__getitem__(idx)
+            if self.cfg11['r_selection'] == 'short_history':
+                trip = query_rows(self, batch['metadata']['ksp_query_index'])
+                batch[HISTORY_KEY] = query_history(self, batch, trip, self._ksp11_item['prompt_index'])
             if self._ksp11_root is None:
                 return batch
             import torch

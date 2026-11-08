@@ -67,6 +67,29 @@ def test_train_log_rows():
     assert cols == dict(ksp11_a_1=[0.0, 0.1], ksp11_g_random=[0.12])
 
 
+def test_short_history_trace_survives_summary_and_npz_roundtrip(tmp_path):
+    rows, _ = fake_rows()
+    for row in rows:
+        row.update(ksp11_r_candidate_ids=np.array([1, 2]), ksp11_r_order=np.array([0, 1]),
+                   ksp11_r_weights=np.array([[[.2, .3, .5]] * 4, [[.4, .5, .1]] * 4]),
+                   ksp11_r_candidate_valid=np.ones((2, 2), bool),
+                   ksp11_history_valid=np.array([[0, 0, 0, 1], [0, 1, 1, 1]], bool),
+                   ksp11_history_offsets=np.array([[0, 0, 0, 0], [0, -.7, -.35, 0]]))
+    arrays = T.summarize_trace11([0, 12, 24], rows, 1)
+    assert arrays['r_weights'].shape == (3, 4, 3)
+    np.testing.assert_array_equal(arrays['r_candidate_ids'], [1, 2])
+    np.testing.assert_array_equal(arrays['r_order'], [0, 1])
+    assert arrays['history_valid'].shape == (3, 4)
+    assert arrays['r_candidate_valid'].shape == (3, 2)
+    target = tmp_path / 'trace.npz'
+    np.savez(target, **arrays)
+    with np.load(target) as saved:
+        summary = T.trace_summary11(dict(saved))
+        assert summary['r_null_mass'] == pytest.approx(.1)
+        assert summary['history_frames_mean'] == 3
+        np.testing.assert_allclose(saved['history_offsets'][0], [0, -.7, -.35, 0])
+
+
 def test_warm_start_key_rules():
     missing = ['obs_encoder.ksp10_world_mlp.fc1.weight', 'obs_encoder.ksp11_slow.a_1',
                'obs_encoder.ksp11_spatial.model.blocks.0.attn.qkv.weight', 'obs_encoder.ksp9_world.A']

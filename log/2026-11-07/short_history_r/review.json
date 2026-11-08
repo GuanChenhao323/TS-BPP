@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-07",
+  "scope": "implementation review before 0414 engineering smoke",
+  "model_review": {
+    "status": "all findings fixed and re-reviewed",
+    "findings": [
+      {
+        "issue": "legacy zero-gradient touch reintroduced masked NaN",
+        "fix": "finite-safe touch on the new reader path",
+        "test": "test_short_history_corr_slots_do_not_reintroduce_masked_nan"
+      },
+      {
+        "issue": "evaluation summary discarded new attention/history trace",
+        "fix": "constant candidate metadata and per-env per-call arrays included in trace NPZ",
+        "test": "test_short_history_trace_survives_summary_and_npz_roundtrip"
+      },
+      {
+        "issue": "independent RNG streams absent from resume state",
+        "fix": "both streams stored in per-rank workspace_metadata",
+        "test": "test_short_history_resume_restores_each_independent_rng_stream"
+      }
+    ]
+  },
+  "io_review": {
+    "status": "no blocking findings",
+    "checks": [
+      "query-segment causal replay indices",
+      "same physical-time sampler offline and online",
+      "dense control-step capture between policy calls",
+      "20 Hz and five modality native interfaces",
+      "window/reset/mask/dropout consistency"
+    ],
+    "remaining_real_checks": [
+      "MuJoCo rollout",
+      "RGB and rot6d current-versus-history equality",
+      "GPU DDP and EMA/state reload"
+    ]
+  },
+  "training_entry_changed": false,
+  "results_are_task_success_evidence": false
+}

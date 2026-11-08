@@ -94,6 +94,30 @@ class KSP11TrainPolicyWorkspace(KSP9TrainPolicyWorkspace):
         if init and not OmegaConf.select(cfg, 'training_state.from_state'):
             self.ksp_warm_start_report = warm_start_ksp11(self.model, init)
 
+    def training_state_metadata(self, *, accelerator):
+        state = super().training_state_metadata(accelerator=accelerator)
+        encoder = accelerator.unwrap_model(self.model).obs_encoder
+        state['ksp11_rng_streams'] = {
+            name: (None if getattr(encoder, name, None) is None else
+                   tuple(None if value is None else value.detach().cpu().clone()
+                         for value in getattr(encoder, name)))
+            for name in ('_slow_rng_state', '_history_rng_state')}
+        return state
+
+    def load_training_state_metadata(self, state, *, accelerator):
+        state = dict(state)
+        streams = state.pop('ksp11_rng_streams', None)
+        super().load_training_state_metadata(state, accelerator=accelerator)
+        encoder = accelerator.unwrap_model(self.model).obs_encoder
+        if streams is None:
+            if getattr(encoder, 'history_r', False):
+                raise ValueError('short_history training state lacks its per-rank RNG streams')
+            return  # legacy checkpoints predate independent-stream persistence
+        for name in ('_slow_rng_state', '_history_rng_state'):
+            saved = streams[name]
+            setattr(encoder, name, None if saved is None else
+                    tuple(None if value is None else value.detach().cpu().clone() for value in saved))
+
     def run(self):
         import os
         from .data import KSP11Dataset                  # ksp11.data (the v11 batches)

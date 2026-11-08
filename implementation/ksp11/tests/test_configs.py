@@ -47,7 +47,7 @@ COPIES = {
     # Screen D "ours" (Fable 2026-10-20) = ksp11_chain_aux_v112 with obs_dropout 0.0 (the augmented data forces R)
     'ksp11_chain_aux_v11D': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera'},
 }
-EXPECTED = {MAIN, 'ksp11_bpp_regression', *COPIES}
+EXPECTED = {MAIN, 'ksp11_bpp_regression', 'ksp12_chain_short_history', *COPIES}
 MISSING = object()
 
 
@@ -106,6 +106,14 @@ def test_all_configs_exist_and_resolve():
         assert cfg['name'] == n
         C.resolve(cfg['encoder'])
         assert int(C.resolve_train(cfg['train'])['stage']) == int(cfg['stage']) == 1
+
+
+def test_short_history_config_preserves_the_v112_recipe():
+    base, new = load('ksp11_chain_aux_v112'), load('ksp12_chain_short_history')
+    assert resolved_diff(base, new) == {'r_selection'}
+    for key in ('suite', 'train', 'data', 'training', 'init'):
+        assert base[key] == new[key]
+    assert C.resolve(new['encoder'])['r_history_seconds'] == 1.0
 
 
 def test_chain_is_the_l2_block_plus_the_v11_switches():

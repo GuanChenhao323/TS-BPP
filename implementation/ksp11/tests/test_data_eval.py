@@ -996,7 +996,8 @@ def test_data_config_rules():
     assert d == dict(kf_grip_delta=0.01, kf_random=2, kf_wrist='grasp_release', world_key='agentview_rgb',
                      wrist_key='eye_in_hand_rgb', n_kf_max=KF.N_KF_MAX, slow='on', labels_root=None,
                      kf_event_rule='v11_1', kf_grip_open_frac=0.5, kf_grip_min_dwell=10, corr_rest_window=20,
-                     corr_rest_eps=0.002)                                # v11.1b
+                     corr_rest_eps=0.002, r_selection='hard', r_history_frames=4,
+                     r_history_seconds=1.0, r_history_dt=0.05)
     for bad in (dict(kf_event_rule='v12'), dict(kf_grip_open_frac=1.2), dict(kf_grip_min_dwell=-1),
                 dict(kf_grip_min_dwell=2.5), dict(corr_rest_window=0), dict(corr_rest_window=True),
                 dict(corr_rest_eps=0.0)):
