@@ -576,7 +576,8 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                         n_transit=len(KF.transit_runs(phase)), n_events=int(blk['n_events']),
                         tokens=(Cn + len(wsel)) * self.corr_grid ** 2,
                         kinds=[c['kind'] for c in cands], chunks=chunks.tolist(), p=p_c.tolist(),
-                        native_steps=[c['step'] for c in cands], z_source='off', r_only=True, r_slots_per_view=4)
+                        native_steps=[c['step'] for c in cands], z_source='off', r_only=True,
+                        r_slots_per_view=int(cfg['explicit_max']))
             info.update(corr['info'])
             return dict(kinds=kinds, chunks=chunks, cands=cands, info=info, corr=corr,
                         wrist_idx=torch.as_tensor(wsel, dtype=torch.long, device=dev))
@@ -994,7 +995,7 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
                     tr['ksp11_m_hard' + suffix] = _scatter(v['m_hard'], pos, n_view[i])
                     tr['ksp11_H' + suffix] = _scatter(v['H'], pos, n_view[i])
                     tr['ksp11_valid' + suffix] = v['valid'].detach().cpu().numpy()
-                elif suffix == '' or self.r_only:  # empty R-only views retain four invalid slots in the trace
+                elif suffix == '' or self.r_only:  # empty R-only views retain the configured invalid slots
                     nan = np.full((B, n_view[i]), np.nan, np.float32)
                     tr['ksp11_kappa' + suffix] = nan
                     tr['ksp11_m' + suffix] = np.full((B, n_view[i], 2), np.nan, np.float32)

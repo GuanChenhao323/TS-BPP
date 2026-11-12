@@ -1,8 +1,8 @@
 """Short-history queries over all event correspondences; no native BPP imports.
 
 The static candidate memory is prompt-only. Dynamic keys read detached r;
-values keep the correspondence gradient. Output: four event slots + the
-unchanged kappa-weighted random slot, independently for each camera.
+values keep the correspondence gradient. Each camera outputs explicit_max
+slots; legacy mode reserves its last slot for the kappa-weighted random summary.
 """
 from __future__ import annotations
 
@@ -68,8 +68,17 @@ class ShortHistoryRReader(nn.Module):
                     nn.init.zeros_(mod.in_proj_bias)
             elif isinstance(mod, nn.Embedding):
                 nn.init.normal_(mod.weight, std=0.02)
-        for p in (self.state_token, self.slot_queries, self.null_key):
-            nn.init.normal_(p, std=0.02)
+        nn.init.normal_(self.state_token, std=0.02)
+        if not self.random_summary and self.n_slots == 1:
+            # Preserve the four-slot draw so shared null_key initialization and
+            # the following RNG state remain identical in a paired comparison.
+            initial_queries = self.slot_queries.new_empty(2, len(KF.EXPLICIT_KINDS), self.dim)
+            nn.init.normal_(initial_queries, std=0.02)
+            with torch.no_grad():
+                self.slot_queries.copy_(initial_queries[:, :1])
+        else:
+            nn.init.normal_(self.slot_queries, std=0.02)
+        nn.init.normal_(self.null_key, std=0.02)
 
     def zero_touch(self):
         # Empty event sets must still participate in ordinary DDP backward.
@@ -123,7 +132,7 @@ class ShortHistoryRReader(nn.Module):
                     order=order[rows], kinds=kinds[rows])
 
     def read_view(self, state, memory, r, kappa, kinds, view: int, eps: float = 1e-8):
-        """Return [B,5,D] slots, validity, and attention including the null column."""
+        """Return [B,explicit_max,D] slots, validity, and attention including the null column."""
         rows = memory['corr_rows']
         selected = r[:, rows]
         kap = kappa[:, rows]

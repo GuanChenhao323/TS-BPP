@@ -76,7 +76,7 @@ encoder:
   r_history_layers: 2
   r_candidate_layers: 1
   r_only: 'on'
-  explicit_max: 4
+  explicit_max: 1
 train:
   stage: 1
   stage1_event_losses: 'off'

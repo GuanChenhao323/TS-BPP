@@ -133,7 +133,7 @@ V11_SWITCHES: Dict = dict(
     z_source='current',            # Perceiver Z from: 'current' = the current frame's matcher outputs Qp (v11.0 - v11.2) |
                                    # 'prompt' = the prompt's key-frame tokens only (blind to the current frame) | 'off' = 0
     r_selection='hard',            # legacy per-kind argmax | short_history cross-kind spatial reader
-    r_only='off',                  # on: L2 + four event slots per view, no Z/random/gate
+    r_only='off',                  # on: L2 + explicit_max event slots per view, no Z/random/gate
     r_history_frames=4,
     r_history_seconds=1.0,
     r_history_dt=0.05,             # LIBERO control period; shared by replay and rollout history clocks
@@ -268,9 +268,11 @@ def resolve(user: Optional[dict] = None) -> dict:
     head = int(base['matcher_dim']) // int(base['matcher_heads'])
     if int(base['matcher_d_rope']) % 2 or int(base['matcher_d_rope']) > head:
         raise ValueError(f'ksp11.matcher_d_rope must be even and <= the matcher head dim ({head})')
-    expected_slots = N_EXPLICIT_KINDS if r_only(base) else N_EXPLICIT_KINDS + 1
-    if int(base['explicit_max']) != expected_slots:
-        raise ValueError(f'ksp11.explicit_max must be {expected_slots} for r_only={base["r_only"]}')
+    # R-only recipes use one slot per view; four remains valid for existing checkpoints.
+    # Legacy readers still need one slot per event kind plus the random summary.
+    allowed_slots = (1, N_EXPLICIT_KINDS) if r_only(base) else (N_EXPLICIT_KINDS + 1,)
+    if isinstance(base['explicit_max'], bool) or base['explicit_max'] not in allowed_slots:
+        raise ValueError(f'ksp11.explicit_max must be one of {allowed_slots} for r_only={base["r_only"]}')
     if r_only(base):
         required = dict(slow='on', explicit_readout='on', r_selection='short_history',
                         kf_random=0, z_source='off', cand_gate='off', readout_gate_input='off',

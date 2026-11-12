@@ -2289,16 +2289,17 @@ def test_short_history_native_rotation_and_initial_padding(monkeypatch):
     assert len(observed) == 1 and state.shape == (1, 32) and torch.isfinite(state).all()
 
 
-# R-only: exact native L2 initialization plus eight event slots, no retired modules.
-def r_only_cfg(**kw):
-    return dict(r_only='on', r_selection='short_history', explicit_max=4, kf_random=0,
+# R-only: exact native L2 initialization plus configured event slots, no retired modules.
+def r_only_cfg(explicit_max=1, **kw):
+    return dict(r_only='on', r_selection='short_history', explicit_max=explicit_max, kf_random=0,
                 z_source='off', cand_gate='off', r_reader_dim=32, r_history_layers=1, **kw)
 
 
-def test_r_only_native_l2_initialization_and_rng():
+@pytest.mark.parametrize('n_slots', [1, 4])
+def test_r_only_native_l2_initialization_and_rng(n_slots):
     l2 = _policy(build(KSP10ObsEncoder, l2_view()))
     rng = torch.get_rng_state().clone()
-    new = _policy(build(KSP11ObsEncoder, r_only_cfg()))
+    new = _policy(build(KSP11ObsEncoder, r_only_cfg(explicit_max=n_slots)))
     assert torch.equal(rng, torch.get_rng_state())
     actual = new.state_dict()
     for name, value in l2.state_dict().items():
@@ -2308,13 +2309,13 @@ def test_r_only_native_l2_initialization_and_rng():
             continue
         if other.shape != value.shape:
             assert name.startswith('model.') and name.endswith('cond_encoder.1.weight'), name
-            assert other.shape[1] == value.shape[1] + 8 * D
+            assert other.shape[1] == value.shape[1] + 2 * n_slots * D
             torch.testing.assert_close(other[:, :value.shape[1]], value, rtol=0, atol=0)
             assert not other[:, value.shape[1]:].any()
         else:
             torch.testing.assert_close(other, value, rtol=0, atol=0)
-    assert new.obs_feature_dim == 30 * D
-    assert new.cond_layout() == dict(l2=22*D, slow=0, explicit=8*D)
+    assert new.obs_feature_dim == (22 + 2 * n_slots) * D
+    assert new.cond_layout() == dict(l2=22*D, slow=0, explicit=2*n_slots*D)
     batch = _batch()
     batch['ksp11_history'] = short_history({k:v for k,v in batch['obs'].items() if k!='prompt'})
     l2.train(); new.train()
@@ -2327,10 +2328,12 @@ def test_r_only_native_l2_initialization_and_rng():
     assert torch.equal(rng, torch.get_rng_state())
 
 
-def test_r_only_native_train_trace_checkpoint_and_predict(tmp_path):
+@pytest.mark.parametrize('n_slots', [1, 4])
+def test_r_only_native_train_trace_checkpoint_and_predict(tmp_path, n_slots):
     import copy
     from ksp11.trace import summarize_trace11, trace_summary11
-    cfg = r_only_cfg(corr='learned_aux', readout_offset='on', corr_camera=str(camera_npz(tmp_path)[0]))
+    cfg = r_only_cfg(explicit_max=n_slots, corr='learned_aux', readout_offset='on',
+                     corr_camera=str(camera_npz(tmp_path)[0]))
     enc = build(KSP11ObsEncoder, cfg)
     pol = _policy(enc, dict(total_train_steps=100, obs_dropout=0.0)).train()
     pol.ksp_step.fill_(50)
@@ -2359,9 +2362,10 @@ def test_r_only_native_train_trace_checkpoint_and_predict(tmp_path):
     assert torch.isfinite(pred['action']).all()
     kinds = twin.obs_encoder.trace['ksp11_kind']
     assert set(kinds.tolist()) <= set(KF.type_index(k) for k in KF.EXPLICIT_KINDS)
-    assert twin.obs_encoder.trace['ksp11_valid'].shape == (B,4)
+    assert twin.obs_encoder.compiled_info['ksp11']['r_slots_per_view'] == n_slots
+    assert twin.obs_encoder.trace['ksp11_valid'].shape == (B,n_slots)
     arrays = summarize_trace11([0], [twin.obs_encoder.trace], 0)
-    assert arrays['r_only'][0] and arrays['r_weights'].shape[1]==4
+    assert arrays['r_only'][0] and arrays['r_weights'].shape[1]==n_slots
     assert trace_summary11(arrays)['r_only']
 
 
@@ -2370,19 +2374,20 @@ def test_r_only_rejects_observation_dropout():
         _policy(build(KSP11ObsEncoder, r_only_cfg()), dict(obs_dropout=.3))
 
 
-def test_r_only_empty_wrist_retains_four_invalid_slots_and_null_trace():
+@pytest.mark.parametrize('n_slots', [1, 4])
+def test_r_only_empty_wrist_retains_configured_slots_and_null_trace(n_slots):
     from ksp11.trace import summarize_trace11
-    enc = _eval(build(KSP11ObsEncoder, r_only_cfg(kf_wrist='none')))
+    enc = _eval(build(KSP11ObsEncoder, r_only_cfg(explicit_max=n_slots, kf_wrist='none')))
     prompt, obs = inputs()
     enc._r_history = short_history(obs)
     with torch.no_grad():
         enc.prompt(prompt)
         output, _ = enc(obs, need_weights=True)
-    assert output.shape == (B,30*D)
-    assert not output[:, -4*D:].any()
-    assert enc.trace['ksp11_valid_w'].shape == (B,4)
+    assert output.shape == (B,(22+2*n_slots)*D)
+    assert not output[:, -n_slots*D:].any()
+    assert enc.trace['ksp11_valid_w'].shape == (B,n_slots)
     assert not enc.trace['ksp11_valid_w'].any()
     assert (enc.trace['ksp11_r_weights_w'] == 1).all()
     arrays = summarize_trace11([0],[enc.trace],0)
-    assert arrays['r_weights_w'].shape == (1,4,1)
+    assert arrays['r_weights_w'].shape == (1,n_slots,1)
     assert arrays['r_candidate_ids_w'].size == 0
