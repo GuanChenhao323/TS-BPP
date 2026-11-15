@@ -53,7 +53,12 @@ class BatchPairedCanonicalDataset(CanonicalLiberoDataset):
     Use this class without the standalone strict_distinct_episode option.
     """
 
-    def __init__(self, *, only_prompt=False, strict_distinct_episode=None, **kwargs):
+    def __init__(self, *, only_prompt=False, strict_distinct_episode=None,
+                 normalizer_reference_path=None, normalizer_reference_sha256=None, **kwargs):
+        if bool(normalizer_reference_path) != bool(normalizer_reference_sha256):
+            raise ValueError('Pinned normalizer requires both a path and SHA-256')
+        self.normalizer_reference_path = normalizer_reference_path
+        self.normalizer_reference_sha256 = normalizer_reference_sha256
         if strict_distinct_episode is not None:
             raise ValueError("BatchPairedCanonicalDataset manages both views; omit strict_distinct_episode")
         shape = kwargs["shape_meta"]
@@ -61,6 +66,12 @@ class BatchPairedCanonicalDataset(CanonicalLiberoDataset):
                 or kwargs.get("sample_type", "episode") != "task" or kwargs.get("only_goal_image", False)):
             raise ValueError("BatchPairedCanonicalDataset requires task sampling with pair prompting")
         super().__init__(only_prompt=only_prompt, strict_distinct_episode=not only_prompt, **kwargs)
+
+    def get_normalizer(self, **kwargs):
+        if self.normalizer_reference_path is None:
+            return super().get_normalizer(**kwargs)
+        from .pinned_normalizer import load_pinned_normalizer
+        return load_pinned_normalizer(self.normalizer_reference_path, self.normalizer_reference_sha256)
 
     def get_validation_dataset(self):
         if self._constructor["expected_val_demos"] == 0:

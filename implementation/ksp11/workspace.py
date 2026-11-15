@@ -120,7 +120,9 @@ class KSP11TrainPolicyWorkspace(KSP9TrainPolicyWorkspace):
 
     def run(self):
         import os
+        import contextlib
         from .data import KSP11Dataset                  # ksp11.data (the v11 batches)
+        from .training_diagnostics import optimizer_diagnostics
         self._ksp_world_size = int(os.environ.get('WORLD_SIZE', '1'))
         KSP11Dataset.data_config = data_config(self.cfg)
         expected = 'tsbpp.cross_episode_batching.BatchPairedCanonicalDataset'
@@ -129,7 +131,10 @@ class KSP11TrainPolicyWorkspace(KSP9TrainPolicyWorkspace):
         if self.cfg.training_state.from_state:
             self._resume_preflight(self._ksp_world_size)
         try:
-            with ksp9_workspace_scope(self):            # scheduler capture + R1 scope; the ksp9 batches replaced below
+            diagnostics = (optimizer_diagnostics(self) if
+                           OmegaConf.select(self.cfg, 'model.obs_encoder.ksp11.corr') == 'action_cross'
+                           else contextlib.nullcontext())
+            with ksp9_workspace_scope(self), diagnostics:  # preserve native clipping/optimizer/EMA order
                 native_workspace.BatchedByTaskDataset = KSP11Dataset      # restored by the scope's finally
                 return native_workspace.TrainPolicyWorkspace.run(self)
         finally:

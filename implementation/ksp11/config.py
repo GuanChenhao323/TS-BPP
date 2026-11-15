@@ -152,7 +152,7 @@ SWITCH_VALUES11 = dict(slow=('on', 'off'), kf_candidates=('events',), kf_wrist=(
                        spatial_backbone=('dinov3_b16', 'dinov2_b14'), matcher_rope=('on', 'off'),
                        footprint_prior=('on', 'off'), explicit_readout=('on', 'off'), gate_init=('zero_weight', 'zero', 'one'),
                        cand_gate=('on', 'off'), kf_cross_view=('off',),
-                       corr=('frozen', 'learned_aux', 'learned'), corr_input=(224, 448), corr_key_view=('world', 'raw'),
+                       corr=('frozen', 'learned_aux', 'learned', 'action_cross'), corr_input=(224, 448), corr_key_view=('world', 'raw'),
                        corr_omega=('soft', 'hard'), matcher_init=('zero_residual', 'default'),
                        readout_gate_input=('off', 'on'),
                        kf_event_rule=('v11_1', 'v11_0'), footprint_rule=('v11_1c', 'v11_1b', 'v11_1', 'v11_0'),
@@ -278,8 +278,14 @@ def resolve(user: Optional[dict] = None) -> dict:
                         kf_random=0, z_source='off', cand_gate='off', readout_gate_input='off',
                         gate_init='zero_weight')
         bad = [key for key, value in required.items() if base[key] != value]
-        if bad or base['corr'] not in ('frozen', 'learned_aux'):
-            raise ValueError(f'r_only requires {required}, corr frozen | learned_aux; conflicting keys: {bad}')
+        if bad or base['corr'] not in ('frozen', 'learned_aux', 'action_cross'):
+            raise ValueError(f'r_only requires {required}, corr frozen | learned_aux | action_cross; conflicting keys: {bad}')
+    if base['corr'] == 'action_cross':
+        required = dict(r_only='on', explicit_max=1, corr_input=224, spatial_backbone='dinov3_b16',
+                        matcher_heads=8, mem_split='pooled')
+        bad = [key for key, value in required.items() if base[key] != value]
+        if bad:
+            raise ValueError(f'action_cross requires {required}; conflicting keys: {bad}')
     if not float(base['dual_softmax_tau']) > 0 or not float(base['kf_grip_delta']) > 0:
         raise ValueError('ksp11.dual_softmax_tau and kf_grip_delta must be > 0')
     # ---- v11.1 (spec §2.9): validated as given, then corr: learned forces the v11.0 values

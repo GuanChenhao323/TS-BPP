@@ -506,8 +506,8 @@ class Correspondence(nn.Module):
                  omega: str = 'soft', hard_thr: float = 0.25, gate_input: bool = False, heads: int = 8,
                  n_kinds: int = N_KINDS, offset: bool = False):
         super().__init__()
-        if mode not in ('frozen', 'learned_aux'):
-            raise ValueError(f"Correspondence mode must be 'frozen' or 'learned_aux', got {mode!r}")
+        if mode not in ('frozen', 'learned_aux', 'action_cross'):
+            raise ValueError(f"Unknown Correspondence mode {mode!r}")
         if omega not in ('soft', 'hard'):
             raise ValueError(f"omega must be 'soft' or 'hard', got {omega!r}")
         self.mode = mode
@@ -516,6 +516,10 @@ class Correspondence(nn.Module):
         self.offset = bool(offset)                       # v11.2 readout_offset (False: the v11.1b MLP_r exactly)
         self.n_kinds = int(n_kinds)
         self.adapter = CorrAdapter(int(d_feat), int(heads)) if mode == 'learned_aux' else None
+        self.cross_image = None
+        if mode == 'action_cross':
+            from .cross_image import ActionConditionedCrossImage
+            self.cross_image = ActionConditionedCrossImage(int(d_feat), int(d_out), self.n_kinds, int(heads))
         n_in = 2 * 4 * len(FOURIER_FREQS) + 2 + HEAT_GRID * HEAT_GRID + self.n_kinds + int(self.gate_input)
         if self.offset:                                  # appended after the v11.1b inputs           # FABLE-REVIEW
             n_in += OFFSET_DIM
@@ -531,7 +535,7 @@ class Correspondence(nn.Module):
 
     def _grad_ctx(self):
         """frozen: no gradient anywhere before MLP_r; learned_aux: the ambient grad mode (the adapter trains)."""
-        return contextlib.nullcontext() if self.adapter is not None else torch.no_grad()
+        return contextlib.nullcontext() if self.adapter is not None or self.cross_image is not None else torch.no_grad()
 
     def _unit(self, X: torch.Tensor) -> torch.Tensor:
         """Frozen tokens -> (adapter under the ambient autocast) -> L2-normalised float32 tokens."""
@@ -549,15 +553,38 @@ class Correspondence(nn.Module):
         if grid * grid != N:
             raise ValueError(f'{N} key tokens are not a square grid')
         with self._grad_ctx():
-            Kn = self._unit(X_key)
+            Kn = None if self.cross_image is not None else self._unit(X_key)
         omega = omega_from_footprint(F_hat, N, alpha=self.alpha, mode=self.omega, thr=self.hard_thr, C=Cn,
                                      device=X_key.device)
-        return dict(Kn=Kn, omega=omega, kinds=kinds, C=Cn, N=N, grid=grid)
+        result = dict(Kn=Kn, omega=omega, kinds=kinds, C=Cn, N=N, grid=grid)
+        if self.cross_image is not None:
+            result['raw'] = X_key.detach()
+        return result
 
     def correspond(self, X_cur: torch.Tensor, keys: dict) -> Dict[str, torch.Tensor]:
         """X_cur (B, N_c, d_feat) frozen current tokens (N_c = N_k: the same corr grid) -> corr_stats dict."""
         if int(X_cur.shape[1]) != int(keys['N']):
             raise ValueError(f'current tokens {int(X_cur.shape[1])} != key tokens {keys["N"]} (one corr grid)')
+        if self.cross_image is not None:
+            if 'context' not in keys:
+                raise ValueError('action_cross needs the candidate semantic chunk context')
+            rows = []
+            # Checkpoint the entire pair, including both cross-attention directions.
+            # Avoid storing B*C*196*768 adapted features or B*C*196*196 scores.
+            def pair_q(current, key, context, omega):
+                x, y = self.cross_image(current, key[None].expand_as(current),
+                                        context[None].expand(len(current), -1))
+                with torch.autocast(device_type=x.device.type, enabled=False):
+                    x = F.normalize(x.float(), dim=-1, eps=EPS)
+                    y = F.normalize(y.float(), dim=-1, eps=EPS)
+                    scores = torch.bmm(x, y.transpose(1, 2)) / self.tau
+                    return (scores.softmax(-2) * scores.softmax(-1) * omega[None, None]).sum(-1)
+            for key, context, omega in zip(keys['raw'], keys['context'], keys['omega']):
+                args = (X_cur.detach(), key, context, omega)
+                rows.append(torch.utils.checkpoint.checkpoint(pair_q, *args, use_reentrant=False)
+                            if torch.is_grad_enabled() else pair_q(*args))
+            q = torch.stack(rows, dim=1) if rows else X_cur.new_zeros(len(X_cur), 0, keys['N'])
+            return corr_stats(q, self.centres(keys['grid']), keys['grid'])
         with self._grad_ctx():
             Qn = self._unit(X_cur)
             q = dual_softmax_q(Qn, keys['Kn'], keys['omega'], self.tau,

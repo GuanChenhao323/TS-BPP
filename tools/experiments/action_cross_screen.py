@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Prepare and run the single, four-GPU Screen E action-cross candidate.
+
+Preparation copies the reference's complete configuration and exact data lists.
+Launch checks the registered source/config/assets, historical data evidence,
+shared initialization/sampling and a separate four-rank engineering test first.
+No command in this file starts seven-epoch formal training or trains a baseline.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+import check_experiment_lock as checker
+
+ROOT = Path(__file__).resolve().parents[2]
+REGISTRY = ROOT / 'docs/design/action_cross_registration_20261115.json'
+DEFAULT_REFERENCE = Path('/mnt/data/gch/data_guanchenhao/ts_bpp/runs/k12E_l2')
+DEFAULT_EVAL = Path('/mnt/data/gch/data_guanchenhao/ts_bpp/audit/k12E/k12E_l2')
+RECIPE = 'implementation/ksp11/configs/ksp12_chain_action_cross.yaml'
+FORBIDDEN_COMPUTE_HOST = 'di-20260414171222-n5wzl'
+EXPECTED_STEPS = 13062
+THRESHOLDS = {'clean': 303, 'reloc_0.05': 191}
+PACKAGES = ('tsbpp', 'ksp', 'ksp7', 'ksp9', 'ksp10', 'ksp11')
+TOOL_PACKAGES = ('ksp', 'ksp9', 'ksp10', 'ksp11', 'experiments')
+TOOL_FILES = ('train_bpp_formal.py', 'evaluate_author_bpp.py', 'check_native_policy.py')
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def write(path, value):
+    path = Path(path)
+    temporary = path.with_suffix(path.suffix + '.tmp')
+    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + '\n')
+    temporary.replace(path)
+
+
+def source_files(root):
+    result = {}
+    scopes = [root / 'implementation' / p for p in PACKAGES]
+    scopes += [root / 'tools' / p for p in TOOL_PACKAGES]
+    for scope in scopes:
+        for path in sorted(scope.rglob('*.py')):
+            if any(p in ('tests', '__pycache__') or p.startswith('.') for p in path.relative_to(root).parts):
+                continue
+            result[str(path.relative_to(root))] = checker.sha(path)
+    for name in TOOL_FILES:
+        result['tools/' + name] = checker.sha(root / 'tools' / name)
+    return result
+
+
+def registered_source(root=ROOT):
+    registration = checker.load(REGISTRY)
+    require(registration.get('criterion_confirmed') is True and registration['thresholds'] == THRESHOLDS,
+            'Screening thresholds have not been confirmed for this registration')
+    require(source_files(root) == registration['source_sha256'], 'Source differs from reviewed registration')
+    require(checker.sha(root / RECIPE) == registration['recipe_sha256'], 'Recipe differs from reviewed registration')
+    require(checker.sha(root / 'tools/experiments/start_action_cross_screen.sh') == registration['launcher_sha256'],
+            'Shell launcher differs from reviewed registration')
+    require(checker.sha(root / REGISTRY.relative_to(ROOT)) == checker.sha(REGISTRY), 'Snapshot registration differs')
+    return registration
+
+
+def validate_budget(config, prep):
+    require(prep['world_size'] == 4, 'This screening protocol requires four GPUs')
+    require(config['training']['num_epochs'] == 7 and config['training_state']['stop_after_epoch'] == 2,
+            'Require seven-epoch schedule with stop_after_epoch=2')
+    require(config['training'].get('max_train_steps') is None, 'Compressed smoke schedule is not a screen')
+    require(config['dataloader']['batch_size'] == 100 and config['training']['gradient_accumulate_every'] == 1,
+            'Require batch=100 per rank and accumulation=1')
+    require(config['optimizer']['lr'] == 5e-5 and config['training']['seed'] == 0, 'LR/seed changed')
+    require(config['training']['mixed_precision'] == 'bf16', 'Require the reference bf16 training precision')
+    require(config['training']['lr_scheduler'] == 'cosine' and config['training']['lr_warmup_proportion'] == .05,
+            'Require the reference cosine schedule and 5% warmup')
+    require(config['training']['clip_grad_norm'] == .3 and config['training']['use_ema'], 'Clip/EMA protocol changed')
+    data = config['task']['dataset']
+    for key, expected in dict(aug_query_frac=.5, aug_prompt_frac=.5, aug_task_weight=3,
+                              aug_epoch_rows='natural', normalizer_episodes='natural').items():
+        require(data[key] == expected, 'Changed Screen E data setting: ' + key)
+    require(len(data['generated_train_episode_uids']) == 5233, 'Expected Screen E 5233 aug episodes')
+
+
+def reference_outcome_sha256(directory):
+    rows = []
+    for file in sorted((directory / 'trials').glob('*/*.json')):
+        row = checker.load(file)
+        rows.append({key: row.get(key) for key in ('task_uid', 'init_index', 'prompt_episode_uid', 'prompt_index',
+                                                 'success', 'status', 'relocation', 'transform')})
+    require(len(rows) == 500 and all(row['status'] == 'ok' for row in rows), 'Reference evaluation is incomplete')
+    rows.sort(key=lambda row: (row['task_uid'], row['init_index'], row['prompt_episode_uid']))
+    return hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+
+
+def prepare(args):
+    registration = registered_source()
+    reference = args.reference.resolve()
+    require(checker.sha(reference / 'resolved_config.yaml') == registration['reference_config_sha256'],
+            'Reference is not the verified Screen E configuration')
+    baseline = checker.load(reference / 'resolved_config.yaml')
+    ref_prep = checker.load(reference / 'preparation.json')
+    validate_budget(baseline, ref_prep)
+    for rank in range(4):
+        progress = checker.load(reference / f'progress.rank{rank}.json')
+        require(progress['status'] == 'stopped_after_epoch' and progress['completed_epochs'] == 2 and
+                progress['world_size'] == 4 and progress['gradient_steps'] == EXPECTED_STEPS,
+                'Reference does not have a complete four-rank two-epoch outcome')
+    require(checker.sha(reference / 'normalizer.pkl') == registration['normalizer_sha256'], 'Reference normalizer changed')
+    cfg = copy.deepcopy(baseline)
+    recipe = checker.load(ROOT / RECIPE)
+    weights, camera = args.spatial_weights.resolve(), args.corr_camera.resolve()
+    require(checker.sha(weights) == registration['spatial_weights_sha256'], 'DINO weights differ from registration')
+    require(checker.sha(camera) == registration['corr_camera_sha256'], 'Fixed camera differs from registration')
+    out = args.out.resolve()
+    require(not out.exists(), 'Use a new output directory; existing runs are immutable')
+    source = out / 'source'
+    source.mkdir(parents=True)
+    ignore = shutil.ignore_patterns('tests', '__pycache__', '*.pyc', '._*')
+    for package in PACKAGES:
+        shutil.copytree(ROOT / 'implementation' / package, source / 'implementation' / package, ignore=ignore)
+    for package in TOOL_PACKAGES:
+        shutil.copytree(ROOT / 'tools' / package, source / 'tools' / package, ignore=ignore)
+    for name in TOOL_FILES:
+        shutil.copy2(ROOT / 'tools' / name, source / 'tools' / name)
+    # The snapshot is self-contained, including its immutable registration and recipe.
+    (source / 'docs/design').mkdir(parents=True)
+    shutil.copy2(REGISTRY, source / REGISTRY.relative_to(ROOT))
+    require(source_files(source) == registration['source_sha256'], 'Snapshot hash verification failed')
+    encoder = dict(recipe['encoder'], spatial_weights=str(weights), corr_camera=str(camera))
+    updates = [
+        (['model', 'obs_encoder', 'ksp11'], encoder),
+        (['model', 'ksp11_train'], dict(recipe['train'], log_every=10)),
+        (['task', 'dataset', 'normalizer_reference_path'], str(reference / 'normalizer.pkl')),
+        (['task', 'dataset', 'normalizer_reference_sha256'], registration['normalizer_sha256']),
+        (['training_state', 'protocol', 'ksp_variant'], recipe['name']),
+        (['training_state', 'protocol', 'spatial_weights_sha256'], registration['spatial_weights_sha256']),
+        (['training_state', 'protocol', 'corr_camera_sha256'], registration['corr_camera_sha256']),
+        (['training_state', 'protocol', 'normalizer_reference_sha256'], registration['normalizer_sha256']),
+        (['training_state', 'storage_budget', 'root'], str(out.parent)),
+    ]
+    for path, value in updates:
+        checker.set_value(cfg, path, value)
+    cfg['training_state']['protocol']['implementation_files'] = registration['source_sha256']
+    cfg['exp_name'] = cfg['logging']['name'] = out.name
+    cfg['task']['dataset']['cache_dir'] = str(out / 'forbidden_replay_cache')
+    # All manifests/episode lists/time bundles/sidecars remain the exact Screen E objects.
+    import yaml
+    (out / 'resolved_config.yaml').write_text(yaml.safe_dump(cfg, sort_keys=False))
+    shutil.copy2(reference / 'selection.json', out / 'selection.json')
+    shutil.copytree(reference / 'libero_config', out / 'libero_config')
+    prep = dict(status='prepared_not_started', variant=recipe['name'], suite='chain', family='ksp11',
+                world_size=4, epochs=7, lr=5e-5, seed=0, task_count=311, bpp_root=ref_prep['bpp_root'],
+                init_checkpoint=ref_prep['init_checkpoint'], source_root=str(source),
+                reference=str(reference), reference_source=ref_prep['source_root'],
+                reference_eval=str(args.reference_eval.resolve()), config_sha256=checker.sha(out / 'resolved_config.yaml'),
+                aug=ref_prep['aug'], labels=None, label_use='not read or optimized; fixed camera only',
+                thresholds=THRESHOLDS, launch_authorized=False)
+    write(out / 'preparation.json', prep)
+    external = [dict(name='stage0', path=prep['init_checkpoint'], sha256=baseline['training_state']['protocol']['init_checkpoint_sha256']),
+                dict(name='DINO', path=str(weights), sha256=registration['spatial_weights_sha256']),
+                dict(name='fixed_camera', path=str(camera), sha256=registration['corr_camera_sha256']),
+                dict(name='reference_epoch2', path=str(reference / 'checkpoints/epoch_0002_ema.ckpt'),
+                     sha256=registration['reference_checkpoint_sha256']),
+                dict(name='native_workspace', path=str(Path(prep['bpp_root']) / 'behavior_prompting/train_network/workspace/train_policy_workspace.py'),
+                     sha256=baseline['training_state']['protocol']['native_workspace_sha256'])]
+    external += [dict(name='reference_source:' + relative, path=str(Path(ref_prep['source_root']) / relative), sha256=digest)
+                 for relative, digest in baseline['training_state']['protocol']['implementation_files'].items()]
+    refs = {str(reference / 'resolved_config.yaml'): registration['reference_config_sha256'],
+            str(reference / 'preparation.json'): checker.sha(reference / 'preparation.json')}
+    for condition in THRESHOLDS:
+        path = args.reference_eval / condition / 'run.json'
+        require(checker.sha(path) == registration['reference_eval_sha256'][condition], 'Reference eval record changed')
+        require(reference_outcome_sha256(path.parent) == registration['reference_outcomes_sha256'][condition],
+                'Reference actual trial records changed')
+        refs[str(path.resolve())] = checker.sha(path)
+    lock = dict(reference_config=str(reference / 'resolved_config.yaml'), reference_artifacts_sha256=refs,
+                preparation_fields={k: prep[k] for k in ('variant', 'suite', 'family', 'world_size', 'epochs', 'lr', 'seed',
+                                                       'task_count', 'bpp_root', 'init_checkpoint')},
+                allowed_run_metadata_paths=[['exp_name'], ['logging', 'name'], ['task', 'dataset', 'cache_dir']],
+                external_assets=external, normalizer={'sha256': registration['normalizer_sha256']},
+                training_selection_file_sha256=checker.sha(out / 'selection.json'), environment_pin=registration['environment_pin'],
+                approved_variants={'action_cross': dict(config_overrides=[dict(path=p, value=v) for p, v in updates],
+                                                        source_sha256_overrides=registration['source_sha256'], eval_overrides=[])},
+                data_content_status='requires historical content evidence before launch', thresholds=THRESHOLDS)
+    write(out / 'experiment_lock.json', lock)
+    check(out, assets=False)
+    print(json.dumps(dict(status='prepared_not_started', run=str(out), source=str(source)), indent=2))
+
+
+def check(run, assets=True):
+    write(run / 'lock_check.json', dict(ok=False, status='checking', launch_authorized=False))
+    prep = checker.load(run / 'preparation.json')
+    cfg = checker.load(run / 'resolved_config.yaml')
+    validate_budget(cfg, prep)
+    require(cfg['model']['obs_encoder']['ksp11']['corr'] == 'action_cross', 'Wrong candidate')
+    require(cfg['model']['ksp11_train']['corr_weight'] == 0, 'Auxiliary loss must be disabled')
+    require(prep['thresholds'] == THRESHOLDS, 'Screening criterion changed')
+    args = argparse.Namespace(lock=run / 'experiment_lock.json', variant='action_cross',
+        config=run / 'resolved_config.yaml', preparation=run / 'preparation.json', source_root=Path(prep['source_root']),
+        verify_assets=assets, normalizer=Path(prep['reference']) / 'normalizer.pkl', selection=run / 'selection.json',
+        check_environment=assets, eval_run=None, eval_trials=None)
+    errors, checked = checker.check(args)
+    write(run / 'lock_check.json', dict(ok=not errors, checked=checked, errors=errors, launch_authorized=False))
+    require(not errors, '\n'.join(errors))
+    registered_source()
+    registered_source(Path(prep['source_root']))
+    registration = checker.load(REGISTRY)
+    for condition in THRESHOLDS:
+        directory = Path(prep['reference_eval']) / condition
+        require(reference_outcome_sha256(directory) == registration['reference_outcomes_sha256'][condition],
+                'Reference trial records changed')
+    return prep
+
+
+def environment(source, prep, run, *, reference=False):
+    base = Path(prep['reference_source']) if reference else source
+    bpp = Path(prep['bpp_root'])
+    env = dict(os.environ)
+    env.update(PYTHONPATH=f'{base}/implementation:{base}/tools:{bpp}:{bpp}/deps/LIBERO:{bpp}/deps/robomimic',
+               HF_HOME='/data/guanchenhao/hf_cache', HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', WANDB_MODE='disabled',
+               PYNPUT_BACKEND='dummy', MUJOCO_GL='egl', OMP_NUM_THREADS='4', OPENBLAS_NUM_THREADS='4', MKL_NUM_THREADS='4',
+               TSBPP_MTIME_TOLERANCE_NS='1000', PYTHONUNBUFFERED='1', KSP_LOG_DIR=str(run),
+               LIBERO_CONFIG_PATH=str(run / 'libero_config'), TSBPP_AUG_SAMPLING_LOG=str(run / 'aug_sampling'))
+    return env
+
+
+def idle_gpus(indices):
+    output = subprocess.check_output(['nvidia-smi', '--query-gpu=index,name,memory.used,utilization.gpu,uuid',
+                                      '--format=csv,noheader,nounits'], text=True)
+    rows = {int(parts[0]): parts for parts in (line.split(', ') for line in output.splitlines())}
+    processes = subprocess.check_output(['nvidia-smi', '--query-compute-apps=gpu_uuid,pid',
+                                        '--format=csv,noheader,nounits'], text=True)
+    occupied = {line.split(',')[0].strip() for line in processes.splitlines()}
+    require(len(indices) == 4 and len(set(indices)) == 4, 'Choose exactly four distinct GPU indices')
+    for index in indices:
+        require(index in rows and 'A100' in rows[index][1], 'Require four A100 GPUs')
+        require(int(rows[index][2]) < 2048 and int(rows[index][3]) == 0, f'GPU {index} is busy; no job launched')
+        require(rows[index][4] not in occupied, f'GPU {index} has a compute process; no job launched')
+    return [rows[index] for index in indices]
+
+
+def checked_command(command, run, name, env):
+    with (run / name).open('a') as stream:
+        subprocess.run(command, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
+
+
+def launch(args):
+    require(socket.gethostname() != FORBIDDEN_COMPUTE_HOST, 'User forbids computing on old 0414; run on the target developer node')
+    run = args.out.resolve()
+    lock_stream = (run / 'launch.lock').open('a')
+    fcntl.flock(lock_stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    require(not (run / 'train.log').exists(), 'Run already launched; automatic restart/resume is forbidden')
+    prep = check(run)
+    source = Path(prep['source_root'])
+    env = environment(source, prep, run)
+    env['CUDA_VISIBLE_DEVICES'] = ''
+    (run / 'aug_sampling').mkdir(exist_ok=True)
+    # Evidence checks happen before any training, including engineering optimization steps.
+    checked_command([sys.executable, str(source / 'tools/experiments/preflight_action_cross_assets.py'),
+                     '--run', str(run)], run, 'asset_preflight.log', env)
+    probe = source / 'tools/experiments/preflight_action_cross_inputs.py'
+    for mode in ('reference', 'candidate'):
+        checked_command([sys.executable, str(probe), '--run', str(run), '--mode', mode], run, mode + '_preflight.log',
+                        environment(source, prep, run, reference=mode == 'reference') | {'CUDA_VISIBLE_DEVICES': ''})
+    indices = [int(x) for x in args.gpus.split(',')]
+    idle_gpus(indices)
+    time.sleep(60)
+    write(run / 'gpu_preflight.json', dict(host=socket.gethostname(), gpus=idle_gpus(indices)))
+    env['CUDA_VISIBLE_DEVICES'] = ','.join(map(str, indices))
+    launch_prefix = [sys.executable, '-m', 'torch.distributed.run', '--standalone', '--nproc_per_node=4']
+    checked_command(launch_prefix + [str(probe), '--run', str(run), '--mode', 'smoke'], run, 'engineering.log', env)
+    check(run)  # refuse drift during preflight
+    for rank in range(4):
+        receipt = checker.load(run / f'engineering.rank{rank}.json')
+        require(receipt['status'] == 'passed' and receipt['batch_size'] == 100, 'Engineering check did not pass')
+    idle_gpus(indices)
+    write(run / 'launch.json', dict(host=socket.gethostname(), gpus=indices, stage='screening',
+                                   stop_after_epoch=2, full_schedule_epochs=7, formal_training_started=False))
+    with (run / 'train.log').open('x') as stream:
+        subprocess.run(launch_prefix + [str(source / 'tools/ksp11/train_ksp11.py'), '--worker', '--out', str(run)],
+                       env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
+    for rank in range(4):
+        progress = checker.load(run / f'progress.rank{rank}.json')
+        require(progress['status'] == 'stopped_after_epoch' and progress['completed_epochs'] == 2 and
+                progress['world_size'] == 4 and progress['gradient_steps'] == EXPECTED_STEPS,
+                f'Unexpected screening outcome on rank {rank}')
+    print('Two-epoch screen completed. Run tools/experiments/evaluate_action_cross_screen.py for the fixed epoch-2 EMA.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('command', choices=('prepare', 'check', 'launch'))
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--reference', type=Path, default=DEFAULT_REFERENCE)
+    parser.add_argument('--reference-eval', type=Path, default=DEFAULT_EVAL)
+    parser.add_argument('--spatial-weights', type=Path, default=Path('/mnt/data/gch/data_guanchenhao/ts_bpp/weights/vit_base_patch16_dinov3.lvd1689m/model.safetensors'))
+    parser.add_argument('--corr-camera', type=Path, default=Path('/mnt/data/gch/data_guanchenhao/ts_bpp/audit/k11_labels/cam_agentview_chain.npz'))
+    parser.add_argument('--gpus', default='0,1,2,3')
+    args = parser.parse_args()
+    try:
+        if args.command == 'prepare':
+            prepare(args)
+        elif args.command == 'check':
+            check(args.out.resolve())
+        else:
+            launch(args)
+    except Exception as exc:
+        print(json.dumps(dict(status='blocked_or_failed', error=f'{type(exc).__name__}: {exc}',
+                              formal_training_started=False)), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

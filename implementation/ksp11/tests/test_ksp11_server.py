@@ -2391,3 +2391,49 @@ def test_r_only_empty_wrist_retains_configured_slots_and_null_trace(n_slots):
     arrays = summarize_trace11([0],[enc.trace],0)
     assert arrays['r_weights_w'].shape == (1,n_slots,1)
     assert arrays['r_candidate_ids_w'].size == 0
+
+
+def test_action_cross_native_semantic_context_loss_and_staged_gradients(tmp_path):
+    cfg = r_only_cfg(corr='action_cross', matcher_heads=8, readout_offset='on',
+                     corr_camera=str(camera_npz(tmp_path)[0]))
+    l2 = _policy(build(KSP10ObsEncoder, l2_view())).train()
+    pol = _policy(build(KSP11ObsEncoder, cfg), dict(corr_weight=0., total_train_steps=100)).train()
+    assert pol.obs_feature_dim == 24 * D
+    batch = _batch(labels=True)
+    batch['ksp11_history'] = short_history({k: v for k, v in batch['obs'].items() if k != 'prompt'})
+    batch['metadata'] = dict(ksp11_query_is_aug=torch.tensor([False, True, True]))
+    torch.manual_seed(91)
+    baseline_loss = l2.compute_loss(batch)
+    baseline_rng = torch.get_rng_state().clone()
+    torch.manual_seed(91)
+    initial_loss = pol.compute_loss(batch)
+    torch.testing.assert_close(initial_loss, baseline_loss, rtol=1e-5, atol=1e-6)
+    assert torch.equal(torch.get_rng_state(), baseline_rng)
+    assert pol.obs_encoder._corr_out is None
+    assert pol.obs_encoder._ee_diag['ksp11_e_from_labels'] == 0
+    assert pol._action_mix_diag['action_aug_n'] == 2 and pol._action_mix_diag['action_natural_n'] == 1
+    optimizer = torch.optim.Adam(pol.parameters(), lr=1e-3)
+    cross = pol.obs_encoder.ksp11_slow.corr.cross_image
+    for step in range(3):
+        optimizer.zero_grad(set_to_none=True)
+        loss = pol.compute_loss(batch)
+        loss.backward()
+        assert all(p.grad is not None for p in pol.parameters() if p.requires_grad)
+        if step == 1:
+            assert cross.attn.out_proj.weight.grad.abs().sum() > 0
+        if step == 2:
+            assert cross.context[0].weight.grad.abs().sum() > 0
+        optimizer.step()
+    pol.eval()
+    prompt, _ = inputs()
+    with torch.no_grad():
+        comp = pol.obs_encoder.compile_prompt(prompt, stochastic=False)
+        view = comp['kf']['corr']['views'][0]
+        row = int(torch.nonzero(view['kinds'] == KF.type_index('release'))[0])
+        assert comp['kf']['corr']['info']['corr_key_chunk'][row] != 5
+        expected = cross.make_context(comp['chunk_tokens'][5:6], view['kinds'][row:row + 1], 0)
+        torch.testing.assert_close(view['keys']['context'][row], expected[0], rtol=1e-5, atol=1e-6)
+        location_chunk = comp['kf']['corr']['info']['corr_key_chunk'][row]
+        wrong = cross.make_context(comp['chunk_tokens'][location_chunk:location_chunk + 1],
+                                   view['kinds'][row:row + 1], 0)
+        assert not torch.allclose(view['keys']['context'][row], wrong[0], rtol=1e-5, atol=1e-6)

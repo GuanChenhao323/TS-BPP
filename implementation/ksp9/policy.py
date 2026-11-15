@@ -1147,6 +1147,9 @@ class KSP9Policy(DiffusionUnetPolicy):
         else:
             raise ValueError(f'Unsupported prediction type {pred_type}')
         per_step = F.mse_loss(pred, target, reduction='none').float().mean(dim=-1)
+        diagnostic = getattr(self, '_diffusion_sample_diagnostic', None)
+        if diagnostic is not None:
+            diagnostic(per_step.detach(), None if feas is None else feas.detach())
         if feas is None:
             return per_step.mean()
         per_sample = (per_step * feas).sum(dim=1) / feas.sum(dim=1).clamp_min(1.0)

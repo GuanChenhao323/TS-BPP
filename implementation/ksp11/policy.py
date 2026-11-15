@@ -484,6 +484,11 @@ class KSP11ObsEncoder(KSP10ObsEncoder):
         memory = []
         for view, cv in enumerate(kf['corr']['views']):
             ids = cv['cand_t']
+            cross = self.ksp11_slow.corr.cross_image
+            if cross is not None and cv['keys'] is not None:
+                # Semantic identity stays at the candidate chunk, including when
+                # its destination image is taken from an earlier run_start.
+                cv['keys']['context'] = cross.make_context(h[chunks[ids]], cv['kinds'], view)
             memory.append(self.ksp11_slow.history_reader.compile_memory(
                 h[chunks[ids]], cv['region'], cv['kinds'], ids, orders[ids], view))
         kf['r_memory'] = memory
@@ -1166,6 +1171,8 @@ class KSP11Policy(KSP10Policy):
         if encoder is None:
             encoder = next((a for a in args if isinstance(a, KSP11ObsEncoder)), None)
         only = encoder is not None and encoder.r_only
+        if encoder is not None and encoder.corr_mode == 'action_cross' and float(train11['corr_weight']) != 0.0:
+            raise ValueError('action_cross is action-loss-only and requires corr_weight=0')
         if only and float(train11.get('obs_dropout', 0.0)) != 0.0:
             raise ValueError('R-only requires obs_dropout=0 to preserve the L2 observation path')
         extra_tokens = encoder.n_slow if only else 0
@@ -1318,6 +1325,7 @@ class KSP11Policy(KSP10Policy):
         """KSP10Policy logs loss = L_diff; with the auxiliary correspondence loss of this step (corr: learned_aux +
         labels) the record carries the total loss, l_corr, corr_valid_frac, corr_n_valid, corr_n_valid_dst (v11.1b:
         labelled destination entries) and corr_weight."""
+        record = dict(record, **getattr(self, '_action_mix_diag', {}))
         out = getattr(self.obs_encoder, '_corr_out', None)
         if out is not None:
             w = float(self.ksp11_train_cfg.get('corr_weight', C.DEFAULT_TRAIN11['corr_weight']))
@@ -1328,8 +1336,25 @@ class KSP11Policy(KSP10Policy):
             record['loss'] = record['loss'] + w * l_corr
         super()._step_log(record)
 
+    def _diffusion_sample_diagnostic(self, per_step, feasible):
+        mask = getattr(self, '_query_aug_mask', None)
+        self._action_mix_diag = {}
+        if self.obs_encoder.corr_mode != 'action_cross' or mask is None:
+            return
+        mask = torch.as_tensor(mask, device=per_step.device, dtype=torch.bool).repeat_interleave(
+            self.train_diffusion_n_samples)
+        values = per_step.mean(-1) if feasible is None else (
+            (per_step * feasible).sum(-1) / feasible.sum(-1).clamp_min(1.0))
+        valid = torch.ones_like(mask) if feasible is None else feasible.sum(-1) > 0
+        for name, selected in (('natural', ~mask & valid), ('aug', mask & valid)):
+            self._action_mix_diag['action_' + name + '_n'] = int(selected.sum())
+            if selected.any():
+                self._action_mix_diag['action_' + name + '_mse'] = float(values[selected].mean())
+        self._action_mix_diag['auxiliary_loss_enabled'] = False
+
     def compute_loss(self, batch):
         enc = self.obs_encoder
+        self._query_aug_mask = (batch.get('metadata') or {}).get('ksp11_query_is_aug')
         history = batch.get(HISTORY_KEY)
         if HISTORY_KEY in batch:
             batch = {k: v for k, v in batch.items() if k != HISTORY_KEY}
@@ -1346,7 +1371,7 @@ class KSP11Policy(KSP10Policy):
             if enc.corr_aux:
                 rows = self._corr_rows(batch)
             if enc.readout_offset:                # v11.2: the label rows (training with labels) + the raw ee_pos
-                ee_rows = self._ee_label_rows(batch)
+                ee_rows = self._ee_label_rows(batch) if enc.corr_mode != 'action_cross' else None
                 ee_raw = ee_raw_of(batch['obs'])
         if any(str(k).startswith(CORR_ROW_PREFIX) for k in batch):        # labels never reach BPP  # FABLE-REVIEW
             batch = {k: v for k, v in batch.items() if not str(k).startswith(CORR_ROW_PREFIX)}

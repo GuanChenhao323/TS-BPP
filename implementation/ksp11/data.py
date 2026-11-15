@@ -508,14 +508,17 @@ if _KSP9Dataset is not None:
 
         def __getitem__(self, idx):
             """ksp9's batch + (labels) ksp11_corr_px / ksp11_corr_vis of its query rows (module docstring)."""
+            import torch
             self._ksp11_item = None
             batch = super().__getitem__(idx)
             if self.cfg11['r_selection'] == 'short_history':
                 trip = query_rows(self, batch['metadata']['ksp_query_index'])
                 batch[HISTORY_KEY] = query_history(self, batch, trip, self._ksp11_item['prompt_index'])
+                flags = getattr(self, '_is_aug', None)
+                batch['metadata']['ksp11_query_is_aug'] = torch.as_tensor(
+                    np.zeros(len(trip), bool) if flags is None else flags[trip[:, 2].astype(np.int64)])
             if self._ksp11_root is None:
                 return batch
-            import torch
             item = self._ksp11_item
             if item is None or item['names'] is None:
                 raise RuntimeError('KSP11Dataset: the prompt of this batch carried no labels (ksp9 _prompt not called?)')

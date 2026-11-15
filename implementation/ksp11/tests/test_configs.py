@@ -48,7 +48,7 @@ COPIES = {
     'ksp11_chain_aux_v11D': {'encoder.corr', 'encoder.readout_offset', 'encoder.corr_camera'},
 }
 EXPECTED = {MAIN, 'ksp11_bpp_regression', 'ksp12_chain_short_history',
-            'ksp12_chain_l2_history_r', 'ksp12_chain_l2_current_r', *COPIES}
+            'ksp12_chain_l2_history_r', 'ksp12_chain_l2_current_r', 'ksp12_chain_action_cross', *COPIES}
 MISSING = object()
 
 
