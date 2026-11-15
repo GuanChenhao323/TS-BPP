@@ -166,7 +166,8 @@ def evaluate(args):
     complete = len(reports) == 2 and not failures
     write(run / 'screening_result.json', dict(status='complete' if complete else 'incomplete',
           passed=complete and all(r['passed'] for r in reports.values()), conditions=reports, failures=failures,
-          checkpoint_sha256=digest, formal_training_started=False))
+          checkpoint_sha256=digest, formal_training_started=False,
+          data_comparison=checker.load(run / 'asset_preflight.json')))
     require(complete, 'Both complete paired evaluations are required: ' + str(failures))
 
 

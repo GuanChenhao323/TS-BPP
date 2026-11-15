@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Verify the original Screen E lists and historical content evidence.
 
-A new digest of today's data cannot establish what the reference trained on.
-Missing historical fingerprints produce a blocking receipt, never a success.
+The approved exception permits current-data fingerprints without claiming
+historical equality; all other asset and input checks remain active.
 """
 from __future__ import annotations
 
@@ -67,24 +67,45 @@ def verify(run):
                   augmented_episodes_without_array_fingerprints=len(missing_aug_arrays),
                   label_use='no simulation position labels read by training; fixed camera hash checked separately')
     evidence = registration.get('historical_data_content_evidence')
-    if evidence is None:
-        result.update(status='blocked', reason='No registered historical Screen E raw/render content fingerprints. '
-                      'Manifest identity and size/mtime do not prove content equality. Register the original '
-                      'content evidence before launching; do not create replacement history from a new scan.',
-                      missing_aug_examples=missing_aug_arrays[:5])
-        write(run / 'asset_preflight.json', result)
-        raise ValueError(result['reason'])
-    require(checker.sha(evidence['path']) == evidence['sha256'], 'Historical evidence file changed')
-    historical = checker.load(evidence['path'])
-    require(historical['reference_run'] == 'k12E_l2', 'Evidence belongs to another run')
-    files = {str(Path(item['path']).resolve()): item['sha256'] for item in historical['files']}
-    required = raw_paths | rendered_paths
-    require(required <= files.keys(), 'Historical evidence does not cover every raw/rendered file')
-    for path in sorted(required):
-        require(checker.sha(path) == files[path], 'Historical data content differs: ' + path)
-    result.update(status='passed', historical_evidence_sha256=evidence['sha256'],
-                  current_content_matches_historical=True, checked_files=len(required))
+    exception = registration.get('historical_fingerprint_exception', {})
+    require(evidence is not None or exception.get('approved') is True,
+            'No registered historical Screen E evidence or approved exception')
+    historical_files = None
+    if evidence is not None:
+        require(checker.sha(evidence['path']) == evidence['sha256'], 'Historical evidence file changed')
+        historical = normalize(checker.load(evidence['path']))
+        require(historical['reference_run'] == 'k12E_l2', 'Evidence belongs to another run')
+        historical_files = {str(Path(item['path']).resolve()): item['sha256'] for item in historical['files']}
+    fingerprints = fingerprint_files(raw_paths | rendered_paths, run, historical_files)
+    result.update(status='passed', checked_files=len(fingerprints),
+                  current_fingerprints_sha256=checker.sha(run / 'current_data_fingerprints.json'),
+                  current_content_matches_historical=True if historical_files is not None else None,
+                  historical_exception=exception if historical_files is None else None,
+                  comparison_limit=None if historical_files is not None else
+                  'Current data fingerprinted; equality with historical Screen E data is unproven.')
     write(run / 'asset_preflight.json', result)
+
+
+def fingerprint_files(paths, run, historical=None):
+    """Hash complete files, reject concurrent changes and drift on later retries."""
+    target = run / 'current_data_fingerprints.json'
+    previous = checker.load(target) if target.exists() else None
+    rows = []
+    for index, name in enumerate(sorted(paths), 1):
+        path = Path(name)
+        before = path.stat()
+        digest = checker.sha(path)
+        after = path.stat()
+        require((before.st_size, before.st_mtime_ns, before.st_ino) ==
+                (after.st_size, after.st_mtime_ns, after.st_ino), 'Data changed while hashing: ' + name)
+        if historical is not None:
+            require(historical.get(name) == digest, 'Historical data content differs: ' + name)
+        rows.append(dict(path=name, bytes=after.st_size, sha256=digest))
+        print(f'Fingerprint {index}/{len(paths)}: {name}', flush=True)
+    record = dict(reference_run='k12E_l2', scope='current files; no claim of historical equivalence', files=rows)
+    require(previous is None or previous == record, 'Current data changed since the previous fingerprint scan')
+    write(target, record)
+    return rows
 
 
 def main():

@@ -296,3 +296,7 @@ docs/design/
 - [后续扩展与过滤记录](../collaboration/results/K11_aug_next_round_prep.md)仅用于区分数据版本，其过滤池不用于本轮。
 - [训练配置与辅助损失审计](../../artifacts/training_comparison/report.md)、[适配器固定轨迹诊断](../../artifacts/corr_adapter_diagnostic/report.md)。
 - [LoFTR](https://arxiv.org/abs/2104.00680) 提供跨图上下文与粗细匹配的参考；[Transporter Networks](https://arxiv.org/abs/2010.14406) 提供由动作监督学习空间操作关系的参考。本方案仍是待验证的 RGB／扩散策略设计，不宣称这些文献已经验证本轮组合。
+
+## 2026-11-15 用户批准的本轮例外
+
+缺失历史内容指纹不再阻止本轮启动。启动前完整读取并生成当前全部 raw／256 文件的 SHA-256，保存 current_data_fingerprints.json；重试时重新核对，内容变化仍会失败。asset_preflight.json 和 screening_result.json 记录历史内容一致性未获证明的比较限制。其余源码、权重、normalizer、采样、初始化、四卡与评测校验保持生效。本段取代上文关于历史指纹缺失阻止启动的说明。

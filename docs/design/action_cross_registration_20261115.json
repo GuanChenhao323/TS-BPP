@@ -50,7 +50,7 @@
   },
   "environment_provenance": "Screen E evaluation confirms Python 3.10.20 and torch 2.8.0+cu128; full bpp-cu128 package pin retained from the independently verified environment lock.",
   "historical_data_content_evidence": null,
-  "historical_data_content_status": "blocked_missing_original_augmented_raw_and_render_content_fingerprints",
+  "historical_data_content_status": "approved_exception_current_fingerprints_required",
   "recipe_sha256": "9e449c54aab7fa2558fbcee89d31bc20841d03f291559f803674148a63241fa3",
   "launcher_sha256": "7f8ee2f89ddd4c054b4f4cb4147bd7506bf2d8f2d37b37d13b7fb83106d1d3b3",
   "source_sha256": {
@@ -249,17 +249,24 @@
     "tools/ksp11/render_trial.py": "ad3b7b247f090529cfab9a3eff58df8ab173f52a49605a2775a78fbdcd0c6c84",
     "tools/ksp11/train_ksp11.py": "0fe2b4f4f291ea8c884ff22475da42bb124f3409070c99e120f06089ffc5eb9a",
     "tools/ksp11/viz_method.py": "71e7e183617d75ca856ba4f02967a58abb6e5e68e3ce942c16f26af668ba7bb9",
-    "tools/experiments/action_cross_screen.py": "40269b713779e6a4746c838aa52de6693314df91107a675cb2c17232cbf3181b",
+    "tools/experiments/action_cross_screen.py": "154abe32b4bc5e516024d50be4b178e28c5000ad1fd77a3894b8437170e1480c",
     "tools/experiments/check_experiment_lock.py": "1fe3955813ba316e11b8622f62a9ad7f1f128baa8469f65a7b01c84ecab84022",
-    "tools/experiments/evaluate_action_cross_screen.py": "ae6d04a4e20d83f557badc0c07038f2959ebdc00a475c90b183eaf3e6b39b313",
+    "tools/experiments/evaluate_action_cross_screen.py": "93d83cad7f03ce503fb599659bc44c596adb49cd6620fd75c73c157113c71ccf",
     "tools/experiments/nas_paths.py": "d153f7638b2876a0cbcd0457dbb90d17bdffb6a91976d2ba63bd62baa5d934b9",
     "tools/experiments/nas_runtime.py": "783285a692e563b2fed46d211bbd3fc6a140538963928d1a39a00cec695dc04f",
-    "tools/experiments/preflight_action_cross_assets.py": "b9a446de713f8472d2af0b4d611f08054c4ca7909d9a98e31f4225907076e203",
+    "tools/experiments/preflight_action_cross_assets.py": "0bc85374e3cbffd1e613f3aa4de375b22cab0810f1a916f159dc280399879614",
     "tools/experiments/preflight_action_cross_inputs.py": "41d493bde35d025125f08772d186bb280306d7faf0cb8b27b0b0559e8bbda178",
     "tools/experiments/preflight_l2_history_r_inputs.py": "f5b07d497b8b833f6009df71f47513477bbcacd471dd3c181fa3523ad7093f9f",
     "tools/experiments/queue_l2_history_r_full7.py": "bda4ad65712e8ee86f3285b283e95c1ef2400df4974d5a0c654f4ac74addf2b3",
     "tools/train_bpp_formal.py": "8361cf2dc2e3c90f895c32344099779005eb7c05792c81c5b95bf7365982cecd",
     "tools/evaluate_author_bpp.py": "ff0e54e47924b0d3ef4eed50c5dea23152e7cc933bdc4fbfecd2b8dd74eb368b",
     "tools/check_native_policy.py": "f1e49e7ae50d2962163be763f1f4b16a4483c62d8748722bd0847dd4a29e718c"
+  },
+  "historical_fingerprint_exception": {
+    "approved": true,
+    "date": "2026-11-15",
+    "scope": "This screening round only",
+    "require_current_full_file_fingerprints": true,
+    "comparison_limit": "Historical raw/render content equality with Screen E is unproven; all other checks remain required."
   }
 }

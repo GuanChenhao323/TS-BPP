@@ -122,7 +122,8 @@ def test_paired_gate_requires_both_absolute_thresholds_and_actual_inputs():
         evaluate.paired_report(old, changed, 'reloc_0.05')
 
 
-def test_missing_historical_content_evidence_fails_closed(tmp_path, monkeypatch):
+@pytest.mark.parametrize("approved", [False, True])
+def test_historical_exception_requires_approval_and_current_fingerprints(tmp_path, monkeypatch, approved):
     def put(path, value):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(value))
@@ -147,12 +148,25 @@ def test_missing_historical_content_evidence_fails_closed(tmp_path, monkeypatch)
     put(run / 'resolved_config.yaml', cfg)
     put(reference / 'resolved_config.yaml', cfg)
     put(run / 'preparation.json', dict(reference=str(reference)))
-    registry = Path(put(tmp_path / 'registry.json', {'historical_data_content_evidence': None}))
+    registry = Path(put(tmp_path / 'registry.json', {'historical_data_content_evidence': None, 'historical_fingerprint_exception': {'approved': approved}}))
     monkeypatch.setattr(assets, 'REGISTRY', registry)
-    with pytest.raises(ValueError, match='historical Screen E'):
+    if approved:
+        for folder in ('raw', 'aug_raw', 'images', 'aug_images'):
+            path = tmp_path / folder / 'a.hdf5'
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b'fixture content')
         assets.verify(run)
-    result = json.loads((run / 'asset_preflight.json').read_text())
-    assert result['status'] == 'blocked'
+        result = json.loads((run / 'asset_preflight.json').read_text())
+        assert result['status'] == 'passed' and result['current_content_matches_historical'] is None
+        assert len(json.loads((run / 'current_data_fingerprints.json').read_text())['files']) == 4
+        (tmp_path / 'raw/a.hdf5').write_bytes(b'changed')
+        with pytest.raises(ValueError, match='changed since'):
+            assets.verify(run)
+    else:
+        with pytest.raises(ValueError, match='historical Screen E'):
+            assets.verify(run)
+        result = json.loads((run / 'asset_preflight.json').read_text())
+        assert result['status'] == 'checking'
     assert result['augmented_episodes_without_array_fingerprints'] == 5233
 
 

@@ -206,7 +206,7 @@ def prepare(args):
                 training_selection_file_sha256=checker.sha(out / 'selection.json'), environment_pin=registration['environment_pin'],
                 approved_variants={'action_cross': dict(config_overrides=[dict(path=p, value=v) for p, v in updates],
                                                         source_sha256_overrides=registration['source_sha256'], eval_overrides=[])},
-                data_content_status='requires historical content evidence before launch', thresholds=THRESHOLDS)
+                data_content_status='current fingerprint required; approved historical comparison limitation', thresholds=THRESHOLDS)
     write(out / 'experiment_lock.json', lock)
     check(out, assets=False)
     print(json.dumps(dict(status='prepared_not_started', run=str(out), source=str(source)), indent=2))

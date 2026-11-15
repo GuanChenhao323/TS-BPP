@@ -13,10 +13,10 @@
 在目标开发机登录后执行。该机须能访问共享 NAS，以及 `/mnt/data/gch/home_guanchenhao/BPP`、`/mnt/data/gch/data_guanchenhao` 和 bpp-cu128 环境。
 
 ```bash
-cd /mnt/data/gch/home_guanchenhao/BPP_cvpr_action_cross_20261115_nas
+cd /mnt/data/gch/home_guanchenhao/BPP_cvpr_action_cross_20261115_fp
 git rev-parse HEAD
 
-nohup bash tools/experiments/start_action_cross_screen.sh 4,5,6,7 /mnt/data/gch/data_guanchenhao/ts_bpp/runs/action_cross_20261115/screen_nas_g4567 \
+nohup bash tools/experiments/start_action_cross_screen.sh 4,5,6,7 /mnt/data/gch/data_guanchenhao/ts_bpp/runs/action_cross_20261115/screen_currentfp_g4567 \
   > /mnt/data/gch/data_guanchenhao/ts_bpp/tmp/action_cross_20261115.launch.log 2>&1 < /dev/null &
 ```
 
@@ -61,3 +61,7 @@ Screen E 原始增广 manifest 的 `arrays` 没有新增增广 episode 的内容
 ## 交付验证
 
 独立子代理已完成算法与训练／评测脚本审查，两个 P1 和一个 P2 已修复。本机算法与协议测试 194 项通过、5 项跳过；另以原生 BPP 小模型完成 3 项集成测试，验证初始 loss／RNG 与 L2 对齐、三步动作梯度进入跨图模块、语义 chunk 与定位帧分离。真实全量数据与四卡 GPU 检查尚未运行，必须由目标机启动入口完成。详见 [审查回执](../../../log/2026-11-15/action_cross/review.json)。
+
+## 2026-11-15 用户批准的本轮例外
+
+缺失历史内容指纹不再阻止本轮启动。启动前完整读取并生成当前全部 raw／256 文件的 SHA-256，保存 current_data_fingerprints.json；重试时重新核对，内容变化仍会失败。asset_preflight.json 和 screening_result.json 记录历史内容一致性未获证明的比较限制。其余源码、权重、normalizer、采样、初始化、四卡与评测校验保持生效。本段取代上文关于历史指纹缺失阻止启动的说明。
