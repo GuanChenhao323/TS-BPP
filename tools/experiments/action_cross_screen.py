@@ -284,7 +284,7 @@ def launch(args):
                      '--run', str(run)], run, 'asset_preflight.log', env)
     probe = source / 'tools/experiments/preflight_action_cross_inputs.py'
     for mode in ('reference', 'candidate'):
-        checked_command([sys.executable, str(probe), '--run', str(run), '--mode', mode], run, mode + '_preflight.log',
+        checked_command([sys.executable, str(source / 'tools/experiments/nas_runtime.py'), str(probe), '--run', str(run), '--mode', mode], run, mode + '_preflight.log',
                         environment(source, prep, run, reference=mode == 'reference') | {'CUDA_VISIBLE_DEVICES': ''})
     indices = [int(x) for x in args.gpus.split(',')]
     idle_gpus(indices)
@@ -292,7 +292,7 @@ def launch(args):
     write(run / 'gpu_preflight.json', dict(host=socket.gethostname(), gpus=idle_gpus(indices)))
     env['CUDA_VISIBLE_DEVICES'] = ','.join(map(str, indices))
     launch_prefix = [sys.executable, '-m', 'torch.distributed.run', '--standalone', '--nproc_per_node=4']
-    checked_command(launch_prefix + [str(probe), '--run', str(run), '--mode', 'smoke'], run, 'engineering.log', env)
+    checked_command(launch_prefix + [str(source / 'tools/experiments/nas_runtime.py'), str(probe), '--run', str(run), '--mode', 'smoke'], run, 'engineering.log', env)
     check(run)  # refuse drift during preflight
     for rank in range(4):
         receipt = checker.load(run / f'engineering.rank{rank}.json')
@@ -301,7 +301,7 @@ def launch(args):
     write(run / 'launch.json', dict(host=socket.gethostname(), gpus=indices, stage='screening',
                                    stop_after_epoch=2, full_schedule_epochs=7, formal_training_started=False))
     with (run / 'train.log').open('x') as stream:
-        subprocess.run(launch_prefix + [str(source / 'tools/ksp11/train_ksp11.py'), '--worker', '--out', str(run)],
+        subprocess.run(launch_prefix + [str(source / 'tools/experiments/nas_runtime.py'), str(source / 'tools/ksp11/train_ksp11.py'), '--worker', '--out', str(run)],
                        env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
     for rank in range(4):
         progress = checker.load(run / f'progress.rank{rank}.json')

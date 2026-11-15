@@ -35,7 +35,7 @@ def replace_argument(command, flag, value):
 
 
 def eval_command(reference, source, prep, checkpoint, digest, gpu, out):
-    command = [sys.executable, str(source / 'tools/ksp/eval_run.py')] + normalize(reference['command'][1:])
+    command = [sys.executable, str(source / 'tools/experiments/nas_runtime.py'), str(source / 'tools/ksp/eval_run.py')] + normalize(reference['command'][1:])
     command = [arg for arg in command if arg != '--allow-busy-gpu']
     for flag, value in [('--checkpoint', checkpoint), ('--checkpoint-sha256', digest), ('--out', out),
                         ('--gpu', gpu), ('--bpp-root', prep['bpp_root']), ('--state-key', 'ema_model'),
