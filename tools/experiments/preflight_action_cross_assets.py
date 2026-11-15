@@ -66,6 +66,7 @@ def verify(run):
                   rendered_files=len(rendered_paths), frozen_manifests_equal=True,
                   augmented_episodes_without_array_fingerprints=len(missing_aug_arrays),
                   label_use='no simulation position labels read by training; fixed camera hash checked separately')
+    write(run / 'asset_preflight.json', result)
     evidence = registration.get('historical_data_content_evidence')
     exception = registration.get('historical_fingerprint_exception', {})
     require(evidence is not None or exception.get('approved') is True,

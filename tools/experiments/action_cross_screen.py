@@ -280,6 +280,7 @@ def launch(args):
     env['CUDA_VISIBLE_DEVICES'] = ''
     (run / 'aug_sampling').mkdir(exist_ok=True)
     # Evidence checks happen before any training, including engineering optimization steps.
+    print('Fingerprint scan progress: ' + str(run / 'asset_preflight.log'), flush=True)
     checked_command([sys.executable, str(source / 'tools/experiments/preflight_action_cross_assets.py'),
                      '--run', str(run)], run, 'asset_preflight.log', env)
     probe = source / 'tools/experiments/preflight_action_cross_inputs.py'
