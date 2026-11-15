@@ -176,3 +176,28 @@ def test_failed_recheck_replaces_previous_asset_success(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, 'argv', ['preflight', '--run', str(tmp_path)])
     assert assets.main() == 1  # resolved_config is absent on this attempt
     assert json.loads(path.read_text())['status'] == 'blocked'
+
+
+def test_native_task_order_uses_task_names_not_dictionary_keys():
+    class Adapter:
+        dataset_index_to_task_name = {0: 'natural', 1: 'aug', 2: 'natural'}
+        def __len__(self): return 3
+    order = inputs.task_order(Adapter())
+    assert order == ['natural', 'aug', 'natural']
+    assert next(i for i, task in enumerate(order) if task in {'aug'}) == 1
+
+
+def test_completed_asset_stage_can_resume_and_rejects_changed_data(tmp_path):
+    import time
+    data = tmp_path / 'data.hdf5'
+    data.write_bytes(b'original')
+    config = tmp_path / 'resolved_config.yaml'
+    config.write_text('config')
+    fingerprint = tmp_path / 'current_data_fingerprints.json'
+    fingerprint.write_text(json.dumps({'files': [{'path': str(data), 'bytes': 8}]}))
+    (tmp_path / 'asset_preflight.json').write_text(json.dumps(dict(status='passed',
+        config_sha256=screen.checker.sha(config), current_fingerprints_sha256=screen.checker.sha(fingerprint))))
+    screen.completed_assets(tmp_path)
+    data.write_bytes(b'changed data')
+    with pytest.raises(ValueError, match='Data changed'):
+        screen.completed_assets(tmp_path)

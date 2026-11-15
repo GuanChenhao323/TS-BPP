@@ -269,6 +269,59 @@ def checked_command(command, run, name, env):
         subprocess.run(command, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
 
 
+def repair_preflight(args):
+    """Upgrade only the failed preflight helpers of a never-started run."""
+    run = args.out.resolve()
+    require(not (run / 'train.log').exists(), 'Cannot repair a run after training started')
+    registration = registered_source()
+    prep = checker.load(run / 'preparation.json')
+    source = Path(prep['source_root'])
+    cfg = checker.load(run / 'resolved_config.yaml')
+    old = cfg['training_state']['protocol']['implementation_files']
+    require(source_files(source) == old, 'Frozen source has unregistered changes')
+    require(checker.sha(run / 'resolved_config.yaml') == prep['config_sha256'], 'Prepared configuration changed')
+    asset = checker.load(run / 'asset_preflight.json')
+    require(asset['status'] == 'passed' and asset['config_sha256'] == prep['config_sha256'], 'No valid completed asset stage')
+    require(checker.sha(run / 'current_data_fingerprints.json') == asset['current_fingerprints_sha256'], 'Fingerprint receipt changed')
+    new = registration['source_sha256']
+    changed = {key for key in set(old) | set(new) if old.get(key) != new.get(key)}
+    require(changed <= {'tools/experiments/action_cross_screen.py',
+                        'tools/experiments/preflight_action_cross_inputs.py'}, 'Repair would change model/data code')
+    backup = run / 'preflight_repair'
+    backup.mkdir(exist_ok=False)
+    for name in ('resolved_config.yaml', 'preparation.json', 'experiment_lock.json', 'asset_preflight.json'):
+        shutil.copy2(run / name, backup / name)
+    for name in changed:
+        shutil.copy2(ROOT / name, source / name)
+    shutil.copy2(REGISTRY, source / REGISTRY.relative_to(ROOT))
+    cfg['training_state']['protocol']['implementation_files'] = new
+    import yaml
+    (run / 'resolved_config.yaml').write_text(yaml.safe_dump(cfg, sort_keys=False))
+    prep['config_sha256'] = checker.sha(run / 'resolved_config.yaml')
+    write(run / 'preparation.json', prep)
+    lock = checker.load(run / 'experiment_lock.json')
+    lock['approved_variants']['action_cross']['source_sha256_overrides'] = new
+    write(run / 'experiment_lock.json', lock)
+    asset['config_sha256'] = prep['config_sha256']
+    asset['preflight_helper_repair'] = sorted(changed)
+    write(run / 'asset_preflight.json', asset)
+    check(run)
+    print('Preflight helpers repaired; completed fingerprint evidence preserved.', flush=True)
+
+
+def completed_assets(run):
+    asset = checker.load(run / 'asset_preflight.json')
+    path = run / 'current_data_fingerprints.json'
+    require(asset['status'] == 'passed' and asset['config_sha256'] == checker.sha(run / 'resolved_config.yaml'),
+            'Completed asset stage is not valid for this configuration')
+    require(checker.sha(path) == asset['current_fingerprints_sha256'], 'Fingerprint receipt changed')
+    completed = path.stat().st_mtime_ns
+    for row in checker.load(path)['files']:
+        st = Path(row['path']).stat()
+        require(st.st_size == row['bytes'] and max(st.st_mtime_ns, st.st_ctime_ns) <= completed,
+                'Data changed after the completed scan; rerun asset verification: ' + row['path'])
+
+
 def launch(args):
     run = args.out.resolve()
     lock_stream = (run / 'launch.lock').open('a')
@@ -281,8 +334,12 @@ def launch(args):
     (run / 'aug_sampling').mkdir(exist_ok=True)
     # Evidence checks happen before any training, including engineering optimization steps.
     print('Fingerprint scan progress: ' + str(run / 'asset_preflight.log'), flush=True)
-    checked_command([sys.executable, str(source / 'tools/experiments/preflight_action_cross_assets.py'),
-                     '--run', str(run)], run, 'asset_preflight.log', env)
+    if args.command == 'continue':
+        completed_assets(run)
+        print('Continuing after the completed asset stage; no full rescan.', flush=True)
+    else:
+        checked_command([sys.executable, str(source / 'tools/experiments/preflight_action_cross_assets.py'),
+                         '--run', str(run)], run, 'asset_preflight.log', env)
     probe = source / 'tools/experiments/preflight_action_cross_inputs.py'
     for mode in ('reference', 'candidate'):
         checked_command([sys.executable, str(source / 'tools/experiments/nas_runtime.py'), str(probe), '--run', str(run), '--mode', mode], run, mode + '_preflight.log',
@@ -314,7 +371,7 @@ def launch(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('prepare', 'check', 'launch'))
+    parser.add_argument('command', choices=('prepare', 'check', 'launch', 'repair-preflight', 'continue'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--reference', type=Path, default=DEFAULT_REFERENCE)
     parser.add_argument('--reference-eval', type=Path, default=DEFAULT_EVAL)
@@ -325,6 +382,8 @@ def main():
     try:
         if args.command == 'prepare':
             prepare(args)
+        elif args.command == 'repair-preflight':
+            repair_preflight(args)
         elif args.command == 'check':
             check(args.out.resolve())
         else:

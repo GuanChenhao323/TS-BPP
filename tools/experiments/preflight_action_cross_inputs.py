@@ -111,6 +111,11 @@ def sampling_summary(observations, epoch_batches, order, combinations, normalize
                                optimizer_steps_per_rank_at_epoch2=13062))
 
 
+def task_order(adapter):
+    # Native BPP stores an index -> task mapping; iterate values in index order.
+    return [adapter.dataset_index_to_task_name[i] for i in range(len(adapter))]
+
+
 def cpu_probe(run, cfg, prep, mode):
     import numpy as np
     import torch
@@ -124,7 +129,7 @@ def cpu_probe(run, cfg, prep, mode):
         if mode == 'candidate':
             pinned = dataset.get_normalizer()
             assert fingerprint(pinned.state_dict()) == fingerprint(normalizer.state_dict()), 'Normalizer differs'
-        order = list(adapter.dataset_index_to_task_name)
+        order = task_order(adapter)
         covered = next(i for i, task in enumerate(order) if task in adapter._query_aug)
         other = next(i for i, task in enumerate(order) if task not in adapter._query_aug)
         observations = []
@@ -206,7 +211,7 @@ def smoke(run, cfg, prep):
         with shared_prompt_batch_scope():
             seed(1100 + rank)
             dataset, adapter = inputs(cfg)
-            index = next(i for i, task in enumerate(adapter.dataset_index_to_task_name) if task in adapter._query_aug)
+            index = next(i for i, task in enumerate(task_order(adapter)) if task in adapter._query_aug)
             batch = adapter[index]
             assert len(batch['action']) == 100
             normalizer = dataset.get_normalizer()
