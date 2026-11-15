@@ -287,8 +287,11 @@ def repair_preflight(args):
     changed = {key for key in set(old) | set(new) if old.get(key) != new.get(key)}
     require(changed <= {'tools/experiments/action_cross_screen.py',
                         'tools/experiments/preflight_action_cross_inputs.py'}, 'Repair would change model/data code')
-    backup = run / 'preflight_repair'
-    backup.mkdir(exist_ok=False)
+    if not changed:
+        check(run)
+        return
+    backup = run / 'preflight_repair' / checker.sha(REGISTRY)[:12]
+    backup.mkdir(parents=True, exist_ok=False)
     for name in ('resolved_config.yaml', 'preparation.json', 'experiment_lock.json', 'asset_preflight.json'):
         shutil.copy2(run / name, backup / name)
     for name in changed:
@@ -297,6 +300,7 @@ def repair_preflight(args):
     cfg['training_state']['protocol']['implementation_files'] = new
     import yaml
     (run / 'resolved_config.yaml').write_text(yaml.safe_dump(cfg, sort_keys=False))
+    previous_config_sha256 = prep['config_sha256']
     prep['config_sha256'] = checker.sha(run / 'resolved_config.yaml')
     write(run / 'preparation.json', prep)
     lock = checker.load(run / 'experiment_lock.json')
@@ -304,6 +308,15 @@ def repair_preflight(args):
     write(run / 'experiment_lock.json', lock)
     asset['config_sha256'] = prep['config_sha256']
     asset['preflight_helper_repair'] = sorted(changed)
+    inputs_path = run / 'input_equivalence.json'
+    if inputs_path.exists():
+        inputs = checker.load(inputs_path)
+        if (changed <= {'tools/experiments/action_cross_screen.py'} and
+                inputs.get('status') == 'passed' and inputs.get('config_sha256') == previous_config_sha256):
+            shutil.copy2(inputs_path, backup / inputs_path.name)
+            inputs['config_sha256'] = prep['config_sha256']
+            inputs['preflight_helper_repair'] = sorted(changed)
+            write(inputs_path, inputs)
     write(run / 'asset_preflight.json', asset)
     check(run)
     print('Preflight helpers repaired; completed fingerprint evidence preserved.', flush=True)
@@ -320,6 +333,11 @@ def completed_assets(run):
         st = Path(row['path']).stat()
         require(st.st_size == row['bytes'] and max(st.st_mtime_ns, st.st_ctime_ns) <= completed,
                 'Data changed after the completed scan; rerun asset verification: ' + row['path'])
+
+
+def distributed_prefix(python):
+    # End torchrun option parsing before application flags such as --run.
+    return [python, '-m', 'torch.distributed.run', '--standalone', '--nproc_per_node=4', '--']
 
 
 def launch(args):
@@ -341,15 +359,21 @@ def launch(args):
         checked_command([sys.executable, str(source / 'tools/experiments/preflight_action_cross_assets.py'),
                          '--run', str(run)], run, 'asset_preflight.log', env)
     probe = source / 'tools/experiments/preflight_action_cross_inputs.py'
-    for mode in ('reference', 'candidate'):
-        checked_command([sys.executable, str(source / 'tools/experiments/nas_runtime.py'), str(probe), '--run', str(run), '--mode', mode], run, mode + '_preflight.log',
-                        environment(source, prep, run, reference=mode == 'reference') | {'CUDA_VISIBLE_DEVICES': ''})
+    receipt = checker.load(run / 'input_equivalence.json') if (run / 'input_equivalence.json').exists() else {}
+    reuse_inputs = (args.command == 'continue' and receipt.get('status') == 'passed' and
+                    receipt.get('config_sha256') == checker.sha(run / 'resolved_config.yaml'))
+    if reuse_inputs:
+        print('Input/initialization stage already passed; continuing to four-GPU engineering check.', flush=True)
+    else:
+        for mode in ('reference', 'candidate'):
+            checked_command([sys.executable, str(source / 'tools/experiments/nas_runtime.py'), str(probe), '--run', str(run), '--mode', mode], run, mode + '_preflight.log',
+                            environment(source, prep, run, reference=mode == 'reference') | {'CUDA_VISIBLE_DEVICES': ''})
     indices = [int(x) for x in args.gpus.split(',')]
     idle_gpus(indices)
     time.sleep(60)
     write(run / 'gpu_preflight.json', dict(host=socket.gethostname(), gpus=idle_gpus(indices)))
     env['CUDA_VISIBLE_DEVICES'] = ','.join(map(str, indices))
-    launch_prefix = [sys.executable, '-m', 'torch.distributed.run', '--standalone', '--nproc_per_node=4']
+    launch_prefix = distributed_prefix(sys.executable)
     checked_command(launch_prefix + [str(source / 'tools/experiments/nas_runtime.py'), str(probe), '--run', str(run), '--mode', 'smoke'], run, 'engineering.log', env)
     check(run)  # refuse drift during preflight
     for rank in range(4):

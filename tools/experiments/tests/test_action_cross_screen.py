@@ -201,3 +201,13 @@ def test_completed_asset_stage_can_resume_and_rejects_changed_data(tmp_path):
     data.write_bytes(b'changed data')
     with pytest.raises(ValueError, match='Data changed'):
         screen.completed_assets(tmp_path)
+
+
+def test_real_torchrun_parser_keeps_application_run_flag():
+    from torch.distributed.run import parse_args
+    prefix = screen.distributed_prefix('python')
+    parsed = parse_args(prefix[3:] + ['/source/nas_runtime.py', '/source/probe.py',
+                                     '--run', '/run', '--mode', 'smoke'])
+    assert parsed.training_script == '/source/nas_runtime.py'
+    assert parsed.training_script_args == ['/source/probe.py', '--run', '/run', '--mode', 'smoke']
+    assert parsed.nproc_per_node == '4'
