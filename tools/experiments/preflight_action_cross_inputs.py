@@ -197,7 +197,6 @@ def smoke(run, cfg, prep):
     from torch.nn.parallel import DistributedDataParallel
     from behavior_prompting.common.pytorch_util import dict_apply
     from tsbpp.cross_episode_batching import shared_prompt_batch_scope
-    assert socket.gethostname() != 'di-20260414171222-n5wzl', 'Old 0414 is excluded by the user'
     assert int(os.environ['WORLD_SIZE']) == 4
     rank = int(os.environ['LOCAL_RANK'])
     torch.cuda.set_device(rank)
@@ -258,7 +257,8 @@ def main():
     save(receipt, dict(status='checking', mode=args.mode))
     prep = json.loads((run / 'preparation.json').read_text())
     path = Path(prep['reference']) / 'resolved_config.yaml' if args.mode == 'reference' else run / 'resolved_config.yaml'
-    cfg = OmegaConf.load(path)
+    from nas_paths import normalize
+    cfg = OmegaConf.create(normalize(OmegaConf.to_container(OmegaConf.load(path), resolve=False)))
     try:
         if args.mode == 'smoke':
             smoke(run, cfg, prep)

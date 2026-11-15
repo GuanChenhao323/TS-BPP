@@ -39,11 +39,13 @@ def test_screen_rejects_compressed_or_changed_budget():
         screen.validate_budget(cfg, dict(world_size=8))
 
 
-def test_launch_refuses_old_0414_before_touching_a_run(tmp_path, monkeypatch):
-    monkeypatch.setattr(screen.socket, 'gethostname', lambda: screen.FORBIDDEN_COMPUTE_HOST)
-    with pytest.raises(ValueError, match='forbids computing'):
-        screen.launch(NS(out=tmp_path / 'absent', gpus='0,1,2,3'))
-    assert not list(tmp_path.iterdir())
+def test_nas_normalization_covers_nested_paths_and_preserves_hashes():
+    from nas_paths import normalize
+    x = {'file': '/data/guanchenhao/weights.pt', 'nested': ['/home/guanchenhao/BPP'], 'sha256': 'abc'}
+    y = normalize(x)
+    assert y == {'file': '/mnt/data/gch/data_guanchenhao/weights.pt',
+                 'nested': ['/mnt/data/gch/home_guanchenhao/BPP'], 'sha256': 'abc'}
+    assert normalize(y) == y and x['file'].startswith('/data/')
 
 
 def test_sampling_fingerprints_ignore_private_additions_and_not_object_addresses():

@@ -22,13 +22,13 @@ import sys
 import time
 
 import check_experiment_lock as checker
+from nas_paths import normalize, ALIASES
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / 'docs/design/action_cross_registration_20261115.json'
 DEFAULT_REFERENCE = Path('/mnt/data/gch/data_guanchenhao/ts_bpp/runs/k12E_l2')
 DEFAULT_EVAL = Path('/mnt/data/gch/data_guanchenhao/ts_bpp/audit/k12E/k12E_l2')
 RECIPE = 'implementation/ksp11/configs/ksp12_chain_action_cross.yaml'
-FORBIDDEN_COMPUTE_HOST = 'di-20260414171222-n5wzl'
 EXPECTED_STEPS = 13062
 THRESHOLDS = {'clean': 303, 'reloc_0.05': 191}
 PACKAGES = ('tsbpp', 'ksp', 'ksp7', 'ksp9', 'ksp10', 'ksp11')
@@ -118,7 +118,8 @@ def prepare(args):
                 progress['world_size'] == 4 and progress['gradient_steps'] == EXPECTED_STEPS,
                 'Reference does not have a complete four-rank two-epoch outcome')
     require(checker.sha(reference / 'normalizer.pkl') == registration['normalizer_sha256'], 'Reference normalizer changed')
-    cfg = copy.deepcopy(baseline)
+    cfg = normalize(copy.deepcopy(baseline))
+    ref_prep = normalize(ref_prep)
     recipe = checker.load(ROOT / RECIPE)
     weights, camera = args.spatial_weights.resolve(), args.corr_camera.resolve()
     require(checker.sha(weights) == registration['spatial_weights_sha256'], 'DINO weights differ from registration')
@@ -139,6 +140,7 @@ def prepare(args):
     shutil.copy2(REGISTRY, source / REGISTRY.relative_to(ROOT))
     require(source_files(source) == registration['source_sha256'], 'Snapshot hash verification failed')
     encoder = dict(recipe['encoder'], spatial_weights=str(weights), corr_camera=str(camera))
+    # Register every path-only change against the untouched historical configuration.
     updates = [
         (['model', 'obs_encoder', 'ksp11'], encoder),
         (['model', 'ksp11_train'], dict(recipe['train'], log_every=10)),
@@ -150,6 +152,15 @@ def prepare(args):
         (['training_state', 'protocol', 'normalizer_reference_sha256'], registration['normalizer_sha256']),
         (['training_state', 'storage_budget', 'root'], str(out.parent)),
     ]
+    path_updates = []
+    def collect(old, new, path):
+        if isinstance(old, dict):
+            for key in old:
+                collect(old[key], new[key], path + [key])
+        elif old != new:
+            path_updates.append((path, new))
+    collect(baseline, cfg, [])
+    updates = path_updates + updates
     for path, value in updates:
         checker.set_value(cfg, path, value)
     cfg['training_state']['protocol']['implementation_files'] = registration['source_sha256']
@@ -160,6 +171,8 @@ def prepare(args):
     (out / 'resolved_config.yaml').write_text(yaml.safe_dump(cfg, sort_keys=False))
     shutil.copy2(reference / 'selection.json', out / 'selection.json')
     shutil.copytree(reference / 'libero_config', out / 'libero_config')
+    for file in (out / 'libero_config').glob('*.yaml'):
+        file.write_text(yaml.safe_dump(normalize(checker.load(file)), sort_keys=False))
     prep = dict(status='prepared_not_started', variant=recipe['name'], suite='chain', family='ksp11',
                 world_size=4, epochs=7, lr=5e-5, seed=0, task_count=311, bpp_root=ref_prep['bpp_root'],
                 init_checkpoint=ref_prep['init_checkpoint'], source_root=str(source),
@@ -229,7 +242,7 @@ def environment(source, prep, run, *, reference=False):
     bpp = Path(prep['bpp_root'])
     env = dict(os.environ)
     env.update(PYTHONPATH=f'{base}/implementation:{base}/tools:{bpp}:{bpp}/deps/LIBERO:{bpp}/deps/robomimic',
-               HF_HOME='/data/guanchenhao/hf_cache', HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', WANDB_MODE='disabled',
+               HF_HOME='/mnt/data/gch/data_guanchenhao/hf_cache', HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', WANDB_MODE='disabled',
                PYNPUT_BACKEND='dummy', MUJOCO_GL='egl', OMP_NUM_THREADS='4', OPENBLAS_NUM_THREADS='4', MKL_NUM_THREADS='4',
                TSBPP_MTIME_TOLERANCE_NS='1000', PYTHONUNBUFFERED='1', KSP_LOG_DIR=str(run),
                LIBERO_CONFIG_PATH=str(run / 'libero_config'), TSBPP_AUG_SAMPLING_LOG=str(run / 'aug_sampling'))
@@ -257,7 +270,6 @@ def checked_command(command, run, name, env):
 
 
 def launch(args):
-    require(socket.gethostname() != FORBIDDEN_COMPUTE_HOST, 'User forbids computing on old 0414; run on the target developer node')
     run = args.out.resolve()
     lock_stream = (run / 'launch.lock').open('a')
     fcntl.flock(lock_stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -307,7 +319,7 @@ def main():
     parser.add_argument('--reference-eval', type=Path, default=DEFAULT_EVAL)
     parser.add_argument('--spatial-weights', type=Path, default=Path('/mnt/data/gch/data_guanchenhao/ts_bpp/weights/vit_base_patch16_dinov3.lvd1689m/model.safetensors'))
     parser.add_argument('--corr-camera', type=Path, default=Path('/mnt/data/gch/data_guanchenhao/ts_bpp/audit/k11_labels/cam_agentview_chain.npz'))
-    parser.add_argument('--gpus', default='0,1,2,3')
+    parser.add_argument('--gpus', default='4,5,6,7')
     args = parser.parse_args()
     try:
         if args.command == 'prepare':

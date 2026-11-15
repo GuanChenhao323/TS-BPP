@@ -1,6 +1,6 @@
 # 动作条件跨图匹配：目标开发机启动说明
 
-本轮交付代码与手动启动入口。用户撤回了在旧 0414 上运行的授权，旧主机 `di-20260414171222-n5wzl` 仅作文件传输通道；启动器会拒绝在该主机计算。目标地址为用户指定的 `10.208.165.241:2222`，本轮没有在任何节点启动筛选训练。
+本轮交付代码与手动启动入口。用户要求手动启动，最新修订移除主机名限制，统一使用 `/mnt/data/gch` 下的绝对路径，保留实验校验。目标地址为用户指定的 `10.208.165.241:2222`，本轮没有在任何节点启动筛选训练。
 
 ## 固定实验协议
 
@@ -10,13 +10,13 @@
 
 ## 手动启动
 
-在目标开发机登录后执行。该机须能访问共享 NAS，以及参考配置使用的 `/home/guanchenhao/BPP`、`/data/guanchenhao/...` 路径和 bpp-cu128 环境。
+在目标开发机登录后执行。该机须能访问共享 NAS，以及 `/mnt/data/gch/home_guanchenhao/BPP`、`/mnt/data/gch/data_guanchenhao` 和 bpp-cu128 环境。
 
 ```bash
-cd /mnt/data/gch/home_guanchenhao/BPP_cvpr_action_cross_20261115
+cd /mnt/data/gch/home_guanchenhao/BPP_cvpr_action_cross_20261115_nas
 git rev-parse HEAD
 
-nohup bash tools/experiments/start_action_cross_screen.sh 0,1,2,3 \
+nohup bash tools/experiments/start_action_cross_screen.sh 4,5,6,7 /mnt/data/gch/data_guanchenhao/ts_bpp/runs/action_cross_20261115/screen_nas_g4567 \
   > /mnt/data/gch/data_guanchenhao/ts_bpp/tmp/action_cross_20261115.launch.log 2>&1 < /dev/null &
 ```
 

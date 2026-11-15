@@ -11,7 +11,8 @@ import subprocess
 import sys
 
 import check_experiment_lock as checker
-from action_cross_screen import (FORBIDDEN_COMPUTE_HOST, REGISTRY, THRESHOLDS, check, environment,
+from nas_paths import normalize
+from action_cross_screen import (REGISTRY, THRESHOLDS, check, environment,
                                  require, write)
 
 EVAL_PATHS = [(key,) for key in (
@@ -34,7 +35,7 @@ def replace_argument(command, flag, value):
 
 
 def eval_command(reference, source, prep, checkpoint, digest, gpu, out):
-    command = [sys.executable, str(source / 'tools/ksp/eval_run.py')] + reference['command'][1:]
+    command = [sys.executable, str(source / 'tools/ksp/eval_run.py')] + normalize(reference['command'][1:])
     command = [arg for arg in command if arg != '--allow-busy-gpu']
     for flag, value in [('--checkpoint', checkpoint), ('--checkpoint-sha256', digest), ('--out', out),
                         ('--gpu', gpu), ('--bpp-root', prep['bpp_root']), ('--state-key', 'ema_model'),
@@ -111,7 +112,6 @@ def paired_report(baseline, candidate, condition):
 
 
 def evaluate(args):
-    require(socket.gethostname() != FORBIDDEN_COMPUTE_HOST, 'Old 0414 is excluded by the user')
     run = args.run.resolve()
     prep = check(run)
     source = Path(prep['source_root'])
@@ -149,7 +149,8 @@ def evaluate(args):
                         eval_locked_paths=[list(path) for path in EVAL_PATHS],
                         evaluation_pairing=registration['evaluation_pairing'])
             variant = lock['approved_variants']['action_cross']
-            variant['eval_overrides'] = [dict(path=['ksp11', 'switches'], value=C.switches(enc)),
+            variant['eval_overrides'] = [dict(path=list(path), value=normalize(checker.get(reference, path)))
+                                       for path in EVAL_PATHS if normalize(checker.get(reference, path)) != checker.get(reference, path)] + [dict(path=['ksp11', 'switches'], value=C.switches(enc)),
                                          dict(path=['ksp11', 'ksp10_switches'], value=C10.switches(C.ksp10_view(enc)))]
             lock_path = run / (condition + '_eval_lock.json')
             write(lock_path, lock)

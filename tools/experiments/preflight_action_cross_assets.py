@@ -12,6 +12,7 @@ import sys
 
 import check_experiment_lock as checker
 from action_cross_screen import REGISTRY, require, write
+from nas_paths import normalize
 
 
 def verify(run):
@@ -20,7 +21,7 @@ def verify(run):
     prep = checker.load(run / 'preparation.json')
     registration = checker.load(REGISTRY)
     data = cfg['task']['dataset']
-    reference = checker.load(Path(prep['reference']) / 'resolved_config.yaml')['task']['dataset']
+    reference = normalize(checker.load(Path(prep['reference']) / 'resolved_config.yaml'))['task']['dataset']
     for key in ('manifest_paths', 'train_episode_uids', 'generated_manifest_paths', 'generated_train_episode_uids',
                 'causal_sidecar_manifest', 'causal_sidecar_sha256', 'extra_causal_sidecars'):
         require(data[key] == reference[key], 'Training inputs changed: ' + key)
@@ -39,7 +40,7 @@ def verify(run):
     for path, digest in entries:
         if digest is not None:
             require(checker.sha(path) == digest, 'Frozen augmentation manifest changed: ' + path)
-        record = checker.load(path)
+        record = normalize(checker.load(path))
         raw = Path(record['canonical_path']).resolve()
         raw_paths.add(str(raw))
         matching = [m for m in maps if raw.is_relative_to(Path(m['from']).resolve())]
