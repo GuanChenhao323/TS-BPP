@@ -48,3 +48,7 @@ training_state/
 *.7z
 .DS_Store
 Thumbs.db
+
+# Dataset descriptors are configuration, not dataset payloads.
+!configs/datasets/
+!configs/datasets/*.yaml

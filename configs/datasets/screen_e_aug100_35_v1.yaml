@@ -1,0 +1,12 @@
+schema_version: 1
+id: screen_e_aug100_35_v1
+config: /mnt/data/gch/data_guanchenhao/ts_bpp/runs/k12E_l2/resolved_config.yaml
+config_sha256: 5e39465f48332938d544a3b267464f1c8109696df94fd6ed00b2bd24ed9bab56
+normalizer:
+  id: screen_e_natural_v1
+  path: /mnt/data/gch/data_guanchenhao/ts_bpp/runs/k12E_l2/normalizer.pkl
+  sha256: f9f810e34015df78591d9045e7886da60f5fdbc936797aca079ea7a03230a9bf
+natural_episodes: 6220
+augmented_episodes: 5233
+# Import the completed scan once; never copy its mtime as evidence of a new scan.
+import_from: /mnt/data/gch/data_guanchenhao/ts_bpp/runs/action_cross_20261115/screen_currentfp_g4567
