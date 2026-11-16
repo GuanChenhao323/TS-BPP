@@ -32,13 +32,19 @@ usage: gen_aug_demos.py --bpp-root BPP --manifest M [M ...] --demos 5 --out ROOT
 """
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 import hashlib
 import json
 import os
-import sys
 import time
-from pathlib import Path
 
 import numpy as np
 
@@ -49,7 +55,7 @@ DIRS = 16
 
 
 def _paths(tools):
-    for p in (tools, tools + '/ksp7', tools + '/ksp11', tools + '/data256'):
+    for p in (str(Path(tools).resolve().parent), tools, tools + '/ksp7', tools + '/ksp11', tools + '/data256'):
         if p not in sys.path:
             sys.path.insert(0, p)
 
@@ -78,7 +84,7 @@ def _axisangle(q):              # xyzw -> axis * angle, shortest rotation
 class Env:
     def __init__(self, bpp_root, bddl, markers):
         import render_core as rc
-        from libero_alignment_probe import load_environment_dependencies
+        from tools.audits.libero_alignment_probe import load_environment_dependencies
         self.bpp_root, self.markers = Path(bpp_root), list(markers)
         wrapper, self.process_xml = load_environment_dependencies(self.bpp_root)
         self.env = wrapper(bddl_file_name=str(bddl), use_camera_obs=True, has_renderer=False, has_offscreen_renderer=True,
@@ -87,7 +93,7 @@ class Env:
         self.inner = self.env.env
 
     def load(self, xml, seed):
-        from libero_alignment_probe import relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
+        from tools.audits.libero_alignment_probe import relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
         xml = xml.decode('utf8') if isinstance(xml, bytes) else xml
         xml, _ = relocate_libero_assets(self.process_xml(xml, {}), self.bpp_root / 'deps/LIBERO/libero/libero/assets',
                                         [DEFAULT_LIBERO_ASSET_MARKER] + self.markers)

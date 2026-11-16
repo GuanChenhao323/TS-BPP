@@ -37,7 +37,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-for p in (REPO / 'implementation', REPO / 'tools', REPO / 'tools' / 'data256', HERE):
+for p in (REPO / 'implementation', REPO, REPO / 'tools', REPO / 'tools' / 'data256', HERE):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 

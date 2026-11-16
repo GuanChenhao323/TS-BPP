@@ -29,7 +29,7 @@ def sha(path):
 def original_post_action_indices(length):
     # Exercise the existing authoritative definition without importing its CLI
     # orchestration dependencies or duplicating the mapping in fixture code.
-    path = Path(__file__).resolve().parents[2] / "tools/causal_time_sidecar.py"
+    path = Path(__file__).resolve().parents[2] / "tools/data/causal_time_sidecar.py"
     node = next(n for n in ast.parse(path.read_text()).body
                 if isinstance(n, ast.FunctionDef) and n.name == "post_action_indices")
     scope = {"np": np, "Integral": Integral}

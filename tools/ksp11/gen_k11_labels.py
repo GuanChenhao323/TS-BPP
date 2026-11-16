@@ -29,16 +29,22 @@ usage:
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 import hashlib
 import json
 import multiprocessing as mp
-import sys
 import time
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-for _p in (ROOT / "implementation", ROOT / "tools", ROOT / "tools" / "ksp7"):
+for _p in (ROOT / "implementation", ROOT, ROOT / "tools", ROOT / "tools" / "ksp7"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
@@ -77,7 +83,7 @@ def _ee_pos(inner):
 def replay_labels(hdf5_path, demo_key: str, *, bpp_root, bddl_path, asset_markers=(), reconstruction_seed: int = 0):
     import h5py
     from gen_k8_world_sidecar import _libero_config  # noqa: F401  (LIBERO config set by the caller)
-    from libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
+    from tools.audits.libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
     from robosuite.utils import camera_utils as CU
     from ksp.eval import libero_state as ls
 

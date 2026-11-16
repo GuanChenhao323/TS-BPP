@@ -72,7 +72,7 @@ Tests: `implementation/ksp/tests/test_datagen_*.py`. 48 pure tests pass here.
     * With base LIBERO teleop files present (`get_libero_path('datasets')/<base split>/<task>_demo.hdf5`), we use base demo indices **not** used by the task's canonical train/val demos (`seed % n_base`).
     * Otherwise (`--prefix-source auto` falls back) we replay a canonical TRAIN demo prefix. Its initial state is reused, and the episode is flagged `ksp_initial_state_novel=False`.
   * Every successful episode logs `min_init_state_distance_to_canonical`.
-* **Grasp references.** The default `--grasp-reference canonical` takes object-relative grasp poses from this task's canonical TRAIN demos (first state where the object is grasped). This generalises `tools/collect_libero_recovery.py`'s `CanonicalExpert` and needs no base teleop data. `native` uses upstream's teleop search and needs the base datasets.
+* **Grasp references.** The default `--grasp-reference canonical` takes object-relative grasp poses from this task's canonical TRAIN demos (first state where the object is grasped). This generalises `tools/data/collect_libero_recovery.py`'s `CanonicalExpert` and needs no base teleop data. `native` uses upstream's teleop search and needs the base datasets.
 * **Logs.** Per attempt (`*.attempts.jsonl`):
   * outcome and failure reason;
   * the perturbation parameters, `trigger`, `end` and `grasp_seen` as rollout steps and raw indices, and the teleport location;

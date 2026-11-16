@@ -9,8 +9,8 @@ import socket
 import subprocess
 import time
 import uuid
-from cache import exclusive, read, write
-from config import digest, require
+from tools.training.cache import exclusive, read, write
+from tools.training.config import digest, require
 
 
 def boot_id():

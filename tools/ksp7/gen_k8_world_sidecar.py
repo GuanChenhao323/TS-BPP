@@ -20,17 +20,23 @@ usage:
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 import hashlib
 import json
 import multiprocessing as mp
 import os
-import sys
 import time
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-for _p in (ROOT / "implementation", ROOT / "tools"):
+for _p in (ROOT / "implementation", ROOT, ROOT / "tools"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
@@ -52,7 +58,7 @@ def _libero_config(bpp_root: Path, dataset_root: Path) -> None:
 
 def replay_world(hdf5_path, demo_key: str, *, bpp_root, bddl_path, asset_markers=(), reconstruction_seed: int = 0):
     import h5py
-    from libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
+    from tools.audits.libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
     from ksp.eval import libero_state as ls
 
     bpp_root = Path(bpp_root)

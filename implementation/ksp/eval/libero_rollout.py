@@ -353,7 +353,7 @@ V75_MISSING_BUFFERS = ("budget_lambda", "budget_rho_ema")   # added after v7.5, 
 
 
 def load_policy(kind: str, checkpoint, bpp_root, *, state_key: str = "auto", ksp7_legacy_v75: bool = False):
-    """Author BPP: cfg.model + author_model_config restoration (tools/evaluate_author_bpp.py), strict load of
+    """Author BPP: cfg.model + author_model_config restoration (tools/evaluation/evaluate_author_bpp.py), strict load of
     state_dicts['model']. KSP / KSP7: cfg.model instantiated as saved (its _target_ must be a ksp.* / ksp7.* class;
     implementation/ is put on sys.path so hydra can import them); state_dicts['ema_model'] if present else
     ['model'] (state_key overrides). Returns (policy, cfg, info)."""
@@ -381,7 +381,7 @@ def load_policy(kind: str, checkpoint, bpp_root, *, state_key: str = "auto", ksp
     overrides = []
     model_config = cfg.model
     if kind == "bpp":
-        from evaluate_author_bpp import author_model_config
+        from tools.evaluation.evaluate_author_bpp import author_model_config
         model_config, overrides = author_model_config(cfg.model, states["model"], Path(bpp_root))
     filled = []
     if ksp7_legacy_v75:

@@ -18,12 +18,18 @@ OUT/loc_errors_<suite>.json; prints the summary. Read-only w.r.t. the method; th
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[3]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 import glob
 import json
-import sys
 from collections import Counter
-from pathlib import Path
 
 import numpy as np
 
@@ -64,7 +70,7 @@ def run_suite(suite, run_dir, args, device):
         rec['episodes'] = sorted(rec['episodes'], key=lambda e: int(e['demo_key'][5:]))
     tglob = GA.kv(args.test_manifest_glob).get(suite)
     if tglob:
-        from evaluate_author_bpp import read_test_records
+        from tools.evaluation.evaluate_author_bpp import read_test_records
         splits['test'] = read_test_records([Path(p) for p in sorted(glob.glob(tglob))])[0]
     root_map = OmegaConf.select(cfg, 'ksp9_data.image_root_map', default=None)
     root_map = OmegaConf.to_container(root_map, resolve=True) if root_map is not None else None

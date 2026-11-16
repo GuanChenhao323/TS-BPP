@@ -10,11 +10,11 @@ import pytest
 import yaml
 
 sys.path.insert(0,str(Path(__file__).parents[1]))
-import config
-import cache
-import backend
-import runner
-import runtime
+import tools.training.config as config
+import tools.training.cache as cache
+import tools.training.backend as backend
+import tools.training.runner as runner
+import tools.training.runtime as runtime
 
 
 def example(tmp_path):
@@ -189,7 +189,7 @@ def test_command_timeout_stops_only_owned_group(tmp_path):
 
 
 def test_evaluation_sample_count_comes_from_protocol(tmp_path):
-    import evaluation
+    import tools.training.evaluation as evaluation
     for i in range(3):
         cache.write(tmp_path/'trials'/'task'/f'{i}.json',dict(task_uid='task',init_index=i,
             prompt_episode_uid='prompt',prompt_index=0,status='ok',trial_id=str(i),success=True,transform={},relocation=None))

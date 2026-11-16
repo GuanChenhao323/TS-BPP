@@ -408,7 +408,7 @@ def replay_demo_oracle(hdf5_path, demo_key: str, *, bpp_root, bddl_path, stages:
     relation holds, otherwise on states[t]; the mapping used is recorded."""
     from pathlib import Path
     import h5py
-    from libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
+    from tools.audits.libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
     from ksp.eval import libero_state as ls
 
     bpp_root = Path(bpp_root)

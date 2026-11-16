@@ -1,7 +1,7 @@
 schema_version: 1
 id: screen_e_augw3_4gpu_v1
 backend: ksp11
-registration: docs/design/action_cross_registration_20261115.json
+registration: docs/design/action_cross_registration_20261116_tools.json
 reference_run: /mnt/data/gch/data_guanchenhao/ts_bpp/runs/k12E_l2
 reference_evaluation: /mnt/data/gch/data_guanchenhao/ts_bpp/audit/k12E/k12E_l2
 bpp_root: /mnt/data/gch/home_guanchenhao/BPP

@@ -97,7 +97,7 @@ Forcing padded steps to 0 would change the loss weighting relative to the unmask
 
 ## 5. Selection: the same data for every method
 
-`tools/train_bpp_formal.py` is unchanged. The KSP launcher extends its selection:
+`tools/trainers/train_bpp_formal.py` is unchanged. The KSP launcher extends its selection:
 
 ```python
 from train_bpp_formal import selection_from_snapshot

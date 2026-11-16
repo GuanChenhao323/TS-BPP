@@ -21,18 +21,24 @@ Never run on import. Server only (torch, robosuite, LIBERO, BPP checkout).
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
-import sys
 import time
 import traceback
 
 ROOT = Path(__file__).resolve().parents[2]
-for _p in (ROOT / "implementation", ROOT / "tools"):
+for _p in (ROOT / "implementation", ROOT, ROOT / "tools"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
@@ -63,10 +69,10 @@ def parse_kv(items):
 
 
 def read_records(paths, split):
-    """Held-out: the strict reader of tools/evaluate_author_bpp.py. Train: verified converter manifests with
+    """Held-out: the strict reader of tools/evaluation/evaluate_author_bpp.py. Train: verified converter manifests with
     numeric demo ordering (SHA checked when --verify-train-sha)."""
     if split == "test":
-        from evaluate_author_bpp import read_test_records
+        from tools.evaluation.evaluate_author_bpp import read_test_records
         return read_test_records([Path(p) for p in paths])
     records, receipts = [], []
     for path in paths:
@@ -465,7 +471,7 @@ def main(argv=None):
             mapping = {r["task_uid"]: pool[(k + 1) % len(pool)]["task_uid"] for k, r in enumerate(pool)}
             run["key_swap_mapping" if args.key_swap else "wrong_task_mapping"] = mapping
         if not args.allow_busy_gpu:
-            from check_native_policy import idle_gpu
+            from tools.checks.check_native_policy import idle_gpu
             run["gpu_before_import"] = idle_gpu(args.gpu)
         os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
         os.environ.update(MUJOCO_GL="egl", MUJOCO_EGL_DEVICE_ID=str(args.gpu), PYOPENGL_PLATFORM="egl",
@@ -486,7 +492,7 @@ def main(argv=None):
         import random
         import torch
         from omegaconf import OmegaConf
-        from evaluate_author_bpp import sha256
+        from tools.evaluation.evaluate_author_bpp import sha256
         from behavior_prompting.train_network.utils.libero_util import discover_and_register_benchmarks
         from ksp.eval import libero_rollout as lr
         from ksp.eval import libero_state as ls

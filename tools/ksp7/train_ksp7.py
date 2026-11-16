@@ -14,13 +14,19 @@ Worker (one per rank, launched like the R1 runs):
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 import copy
 import hashlib
 import json
 import shutil
-import sys
-from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -144,7 +150,7 @@ def prepare(args):
     _paths_for_import(REPO)
     from omegaconf import OmegaConf, open_dict
     from tsbpp.formal_training_protocol import load_official_protocol
-    from train_bpp_formal import selection_from_snapshot
+    from tools.trainers.train_bpp_formal import selection_from_snapshot
 
     if args.variant not in VARIANTS:
         raise ValueError(f'unknown variant {args.variant}; choose from {sorted(VARIANTS)}')
@@ -234,8 +240,8 @@ def prepare(args):
     ignore = shutil.ignore_patterns('__pycache__', '*.pyc', 'tests')
     for sub in ('tsbpp', 'ksp', 'ksp7'):
         shutil.copytree(REPO / 'implementation' / sub, frozen / 'implementation' / sub, ignore=ignore)
-    (frozen / 'tools').mkdir()
-    shutil.copy2(REPO / 'tools/train_bpp_formal.py', frozen / 'tools/train_bpp_formal.py')
+    from tools._snapshot import copy_shared_tools
+    copy_shared_tools(REPO, frozen)
     shutil.copytree(REPO / 'tools/ksp', frozen / 'tools/ksp', ignore=ignore)
     shutil.copytree(REPO / 'tools/ksp7', frozen / 'tools/ksp7', ignore=ignore)
     receipts = {str(p.relative_to(frozen)): sha(p) for p in sorted(frozen.rglob('*.py'))}

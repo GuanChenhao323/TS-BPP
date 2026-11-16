@@ -1,0 +1,15 @@
+{
+  "protocols": {
+    "screen_e_augw3_4gpu_v1": "af13eecaee317df130e265e24d4edafda9f993caec99d3e8094c99d83cea2378"
+  },
+  "datasets": {
+    "screen_e_aug100_35_v1": "4e0ada1e7abf7532cfde5532f93ccb1f8b1bfe5fdb9c73e2b5db4533a378e8b3"
+  },
+  "schema_version": 1,
+  "scope": "Approved Screen E four-A100 two-epoch screening; historical fingerprint exception retained; no formal budget authorized.",
+  "source_layout_migration": {
+    "parent_registration": "docs/design/unified_launcher_registration_20261116.json",
+    "parent_sha256": "c9d2c8dc870c1e5f1b0cf1f991b5651d6a4cea50636eb5b26ac26681ae4692ff",
+    "note": "Only the protocol registration path changed; dataset, model, training, evaluation and budget remain identical."
+  }
+}

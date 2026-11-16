@@ -5,12 +5,18 @@ with ksp9.plate.update_plate (dilate 7 px, the eval's online rule). Output: a mi
 relative path as under canonical_256) whose datasets are HDF5 external links to the canonical_256 file, plus the new
 data/<demo>/obs/agentview_plate_256 (T, 256, 256, 3) uint8.
 Usage: render_plate.py OUT_ROOT WORKERS MANIFEST...   (env: RP_TOOLS = <code>/tools, BPP_ROOT; RP_DRY=1 = list only)"""
+
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
 import json
 import os
-import sys
 import time
 from multiprocessing import Pool
-from pathlib import Path
 
 import numpy as np
 
@@ -21,9 +27,9 @@ SRC256 = '/data/guanchenhao/ts_bpp/data/canonical_256'
 def render_demo(spec):
     import h5py
     t0 = time.time()
-    sys.path[:0] = [spec['tools'], spec['tools'] + '/ksp7', spec['tools'] + '/ksp11']
+    sys.path[:0] = [str(Path(spec['tools']).resolve().parent), spec['tools'], spec['tools'] + '/ksp7', spec['tools'] + '/ksp11']
     from gen_k8_world_sidecar import _libero_config  # noqa: F401
-    from libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
+    from tools.audits.libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
     from ksp9.eval import robot_geom_ids, mask_from_segmentation
     from ksp9.plate import update_plate
     try:

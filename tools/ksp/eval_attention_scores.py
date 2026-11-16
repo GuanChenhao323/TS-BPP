@@ -13,15 +13,21 @@ tools/ksp/eval_run.py --keep-method bpp_attention --keep-scores.
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
-import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-for _p in (ROOT / "implementation", ROOT / "tools"):
+for _p in (ROOT / "implementation", ROOT, ROOT / "tools"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
@@ -51,7 +57,7 @@ def main(argv=None):
     from eval_run import read_records
     records, receipts, dataset_root = read_records(args.manifest, args.split)
     if not args.allow_busy_gpu:
-        from check_native_policy import idle_gpu
+        from tools.checks.check_native_policy import idle_gpu
         idle_gpu(args.gpu)
     os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", WANDB_MODE="offline")
@@ -69,7 +75,7 @@ def main(argv=None):
     import torch
     from omegaconf import OmegaConf
     from behavior_prompting.train_network.utils.prompt_util import normalize_obs_with_optional_prompt
-    from evaluate_author_bpp import sha256
+    from tools.evaluation.evaluate_author_bpp import sha256
     from ksp.eval import attention as att
     from ksp.eval import libero_rollout as lr
     from ksp.eval import prompt_transforms as pt

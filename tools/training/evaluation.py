@@ -4,9 +4,9 @@ import copy
 from pathlib import Path
 from datetime import datetime,timezone
 import sys
-from cache import Cache,read,sha,write
-from config import ROOT,require
-import backend
+from tools.training.cache import Cache,read,sha,write
+from tools.training.config import ROOT,require
+import tools.training.backend as backend
 sys.path.insert(0,str(ROOT/'tools/experiments'))
 import check_experiment_lock as checker
 import evaluate_action_cross_screen as legacy_eval

@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 import time
-from config import digest, require
+from tools.training.config import digest, require
 
 
 def sha(path):

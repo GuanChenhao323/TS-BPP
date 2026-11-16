@@ -45,8 +45,10 @@ validation sampling and supervision mapping; aggregates cannot reconstruct them.
   causal data interfaces, runtime, native simulator evaluation and state resume.
 - `implementation/bpp_controls/`: matched native-BPP control implementations.
 - `implementation/tests/`: focused and integration tests, with their original scope.
-- `tools/`: data/protocol auditing, label production, preparation, training and
-  diagnostic entry points. `train_ts_joint_fullscale.py` is the full-scale entry.
+- `tools/`: categorized data, audit, check, evaluation, training and operations
+  tools. See the [tool index and current commands](tools/README.md).
+  `tools/trainers/train_ts_joint_fullscale.py` is the full-scale entry;
+  `train.sh` remains the unified launcher. Historical runs retain their frozen paths.
 - `TS_BPP_Method_Theory_Implementation.md` and
   `TS_BPP_Experiment_Execution_Playbook.md`: original design references; later
   approved changes and evidence are recorded in `research/` and `log/`.

@@ -30,14 +30,20 @@ Worker (one per rank, launched with accelerate like R1):
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 import copy
 import hashlib
 import json
 import os
 import shutil
-import sys
-from pathlib import Path
 from typing import Optional
 
 REPO = Path(__file__).resolve().parents[2]
@@ -260,7 +266,7 @@ def prepare(args):
     _paths_for_import(REPO)
     from omegaconf import OmegaConf, open_dict
     from tsbpp.formal_training_protocol import load_official_protocol
-    from train_bpp_formal import selection_from_snapshot
+    from tools.trainers.train_bpp_formal import selection_from_snapshot
 
     run = load_run_config(args.config)
     check_run_config(run, args)
@@ -342,10 +348,8 @@ def prepare(args):
     ignore = shutil.ignore_patterns('__pycache__', '*.pyc', 'tests')
     for sub in ('tsbpp', 'ksp', 'ksp7', 'ksp9', 'ksp10', 'ksp11'):
         shutil.copytree(REPO / 'implementation' / sub, frozen / 'implementation' / sub, ignore=ignore)
-    (frozen / 'tools').mkdir()
-    # Evaluation imports these helpers at runtime; pin them with the training snapshot as well.
-    for name in ('train_bpp_formal.py', 'evaluate_author_bpp.py', 'check_native_policy.py'):
-        shutil.copy2(REPO / 'tools' / name, frozen / 'tools' / name)
+    from tools._snapshot import copy_shared_tools
+    copy_shared_tools(REPO, frozen)
     for sub in ('ksp', 'ksp9', 'ksp10', 'ksp11'):
         shutil.copytree(REPO / 'tools' / sub, frozen / 'tools' / sub, ignore=ignore)
     receipts = {str(p.relative_to(frozen)): sha(p) for p in sorted(frozen.rglob('*.py'))}

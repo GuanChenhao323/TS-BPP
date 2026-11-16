@@ -25,7 +25,10 @@ import check_experiment_lock as checker
 from nas_paths import normalize, ALIASES
 
 ROOT = Path(__file__).resolve().parents[2]
-REGISTRY = ROOT / 'docs/design/action_cross_registration_20261115.json'
+sys.path.insert(0, str(ROOT))
+from tools._snapshot import SHARED_TOOL_FILES, copy_shared_tools
+
+REGISTRY = ROOT / 'docs/design/action_cross_registration_20261116_tools.json'
 DEFAULT_REFERENCE = Path('/mnt/data/gch/data_guanchenhao/ts_bpp/runs/k12E_l2')
 DEFAULT_EVAL = Path('/mnt/data/gch/data_guanchenhao/ts_bpp/audit/k12E/k12E_l2')
 RECIPE = 'implementation/ksp11/configs/ksp12_chain_action_cross.yaml'
@@ -33,7 +36,7 @@ EXPECTED_STEPS = 13062
 THRESHOLDS = {'clean': 303, 'reloc_0.05': 191}
 PACKAGES = ('tsbpp', 'ksp', 'ksp7', 'ksp9', 'ksp10', 'ksp11')
 TOOL_PACKAGES = ('ksp', 'ksp9', 'ksp10', 'ksp11', 'experiments')
-TOOL_FILES = ('train_bpp_formal.py', 'evaluate_author_bpp.py', 'check_native_policy.py')
+TOOL_FILES = SHARED_TOOL_FILES
 
 
 def require(condition, message):
@@ -133,8 +136,7 @@ def prepare(args):
         shutil.copytree(ROOT / 'implementation' / package, source / 'implementation' / package, ignore=ignore)
     for package in TOOL_PACKAGES:
         shutil.copytree(ROOT / 'tools' / package, source / 'tools' / package, ignore=ignore)
-    for name in TOOL_FILES:
-        shutil.copy2(ROOT / 'tools' / name, source / 'tools' / name)
+    copy_shared_tools(ROOT, source)
     # The snapshot is self-contained, including its immutable registration and recipe.
     (source / 'docs/design').mkdir(parents=True)
     shutil.copy2(REGISTRY, source / REGISTRY.relative_to(ROOT))
@@ -205,7 +207,8 @@ def prepare(args):
                 external_assets=external, normalizer={'sha256': registration['normalizer_sha256']},
                 training_selection_file_sha256=checker.sha(out / 'selection.json'), environment_pin=registration['environment_pin'],
                 approved_variants={'action_cross': dict(config_overrides=[dict(path=p, value=v) for p, v in updates],
-                                                        source_sha256_overrides=registration['source_sha256'], eval_overrides=[])},
+                                                        source_sha256_overrides=registration['source_sha256'],
+                                                        source_path_overrides=registration['source_path_overrides'], eval_overrides=[])},
                 data_content_status='current fingerprint required; approved historical comparison limitation', thresholds=THRESHOLDS)
     write(out / 'experiment_lock.json', lock)
     check(out, assets=False)
@@ -241,7 +244,7 @@ def environment(source, prep, run, *, reference=False):
     base = Path(prep['reference_source']) if reference else source
     bpp = Path(prep['bpp_root'])
     env = dict(os.environ)
-    env.update(PYTHONPATH=f'{base}/implementation:{base}/tools:{bpp}:{bpp}/deps/LIBERO:{bpp}/deps/robomimic',
+    env.update(PYTHONPATH=f'{base}/implementation:{base}:{base}/tools:{bpp}:{bpp}/deps/LIBERO:{bpp}/deps/robomimic',
                HF_HOME='/mnt/data/gch/data_guanchenhao/hf_cache', HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', WANDB_MODE='disabled',
                PYNPUT_BACKEND='dummy', MUJOCO_GL='egl', OMP_NUM_THREADS='4', OPENBLAS_NUM_THREADS='4', MKL_NUM_THREADS='4',
                TSBPP_MTIME_TOLERANCE_NS='1000', PYTHONUNBUFFERED='1', KSP_LOG_DIR=str(run),

@@ -9,8 +9,8 @@ import shutil
 import sys
 import uuid
 
-from config import ROOT, digest, load, require, dump_yaml
-from cache import Cache, exclusive, read, sha, write, stamp
+from tools.training.config import ROOT, LAUNCHER_REGISTRY, digest, load, require, dump_yaml
+from tools.training.cache import Cache, exclusive, read, sha, write, stamp
 sys.path.insert(0, str(ROOT/'tools/experiments'))
 import check_experiment_lock as checker
 import action_cross_screen as legacy
@@ -54,8 +54,8 @@ def semantic_key(cfg, world, environment_pin, data_id):
 def snapshot(cache):
     files = all_sources(); extras = {str(p.relative_to(ROOT)):sha(p) for p in sorted((ROOT/'configs').rglob('*.yaml'))}
     extras['train.sh']=sha(ROOT/'train.sh')
-    extras['registration']=sha(ROOT/'docs/design/action_cross_registration_20261115.json')
-    extras['launcher_registration']=sha(ROOT/'docs/design/unified_launcher_registration_20261116.json')
+    extras['registration']=sha(legacy.REGISTRY)
+    extras['launcher_registration']=sha(ROOT/LAUNCHER_REGISTRY)
     key = digest(dict(files=files,extras=extras)); final = cache.root/'code'/key
     with exclusive(cache.root/'code'/(key+'.lock'), blocking=True):
         if not (final/'snapshot.json').exists():
@@ -65,11 +65,11 @@ def snapshot(cache):
                 shutil.copytree(ROOT/'implementation'/package, temp/'implementation'/package, ignore=ignore)
             for package in (*legacy.TOOL_PACKAGES, 'training'):
                 shutil.copytree(ROOT/'tools'/package, temp/'tools'/package, ignore=ignore)
-            for name in legacy.TOOL_FILES: shutil.copy2(ROOT/'tools'/name, temp/'tools'/name)
+            legacy.copy_shared_tools(ROOT, temp)
             shutil.copytree(ROOT/'configs', temp/'configs', ignore=ignore)
             (temp/'docs/design').mkdir(parents=True)
-            shutil.copy2(ROOT/'docs/design/action_cross_registration_20261115.json', temp/'docs/design')
-            shutil.copy2(ROOT/'docs/design/unified_launcher_registration_20261116.json', temp/'docs/design')
+            shutil.copy2(legacy.REGISTRY, temp/'docs/design')
+            shutil.copy2(ROOT/LAUNCHER_REGISTRY, temp/'docs/design')
             shutil.copy2(ROOT/'train.sh', temp/'train.sh')
             require(all_sources(temp) == files, 'Code changed during snapshot')
             write(temp/'snapshot.json', dict(source_files=files, id=key))
@@ -154,7 +154,7 @@ def prepare(exp, protocol, dataset, run, cache):
         allowed_run_metadata_paths=[['exp_name'],['logging','name'],['task','dataset','cache_dir']], external_assets=external,
         normalizer={'sha256':dataset['normalizer']['sha256']}, training_selection_file_sha256=sha(run/'selection.json'),
         environment_pin=r['environment_pin'], approved_variants={'experiment':dict(config_overrides=deltas(base_for_diff,cfg),
-            source_sha256_overrides=files,eval_overrides=[])})
+            source_sha256_overrides=files,source_path_overrides=r['source_path_overrides'],eval_overrides=[])})
     write(run/'experiment_lock.json',lock)
     write(run/'prepared.json',{name:sha(run/name) for name in ('resolved_config.yaml','preparation.json','experiment_lock.json','registration.json')})
     return cfg, prep

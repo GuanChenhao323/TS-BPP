@@ -1,7 +1,7 @@
 """Prepare and run one KSP (or matched BPP control) fine-tuning run on LIBERO-Gen.
 
 Same data, split, shared-prompt batching (no self-pairing) and native training loop as
-R1 (tools/train_bpp_formal.py); differences are explicit and recorded:
+R1 (tools/trainers/train_bpp_formal.py); differences are explicit and recorded:
   * warm start from a BPP checkpoint (default: the author checkpoint),
   * model / obs-encoder targets and the `ksp` / `ksp_train` settings of the variant,
   * counterfactual prompt time-warp (B1) for every variant except M0,
@@ -18,16 +18,22 @@ Worker (one per rank, e.g. via accelerate launch / torchrun):
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 import copy
 import hashlib
 import json
 import os
 import shutil
-import sys
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -95,7 +101,7 @@ def write_json(path, data):
 
 
 def _paths_for_import(root: Path):
-    for p in (root / 'implementation', root / 'tools'):
+    for p in (root / 'implementation', root):
         if str(p) not in sys.path:
             sys.path.insert(0, str(p))
 
@@ -105,7 +111,7 @@ def prepare(args):
     _paths_for_import(REPO)
     from omegaconf import OmegaConf, open_dict
     from tsbpp.formal_training_protocol import load_official_protocol
-    from train_bpp_formal import selection_from_snapshot
+    from tools.trainers.train_bpp_formal import selection_from_snapshot
 
     if args.variant not in VARIANTS:
         raise ValueError(f'unknown variant {args.variant}; choose from {sorted(VARIANTS)}')
@@ -210,8 +216,8 @@ def prepare(args):
     ignore = shutil.ignore_patterns('__pycache__', '*.pyc', 'tests')
     shutil.copytree(REPO / 'implementation/tsbpp', frozen / 'implementation/tsbpp', ignore=ignore)
     shutil.copytree(REPO / 'implementation/ksp', frozen / 'implementation/ksp', ignore=ignore)
-    (frozen / 'tools').mkdir()
-    shutil.copy2(REPO / 'tools/train_bpp_formal.py', frozen / 'tools/train_bpp_formal.py')
+    from tools._snapshot import copy_shared_tools
+    copy_shared_tools(REPO, frozen)
     shutil.copytree(REPO / 'tools/ksp', frozen / 'tools/ksp', ignore=ignore)
     receipts = {str(p.relative_to(frozen)): sha(p) for p in sorted(frozen.rglob('*.py'))}
     with open_dict(cfg.training_state.protocol):

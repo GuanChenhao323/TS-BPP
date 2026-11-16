@@ -1,4 +1,4 @@
-"""Diagnostic BPP run (runbook Phase 1b P-d / Phase 1c BPP reference): the R1 recipe (tools/train_bpp_formal.py
+"""Diagnostic BPP run (runbook Phase 1b P-d / Phase 1c BPP reference): the R1 recipe (tools/trainers/train_bpp_formal.py
 prepare: official config, R1 data/split/pairing, seed 0) with either the KSP7-smoke compression (`--smoke-steps`
 optimizer steps per epoch over the official epoch count) or the real schedule stopped early
 (`--stop-after-epoch N`, Phase 1c), and `checkpoints/latest.ckpt` saved at every epoch end. NOT a formal run: the formal launcher
@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 def _formal():
-    spec = importlib.util.spec_from_file_location('train_bpp_formal', REPO / 'tools' / 'train_bpp_formal.py')
+    spec = importlib.util.spec_from_file_location('train_bpp_formal', REPO / 'tools' / 'trainers/train_bpp_formal.py')
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -37,7 +37,7 @@ def prepare(args):
     cfg_path = args.out / 'resolved_config.yaml'
     cfg = OmegaConf.load(cfg_path)
     if not (args.smoke_steps or args.stop_after_epoch):
-        raise ValueError('need --smoke-steps or --stop-after-epoch (otherwise use tools/train_bpp_formal.py)')
+        raise ValueError('need --smoke-steps or --stop-after-epoch (otherwise use tools/trainers/train_bpp_formal.py)')
     with open_dict(cfg):
         if args.smoke_steps:
             cfg.training.max_train_steps = int(args.smoke_steps)
@@ -58,7 +58,7 @@ def worker(args):
     tf = _formal()
     prep = json.loads((args.out / 'preparation.json').read_text())
     if not prep.get('diagnostic_smoke'):
-        raise ValueError('not a diagnostic smoke run; use tools/train_bpp_formal.py')
+        raise ValueError('not a diagnostic smoke run; use tools/trainers/train_bpp_formal.py')
     os.environ['LIBERO_CONFIG_PATH'] = str(args.out / 'libero_config')
     import hydra
     import torch

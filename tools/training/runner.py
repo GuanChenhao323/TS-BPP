@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
 """Fixed CLI: run/check/import-checks/resume/status/stop/self-test."""
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+
+
 import argparse
 import copy
 import json
 import os
-from pathlib import Path
 import socket
 import subprocess
-import sys
 import tempfile
 import time
 import uuid
 import yaml
-from config import ROOT,read_experiment,summary,load,digest,require,dump_yaml
-from cache import Cache,exclusive,read,sha,write
-import backend
-from runtime import Manager,hardware,reserve_gpus,stop,alive
+from tools.training.config import ROOT,read_experiment,summary,load,digest,require,dump_yaml
+from tools.training.cache import Cache,exclusive,read,sha,write
+import tools.training.backend as backend
+from tools.training.runtime import Manager,hardware,reserve_gpus,stop,alive
 
 
 def load_run(run):
@@ -89,7 +95,7 @@ def register_assets(config):
         matching=[m for m in maps if raw.is_relative_to(Path(m['from']).resolve())]
         require(len(matching)==1,'No unique raw-to-rendered mapping: '+str(raw))
         paths.add(str(Path(matching[0]['to']).resolve()/raw.relative_to(Path(matching[0]['from']).resolve())))
-    from cache import stamp
+    from tools.training.cache import stamp
     rows=[]
     for i,path in enumerate(sorted(paths),1):
         before=stamp(path);h=sha(path);require(stamp(path)==before,'Data changed while hashing: '+path)
@@ -109,7 +115,7 @@ def audit(config, full=False):
     target=cache.root/'datasets'/f"{dataset['id']}.json"
     require(target.exists(),'Import the existing fingerprint receipt first; new datasets need a registered fingerprint manifest')
     record=read(target)
-    from cache import stamp
+    from tools.training.cache import stamp
     with exclusive(target.with_suffix('.lock')):
         for i,row in enumerate(record['files'],1):
             now=stamp(row['path'])
@@ -230,7 +236,7 @@ def execute(run, validation_only=False):
         manager.status('training_complete')
         if exp['evaluation']['enabled']:
             with reserve_gpus([exp['runtime']['gpus'][0]],protocol,cache,manager.status):
-                from evaluation import evaluate
+                from tools.training.evaluation import evaluate
                 evaluate(run,exp,protocol,manager)
         manager.status('completed',status='complete',screening=read(run/'screening_result.json').get('passed'),formal_training_started=False)
 

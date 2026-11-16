@@ -1,9 +1,13 @@
 """Verify and select the newest complete native epoch state for one run."""
-import argparse
-from pathlib import Path
+
 import sys
-from cache import write
-from config import require
+from pathlib import Path
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+import argparse
+from tools.training.cache import write
+from tools.training.config import require
 
 
 def main():

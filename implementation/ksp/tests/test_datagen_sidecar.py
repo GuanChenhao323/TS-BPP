@@ -104,11 +104,7 @@ def test_build_logical_and_batch_matches_action_slicing():
 
 def test_post_action_indices_match_tools_definition():
     from ksp.datagen.generated_time_contract import post_action_indices
-    try:
-        from causal_time_sidecar import post_action_indices as reference
-    except Exception:  # tools/ not on PYTHONPATH
-        print("SKIP: tools/causal_time_sidecar not importable")
-        return
+    from tools.data.causal_time_sidecar import post_action_indices as reference
     for T in (1, 2, 7):
         a, b = post_action_indices(T), reference(T)
         assert set(a) == set(b) and all(np.array_equal(a[k], b[k]) and a[k].dtype == b[k].dtype for k in a)

@@ -14,10 +14,16 @@ usage: verify_online_mask.py --bpp-root BPP --hdf5 CANONICAL_FILE --demo demo_0 
 """
 from __future__ import annotations
 
-import argparse
-import json
+# Support direct execution from any working directory.
 import sys
 from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
+import argparse
+import json
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -37,7 +43,7 @@ def main():
     import h5py
     import render_core as rc
     from robot_mask_env import RobotMaskEnv, CAMS
-    from libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
+    from tools.audits.libero_alignment_probe import load_environment_dependencies, relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
     from pilot import psnr
 
     rc.libero_config(args.bpp_root, args.hdf5.parent.parent)

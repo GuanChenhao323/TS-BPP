@@ -6,8 +6,8 @@ import unittest
 import numpy as np
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from train_ts_structure_pilot import compile_structure_labels, PilotSupervision
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.trainers.train_ts_structure_pilot import compile_structure_labels, PilotSupervision
 from tsbpp.canonical_joint_batch import SupervisionRequest
 
 

@@ -9,15 +9,21 @@ against 32.3 / 20.4 dB for set_state(states[T-1]) + one env.step(actions[T-1]), 
 """
 from __future__ import annotations
 
-import os
+# Support direct execution from any working directory.
 import sys
 from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
+import os
 
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-for _p in (HERE, ROOT / "implementation", ROOT / "tools"):
+for _p in (HERE, ROOT / "implementation", ROOT, ROOT / "tools"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
@@ -62,7 +68,7 @@ class DemoRenderer:
     """One env per task file (bddl); load(xml) per demo; render(states, actions) -> per-frame images + masks."""
 
     def __init__(self, bpp_root, bddl, size: int, asset_markers=(), mask_method: str = "geom_body"):
-        from libero_alignment_probe import load_environment_dependencies
+        from tools.audits.libero_alignment_probe import load_environment_dependencies
         self.bpp_root, self.size, self.markers = Path(bpp_root), int(size), list(asset_markers)
         wrapper, self.process_xml = load_environment_dependencies(self.bpp_root)
         self.env = wrapper(bddl_file_name=str(bddl), use_camera_obs=True, has_renderer=False,
@@ -73,7 +79,7 @@ class DemoRenderer:
         self.mask_method = mask_method
 
     def load(self, xml, seed: int = 0):
-        from libero_alignment_probe import relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
+        from tools.audits.libero_alignment_probe import relocate_libero_assets, DEFAULT_LIBERO_ASSET_MARKER
         if isinstance(xml, bytes):
             xml = xml.decode("utf8")
         xml, _ = relocate_libero_assets(self.process_xml(xml, {}),

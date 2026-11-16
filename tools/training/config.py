@@ -8,6 +8,7 @@ import re
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+LAUNCHER_REGISTRY = 'docs/design/unified_launcher_registration_20261116_tools.json'
 
 
 def require(value, message):
@@ -79,7 +80,7 @@ def read_experiment(path):
     if cfg['stage'] == 'screen': require(tr['stop_after_epoch'] == 2 and tr['epochs'] > 2, 'Screen requires full schedule and stop_after_epoch=2')
     fields(cfg['evaluation'], ('enabled','conditions'), where='evaluation')
     require(type(cfg['evaluation']['enabled']) is bool and isinstance(cfg['evaluation']['conditions'], list), 'Invalid evaluation settings')
-    registered = json.loads((ROOT/'docs/design/unified_launcher_registration_20261116.json').read_text())
+    registered = json.loads((ROOT/LAUNCHER_REGISTRY).read_text())
     protocol_path = ROOT/'configs/protocols'/(cfg['protocol']+'.yaml')
     dataset_path = ROOT/'configs/datasets'/(cfg['data']['dataset']+'.yaml')
     for kind, name, profile in [('protocols',cfg['protocol'],protocol_path),('datasets',cfg['data']['dataset'],dataset_path)]:

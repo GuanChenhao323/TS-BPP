@@ -94,6 +94,27 @@ def pairing(trials_dir):
     return len(rows), len(unique), hashlib.sha256(payload).hexdigest()
 
 
+def registered_sources(baseline_files, variant):
+    """Apply explicitly registered relocations without dropping any source entry."""
+    moves = variant.get('source_path_overrides', {})
+    if not isinstance(moves, dict):
+        raise ValueError('Source path overrides must be a mapping')
+    destinations = set()
+    for old, new in moves.items():
+        if (not isinstance(old, str) or not isinstance(new, str)
+                or any(not p.startswith('tools/') or '..' in Path(p).parts
+                       or str(Path(p)) != p for p in (old, new))):
+            raise ValueError('Source relocations must stay within tools/')
+        if old not in baseline_files or new in baseline_files or new in destinations:
+            raise ValueError('Source relocation is missing or collides: ' + old)
+        if new not in variant['source_sha256_overrides']:
+            raise ValueError('Relocated source requires a registered hash: ' + new)
+        destinations.add(new)
+    result = {moves.get(path, path): digest for path, digest in baseline_files.items()}
+    result.update(variant['source_sha256_overrides'])
+    return result
+
+
 def check(args):
     lock = load(args.lock)
     errors, checked = [], []
@@ -111,8 +132,10 @@ def check(args):
     expected = copy.deepcopy(baseline)
     for delta in variant['config_overrides']:
         set_value(expected, delta['path'], delta['value'])
-    source_receipts = dict(baseline['training_state']['protocol']['implementation_files'])
-    source_receipts.update(variant['source_sha256_overrides'])
+    try:
+        source_receipts = registered_sources(baseline['training_state']['protocol']['implementation_files'], variant)
+    except ValueError as exc:
+        return ['Source registration: ' + str(exc)], checked
     expected['training_state']['protocol']['implementation_files'] = source_receipts
 
     if args.config:

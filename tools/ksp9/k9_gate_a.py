@@ -35,11 +35,17 @@ Usage (server, 1 GPU):
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 import glob
 import json
-import sys
-from pathlib import Path
 
 import numpy as np
 
@@ -142,7 +148,7 @@ def run_suite(suite, run_dir, args, device):
         rec['episodes'] = sorted(rec['episodes'], key=lambda e: int(e['demo_key'][5:]))
     tglob = kv(args.test_manifest_glob).get(suite)
     if tglob:
-        from evaluate_author_bpp import read_test_records
+        from tools.evaluation.evaluate_author_bpp import read_test_records
         splits['test'] = read_test_records([Path(p) for p in sorted(glob.glob(tglob))])[0]
     sidecar = None
     sdir = kv(args.world_sidecar).get(suite)

@@ -23,11 +23,17 @@ Writes OUT/k9_feature_diag.json (summary), OUT/demos_<suite>.json (per-demo tabl
 
 from __future__ import annotations
 
+# Support direct execution from any working directory.
+import sys
+from pathlib import Path
+if __package__ in (None, ""):
+    _root = Path(__file__).resolve().parents[3]
+    sys.path[:0] = [str(_root), str(_root / "implementation")]
+
+
 import argparse
 import glob
 import json
-import sys
-from pathlib import Path
 
 import numpy as np
 
@@ -188,7 +194,7 @@ def check2(W, teacher, cfg, rng):
 # ------------------------------------------------------------------------------------------------ main
 def demos_for(suite, run_cfg, args, rng):
     from omegaconf import OmegaConf
-    from evaluate_author_bpp import read_test_records
+    from tools.evaluation.evaluate_author_bpp import read_test_records
     paths = [p['path'] if isinstance(p, dict) else p for p in OmegaConf.to_container(run_cfg.task.dataset.manifest_paths)]
     recs = [json.loads(Path(p).read_text()) for p in paths]
     pick = rng.choice(len(recs), min(args.n_train, len(recs)), replace=False)
