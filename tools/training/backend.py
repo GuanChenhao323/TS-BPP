@@ -9,7 +9,7 @@ import shutil
 import sys
 import uuid
 
-from config import ROOT, digest, load, require
+from config import ROOT, digest, load, require, dump_yaml
 from cache import Cache, exclusive, read, sha, write, stamp
 sys.path.insert(0, str(ROOT/'tools/experiments'))
 import check_experiment_lock as checker
@@ -121,11 +121,11 @@ def prepare(exp, protocol, dataset, run, cache):
     baseline, cfg, r = compose(exp, protocol, dataset, run, files)
     ref = Path(protocol['reference_run']); ref_prep = normalize(read(ref/'preparation.json'))
     import yaml
-    (run/'resolved_config.yaml').write_text(yaml.safe_dump(cfg, sort_keys=False))
+    (run/'resolved_config.yaml').write_text(dump_yaml(cfg))
     shutil.copy2(ref/'selection.json', run/'selection.json')
     (run/'libero_config').mkdir(exist_ok=True)
     for file in (ref/'libero_config').glob('*.yaml'):
-        (run/'libero_config'/file.name).write_text(yaml.safe_dump(normalize(load(file))))
+        (run/'libero_config'/file.name).write_text(dump_yaml(normalize(load(file))))
     prep = dict(status='prepared_not_started', variant=exp['model']['preset'], suite='chain', family='ksp11',
                 world_size=len(exp['runtime']['gpus']), epochs=exp['training']['epochs'], lr=exp['training']['base_lr'],
                 seed=exp['training']['seed'], task_count=len(cfg['task']['dataset']['task_uids']),
@@ -184,6 +184,8 @@ def verify_lock(run, cache):
     expected[str(Path(cfg['task']['dataset']['normalizer_reference_path']).resolve())] = lock['normalizer']['sha256']
     expected.update({str((Path(prep['source_root'])/p).resolve()):h for p,h in cfg['training_state']['protocol']['implementation_files'].items()})
     original = checker.sha
+    original_load = checker.load
+    checker.load = load
     def cached_sha(path):
         key = str(Path(path).resolve())
         return cache.verify_file(key, expected[key]) if key in expected else original(path)
@@ -194,7 +196,9 @@ def verify_lock(run, cache):
             normalizer=Path(cfg['task']['dataset']['normalizer_reference_path']),selection=run/'selection.json',
             check_environment=True,eval_run=None,eval_trials=None)
         errors, checked = checker.check(args)
-    finally: checker.sha = original
+    finally:
+        checker.sha = original
+        checker.load = original_load
     write(run/'lock_check.json',dict(ok=not errors,checked=checked,errors=errors,cache_hits=cache.hits,files_hashed=cache.hashes))
     require(not errors,'\n'.join(errors))
     verify_baselines(prep,read(prep['registration_path']),cache)
@@ -230,6 +234,8 @@ def import_inputs(old_run, dataset_record, cache, protocol):
     require(len(variants)==1,'Select an unambiguous registered variant before importing this run')
     mapping[str(Path(cfg['task']['dataset']['normalizer_reference_path']).resolve())]=lock['normalizer']['sha256']
     original=checker.sha
+    original_load=checker.load
+    checker.load=load
     def cached_old(path):
         name=str(Path(path).resolve())
         return cache.verify_file(name,mapping[name]) if name in mapping else original(path)
@@ -240,7 +246,9 @@ def import_inputs(old_run, dataset_record, cache, protocol):
             normalizer=Path(cfg['task']['dataset']['normalizer_reference_path']),selection=old_run/'selection.json',
             check_environment=True,eval_run=None,eval_trials=None)
         errors,_=checker.check(args)
-    finally:checker.sha=original
+    finally:
+        checker.sha=original
+        checker.load=original_load
     require(not errors,'Imported run failed its original lock: '+'; '.join(errors))
     key = semantic_key(cfg,prep['world_size'],lock['environment_pin'],dataset_record['content_id'])
     cache.put('inputs',key,dict(origin_run=str(old_run),receipt=receipt,original_config_sha256=receipt['config_sha256']))

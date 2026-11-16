@@ -173,7 +173,7 @@ def test_gpu_locks_reject_busy_process_and_release(tmp_path,monkeypatch):
     with runtime.reserve_gpus([4],p,c,lambda *a,**kw:events.append(kw)):
         with pytest.raises(RuntimeError,match='Already in use'):
             with runtime.reserve_gpus([4],p,c,lambda *a,**kw:None):pass
-    assert len(events)==2
+    assert len(events)==3
     row['has_process']=True
     with pytest.raises(ValueError,match='busy'):
         with runtime.reserve_gpus([4],p,c,lambda *a,**kw:None):pass

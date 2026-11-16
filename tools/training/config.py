@@ -16,7 +16,12 @@ def require(value, message):
 
 
 def load(path):
-    return yaml.safe_load(Path(path).read_text())
+    path=Path(path)
+    return json.loads(path.read_text()) if path.suffix=='.json' else yaml.load(path.read_text(),Loader=getattr(yaml,'CSafeLoader',yaml.SafeLoader))
+
+
+def dump_yaml(value):
+    return yaml.dump(value,Dumper=getattr(yaml,'CSafeDumper',yaml.SafeDumper),sort_keys=False)
 
 
 def digest(value):

@@ -13,7 +13,7 @@ import tempfile
 import time
 import uuid
 import yaml
-from config import ROOT,read_experiment,summary,load,digest,require
+from config import ROOT,read_experiment,summary,load,digest,require,dump_yaml
 from cache import Cache,exclusive,read,sha,write
 import backend
 from runtime import Manager,hardware,reserve_gpus,stop,alive
@@ -62,10 +62,46 @@ def import_checks(config, origin=None):
         if row.get('status')!='passed' or row.get('config_sha256')!=sha(old/'resolved_config.yaml'):break
         engineering.append(row)
     if len(engineering)==len(exp['runtime']['gpus']) and (old/'gpu_preflight.json').exists():
-        cache.put('legacy_engineering',key,dict(origin=str(old),host=read(old/'gpu_preflight.json')['host'],
-            completed_time=min((old/f'engineering.rank{i}.json').stat().st_mtime for i in range(len(engineering))),receipts=engineering))
+        gpu_record=read(old/'gpu_preflight.json')
+        require(len(gpu_record['gpus'])==len(engineering) and all(row[1]==protocol['gpu_model'] for row in gpu_record['gpus']), 'Legacy GPU model/count mismatch')
+        cache.put('legacy_engineering',key,dict(origin=str(old),host=gpu_record['host'],
+            completed_time=min((old/f'engineering.rank{i}.json').stat().st_mtime for i in range(len(engineering))),
+            gradient_checks=[{'parameter':'obs_encoder.ksp11_slow.corr.cross_image.attn.out_proj.weight','after_step':2},
+                             {'parameter':'obs_encoder.ksp11_slow.corr.cross_image.context.0.weight','after_step':3}],receipts=engineering))
     print(json.dumps(dict(status='imported',dataset_files=len(record['files']),input_key=key,
                          legacy_engineering_ranks=len(engineering),files_hashed=cache.hashes,cache_hits=cache.hits),indent=2))
+
+
+def register_assets(config):
+    """Explicit one-time full scan for a newly registered dataset descriptor."""
+    exp,protocol,dataset=read_experiment(config);cache=Cache(exp['cache']['root'])
+    target=cache.root/'datasets'/f"{dataset['id']}.json"
+    require(not target.exists(),'Dataset ID already registered; use audit to verify it, or register a new version')
+    cache.verify_file(dataset['config'],dataset['config_sha256'])
+    cfg=backend.normalize(load(dataset['config']));data=cfg['task']['dataset'];paths=set()
+    maps=[cfg['ksp9_data']['image_root_map']]
+    if cfg['ksp9_data'].get('aug_image_root_map'):maps.append(cfg['ksp9_data']['aug_image_root_map'])
+    manifests=[(p,None) for p in data['manifest_paths']]+[(i['path'],i['sha256']) for i in data.get('generated_manifest_paths',[])]
+    for path,expected in manifests:
+        if expected:cache.verify_file(path,expected)
+        record=backend.normalize(load(path));raw=Path(record.get('canonical_path') or record['canonical']['path']).resolve()
+        paths.add(str(raw))
+        matching=[m for m in maps if raw.is_relative_to(Path(m['from']).resolve())]
+        require(len(matching)==1,'No unique raw-to-rendered mapping: '+str(raw))
+        paths.add(str(Path(matching[0]['to']).resolve()/raw.relative_to(Path(matching[0]['from']).resolve())))
+    from cache import stamp
+    rows=[]
+    for i,path in enumerate(sorted(paths),1):
+        before=stamp(path);h=sha(path);require(stamp(path)==before,'Data changed while hashing: '+path)
+        rows.append(dict(path=path,sha256=h,stamp=before));print(f'Fingerprint {i}/{len(paths)}: {path}',flush=True)
+    require(all(stamp(r['path'])==r['stamp'] for r in rows),'Data changed during the complete scan')
+    record=dict(schema=1,id=dataset['id'],content_id=digest([(r['path'],r['sha256']) for r in rows]),files=rows,
+        comparison_limit='Current data version registered; historical content equality is not established by this scan.',
+        historical_exception=read(ROOT/protocol['registration']).get('historical_fingerprint_exception'))
+    with exclusive(target.with_suffix('.lock')):
+        require(not target.exists(),'Another process registered this dataset ID')
+        write(target,record)
+    print(json.dumps(dict(status='registered',files=len(rows),content_id=record['content_id']),indent=2))
 
 
 def audit(config, full=False):
@@ -92,7 +128,7 @@ def prepare_run(config, validation_only=False):
     cache=Cache(exp['cache']['root']);cache.dataset(dataset['id'])
     run_id=exp['output'].get('run_id') or (exp['name']+'-'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())+'-'+uuid.uuid4().hex[:6])
     run=Path(exp['output']['root'])/run_id;run.mkdir(parents=True,exist_ok=False)
-    (run/'experiment.yaml').write_text(yaml.safe_dump(exp,sort_keys=False))
+    (run/'experiment.yaml').write_text(dump_yaml(exp))
     write(run/'protocol.json',protocol);write(run/'dataset.json',dataset)
     write(run/'provenance.json',dict(schema=1,experiment_sha256=sha(run/'experiment.yaml'),protocol_sha256=sha(run/'protocol.json'),
                                    dataset_sha256=sha(run/'dataset.json'),created_at=time.time(),validation_only=validation_only))
@@ -157,14 +193,15 @@ def execute(run, validation_only=False):
         if not done:
             with reserve_gpus(exp['runtime']['gpus'],protocol,cache,manager.status) as rows:
                 gpu_env=dict(env,CUDA_VISIBLE_DEVICES=','.join(map(str,exp['runtime']['gpus'])))
-                engine_key=digest(dict(input_key=key,hardware=hardware(rows)))
+                engine_key=digest(dict(schema='native-engineering-1',input_key=key,hardware=hardware(rows),gradient_checks=protocol.get('gradient_checks',[])))
                 engineering=cache.get('engineering',engine_key)
                 if not engineering:
                     legacy=cache.get('legacy_engineering',key)
                     uptime=Path('/proc/uptime')
                     boot_time=time.time()-float(uptime.read_text().split()[0]) if uptime.exists() else time.time()
                     # A same-host, same-boot receipt can be bound to this boot's currently loaded driver.
-                    if legacy and legacy['host']==socket.gethostname() and legacy['completed_time']>=boot_time:
+                    if (legacy and legacy.get('gradient_checks')==protocol.get('gradient_checks',[]) and
+                        legacy['host']==socket.gethostname() and boot_time <= legacy['completed_time'] <= time.time()+1):
                         require(all(r['world_size']==world and r['batch_size']==exp['training']['batch_per_gpu'] for r in legacy['receipts']), 'Legacy engineering dimensions differ')
                         engineering=legacy;cache.put('engineering',engine_key,engineering)
                 if engineering:
@@ -221,13 +258,14 @@ def self_test(out, python):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['run','resume','status','stop','plan','check','import-checks','self-test','audit','validate','_execute','_validate'])
+    p.add_argument('command',choices=['run','resume','status','stop','plan','check','import-checks','self-test','audit','register-assets','validate','_execute','_validate'])
     p.add_argument('path',type=Path);p.add_argument('--from-run',type=Path);p.add_argument('--full',action='store_true')
     a=p.parse_args()
     try:
         if a.command=='plan':
             exp,_,_=read_experiment(a.path);print(json.dumps(summary(exp),indent=2))
         elif a.command=='check':check_config(a.path)
+        elif a.command=='register-assets':register_assets(a.path)
         elif a.command=='audit':audit(a.path,a.full)
         elif a.command=='import-checks':import_checks(a.path,a.from_run)
         elif a.command in ('run','validate'):

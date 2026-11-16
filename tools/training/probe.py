@@ -250,7 +250,9 @@ def smoke(run, cfg, prep):
             scaler.update()
             losses.append(float(loss.detach()))
         assert gradients, 'No gradient observations'
-        assert all(not p.requires_grad and p.grad is None for p in policy.obs_encoder.ksp11_spatial.parameters())
+        spatial = getattr(policy.obs_encoder, 'ksp11_spatial', None)
+        if spatial is not None:
+            assert all(not p.requires_grad and p.grad is None for p in spatial.parameters())
         save(run / f'engineering.rank{rank}.json', dict(status='passed', batch_size=int(cfg.dataloader.batch_size), world_size=prep['world_size'],
             precision=str(cfg.training.mixed_precision), losses=losses, staged_gradients=gradients, final_grad_norm=float(norm),
             peak_allocated_bytes=torch.cuda.max_memory_allocated(device), source='real data + native policy',

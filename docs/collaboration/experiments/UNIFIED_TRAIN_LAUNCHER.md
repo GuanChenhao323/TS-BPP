@@ -36,6 +36,8 @@ cache:
 bash /mnt/data/renbingcheng/train.sh import-checks /mnt/data/renbingcheng/configs/action_cross.yaml
 ```
 
+已登记的新数据描述若没有旧回执，可显式执行 `register-assets YAML` 做一次完整扫描；日常 `run` 不会隐式启动该扫描。
+
 数据导入验证原回执SHA、原扫描完成时刻及各文件扫描后是否变化，保存原始证据；不会复制JSON后把新mtime当作扫描时间。当前数据指纹和输入／共享初始化检查可跨run复用，保留本轮已批准的“历史内容一致性未获证明”限制。
 
 - 数据版本登记后，普通启动只比较文件inode、大小、mtime、ctime；不全量读取TB级内容。不同节点的设备编号不参与缓存身份。

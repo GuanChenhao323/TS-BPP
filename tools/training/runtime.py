@@ -57,6 +57,7 @@ def hardware(rows):
 
 @contextmanager
 def reserve_gpus(indices, protocol, cache, progress):
+    progress('checking_gpu', indices=indices)
     rows = gpu_snapshot(indices)
     with ExitStack() as stack:
         for row in sorted(rows,key=lambda r:r['uuid']):
@@ -127,9 +128,12 @@ class Manager:
             self.child = None
         self.state.pop('worker',None)
         if code:
-            tail = path.read_text(errors='replace').splitlines()[-35:]
-            self.status(phase,status='failed',exit_code=code,error_tail=tail,log=str(path))
-            raise RuntimeError(f'{phase} exited {code}\n'+'\n'.join(tail)+f'\nFull log: {path}')
+            lines = path.read_text(errors='replace').splitlines()
+            tail = lines[-35:]
+            causes = [line for line in lines if ('Error:' in line or 'Exception:' in line or 'error:' in line)
+                      and 'ChildFailedError' not in line and 'CalledProcessError' not in line][-5:]
+            self.status(phase,status='failed',exit_code=code,error_tail=tail,root_causes=causes,log=str(path))
+            raise RuntimeError(f'{phase} exited {code}\n'+'\n'.join(causes+tail)+f'\nFull log: {path}')
         self.status(phase,exit_code=0)
 
 
