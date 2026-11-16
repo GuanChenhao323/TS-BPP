@@ -213,11 +213,16 @@ def execute(run, validation_only=False):
                     receipts=[read(run/f'engineering.rank{i}.json') for i in range(world)]
                     require(all(r['status']=='passed' and r['world_size']==world and r['batch_size']==exp['training']['batch_per_gpu'] and
                                 r['config_sha256']==sha(run/'resolved_config.yaml') for r in receipts),'Engineering check incomplete')
+                    backend.verify_lock(run,cache)
+                    asset_record(cache,dataset,cfg)
                     cache.put('engineering',engine_key,dict(receipts=receipts,hardware=hardware(rows),origin_run=str(run)))
                 if validation_only:
                     write(run/'validation_result.json',dict(status='passed',input_key=key,engineering_key=engine_key,training_started=False))
                     manager.status('validated',status='complete',training_started=False)
                     return
+                manager.status('final_preflight')
+                backend.verify_lock(run,cache)
+                asset_record(cache,dataset,cfg)
                 command=backend.distributed_command(python,world,source,source/'tools/ksp11/train_ksp11.py','--worker','--out',run)
                 if resume:command+=['--resume-state',resume]
                 manager.command('training',command,gpu_env,fresh=[f'progress.rank{i}.json' for i in range(world)])

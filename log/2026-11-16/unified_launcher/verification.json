@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-16",
+  "scope": "Fixed train.sh + experiment YAML + shared cache + managed processes",
+  "unit_tests": {
+    "tests": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "deployment_root": "/mnt/data/renbingcheng",
+  "reference_import": {
+    "files": 822,
+    "input_cache_key": "75b2760323c00518ae71538b1814f160e38521bfff04aa3fcf571ba2830ad0a4",
+    "engineering_receipts": 4
+  },
+  "server_checks": {
+    "cached_seconds": 8.69,
+    "alternate_name_gpu_output_seconds": 8.58,
+    "assets_rehashed": 0,
+    "input_cache": "hit"
+  },
+  "cpu_launcher_test": {
+    "ranks": 4,
+    "torch": "2.8.0+cu128",
+    "status": "passed"
+  },
+  "gpu_validation": {
+    "host": "di-20260414171222-n5wzl",
+    "gpus": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "world_size": 4,
+    "batch_per_gpu": 100,
+    "precision": "bf16",
+    "optimizer_steps": 3,
+    "all_ranks": "passed",
+    "rank0_peak_allocated_bytes": 49418877440,
+    "run": "/mnt/data/renbingcheng/tests/validation_runs/guard_b8c2214",
+    "screening_training_started": false
+  },
+  "cache_reuse_validation": {
+    "run": "/mnt/data/renbingcheng/tests/validation_runs/cache_hit_5a5c30e",
+    "dataset": "hit",
+    "inputs": "hit",
+    "engineering": "hit",
+    "status": "validated"
+  },
+  "native_resume_verification": {
+    "source": "screen_currentfp_g4567/training_state/epoch_000002",
+    "all_complete_members_verified": true,
+    "next_epoch": 2,
+    "training_complete": true
+  },
+  "limits": [
+    "GPU idle checks retain the required 60-second interval.",
+    "Native dataset/model initialization is separate from launcher cache checks.",
+    "Historical raw/render content equality remains unproven under the approved exception."
+  ],
+  "source_sha256": {
+    "tools/training/backend.py": "e39c1d477da9156bfc2f4b03b25ce3812e71a31f83fc29119a69bafcdc7b2793",
+    "tools/training/cache.py": "76047bbd9f5ba64cd4283a37e31686e2823bb241175c973fa8576b8f94f8abb6",
+    "tools/training/config.py": "bbd43770644f36c6f51c4e845a8db7733121ac91e491f2106acd790684b8c7bd",
+    "tools/training/evaluation.py": "f94037910b7602680d27bad5859bb511c9099be84f71f6e8aa6878688e70a4ee",
+    "tools/training/probe.py": "b3a59e2a242bbe7e59b1391f0dfbca9bbd57b1b389fc4c3c95e268d6f3de3145",
+    "tools/training/runner.py": "feba369a4e050e206895de5a948b71aea1550a028a1a5246e07c4ed82d2247e6",
+    "tools/training/runtime.py": "92add010e71e287eba8f85390d6b8606827e7dca6f66b31b3790a2d957a9ab16",
+    "tools/training/state.py": "163c95fdb1c5b709624b1de442b55629ea30fc933f492006ed950895cd9a46b0"
+  }
+}
