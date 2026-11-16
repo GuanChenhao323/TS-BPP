@@ -1,0 +1,10 @@
+{
+  "protocols": {
+    "screen_e_augw3_4gpu_v1": "17f1b332571517aa57ee10ea0d3705ef9b8dcce6099d471891bba06301910899"
+  },
+  "datasets": {
+    "screen_e_aug100_35_v1": "4e0ada1e7abf7532cfde5532f93ccb1f8b1bfe5fdb9c73e2b5db4533a378e8b3"
+  },
+  "schema_version": 1,
+  "scope": "Approved Screen E four-A100 two-epoch screening; historical fingerprint exception retained; no formal budget authorized."
+}

@@ -1,0 +1,32 @@
+schema_version: 1
+name: action_cross_augw3
+protocol: screen_e_augw3_4gpu_v1
+stage: screen
+runtime:
+  python: /mnt/data/gch/data_guanchenhao/envs/bpp-cu128/bin/python
+  gpus: [4, 5, 6, 7]
+  background: true
+output:
+  root: /mnt/data/renbingcheng/results
+cache:
+  root: /mnt/data/renbingcheng/cache
+model:
+  preset: ksp12_chain_action_cross
+data:
+  dataset: screen_e_aug100_35_v1
+  normalizer: screen_e_natural_v1
+  aug_query_frac: 0.5
+  aug_prompt_frac: 0.5
+  aug_task_weight: 3
+  epoch_rows: natural
+training:
+  seed: 0
+  epochs: 7
+  stop_after_epoch: 2
+  batch_per_gpu: 100
+  gradient_accumulation: 1
+  base_lr: 0.00005
+  precision: bf16
+evaluation:
+  enabled: true
+  conditions: [clean, reloc_0.05]

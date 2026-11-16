@@ -1,0 +1,41 @@
+schema_version: 1
+id: screen_e_augw3_4gpu_v1
+backend: ksp11
+registration: docs/design/action_cross_registration_20261115.json
+reference_run: /mnt/data/gch/data_guanchenhao/ts_bpp/runs/k12E_l2
+reference_evaluation: /mnt/data/gch/data_guanchenhao/ts_bpp/audit/k12E/k12E_l2
+bpp_root: /mnt/data/gch/home_guanchenhao/BPP
+spatial_weights: /mnt/data/gch/data_guanchenhao/ts_bpp/weights/vit_base_patch16_dinov3.lvd1689m/model.safetensors
+camera: /mnt/data/gch/data_guanchenhao/ts_bpp/audit/k11_labels/cam_agentview_chain.npz
+models:
+  ksp12_chain_action_cross: 9e449c54aab7fa2558fbcee89d31bc20841d03f291559f803674148a63241fa3
+datasets: [screen_e_aug100_35_v1]
+world_size: 4
+gpu_model: NVIDIA A100-SXM4-80GB
+idle_seconds: 60
+training:
+  seed: 0
+  epochs: 7
+  stop_after_epoch: 2
+  batch_per_gpu: 100
+  gradient_accumulation: 1
+  base_lr: 0.00005
+  precision: bf16
+sampling:
+  aug_query_frac: 0.5
+  aug_prompt_frac: 0.5
+  aug_task_weight: 3
+  epoch_rows: natural
+screen:
+  optimizer_steps: 13062
+  conditions:
+    clean: {trials: 500, min_successes: 303}
+    reloc_0.05: {trials: 500, min_successes: 191}
+# A formal budget has not been authorized for this candidate.
+formal: null
+
+gradient_checks:
+  - parameter: obs_encoder.ksp11_slow.corr.cross_image.attn.out_proj.weight
+    after_step: 2
+  - parameter: obs_encoder.ksp11_slow.corr.cross_image.context.0.weight
+    after_step: 3
