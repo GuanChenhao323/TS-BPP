@@ -15,6 +15,7 @@ from pathlib import Path
 import pickle
 import random
 import socket
+import time
 
 
 def save(path, value):
@@ -213,7 +214,13 @@ def smoke(run, cfg, prep):
     torch.cuda.set_device(rank)
     dist.init_process_group('nccl')
     device = torch.device('cuda', rank)
+    started=time.monotonic()
+    def progress(phase, **extra):
+        save(run / f'engineering.rank{rank}.json', dict(status=phase, world_size=prep['world_size'],
+             batch_size=int(cfg.dataloader.batch_size), elapsed_seconds=round(time.monotonic()-started,2), **extra))
+        print(f'[rank {rank}] {phase}: {extra}', flush=True)
     try:
+        progress('loading_data')
         with shared_prompt_batch_scope():
             seed(1100 + rank)
             dataset, adapter = inputs(cfg)
@@ -222,6 +229,8 @@ def smoke(run, cfg, prep):
             assert len(batch['action']) == int(cfg.dataloader.batch_size)
             normalizer = dataset.get_normalizer()
             dataset.replay_buffer.close()
+        data_seconds=time.monotonic()-started
+        progress('initializing_model', data_seconds=round(data_seconds,2))
         policy = model(cfg, normalizer).to(device).train()
         policy.ksp_total_train_steps = prep['screen_optimizer_steps'] // int(cfg.training_state.stop_after_epoch) * int(cfg.training.num_epochs)
         network = DistributedDataParallel(policy, device_ids=[rank])
@@ -230,6 +239,7 @@ def smoke(run, cfg, prep):
         scaler = torch.cuda.amp.GradScaler(enabled=cfg.training.mixed_precision == 'fp16')
         batch = dict_apply(batch, lambda value: value.to(device) if torch.is_tensor(value) else value)
         losses, gradients = [], []
+        progress('optimizing', completed_steps=0)
         for step in range(3):
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast('cuda', dtype=torch.bfloat16 if cfg.training.mixed_precision == 'bf16' else torch.float16, enabled=cfg.training.mixed_precision != 'no'):
@@ -249,6 +259,7 @@ def smoke(run, cfg, prep):
             scaler.step(optimizer)
             scaler.update()
             losses.append(float(loss.detach()))
+            progress('optimizing', completed_steps=step+1, loss=losses[-1])
         assert gradients, 'No gradient observations'
         spatial = getattr(policy.obs_encoder, 'ksp11_spatial', None)
         if spatial is not None:
@@ -256,7 +267,8 @@ def smoke(run, cfg, prep):
         save(run / f'engineering.rank{rank}.json', dict(status='passed', batch_size=int(cfg.dataloader.batch_size), world_size=prep['world_size'],
             precision=str(cfg.training.mixed_precision), losses=losses, staged_gradients=gradients, final_grad_norm=float(norm),
             peak_allocated_bytes=torch.cuda.max_memory_allocated(device), source='real data + native policy',
-            checkpoint_written=False, config_sha256=sha(run / 'resolved_config.yaml')))
+            checkpoint_written=False, elapsed_seconds=time.monotonic()-started, data_seconds=data_seconds,
+            config_sha256=sha(run / 'resolved_config.yaml')))
         dist.barrier()
     finally:
         dist.destroy_process_group()

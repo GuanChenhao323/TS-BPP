@@ -126,7 +126,7 @@ def prepare(exp, protocol, dataset, run, cache):
     (run/'libero_config').mkdir(exist_ok=True)
     for file in (ref/'libero_config').glob('*.yaml'):
         (run/'libero_config'/file.name).write_text(dump_yaml(normalize(load(file))))
-    prep = dict(status='prepared_not_started', variant=exp['model']['preset'], suite='chain', family='ksp11',
+    prep = dict(status='prepared_not_started', variant=exp['model']['preset'], suite=ref_prep['suite'], family='ksp11',
                 world_size=len(exp['runtime']['gpus']), epochs=exp['training']['epochs'], lr=exp['training']['base_lr'],
                 seed=exp['training']['seed'], task_count=len(cfg['task']['dataset']['task_uids']),
                 bpp_root=protocol['bpp_root'], init_checkpoint=cfg['ksp9_init']['checkpoint'], source_root=str(source),

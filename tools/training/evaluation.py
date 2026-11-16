@@ -2,6 +2,7 @@
 import argparse
 import copy
 from pathlib import Path
+from datetime import datetime,timezone
 import sys
 from cache import Cache,read,sha,write
 from config import ROOT,require
@@ -10,6 +11,33 @@ sys.path.insert(0,str(ROOT/'tools/experiments'))
 import check_experiment_lock as checker
 import evaluate_action_cross_screen as legacy_eval
 from nas_paths import normalize
+
+
+def trials(directory, count):
+    result={}
+    for file in sorted(directory.glob('*/*.json')):
+        row=read(file)
+        key=tuple(row[k] for k in ('task_uid','init_index','prompt_episode_uid','prompt_index'))
+        require(row['status']=='ok' and key not in result,'Incomplete/duplicate evaluation trial')
+        result[key]=row
+    require(len(result)==count,f'Expected {count} complete paired trials')
+    return result
+
+
+def completed_attempt(out, count):
+    if not out.exists():return False
+    for path in Path('/proc').glob('[0-9]*/cmdline'):
+        try:command=path.read_bytes().replace(b'\x00',b' ').decode(errors='replace')
+        except OSError:continue
+        require(not ('eval_run.py' in command and str(out) in command),'Evaluation is still running: '+str(out))
+    try:
+        if read(out/'run.json').get('status')=='success':
+            trials(out/'trials',count)
+            return True
+    except (OSError,ValueError,KeyError):pass
+    stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    out.rename(out.with_name(out.name+'.incomplete.'+stamp))
+    return False
 
 
 def report(baseline, candidate, threshold):
@@ -48,9 +76,11 @@ def evaluate(run, exp, protocol, manager):
     for condition,threshold in protocol['screen']['conditions'].items():
         reference_dir=Path(protocol['reference_evaluation'])/condition
         ref=checker.load(reference_dir/'run.json');out=run/'eval'/condition
-        if not legacy_eval.prepare_evaluation_attempt(out):
+        if not completed_attempt(out,threshold['trials']):
             out.parent.mkdir(parents=True,exist_ok=True)
             command=legacy_eval.eval_command(ref,source,prep,checkpoint,ckpt_sha,exp['runtime']['gpus'][0],out)
+            command=legacy_eval.replace_argument(command,'--prompt-slots',ref['prompt_slots'])
+            command=legacy_eval.replace_argument(command,'--batching',ref['batching'])
             command[0]=exp['runtime']['python']
             manager.command('eval_'+condition,command,env)
         actual=read(out/'run.json');require(actual['checkpoint_sha256']==ckpt_sha,'Wrong evaluation checkpoint')
@@ -65,7 +95,7 @@ def evaluate(run, exp, protocol, manager):
         args=argparse.Namespace(lock=path,variant='experiment',config=None,preparation=None,source_root=None,
             verify_assets=False,normalizer=None,selection=None,check_environment=False,eval_run=out/'run.json',eval_trials=out/'trials')
         errors,_=checker.check(args);require(not errors,'\n'.join(errors))
-        results[condition]=report(legacy_eval.trials(reference_dir/'trials'),legacy_eval.trials(out/'trials'),threshold)
+        results[condition]=report(trials(reference_dir/'trials',threshold['trials']),trials(out/'trials',threshold['trials']),threshold)
         write(run/'screening_result.json',dict(status='evaluating',conditions=results,formal_training_started=False))
     write(run/'screening_result.json',dict(status='complete',passed=all(x['passed'] for x in results.values()),
         conditions=results,checkpoint_sha256=ckpt_sha,formal_training_started=False,

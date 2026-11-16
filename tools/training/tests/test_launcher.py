@@ -186,3 +186,50 @@ def test_command_timeout_stops_only_owned_group(tmp_path):
         with runtime.Manager(tmp_path) as m:
             m.command('hung',[sys.executable,'-c','import time; time.sleep(30)'],os.environ.copy(),timeout=.2)
     assert cache.read(tmp_path/'status.json')['status']=='failed'
+
+
+def test_evaluation_sample_count_comes_from_protocol(tmp_path):
+    import evaluation
+    for i in range(3):
+        cache.write(tmp_path/'trials'/'task'/f'{i}.json',dict(task_uid='task',init_index=i,
+            prompt_episode_uid='prompt',prompt_index=0,status='ok',trial_id=str(i),success=True,transform={},relocation=None))
+    rows=evaluation.trials(tmp_path/'trials',3)
+    assert evaluation.report(rows,rows,dict(trials=3,min_successes=3))['passed']
+    with pytest.raises(ValueError,match='Expected 4'):evaluation.trials(tmp_path/'trials',4)
+
+
+def test_validate_runs_engineering_without_starting_training(tmp_path,monkeypatch):
+    from contextlib import contextmanager
+    cfg,path=example(tmp_path);run=tmp_path/'run';run.mkdir()
+    cache.write(run/'prepared.json',{})
+    (run/'resolved_config.yaml').write_text('model: test')
+    protocol={'screen':{'optimizer_steps':13062},'gradient_checks':[]}
+    prep={'source_root':str(tmp_path/'source'),'world_size':4}
+    monkeypatch.setattr(runner,'load_run',lambda _: (cfg,protocol,{'id':'test'}))
+    monkeypatch.setattr(backend,'verify_lock',lambda *a: ({},prep))
+    monkeypatch.setattr(backend,'environment',lambda *a,**k: {})
+    monkeypatch.setattr(runner,'asset_record',lambda *a: {'content_id':'data'})
+    monkeypatch.setattr(runner,'key_for',lambda *a:'key')
+    class FakeCache:
+        root=tmp_path/'cache'
+        hashes=0;hits=1
+        def get(self,kind,key):
+            return {'receipt':{'status':'passed'}} if kind=='inputs' else None
+        def put(self,*a):pass
+    monkeypatch.setattr(runner,'Cache',lambda _:FakeCache())
+    @contextmanager
+    def gpu(*args):
+        yield [dict(name='A100',driver='550')]*4
+    monkeypatch.setattr(runner,'reserve_gpus',gpu)
+    commands=[]
+    def command(self,phase,args,env,**kw):
+        commands.append(phase)
+        assert phase=='engineering'
+        for rank in range(4):
+            cache.write(run/f'engineering.rank{rank}.json',dict(status='passed',world_size=4,batch_size=100,
+                                                               config_sha256=cache.sha(run/'resolved_config.yaml')))
+    monkeypatch.setattr(runtime.Manager,'command',command)
+    runner.execute(run,validation_only=True)
+    assert commands==['engineering']
+    assert cache.read(run/'validation_result.json')['training_started'] is False
+    assert cache.read(run/'status.json')['phase']=='validated'

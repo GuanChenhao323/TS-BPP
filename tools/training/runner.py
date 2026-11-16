@@ -283,6 +283,8 @@ def main():
             info=state.get('controller')
             if info: state['process_state']='remote_host_unchecked' if info['host']!=socket.gethostname() else ('running' if alive(info) else 'exited')
             if (a.path/'progress.rank0.json').exists():state['training_progress']=read(a.path/'progress.rank0.json')
+            if state.get('phase')=='engineering':
+                state['engineering_progress']=[read(p) for p in sorted(a.path.glob('engineering.rank*.json'))]
             print(json.dumps(state,indent=2))
         elif a.command=='stop':print(stop(a.path))
         elif a.command=='self-test':self_test(a.path.resolve(),sys.executable)
