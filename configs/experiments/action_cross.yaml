@@ -7,9 +7,9 @@ runtime:
   gpus: [4, 5, 6, 7]
   background: true
 output:
-  root: /mnt/data/renbingcheng/results
+  root: /mnt/data/renbingcheng/ts_bpp/results
 cache:
-  root: /mnt/data/renbingcheng/cache
+  root: /mnt/data/renbingcheng/ts_bpp/cache
 model:
   preset: ksp12_chain_action_cross
 data:
