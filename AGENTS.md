@@ -1,6 +1,8 @@
 # Agent instructions
 
 适用范围：整个仓库。更新日期：2026-10-24。
+## 约束
+启动代码尽量简洁，不要限制启动机器。
 
 ## Git 提交规则
 
@@ -99,12 +101,9 @@ rm /mnt/data/renbingcheng/ts_bpp.bundle
 | 文档 | 用途与注意事项 |
 |---|---|
 | [README.md](README.md) | 项目概览、目录说明、依赖、历史实验和协作约定；实验状态截止 2026-10-05，当前方法须继续查阅下列文档。 |
-| [CORE.md](docs/collaboration/CORE.md) | 研究目标、方法、基线和决策背景；部分段落尚未随最新决策更新。 |
-| [P3 方法决策](docs/collaboration/results/K11_user_decision_P3.md) | 2026-10-21 已采纳方向：L2 世界坐标编码 + 挪位数据增强，v11 显式对应用于分析与消融。 |
 | [实验执行手册](docs/collaboration/experiments/SSH_RUNBOOK_KSP10.md) | 训练、评测、资源和排程；优先核对最新日期的 Phase 2′ 更新，历史条款不得覆盖本文筛选规则。 |
 | [实验结果表](docs/collaboration/results/K11_RESULTS_TABLE.md) | 各模型与评测条件的已有结果；注意更新时间，远端可能已有尚未回填的结果。 |
 | [服务器连接与共享存储](docs/collaboration/SERVER_ACCESS.md) | SSH 路径、NAS、代码同步与 GPU 使用规则；优先阅读顶部最近验证记录。 |
-| [角色与协作流程](docs/collaboration/ROLES.md) | 实验记录和协作职责；其中人员、分支和资源描述包含历史约定。 |
-| [v11 实现说明](docs/collaboration/experiments/KSP11_IMPLEMENTATION_BRIEF.md) | 模块、训练入口、回归与实现细节。 |
+
 
 遇到相互冲突的实验安排时，先遵守用户当前明确指示及本文规则，再核对有日期的决策与实际配置；无法判断时先澄清，勿启动长时间训练。
