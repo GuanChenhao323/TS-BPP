@@ -1,4 +1,0 @@
-[robosuite WARNING] No private macro file found! (__init__.py:7)
-[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
-[robosuite WARNING] To setup, run: python /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
-{"status": "completed", "outcome": "no_miss_place_failed", "manifest": "/data/guanchenhao/ts_bpp/audit/recovery_first_trial_20261001T055447Z_protocol_v2/trial_003/manifest.json"}

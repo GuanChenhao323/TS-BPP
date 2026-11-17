@@ -1,5 +1,0 @@
-{"phase": "guard_and_frozen_identity", "utc": "2026-10-01T10:42:05.199165+00:00", "pid": 1466856}
-{"phase": "strict_selected_model_and_normalizer_restore", "utc": "2026-10-01T10:42:19.292270+00:00", "pid": 1466856}
-{"phase": "restore_final_raw_state_and_original_ema_order", "utc": "2026-10-01T10:42:43.480573+00:00", "pid": 1466856}
-{"phase": "copy_official_ema_and_compare_every_latest_tensor", "utc": "2026-10-01T10:42:55.718862+00:00", "pid": 1466856}
-{"status": "passed", "selected": "/data/guanchenhao/ts_bpp/runs/bpp_r1_combination164_13epochs_seed0_20261001/checkpoints/epoch=0012-val_loss=0.014686.ckpt", "val_loss": 0.014685858972370625, "latest_ema_all_tensors_exact": true, "selected_latest_model_equal": true, "raw_different_tensors": 890, "elapsed_seconds": 58.02086193393916, "peak_rss_bytes": 9187201024}

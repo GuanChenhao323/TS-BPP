@@ -1,8 +1,0 @@
-{
-  "status": "redundant_interrupted_source_removed",
-  "removed_root": "/data/guanchenhao/ts_bpp/labels_privileged_diagnostic/native_chain_fullscale_P_I_20261003_v1",
-  "freed_bytes": 9793022,
-  "replacement_root": "/data/guanchenhao/ts_bpp/labels_privileged_diagnostic/native_chain_fullscale_P_I_20261003_v2",
-  "proof": "/home/guanchenhao/TS_BPP/log/2026-10-03/P_I_v1_redundancy_after_v2.json",
-  "created_utc": "2026-10-03T08:54:30.490275+00:00"
-}

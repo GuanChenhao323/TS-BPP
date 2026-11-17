@@ -1,5 +1,0 @@
-{
-  "requested_utc": "2026-10-02T05:15:17.667092+00:00",
-  "reason": "User requested pause after the current Chain evaluation and documentation handoff; do not auto-resume research.",
-  "scope": "Stop watcher and automatic continuation; allow already running formal_chain_eval_20261002_v1 to finish."
-}

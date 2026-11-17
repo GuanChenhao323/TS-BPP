@@ -1,5 +1,0 @@
-{
-  "implementation/tsbpp/structured_factory.py": "a61fa09b22e5958cda5d039a81fdfcfe0db00f3a2be0c524280aa9558fa5e656",
-  "implementation/tsbpp/joint_configuration.py": "a02ef1593f6a8d3c1687fcec1331197510303416a3071704416c02236d530f72",
-  "implementation/tests/test_joint_configuration.py": "11c62bf7598b8e9a4e41b1133e8eb9513dc4c6c86a54a9b53ac41cf1649b9600"
-}

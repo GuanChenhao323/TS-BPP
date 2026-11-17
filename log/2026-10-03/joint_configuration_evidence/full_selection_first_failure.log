@@ -1,8 +1,0 @@
-Traceback (most recent call last):
-  File "<stdin>", line 15, in <module>
-  File "/home/guanchenhao/TS_BPP/tools/train_bpp_formal.py", line 45, in selection_from_snapshot
-    raise ValueError('Acquisition plan changed')
-ValueError: Acquisition plan changed
-pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
-Hello from the pygame community. https://www.pygame.org/contribute.html
-[Warning]: datasets path /data/guanchenhao/bpp_datasets/libero does not exist!

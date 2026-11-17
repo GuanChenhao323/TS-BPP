@@ -1,8 +1,0 @@
-{
-  "started_utc": "2026-10-02T04:55:52.310728+00:00",
-  "event": "training:bpp_r1_chain311_7epochs_seed0_20261001:complete",
-  "purpose": "readonly completion, acquisition, CPU strict validation selection then 500 native trials",
-  "existing_watcher": "TS_BPP/audit/libero_acquisition_watch.json",
-  "new_monitor": false,
-  "command_sha256": "851d2b1a3a7916af9a74cee203d013603692d596dfab21d3352020fd22ae8190"
-}

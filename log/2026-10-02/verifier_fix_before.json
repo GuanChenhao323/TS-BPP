@@ -1,5 +1,0 @@
-{
-  "source": "TS_BPP/implementation/tsbpp/evidence.py",
-  "sha256": "8abf4cf7e56faacf34467c15fd1b7d143aba44cbf7bcbb6ba6650ce8d8f22bde",
-  "observed_failure": "CUDA bf16 index_copy Float/BFloat16 mismatch; CPU nested head autocast reproduces"
-}

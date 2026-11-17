@@ -1,7 +1,0 @@
-{
-  "status": "local_ast_passed",
-  "command_sha256": "dc01844fb9715d7b2309dd1ee2fe5ff3c62915f437d248c0c8e6db3b12428e48",
-  "guard_sha256": "176ccb74819e2ecaefeb60af4a5dc15461f2bffe9f897aad64f2563393b707b4",
-  "source_template": "TS_BPP/audit/completed_combination_checkpoint_cpu_20261001/attempt2/command.sh",
-  "notes": "CPU-only; strict native loader and original EMA restoration order retained; pinned cached completion revalidated by inspect_one; actual consumed checkpoint files separately hashed; no source/checkpoint mutation."
-}

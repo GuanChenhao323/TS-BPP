@@ -1,9 +1,0 @@
-{
-  "started_utc": "2026-10-01T10:42:03.511302+00:00",
-  "command_file": "TS_BPP/audit/completed_combination_checkpoint_cpu_20261001/attempt2/command.sh",
-  "log": "TS_BPP/audit/completed_combination_checkpoint_cpu_20261001/attempt2/stdout.log",
-  "relay_pid": 1000971,
-  "exit_code": 0,
-  "finished_utc": "2026-10-01T10:43:05.270333+00:00",
-  "elapsed_seconds": 61.759047464933246
-}

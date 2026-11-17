@@ -1,7 +1,0 @@
-test_exact_and_counterexamples (__main__.main.<locals>.ContractTests) ... ok
-test_source_drift_and_partial_UID_error_ledger (__main__.main.<locals>.ContractTests) ... ok
-
-----------------------------------------------------------------------
-Ran 2 tests in 0.001s
-
-OK

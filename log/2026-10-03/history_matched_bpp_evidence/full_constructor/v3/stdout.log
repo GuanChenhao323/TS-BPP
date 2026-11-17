@@ -1,6 +1,0 @@
-pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
-Hello from the pygame community. https://www.pygame.org/contribute.html
-[Warning]: datasets path /data/guanchenhao/bpp_datasets/libero does not exist!
-{"suite": "chain", "status": "full_size_unapproved_draft_constructor_passed_production_refused", "counts": {"total": 535984530, "trainable": 535984530, "frozen": 0}, "seconds": 32.14415977615863}
-{"suite": "combination", "status": "full_size_unapproved_draft_constructor_passed_production_refused", "counts": {"total": 535984530, "trainable": 535984530, "frozen": 0}, "seconds": 28.37995660980232}
-{"status": "both_full_size_draft_constructors_passed_production_refused", "seconds": 65.7226520748809}

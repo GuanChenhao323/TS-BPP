@@ -1,4 +1,0 @@
-[robosuite WARNING] No private macro file found! (__init__.py:7)
-[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
-[robosuite WARNING] To setup, run: python /data/guanchenhao/envs/bpp-cu128/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (__init__.py:9)
-{"native_environment_class": "behavior_prompting.train_network.env.libero.env_wrapper.ControlEnvForRunner", "runner_class": "tsbpp.libero_joint_runner.LiberoJointRunner", "runner_sha256": "8960a0ddd477063a95d6e2931aeee32ee9832703bbebf30fdf195b9ad05fd68a", "simulator_context_created": false, "gpu_used": false}

@@ -1,9 +1,0 @@
-{
-  "started_utc": "2026-10-01T10:52:04.375411+00:00",
-  "command_file": "TS_BPP/audit/formal_combination_eval_cpu_20261001_v1.command.sh",
-  "command_sha256": "8be4d61477f74f172f6f25ad79bb6051a122c66d204be3c29a9f05d6b9172ea8",
-  "status": "completed",
-  "exit_code": 0,
-  "elapsed_seconds": 63.18473700596951,
-  "finished_utc": "2026-10-01T10:53:08.027762+00:00"
-}

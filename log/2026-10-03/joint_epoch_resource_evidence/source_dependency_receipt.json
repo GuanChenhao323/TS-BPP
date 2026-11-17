@@ -1,8 +1,0 @@
-{
-  "original_receipt_sha256": "73eca60184aa07a9c863a162d7b6599c477ebe186f40c2b378fc60c6d120144a",
-  "original_76_file_bytes_unchanged": true,
-  "additional_dependency": {
-    "path": "/home/guanchenhao/TS_BPP/run_sources/joint_epoch_resources_20261003_v1/tools/causal_time_sidecar.py",
-    "sha256": "627832a4ee1ea0cd732a64198ed2f4824db7a232434b7d4b4684b6e54f202f17"
-  }
-}

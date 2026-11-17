@@ -1,8 +1,0 @@
-{
-  "path": "/home/guanchenhao/TS_BPP/tools/check_joint_real_batch.py",
-  "sha256": "f062c4b2d30bf35e4b8288ebc45490816e17ad9912329f7f28c660697df3e387",
-  "scope": "one forward/backward; zero optimizer steps; no labels/checkpoint/cache output",
-  "physical_gpu": 2,
-  "maximum_new_output_bytes": 100000000,
-  "whole_project_budget_bytes": 200000000000
-}

@@ -1,8 +1,0 @@
-{
-  "checked_utc": "2026-10-01T05:50:30.449490+00:00",
-  "physical_gpu": 1,
-  "uuid": "GPU-de37938e-212a-cb7a-9ae0-348d05892b90",
-  "gpu_query": "1, GPU-de37938e-212a-cb7a-9ae0-348d05892b90, 4, 0",
-  "compute_processes": "",
-  "graphics_and_compute_pmon": "# gpu         pid   type     sm    mem    enc    dec    jpg    ofa    command \n# Idx           #    C/G      %      %      %      %      %      %    name \n    1          -     -      -      -      -      -      -      -    -              \n"
-}

@@ -1,7 +1,0 @@
-{
-  "reason": "Bind exact model/dataset/source files in actual training restart protocol",
-  "file": "TS_BPP/tools/check_native_epoch_resume.py",
-  "remote": "/home/guanchenhao/TS_BPP/tools/check_native_epoch_resume.py",
-  "before_sha256": "f8b812b234c724de11828f1760835fed1705a06bf8d54b22555289578d3fae7f",
-  "sha256": "38a9fddec468dd69d5f635bee00e487f0261d291276834bf1d469426a1eb6d31"
-}

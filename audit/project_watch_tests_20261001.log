@@ -1,9 +1,0 @@
-..{"checked_utc": "2026-10-01T07:19:35.156353+00:00", "events": ["acq:complete"], "status": "watching"}
-{"checked_utc": "2026-10-01T07:19:35.156744+00:00", "events": ["acq:complete", "training:run:complete"], "status": "watching"}
-{"checked_utc": "2026-10-01T07:19:35.157003+00:00", "events": ["acq:complete", "training:run:complete"], "status": "watching"}
-{"checked_utc": "2026-10-01T07:19:35.157387+00:00", "events": ["acq:complete", "training:run:complete"], "status": "watching"}
-......
-----------------------------------------------------------------------
-Ran 8 tests in 0.191s
-
-OK

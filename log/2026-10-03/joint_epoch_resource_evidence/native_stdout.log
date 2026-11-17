@@ -1,88 +1,0 @@
-pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
-Hello from the pygame community. https://www.pygame.org/contribute.html
-[Warning]: datasets path /data/guanchenhao/bpp_datasets/libero does not exist!
-Started training. Run dir: /data/guanchenhao/ts_bpp/audit/joint_epoch_resources_20261003_v1/results/tiny_workspace
-Initializing dataset...
-Time taken to initialize dataset: 0.0008356571197509766 seconds
-Loading validation dataset...
-Time taken to load validation dataset: 6.246566772460938e-05 seconds
-
-Epoch 0. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Computing normalizer on main process...
-Time taken to compute normalizer: 0.001783609390258789 seconds
-Training epoch 0:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 0:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 1. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 1:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 1:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 2. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 2:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 2:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 3. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 3:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 3:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 4. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 4:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 4:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 5. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 5:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 5:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 6. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 6:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 6:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 7. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 7:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 7:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 8. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 8:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 8:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 9. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 9:   0%|          | 0/3 [00:00<?, ?it/s]                                                       Validation epoch 9:   0%|          | 0/2 [00:00<?, ?it/s]                                                         
-Epoch 10. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 10:   0%|          | 0/3 [00:00<?, ?it/s]                                                        Validation epoch 10:   0%|          | 0/2 [00:00<?, ?it/s]                                                          
-Epoch 11. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 11:   0%|          | 0/3 [00:00<?, ?it/s]                                                        Validation epoch 11:   0%|          | 0/2 [00:00<?, ?it/s]                                                          
-Epoch 12. Recreated dataloaders
-train dataset length: 3 train dataloader length: 3
-val dataset length: 2 val dataloader length: 2 
-
-Training epoch 12:   0%|          | 0/3 [00:00<?, ?it/s]                                                        Validation epoch 12:   0%|          | 0/2 [00:00<?, ?it/s]                                                          Saved latest checkpoint (final epoch): /data/guanchenhao/ts_bpp/audit/joint_epoch_resources_20261003_v1/results/tiny_workspace/checkpoints/latest.ckpt
-Finished training. Run dir: /data/guanchenhao/ts_bpp/audit/joint_epoch_resources_20261003_v1/results/tiny_workspace
-Finished training. Run dir: /data/guanchenhao/ts_bpp/audit/joint_epoch_resources_20261003_v1/results/tiny_workspace
-Traceback (most recent call last):
-  File "/home/guanchenhao/TS_BPP/run_sources/joint_epoch_resources_20261003_v1/tools/audit_joint_epoch_resources.py", line 314, in <module>
-    main()
-  File "/home/guanchenhao/TS_BPP/run_sources/joint_epoch_resources_20261003_v1/tools/audit_joint_epoch_resources.py", line 299, in main
-    report['workspace']=workspace_experiment(workspace_out,observer)
-  File "/home/guanchenhao/TS_BPP/run_sources/joint_epoch_resources_20261003_v1/tools/audit_joint_epoch_resources.py", line 185, in workspace_experiment
-    validate_epoch_events(observer.events)
-  File "/home/guanchenhao/TS_BPP/run_sources/joint_epoch_resources_20261003_v1/tools/audit_joint_epoch_resources.py", line 101, in validate_epoch_events
-    raise ValueError('Native optimizer or EMA update progression failed')
-ValueError: Native optimizer or EMA update progression failed

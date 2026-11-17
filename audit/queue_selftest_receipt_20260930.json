@@ -1,8 +1,0 @@
-{
-  "message": "queue 自检已收到",
-  "received_utc": "2026-09-30T10:05:15.738862+00:00",
-  "purpose": "Acknowledgement only; no training, new timer or continuation launched.",
-  "watcher_status_observed": "watching",
-  "watcher_pid": 252423,
-  "watcher_process_alive": true
-}

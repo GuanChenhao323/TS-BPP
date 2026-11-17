@@ -1,5 +1,0 @@
-{"phase": "cpu_extraction", "pid": 1401139, "utc": "2026-10-01T10:21:38.823320+00:00"}
-{"episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_33", "status": "observation_features_written"}
-{"episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_14", "status": "observation_features_written"}
-{"episode_uid": "austinpatel/libero_gen_goal_chain_hdf5::demonstration_data/libero_goal_chain_firststep_view/turn_on_the_stove_demo.hdf5::demo_35", "status": "observation_features_written"}
-{"status": "complete", "elapsed_seconds": 125.07380352099426, "peak_rss_bytes": 1990340608, "manifest_sha256": "64ccf66b770abaceb35be31261062d9ae587953f0974988068b61f169ff65412"}

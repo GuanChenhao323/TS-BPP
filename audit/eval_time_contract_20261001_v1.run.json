@@ -1,9 +1,0 @@
-{
-  "started_utc": "2026-10-01T10:50:07.160741+00:00",
-  "command_file": "TS_BPP/audit/eval_time_contract_20261001_v1.command.sh",
-  "command_sha256": "51ef651ea27d7a38a1c8434bb97724030641ecbc086d2971908d8aff8a721efd",
-  "status": "completed",
-  "exit_code": 0,
-  "elapsed_seconds": 25.63481848896481,
-  "finished_utc": "2026-10-01T10:50:33.308500+00:00"
-}

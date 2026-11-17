@@ -1,9 +1,0 @@
-test_autocast_verifier_preserves_dtype_and_invalid_rows (test_evidence.EvidenceTests) ... /home/suat_wxb/Desktop/umi/TS_BPP/implementation/tests/test_evidence.py:67: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
-Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:835.)
-  self.assertEqual(float(result['logits'][~valid].abs().sum()), 0)
-ok
-
-----------------------------------------------------------------------
-Ran 1 test in 0.206s
-
-OK

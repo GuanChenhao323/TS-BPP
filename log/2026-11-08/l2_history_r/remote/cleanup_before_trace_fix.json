@@ -1,9 +1,0 @@
-{
-  "deleted": [
-    {
-      "path": "/data/guanchenhao/ts_bpp/runs/l2_history_r_20261108/checkpoints/smoke_final.ckpt",
-      "sha256": "1fc524e7d42d03860cac42b43cc2f1b9b9acea0403258dbe2ae5c7033b1ce49f",
-      "bytes": 11675049579
-    }
-  ]
-}

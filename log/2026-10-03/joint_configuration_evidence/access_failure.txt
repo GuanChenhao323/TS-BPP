@@ -1,2 +1,0 @@
-Two SSH requests returned: FATAL ERROR: Remote side unexpectedly closed network connection
-Additional remote operations stopped. Corrected configuration check has no verified execution evidence.

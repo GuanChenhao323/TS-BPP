@@ -10,6 +10,9 @@ id_rsa*
 id_ed25519*
 
 # Runtime caches, environments and transient files
+/log/
+/audit/
+/artifacts/
 __pycache__/
 *.py[cod]
 .pytest_cache/

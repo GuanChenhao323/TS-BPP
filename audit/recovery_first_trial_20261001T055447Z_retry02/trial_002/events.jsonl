@@ -1,4 +1,0 @@
-{"event": "approach_start", "action_index": 0, "observation_index": 0}
-{"event": "intervention_reference", "action_index": 81, "observation_index": 81, "reference_observation_index": 81, "reference_audit_state_index": 81}
-{"event": "offset_start", "action_index": 81, "observation_index": 81, "world_xy_m": [0.02, 0.0]}
-{"event": "trial_end", "action_index": 181, "observation_index": 181, "status": "completed", "outcome": "offset_controller_failed"}

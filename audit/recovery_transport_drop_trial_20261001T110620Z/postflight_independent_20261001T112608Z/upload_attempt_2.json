@@ -1,5 +1,0 @@
-{
-  "status": "failed_before_remote_execution",
-  "error": "SFTP x mode lacks write flag in installed paramiko; write raised File not open for writing",
-  "remote_validator_started": false
-}

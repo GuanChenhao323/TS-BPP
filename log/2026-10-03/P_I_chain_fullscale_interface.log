@@ -1,5 +1,0 @@
-pygame 2.6.1 (SDL 2.28.4, Python 3.10.20)
-Hello from the pygame community. https://www.pygame.org/contribute.html
-[Warning]: datasets path /data/guanchenhao/bpp_datasets/libero does not exist!
-[Warning]: datasets path /data/guanchenhao/bpp_datasets/libero does not exist!
-{"status": "single_real_multistep_interface_passed", "optimizer_steps": 0, "losses": {"selection": 0.859375, "match": 0.8297896981239319, "boundary": 0.6553248763084412, "locator": 1.8665179014205933, "invariance": 0.0, "action": 1.2244675159454346}, "coverage": {"boundary": 8.0, "locator": 5.0, "match": 4.0, "invariance": 0.0}}

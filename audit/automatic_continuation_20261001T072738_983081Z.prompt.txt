@@ -1,9 +1,0 @@
-【用户授权的 TS-BPP 自动检测续作】事件：acquire_gen25_resume1_20260930:error。
-用户明确要求“定个闹钟自动检测，等数据采集完成后自行继续进行”。
-用户进一步授权正式训练也每隔一段时间检查，完成后自行继续。正式 Combination 必须13完整epoch，Chain7完整epoch，max_train_steps=null；不得缩减epoch或用短程效果选方案。
-工作区 /home/suat_wxb/Desktop/umi；监控记录 /home/suat_wxb/Desktop/umi/TS_BPP/audit/libero_acquisition_watch.json。先读取该记录、TS_BPP/README.md、research/data_plan_200gb_20260930.md 和最新远端 acquisition JSON，核实当前实际状态。
-这是独立自动续作会话，原研究会话ID只作为来源记录；不要给原会话排队测试消息，不要另建监控器。先检查已有进程/运行记录，避免与正在执行的工作重叠。若有当前用户指令正在推进同一阶段，保留记录并等待该工作，而不是启动第二份。
-如果是异常，定位根因，在已授权范围内修复和续传，保留已验证 canonical；使用新 acquire_gen25_ run-id。不要盲目删除锁或重下已验证数据。恢复采集后结束本次故障处理，原监控器会继续检查。
-如果已完成，复核495任务覆盖、显式20 train+5 val、测试隔离与数据读取；随后继续既定 TS-BPP 研究实现：完成动作/RGB时间契约及可信弱监督、完整策略/runner接入、轻量验证，再开展BPP与TS-BPP公平训练对比。推进实际工作并记录结果，不仅回复“数据好了”，不将尚未完成的实现称为可训练策略。
-若事件以 training: 开头，这是正式训练事件，优先读取 training_snapshots、该run的preparation/launch/progress和完整断点。完成必须全部rank跑满13/7epoch且最终state/模型完整；完成后按固定验证选模规则继续重载、原生仿真评测与既定下一组训练/TS-BPP实现，不以loss替代成功率。异常时先核实实际进程与最后完整断点，在同一冻结配置和原总epoch预算下恢复；禁止与存活worker并行重复恢复，禁止把半个epoch当完成。测试任务不得调参。每项后续正式训练仍采用可被本检测器识别的preparation.json/progress.rank*.json/完整state记录；不要另建定时器。已有六卡作业时不得占用第七张物理卡。
-继续遵守200GB峰值总预算、代码/home/guanchenhao、数据/data/guanchenhao/ts_bpp、CUDA12.8现有环境、仅LIBERO机械臂任务。每次GPU使用前检查他人进程，最多6张空闲物理卡；双进程须实测显存。所有方法共享任务/demo预算；各N设置全部学习环节只用本设置train UID，测试不选模。不得暴露password.txt、不安装包/改全局配置、不覆盖独有原始数据或检查点。根据实际检查自主继续已授权工作；任何新限制须如实说明。
