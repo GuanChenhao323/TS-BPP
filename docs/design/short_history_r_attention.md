@@ -1,21 +1,25 @@
 ---
 title: 短历史条件下的关键帧空间证据读取
 date: 2026-11-07
-status: implemented_pending_server_validation
+status: engineering_validated_screen_launched
 branch: cvpr-v12
-code_reference_commit: aef2fa1
+code_reference_commit: 4eb3e38
 template: docs/template.md
 template_source_branch: codex/v113-paired-relation
 template_source_commit: 4dcbcd3039f889b955c03c3e99b95bf6a71f6f1a
 template_import_commit: b688628
 reference_run: k112_screen_B_rep1
 implementation_status: implemented
-experiment_status: not_run
+experiment_status: screen8_v2_launched_20261108
+validation_date: 2026-11-08
+validation_record: ../../log/2026-11-08/short_history_a100/summary.json
 ---
 
 # 短历史条件下的关键帧空间证据读取
 
-> 按 [实施模板](../template.md) 编写。算法已按本文实现，默认关闭；本轮先做代码审查和工程试跑，效果筛选与正式训练另按实验协议执行。训练入口沿用 tools/ksp11/train_ksp11.py，独立预检不接入训练入口。
+> 按 [实施模板](../template.md) 编写。本文描述 B 底座、保留 Z 与 random 的已实现版本。代码审查、0414 两卡工程试跑及 A100-server 真实 rollout 验证已通过，见 [验证回执](../../log/2026-11-08/short_history_a100/summary.json)。八卡两 epoch 筛选已于 2026-11-08 在 0414 提交，见 [启动记录](../../log/2026-11-08/short_history_screen8/launch.json)，沿用原 [筛选协议](short_history_screen_protocol_20261107.md)。本条仅记录已发生的启动，不代表筛选完成或通过。训练入口沿用 tools/ksp11/train_ksp11.py，独立预检不接入训练入口。
+>
+> 2026-11-08 新提案：以 v10 L2 为底座，仅加短历史 R，删除 Z、random 与主相机特征 dropout，详见 [新方案对齐文档](v10_short_history_r_only_20261108.md)。新提案待审阅，本文保留原配置语义以便复核旧实验。
 
 ## insight
 
@@ -42,7 +46,7 @@ experiment_status: not_run
 
 算法沿用现有候选生成、帧来源、DINO、footprint、对应辅助监督和空间读出。b 增加候选语义与顺序描述，d-R 增加历史条件读取。a、c 和 d-Z 的前向结构保持原定义；旧 \(g_i\) 在 Z 路径中的用途继续保留，新 R 读取器使用自己的分数。
 
-这是一份新候选设计，尚未进入实验配置锁。它不自动包含“让 random 对 Z 不可见”或“移除 Z 的 log(g)”等其他方法变量。
+候选配置及源码哈希已进入实验配置锁，当前修复后的筛选变体为 short_history_screen8_clean_v2／short_history_screen8_reloc05_v2。它不自动包含“让 random 对 Z 不可见”或“移除 Z 的 log(g)”等其他方法变量。
 
 | 符号 | 含义／形状，省略 batch 时另行说明 |
 |---|---|
@@ -311,7 +315,7 @@ vec 将槽位展平，concat 沿条件维拼接。保留十槽使 diffusion 条�
 | 动态槽／random 槽 | 每视角 4／1，random 规则沿用基线 |
 | 评分方式 | 缩放点积；空候选可读；无旧 g 或额外 κ 先验项 |
 | 已执行动作／额外 \(p_t\) | 首版新读取器不接入；后续独立变量 |
-| 筛选条件、样本配对、通过阈值 | 待本轮实验协议明确；本文不填历史阈值 |
+| 筛选条件、样本配对、通过阈值 | 已由 [本轮协议](short_history_screen_protocol_20261107.md) 固定：500 配对，clean 至少 243 次成功，5 cm 挪位比同条件对照至少多 15 次成功 |
 
 本次没有实验数据或效果结论。实施后仍须遵守 [AGENTS.md](../../AGENTS.md) 和 [配置锁](experiment_lock_20261030.json)：以 k112_screen_B_rep1 为对照锚点，登记精确配置差异和源码哈希，完成相应预检；保留正式调度并用 --stop-after-epoch 2 筛选，评测达到事先定义的标准后才能启动正式训练。
 
@@ -470,7 +474,7 @@ TS-BPP/
 │   └── bpp_controls/
 │       └── history_encoder.py     [参考：历史 attention；其完整接口不直接移植]
 └── docs/design/
-    └── experiment_lock_20261030.json  [实施后登记候选；本次未修改]
+    └── experiment_lock_20261030.json  [已登记候选配置及源码哈希]
 ~~~
 
 复用依据可在 [chunk 编译与当前 token 入口](../../implementation/ksp10/policy.py)、[候选与对应帧编译](../../implementation/ksp11/policy.py)、[Correspondence 与旧 R 筛选](../../implementation/ksp11/matcher.py) 中核对。既有历史模块采用另一套显式时钟／动作字段接口，适配时只接入本方案规定的观测字段，不因复用 helper 自动引入已执行动作。
