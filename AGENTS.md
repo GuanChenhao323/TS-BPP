@@ -58,43 +58,39 @@ ssh -o ConnectTimeout=15 \
 
 本地需已配置 A100-server 的公钥登录。A100-server 直连 `10.208.165.29:2222` 或 `115.190.60.96:51687` 的测试均超时，不使用这两条直连路径。
 
-### 上传已提交的代码
+### 代码部署与实验目录（2026-11-16）
 
-两节点共享 `/mnt/data/gch/` NAS，**代码只上传一次**。以下以 `cvpr-v12` 为例；GitHub 推送与服务器部署是两个独立步骤，bundle 仅包含已提交内容。
+后续实验使用 `/mnt/data/renbingcheng/ts_bpp`，直接保持本地项目目录结构：`implementation/`、`tools/`、`configs/`、`docs/` 和根目录 `train.sh`。不再使用 `releases/`、`current` 或根目录启动软链接。实验配置使用 `configs/experiments/`，输出写入项目内 `results/`，缓存写入项目内 `cache/`；输出与缓存不纳入 Git。
 
-本地仓库中，在检查并提交本轮改动后执行：
+数据集继续引用 `/mnt/data/gch/` 下的既有路径，当前 Python 环境仍为 `/mnt/data/gch/data_guanchenhao/envs/bpp-cu128/bin/python`。不得随代码目录迁移改动数据、权重或配置锁中的内容指纹。
+
+GitHub 推送与服务器部署是两个独立操作；只在获得相应授权后推送。部署前检查本地提交及未提交文件，明确部署版本；bundle 仅包含已提交内容。以下在本地生成当前提交的 bundle 并上传跳板机：
 
 ```bash
-git push -u origin cvpr-v12
-git bundle create /tmp/cvpr-v12.bundle cvpr-v12
-scp /tmp/cvpr-v12.bundle \
-  guanchenhao@117.148.167.221:/data/guanchenhao/ts_bpp/tmp/cvpr-v12.bundle
+git bundle create /tmp/ts_bpp.bundle HEAD
+scp /tmp/ts_bpp.bundle \
+  guanchenhao@117.148.167.221:/data/guanchenhao/ts_bpp/tmp/ts_bpp.bundle
 ```
 
-在 A100-server 上用 SSH 标准输入转发到 0414 的 NAS（本次该节点的 scp 通道返回 `Connection closed`）：
+在 A100-server 上转发到共享 NAS 的临时文件：
 
 ```bash
 ssh -o BatchMode=yes -i ~/.ssh/id_a100_volc -p 22023 root@localhost \
-  'cat > /mnt/data/gch/data_guanchenhao/ts_bpp/tmp/cvpr-v12.bundle' \
-  < /data/guanchenhao/ts_bpp/tmp/cvpr-v12.bundle
+  'cat > /mnt/data/renbingcheng/ts_bpp.bundle' \
+  < /data/guanchenhao/ts_bpp/tmp/ts_bpp.bundle
 ```
 
-在 0414 上导入分支并建立新 worktree：
+首次部署在 0414 上执行（目标目录必须不存在）：
 
 ```bash
-REPO=/mnt/data/gch/home_guanchenhao/BPP_cvpr
-BUNDLE=/mnt/data/gch/data_guanchenhao/ts_bpp/tmp/cvpr-v12.bundle
-git -C "$REPO" bundle verify "$BUNDLE"
-git -C "$REPO" fetch "$BUNDLE" cvpr-v12:refs/remotes/local/cvpr-v12
-git -C "$REPO" worktree add --detach \
-  /mnt/data/gch/home_guanchenhao/BPP_cvpr_v12 refs/remotes/local/cvpr-v12
+git clone /mnt/data/renbingcheng/ts_bpp.bundle /mnt/data/renbingcheng/ts_bpp
+git -C /mnt/data/renbingcheng/ts_bpp remote remove origin
+rm /mnt/data/renbingcheng/ts_bpp.bundle
 ```
 
-上述 worktree 命令用于首次部署。若目录已存在，先检查工作区改动、当前提交及是否有任务使用它；不得覆盖或重置。运行中的版本保持冻结，后续部署可使用带提交短哈希的新 worktree 目录。
+已有目录时，先检查服务器未提交改动和使用该目录的进程。保留用户手动修改；禁止直接覆盖、强制重置或清理。确认没有运行任务、没有未处理改动后，可从新 bundle 获取版本，再切换到核验过的提交。不得修改运行中的代码。共享 NAS 只需部署一次；在实际使用的各节点核对项目提交和目录可见性。
 
-两节点均通过 `/mnt/data/gch/home_guanchenhao/BPP_cvpr_v12` 访问首次部署的代码。分别运行 `git -C <代码目录> rev-parse HEAD`，确认与本地提交一致；服务器 worktree 可保持 detached HEAD，分支引用保存在共享仓库中。不要在旧主 checkout 中执行 `git pull`，旧任务可能仍引用其文件。
-
-数据、权重和环境不随 Git bundle 上传。每个实验使用独立 run 目录；两节点的 GPU、进程和 `/dev/shm` 缓存分别管理。训练前按 [服务器文档](docs/collaboration/SERVER_ACCESS.md) 检查空卡与路径，并遵守本文 2 epoch 筛选规则。
+数据、权重和环境不随 bundle 上传。每个实验使用独立输出子目录；GPU、进程和 `/dev/shm` 缓存分别按节点管理。训练前按服务器文档检查空卡与路径，执行配置锁预检，并遵守本文 2 epoch 筛选规则。目录部署不代表授权启动训练。
 
 ## 文档索引
 

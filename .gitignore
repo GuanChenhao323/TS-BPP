@@ -13,6 +13,8 @@ id_ed25519*
 /log/
 /audit/
 /artifacts/
+/results/
+/cache/
 __pycache__/
 *.py[cod]
 .pytest_cache/
