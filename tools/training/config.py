@@ -45,6 +45,11 @@ def absolute(value, label):
     return str(Path(value))
 
 
+def validate_gpus(indices, label):
+    require(isinstance(indices, list) and indices and all(type(i) is int and i >= 0 for i in indices)
+            and len(set(indices)) == len(indices), f'{label} must contain distinct nonnegative GPU indices')
+
+
 def read_experiment(path):
     cfg = load(path)
     fields(cfg, ('schema_version','name','protocol','stage','runtime','output','cache','model','data','training','evaluation'))
@@ -53,8 +58,7 @@ def read_experiment(path):
     require(cfg['stage'] in ('screen','formal'), 'stage must be screen or formal')
     fields(cfg['runtime'], ('python','gpus','background'), where='runtime')
     gpus = cfg['runtime']['gpus']
-    require(isinstance(gpus, list) and gpus and all(type(i) is int and i >= 0 for i in gpus)
-            and len(set(gpus)) == len(gpus), 'gpus must be distinct nonnegative integer indices')
+    validate_gpus(gpus, 'runtime.gpus')
     require(type(cfg['runtime']['background']) is bool, 'background must be boolean')
     absolute(cfg['runtime']['python'], 'runtime.python')
     fields(cfg['output'], ('root',), ('run_id',), 'output')
@@ -78,7 +82,8 @@ def read_experiment(path):
     require(tr['precision'] in ('bf16','fp16','no'), 'Invalid precision')
     require(tr['stop_after_epoch'] is None or (type(tr['stop_after_epoch']) is int and 0 < tr['stop_after_epoch'] <= tr['epochs']), 'Invalid stop_after_epoch')
     if cfg['stage'] == 'screen': require(tr['stop_after_epoch'] == 2 and tr['epochs'] > 2, 'Screen requires full schedule and stop_after_epoch=2')
-    fields(cfg['evaluation'], ('enabled','conditions'), where='evaluation')
+    fields(cfg['evaluation'], ('enabled','conditions'), ('gpus',), where='evaluation')
+    validate_gpus(cfg['evaluation'].get('gpus', gpus), 'evaluation.gpus')
     require(type(cfg['evaluation']['enabled']) is bool and isinstance(cfg['evaluation']['conditions'], list), 'Invalid evaluation settings')
     registered = json.loads((ROOT/LAUNCHER_REGISTRY).read_text())
     protocol_path = ROOT/'configs/protocols'/(cfg['protocol']+'.yaml')
@@ -105,6 +110,7 @@ def read_experiment(path):
 def summary(cfg):
     n = len(cfg['runtime']['gpus']); tr = cfg['training']
     return dict(name=cfg['name'], gpus=cfg['runtime']['gpus'], world_size=n,
+                evaluation_gpus=cfg['evaluation'].get('gpus', cfg['runtime']['gpus']),
                 dataset=cfg['data']['dataset'], model=cfg['model']['preset'], output_root=cfg['output']['root'],
                 global_batch=n*tr['batch_per_gpu']*tr['gradient_accumulation'], base_lr=tr['base_lr'],
                 native_peak_lr=tr['base_lr']*n, schedule_epochs=tr['epochs'], stop_after_epoch=tr['stop_after_epoch'])

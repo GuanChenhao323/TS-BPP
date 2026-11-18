@@ -235,9 +235,8 @@ def execute(run, validation_only=False):
                 require(completed_training(run,exp,protocol),'Training did not reach the registered two-epoch outcome')
         manager.status('training_complete')
         if exp['evaluation']['enabled']:
-            with reserve_gpus([exp['runtime']['gpus'][0]],protocol,cache,manager.status):
-                from tools.training.evaluation import evaluate
-                evaluate(run,exp,protocol,manager)
+            from tools.training.evaluation import evaluate
+            evaluate(run,exp,protocol,manager)
         manager.status('completed',status='complete',screening=read(run/'screening_result.json').get('passed'),formal_training_started=False)
 
 

@@ -28,5 +28,6 @@ training:
   base_lr: 0.00005
   precision: bf16
 evaluation:
+  # Defaults to runtime.gpus. Set gpus: [4] here for a single-GPU evaluation.
   enabled: true
   conditions: [clean, reloc_0.05]

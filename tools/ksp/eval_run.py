@@ -245,7 +245,7 @@ def apply_world_image_override(encoder, view):
     return before, view
 
 
-def main(argv=None):
+def argument_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--policy-kind", choices=POLICY_KINDS, required=True)
     ap.add_argument("--checkpoint", type=Path, required=True)
@@ -372,6 +372,11 @@ def main(argv=None):
                     help="ksp11 diagnostics: simulator label root (tools/ksp11/labels.py layout) of the PROMPT demos -> "
                          "the trial record's ksp11_kf.labels (obj_idx per event, object positions at the chunk frames) "
                          "and ksp11_obj_names; never a policy input")
+    return ap
+
+
+def main(argv=None, *, dispatch_tasks=None):
+    ap = argument_parser()
     args = ap.parse_args(argv)
     # v10: the encoder is a KSP9ObsEncoder subclass -> every ksp9 branch / flag applies; the ksp10 engine adds its trace
     args.ksp10 = args.policy_kind == "ksp10"
@@ -438,7 +443,8 @@ def main(argv=None):
     label = args.label or condition_label(args)
 
     args.out.mkdir(parents=True, exist_ok=False)
-    run = dict(status="starting", command=sys.argv, started_utc=utc(), label=label, policy_kind=args.policy_kind_requested,
+    command = sys.argv if argv is None else [str(Path(__file__).resolve()), *argv]
+    run = dict(status="starting", command=command, started_utc=utc(), label=label, policy_kind=args.policy_kind_requested,
                checkpoint=str(args.checkpoint), transform=transform, transform_params=tparams,
                keep_application=keep_application if transform == "keep" else None, batching=batching,
                perturbation=args.perturbation, perturbation_params={**DEFAULT_PARAMS.get(args.perturbation, {}), **pparams},
@@ -691,7 +697,7 @@ def main(argv=None):
         cache_dir = args.out / "forbidden-replay-cache"
         save()
 
-        for task_pos, record in enumerate(records):
+        def rollout_task(record, args, label, run, save, all_rows):
             t0 = time.monotonic()
             hdf5 = canonical_path(record)
             stem = Path(hdf5).stem
@@ -742,7 +748,7 @@ def main(argv=None):
                     for src in {id(x): x for x in (source, psource, swap_source) if x is not None}.values():
                         src.close()
                     save()
-                    continue
+                    return
             run["tasks"].append(task_info)
             task_dir = args.out / "trials" / stem
             task_dir.mkdir(parents=True)
@@ -927,8 +933,17 @@ def main(argv=None):
                 swap_source.close()
             task_info["elapsed_seconds"] = time.monotonic() - t0
             save()
+
+        if dispatch_tasks is None:
+            for record in records:
+                rollout_task(record, args, label, run, save, all_rows)
+        else:
+            dispatch_tasks(records, args, json.loads(run_path.read_text()), rollout_task)
         if cache_dir.exists():
             raise RuntimeError("unexpected replay cache directory was created")
+        if dispatch_tasks is not None:
+            run["status"] = "success"
+            return
         summary = summarize(all_rows, label, args.n_boot)
         (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         if args.ksp9_time_inference and infer_times:
