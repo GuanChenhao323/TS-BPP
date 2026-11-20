@@ -4,9 +4,78 @@
 > 隧道的原理和从零重建步骤见同目录 `VOLC_SERVER_ACCESS.md`；本文件只讲"现在怎么连、怎么用"。
 > 本文件不含任何密码或私钥。私钥只存在于各台机器的 `~/.ssh/` 下。
 
-## Verified update — 2026-10-24 (cvpr-v12)
+## 当前有效连接 — 2026-11-19 验证
 
-This dated verification supersedes conflicting historical path and connection notes below.
+本节优先于下方历史记录。检查时间为 2026-11-19 23:13–23:15（America/New_York），对应 UTC 2026-11-20 04:13–04:15。全程只读，未启动训练或评测。
+
+### 节点与登录
+
+- **0414**：`di-20260414171222-n5wzl`，经 A100-server 的 `root@localhost:22023` 登录。
+- **1012**：`di-20261010174004-c6x4w`，内网地址 `10.208.165.35:2222`，经 **0414 转发**实测登录成功。
+- **1010**：用户确认已关机，不再作为当前计算节点。
+- **旧 `22024` 隧道当前指向 0414**：与 `22023` 返回的 hostname、machine-id 和八张 GPU UUID 全部相同。禁止继续将该端口视为 1012。
+- 1012 公网入口 `115.190.60.96:13598`：本地连接被关闭；A100-server 直连超时。本次有效路径为下方经 0414 转发的命令。
+
+先从本地进入 A100-server：
+
+```bash
+ssh guanchenhao@117.148.167.221
+```
+
+然后登录 0414：
+
+```bash
+ssh -o BatchMode=yes -o ConnectTimeout=12 \
+  -i ~/.ssh/id_a100_volc -p 22023 root@localhost
+```
+
+或在 A100-server 上经 0414 转发登录 1012，私钥保留在 A100-server：
+
+```bash
+ssh -o BatchMode=yes -o ConnectTimeout=15 \
+  -o 'ProxyCommand=ssh -o BatchMode=yes -o ConnectTimeout=12 -i ~/.ssh/id_a100_volc -p 22023 root@localhost -W %h:%p' \
+  -i ~/.ssh/id_a100_volc -p 2222 root@10.208.165.35
+```
+
+### 共享目录与 BPP 权重
+
+两节点的 `/mnt/data` 均挂载同一 NFS4 存储源：
+
+```text
+cnbj3a24d7730f82.13f3mi5ii7myo3n6nu4n0cf1s.nas.ivolces.com:/
+```
+
+两端均可访问 `/mnt/data/renbingcheng/ts_bpp`（新项目）和 `/mnt/data/gch/home_guanchenhao/BPP`（原生代码）。新项目 `results/` 本次检查为空；历史权重仍位于 `/mnt/data/gch/data_guanchenhao/ts_bpp/`。下表路径相对此历史根目录，均已核对文件大小并读取文件头：
+
+| 权重 | 相对路径 | 大小（bytes） |
+|---|---|---:|
+| 作者 Chain 推理版 | `models/author_libero_gen/liberogen_goal_chain_behavior_prompting.inference_only.ckpt` | 2764441585 |
+| 作者 Combination | `models/author_libero_gen/liberogen_spatial_combination_behavior_prompting.ckpt` | 6915257998 |
+| 自训 R1@256 Chain | `runs/k9_bppr1_256_chain/checkpoints/epoch_0007_ema.ckpt` | 2767166615 |
+| 自训 R1@256 Combination | `runs/k9_bppr1_256_comb/checkpoints/epoch_0013_ema.ckpt` | 2765520983 |
+| BPP 增广版 | `runs/k11G_bpp_aug7/checkpoints/epoch_0007_ema.ckpt` | 2775686487 |
+
+本轮验证范围为文件存在且可读，未完整加载模型或核对内容哈希。作者 Chain 历史评测使用的完整 `.ckpt` 当前未见于该作者权重目录；现存推理版与历史文件的等价性、续训状态未在本轮验证。
+
+### GPU 瞬时快照
+
+两节点均为 8 张 A100-SXM4-80GB。此表仅记录检查时的状态，启动任务前必须重新检查占用与使用权限。
+
+| 节点／时间（America/New_York） | GPU 0 显存 | GPU 1–7 显存 | GPU 利用率 |
+|---|---:|---:|---|
+| 0414／2026-11-19 23:13 | 503 MiB | 各 2 MiB | 全部 0% |
+| 1012／2026-11-19 23:15 | 664 MiB | 各 8–10 MiB | 全部 0% |
+
+两节点 GPU 0 均有计算进程，进程名在当前容器显示 `[Not Found]`；1012 该进程占约 646 MiB。GPU 1–7 当时未列出计算进程。利用率为零不代表已有进程释放了资源。
+
+---
+
+## 历史验证 — 2026-10-24 (cvpr-v12)
+
+> 以下连接、节点状态和路径记录仅作历史参考；当前操作使用顶部 2026-11-19 验证说明。
+
+
+This verification applied on 2026-10-24; the 2026-11-19 verification above supersedes it.
 
 - Local Mac → `guanchenhao@117.148.167.221` (A100): public-key login succeeded.
 - A100 → `root@localhost:22023` with `~/.ssh/id_a100_volc`: login succeeded; hostname `di-20260414171222-n5wzl` (0414).
@@ -35,7 +104,7 @@ Processes, GPU allocation, container-local dependencies and `/dev/shm` caches re
 
 ---
 
-## 1. 机器一览
+## 1. 历史机器一览（2026-10-15，当前连接见顶部）
 
 | 叫法 | 是什么 | 主机名 | 怎么进（A100 上的隧道端口） | 平台页面的公网 SSH（不可用，只用来对号） | GPU / CPU | 现状 |
 |---|---|---|---|---|---|---|
@@ -55,7 +124,7 @@ Processes, GPU allocation, container-local dependencies and `/dev/shm` caches re
 
 ---
 
-## 2. 怎么连
+## 2. 历史连接方式（当前命令见顶部）
 
 ### 2.1 从 LOCAL 连 A100
 ```bash
